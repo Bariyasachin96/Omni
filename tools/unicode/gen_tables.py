@@ -370,7 +370,12 @@ for line in open(os.path.join(CLDR, "exemplars.txt"), encoding="utf-8"):
 # letters that check finds are one text each (a Uyghur line labelled Urdu, the
 # Esperanto alphabet inside an Indonesian text) or French words in one Haitian
 # document ("Volonté", "inaliénables"): not letters of those languages.
-CLDR_MISSES = {"ne": [0x931]}
+#
+# Marathi writes the candra a "ॲ" (U+0972), its own letter for the English "a" of
+# "ॲप"/"ॲक्सेस" (beside अ + ZWJ + ॅ, "अ‍ॅप"): 150 of 4,305 Marathi texts, none of
+# the Hindi, Nepali or Sanskrit ones (2026-11-04). CLDR gives it no language at
+# all, so it said nothing.
+CLDR_MISSES = {"ne": [0x931], "mr": [0x972]}
 for lang, cps in CLDR_MISSES.items():
     for c in cps: EXEMPLARS[lang] |= spellings(c)
 # And the other way round (owner, 2026-10-28: "Baki Aur aksharon Ke Sath aur
@@ -448,6 +453,33 @@ for c in JOINED_NEUTRAL:
     viramas = [v for v in UD if UD[v][3] == "9" and SCRIPT.get(v) == SCRIPT.get(c)]
     assert len(viramas) == 1, (hex(c), viramas)
     JOINED.append((c, viramas[0]))
+# A sign that says nothing after one particular letter: Hindi writes ॉ also as
+# ा + ॅ ("अनलाॅक", "काॅल": 9 of 10 Hindi texts with ॅ), so ॅ after ा is not
+# Marathi's ॅ (TEXT_NEVER above).
+JOINED_NEUTRAL_AFTER = [(0x945, 0x93E)]
+JOINED += JOINED_NEUTRAL_AFTER
+# LETTERS IN A LANGUAGE'S OWN CLDR ALPHABET THAT ITS TEXTS NEVER WRITE (owner,
+# 2026-11-04: "Hindi aur Marathi ... fix karna hai"). CLDR's main set for Hindi
+# and Nepali is the whole Devanagari alphabet, so a letter there ruled neither
+# out, and a Marathi label CLD2 calls Hindi ("फॅक्स", "वेळेचे शेड्यूल", "अ‍ॅप्स
+# सेटिंग्ज") stayed Hindi. Chosen on the language suite's TUNE half only (about
+# 2,150 texts a language) -- a letter that half of a language's texts never
+# write while a sibling of the script writes it in 1% or more -- and then
+# checked on the held-out half:
+#   hi  ळ ङ ॅ    ळ: 0 tune / 0 held-out Hindi texts, Marathi 9.6%; ङ: 0 / 0,
+#                Nepali 6.2%; ॅ on a consonant ("फॅक्स", "अ‍ॅप"): 0 / 1, Marathi
+#                14%. Hindi's own ॅ is after ा ("अनलाॅक", "काॅल" -- ा + ॅ drawn
+#                as ॉ), and there it says nothing (JOINED_NEUTRAL_AFTER below).
+#   mr  ङ        0 / 0, Nepali 6.2%.
+#   ne  ऑ ळ ॅ ॉ  0 / 0 each; Hindi and Marathi write ॉ in 13%, ऑ in 2%.
+# Left alone: Nepali's ऐ (none of the suite's Nepali texts write it, but it is a
+# vowel of Nepali words -- "ऐन", "ऐतिहासिक"), the avagraha ऽ (Sanskrit's; too few
+# Sanskrit texts to judge the others by), and every Sanskrit letter.
+TEXT_NEVER = {"hi": [0x919, 0x933, 0x945], "mr": [0x919], "ne": [0x911, 0x933, 0x945, 0x949]}
+for lang, cps in TEXT_NEVER.items():
+    for c in cps:
+        assert c in MAIN.get(lang, set()), "%s: U+%04X is not in its own alphabet (CLDR_FOREIGN's case)" % (lang, c)
+        for x in case_forms(c): EXEMPLARS[lang].discard(x)
 NO_CLDR_LOCALE = {"hmn", "sm"}
 NOT_MLKIT = {"sa", "as"}
 SLOT_LETTERS = {}          # slot -> {code point: bits of the languages that write it}
@@ -633,8 +665,9 @@ h.append("// The languages of slot `slot` (bits as above) that write code point 
          "static inline uint64_t uniLetterLangs(int slot, int cp) {\n"
          "    switch (slot) {\n%s\n    }\n    return 0;\n}\n"
          % "\n".join("    case %d: return uniMask(kUniLetterLangs%d, cp);" % (s, s) for s in sorted(SLOT_LETTERS)))
-h.append("// A letter that says nothing beside its script's virama: joined into a conjunct it\n"
-         "// looks like another language's letter (see the generator).\n"
+h.append("// A letter that says nothing beside one sign: its script's virama (joined into a\n"
+         "// conjunct it looks like another language's letter), or Devanagari's aa before the\n"
+         "// candra e (Hindi's other spelling of the candra o). See the generator.\n"
          "struct UniJoined { int32_t letter, virama; };\n"
          "#define EV_JOINED_NEUTRAL_COUNT %d\n"
          "static const UniJoined kUniJoinedNeutral[EV_JOINED_NEUTRAL_COUNT] = {%s};\n"

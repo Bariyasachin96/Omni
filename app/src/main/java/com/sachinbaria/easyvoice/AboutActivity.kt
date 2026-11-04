@@ -73,6 +73,19 @@ private val THANKS = listOf("Adil Hussain Shaikh", "Naresh Kushmi", "Rini Singh"
 
 private const val CHANNEL_URL = "https://t.me/visionhacks"
 
+// THE DEVELOPER'S OWN WORDS STAY IN CODE, NOT IN strings.xml (owner,
+// 2026-11-04: "copyright or developer name ... x m l Mein vah chijen Nahin aani
+// chahie ... translate nahin karna chahie"). Play Console translates every
+// string in strings.xml; these lines are the owner's own -- who made the app,
+// whose team it belongs to, the thanks, the channel, the copyright -- and read
+// the same in every language. The page's own labels (About, Version, About this
+// app, Read user guide) stay in strings.xml and are translated.
+private const val ABOUT_PART_OF = "Easy Voice is a part of Vision Hacks."
+private const val ABOUT_DEVELOPER = "Developer and maintainer: Sachin Baria"
+private const val ABOUT_THANKS = "Huge thanks to"
+private const val ABOUT_TELEGRAM = "Join our Telegram channel: @visionhacks"
+private const val ABOUT_COPYRIGHT = "Copyright © 2026 Sachin Baria. All rights reserved."
+
 // Version comes from the build itself -- BuildConfig.VERSION_NAME is the
 // versionName in app/build.gradle.kts, written by AGP at compile time -- so it
 // is this build's real value with no PackageManager call and no API-33 branch
@@ -97,20 +110,20 @@ fun AboutScreen() {
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
             )
-            SettingDescription(stringResource(R.string.about_part_of))
+            SettingDescription(ABOUT_PART_OF)
             SettingDescription(stringResource(R.string.about_version, versionName))
             // In the centre and highlighted, as asked: larger, bold and in the
             // theme's accent, `primary` (12.32:1 on the dark page, 6.68:1 on the
             // light one). One Text, so a screen reader says it in one stop.
             Text(
-                text = stringResource(R.string.about_developer),
+                text = ABOUT_DEVELOPER,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
             )
-            SectionHeader(stringResource(R.string.about_thanks))
+            SectionHeader(ABOUT_THANKS)
             for (name in THANKS) SettingDescription(name)
             SectionHeader(stringResource(R.string.about_this_app_header))
             SettingDescription(stringResource(R.string.about_this_app))
@@ -125,13 +138,13 @@ fun AboutScreen() {
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                EvButton(stringResource(R.string.about_telegram), Modifier.weight(1f).fillMaxHeight()) {
+                EvButton(ABOUT_TELEGRAM, Modifier.weight(1f).fillMaxHeight()) {
                     openLink(context, CHANNEL_URL)
                 }
                 EvButton(stringResource(R.string.about_read_guide), Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
             }
             Spacer(Modifier.height(8.dp))
-            SettingDescription(stringResource(R.string.about_copyright))
+            SettingDescription(ABOUT_COPYRIGHT)
         }
     }
     if (guideOpen) UserGuideDialog(onDismiss = { guideOpen = false })

@@ -1,6 +1,7 @@
 
 #include <jni.h>
 #include <string>
+#include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <vector>
@@ -1917,6 +1918,7 @@ struct Cld2Cache {
     std::unordered_map<std::string, std::string> spans;         // script byte + span bytes -> language
     std::unordered_map<std::string, std::string> windows;       // window bytes -> detectWindowLang's answer
     std::unordered_map<std::string, Cld2Unit> units;           // script byte + sentence bytes -> CLD2's answer
+    std::unordered_map<std::string, double> hinted;            // language + sentence bytes -> cld2HintedScore
 };
 static const size_t kCld2CacheMax = 256;
 // CLD2 READS ONLY WELL-FORMED UTF-8, AND A U+0000 IS NOT (2026-10-07). Found by
@@ -2420,7 +2422,7 @@ static std::string nameRunAlone(const std::string& text, const ScriptRun& run, c
     // What follows depends on the script, these bytes and the hint state, and
     // nothing else: answered from the cache when it can be.
     Cld2Cache& cache = cld2Cache();
-    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.spanHints = hintState; }
+    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.hinted.clear(); cache.spanHints = hintState; }
     std::string cacheKey;
     cacheKey.reserve((size_t)detectBytes + 1);
     cacheKey += (char)script;
@@ -2508,10 +2510,15 @@ static std::string nameRunAlone(const std::string& text, const ScriptRun& run, c
 //    1. its letters (CLDR's exemplar characters, unicode_tables.h): a letter
 //       one enabled language writes and another never does settles it --
 //       "ٹ ڈ ڑ ں ے ہ ک ی" are Urdu's and never Arabic's, "ة ي ك ى" Arabic's and
-//       never Urdu's, the danda "।" is Hindi's and never Marathi's;
+//       never Urdu's, the danda "।" is Hindi's and never Marathi's, "ळ ॲ" and
+//       "ॅ" on a consonant Marathi's and never Hindi's (TEXT_NEVER) -- unless
+//       the only such letters are ones another keyboard types (ي ك for ی ک) and
+//       CLD2 reliably names the language they ruled out (kKeyboardWords);
 //    2. CLD2 on the sentence's whole text, when CLD2 names first a language
 //       its letters allow, calls itself reliable, and the sentence has
-//       enough lettered words to judge by (kSureWords);
+//       enough lettered words to judge by (kSureWords); a sentence CLD2 calls
+//       Hindi that reads nearly as well as Marathi or Nepali is that language,
+//       but not sure (kCloseScoreLog);
 //    3. otherwise the language the script was last read in -- set by the
 //       last sure sentence, this utterance or one before it (a short label
 //       after a Marathi page is Marathi);
@@ -2588,9 +2595,10 @@ static std::vector<LetterLang> letterLangs(int s, const std::vector<std::string>
     }
     return info;
 }
-// A letter beside its script's virama that says nothing there
-// (kUniJoinedNeutral): Bengali's ra as reph or ra-phala looks like
-// Assamese's, and Assamese text has it.
+// A letter beside one sign that says nothing there (kUniJoinedNeutral):
+// Bengali's ra as reph or ra-phala (beside the virama) looks like Assamese's,
+// and Assamese text has it; Devanagari's candra e after aa ("अनलाॅक") is
+// Hindi's other spelling of the candra o, not Marathi's candra e.
 static bool joinedNeutral(int32_t cp, int32_t prev, int32_t next){
     for(const UniJoined& j : kUniJoinedNeutral)
         if(cp == j.letter && (prev == j.virama || next == j.virama)) return true;
@@ -2603,8 +2611,27 @@ static bool joinedNeutral(int32_t cp, int32_t prev, int32_t next){
 // `lettersOnly`: a word's own letters and marks alone, not the punctuation
 // around them -- a sentence's "۔" after an Arabic quotation's last word is
 // the Urdu sentence's, not that word's.
+// THE SAME LETTER ON ANOTHER KEYBOARD (owner, 2026-11-04: "Arabic keyboard se
+// type ki gayi Persian Arabic padhi jaati hai ... fix karna hai"). An Arabic
+// keyboard types Persian's and Urdu's yeh ی and keheh ک as ي and ك (and the
+// final yeh as ى); a Persian one types Arabic's ي ى ك as ی and ک. Persian and
+// Urdu never write ي ك in their own spelling and Arabic never writes ی ک, so
+// one such letter ruled the language out -- a Persian sentence typed on an
+// Arabic keyboard was Arabic, whatever its words were. Each of these letters
+// stands also for its counterpart where `fold` asks for it (see
+// nameSharedSentences: only CLD2's own reading of the whole sentence may use
+// that).
+static int kbCounterparts(int32_t cp, int32_t out[2]){
+    switch(cp){
+        case 0x64A: case 0x649: out[0] = 0x6CC; return 1;          // ي ى -> ی
+        case 0x6CC: out[0] = 0x64A; out[1] = 0x649; return 2;     // ی -> ي ى
+        case 0x643: out[0] = 0x6A9; return 1;                     // ك -> ک
+        case 0x6A9: out[0] = 0x643; return 1;                     // ک -> ك
+    }
+    return 0;
+}
 static uint64_t lettersAllow(int s, const char* bytes, size_t len, const std::vector<LetterLang>& info,
-                             bool lettersOnly = false){
+                             bool lettersOnly = false, bool fold = false){
     const size_t L = std::min<size_t>(info.size(), 64);
     uint64_t allowed = allOf(L), open = 0;
     for(size_t l = 0; l < L; l++) if(info[l].open) open |= 1ULL << l;
@@ -2613,7 +2640,12 @@ static uint64_t lettersAllow(int s, const char* bytes, size_t len, const std::ve
     for(size_t k = 0; k < cps.size(); k++){
         if(lettersOnly && !isLetterCodepoint(cps[k]) && !uniIn(kUniMark, cps[k])) continue;
         const int32_t prev = k ? cps[k - 1] : -1, next = k + 1 < cps.size() ? cps[k + 1] : -1;
-        const uint64_t writers = joinedNeutral(cps[k], prev, next) ? 0 : uniLetterLangs(s, (int)cps[k]);
+        uint64_t writers = joinedNeutral(cps[k], prev, next) ? 0 : uniLetterLangs(s, (int)cps[k]);
+        if(fold && s == 3 && writers){
+            int32_t other[2];
+            const int n = kbCounterparts(cps[k], other);
+            for(int q = 0; q < n; q++) writers |= uniLetterLangs(s, (int)other[q]);
+        }
         if(!writers) continue;
         uint64_t claim = 0;
         for(size_t l = 0; l < L; l++) if(info[l].bit >= 0 && ((writers >> info[l].bit) & 1)) claim |= 1ULL << l;
@@ -2712,7 +2744,7 @@ static const Cld2Unit& cld2Unit(const char* bytes, int len, int script, const Hi
         while(detectBytes > 0 && ((unsigned char)bytes[detectBytes] & 0xC0) == 0x80) detectBytes--;
     }
     Cld2Cache& cache = cld2Cache();
-    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.spanHints = hintState; }
+    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.hinted.clear(); cache.spanHints = hintState; }
     std::string key;
     key.reserve((size_t)detectBytes + 1);
     key += (char)script;
@@ -2734,6 +2766,37 @@ static const Cld2Unit& cld2Unit(const char* bytes, int len, int script, const Hi
                                                 u.lang3, u.percent3, score3, nullptr, &textBytes, &u.reliable);
     if(cache.units.size() >= kCld2CacheMax) cache.units.clear();
     return cache.units.emplace(std::move(key), u).first->second;
+}
+// CLD2's score for a sentence read as `lang`: CLD2 told (its language hint)
+// that the text is that language, how well the text fits that language's
+// tables -- the normalized score of its answer, 0 when even then it names
+// another language. Cached with the sentence answers.
+static double cld2HintedScore(const char* bytes, int len, CLD2::Language lang){
+    int detectBytes = len;
+    if(detectBytes > 1024){
+        detectBytes = 1024;
+        while(detectBytes > 0 && ((unsigned char)bytes[detectBytes] & 0xC0) == 0x80) detectBytes--;
+    }
+    Cld2Cache& cache = cld2Cache();
+    std::string key = std::to_string((int)lang);
+    key += '\x01';
+    key.append(bytes, (size_t)detectBytes);
+    auto hit = cache.hinted.find(key);
+    if(hit != cache.hinted.end()) return hit->second;
+    CLD2::CLDHints hints = {nullptr, nullptr, CLD2::UNKNOWN_ENCODING, lang};
+    CLD2::Language lang3[3];
+    int percent3[3];
+    double score3[3];
+    int textBytes = 0;
+    bool reliable = false;
+    std::string clean;
+    const char* safe = cld2Bytes(bytes, detectBytes, clean);
+    const CLD2::Language summary = CLD2::ExtDetectLanguageSummary(safe, detectBytes, true, &hints, 0x4000,
+                                                                  lang3, percent3, score3, nullptr, &textBytes, &reliable);
+    const double score = summary == lang ? score3[0] : 0.0;
+    if(cache.hinted.size() >= kCld2CacheMax) cache.hinted.clear();
+    cache.hinted.emplace(std::move(key), score);
+    return score;
 }
 // The first of `langs` CLD2 names for a sentence -- its summary, then its top
 // three, each covering at least one percent -- that `allowed` allows, and
@@ -2794,6 +2857,45 @@ static bool lettersSwitchWords(int s){ return s == 2 || s == 3 || s == 6; }
 // ones to Urdu: 99.8 -> 98.4% at 0.3), and on Han there are no spaces to count
 // words by (Chinese 93 -> 37% at 2).
 static const int kSureWords[7] = {1, 1, 1, 1, 3, 1, 1};
+// A sentence whose letters rule a language out only through the keyboard it was
+// typed on (kbCounterparts) is that language when CLD2, reading the whole
+// sentence, names it first and calls itself reliable, and the sentence has at
+// least this many lettered words (owner, 2026-11-04). Measured over the language
+// suite's held-out Arabic-script texts, typed again with the other keyboard's
+// letters: Persian with ي ك read right 71.0 -> 87.7%, Arabic with ی ک 39.7 ->
+// 75.7%, Urdu with ي ك 72.8 -> 73.7% (its own letters ے ہ ں decide it anyway);
+// at 3 words 86.8 / 70.2%. The suite's own texts: two Persian sentences typed
+// with ك ي ("ما را به راه راست هدايت كن") Persian now, one three-word Arabic
+// line ("لكل فرد حق", CLD2 says Urdu) Urdu now, nothing else changed. Letting
+// the keyboard letters count both ways everywhere -- every word too -- read
+// keyboard text best (94%) and mixed text worst: an Urdu or Persian sentence
+// running into an Arabic one with no stop between, both right 85.3 -> 62.7%
+// (Urdu + Arabic), 37.0 -> 17.0% (Arabic + Persian). Not taken.
+static const int kKeyboardWords = 2;
+// HINDI BESIDE MARATHI OR NEPALI (owner, 2026-11-04: "Hindi aur Marathi ... fix
+// karna hai"). CLD2 reads most short Marathi and Nepali text as Hindi -- the
+// three are one close set in its tables and Hindi has the most text -- so a
+// Marathi label CLD2 cannot place ("स्थान सेटिंग्ज", "तू जर्मन बोलतेस का?") was
+// Hindi. Told the text IS Marathi (its language hint), CLD2 gives a score for how
+// well the text fits Marathi; a Hindi text scores far lower read as Marathi than
+// read as Hindi (over the suite's tune half, a median e^-1.5 of it), a Marathi
+// one CLD2 calls Hindi close to it (median e^-0.14). So a sentence CLD2 names
+// Hindi is Marathi (Nepali) when its score read as Marathi (Nepali) is above
+// e^kCloseScoreLog times its score read as Hindi -- and NOT sure: it does not set
+// the script's context, and where a context is set the context reads it, so a
+// Hindi page keeps its Hindi labels. CLD2's own numbers, no table of ours.
+// Measured on the held-out half, beside the letter rules (TEXT_NEVER):
+//   one text read alone      Marathi 91.2 -> 93.7%, Nepali 89.5 -> 91.2 / 91.6%,
+//                            Hindi 99.8 -> 99.3% (with Marathi), 99.4 -> 98.2%
+//                            (with Marathi and Nepali): labels alike in all
+//                            three ("नियंत्रण", "मोबाइल नेटवर्क") go the other way;
+//   two texts in one message both right +2.7 to +4.0 points;
+//   texts one after another  the language changing with P 0.1: Marathi 94.4 ->
+//                            95.3%, Nepali 94.3 -> 96.8%, Hindi 99.3 -> 99.1% (one
+//                            text of 580) and equal in every other set; P 0.3:
+//                            Hindi equal everywhere, Marathi and Nepali better.
+// At e^-0.05 half the gain and half the loss; at e^-0.15 and below more Hindi lost.
+static const double kCloseScoreLog = -0.1;
 static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::vector<std::string>& langs,
                                 const HintStatePtr& hintState){
     struct Word { size_t t; size_t r; RunWord w; bool sentence; };
@@ -2873,12 +2975,17 @@ static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::
     }
     const std::vector<LetterLang> info = letterLangs(s, langs);
     const uint64_t everyLang = allOf(L);
-    std::vector<uint64_t> letters(W, everyLang);
+    // Each word's letters, and on the Arabic script also with the other
+    // keyboard's letters counted as their counterparts (kbCounterparts).
+    std::vector<uint64_t> letters(W, everyLang), lettersKb(W, everyLang);
     for(size_t i = 0; i < W; i++){
         if(!words[i].w.letters) continue;
         const std::string& text = *texts[words[i].t].text;
-        const uint64_t a = lettersAllow(s, text.data() + words[i].w.start, (size_t)(words[i].w.end - words[i].w.start), info, true);
+        const char* at = text.data() + words[i].w.start;
+        const size_t n = (size_t)(words[i].w.end - words[i].w.start);
+        const uint64_t a = lettersAllow(s, at, n, info, true);
         letters[i] = a ? a : everyLang;
+        if(s == 3){ const uint64_t k = lettersAllow(s, at, n, info, true, true); lettersKb[i] = k ? k : everyLang; }
     }
     auto sameRun = [&](size_t x, size_t y) { return words[x].t == words[y].t && words[x].r == words[y].r; };
     // A unit's text: each run's part of it -- a whole run with the spaces and
@@ -2897,7 +3004,8 @@ static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::
         }
         return joined;
     };
-    struct Unit { uint64_t own; size_t lang; bool sure; size_t pick; bool guest; int lettered; };
+    // kb: named by CLD2 against letters another keyboard typed (kKeyboardWords).
+    struct Unit { uint64_t own; size_t lang; bool sure; size_t pick; bool guest; int lettered; bool kb; };
     std::vector<Unit> named(units.size());
     for(size_t u = 0; u < units.size(); u++){
         Unit& n = named[u];
@@ -2907,15 +3015,44 @@ static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::
         // The sentence's letters and marks together (the danda, "۔" count here).
         n.own = lettersAllow(s, joined.data(), joined.size(), info);
         if(!n.own) n.own = everyLang;          // letters that rule each other out say nothing
+        // The same with the other keyboard's letters counted as theirs.
+        uint64_t ownKb = n.own;
+        if(s == 3){ ownKb = lettersAllow(s, joined.data(), joined.size(), info, false, true); if(!ownKb) ownKb = everyLang; }
         n.guest = guest[units[u].first] != 0;
         n.lang = L;
         n.sure = false;
         n.pick = L;
-        if(n.own != everyLang && oneBit(n.own)){ n.lang = firstBit(n.own); n.sure = true; continue; }
+        n.kb = false;
+        if(ownKb == n.own && n.own != everyLang && oneBit(n.own)){ n.lang = firstBit(n.own); n.sure = true; continue; }
         const Cld2Unit answer = cld2Unit(joined.data(), (int)joined.size(), s, hintState);
         bool top = false;
+        if(ownKb != n.own){
+            // Letters another keyboard types ruled a language out: CLD2's own
+            // reliable first answer may still name it (kKeyboardWords); else
+            // the letters decide as before.
+            const size_t kbPick = cld2Pick(answer, langs, ownKb, top);
+            if(kbPick < L && !allows(n.own, kbPick) && top && answer.reliable && n.lettered >= kKeyboardWords){
+                n.lang = kbPick; n.sure = true; n.own = ownKb; n.kb = true; continue;
+            }
+            if(n.own != everyLang && oneBit(n.own)){ n.lang = firstBit(n.own); n.sure = true; continue; }
+        }
         n.pick = cld2Pick(answer, langs, n.own, top);
-        if(n.pick < L && top && answer.reliable && n.lettered >= kSureWords[s]){ n.lang = n.pick; n.sure = true; }
+        bool closeScore = false;
+        if(s == 4 && n.pick < L && canonicalLanguage(langs[n.pick]) == "hi"){
+            // Hindi beside Marathi or Nepali: CLD2's scores read as each (kCloseScoreLog).
+            double hindi = -1.0, best = kCloseScoreLog;
+            size_t to = L;
+            for(size_t l = 0; l < L; l++){
+                const std::string c = canonicalLanguage(langs[l]);
+                if((c != "mr" && c != "ne") || !allows(n.own, l)) continue;
+                if(hindi < 0) hindi = cld2HintedScore(joined.data(), (int)joined.size(), CLD2::HINDI);
+                const double other = cld2HintedScore(joined.data(), (int)joined.size(), c == "mr" ? CLD2::MARATHI : CLD2::NEPALI);
+                const double v = std::log((other + 1.0) / (hindi + 1.0));
+                if(v > best){ best = v; to = l; }
+            }
+            if(to < L){ n.pick = to; closeScore = true; }
+        }
+        if(n.pick < L && top && answer.reliable && n.lettered >= kSureWords[s] && !closeScore){ n.lang = n.pick; n.sure = true; }
     }
     // The script's first enabled language (the table setLanguageHints builds),
     // where nothing else names one.
@@ -2960,13 +3097,15 @@ static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::
             size_t lastLang = L;
             for(size_t i = units[u].first; i <= units[u].second; i++){
                 if(!words[i].w.letters) continue;
-                const uint64_t a = letters[i];
+                // In a sentence CLD2 named against another keyboard's letters,
+                // those letters do not take a word away from it.
+                const uint64_t a = named[u].kb ? lettersKb[i] : letters[i];
                 if(a == everyLang || allows(a, own) || !oneBit(a)) continue;
                 const size_t f = firstBit(a);
                 if(lastForeign < W && lastLang == f){
                     bool fits = true;
                     for(size_t k = lastForeign + 1; k < i && fits; k++)
-                        if(words[k].w.letters && !allows(letters[k], f)) fits = false;
+                        if(words[k].w.letters && !allows(named[u].kb ? lettersKb[k] : letters[k], f)) fits = false;
                     if(fits) for(size_t k = lastForeign + 1; k < i; k++) wordLang[k] = f;
                 }
                 wordLang[i] = f;

@@ -8,16 +8,15 @@ object EngineFinder {
         if (code == "cmn" || code == "lzh" || code == "gan" || code == "hak") "zho" else code
     } catch (_: Exception) { "zxx" }
 }
+fun localeOf(language: String, country: String = "", variant: String = ""): java.util.Locale = java.util.Locale(language, country, variant)
 class Prefs(val map: Map<String, Any>) {
-    fun getInt(k: String, d: Int) = map[k] as Int? ?: d
-    fun getString(k: String, d: String?) = map[k] as String? ?: d
-    fun getBoolean(k: String, d: Boolean) = map[k] as Boolean? ?: d
     // DataStore's read (2026-10-07): prefs[typedKey] answers the value or null,
     // the key's identity being its name -- as androidx Preferences.Key is.
     @Suppress("UNCHECKED_CAST")
     operator fun <T> get(k: PKey<T>): T? = map[k.name] as T?
 }
 class PKey<T>(val name: String)
+class Editor(val m: HashMap<String, Any>) { operator fun <T> set(k: PKey<T>, v: T) { m[k.name] = v as Any } }
 fun intPreferencesKey(n: String) = PKey<Int>(n)
 fun stringPreferencesKey(n: String) = PKey<String>(n)
 fun booleanPreferencesKey(n: String) = PKey<Boolean>(n)
@@ -25,16 +24,33 @@ class Context(val prefs: Prefs)
 fun describe(list: List<LangEntry>) = list.joinToString("\n") {
     "${it.displayName}|${it.iso3}|${it.speed}|${it.volume}|${it.pitch}|${it.variant}|${it.enginePkg}|${it.localeTag}|${it.disabled}|${it.enginePkgs}"
 }
+// ONE ROW PER LANGUAGE (owner, 2026-11-04). The tree's rebuildFromScan against
+// the reference's:
+//   * voices that all use two-letter codes (every Google voice): the SAME list,
+//     field for field, names and engines included;
+//   * any voices (three-letter codes, cmn/hak, unknown codes, empty): no code
+//     twice; every code the reference listed is still listed, with the same
+//     settings and at least the same engines; every voice of a listed code
+//     reaches that row;
+//   * the ticked flags written: exactly the languages whose stored flag was
+//     missing or changed, with the flag the row now has.
 fun main() {
     val rnd = java.util.Random(13)
-    val locales = (java.util.Locale.getAvailableLocales().toList() + listOf(java.util.Locale("cmn"), java.util.Locale("xx"), java.util.Locale(""), java.util.Locale("iw", "IL"), java.util.Locale("he")))
-        .filter { true }
+    val all = java.util.Locale.getAvailableLocales().toList() + listOf(java.util.Locale("cmn"), java.util.Locale("cmn", "CN"),
+        java.util.Locale("hak"), java.util.Locale("zho", "CHN"), java.util.Locale("deu", "DEU"), java.util.Locale("eng", "USA"),
+        java.util.Locale("nob"), java.util.Locale("ful"), java.util.Locale("xx"), java.util.Locale(""), java.util.Locale("iw", "IL"),
+        java.util.Locale("he"), java.util.Locale("jw"), java.util.Locale("sh"))
+    // Two-letter codes the platform knows. One it cannot turn into three letters
+    // (jw, sh, xx) is "zxx", and all of them share that one key: those rows are
+    // ONE row now, so they belong to the second pool.
+    val twoLetter = all.filter { it.language.length == 2 && EngineFinder.iso3Of(it) != "zxx" }
     val pkgs = listOf("com.google.android.tts", "com.eloq", "com.voc", "com.x.my_tts")
     var cases = 0; var bad = 0
-    for (def in listOf("en", "hi", "tr", "de")) {
+    fun fail(msg: String) { bad++; if (bad < 4) println(msg) }
+    for ((pool, sameExpected) in listOf(twoLetter to true, all to false)) for (def in listOf("en", "hi", "tr", "de")) {
         java.util.Locale.setDefault(java.util.Locale.forLanguageTag(def))
-        repeat(3000) {
-            val voices = List(rnd.nextInt(300)) { EngineFinder.ScanVoice(pkgs[rnd.nextInt(pkgs.size)], locales[rnd.nextInt(locales.size)]) }
+        repeat(2000) {
+            val voices = List(rnd.nextInt(300)) { EngineFinder.ScanVoice(pkgs[rnd.nextInt(pkgs.size)], pool[rnd.nextInt(pool.size)]) }
             val map = HashMap<String, Any>()
             for (v in voices) {
                 val iso = EngineFinder.iso3Of(v.locale)
@@ -45,28 +61,58 @@ fun main() {
             }
             val ctx = Context(Prefs(map))
             val only = rnd.nextBoolean(); val mode = listOf(0, 1, 2, 3, 4, 5)[rnd.nextInt(6)]
-            val required = List(rnd.nextInt(4)) { EngineFinder.iso3Of(locales[rnd.nextInt(locales.size)]) }
-            OldR.persisted = 0; NewR.persisted = 0
-            val a = describe(OldR.rebuildFromScan(ctx, only, mode, required, voices))
-            val b = describe(NewR.rebuildFromScan(ctx, only, mode, required, voices))
+            val required = List(rnd.nextInt(4)) { EngineFinder.iso3Of(pool[rnd.nextInt(pool.size)]) }
+            NewR.writes.clear()
+            val oldList = OldR.rebuildFromScan(ctx, only, mode, required, voices)
+            val newList = NewR.rebuildFromScan(ctx, only, mode, required, voices)
             cases++
-            if (a != b || OldR.persisted != NewR.persisted) { bad++; if (bad < 3) println("DIFF\n$a\n--\n$b") }
+            if (sameExpected) {
+                if (describe(oldList) != describe(newList)) fail("DIFF (two-letter voices)\n${describe(oldList)}\n--\n${describe(newList)}")
+            } else {
+                val codes = newList.map { it.iso3.lowercase() }
+                if (codes.size != codes.toSet().size) fail("a code listed twice: $codes")
+                for (o in oldList) {
+                    val e = newList.firstOrNull { it.iso3.equals(o.iso3, true) }
+                    if (e == null) { fail("lost ${o.iso3}"); continue }
+                    if (e.speed != o.speed || e.volume != o.volume || e.pitch != o.pitch || e.variant != o.variant ||
+                        e.enginePkg != o.enginePkg || e.localeTag != o.localeTag || e.disabled != o.disabled) fail("settings of ${o.iso3} differ")
+                    if (!e.enginePkgs.containsAll(o.enginePkgs)) fail("engines of ${o.iso3} lost: ${o.enginePkgs} -> ${e.enginePkgs}")
+                }
+                for (e in newList) for (v in voices) {
+                    if (mode == 3 && !v.pkg.equals(EngineFinder.builtInEngine, true)) continue
+                    if (EngineFinder.iso3Of(v.locale).equals(e.iso3, true) && !e.enginePkgs.contains(v.pkg)) { fail("voice of ${e.iso3} on ${v.pkg} not in its row"); break }
+                }
+            }
+            // The flags written: every code a row was built for, whose stored
+            // flag was missing or differs from the row's.
+            val built = LinkedHashMap<String, Boolean>()
+            val full = NewR.rebuildFromScan(ctx, false, mode, required, voices)
+            NewR.writes.clear(); NewR.rebuildFromScan(ctx, only, mode, required, voices)
+            for (e in full) built[e.iso3] = e.disabled
+            for ((iso, decided) in built) {
+                val stored = map[iso + "_disabled"] as Boolean?
+                val written = NewR.writes[iso + "_disabled"] as Boolean?
+                if (stored != decided && written != decided) fail("$iso: stored $stored, row $decided, written $written")
+                if (stored == decided && written != null) fail("$iso: rewritten although unchanged")
+            }
+            for (k in NewR.writes.keys) if (!built.containsKey(k.removeSuffix("_disabled"))) fail("wrote $k for no row")
         }
     }
-    // Two display names with ONE iso3 ("cmn" and Chinese both resolve to zho).
-    // Both read the same zho_disabled and the same `required`, so one cannot be
-    // filtered out while the other is kept -- which is why registering a
-    // filtered entry in the map would change nothing either. Checked anyway.
-    for (firstDisabled in listOf(true, false)) for (only in listOf(true, false)) {
-        val voices = listOf(EngineFinder.ScanVoice("com.a", java.util.Locale("cmn")), EngineFinder.ScanVoice("com.b", java.util.Locale("zh", "CN")),
-            EngineFinder.ScanVoice("com.c", java.util.Locale("zh", "TW")), EngineFinder.ScanVoice("com.d", java.util.Locale("cmn", "CN")))
-        val ctx = Context(Prefs(mapOf("zho_disabled" to firstDisabled)))
-        val a = describe(OldR.rebuildFromScan(ctx, only, 4, if (firstDisabled) emptyList() else listOf("zho"), voices))
-        val b = describe(NewR.rebuildFromScan(ctx, only, 4, if (firstDisabled) emptyList() else listOf("zho"), voices))
+    // The reported case: Chinese as zh_CN (Google), zho_CHN and cmn (three-letter
+    // engines). One row, named Chinese, ticked once ticked, holding all three engines.
+    java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+    val voices = listOf(EngineFinder.ScanVoice("com.google.android.tts", java.util.Locale("zh", "CN")),
+        EngineFinder.ScanVoice("com.eloq", java.util.Locale("zho", "CHN")), EngineFinder.ScanVoice("com.voc", java.util.Locale("cmn")),
+        EngineFinder.ScanVoice("com.voc", java.util.Locale("hak")), EngineFinder.ScanVoice("com.google.android.tts", java.util.Locale("zh", "TW")))
+    for (ticked in listOf(true, false)) {
+        val list = NewR.rebuildFromScan(Context(Prefs(mapOf("zho_disabled" to !ticked))), false, 4, emptyList(), voices)
         cases++
-        if (a != b) { bad++; if (bad < 3) println("DIFF fixed\n$a\n--\n$b") }
+        if (list.size != 1 || list[0].displayName != "Chinese" || list[0].disabled == ticked ||
+            list[0].enginePkgs.toSet() != setOf("com.google.android.tts", "com.eloq", "com.voc")) fail("Chinese: ${describe(list)}")
+        val oldRows = OldR.rebuildFromScan(Context(Prefs(mapOf("zho_disabled" to !ticked))), false, 4, emptyList(), voices)
+        println("Chinese, ticked=$ticked: before ${oldRows.size} rows (${oldRows.joinToString { it.displayName }}), now ${describe(list)}")
     }
-    println("cases $cases  differ $bad")
-    println(if (bad == 0) "IDENTICAL" else "FAILED")
+    println("cases $cases  wrong $bad")
+    println(if (bad == 0) "ALL PASS" else "FAILED")
     if (bad != 0) kotlin.system.exitProcess(1)
 }

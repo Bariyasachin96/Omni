@@ -11,8 +11,11 @@
   the sentence spoken when a voice has no sample, the sample text returned to
   Android's settings, the log's share subject, log lines, the per-language
   sample sentences (SampleTexts.kt, each in its own language), language and
-  engine names (from the system and the engines), and the About page's helpers'
-  names. The user guide is res/raw/user_guide.txt, the owner's own file.
+  engine names (from the system and the engines), and the About page's own words
+  about its developer (owner, 2026-11-04: never translated): the team, the
+  developer and maintainer, the thanks and the helpers' names, the Telegram
+  channel and the copyright, kept in AboutActivity.kt. The user guide is
+  res/raw/user_guide.txt, the owner's own file.
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" translatable="false">Easy Voice</string>
@@ -174,16 +177,10 @@
 
     <!-- About screen and the user guide -->
     <string name="about_header">About</string>
-    <string name="about_part_of"><xliff:g id="app_name">Easy Voice</xliff:g> is a part of <xliff:g id="team">Vision Hacks</xliff:g>.</string>
     <string name="about_version">Version: <xliff:g id="version" example="1.0">%1$s</xliff:g></string>
-    <string name="about_developer">Developer and maintainer: <xliff:g id="developer">Sachin Baria</xliff:g></string>
-    <string name="about_thanks">Huge thanks to</string>
     <string name="about_this_app_header">About this app</string>
     <string name="about_this_app"><xliff:g id="app_name">Easy Voice</xliff:g> is a TTS engine that works with the other TTS engines on your phone. It sends each language to the engine you set up for it, and numbers and punctuation can be read in a language of your choice.</string>
-    <!-- Button that opens the Telegram channel. -->
-    <string name="about_telegram">Join our <xliff:g id="service">Telegram</xliff:g> channel: <xliff:g id="channel">\@visionhacks</xliff:g></string>
     <string name="about_read_guide">Read user guide</string>
-    <string name="about_copyright">Copyright © 2026 <xliff:g id="developer">Sachin Baria</xliff:g>. All rights reserved.</string>
     <string name="toast_no_link_app">No app on this phone can open this link</string>
     <string name="guide_title">User guide</string>
     <!-- Button that closes the user guide. -->

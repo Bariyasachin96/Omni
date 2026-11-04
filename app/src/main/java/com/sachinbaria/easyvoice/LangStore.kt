@@ -184,9 +184,14 @@ object LangStore {
         //   two "keep the previous state" early returns -- e0 always clears and
         //     replaces, even with nothing parsed.
         var index = 0
+        // An older build could save one code twice (two rows of one language, see
+        // rebuildFromScan); both rows read the same keys, so the second is the
+        // first again and is skipped.
+        val loadedCodes = HashSet<String>()
         while (true) {
             val iso = settings[stringPreferencesKey("language_$index")] ?: ""
             if (iso.isEmpty()) break
+            if (!loadedCodes.add(iso.lowercase(java.util.Locale.ROOT))) { index++; continue }
             val speed = settings[intPreferencesKey(iso + "_speed")] ?: 100
             val pitch = settings[intPreferencesKey(iso + "_pitch")] ?: 100
             val volume = settings[intPreferencesKey(iso + "_volume")] ?: 100
@@ -377,6 +382,30 @@ object LangStore {
         val keyed = items.map { Pair(sortKey(name(it)), it) }
         return keyed.sortedWith { left, right -> collator.compare(left.first, right.first) }.map { it.second }
     }
+    // Three-letter code -> the platform's own two-letter code for it
+    // (Locale.getISOLanguages), so a language's row has one name whichever engine
+    // spelled it: zho -> zh, deu -> de, nob -> nb. A code with no two-letter form
+    // (fil, yue, haw ...) is not in it.
+    private val twoLetterOf: Map<String, String> by lazy {
+        val map = HashMap<String, String>(256)
+        for (iso2 in java.util.Locale.getISOLanguages()) {
+            val iso3 = try { localeOf(iso2).isO3Language } catch (_: Exception) { "" }
+            if (iso3.isNotEmpty() && !map.containsKey(iso3)) map[iso3] = iso2
+        }
+        map
+    }
+    // The name a language's row shows: the display name of its two-letter code
+    // when it has one, else the voice's own. For a voice that already uses the
+    // two-letter code (every Google voice) this is exactly the name it had.
+    @JvmStatic
+    fun languageListName(locale: java.util.Locale, iso3: String): String {
+        val iso2 = twoLetterOf[iso3]
+        if (iso2 != null && !iso2.equals(locale.language, true)) {
+            val name = try { localeOf(iso2).getDisplayLanguage() } catch (_: Exception) { "" }
+            if (name.isNotEmpty() && !name.equals(iso2, true)) return name
+        }
+        return locale.getDisplayLanguage()
+    }
     @JvmStatic
     @Synchronized
     fun rebuildFromScan(ctx: Context, onlyEnabled: Boolean, modeInt: Int, required: List<String>,
@@ -392,23 +421,49 @@ object LangStore {
         // answer: the FIRST entry with that iso3, compared ignoring case), and
         // the two lookups are made once per language. Same entries, same order
         // (tools/verify/rebuild/run.sh).
+        //
+        // ONE ROW PER LANGUAGE (owner, 2026-11-04: "Chinese language select Nahin
+        // ho rahi ... jahan jahan per bhi problem ... Sabhi language"). Every
+        // setting of a language is keyed by its three-letter code -- "zho_disabled",
+        // "zho" (its voice), "zho_speed" -- but the list was de-duplicated by the
+        // DISPLAY NAME alone, and one code can arrive under several names: Google
+        // lists Mandarin as zh_CN ("Chinese"), an engine that keys its voices with
+        // three letters lists zho_CHN (Android names that "zho") or cmn ("cmn"),
+        // and cmn / hak / gan / lzh all fold to zho. Each name became its own row,
+        // all of them over the one "zho_disabled": ticking one row was undone by
+        // the other row's flag when the list was saved, and onRowToggled always
+        // changed the FIRST row of that code -- so such a language could never be
+        // ticked at all, and in Voice setup each row edited the same settings.
+        // The same holds for any language two engines spell differently (de and
+        // deu, nb and nob, ff and ful ...). Now a voice whose code already has a
+        // row joins that row (its engine is added, as a second voice of the same
+        // name always was), and the row is named after the code's two-letter
+        // language when it has one (zho -> "Chinese", deu -> "German"), so the
+        // name no longer depends on which engine was scanned first. A voice whose
+        // OWN name another code already took is still left out, as before.
         val seenNames = HashSet<String>()
+        val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
-        val namesOf = HashMap<String, Pair<String, String>>()
+        val namesOf = HashMap<String, Triple<String, String, String>>()
         val out = ArrayList<LangEntry>()
-        var changed = false
+        // The "_disabled" flag of every language built here whose stored flag is
+        // missing or was just changed, written below (see the end of this function).
+        val flagsToWrite = LinkedHashMap<String, Boolean>()
         val settings = prefs(ctx)
         for (scanVoice in voices) {
             val named = namesOf.getOrPut(scanVoice.locale.language) {
-                Pair(scanVoice.locale.getDisplayLanguage(), EngineFinder.iso3Of(scanVoice.locale))
+                val code = EngineFinder.iso3Of(scanVoice.locale)
+                Triple(scanVoice.locale.getDisplayLanguage(), code, languageListName(scanVoice.locale, code))
             }
             val name = named.first
             val iso3 = named.second
+            val iso3Key = iso3.lowercase(java.util.Locale.ROOT)
             val pkg = scanVoice.pkg
             if (modeInt == 3 && !pkg.equals(EngineFinder.builtInEngine, true)) continue
-            if (!seenNames.contains(name)) {
+            if (!builtIso3.contains(iso3Key) && !seenNames.contains(name)) {
                 seenNames.add(name)
-                val entry = LangEntry(name, iso3, 100, 100, 100, "", "", "*Default")
+                builtIso3.add(iso3Key)
+                val entry = LangEntry(named.third, iso3, 100, 100, 100, "", "", "*Default")
                 entry.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
                 entry.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
                 entry.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100
@@ -425,8 +480,10 @@ object LangStore {
                 // Only applies where the key has never been written: an install
                 // that already has choices saved keeps them. "Clear all" produces
                 // this same state on demand.
-                entry.disabled = settings[booleanPreferencesKey(iso3 + "_disabled")] ?: true
-                if (entry.disabled && required.contains(iso3)) { entry.disabled = false; changed = true }
+                val storedDisabled = settings[booleanPreferencesKey(iso3 + "_disabled")]
+                entry.disabled = storedDisabled ?: true
+                if (entry.disabled && required.contains(iso3)) entry.disabled = false
+                if (storedDisabled != entry.disabled) flagsToWrite[iso3] = entry.disabled
                 entry.enginePkgs.add(pkg)
                 val stored = settings[stringPreferencesKey(iso3)] ?: ""
                 if (stored != "") {
@@ -435,28 +492,49 @@ object LangStore {
                 }
                 if (!onlyEnabled || !entry.disabled) {
                     out.add(entry)
-                    firstByIso3.putIfAbsent(entry.iso3.lowercase(java.util.Locale.ROOT), entry)
+                    firstByIso3.putIfAbsent(iso3Key, entry)
                 }
             } else {
-                firstByIso3[iso3.lowercase(java.util.Locale.ROOT)]?.enginePkgs?.add(pkg)
+                firstByIso3[iso3Key]?.enginePkgs?.add(pkg)
             }
         }
         val sorted = sortedByName(out) { it.displayName }
         out.clear(); out.addAll(sorted)
-        if (changed) persistDisabled(ctx)
+        // A LANGUAGE NOBODY TICKED STAYS UNTICKED AFTER A RESTART (owner,
+        // 2026-11-04: "jab tak ... check na lagaen tab tak ... language
+        // configuration wale screen Mein Nahin aani chahie ... select all Ho Jata
+        // Hai by default"). The flags built here -- a language never ticked starts
+        // cleared, a language the mode needs is ticked -- were kept only in memory,
+        // and what was written instead was persistDisabled(): the flags of the list
+        // in memory BEFORE this rebuild. On a fresh install the scan saved
+        // language_0.. (every scanned language) with no "_disabled" key at all, so
+        // the next process -- the TTS service a screen reader starts, or the app
+        // reopened -- read them all back as ticked (loadLanguages' default), and
+        // the next rebuild's persistDisabled() wrote that "ticked" for every one of
+        // them: every language on the phone in the Configuration list until the
+        // user cleared them in Add language. Now the flags this rebuild decided are
+        // the ones written, for each language whose stored flag was missing or
+        // changed; a flag the user set is read back as it is and never rewritten.
+        if (flagsToWrite.isNotEmpty()) write(ctx) { editor ->
+            for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
+        }
         return out
     }
     @JvmStatic
     fun dualLangList(ctx: Context, dualLang: String, voices: List<EngineFinder.ScanVoice>): ArrayList<LangEntry> {
+        // One row per language here too (see rebuildFromScan): English listed as
+        // en_US by one engine and eng_USA by another is ONE row, named "English".
         val seenNames = ArrayList<String>()
+        val builtIso3 = HashSet<String>()
         val out = ArrayList<LangEntry>()
         val settings = prefs(ctx)
         for (scanVoice in voices) {
             val name = scanVoice.locale.getDisplayLanguage()
             val iso3 = EngineFinder.iso3Of(scanVoice.locale)
             if (!iso3.equals("eng", true) && !iso3.equals(dualLang, true) || seenNames.contains(name)) continue
+            if (!builtIso3.add(iso3.lowercase(java.util.Locale.ROOT))) continue
             seenNames.add(name)
-            val entry = LangEntry(name, iso3, 100, 100, 100, "", "", "*Default")
+            val entry = LangEntry(languageListName(scanVoice.locale, iso3), iso3, 100, 100, 100, "", "", "*Default")
             entry.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
             entry.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
             entry.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100

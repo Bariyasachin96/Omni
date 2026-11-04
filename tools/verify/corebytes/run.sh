@@ -17,8 +17,15 @@ CPP="$ROOT/app/src/main/cpp"
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-corebytes
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 [ -d "$CPP/cld2_src/internal" ] || { echo "clone CLD2 into app/src/main/cpp/cld2_src first"; exit 2; }
-mkdir -p "$WORK/obj" "$WORK/old"
+rm -rf "$WORK/old"; mkdir -p "$WORK/obj" "$WORK/old"
 git -C "$ROOT" show "$REF:app/src/main/cpp/tts_engine_core.cpp" > "$WORK/old/tts_engine_core.cpp"
+# The ref's own headers beside it -- a quoted #include looks in the source's own
+# directory first -- so the old core is the ref's whole core, and a change to a
+# generated table (unicode_tables.h) shows here. Stale headers from another ref
+# are removed with the directory.
+for h in $(git -C "$ROOT" ls-tree --name-only "$REF" app/src/main/cpp/ | grep '\.h$'); do
+  git -C "$ROOT" show "$REF:$h" > "$WORK/old/$(basename "$h")"
+done
 INC="-I$JH/include -I$JH/include/linux -I$CPP/cld2_src/public -I$CPP/cld2_src/internal -I$CPP"
 compile() {
   local src=$1

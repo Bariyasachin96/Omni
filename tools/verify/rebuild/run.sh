@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# #5 (owner, 2026-10-01): LangStore.rebuildFromScan with a HashSet for seen
-# names, a first-entry-per-iso3 map and one name/ISO lookup per language gives
-# the list <ref>'s gave: same entries, fields, engine lists, order, and the same
-# persistDisabled call -- over random scans under four default locales.
+# ONE ROW PER LANGUAGE (owner, 2026-11-04): LangStore.rebuildFromScan of the
+# tree against <ref>'s, over random scans under four default locales: the same
+# list for two-letter voices; for any voices no code twice, nothing lost, every
+# voice in its row; and the ticked flags written exactly where they changed.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
-REF=${1:-9800ce1}
+REF=${1:-87e2aa8}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-rebuild
 rm -rf "$WORK"; mkdir -p "$WORK"

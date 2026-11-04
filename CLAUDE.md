@@ -8,7 +8,72 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## BUILD 981 IS THE BASE AGAIN; A SHARED SCRIPT IS NAMED SENTENCE BY SENTENCE; EVERY UI STRING IS IN strings.xml (owner, 2026-11-03, latest)
+## ONE ROW PER LANGUAGE; NOTHING TICKED UNTIL TICKED; HINDI/MARATHI/NEPALI AND KEYBOARD LETTERS; ABOUT'S OWN WORDS UNTRANSLATED (owner, 2026-11-04, latest)
+*"Chinese language ... user setup nahi kar pata hai Baki Sabhi languages dekh lena"*, *"yah do language do Roj wala
+... Jahan Jahan per bhi problem ... Sab fix karna hai"*, *"jab tak ... checkbox ... check Na lagaen tab tak ...
+configuration wale screen Mein Nahin aani chahie"*, *"copyright or developer name ... x m l Mein vah chijen Nahin aani
+chahie"*, *"voice setup wale Mein ... swiping"*, *"Pahle yah check kar lo text chunking ... Uske bad fix karna"*.
+- **Chunking was checked first and is NOT the cause** (suite held-out, real processDirect + CLD2): the chunks named
+  together equal the whole text named at once for all 18,305 one-language texts under every number/punctuation/emoji
+  mode, and for 4,800 two-language messages with a stop between (0 differ each); with no stop between, 5-17 of ~4,800
+  differ either way (a punctuation chunk's edge moves CLD2's input by a character).
+- **One row per language** (`LangStore.rebuildFromScan`, `dualLangList`, `loadLanguages`). Every setting is keyed by the
+  three-letter code, but rows were de-duplicated by the DISPLAY NAME, so one code under two names (Google's zh_CN
+  "Chinese" + a three-letter engine's zho_CHN "zho" or cmn/hak/gan/lzh; de + deu; nb + nob; ff + ful; every code
+  Locale cannot convert -> "zxx") was two rows over one `<code>_disabled`: saving wrote the other row's flag last, and
+  onRowToggled changed the first row of the code, so such a language could never be ticked. Now a voice whose code
+  has a row joins it, and the row's name comes from the code's two-letter language (`languageListName`, `twoLetterOf`
+  = Locale.getISOLanguages), so it no longer depends on which engine was scanned first. A voice whose OWN name another
+  code took is still left out, as before. `tools/verify/rebuild` rewritten (ref 87e2aa8): voices with two-letter codes
+  give the same list field for field; any voices: no code twice, every code still listed with the same settings and
+  at least the same engines, every voice in its row, flags written exactly where they changed; Chinese (zh_CN,
+  zho_CHN, cmn, hak, zh_TW): before 4 rows (Chinese, cmn, Hakka Chinese, zho), now 1 "Chinese" with all three engines.
+  16,002 cases ALL PASS; negatives (old dedup, no write) FAIL.
+- **Nothing ticked until ticked.** rebuildFromScan decided "never ticked = cleared, the mode's languages ticked" in
+  memory, then called persistDisabled() -- the flags of the list in memory BEFORE the rebuild. A fresh install's
+  first scan saved language_N with no `_disabled` key, the next process (the TTS service a screen reader starts) read
+  them all as ticked (loadLanguages' default), and its next rebuild saved "ticked" for every one: the whole phone in
+  Configuration. Now the rebuild writes the flags it decided, for each language whose stored flag was missing or
+  changed. **A phone already in that state keeps it: Add language -> Clear all once (or reinstall).**
+- **About's own words are in AboutActivity.kt** (`ABOUT_PART_OF`, `ABOUT_DEVELOPER`, `ABOUT_THANKS`, `ABOUT_TELEGRAM`,
+  `ABOUT_COPYRIGHT`), never in strings.xml: Play's app-strings translation would translate them. 134 strings remain;
+  the page's labels (About, Version, About this app, Read user guide) are still translated.
+- **Voice setup swipes again** (670d9a2's patch re-applied: Modifier.draggable, `SWIPE_THRESHOLD` 48dp shared from
+  MainActivity.kt, leftwards = Next; sliders/dropdowns keep their own drags; Previous/Next stay).
+- **Detection, three measured changes** (real core + CLD2, suite held-out half, base 87e2aa8):
+  1. *Devanagari letters* (gen_tables.py `TEXT_NEVER`, `CLDR_MISSES` "mr" ॲ, `JOINED_NEUTRAL_AFTER` ॅ after ा): letters
+     CLDR's MAIN set gives a language whose texts never write them -- chosen on the TUNE half (0 texts, a sibling 1%+),
+     checked on the held-out half: hi ळ ङ ॅ (Hindi's own ॅ is after ा, "अनलाॅक", and says nothing there), mr ङ, ne ऑ ळ
+     ॅ ॉ; Marathi writes ॲ, which CLDR gives no language. Alone: mr 89.67 -> 91.18%, ne 88.89 -> 89.46, hi equal,
+     nothing worse anywhere.
+  2. *Hindi beside Marathi or Nepali* (`kCloseScoreLog` -0.1, `cld2HintedScore`, cached): a sentence CLD2 calls Hindi
+     is Marathi (Nepali) when CLD2's score for it, hinted as Marathi (Nepali), is above e^-0.1 of its score hinted as
+     Hindi (Hindi texts: median e^-1.5; Marathi texts CLD2 calls Hindi: e^-0.14), and NOT sure -- the context reads it
+     where one is set, so a Hindi page keeps its labels. CLD2's own numbers, no table of ours.
+  3. *Keyboard letters* (`kbCounterparts`, `kKeyboardWords` 2): ي ى ك and ی ک stand for each other only where CLD2,
+     reading the whole sentence, reliably names the language they ruled out (2+ lettered words); such a sentence's
+     words do not switch away on those letters. Counting them both ways everywhere was best on keyboard text (94%)
+     and worst on mixed text (Urdu+Arabic with no stop between 85.3 -> 62.7%): not taken.
+  Together: one text alone 97.04 -> 97.69% (mr 89.67 -> 93.65; ne 88.89 -> 91.17 / 91.64; hi 99.81 -> 99.25 with mr,
+  99.44 -> 98.23 with mr+ne, 99.63 -> 98.88 with ne -- labels alike in all three; ar one text, "لكل فرد حق", CLD2 says
+  Urdu); two-language messages 93.72 -> 95.04 (hi+mr 84.67 -> 88.33, hi+mr+ne 83.11 -> 87.22, hi+ne 87.00 -> 91.67);
+  texts one after another P 0.1 98.02 -> 98.52 (mr 93.23 -> 95.32, ne 93.86 -> 96.82, Hindi equal but one text of 580
+  with mr), P 0.3 96.91 -> 97.38 (Hindi equal or better; Arabic one text in two sets); no stop between, equal or better;
+  keyboard-typed held-out texts: Persian with ي ك 71.03 -> 87.71%, Arabic with ی ک 39.65 -> 75.68, Urdu with ي ك
+  72.84 -> 73.70. The owner's {hi,en,gu}: every script one language, none of this runs.
+- **What stays wrong, plainly:** a label spelled alike in Hindi and Marathi/Nepali (no evidence: alone it may go
+  either way, in a stream the context decides); short Marathi/Nepali with nothing CLD2 can score apart; keyboard text
+  of one word; Norwegian (CLD2 "no" -> nor, Google's voice nb -> nob), Filipino (tl/fil), Javanese (jw/jv): set up
+  fine, but detected text names the other code.
+- **Harnesses:** corebytes vs 87e2aa8 (now built with the REF's own headers -- it had compiled the old core against
+  whatever headers an earlier run left in its work dir): 526 of 895,440 differ, ALL in {en,hi,mr}: two
+  words written alike in Hindi and Marathi ("गुजराती", "नंबर") read alone are Marathi now (kCloseScoreLog); {hi,en,gu},
+  {en,ar,ur,fa} and every other set 0; onecall 0 differ + 24 by design; devanagari
+  64/64; allscripts 62/0; stress 0 wrong; segmenter only the known '£'; normalizer, scriptfamily, langcodes IDENTICAL;
+  PGO --update ALL PASS (917,754 plain == PGO, both ABIs, ASan+UBSan clean); langstore, persist, settingsread,
+  voicelist, uilists, enginefinder IDENTICAL / ALL PASS; gradle compile 0/0.
+
+## BUILD 981 IS THE BASE AGAIN; A SHARED SCRIPT IS NAMED SENTENCE BY SENTENCE; EVERY UI STRING IS IN strings.xml (owner, 2026-11-03)
 *"build 981 wala source code Lo ... Jo current kam kar rahe the vah Chhod do"*, *"Arabic wala Shabd Urdu wala TTS per
 Chala Jata Hai ... chanking mein problem hai ... vah Hata Do ... uski Jagah per Kuchh smooth wala"*, *"isko is built ko
 Ham publish Karenge"*, *"user interface ki jo strings Hai vah Hamen XML mein rakhni hai ... Play Store ... automatic ...
@@ -20,7 +85,7 @@ Jo faltu ke x m l Ban rahe hain usko mat rakhna"*.
   after 981: AGP 9.5.0 + Gradle 9.8.2 (981's AGP 9.4.1 fails lint now that 9.5.0 exists), DataStore 1.3.0, tracing
   2.0.5, kotlinx-serialization 1.12.0, gen_tables.py with CLDR's exemplar letters (`kUniSharedLangs`,
   `kUniLetterLangs<slot>`, `kUniJoinedNeutral`, new `kUniMark`), and the unicode harness's dump.cpp/reference.py.
-  Postponed by the owner (later): the core in Kotlin (#47-49), Chinese not selectable (#51), Add-language redesign (#52).
+  Postponed by the owner (later): the core in Kotlin (#47-49), Add-language redesign (#52). (Chinese not selectable, #51: fixed 2026-11-04, one row per language -- see above.)
 - **What 981 got wrong:** a run of a script that two or more ENABLED languages write was named alone, one CLD2 call
   per run, each chunk on its own. An Urdu sentence and an Arabic one in one message got one voice, a short run fell to
   the script's first enabled language, and a number or comma chunk cut a sentence into separately guessed pieces.
@@ -59,7 +124,7 @@ Jo faltu ke x m l Ban rahe hain usko mat rakhna"*.
   ignored 3,312, en->de 34,524, Devanagari latin flag 14,208) still fail.
 - **Every string the app's SCREENS show or speak is in `res/values/strings.xml`** (owner, same day: *"sirf ... user
   interface Jo application open karne ke bad ... Sabhi screen aur sari chijen ... Baki faltu strings ... Jahan Hai vahan
-  per Rahane Do"*): 139 strings -- screens, dropdown options ("*Disabled", "*Default" shown translated, stored as is),
+  per Rahane Do"*): 139 strings (134 since 2026-11-04: About's own words moved to AboutActivity.kt) -- screens, dropdown options ("*Disabled", "*Default" shown translated, stored as is),
   toasts, accessibility names and states, the scan line, the four activity labels (`@string/...` in the manifest).
   Compose reads `stringResource(...)`; a click handler `LocalResources.current.getString(...)` (lint
   LocalContextGetResourceValueCall rejects LocalContext's); formats are positional. **Researched first:** Play Console's
