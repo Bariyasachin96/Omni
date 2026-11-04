@@ -8,7 +8,46 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ONE ROW PER LANGUAGE; NOTHING TICKED UNTIL TICKED; HINDI/MARATHI/NEPALI AND KEYBOARD LETTERS; ABOUT'S OWN WORDS UNTRANSLATED (owner, 2026-11-04, latest)
+## AN INTERRUPT ALWAYS LANDS: FOUR LOST-STOP WINDOWS CLOSED; RESEARCH BEFORE ANY FIX (owner, 2026-11-04, latest)
+*"jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta hai fir dusra wala text bolata hi nahin hai
+jab tak pahla wala text band nahin ho jata ... kabhi kabhar"*, *"TTS ke pass text jaldi pahunch nahin raha ...
+latency bilkul bhi nahin chahie"*, and HARD RULE 13 (research first). docs/INVARIANTS.md **#32**, invariants.sh **#30**.
+- **Researched first, in AOSP's own source** (TextToSpeechService, PlaybackSynthesisCallback; identical in
+  android-7.0.0_r1, android-10.0.0_r1 and main) and TalkBack's (FailoverTextToSpeech: QUEUE_DESTROY/QUEUE_FLUSH
+  interrupts, onBeginSynthesis not overridden): `playImpl` sets `mSynthesisCallback` and only then calls our
+  onSynthesizeText; `stopImpl` calls `callback.stop()` then our `onStop()` as soon as that callback is set;
+  `PlaybackSynthesisCallback.start()` answers `errorCodeOnStop()` once stopped, before any AudioTrack.
+- **The reported bug:** the reader's next swipe could run our onStop() before onSynthesizeText's first line, and that
+  line reset isStopped/isFlushed: the stopped text spoke to its end and the next waited in AOSP's queue behind it.
+  Now onStop counts (`stopsSeen`), the end of every onSynthesizeText records it (`stopsAtLastEnd`, in the wrapper's
+  finally), and the reset -- generation bump included, ONE syncLock entry -- notices a stop in between and asks the
+  callback with `start()`: stopped -> ends at once, unheard; fresh (a late stop of the utterance before) -> spoken,
+  one AudioTrack on that rare path only.
+- **Three more windows, same family:** (1) onStop read speakingPkg BEFORE releasing, outside the monitor; a chunk
+  between its last check and `speakingPkg = pkg` played with nothing to stop it -> every speak (speakChunk and
+  queueNextAhead) now COMMITS under syncLock (flags + generation, then speakingPkg) and onStop counts, releases and
+  reads speakingPkg in that same monitor entry (chunk queue cleared before the wake); (2) the stop thread could take
+  speakLock before the speak -> after the speak, `isFlushed` means stop again (stamped; a newer flush skips it);
+  (3) a chunk not stopped in time could fail after the next utterance began and its listener's endSynthesis ended
+  THAT one -> handOver ends only its own generation. Plus: after an interrupt the first-chunk language load is skipped
+  (preflightLanguage, auto, none), so the reader's next utterance is not behind binder calls for a dead one.
+- **Proof, tools/verify/speakpipe** (extended: AOSP's one-at-a-time queue, a stoppable fake callback, four interrupt
+  windows), 200,000 scenarios vs 87e2aa8+a2a1d6e (HEAD), **0 differ**: stopped text heard after its interrupt old
+  7,782 / 1,905 / 3,287 (18,512 s / 1,431 s / 2,628 s) -> 0; next utterance held behind a stopped one old 8,141
+  (20,360 s) -> 0; an utterance ended while its audio played old 356 -> 0; silence between chunks identical. Negatives
+  `EV_NEG=nogap|nocommit|nosecond|nogenguard` all FAIL; the old ones (noflushgen, nodone, start, nopost) still FAIL.
+- **Latency, measured:** the native core is 0.05 ms for a 165-character label in one call (latency harness), 0.40 ms
+  at the 4000-character ceiling -- not the delay. The delays on our side were these lost stops (up to a whole old text
+  in front of the new one) and the dead utterance's language load; both gone. What remains is each engine's own
+  time to first audio.
+- **Checks:** check-all ALL PASS (gradle compile 0/0, lint No issues), invariants #30 (+5 selftest negatives; #27's
+  onStop negative updated), selftest EVERY CHECK FIRES.
+- **selftest.sh committed into the real repo AGAIN** (an EV_WORK whose parent did not exist; the 2026-10-22 guard was
+  lost with the build-981 restore): undone with `git reset --soft HEAD~1`, nothing lost. Guard back: it makes the
+  parent, stops on a failed copy, refuses to run in the real repo, and copies without tools/.cache and build outputs.
+  Negative `EV_WORK=/proc/x` stops it (exit 1, no commit).
+
+## ONE ROW PER LANGUAGE; NOTHING TICKED UNTIL TICKED; HINDI/MARATHI/NEPALI AND KEYBOARD LETTERS; ABOUT'S OWN WORDS UNTRANSLATED (owner, 2026-11-04)
 *"Chinese language ... user setup nahi kar pata hai Baki Sabhi languages dekh lena"*, *"yah do language do Roj wala
 ... Jahan Jahan per bhi problem ... Sab fix karna hai"*, *"jab tak ... checkbox ... check Na lagaen tab tak ...
 configuration wale screen Mein Nahin aani chahie"*, *"copyright or developer name ... x m l Mein vah chijen Nahin aani
@@ -5079,6 +5118,18 @@ the script fails and says the wording has changed. Negative-tested both ways.
       that will not be taken -- a short status, the result, and the one question if any.
     - Prefer the smallest change that fully solves the request; do not add extra harnesses,
       docs or refactors that were not asked for unless a real defect needs them.
+
+13. **RESEARCH FIRST, THEN FIX (owner rule, 2026-11-04).** *"jo bhi chij aap karoge ... iske bare mein agar
+    aapko nahin pata hai to uske bare mein aap properly research karenge, then isko fix karenge ... next time per
+    yah hona chahie."*
+    - Before changing anything whose mechanism is not known for certain -- an Android/AOSP API, the TTS framework,
+      TalkBack, a library, a thread interleaving -- read its REAL source (android.googlesource.com, the library's
+      code, google/talkback) and note what it says. Only then write the fix. Never fix from a guess.
+    - Record the research beside the fix (code comment, this file, docs/INVARIANTS.md) with where it was read, so it
+      is never redone.
+    - A fix on the speaking path is proven before it ships: a harness reproduces the bug in the OLD code and shows it
+      gone in the new, and a negative that breaks the fix must fail.
+    - Not knowing is the reason to research, not a reason to guess or to stop.
 
 ## UI departures from AutoTTS (user decision, 2026-08-06)
 The user has taken the **user interface** out of the AutoTTS-parity rule: *"ab mere hisab se

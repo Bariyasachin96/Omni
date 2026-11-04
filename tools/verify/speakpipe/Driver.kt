@@ -16,6 +16,13 @@
 // be equal: the silence between chunks (new must not be longer), audio of an
 // interrupted utterance still playing after its stop (new must have none), and
 // audio of the chunk queued ahead heard after the chunk in front failed.
+//
+// Since 2026-11-04 the interrupt can also land in the windows of the speak path
+// (Scenario.raceKind): in AOSP's window before an utterance's first line, as a
+// late stop just after the utterance before ended, between a chunk's last
+// check and its commit, and after the commit with the stop thread first. AOSP's
+// queue runs one utterance at a time, so one the reader stopped can hold the
+// next behind it -- counted, and the new code must hold none.
 import java.util.Locale
 import java.util.PriorityQueue
 
@@ -45,10 +52,15 @@ class SynthesisRequest(val charSequenceText: CharSequence, val params: Bundle?) 
     val speechRate = 100; val pitch = 100; val language = ""; val country = ""; val variant = ""
 }
 class SynthesisCallback {
-    var started = false; var finished = false; var starts = 0; var dones = 0
+    var started = false; var finished = false; var stopped = false; var starts = 0; var dones = 0
     val maxBufferSize = 4096
-    fun start(r: Int, f: Int, c: Int): Int { if (started) return -1; started = true; starts++; return 0 }
-    fun done(): Int { if (finished) return -1; finished = true; dones++; return 0 }
+    // AOSP PlaybackSynthesisCallback (main, android-7.0.0_r1): start() and done()
+    // answer errorCodeOnStop() once stop() has set STOPPED, and neither starts nor
+    // finishes it then; stop() does nothing to a finished one.
+    fun start(r: Int, f: Int, c: Int): Int { if (stopped || started) return -1; started = true; starts++; return 0 }
+    fun done(): Int { if (finished || stopped) return -1; finished = true; dones++; return 0 }
+    // what AOSP's stopImpl calls BEFORE our onStop()
+    fun stop() { if (!finished) stopped = true }
     fun hasStarted() = started
     fun hasFinished() = finished
     fun audioAvailable(b: ByteArray, o: Int, l: Int) = 0
@@ -176,6 +188,22 @@ class Scenario(val seed: Int) {
             death = Triple(config[c.lang] ?: engines[0], c.text, r.nextDouble() * c.dur)
         }
     }
+    // ---- an interrupt in a window of the speak path (owner, 2026-11-04) ----
+    // 1: in AOSP's window before utterance 0's first line (its callback already
+    //    stopped, our onStop already run) -- the reader's next swipe;
+    // 2: a late stop of utterance 0 just after it ended, before utterance 1;
+    // 3: between a chunk's last check and its commit (onStop finds no engine);
+    // 4: after the commit, with the stop thread taking speakLock first.
+    // Drawn after everything else, so the scenarios above are unchanged.
+    var raceKind = 0
+    var raceAnchor: String? = null
+    init {
+        if (interrupt == null && death == null && r.nextInt(3) == 0) {
+            raceKind = 1 + r.nextInt(4)
+            if (raceKind >= 3) { val c0 = utts[0].chunks; raceAnchor = c0[r.nextInt(c0.size)].text }
+            if (utts.size == 1) utts.add(utt(1 + r.nextInt(3)))
+        }
+    }
 }
 
 // ---------------- the clock ----------------
@@ -198,6 +226,20 @@ class Run(val sc: Scenario, val negLabel: String) {
     val uttEnd = HashMap<Int, Double>()
     val interruptAt = HashMap<Int, Double>()
     val callbacks = HashMap<Int, SynthesisCallback>()
+    // AOSP's SynthHandler runs one utterance at a time: the next waits until
+    // onSynthesizeText of the one before has returned.
+    var waitingStart = -1
+    val scheduledAt = HashMap<Int, Double>()
+    val startedAt = HashMap<Int, Double>()
+    var raceFired = false
+    // callbacks of a chunk of utterance 0 delivered after its interrupt and the
+    // stop it ordered (start, done or error): that chunk was still alive
+    var lateUtt0 = 0
+    fun noteLate(utt: Int, spokeAfter: Boolean) {
+        val t = interruptAt[0] ?: return
+        if (utt == 0 && (spokeAfter || now > t + sc.dStop + 3.0)) lateUtt0++
+    }
+    var stopFirst = false      // kind 4: the stop thread runs before the speak lands
     var speakPosts = 0   // speak-thread wake-ups (each post wakes that thread)
     val attempts = ArrayList<Triple<Int, String, String>>()   // every chunk handed to an engine: utterance, text, language loaded
     var failure: String? = null
@@ -221,7 +263,7 @@ class SimHandler(val sq: SerialQueue) {
 }
 class SimExec(val owner: Any, val pkg: String) {
     lateinit var sq: SerialQueue
-    fun execute(r: Runnable) { sq.post { r.run() } }
+    fun execute(r: Runnable) { if (sq.run.stopFirst) r.run() else sq.post { r.run() } }
 }
 
 class Item(val client: TextToSpeech, val text: String, val id: String?, val rate: Float, val pitch: Float,
@@ -246,6 +288,10 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
     fun stop(): Int { if (dead) return TextToSpeech.ERROR; flush(); return TextToSpeech.SUCCESS }
     fun speak(client: TextToSpeech, text: String, mode: Int, params: Bundle?, id: String?): Int {
         if (dead) return TextToSpeech.ERROR
+        if (run.sc.raceKind == 4 && run.curUtt == 0 && text == run.sc.raceAnchor && !run.raceFired) {
+            run.stopFirst = true
+            try { run.raceInterrupt() } finally { run.stopFirst = false }
+        }
         if (mode == TextToSpeech.QUEUE_FLUSH) flush()
         if (text.isEmpty()) return TextToSpeech.SUCCESS
         val spec = run.sc.utts.flatMap { it.chunks }.first { it.text == text }
@@ -253,12 +299,14 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
         run.attempts.add(Triple(run.curUtt, text, client.lang))
         val tok = token
         val utt = run.curUtt; val gen = run.genOfUtt[utt] ?: -1
+        // a chunk of utterance 0 handed to the engine after its interrupt
+        val spokeAfter = utt == 0 && run.interruptAt.containsKey(0)
         val t0 = maxOf(run.now, synthFree)
         val fault = run.sc.faults[text + "|" + raw]
         if (fault != null && fault.immediate) {
             val errAt = t0 + latency / 2
             synthFree = errAt
-            run.at(errAt) { if (tok == token && !dead) dispatch(client) { it.onError(id ?: "", fault.code) } }
+            run.at(errAt) { if (tok == token && !dead) { run.noteLate(utt, spokeAfter); dispatch(client) { it.onError(id ?: "", fault.code) } } }
             return TextToSpeech.SUCCESS
         }
         val first = t0 + latency
@@ -272,11 +320,13 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
             val p = Play(gen, utt, raw, text, item.rate, item.pitch, item.volume, item.lang, start, end)
             if (fault != null) p.errored = true
             run.plays.add(p); playing = p
+            run.noteLate(utt, spokeAfter)
             dispatch(client) { it.onStart(id ?: "") }
         }
         run.at(end) {
             if (tok != token || dead) return@at
             if (playing?.end == end) playing = null
+            run.noteLate(utt, spokeAfter)
             if (fault != null) dispatch(client) { it.onError(id ?: "", fault.code) } else dispatch(client) { it.onDone(id ?: "") }
         }
         // the engine's death, anchored to this chunk starting on it
@@ -313,16 +363,30 @@ interface Svc {
 lateinit var svcRef: Svc
 fun Run.svcDeath(raw: String) { val sq = mainQ; sq.post { svcRef.death(raw) } }
 fun Run.svcInterrupt() {
+    callbacks[curUtt]?.stop()
     svcRef.stopNow()
     svcRef.tick()
     // the next utterance arrives after the synthesis thread is free again
     val next = 1
     if (sc.utts.size > next) startAt(next, now + sc.u2delay)
 }
+// an interrupt in a window of the speak path (raceKind 1, 3, 4)
+fun Run.raceInterrupt() {
+    if (raceFired) return
+    raceFired = true
+    interruptAt[0] = now
+    callbacks[0]?.stop()
+    svcRef.stopNow()
+    svcRef.tick()
+    if (sc.utts.size > 1) startAt(1, now + sc.u2delay)
+}
 lateinit var mainQ: SerialQueue
 var traceOn = false
 fun Run.startAt(index: Int, t: Double) {
+    if (!scheduledAt.containsKey(index)) scheduledAt[index] = t
     at(t) {
+        if (index > 0 && callbacks.containsKey(index - 1) && !uttEnd.containsKey(index - 1)) { waitingStart = index; return@at }
+        startedAt[index] = now
         svcRef.startUtt(index, sc.utts[index])
         svcRef.tick()
         // an empty utterance is followed by the next one
@@ -340,6 +404,8 @@ class XSvc(val run: Run) : Svc {
     val syncLock = Object()
     @Volatile var isStopped = false
     @Volatile var isFlushed = false
+    var stopsSeen = 0L
+    var stopsAtLastEnd = 0L
     @Volatile var synthesisGeneration = 0
     @Volatile var speakingPkg: String? = null
     @Volatile var retryOnEngineDeath: ((String) -> Boolean)? = null
@@ -430,12 +496,17 @@ class XSvc(val run: Run) : Svc {
         val text = if (spec.empty) "" else spec.chunks.joinToString(" ") { it.text }
         EasyVoiceLogger.sink = { s ->
             if (s.startsWith("endSynthesis #") || s.startsWith("unlockSynthesis")) run.notes.add("$index:$s")
+            // kind 3: the interrupt between the chunk's last check and its commit
+            if (run.sc.raceKind == 3 && index == 0 && (s == "speak 1: " + run.sc.raceAnchor || s == "speak 2: " + run.sc.raceAnchor)) run.raceInterrupt()
             if (traceOn) println("    %.1f [%d] %s ei=%d".format(run.now, index, s.replace("\n", " "), engineIndex))
         }
         pendingTail = null
         tailUtt = index
+        // kind 1: AOSP has set this utterance's callback and the reader's next
+        // swipe stops it -- callback stop(), our onStop() -- before our first line
+        if (run.sc.raceKind == 1 && index == 0 && !run.raceFired) run.raceInterrupt()
         utter(SynthesisRequest(text, params), cb, spec)
-        if (pendingTail == null) run.uttEnd[index] = run.now
+        if (pendingTail == null) { run.uttEnd[index] = run.now; synchronized(syncLock) { stopsAtLastEnd = stopsSeen } }
     }
     override fun stopNow() { svcOnStop() }
     override fun death(raw: String) { onEngineProcessGone(raw) }
@@ -445,6 +516,7 @@ class XSvc(val run: Run) : Svc {
         pendingTail = null
         t()
         run.uttEnd[tailUtt] = run.now
+        synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
     }
 }
 // ---- SVC TEMPLATE END ----
@@ -459,6 +531,16 @@ fun runOne(sc: Scenario, newCode: Boolean): Run {
     run.startAt(0, 0.0)
     while (run.q.isNotEmpty()) {
         val e = run.q.poll(); run.now = e.t; e.run(); svc.tick()
+        // kind 2: a late stop of utterance 0, after it ended and before AOSP let
+        // go of it (its callback finished, so stop() does nothing to it)
+        if (sc.raceKind == 2 && !run.raceFired && run.uttEnd.containsKey(0)) {
+            run.raceFired = true
+            run.callbacks[0]?.stop()
+            svc.stopNow()
+            if (sc.utts.size > 1) run.startAt(1, run.now + sc.u2delay)
+        }
+        val ws = run.waitingStart
+        if (ws >= 0 && run.uttEnd.containsKey(ws - 1)) { run.waitingStart = -1; run.startAt(ws, run.now) }
         if (++run.steps > 200000) { run.failure = "runaway"; break }
     }
     return run
@@ -508,6 +590,12 @@ fun main(args: Array<String>) {
     var startsOld = 0; var startsNew = 0
     var postsOld = 0L; var postsNew = 0L
     var queuedUsed = 0; var oldLeakHarm = 0; var stopWindow = 0; var stopWindowMs = 0.0; var maxLonger = 0.0; var idleN = 0; var idleOld = 0.0; var idleNew = 0.0
+    // the windows of the speak path (2026-11-04), per kind 1..4
+    val raceN = IntArray(5); val raceOldHeard = IntArray(5); val raceOldMs = DoubleArray(5); val raceNewHeard = IntArray(5)
+    var heldOld = 0; var heldOldMs = 0.0; var heldNew = 0; var heldNewMs = 0.0; var probeStarts = 0
+    // an utterance (after the first) ended while its own audio still played --
+    // a callback of an older utterance set the flags every utterance shares
+    var endedEarlyOld = 0; var endedEarlyNew = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
         val o = runOne(Scenario(seed), false)
@@ -516,6 +604,9 @@ fun main(args: Array<String>) {
         EasyVoiceLogger.loggingOn = true
         cases++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
+        // a late stop of utterance 0 (kind 2) leaves utterance 1 fresh: the new
+        // code asks its callback with start(), which starts it -- allowed there only
+        if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
         postsOld += o.speakPosts; postsNew += w.speakPosts
         if (o.failure != null || w.failure != null) { differ++; if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
         var why: String? = null
@@ -524,8 +615,13 @@ fun main(args: Array<String>) {
         // own listener and could end the NEXT utterance early. Where that
         // happened the later utterances differ because the old code was wrong:
         // counted, not compared.
-        val oldLeakedHere = sc.interrupt != null && o.interruptAt.containsKey(0) &&
-            (leakOf(o, sc) > 0 || o.plays.any { it.utt == 0 && !it.cut && it.end > o.interruptAt[0]!! + 1e-6 && it.start < o.interruptAt[0]!! })
+        val oldLeakedHere = (sc.interrupt != null && o.interruptAt.containsKey(0) &&
+            (leakOf(o, sc) > 0 || o.plays.any { it.utt == 0 && !it.cut && it.end > o.interruptAt[0]!! + 1e-6 && it.start < o.interruptAt[0]!! })) ||
+            // The same for an interrupt in a window of the speak path (2026-11-04):
+            // where the old code went on speaking utterance 0 after it, that
+            // audio's late callbacks (an error that ends "the" utterance, a Backup
+            // TTS hand-over that re-points a language) reach the next utterance.
+            (sc.raceKind != 0 && sc.raceKind != 2 && o.lateUtt0 > 0)
         // A chunk heard in a language it does not need is a wrong voice: the
         // engine spoke it with whatever its client had loaded last. Counted for
         // both versions; an utterance the old code got wrong and the new one
@@ -538,7 +634,45 @@ fun main(args: Array<String>) {
         fun wrongIn(run: Run, u: Int) = run.attempts.count { it.first == u && wantLang[it.second] != null && wantLang[it.second] != it.third }
         val differentUtts = HashSet<Int>()
         var firstFixed = -1
+        // An utterance held in AOSP's queue behind one the reader had stopped:
+        // its start after the moment it was asked for. The new code must hold none.
+        for (u in 1 until sc.utts.size) {
+            fun held(run: Run): Double = (run.startedAt[u] ?: return 0.0) - (run.scheduledAt[u] ?: return 0.0)
+            val ho = held(o); val hn = held(w)
+            if (ho > 1e-6) { heldOld++; heldOldMs += ho }
+            if (hn > 1e-6) { heldNew++; heldNewMs += hn; if (why == null) why = "new: utterance $u held %.0f ms behind a stopped one".format(hn) }
+        }
+        for (u in 1 until sc.utts.size) {
+            fun early(run: Run): Boolean {
+                val e = run.uttEnd[u] ?: return false
+                if (run.interruptAt.containsKey(u)) return false
+                return run.plays.any { it.utt == u && !it.cut && !it.errored && it.end > e + 2.0 }
+            }
+            if (early(o)) endedEarlyOld++
+            if (early(w)) { endedEarlyNew++; if (why == null) why = "new: utterance $u ended while its audio still played" }
+        }
+        if (sc.raceKind > 0) {
+            val k = sc.raceKind; raceN[k]++
+            val t = o.interruptAt[0]
+            if (t != null) {
+                val lim = t + sc.dStop + 3.0
+                val ho = o.plays.filter { it.utt == 0 && it.end > lim }.sumOf { it.end - maxOf(it.start, lim) }
+                if (ho > 0) { raceOldHeard[k]++; raceOldMs[k] += ho }
+            }
+            val tn = w.interruptAt[0]
+            if (sc.raceKind != 2 && tn != null && w.plays.any { it.utt == 0 && it.end > tn + sc.dStop + 3.0 }) {
+                raceNewHeard[k]++
+                if (why == null) why = "new: kind $k, utterance 0 heard after its interrupt"
+            }
+        }
         for (u in sc.utts.indices) {
+            // kind 1: utterance 0 was stopped before it began -- the old code
+            // spoke it all (counted above); the new code must speak none of it
+            if (sc.raceKind == 1 && u == 0) {
+                if (w.plays.any { it.utt == 0 } && why == null) why = "new: utterance stopped before it began was heard"
+                continue
+            }
+            if ((sc.raceKind == 3 || sc.raceKind == 4) && u == 0 && o.lateUtt0 > 0 && summary(o, 0) != summary(w, 0)) { oldLeakHarm++; continue }
             val so = summary(o, u); val sn = summary(w, u)
             val wo = wrongIn(o, u); val wn = wrongIn(w, u)
             wrongOld += wo; wrongNew += wn
@@ -629,5 +763,11 @@ fun main(args: Array<String>) {
     println("  callbacks started (each one an AudioTrack in our process): old $startsOld, new $startsNew")
     println("  speak-thread wake-ups (posts): old $postsOld, new $postsNew")
     println("  queued chunk started between an interrupt and its stop: %d cases, %.0f ms".format(stopWindow, stopWindowMs))
-    if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || cutLaterNew > 0 || startsNew > 0) kotlin.system.exitProcess(1)
+    val kinds = arrayOf("", "in AOSP's window before the utterance began", "a late stop just after the utterance before ended",
+        "between a chunk's last check and its commit", "after the commit, the stop thread first")
+    for (k in 1..4) println("  interrupt %s: %d scenarios; utterance heard after it: old %d (%.0f ms), new %d".format(kinds[k], raceN[k], raceOldHeard[k], raceOldMs[k], raceNewHeard[k]))
+    println("  next utterance held behind a stopped one: old %d cases %.0f ms, new %d cases %.0f ms".format(heldOld, heldOldMs, heldNew, heldNewMs))
+    println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
+    println("  an utterance ended while its own audio still played (a late callback of the one before): old $endedEarlyOld, new $endedEarlyNew")
+    if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0) kotlin.system.exitProcess(1)
 }

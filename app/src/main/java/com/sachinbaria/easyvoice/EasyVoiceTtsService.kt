@@ -155,6 +155,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val syncLock = Object()
     @Volatile private var isStopped = false
     @Volatile private var isFlushed = false
+    // ---- AN INTERRUPT THAT ARRIVES BETWEEN TWO UTTERANCES (owner, 2026-11-04) --
+    // "jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta hai
+    // fir dusra wala text bolata hi nahin hai jab tak pahla wala text band nahin
+    // ho jata ... kabhi kabhar." Read in AOSP (TextToSpeechService, the same in
+    // android-7.0.0_r1, android-10.0.0_r1 and main): SynthesisSpeechItem.playImpl
+    // sets mSynthesisCallback under its lock and only THEN calls our
+    // onSynthesizeText; stopImpl, on the reader's binder thread, calls
+    // synthesisCallback.stop() and then our onStop() as soon as that callback is
+    // set. So the reader's next swipe can run our onStop() for an utterance
+    // whose onSynthesizeText has not reached its first line yet -- and that
+    // first line used to set isStopped/isFlushed back to false. The stop was
+    // lost: the utterance spoke to its end with the synthesis thread parked on
+    // it, and the next utterance waited in AOSP's queue behind it -- the report,
+    // exactly. stopsSeen counts every onStop(); stopsAtLastEnd is its value when
+    // the last onSynthesizeText returned. Both under syncLock.
+    private var stopsSeen = 0L
+    private var stopsAtLastEnd = 0L
     // ---- WHICH UTTERANCE A CALLBACK BELONGS TO ------------------------------
     // Bumped once at the top of every onSynthesizeText and captured by that
     // utterance's listener closures. Three different threads touch the speaking
@@ -2803,101 +2820,64 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // onStop logs, then calls q0(TRUE), which logs and only then clears R.
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStop calling!!!" }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stopAllTts " + true }
-        // Read ONCE, before the walk below, so every engine in the pool is stamped
-        // with the same answer even if a new utterance starts part-way through it.
-        val stoppingGeneration = synthesisGeneration
-        // ONLY THE ENGINE THAT IS SPEAKING. Read at the top, once, so the walk
-        // below cannot see it change part-way through.
+        // THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner,
+        // 2026-11-04: "stop wala sahi tarike se nahin hai ... jaldi-jaldi swipe").
         //
-        // Safe to read HERE specifically: AOSP runs stopForApp -> current.stop() ->
-        // stopImpl() -> this override SYNCHRONOUSLY on the binder thread, before the
-        // next item's runnable is posted, so the utterance that was speaking is
-        // still the current one and speakingPkg still names its engine.
-        val speakingNow = speakingPkg
-        // Under the monitor the other four accesses already use. onStop runs on
-        // a binder thread while speakChunk may be popping on the synthesis or
-        // main thread, and a bare ArrayList.clear() against a concurrent
-        // removeAt is not merely a lost element -- it throws, and an exception
-        // here would abort onStop before the two lines at the bottom that
-        // release the parked synthesis thread.
-        // EVERYTHING BEFORE THE RELEASE IS IN A try/finally (2026-09-11).
+        // AOSP runs stopForApp -> current.stop() -> stopImpl() -> this override
+        // SYNCHRONOUSLY on the reader's binder thread, before the next item's
+        // runnable is posted. Three things happen under syncLock, together:
+        //  * stopsSeen counts it, so an interrupt that lands before an
+        //    utterance's first line is still seen by that utterance;
+        //  * the flags end the utterance and wake the parked synthesis thread;
+        //  * speakingPkg and the generation are read. They used to be read
+        //    BEFORE the release, outside the monitor, so a chunk committed in
+        //    between (speakChunk sets speakingPkg under this same monitor now)
+        //    could be spoken with nothing left to stop it. Read here, after a
+        //    commit or before it: a commit before means its engine is stopped
+        //    below; a commit after finds the flags set and does not speak.
         //
-        // These last two lines are what unparks the screen reader's ONE synthesis
-        // thread when it interrupts us, and until now anything above them could
-        // stop them running. That is not hypothetical: enginePool is a plain
-        // ArrayList with no lock, walked here on a BINDER thread while
-        // EngineInitListener.onInit appends to it on the main thread, so a
-        // `get(index)` can land on the old backing array with the new size and
-        // throw ArrayIndexOutOfBounds. wrapper.stop() and the two logger calls can
-        // throw as well. Any of them aborted onStop before the release, and the
-        // parked thread then had nothing left that could wake it -- the whole
-        // device silent until our process is killed, which is the exact report.
-        //
-        // The finally cannot change behaviour when nothing throws: it runs the
-        // same two statements in the same order at the same point.
+        // The queue is cleared FIRST: once the thread is woken the next
+        // utterance may fill it, and a clear after that would drop its chunks.
+        // Each step on its own try (2026-09-11): the release must run whatever
+        // throws before it, or the reader's one synthesis thread stays parked.
+        var speakingNow: String? = null
+        var stoppingGeneration = -1
         try {
-        synchronized(chunkQueue) { chunkQueue.clear() }
-        var index = 0
-        while (index < enginePool.size) {
-            val wrapper = enginePool[index]
-            // DELIBERATE DEPARTURE FROM AutoTTS (owner request, 2026-09-02):
-            // "kabhi kabhar to vah stop nahi hota hai".
-            //
-            // AutoTtsService.java:1918 gates the stop on THREE conditions:
-            //     if (f.get(i3).f() != 2 || !f.get(i3).g || !f.get(i3).g().isSpeaking()) continue;
-            // and we carried all three. The third one is the bug.
-            //
-            // isSpeaking() is a binder query into ANOTHER app's TTS service, and it
-            // answers true only while that engine is actually producing audio. Between
-            // our speak() and the engine really starting there is a window in which it
-            // answers FALSE. A screen-reader user swiping quickly lands onStop() inside
-            // exactly that window: the guard fails, stop() is never called, and the
-            // engine then starts speaking with nothing left to cancel it. That is the
-            // reported "sometimes it does not stop", and it is AutoTTS's own defect --
-            // verified in the decompile, not guessed.
-            //
-            // eSpeak NG's Android service is the counter-example the owner pointed at:
-            //     protected void onStop() { Log.i(TAG, "Received stop request."); mEngine.stop(); }
-            // no state query at all. TextToSpeech.stop() on an idle engine is a
-            // documented no-op that returns SUCCESS, so asking unconditionally costs
-            // one harmless binder call and closes the race.
-            // See the identical note on the empty-text flush: this walked EVERY
-            // engine and stopped all of them, on every interrupt, when exactly one
-            // was producing audio. speakingPkg is assigned immediately BEFORE
-            // tts.speak() so there is no window where an engine is speaking and
-            // this is empty -- which is what made isSpeaking() wrong and makes this
-            // right. When nothing recorded an engine the walk is exactly what it
-            // was, so this can only do LESS work, never miss a stop the old code
-            // would have made.
-            // Nothing of this utterance is playing until speakingPkg is set (it is
-            // set right before speak()), so with none there is nothing to stop: the
-            // old walk over EVERY engine was work for engines that were silent
-            // (owner, 2026-10-14). DELIBERATE DEPARTURE from AutoTTS's stopAllTts.
-            if (speakingNow == null || wrapper.pkg != speakingNow) { index++; continue }
-            if (wrapper.state == 2 && wrapper.listenerSet) {
-                try {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " - calling stop for " + wrapper.pkg }
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stop " + utteranceId }
-                    // STAMPED WITH THE GENERATION THIS STOP IS FOR. Read the note on
-                    // EngineWrapper.stop: the queue is one thread, so without this a
-                    // stop ordered here can run after the reader's NEXT utterance has
-                    // started, and cut that one off instead of the one we meant.
-                    wrapper.stop(stoppingGeneration)
-                } catch (ex: Exception) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Stop failed for " + wrapper.pkg + "\n  " + ex.message)
-                }
-            }
-            index++
-        }
+            synchronized(chunkQueue) { chunkQueue.clear() }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStop failed before releasing: " + ex.toString())
         } finally {
-            // ONE wake (owner, 2026-10-15: "stop ... aur fast"): both flags in one
-            // monitor entry. Two blocks back to back meant the synthesis thread,
-            // woken by the first and already reaching for the monitor, found it
-            // taken again by the second: a park and a second wake on every
-            // interrupt, in front of the reader's next utterance.
-            synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+            synchronized(syncLock) {
+                stopsSeen++
+                isStopped = true; isFlushed = true
+                speakingNow = speakingPkg
+                stoppingGeneration = synthesisGeneration
+                syncLock.notifyAll()
+            }
+        }
+        // ONLY THE ENGINE THAT IS SPEAKING (owner, 2026-10-14). Nothing of this
+        // utterance plays until speakingPkg is set, so with none there is nothing
+        // to stop. Queued on its own thread (EngineWrapper.stop): onStop must
+        // return at once. STAMPED WITH THE GENERATION: a newer utterance that has
+        // already flushed that engine makes this stop spent, so it cannot cut
+        // the new one (EngineWrapper.stop). Not gated on isSpeaking() (AutoTTS's
+        // third condition, dropped 2026-09-02): that binder query answers false
+        // between a speak() and the engine's first audio, exactly when a fast
+        // swipe lands.
+        val pkg = speakingNow ?: return
+        try {
+            var index = 0
+            while (index < enginePool.size) {
+                val wrapper = enginePool[index]
+                if (wrapper.pkg == pkg && wrapper.state == 2 && wrapper.listenerSet) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " - calling stop for " + wrapper.pkg }
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stop " + utteranceId }
+                    wrapper.stop(stoppingGeneration)
+                }
+                index++
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Stop failed for " + pkg + "\n  " + ex.toString())
         }
     }
 
@@ -3206,6 +3186,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // exactly as c3.d0.t does. The resolved type and language now come straight
     // from the segmenter, which is what AutoTTS reads.
     private fun preflightLanguage(lang: String): Boolean {
+        // Interrupted while the text was being split (owner, 2026-11-04: "TTS
+        // ke pass text jaldi pahunch nahin raha"): this utterance will not speak
+        // (speakChunk's commit refuses it), and the reader's next one waits in
+        // AOSP's queue behind this thread. A language load here can be several
+        // binder calls (setLanguage on *Default is four), all in front of the
+        // next word. Nothing to load: the speak loop ends it at once.
+        if (isStopped || isFlushed) return true
         val loaded = onLoadLanguage(lang, "", "")
         return loaded != TextToSpeech.LANG_MISSING_DATA && loaded != TextToSpeech.LANG_NOT_SUPPORTED
     }
@@ -3366,6 +3353,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             try { finishCallback(callback) } catch (_: Throwable) {}
         } finally {
+            // Every stop counted so far belonged to this utterance (AOSP had it
+            // current until now); one counted after this line arrived between
+            // utterances, and the next onSynthesizeText asks whose it was.
+            synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }
@@ -3439,11 +3430,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // 1 this once passed by hand.
             stopForegroundNow()
         }
-        synchronized(syncLock) { isStopped = false; isFlushed = false; syncLock.notifyAll() }
-        speakingPkg = null
         // THIS utterance's identity, for the rest of this method and for every
-        // closure it creates. See the field for why the ++ needs no lock.
-        val myGeneration = ++synthesisGeneration
+        // closure it creates, taken in the SAME monitor entry that resets the
+        // flags (owner, 2026-11-04). Separately, a late step of the utterance
+        // before (a posted next chunk) could run between the two, find the
+        // flags cleared and the generation still its own, and speak.
+        // stoppedBeforeStart: an onStop() came after the last utterance ended
+        // and before this line -- see stopsSeen. It is answered below, once the
+        // text is known to be worth speaking.
+        val myGeneration: Int
+        val stoppedBeforeStart: Boolean
+        synchronized(syncLock) {
+            myGeneration = ++synthesisGeneration
+            stoppedBeforeStart = stopsSeen != stopsAtLastEnd
+            isStopped = false; isFlushed = false
+            speakingPkg = null
+            syncLock.notifyAll()
+        }
         val rawCharSeq = request?.charSequenceText ?: ""
         val rawText = rawCharSeq.toString()
         requestRate = (request?.speechRate ?: 100) / 100.0f
@@ -3481,6 +3484,32 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // DEPARTURE.
             if (callback?.hasFinished() == false) callback.done()
             return
+        }
+        // WHOSE WAS THE STOP THAT CAME BETWEEN UTTERANCES (owner, 2026-11-04).
+        // An onStop() after the last utterance ended is one of two things, and
+        // only this utterance's callback can tell them apart:
+        //  * the reader's interrupt of THIS utterance, in the window before our
+        //    first line (see stopsSeen): AOSP has called its callback's stop(),
+        //    which set STOPPED and told the reader onStop;
+        //  * a late stop of the utterance BEFORE, which AOSP still held for a
+        //    moment after our onSynthesizeText returned: its callback was
+        //    finished, so stop() did nothing, and this one is fresh.
+        // PlaybackSynthesisCallback has no getter for STOPPED; start() is the one
+        // call that answers it without starting anything: once stopped it
+        // returns errorCodeOnStop() before it makes an AudioTrack or queues an
+        // item (read in AOSP main and android-7.0.0_r1). So it is asked here,
+        // only after such a stop. Stopped: this utterance ends at once, unheard,
+        // and the next one is not held behind it. Fresh: start() has started it
+        // (one AudioTrack, on this rare path only) and done() at the end
+        // finishes it, as for every utterance; it is spoken normally.
+        if (stoppedBeforeStart) {
+            val started = callback?.start(16000, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
+            if (started != TextToSpeech.SUCCESS) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Interrupted before it began: not spoken" }
+                synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                return
+            }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "A late stop of the utterance before: this one is spoken" }
         }
         // The CLD2 tables are re-warmed only for text that will be detected; the
         // empty interrupt above has none (it used to signal the worker too).
@@ -3775,7 +3804,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (engAuto.isEmpty() || engAuto == "Disable") resolved = autoModeF
                     chunks.add(TextChunk(spanChunk.text, resolved))
                 }
-                if (chunks.isNotEmpty()) {
+                // Not after an interrupt: see preflightLanguage.
+                if (chunks.isNotEmpty() && !isStopped && !isFlushed) {
                     val firstLoad = onLoadLanguage(chunks[0].lang, "", "")
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLoad }
                     if (firstLoad == TextToSpeech.LANG_MISSING_DATA || firstLoad == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -3802,7 +3832,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var firstChunkForced = false
         if (chunks.isNotEmpty()) {
             firstChunkForced = bypassed && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
-            if (!firstChunkForced && (bypassed || effectiveMode == "none")) {
+            if (!firstChunkForced && (bypassed || effectiveMode == "none") && !isStopped && !isFlushed) {
                 val requestLang = request?.language ?: ""
                 val firstLangLoad = onLoadLanguage(requestLang, request?.country ?: "", request?.variant ?: "")
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLangLoad }
@@ -4342,7 +4372,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // Switch OFF: straight to endSynthesis on this thread, which
                     // is exactly what onError did before the hand-over existed.
                     if (!backupFor(lang) || code == TextToSpeech.ERROR_OUTPUT || code == TextToSpeech.ERROR_INVALID_REQUEST) {
-                        if (queued == null) { endSynthesis(callback, n); return }
+                        // ONLY WHILE THIS IS STILL THE UTTERANCE (owner, 2026-11-04).
+                        // A chunk the interrupt did not stop in time can fail after
+                        // the reader's next utterance has begun -- on another engine,
+                        // whose client this listener does not hear -- and
+                        // endSynthesis sets the flags every utterance shares: the new
+                        // one ended at once, its text cut. Its own callback is
+                        // finished either way.
+                        if (queued == null) {
+                            if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)
+                            return
+                        }
                         speakHandler.post {
                             if (myGeneration != synthesisGeneration) return@post
                             cancelAhead(true)
@@ -4576,9 +4616,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + chunk.text }
             ahead.set(queued)
-            val accepted = try { tts.speak(chunk.text, TextToSpeech.QUEUE_ADD, params, expectedId) == TextToSpeech.SUCCESS } catch (ex: Exception) {
+            // THE COMMIT, as speakChunk's (owner, 2026-11-04). An interrupt before
+            // it: the chunk is taken back unspoken. After it: onStop stops this
+            // engine (speakingPkg is it), and if that stop ran before the add
+            // landed, the check after the add stops it again.
+            val committed = synchronized(syncLock) {
+                myGeneration == synthesisGeneration && !isStopped && !isFlushed && speakingPkg == wrapper.pkg
+            }
+            if (!committed) { cancelAhead(false); return }
+            val accepted = try {
+                synchronized(wrapper.speakLock) { tts.speak(chunk.text, TextToSpeech.QUEUE_ADD, params, expectedId) } == TextToSpeech.SUCCESS
+            } catch (ex: Exception) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "queueing the next chunk: " + ex.toString()); false
             }
+            if (isFlushed) { wrapper.stop(myGeneration); return }
             if (!accepted) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the engine did not take the next chunk ahead -- it waits its turn"); cancelAhead(false) }
         }
         queueNextAheadRef = { queueNextAhead() }
@@ -4751,9 +4802,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             val speakRunnable = Runnable {
                 try {
-                    // Whose death would strand this utterance. Set before the
-                    // call, so a process that dies during it is still matched.
-                    speakingPkg = pkg
+                    // THE COMMIT (owner, 2026-11-04: "stop wala sahi tarike se
+                    // nahin hai"). Under syncLock, the monitor onStop releases in,
+                    // so the two are ordered: an interrupt first and this chunk is
+                    // not spoken; this first and onStop reads speakingPkg = this
+                    // engine and stops it. The check above (and the two at the top)
+                    // left a window where onStop could read speakingPkg before it
+                    // was set, stop nothing, and the chunk played on.
+                    // speakingPkg also names whose death would strand this
+                    // utterance; set before the call, so a process that dies during
+                    // it is still matched.
+                    val committed = synchronized(syncLock) {
+                        if (myGeneration != synthesisGeneration || isStopped || isFlushed) false
+                        else { speakingPkg = pkg; true }
+                    }
+                    if (!committed) return@Runnable
                     // Under the wrapper's speak lock, with the generation that
                     // flushed it: a late stop for an older utterance sees it and
                     // leaves this one alone (EngineWrapper.stop).
@@ -4761,6 +4824,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         wrapper.flushedGeneration = myGeneration
                         tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)
                     }
+                    // WHOEVER COMES SECOND STOPS IT. An interrupt after the commit
+                    // queued a stop of this engine, and the stop thread can take
+                    // speakLock before this speak does: that stop then found
+                    // nothing and the chunk would play on. isFlushed is set by an
+                    // interrupt (onStop, or the reader's empty utterance after
+                    // it); seen now, the engine is stopped again, after the speak.
+                    // Stamped like onStop's, so it cannot cut a newer utterance.
+                    if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }
                     if (speakResult == 0) {
                         if (first) reportSynthesisWork(System.nanoTime() - workStart)
                         // The engine has the chunk. Everything until its last word is

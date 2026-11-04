@@ -35,14 +35,22 @@ def lift(path, cls):
     a = t.index("        fun releaseWaitWithoutSpeaking(why: String) {")
     b = t.index("        speakChunk(true)\n", a) + len("        speakChunk(true)\n")
     region = t[a:b]
-    # the empty-text flush (and the per-utterance reset above it)
-    p = t.index("        synchronized(syncLock) { isStopped = false; isFlushed = false; syncLock.notifyAll() }")
+    # the empty-text flush (and the per-utterance reset above it): the reset
+    # was one line before 2026-11-04, and is a block taking the generation and
+    # the stop count with it since
+    old_reset = "        synchronized(syncLock) { isStopped = false; isFlushed = false; syncLock.notifyAll() }"
+    new_reset = "        val myGeneration: Int\n        val stoppedBeforeStart: Boolean\n"
+    p = t.index(old_reset) if old_reset in t else t.index(new_reset)
     # the branch ends with startAndFinish (refs before 2026-10-14) or with a
     # done() that never starts the callback (the tree since)
     ends = [e for e in ("            startAndFinish(callback)\n            return\n        }\n",
                         "            if (callback?.hasFinished() == false) callback.done()\n            return\n        }\n")
             if t.find(e, p) >= 0]
     q = min(t.index(e, p) + len(e) for e in ends)
+    # since 2026-11-04 the question about a stop that came between utterances follows it
+    probe_end = 'this one is spoken" }\n        }\n'
+    if t.find(probe_end, q) >= 0 and t.find(probe_end, q) - q < 4000:
+        q = t.index(probe_end, q) + len(probe_end)
     prelude = t[p:q]
     # an utterance's callback is finished by startAndFinish (refs before
     # 2026-10-14, which also STARTED it) or by finishCallback (done() alone)
@@ -106,6 +114,21 @@ elif NEG == "start":
 elif NEG == "nopost":
     # the next chunk is never prepared while this one speaks, waiting or not
     nb = nb.replace("if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) {\n                            speakHandler.post", "if (false) {\n                            speakHandler.post", 1)
+elif NEG == "nogap":
+    # a stop that came before the utterance's first line is not asked about: the reset loses it
+    nb = nb.replace("stoppedBeforeStart = stopsSeen != stopsAtLastEnd", "stoppedBeforeStart = false", 1)
+elif NEG == "nocommit":
+    # the commit does not look at the flags: a chunk is spoken after the interrupt
+    nb = nb.replace("if (myGeneration != synthesisGeneration || isStopped || isFlushed) false\n                        else { speakingPkg = pkg; true }",
+                    "if (myGeneration != synthesisGeneration) false\n                        else { speakingPkg = pkg; true }", 1)
+    nb = nb.replace("            if (isStopped || isFlushed) return\n            wrapper.listenerSet = true", "            wrapper.listenerSet = true", 1)
+elif NEG == "nosecond":
+    # nobody stops the chunk when the stop thread got there first
+    nb = nb.replace("if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }", "if (isFlushed) { return@Runnable }", 1)
+    nb = nb.replace("if (isFlushed) { wrapper.stop(myGeneration); return }", "if (isFlushed) { return }", 1)
+elif NEG == "nogenguard":
+    # a late error of an older utterance's chunk ends the current one
+    nb = nb.replace("if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)", "endSynthesis(callback, n)", 1)
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
 if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")

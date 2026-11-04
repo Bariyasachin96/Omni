@@ -26,9 +26,25 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-invariant-selftest
 K=app/src/main/java/com/sachinbaria/easyvoice
 
+# EVERYTHING BELOW COMMITS AND RESETS, so it must never run in the real
+# repository. It did, twice (2026-10-22 and 2026-11-04): an EV_WORK whose parent
+# did not exist made the copy fail, the `cd` failed with it, and the script went
+# on in the caller's directory -- `git add -A` and a "selftest base" commit on
+# the working branch (undone each time with `git reset --soft HEAD~1`, nothing
+# lost). The guard written after the first time was lost when the tree went
+# back to build 981, so it is here again: the parent is made, a failed copy
+# stops, and the script refuses to run anywhere but its own copy. The copy
+# leaves out tools/.cache and build outputs (6.3 GB of the 6.6 GB tree), which
+# no check reads.
 rm -rf "$WORK"
-cp -r "$ROOT" "$WORK"
-cd "$WORK"
+mkdir -p "$WORK" || { echo "selftest: cannot make $WORK"; exit 1; }
+tar -C "$ROOT" --exclude=./tools/.cache --exclude=./app/build --exclude=./build \
+    --exclude=./.gradle --exclude=./app/.cxx -cf - . | tar -C "$WORK" -xf - \
+  || { echo "selftest: could not copy the tree to $WORK"; exit 1; }
+cd "$WORK" || { echo "selftest: cannot enter $WORK"; exit 1; }
+if [ "$(pwd -P)" = "$(cd "$ROOT" && pwd -P)" ]; then
+  echo "selftest: refusing to run in the real repository"; exit 1
+fi
 git add -A >/dev/null 2>&1
 git -c user.name=selftest -c user.email=selftest@local commit -q -m "selftest base" >/dev/null 2>&1
 
@@ -91,7 +107,7 @@ run "#26 add a res/layout XML" "#26" \
 run "#27 unwrap onSynthesizeText's guard" "#27" \
     "perl -0pi -e 's/onSynthesizeTextImpl\\(request, callback\\)/EasyVoiceLogger.debug(EasyVoiceLogger.TAG, \\"x\\")/' $K/EasyVoiceTtsService.kt"
 run "#27 take the finally off onStop's release" "#27" \
-    "perl -0pi -e 's/\\} finally \\{((?:\\n *\\/\\/[^\\n]*)*\\n            synchronized\\(syncLock\\) \\{ isStopped)/} catch (_: Error) {\\1/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/\\} finally \\{((?:\\n *\\/\\/[^\\n]*)*\\n            synchronized\\(syncLock\\) \\{\\n                stopsSeen)/} catch (_: Error) {\\1/' $K/EasyVoiceTtsService.kt"
 run "#27 drop a ServiceConnection guard" "#27" \
     "perl -0pi -e 's/override fun onNullBinding\\(name: android.content.ComponentName\\?\\) \\{ try \\{/override fun onNullBinding(name: android.content.ComponentName?) { run {/' $K/EasyVoiceTtsService.kt"
 run "#18 contentDescription on a heading" "#18" \
@@ -128,6 +144,16 @@ run "#29 leave a dead process's wrapper selectable" "#29" \
     "perl -0pi -e 's/            if \\(dead\\.state == 2\\) dead\\.state = -1\\n//' $K/EasyVoiceTtsService.kt"
 run "#29 never give a restore back in the listener" "#29" \
     "perl -0pi -e 's/            \\} finally \\{\\n                wrapper\\.restoring = false\\n                engineSettled\\(\\)\\n            \\}/            }/' $K/EasyVoiceTtsService.kt"
+run "#30 forget a stop that came before the utterance" "#30" \
+    "perl -0pi -e 's/stoppedBeforeStart = stopsSeen != stopsAtLastEnd/stoppedBeforeStart = false/' $K/EasyVoiceTtsService.kt"
+run "#30 commit a chunk without looking at the flags" "#30" \
+    "perl -0pi -e 's/if \\(myGeneration != synthesisGeneration \\|\\| isStopped \\|\\| isFlushed\\) false/if (myGeneration != synthesisGeneration) false/' $K/EasyVoiceTtsService.kt"
+run "#30 read speakingPkg outside onStop's release" "#30" \
+    "perl -0pi -e 's/\n                speakingNow = speakingPkg\n/\n/; s/(override fun onStop\\(\\) \\{)/\\1\n        val speakingNow0 = speakingPkg/' $K/EasyVoiceTtsService.kt"
+run "#30 leave a chunk playing when its stop came first" "#30" \
+    "perl -0pi -e 's/if \\(isFlushed\\) \\{ wrapper.stop\\(myGeneration\\); return\\@Runnable \\}/if (isFlushed) { return\\@Runnable }/' $K/EasyVoiceTtsService.kt"
+run "#30 let a late error end the next utterance" "#30" \
+    "perl -0pi -e 's/if \\(myGeneration == synthesisGeneration\\) endSynthesis\\(callback, n\\) else finishCallback\\(callback\\)/endSynthesis(callback, n)/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

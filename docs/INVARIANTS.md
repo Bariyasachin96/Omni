@@ -1120,3 +1120,40 @@ reconnects. One restore per death is needed, and exactly one. The death callback
 therefore never restore (the old code restored there AND again from
 `onServiceConnected`); they mark `-1` and wait. Every engine restores in parallel.
 `invariants.sh` #29 checks each of those rules and `selftest.sh` breaks each one.
+
+## 32. An interrupt must reach the utterance it was meant for
+*(`invariants.sh` #30, negative-tested five ways in `selftest.sh`; behaviour proven by
+`tools/verify/speakpipe`, four `EV_NEG` negatives)*
+
+Owner, 2026-11-04: *"jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta
+hai fir dusra wala text bolata hi nahin hai jab tak pahla wala text band nahin ho jata ...
+kabhi kabhar."* Read in AOSP (`TextToSpeechService`, identical in android-7.0.0_r1,
+android-10.0.0_r1 and main), before anything was changed:
+
+* `SynthesisSpeechItem.playImpl` sets `mSynthesisCallback` under its lock and only THEN
+  calls our `onSynthesizeText`;
+* `stopImpl`, on the reader's binder thread, calls `synthesisCallback.stop()` and then our
+  `onStop()` as soon as that callback is set;
+* `PlaybackSynthesisCallback.start()` answers `errorCodeOnStop()` once `stop()` has set
+  `STOPPED`, before it makes an AudioTrack or queues anything.
+
+Four windows lost a stop, and each is closed by one rule:
+
+| window | what happened | the rule |
+|---|---|---|
+| the reader's next swipe lands before our first line | that line reset the flags: the stopped utterance spoke to its end, and the next waited in AOSP's queue behind it | `onStop` counts (`stopsSeen`); the reset compares it with the count at the last utterance's end and, if it moved, asks the callback with `start()` |
+| a late stop of the utterance before | (the other reading of a moved count) its callback was finished, so this one is fresh | `start()` succeeds: spoken normally, one AudioTrack on this rare path |
+| between a chunk's last check and `speakingPkg = pkg` | `onStop` read `null`, stopped nothing; the chunk played on | the **commit**: flags, generation and `speakingPkg` under `syncLock`, the same entry `onStop` releases and reads in |
+| after the commit, the stop thread first on `speakLock` | the stop found nothing; the speak then played | **whoever comes second stops it**: `isFlushed` seen after the speak, the engine is stopped again (stamped, so never a newer utterance) |
+
+And one more found by the same harness: a chunk the interrupt did not stop in time could
+**fail** after the next utterance began, and its listener's `endSynthesis` set the flags
+every utterance shares — the new utterance ended at once. `handOver` ends only its own
+generation; an older one only finishes its own callback.
+
+Measured (speakpipe, 200,000 scenarios, old vs new, 0 differ): the stopped utterance heard
+after its interrupt 7,782 / 1,905 / 3,287 times in the three windows (old; 18,512 s,
+1,431 s, 2,628 s of audio) → 0; the next utterance held behind a stopped one 8,141 times,
+20,360 s in all (old) → 0; an utterance ended while its own audio played 356 (old) → 0;
+the late stop of the utterance before (8,915 scenarios) changes nothing heard either way.
+Silence between chunks identical (11,873,635 ms over 234,582 boundaries, both).

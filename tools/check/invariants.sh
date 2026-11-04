@@ -434,6 +434,68 @@ printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDie
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
 
+# --- 30. an interrupt must reach the utterance it was meant for -----------
+# Owner, 2026-11-04: "jaldi-jaldi swipe karta hai to ... pahla wala text bolna
+# jari rakhta hai fir dusra wala text bolata hi nahin hai jab tak pahla wala
+# text band nahin ho jata." Read in AOSP: stopImpl runs our onStop() as soon as
+# an utterance's callback is set, which is BEFORE our onSynthesizeText's first
+# line -- and that line reset the flags, so the stop was lost and the next
+# utterance waited behind the whole old one. tools/verify/speakpipe proves the
+# protocol; this keeps its shape:
+#   * the reset takes the generation and asks about a stop that came before it,
+#     in one syncLock entry; such a stop is answered by the callback (start());
+#   * onStop counts, sets the flags and reads speakingPkg in ONE syncLock entry;
+#   * every speak first commits under syncLock (flags + generation, then
+#     speakingPkg), and stops its engine again if an interrupt came meanwhile;
+#   * a late error of an older utterance's chunk does not end the current one.
+fail30=$(python3 - "$SERVICE" <<'EOF'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+code = "\n".join(re.sub(r"//.*", "", l) for l in src.split("\n"))
+def blocks(text, head):
+    out = []; i = 0
+    while True:
+        i = text.find(head, i)
+        if i < 0: return out
+        j = text.index("{", i); d = 0; k = j
+        while True:
+            c = text[k]
+            if c == "{": d += 1
+            elif c == "}":
+                d -= 1
+                if d == 0: break
+            k += 1
+        out.append(text[j:k + 1]); i = k
+fails = []
+reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
+if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
+    fails.append("the reset does not ask about a stop that came before it")
+if not re.search(r"if \(stoppedBeforeStart\) \{\s*val started = callback\?\.start\(", code):
+    fails.append("a stop before the utterance is not answered by its callback")
+stop = blocks(code, "override fun onStop() {")
+inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
+if not (inner and all(s in inner[0] for s in ("stopsSeen++", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):
+    fails.append("onStop does not count, release and read speakingPkg in one monitor entry")
+wrapper = blocks(code, "override fun onSynthesizeText(")
+if not (wrapper and "stopsAtLastEnd = stopsSeen" in wrapper[0].split("finally", 1)[-1]):
+    fails.append("the end of an utterance does not record the stops it saw")
+if code.count("speakingPkg = pkg") != 1 or not re.search(
+        r"synchronized\(syncLock\) \{\s*if \(myGeneration != synthesisGeneration \|\| isStopped \|\| isFlushed\) false\s*else \{ speakingPkg = pkg; true \}", code):
+    fails.append("a chunk is spoken without the commit")
+if "if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }" not in code:
+    fails.append("a chunk whose stop came first is not stopped again")
+if not re.search(r"myGeneration == synthesisGeneration && !isStopped && !isFlushed && speakingPkg == wrapper\.pkg", code) \
+        or "if (isFlushed) { wrapper.stop(myGeneration); return }" not in code:
+    fails.append("the chunk queued ahead skips the commit or the second stop")
+if "if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)" not in code:
+    fails.append("a late error of an older utterance can end the current one")
+print("; ".join(fails))
+EOF
+)
+[ -z "$fail30" ] \
+  && ok "#30 an interrupt reaches the utterance it was meant for" \
+  || bad "#30 an interrupt can be lost or land on the wrong utterance: $fail30"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \
