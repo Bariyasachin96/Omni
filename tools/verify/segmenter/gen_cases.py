@@ -222,6 +222,18 @@ CLOCK = [
  "\u1019\u1004\u103a \u1041\u1040:\u1042\u1043",
  AR + " 10:23 " + EM,
  HI + " 10:23 " + EM + " " + HI2,
+ # 2026-11-04, second pass: only a time that ENDS a text is Latin text; one
+ # with the same kind of text on both sides, or none before it, is as before.
+ HI + " 10:23. " + HI2,
+ "Meet at 10:30 today",
+ "10:23 " + HI,
+ "Hello \u0967\u0966:\u0968\u0969",
+ "Hello \u0967\u0966:\u0968\u0969 " + HI,
+ HI + " \u0967\u0966:\u0968\u0969 " + HI2 + " \u0967\u0967:\u096a\u096b",
+ HI + " \u0967\u0966:\u0968\u0969 \u0967\u0967:\u096a\u096b",
+ HI + " \u0967\u0966:\u0968\u0969 5",
+ HI + " \u0967\u0966:\u0968\u0969 \u0967\u0968\u0969",
+ "\u0967\u0966:\u0968\u0969 " + HI,
 ]
 TEXTS += CLOCK
 HINTS += ["zh,ja,ko,th", "zh", "th,ko", "hi,ur,fa,ru"]

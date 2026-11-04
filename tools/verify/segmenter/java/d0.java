@@ -25,13 +25,18 @@ public abstract class d0 {
 
     // ----------------------------------------------------------------------
     // OUR DEPARTURE, NOT AutoTTS (2026-11-04), off unless Main sets evClock
-    // (-Dev.clock). Under "Auto language" (n3 == 0) a clock time is read with
-    // the Latin text: a number segment made only of clock times becomes type 1
-    // instead of taking its neighbour's type, and a time written in a script's
-    // own digits ("१०:२३") is first cut out of the text around it as such a
-    // segment, in ASCII digits. Written here from that rule with regexes, NOT
-    // from our C++ (isClockTimeText, nativeClockLengthAt), so the harness checks
-    // the one against the other.
+    // (-Dev.clock). Under "Auto language" (n3 == 0) a clock time that ENDS a
+    // text is read with the Latin text: a number segment made only of clock
+    // times becomes type 1 when there is text (type 1 or 2) before it and,
+    // past numbers, punctuation and emoji, nothing or text of the other type
+    // after it. A time with the same type of text on both sides, or no text
+    // before it, is left as AutoTTS leaves it. A time written in a script's
+    // own digits ("१०:२३") is cut out of the text around it as such a segment,
+    // in ASCII digits, only when it then ends a text: the segments are worked
+    // out with every such time cut out, and again without the ones that do not
+    // end a text, until each one still cut out does. Written here from that
+    // rule with regexes, NOT from our C++ (isClockTimeText, nativeClockLengthAt,
+    // the endingClocks pass), so the harness checks the one against the other.
     public static boolean evClock = false;
     static final Pattern EV_CLOCK_TEXT = Pattern.compile(
         "[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:[\\s\\p{Punct}&&[^:\\\\]]+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)*");
@@ -49,11 +54,19 @@ public abstract class d0 {
         }
         if (last < s.length()) d0.c(s.substring(last), out);
     }
-    static void evSplit(String s, ArrayList out) {
+    // t()'s split, first merge and smart-number pass, with the native-digit
+    // times whose start is in `cut` (every one when cut is null) cut out as
+    // number segments in ASCII digits. holds.get(k) gets the starts of the
+    // native times merged segment k holds.
+    static ArrayList evSegments(String s, java.util.Set<Integer> cut, ArrayList<ArrayList<Integer>> holds) {
+        ArrayList pieces = new ArrayList();
+        ArrayList<Integer> pieceAt = new ArrayList<Integer>();
         Matcher m = EV_NATIVE_CLOCK.matcher(s);
         int last = 0;
         while (m.find()) {
-            if (m.start() > last) evLatinSplit(s.substring(last, m.start()), out);
+            if (cut != null && !cut.contains(m.start())) continue;
+            if (m.start() > last) evLatinSplit(s.substring(last, m.start()), pieces);
+            while (pieceAt.size() < pieces.size()) pieceAt.add(-1);
             String time = m.group();
             StringBuilder ascii = new StringBuilder();
             for (int k = 0; k < time.length(); ) {
@@ -62,10 +75,75 @@ public abstract class d0 {
                 else ascii.appendCodePoint(cp);
                 k += Character.charCount(cp);
             }
-            out.add(new e0(ascii.toString(), 3));
+            pieces.add(new e0(ascii.toString(), 3));
+            pieceAt.add(m.start());
             last = m.end();
         }
-        if (last < s.length()) evLatinSplit(s.substring(last), out);
+        if (last < s.length()) evLatinSplit(s.substring(last), pieces);
+        while (pieceAt.size() < pieces.size()) pieceAt.add(-1);
+        ArrayList merged = new ArrayList();
+        int idx = 0;
+        while (idx < pieces.size()) {
+            StringBuilder sb = new StringBuilder(((e0)pieces.get(idx)).c());
+            int type = ((e0)pieces.get(idx)).a();
+            ArrayList<Integer> at = new ArrayList<Integer>();
+            if (pieceAt.get(idx) >= 0) at.add(pieceAt.get(idx));
+            while (++idx < pieces.size() && (((e0)pieces.get(idx)).a() == type || ((e0)pieces.get(idx)).a() == 0)) {
+                sb.append(((e0)pieces.get(idx)).c());
+                if (pieceAt.get(idx) >= 0) at.add(pieceAt.get(idx));
+            }
+            merged.add(new e0(sb.toString(), type));
+            holds.add(at);
+        }
+        if (AutoTtsService.e0) {
+            HashSet words = d0.a();
+            for (int k = 0; k < merged.size(); ++k) {
+                if (((e0)merged.get(k)).a() != 3) continue;
+                String num = ((e0)merged.get(k)).c();
+                boolean respace = d0.r(num);
+                if (!respace && !words.isEmpty() && d0.m(num)) {
+                    respace = d0.e(d0.g(merged, k, 48), words) || d0.e(d0.f(merged, k, 24), words);
+                }
+                if (respace) merged.set(k, new e0(d0.s(num), 3));
+            }
+        }
+        return merged;
+    }
+    static boolean evEndsText(ArrayList segs, int k) {
+        int before = 0;
+        for (int j = k - 1; j >= 0; --j) {
+            int t = ((e0)segs.get(j)).a();
+            if (t != 3 && t != 4 && t != 5) { before = t; break; }
+        }
+        if (before != 1 && before != 2) return false;
+        for (int j = k + 1; j < segs.size(); ++j) {
+            int t = ((e0)segs.get(j)).a();
+            if (t != 3 && t != 4 && t != 5) return t != before;
+        }
+        return true;
+    }
+    static ArrayList evClockSegments(String s) {
+        java.util.Set<Integer> cut = null;
+        while (true) {
+            ArrayList<ArrayList<Integer>> holds = new ArrayList<ArrayList<Integer>>();
+            ArrayList segs = d0.evSegments(s, cut, holds);
+            int total = 0;
+            java.util.Set<Integer> kept = new java.util.HashSet<Integer>();
+            ArrayList<Integer> ending = new ArrayList<Integer>();
+            for (int k = 0; k < segs.size(); ++k) {
+                total += holds.get(k).size();
+                e0 seg = (e0)segs.get(k);
+                if (seg.a() == 3 && EV_CLOCK_TEXT.matcher(seg.c().trim()).matches() && d0.evEndsText(segs, k)) {
+                    ending.add(k);
+                    kept.addAll(holds.get(k));
+                }
+            }
+            if (kept.size() == total) {
+                for (int k : ending) ((e0)segs.get(k)).d(1);
+                return segs;
+            }
+            cut = kept;
+        }
     }
 
     static {
@@ -446,7 +524,7 @@ public abstract class d0 {
                             arrayList = new ArrayList();
                             n9 = 0;
                             if (d0.evClock && n3 == 0) {
-                                d0.evSplit((String)object, (ArrayList)arrayList);
+                                object = d0.evClockSegments((String)object);
                             } else {
                             object2 = e.matcher((CharSequence)object);
                             n6 = 0;
@@ -460,7 +538,6 @@ public abstract class d0 {
                             }
                             if (n6 < ((String)object).length()) {
                                 d0.c(((String)object).substring(n6), (ArrayList)arrayList);
-                            }
                             }
                             object = new ArrayList();
                             n6 = 0;
@@ -492,11 +569,6 @@ public abstract class d0 {
                                     ((ArrayList)object).set(n6, new e0(d0.s((String)((Object)arrayList)), 3));
                                 }
                             }
-                            if (d0.evClock && n3 == 0) {
-                                for (int evI = 0; evI < ((ArrayList)object).size(); ++evI) {
-                                    e0 evSeg = (e0)((ArrayList)object).get(evI);
-                                    if (evSeg.a() == 3 && EV_CLOCK_TEXT.matcher(evSeg.c().trim()).matches()) evSeg.d(1);
-                                }
                             }
                             if (((ArrayList)object).isEmpty()) break block50;
                             if (((ArrayList)object).size() != 1) break block51;

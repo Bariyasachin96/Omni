@@ -54,9 +54,10 @@ count of cases where the two runs differ is printed as "by design".
 
 | switch | rule | where in `d0.java` |
 |---|---|---|
-| `evClock` (2026-11-04) | under "Auto language" (`n3 == 0`) a number segment made only of clock times (`EV_CLOCK_TEXT`) is type 1, the Latin text, instead of its neighbour's type; and a time written in a script's own digits (`EV_NATIVE_CLOCK`, "१०:२३") is first cut out of the text around it as such a segment in ASCII digits (`evSplit`) | the field and helpers below `j`; the split loop in `t()`; the block after the smart-number pass |
+| `evClock` (2026-11-04) | under "Auto language" (`n3 == 0`) a number segment made only of clock times (`EV_CLOCK_TEXT`) that ENDS a text -- text (type 1 or 2) before it and, past numbers, punctuation and emoji, nothing or text of the other type after it (`evEndsText`) -- is type 1, the Latin text, instead of its neighbour's type; a time written in a script's own digits (`EV_NATIVE_CLOCK`, "१०:२३") is cut out of the text around it as such a segment in ASCII digits only when it then ends a text, worked out again without the ones that do not until none is left (`evSegments`, `evClockSegments`) | the field and helpers below `j`; the `evClock` branch at the top of `t()`'s split |
 
 It is written from the rule with regexes, not copied from the C++
-(`isClockTimeText`, `nativeClockLengthAt`), so the harness checks one against
-the other. Negatives: `EV_NEG=noclock|nonative|widehour|norange` break the C++
-side and the run must fail.
+(`isClockTimeText`, `nativeClockLengthAt`, the `endingClocks` pass), so the
+harness checks one against the other. Negatives:
+`EV_NEG=noclock|anywhere|nobefore|noputback|nonative|widehour|norange` break the
+C++ side and the run must fail.

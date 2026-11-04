@@ -1158,38 +1158,52 @@ after its interrupt 7,782 / 1,905 / 3,287 times in the three windows (old; 18,51
 the late stop of the utterance before (8,915 scenarios) changes nothing heard either way.
 Silence between chunks identical (11,873,635 ms over 234,582 boundaries, both).
 
-## 33. Under "Auto language" a clock time is read with the Latin text, in every script
+## 33. Under "Auto language" a clock time that ENDS a text is read with the Latin text, in every script
 *(behaviour proven by `tools/verify/segmenter/run.sh` against an independent Java version of
-the rule, four `EV_NEG` negatives; full path by `tools/verify/corebytes/run.sh`)*
+the rule, seven `EV_NEG` negatives; full path by `tools/verify/corebytes/run.sh`)*
 
 Owner, 2026-11-04: *"WhatsApp per ... 10:23 ... Hindi text chal raha hai to timing bhi Hindi
-mein hi bol deta hai ... timing jo hai vah English mein hi hona chahie"*, and then *"sirf
-Hindi ke liye mat fix karna ... sabhi language ke sath fix ho jaaye"*. Measured first, through
-the real core: "Auto language" (number mode 0) gives a number the type of the nearest text
-before it (`surroundingType`, `c3.d0.k`), so "नमस्ते कैसे हो, 10:23 am" was ONE Hindi chunk
-"नमस्ते कैसे हो, 10:23" and the English voice read only "am". The same for every script.
+mein hi bol deta hai ... timing jo hai vah English mein hi hona chahie"*, then *"sirf Hindi ke
+liye mat fix karna ... sabhi language ke sath fix ho jaaye"*, and after the first version (07a41ef) read EVERY
+time in English: *"bich wala ... jaise tha pahle ... sirf aur jo last mein problem kar raha tha
+... bus usi ko hi fix karna tha"*. Measured first, through the real core: "Auto language"
+(number mode 0) gives a number the type of the nearest text before it (`surroundingType`,
+`c3.d0.k`), so "नमस्ते कैसे हो, 10:23 am" was ONE Hindi chunk "नमस्ते कैसे हो, 10:23" and the
+English voice read only "am". The same for every script.
 
 The rule, in `buildMixChunks`, for every language because it never looks at one:
 
 * a number segment that is nothing but clock times -- `[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?`, or
-  a pair/range of them with spaces and ASCII punctuation between (`isClockTimeText`) -- is
-  **type 1**, the Latin text, in `originalTypes` too, so punctuation after it follows it.
-  Mix/multilingual: detected with the Latin text next to it, or alone (script 0) the Latin
-  preferred language; dual: "en";
+  a pair/range of them with spaces and ASCII punctuation between (`isClockTimeText`) -- ENDS
+  A TEXT when there is text (type 1 or 2) before it and, past numbers, punctuation and emoji
+  (`c3.d0.k`'s own scans), nothing or text of the OTHER type after it ("10:23", "10:23 am",
+  "10:23, Read"). Such a time is **type 1**, the Latin text, in `originalTypes` too, so
+  punctuation after it follows it. Mix/multilingual: detected with the Latin text next to it,
+  or alone (script 0) the Latin preferred language; dual: "en". All are decided before any is
+  changed (`endingClocks`);
+* a time with the same type of text on BOTH sides ("कल 10:30 बजे", "10:23 😀 दुनिया"), a time
+  with no text before it ("10:23 नमस्ते", "10:23" alone), every other number, and the Primary,
+  Secondary and Specific choices are exactly as before;
 * a time in a script's OWN digits ("१०:२३", "১০:২৩", "۱۰:۲۳", "၁၀:၂၃") -- what CLDR 48.2's
   `defaultNumberingSystem` gives Marathi, Nepali, Bengali, Assamese, Urdu (India), Persian
-  and Burmese phones -- is cut out of the text around it as such a segment, written in
-  ASCII digits so every Latin voice reads it (`nativeClockLengthAt`): not after or before a
-  letter, a digit or ':' (no piece of a longer colon chain);
-* only under Auto: Primary, Secondary and Specific are untouched, and every other number
-  still takes its neighbour's language.
+  and Burmese phones -- is text of that script, never a number segment. It is cut out of the
+  text around it, written in ASCII digits (`nativeClockLengthAt`: not after or before a
+  letter, a digit or ':'), only when it then ends a text: the segments are worked out with
+  every such time cut out, and again without the ones that do not end a text, until each one
+  still cut out does. A native time in the middle ("काल सकाळी १०:३० वाजता") stays exactly as
+  it was, digits and all.
 
 Not times, and left as they were: "2:1", "123:45", "10:23.5", "1:23:45:67", "+05:30", a time
-right after a letter ("कल१०:२३"), and Assamese "১০.২৩" ('.' cannot be told from a decimal).
-A time inside a sentence of another LATIN-script language (Spanish beside English) is still
-read with that sentence: it joins the Latin text, which is named as a whole.
+right after a letter ("कल१०:२३"), and Assamese "১০.২৩" ('.' cannot be told from a decimal). An
+AM/PM word written in the text's own script AFTER the time ("ص"/"م", Kannada "ಪೂರ್ವಾಹ್ನ") is
+text of that type, so such a time counts as the middle and is read as before; one written
+before the time ("上午10:23", Tamil "முற்பகல் 10:23") leaves the time ending the text. A time
+after a sentence of another LATIN-script language (Spanish beside English) joins that
+sentence, as before.
 
-Measured: segmenter 193,536 cases, ours == the Java reference with the rule (9,864 by design,
-270 the known '£'); negatives noclock 9,864 / nonative 3,456 / widehour 432 / norange 1,224
-differ. corebytes vs HEAD: 18,624 of 1,004,640 cases differ, ALL mix or dual with number mode
-0 on a text with a clock time; auto mode and every fold/window answer 0 differ.
+Measured (second pass, 2026-11-04): segmenter 202,176 cases, ours == the Java reference with
+the rule (7,272 by design, 270 the known '£'); negatives noclock 6,408 / anywhere (07a41ef's
+every-time rule) 6,480 / nobefore 1,440 / noputback 3,024 / nonative 3,888 / widehour 432 /
+norange 1,224 differ. corebytes vs 517315d (before any clock rule): 12,864 of 1,035,840 cases
+differ, ALL mix or dual with number mode 0 on a text whose time ends it; auto mode and every
+fold/window answer 0 differ; every mid-sentence text is identical to before.

@@ -8,34 +8,36 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A CLOCK TIME IS READ IN ENGLISH UNDER "AUTO LANGUAGE", IN EVERY LANGUAGE AND SCRIPT (owner, 2026-11-04, latest)
+## A CLOCK TIME THAT ENDS A TEXT IS READ IN ENGLISH UNDER "AUTO LANGUAGE"; MID-SENTENCE TIMES AS BEFORE (owner, 2026-11-04, latest)
 *"Select language for reading numbers ... auto per rakha hai ... WhatsApp per ... 10:23 ... Hindi text chal raha hai to
 timing bhi Hindi mein hi bol deta hai ... timing jo hai vah English mein hi hona chahie"*, then *"sirf Hindi ke liye
-mat fix karna ... Kisi particular ek language ko mat lena ... sabhi language ke sath fix ho jaaye"*. docs/INVARIANTS.md
-**#33**.
+mat fix karna ... sabhi language ke sath fix ho jaaye"*, and after the first version (07a41ef) made EVERY time
+English: *"bich wala ... jaise tha pahle ... sirf aur jo last mein problem kar raha tha ... bus usi ko hi fix karna
+tha"*. docs/INVARIANTS.md **#33**. **Do NOT widen it back to every time.**
 - **Measured first** (real core, probe): "Auto language" gives a number the type of the nearest text BEFORE it
   (`surroundingType` = `c3.d0.k`), so "नमस्ते कैसे हो, 10:23 am" was one Hindi chunk "नमस्ते कैसे हो, 10:23" and English read
-  only "am"; the same for Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia, Bengali, Urdu, Arabic, Russian, Chinese,
-  Korean, Thai ... (probe over 21 enabled languages).
-- **The rule (`buildMixChunks`, no language list anywhere):** under number mode 0 only, a number segment that is
-  nothing but clock times (`isClockTimeText`: `[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?`, or a pair/range with spaces/ASCII
-  punctuation between) is **type 1**, Latin text -- in `originalTypes` too, so punctuation after it follows it. Mix and
-  multilingual: detected with the Latin text beside it ("10:23 am") or, alone, script 0 = the Latin preferred language
-  (English for the owner); dual: "en".
-- **Times in a script's own digits too** (`nativeClockLengthAt`): CLDR 48.2's `defaultNumberingSystem` (read) gives
-  Marathi/Nepali Devanagari digits, Bengali/Assamese Bengali, Urdu (India)/Persian Extended Arabic-Indic, Burmese
-  Myanmar, so those phones write "१०:२३". Such a time is cut out of the text as a number segment written in ASCII
-  digits (every Latin voice reads them) -- not after/before a letter, a digit or ':'.
-- **Left as before, on purpose:** Primary/Secondary/Specific modes; every other number; "2:1", "123:45", "10:23.5",
-  "1:23:45:67", "+05:30", "कल१०:२३"; Assamese "১০.২৩" ('.' cannot be told from a decimal); a time inside a sentence of
-  ANOTHER Latin-script language (Spanish beside English) joins that sentence. AM/PM words in a script ("م", "अपराह्न",
-  "上午") stay with their language. A time inside a Hindi sentence ("कल 10:30 बजे") is English too now.
-- **Proof:** segmenter harness now runs the AutoTTS reference twice -- plain, and with the rule written independently in
-  Java (`-Dev.clock`, java/README) -- and exits 0 only when ours equals the second except the known '£' (270): 193,536
-  cases (+30 clock texts), 9,864 by design, IDENTICAL; negatives `EV_NEG=noclock|nonative|widehour|norange` FAIL
-  (9,864 / 3,456 / 432 / 1,224). corebytes vs HEAD: 18,624 of 1,004,640 differ, ALL mix/dual, number mode 0, a text with
-  a clock time; auto mode and fold/window 0. stress 81/0 wrong; onecall 0 differ (+24 by design, as before); PGO
-  --update ALL PASS (1,029,516 plain == PGO, both ABIs, ASan+UBSan clean); check-all ALL PASS.
+  only "am"; the same in every script (probe over 21 enabled languages).
+- **The rule (`buildMixChunks`, `endingClocks`, no language list anywhere):** under number mode 0 only, a number
+  segment that is nothing but clock times (`isClockTimeText`: `[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?`, or a pair/range with
+  spaces/ASCII punctuation between) that ENDS A TEXT -- text (type 1/2) before it and, past numbers, punctuation and
+  emoji, nothing or text of the OTHER type after it ("10:23", "10:23 am", "10:23, Read") -- is **type 1**, Latin text,
+  in `originalTypes` too. Mix/multilingual: detected with the Latin text beside it or, alone, script 0 = the Latin
+  preferred language (English for the owner); dual: "en". All decided before any is changed.
+- **Exactly as before:** a time with the same type of text on both sides ("कल 10:30 बजे मिलते हैं", "10:00 - 18:00 तक"),
+  a time with no text before it ("10:23 नमस्ते", "10:23" alone), every other number, Primary/Secondary/Specific.
+- **Times in a script's own digits** (`nativeClockLengthAt`; CLDR 48.2 `defaultNumberingSystem`: Marathi/Nepali,
+  Bengali/Assamese, Urdu-India/Persian, Burmese write "१०:२३"): cut out as an ASCII number segment ONLY when it then
+  ends a text -- segments are worked out with every such time cut out, then again without the ones that do not end a
+  text, until each one still cut out does. A middle one ("काल सकाळी १०:३० वाजता") keeps its digits and its voice.
+- **Known, stated:** an AM/PM word in the text's own script AFTER the time ("ص"/"م", Kannada "ಪೂರ್ವಾಹ್ನ") makes the
+  time a middle one (as before); one BEFORE it ("上午10:23", Tamil "முற்பகல் 10:23") does not. Not times: "2:1",
+  "123:45", "10:23.5", "1:23:45:67", "+05:30", "कल१०:२३", Assamese "১০.২৩".
+- **Proof:** segmenter (AutoTTS reference plain + the rule written independently in Java, `-Dev.clock`) 202,176 cases,
+  7,272 by design, IDENTICAL except the known '£' (270); negatives `EV_NEG=noclock|anywhere|nobefore|noputback|
+  nonative|widehour|norange` all FAIL (6,408 / 6,480 / 1,440 / 3,024 / 3,888 / 432 / 1,224). corebytes vs 517315d
+  (no clock rule): 12,864 of 1,035,840 differ, ALL mix/dual, number mode 0, a text whose time ends it; auto mode and
+  fold/window 0; every mid-sentence text identical. stress 81/0 wrong; onecall 0 differ (+24 by design); PGO --update
+  ALL PASS (1,061,438 plain == PGO, both ABIs, ASan+UBSan clean); check-all ALL PASS.
 
 ## AN INTERRUPT ALWAYS LANDS: FOUR LOST-STOP WINDOWS CLOSED; RESEARCH BEFORE ANY FIX (owner, 2026-11-04)
 *"jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta hai fir dusra wala text bolata hi nahin hai

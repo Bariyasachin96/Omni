@@ -25,8 +25,8 @@
 # methods that had to be re-transcribed because CFR's output does not compile.
 #
 # Since 2026-11-04 the reference runs twice: as AutoTTS, and with our deliberate
-# departures written into it independently (-Dev.clock: a clock time under
-# "Auto language" is read with the Latin text). Ours must equal the second run;
+# departures written into it independently (-Dev.clock: under "Auto language" a
+# clock time that ENDS a text is read with the Latin text). Ours must equal the second run;
 # the count of cases where the two runs differ is printed as "by design". The
 # one other known difference is the pound sign (a currency symbol since
 # 2026-10-07, kUniCurrency), counted apart. Anything else fails the run.
@@ -56,15 +56,24 @@ python3 "$ROOT/tools/verify/make_core_inc.py" \
 # NEGATIVES -- each breaks our clock-time rule (2026-11-04) in the slice, and
 # the run must then FAIL against the reference that has the rule:
 #   EV_NEG=noclock   no time becomes Latin text (the old behaviour)
+#   EV_NEG=anywhere  every time becomes Latin text, mid-sentence too (07a41ef)
+#   EV_NEG=nobefore  a time with no text before it counts as ending one
+#   EV_NEG=noputback a native time that does not end a text stays cut out
 #   EV_NEG=nonative  times in a script's own digits are not cut out
 #   EV_NEG=widehour  a 3-digit "hour" counts as a time
 #   EV_NEG=norange   a range of times ("10:00 - 18:00") is not a time
+neg() { grep -qF "$1" "$WORK/core.inc" || { echo "EV_NEG=$EV_NEG: pattern not found"; exit 2; }
+        sed -i "s/$2/$3/" "$WORK/core.inc"; }
 case "${EV_NEG:-}" in
   "") ;;
-  noclock)  sed -i 's/if (seg.type == 3 \&\& isClockTimeText(seg.text)) seg.type = 1;/(void)seg;/' "$WORK/core.inc" ;;
-  nonative) sed -i 's/int clockLen = nativeClockLengthAt(fullText, i);/int clockLen = 0;/' "$WORK/core.inc" ;;
-  widehour) sed -i 's/if(hour < 1 || hour > 2 || at >= end/if(hour < 1 || hour > 3 || at >= end/' "$WORK/core.inc" ;;
-  norange)  sed -i 's/if(at == separatorFrom || at == end) return false;/return false;/' "$WORK/core.inc" ;;
+  noclock)   neg 'segs[clockIdx].type = 1;' 'segs\[clockIdx\].type = 1;' '(void)clockIdx;' ;;
+  anywhere)  neg 'if (textBefore != 1 && textBefore != 2) continue;' 'if (textBefore != 1 \&\& textBefore != 2) continue;' ''
+             neg 'if (textAfter != textBefore) endingClocks' 'if (textAfter != textBefore) endingClocks' 'endingClocks' ;;
+  nobefore)  neg 'if (textBefore != 1 && textBefore != 2) continue;' 'if (textBefore != 1 \&\& textBefore != 2) continue;' '' ;;
+  noputback) neg 'if ((int)stillCut.size() == nativeCut) break;' 'if ((int)stillCut.size() == nativeCut) break;' 'break;' ;;
+  nonative)  neg 'int clockLen = nativeClockLengthAt(fullText, i);' 'int clockLen = nativeClockLengthAt(fullText, i);' 'int clockLen = 0;' ;;
+  widehour)  neg 'if(hour < 1 || hour > 2 || at >= end' 'if(hour < 1 || hour > 2 || at >= end' 'if(hour < 1 || hour > 3 || at >= end' ;;
+  norange)   neg 'if(at == separatorFrom || at == end) return false;' 'if(at == separatorFrom || at == end) return false;' 'return false;' ;;
   *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
 esac
 cp "$HERE/cpp/diffmain.cpp" "$WORK/"
@@ -78,8 +87,8 @@ cp "$HERE/cpp/diffmain.cpp" "$WORK/"
 
 echo "4/4  running both"
 # AutoTTS's d0.t as it is, and the same with OUR deliberate departures written
-# into it independently (java/d0.java, evClock): a clock time under "Auto
-# language" is read with the Latin text. Ours is compared with the second.
+# into it independently (java/d0.java, evClock): under "Auto language" a clock
+# time that ends a text is read with the Latin text. Ours is compared with the second.
 java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out"
 java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
 "$WORK/diffharness" < "$WORK/cases.tsv" > "$WORK/ours.out"
@@ -92,7 +101,7 @@ a = open(sys.argv[3], encoding='utf-8').read().split('\n')
 b = open(sys.argv[4], encoding='utf-8').read().split('\n')
 n = sum(1 for c in cases if c)
 byDesign = sum(1 for p, q in zip(plain, a) if p != q)
-print('\n%d cases; %d of them read a clock time with the Latin text (by design, 2026-11-04)' % (n, byDesign))
+print('\n%d cases; %d of them read a clock time that ends a text with the Latin text (by design, 2026-11-04)' % (n, byDesign))
 known = unknown = shown = 0
 for case, autotts, ours in zip(cases, a, b):
     if autotts == ours:

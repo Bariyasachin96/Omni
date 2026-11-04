@@ -1243,112 +1243,166 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
         }
     }
     if (fullText.empty()) return result;
-    std::vector<TextSegment> segs;
-    segs.reserve(fullText.size() / 8 + 4);
-    {
-        // The Latin / non-Latin buffer is always one contiguous stretch of
-        // fullText, so it is cut out once when it ends instead of being built
-        // a code point at a time (owner, 2026-10-01).
-        int bufStart = 0, bufKind = -1;
-        auto flushBuf = [&](int bufEnd) {
-            if (bufKind == -1 || bufEnd <= bufStart) return;
-            std::string buf = fullText.substr((size_t)bufStart, (size_t)(bufEnd - bufStart));
-            if (bufKind == 1) splitByEmoji(buf, segs);
-            else splitByNumber(buf, segs);
-        };
-        int len = (int)fullText.size(), i = 0;
-        while (i < len) {
-            int cpLen = 0;
-            int codePoint = utf8ToCodepoint((const unsigned char*)&fullText[i], cpLen);
-            // A time in a script's own digits ("१०:२३", "১০:২৩") is cut out of
-            // the text around it as a number segment written in ASCII digits,
-            // under "Auto language" only, so the clock rule below reads it like
-            // "10:23" (nativeClockLengthAt). The text before it is flushed as
-            // it is, and the text after it starts a buffer of its own.
-            if (modes.numberMode == 0 && codePoint >= 0x80 && isDecimalDigit(codePoint)) {
-                int clockLen = nativeClockLengthAt(fullText, i);
-                if (clockLen > 0) {
-                    flushBuf(i);
-                    segs.push_back({asciiDigitsOf(fullText.substr((size_t)i, (size_t)clockLen)), 3, ""});
-                    i += clockLen;
-                    bufStart = i;
-                    bufKind = -1;
-                    continue;
-                }
-            }
-            bool latRange = isLatinBufferCp(codePoint);
-            int kind = latRange ? 0 : 1;
-            if (bufKind != -1 && bufKind != kind) { flushBuf(i); bufStart = i; }
-            bufKind = kind;
-            i += cpLen;
-        }
-        flushBuf(len);
-    }
-    {
-        std::vector<TextSegment> mergedSegs;
-        mergedSegs.reserve(segs.size());
-        int segIdx = 0, segCount = (int)segs.size();
-        while (segIdx < segCount) {
-            std::string runText = std::move(segs[segIdx].text);
-            int runType = segs[segIdx].type;
-            int runEnd = segIdx + 1;
-            while (runEnd < segCount && segs[runEnd].type != -1 &&
-                   (segs[runEnd].type == runType || segs[runEnd].type == 0)) {
-                runText += segs[runEnd].text;
-                runEnd++;
-            }
-            mergedSegs.push_back({std::move(runText), runType, ""});
-            segIdx = runEnd;
-        }
-        segs = std::move(mergedSegs);
-    }
-    if (segs.empty()) return result;
-    (void)disableAdvancedDetection;
-    if (modes.smartNumber) {
-        const std::vector<std::string>& keywords = activeSmartNumberKeywords();
-        for (int segPos = 0; segPos < (int)segs.size(); segPos++) {
-            if (segs[segPos].type != 3) continue;
-            const std::string& numberText = segs[segPos].text;
-            bool respace = isPhoneShaped(numberText);
-            if (!respace && !keywords.empty() && hasEnoughDigits(numberText)) {
-                // Every segment is whole code points, so the UTF-16 length of
-                // the joined context is the sum of the pieces' lengths: each
-                // piece is measured once and the context joined once, instead
-                // of re-measuring (and front-inserting into) the growing
-                // string on every step (owner, 2026-10-01).
-                int beforeUnits = 0, firstBack = segPos;
-                while (firstBack > 0 && beforeUnits < 48) { firstBack--; beforeUnits += utf16LengthOf(segs[firstBack].text); }
-                std::string before;
-                for (int backIdx = firstBack; backIdx < segPos; backIdx++) before += segs[backIdx].text;
-                if (beforeUnits > 48) before = lastUtf16Units(before, 48);
-                int afterUnits = 0, nextIdx = segPos + 1;
-                std::string after;
-                for (; nextIdx < (int)segs.size() && afterUnits < 24; nextIdx++) {
-                    after += segs[nextIdx].text;
-                    afterUnits += utf16LengthOf(segs[nextIdx].text);
-                }
-                if (afterUnits > 24) after = firstUtf16Units(after, 24);
-                respace = contextHasKeyword(lowerCaseRoot(before), keywords) ||
-                          contextHasKeyword(lowerCaseRoot(after), keywords);
-            }
-            if (respace) segs[segPos].text = respaceDigits(numberText, modes.smartNumberGroupSize);
-        }
-    }
-    // A CLOCK TIME IS READ WITH THE LATIN TEXT (owner, 2026-11-04: "WhatsApp
-    // per ... 10:23 ... Hindi text chal raha hai to timing bhi Hindi mein hi bol
-    // deta hai ... timing jo hai vah English mein hi hona chahie"). "Auto
+    // A CLOCK TIME THAT ENDS A TEXT IS READ WITH THE LATIN TEXT (owner,
+    // 2026-11-04: "WhatsApp per ... 10:23 ... Hindi text chal raha hai to timing
+    // bhi Hindi mein hi bol deta hai ... timing jo hai vah English mein hi hona
+    // chahie", then "bich wala ... jaise tha pahle ... sirf last mein"). "Auto
     // language" gives a number the type of the nearest text before it, so a
-    // message's time after a Hindi post ("नमस्ते, 10:23 am") joined the Hindi
-    // chunk and the Hindi voice read it. Under Auto a time is now a word of the
-    // Latin (primary) text instead -- the Latin preferred voice in mix mode,
-    // English in dual -- and it is that in originalTypes too, so punctuation or an emoji
-    // after it follows it ("10:00–18:00" stays one stretch). Every other number
-    // still takes its neighbour's language, and the Primary / Secondary /
-    // Specific choices are untouched. A time respaced by smart numbers (a range
-    // read as a phone number) is no longer time-shaped and keeps the old way.
-    if (modes.numberMode == 0) {
-        for (auto& seg : segs) if (seg.type == 3 && isClockTimeText(seg.text)) seg.type = 1;
+    // message's time after a Hindi post ("नमस्ते, 10:23 am") joined the Hindi chunk
+    // and the Hindi voice read it. Under Auto a time that ENDS a text -- text
+    // before it, and after it, past numbers, punctuation and emoji, nothing or
+    // text of the other kind ("am", "Read") -- is now a word of the Latin
+    // (primary) text: the Latin preferred voice in mix mode, English in dual.
+    // It is that in originalTypes too, so punctuation or an emoji after it
+    // follows it. A time with the same kind of text on both sides ("कल 10:30
+    // बजे"), a time with no text before it, every other number, and the
+    // Primary / Secondary / Specific choices are exactly as before.
+    //
+    // A time in a script's own digits ("१०:२३", nativeClockLengthAt) is text of
+    // that script, never a number segment, so it is cut out of the text around
+    // it as a number segment in ASCII digits -- but only when it then ends a
+    // text. The segments are worked out with every such time cut out; one that
+    // does not end a text is put back and they are worked out again, until each
+    // time still cut out ends one. Without any, this is one pass.
+    std::vector<TextSegment> segs;
+    std::vector<int> endingClocks;                 // segments the rule makes Latin text
+    std::vector<int> nativeClocksToCut;            // start offsets, sorted, once narrowed
+    bool cutEveryNativeClock = (modes.numberMode == 0);
+    while (true) {
+        segs.clear();
+        segs.reserve(fullText.size() / 8 + 4);
+        std::vector<int> nativeAt;                 // per segment: the native time cut out there, or -1
+        int nativeCut = 0;
+        {
+            // The Latin / non-Latin buffer is always one contiguous stretch of
+            // fullText, so it is cut out once when it ends instead of being built
+            // a code point at a time (owner, 2026-10-01).
+            int bufStart = 0, bufKind = -1;
+            auto flushBuf = [&](int bufEnd) {
+                if (bufKind == -1 || bufEnd <= bufStart) return;
+                std::string buf = fullText.substr((size_t)bufStart, (size_t)(bufEnd - bufStart));
+                if (bufKind == 1) splitByEmoji(buf, segs);
+                else splitByNumber(buf, segs);
+            };
+            int len = (int)fullText.size(), i = 0;
+            while (i < len) {
+                int cpLen = 0;
+                int codePoint = utf8ToCodepoint((const unsigned char*)&fullText[i], cpLen);
+                // A time in a script's own digits is cut out of the text around it
+                // as a number segment written in ASCII digits, under "Auto language"
+                // only. The text before it is flushed as it is, and the text after
+                // it starts a buffer of its own.
+                if (modes.numberMode == 0 && codePoint >= 0x80 && isDecimalDigit(codePoint) &&
+                    (cutEveryNativeClock || std::binary_search(nativeClocksToCut.begin(), nativeClocksToCut.end(), i))) {
+                    int clockLen = nativeClockLengthAt(fullText, i);
+                    if (clockLen > 0) {
+                        flushBuf(i);
+                        nativeAt.resize(segs.size(), -1);
+                        segs.push_back({asciiDigitsOf(fullText.substr((size_t)i, (size_t)clockLen)), 3, ""});
+                        nativeAt.push_back(i);
+                        nativeCut++;
+                        i += clockLen;
+                        bufStart = i;
+                        bufKind = -1;
+                        continue;
+                    }
+                }
+                bool latRange = isLatinBufferCp(codePoint);
+                int kind = latRange ? 0 : 1;
+                if (bufKind != -1 && bufKind != kind) { flushBuf(i); bufStart = i; }
+                bufKind = kind;
+                i += cpLen;
+            }
+            flushBuf(len);
+            if (nativeCut > 0) nativeAt.resize(segs.size(), -1);
+        }
+        std::vector<std::vector<int>> nativeIn;    // per merged segment: the native times it holds
+        {
+            std::vector<TextSegment> mergedSegs;
+            mergedSegs.reserve(segs.size());
+            int segIdx = 0, segCount = (int)segs.size();
+            while (segIdx < segCount) {
+                std::string runText = std::move(segs[segIdx].text);
+                int runType = segs[segIdx].type;
+                int runEnd = segIdx + 1;
+                while (runEnd < segCount && segs[runEnd].type != -1 &&
+                       (segs[runEnd].type == runType || segs[runEnd].type == 0)) {
+                    runText += segs[runEnd].text;
+                    runEnd++;
+                }
+                if (nativeCut > 0) {
+                    nativeIn.emplace_back();
+                    for (int pieceIdx = segIdx; pieceIdx < runEnd; pieceIdx++)
+                        if (nativeAt[pieceIdx] >= 0) nativeIn.back().push_back(nativeAt[pieceIdx]);
+                }
+                mergedSegs.push_back({std::move(runText), runType, ""});
+                segIdx = runEnd;
+            }
+            segs = std::move(mergedSegs);
+        }
+        if (segs.empty()) return result;
+        if (modes.smartNumber) {
+            const std::vector<std::string>& keywords = activeSmartNumberKeywords();
+            for (int segPos = 0; segPos < (int)segs.size(); segPos++) {
+                if (segs[segPos].type != 3) continue;
+                const std::string& numberText = segs[segPos].text;
+                bool respace = isPhoneShaped(numberText);
+                if (!respace && !keywords.empty() && hasEnoughDigits(numberText)) {
+                    // Every segment is whole code points, so the UTF-16 length of
+                    // the joined context is the sum of the pieces' lengths: each
+                    // piece is measured once and the context joined once, instead
+                    // of re-measuring (and front-inserting into) the growing
+                    // string on every step (owner, 2026-10-01).
+                    int beforeUnits = 0, firstBack = segPos;
+                    while (firstBack > 0 && beforeUnits < 48) { firstBack--; beforeUnits += utf16LengthOf(segs[firstBack].text); }
+                    std::string before;
+                    for (int backIdx = firstBack; backIdx < segPos; backIdx++) before += segs[backIdx].text;
+                    if (beforeUnits > 48) before = lastUtf16Units(before, 48);
+                    int afterUnits = 0, nextIdx = segPos + 1;
+                    std::string after;
+                    for (; nextIdx < (int)segs.size() && afterUnits < 24; nextIdx++) {
+                        after += segs[nextIdx].text;
+                        afterUnits += utf16LengthOf(segs[nextIdx].text);
+                    }
+                    if (afterUnits > 24) after = firstUtf16Units(after, 24);
+                    respace = contextHasKeyword(lowerCaseRoot(before), keywords) ||
+                              contextHasKeyword(lowerCaseRoot(after), keywords);
+                }
+                if (respace) segs[segPos].text = respaceDigits(numberText, modes.smartNumberGroupSize);
+            }
+        }
+        // Which clock times end a text: the nearest text type before (1 or 2; none,
+        // or the leading whitespace run, is no text) and after, skipping numbers,
+        // punctuation and emoji as c3.d0.k's scans do. All are decided before any
+        // is changed, so one time's answer never depends on another's.
+        endingClocks.clear();
+        if (modes.numberMode == 0) {
+            int segCount = (int)segs.size();
+            for (int clockIdx = 0; clockIdx < segCount; clockIdx++) {
+                if (segs[clockIdx].type != 3 || !isClockTimeText(segs[clockIdx].text)) continue;
+                int textBefore = 0, textAfter = 0;
+                for (int scan = clockIdx - 1; scan >= 0; scan--) {
+                    int type = segs[scan].type;
+                    if (type != 3 && type != 4 && type != 5) { textBefore = type; break; }
+                }
+                if (textBefore != 1 && textBefore != 2) continue;
+                for (int scan = clockIdx + 1; scan < segCount; scan++) {
+                    int type = segs[scan].type;
+                    if (type != 3 && type != 4 && type != 5) { textAfter = type; break; }
+                }
+                if (textAfter != textBefore) endingClocks.push_back(clockIdx);
+            }
+        }
+        if (nativeCut == 0) break;
+        std::vector<int> stillCut;
+        for (int clockIdx : endingClocks) stillCut.insert(stillCut.end(), nativeIn[clockIdx].begin(), nativeIn[clockIdx].end());
+        if ((int)stillCut.size() == nativeCut) break;
+        std::sort(stillCut.begin(), stillCut.end());
+        nativeClocksToCut = std::move(stillCut);
+        cutEveryNativeClock = false;
     }
+    (void)disableAdvancedDetection;
+    for (int clockIdx : endingClocks) segs[clockIdx].type = 1;
     std::vector<int> originalTypes;
     originalTypes.reserve(segs.size());
     for (auto& seg : segs) originalTypes.push_back(seg.type);
