@@ -1069,6 +1069,78 @@ static void splitByEmoji(const std::string& text, std::vector<TextSegment>& out)
     }
     if(prev < len) out.push_back({text.substr(prev), 2, ""});
 }
+// A number segment that is nothing but clock times (owner, 2026-11-04: "timing
+// jo hai vah English mein hi hona chahie"): "10:23", "22:05:41", and a pair or
+// range of them ("10:00 - 18:00", "1:23 / 4:56"). Each time is the shape above,
+// [0-9]{1,2}:[0-9]{2}(:[0-9]{2})?, in ASCII digits; between two times only
+// spaces and ASCII punctuation other than ':'. The edges are trimmed because a
+// number segment carries the whitespace the first merge gave it ("10:23 ").
+// A number segment holds ASCII digits only: native digits are non-Latin text
+// and never reach splitByNumber (a time in them arrives already rewritten in
+// ASCII digits, nativeClockLengthAt), and fullwidth ones are folded before it.
+static bool isClockTimeText(const std::string& text){
+    size_t at = 0, end = text.size();
+    while(at < end && (unsigned char)text[at] <= 0x20) at++;
+    while(end > at && (unsigned char)text[end-1] <= 0x20) end--;
+    if(at == end) return false;
+    auto asciiDigits = [&](size_t& pos){ size_t n = 0; while(pos < end && text[pos] >= '0' && text[pos] <= '9'){ pos++; n++; } return n; };
+    while(true){
+        size_t hour = asciiDigits(at);
+        if(hour < 1 || hour > 2 || at >= end || text[at] != ':') return false;
+        at++;
+        if(asciiDigits(at) != 2) return false;
+        if(at < end && text[at] == ':'){ at++; if(asciiDigits(at) != 2) return false; }
+        if(at == end) return true;
+        size_t separatorFrom = at;
+        while(at < end && !(text[at] >= '0' && text[at] <= '9')){
+            unsigned char c = (unsigned char)text[at];
+            if(c == ':' || !(cpIsPosixSpace(c) || cpIsAsciiPunct(c))) return false;
+            at++;
+        }
+        if(at == separatorFrom || at == end) return false;
+    }
+}
+// A clock time in a script's OWN digits (owner, 2026-11-04: "sirf Hindi ke liye
+// mat fix karna ... sabhi language ke sath fix ho jaaye"). CLDR 48.2's
+// defaultNumberingSystem gives Marathi and Nepali Devanagari digits, Bengali and
+// Assamese Bengali ones, Urdu (India) and Persian Extended Arabic-Indic, Burmese
+// Myanmar, so a phone in one of those languages writes a message's time as
+// "१०:२३" -- text of that script, never a number segment, so it went to that
+// script's voice whatever the number mode said. From `at` (a digit that is not
+// ASCII), the length in bytes of one time of isClockTimeText's shape, or 0: not
+// after a letter or a digit (matchNumberRun's edge) and not followed by one, and
+// neither after nor before ':' (no piece of a longer colon chain is a time). The
+// caller writes it in ASCII digits, which every Latin voice reads.
+static int nativeClockLengthAt(const std::string& text, int at){
+    int before = codepointBeforeOffset(text, at);
+    if(before >= 0 && (before == ':' || cpIsLetterOrDigitForNumberEdge(before))) return 0;
+    int pos = at, len = (int)text.size();
+    auto digits = [&](){ int n = 0, cpLen = 0; while(pos < len && digitAt(text, (size_t)pos, cpLen) >= 0){ pos += cpLen; n++; } return n; };
+    int hour = digits();
+    if(hour < 1 || hour > 2 || pos >= len || text[pos] != ':') return 0;
+    pos++;
+    if(digits() != 2) return 0;
+    if(pos < len && text[pos] == ':'){ pos++; if(digits() != 2) return 0; }
+    if(pos < len){
+        int cpLen = 0;
+        int after = codepointAtOffset(text, pos, cpLen);
+        if(after == ':' || cpIsLetterOrDigitForNumberEdge(after)) return 0;
+    }
+    return pos - at;
+}
+static std::string asciiDigitsOf(const std::string& text){
+    std::string out;
+    out.reserve(text.size());
+    size_t at = 0;
+    while(at < text.size()){
+        int cpLen = 0;
+        int value = digitAt(text, at, cpLen);
+        if(value >= 0) out += (char)('0' + value);
+        else out.append(text, at, (size_t)cpLen);
+        at += (size_t)cpLen;
+    }
+    return out;
+}
 struct ReadingModes {
     int numberMode = 0; std::string numberSpecific;
     int punctuationMode = 0; std::string punctuationSpecific;
@@ -1188,6 +1260,22 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
         while (i < len) {
             int cpLen = 0;
             int codePoint = utf8ToCodepoint((const unsigned char*)&fullText[i], cpLen);
+            // A time in a script's own digits ("१०:२३", "১০:২৩") is cut out of
+            // the text around it as a number segment written in ASCII digits,
+            // under "Auto language" only, so the clock rule below reads it like
+            // "10:23" (nativeClockLengthAt). The text before it is flushed as
+            // it is, and the text after it starts a buffer of its own.
+            if (modes.numberMode == 0 && codePoint >= 0x80 && isDecimalDigit(codePoint)) {
+                int clockLen = nativeClockLengthAt(fullText, i);
+                if (clockLen > 0) {
+                    flushBuf(i);
+                    segs.push_back({asciiDigitsOf(fullText.substr((size_t)i, (size_t)clockLen)), 3, ""});
+                    i += clockLen;
+                    bufStart = i;
+                    bufKind = -1;
+                    continue;
+                }
+            }
             bool latRange = isLatinBufferCp(codePoint);
             int kind = latRange ? 0 : 1;
             if (bufKind != -1 && bufKind != kind) { flushBuf(i); bufStart = i; }
@@ -1245,6 +1333,21 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
             }
             if (respace) segs[segPos].text = respaceDigits(numberText, modes.smartNumberGroupSize);
         }
+    }
+    // A CLOCK TIME IS READ WITH THE LATIN TEXT (owner, 2026-11-04: "WhatsApp
+    // per ... 10:23 ... Hindi text chal raha hai to timing bhi Hindi mein hi bol
+    // deta hai ... timing jo hai vah English mein hi hona chahie"). "Auto
+    // language" gives a number the type of the nearest text before it, so a
+    // message's time after a Hindi post ("नमस्ते, 10:23 am") joined the Hindi
+    // chunk and the Hindi voice read it. Under Auto a time is now a word of the
+    // Latin (primary) text instead -- the Latin preferred voice in mix mode,
+    // English in dual -- and it is that in originalTypes too, so punctuation or an emoji
+    // after it follows it ("10:00–18:00" stays one stretch). Every other number
+    // still takes its neighbour's language, and the Primary / Secondary /
+    // Specific choices are untouched. A time respaced by smart numbers (a range
+    // read as a phone number) is no longer time-shaped and keeps the old way.
+    if (modes.numberMode == 0) {
+        for (auto& seg : segs) if (seg.type == 3 && isClockTimeText(seg.text)) seg.type = 1;
     }
     std::vector<int> originalTypes;
     originalTypes.reserve(segs.size());

@@ -14,6 +14,9 @@ public class Main {
         return b.toString();
     }
     public static void main(String[] argv) throws Exception {
+        // -Dev.clock: our 2026-11-04 departure (d0.evClock), so the harness can
+        // compare our segmenter with AutoTTS's plus the rules we changed on purpose.
+        d0.evClock = System.getProperty("ev.clock") != null;
         java.io.BufferedReader in = new java.io.BufferedReader(
             new java.io.InputStreamReader(System.in, "UTF-8"));
         java.io.PrintStream ps = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8");

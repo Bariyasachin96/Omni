@@ -24,6 +24,13 @@
 # autotts_reference/v5.7.7.26/decompiled_java/. See java/README for the list of
 # methods that had to be re-transcribed because CFR's output does not compile.
 #
+# Since 2026-11-04 the reference runs twice: as AutoTTS, and with our deliberate
+# departures written into it independently (-Dev.clock: a clock time under
+# "Auto language" is read with the Latin text). Ours must equal the second run;
+# the count of cases where the two runs differ is printed as "by design". The
+# one other known difference is the pound sign (a currency symbol since
+# 2026-10-07, kUniCurrency), counted apart. Anything else fails the run.
+#
 # Needs: javac, g++, python3. No network.
 set -euo pipefail
 
@@ -46,6 +53,20 @@ echo "3/4  building our segmenter (g++), from the current tree"
 python3 "$ROOT/tools/verify/make_core_inc.py" \
         --source "$ROOT/app/src/main/cpp/tts_engine_core.cpp" \
         --until buildMixChunks --out "$WORK/core.inc" >/dev/null
+# NEGATIVES -- each breaks our clock-time rule (2026-11-04) in the slice, and
+# the run must then FAIL against the reference that has the rule:
+#   EV_NEG=noclock   no time becomes Latin text (the old behaviour)
+#   EV_NEG=nonative  times in a script's own digits are not cut out
+#   EV_NEG=widehour  a 3-digit "hour" counts as a time
+#   EV_NEG=norange   a range of times ("10:00 - 18:00") is not a time
+case "${EV_NEG:-}" in
+  "") ;;
+  noclock)  sed -i 's/if (seg.type == 3 \&\& isClockTimeText(seg.text)) seg.type = 1;/(void)seg;/' "$WORK/core.inc" ;;
+  nonative) sed -i 's/int clockLen = nativeClockLengthAt(fullText, i);/int clockLen = 0;/' "$WORK/core.inc" ;;
+  widehour) sed -i 's/if(hour < 1 || hour > 2 || at >= end/if(hour < 1 || hour > 3 || at >= end/' "$WORK/core.inc" ;;
+  norange)  sed -i 's/if(at == separatorFrom || at == end) return false;/return false;/' "$WORK/core.inc" ;;
+  *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
+esac
 cp "$HERE/cpp/diffmain.cpp" "$WORK/"
 # EV_CXXFLAGS lets this harness be re-run under the APP's real optimisation
 # flags. CLAUDE.md records the limitation this closes: the harnesses normally
@@ -56,37 +77,43 @@ cp "$HERE/cpp/diffmain.cpp" "$WORK/"
 (cd "$WORK" && g++ ${EV_CXXFLAGS:--O1} -std=c++17 -I. -o diffharness diffmain.cpp)
 
 echo "4/4  running both"
-java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
+# AutoTTS's d0.t as it is, and the same with OUR deliberate departures written
+# into it independently (java/d0.java, evClock): a clock time under "Auto
+# language" is read with the Latin text. Ours is compared with the second.
+java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out"
+java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
 "$WORK/diffharness" < "$WORK/cases.tsv" > "$WORK/ours.out"
 
-if diff -q "$WORK/autotts.out" "$WORK/ours.out" >/dev/null; then
-  echo
-  echo "IDENTICAL over $(wc -l < "$WORK/cases.tsv") cases"
-  exit 0
-fi
-
-echo
-echo "DIFFERENCES: $(diff "$WORK/autotts.out" "$WORK/ours.out" | grep -c '^<') lines"
-echo "first few, with the case that produced each:"
-python3 - "$WORK/cases.tsv" "$WORK/autotts.out" "$WORK/ours.out" <<'EOF'
+python3 - "$WORK/cases.tsv" "$WORK/autotts-plain.out" "$WORK/autotts.out" "$WORK/ours.out" <<'EOF'
 import sys
 cases = open(sys.argv[1], encoding='utf-8').read().split('\n')
-a = open(sys.argv[2], encoding='utf-8').read().split('\n')
-b = open(sys.argv[3], encoding='utf-8').read().split('\n')
-shown = 0
+plain = open(sys.argv[2], encoding='utf-8').read().split('\n')
+a = open(sys.argv[3], encoding='utf-8').read().split('\n')
+b = open(sys.argv[4], encoding='utf-8').read().split('\n')
+n = sum(1 for c in cases if c)
+byDesign = sum(1 for p, q in zip(plain, a) if p != q)
+print('\n%d cases; %d of them read a clock time with the Latin text (by design, 2026-11-04)' % (n, byDesign))
+known = unknown = shown = 0
 for case, autotts, ours in zip(cases, a, b):
     if autotts == ours:
         continue
     f = case.split('\t')
-    print('\n  mode=%s num=%s punc=%s emoji=%s inFlow=%s smart=%s group=%s '
-          'dual=%s mixNonLat=%s device=%s hints=%s' % tuple(f[:11]))
-    print('  text    %r' % f[11])
-    print('  AutoTTS %s' % autotts)
-    print('  ours    %s' % ours)
-    shown += 1
-    if shown == 5:
-        break
+    # '£' is a currency symbol since 2026-10-07 (kUniCurrency) and joins its
+    # number; AutoTTS's block list has no '£'. The one text with it.
+    if '£' in f[11]:
+        known += 1
+        continue
+    unknown += 1
+    if shown < 5:
+        print('\n  mode=%s num=%s punc=%s emoji=%s inFlow=%s smart=%s group=%s '
+              'dual=%s mixNonLat=%s device=%s hints=%s' % tuple(f[:11]))
+        print('  text    %r' % f[11])
+        print('  AutoTTS %s' % autotts)
+        print('  ours    %s' % ours)
+        shown += 1
+print('known difference (the pound sign, kUniCurrency): %d cases' % known)
+if unknown:
+    print('DIFFERENCES: %d cases' % unknown)
+    sys.exit(1)
+print('IDENTICAL otherwise')
 EOF
-echo
-echo "work kept in $WORK"
-exit 1

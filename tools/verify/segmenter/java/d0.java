@@ -23,6 +23,51 @@ public abstract class d0 {
     public static final String[][] i;
     public static volatile HashSet j;
 
+    // ----------------------------------------------------------------------
+    // OUR DEPARTURE, NOT AutoTTS (2026-11-04), off unless Main sets evClock
+    // (-Dev.clock). Under "Auto language" (n3 == 0) a clock time is read with
+    // the Latin text: a number segment made only of clock times becomes type 1
+    // instead of taking its neighbour's type, and a time written in a script's
+    // own digits ("१०:२३") is first cut out of the text around it as such a
+    // segment, in ASCII digits. Written here from that rule with regexes, NOT
+    // from our C++ (isClockTimeText, nativeClockLengthAt), so the harness checks
+    // the one against the other.
+    public static boolean evClock = false;
+    static final Pattern EV_CLOCK_TEXT = Pattern.compile(
+        "[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:[\\s\\p{Punct}&&[^:\\\\]]+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)*");
+    static final Pattern EV_NATIVE_CLOCK = Pattern.compile(
+        "(?<![\\p{L}\\p{Nd}:])[\\p{Nd}&&[^0-9]]\\p{Nd}?:\\p{Nd}{2}(?::\\p{Nd}{2})?(?![\\p{L}\\p{Nd}:])");
+    // t()'s own Latin / non-Latin split, on one piece of the text.
+    static void evLatinSplit(String s, ArrayList out) {
+        Matcher m = e.matcher(s);
+        int last = 0;
+        while (m.find()) {
+            int start = m.start();
+            if (last != start) d0.c(s.substring(last, start), out);
+            last = m.end();
+            d0.d(s.substring(start, last), out);
+        }
+        if (last < s.length()) d0.c(s.substring(last), out);
+    }
+    static void evSplit(String s, ArrayList out) {
+        Matcher m = EV_NATIVE_CLOCK.matcher(s);
+        int last = 0;
+        while (m.find()) {
+            if (m.start() > last) evLatinSplit(s.substring(last, m.start()), out);
+            String time = m.group();
+            StringBuilder ascii = new StringBuilder();
+            for (int k = 0; k < time.length(); ) {
+                int cp = time.codePointAt(k);
+                if (Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER) ascii.append((char) ('0' + Character.digit(cp, 10)));
+                else ascii.appendCodePoint(cp);
+                k += Character.charCount(cp);
+            }
+            out.add(new e0(ascii.toString(), 3));
+            last = m.end();
+        }
+        if (last < s.length()) evLatinSplit(s.substring(last), out);
+    }
+
     static {
         StringBuilder emojiSb = new StringBuilder();
         emojiSb.append("(?:");
@@ -399,8 +444,11 @@ public abstract class d0 {
                                 n7 = 1;
                             }
                             arrayList = new ArrayList();
-                            object2 = e.matcher((CharSequence)object);
                             n9 = 0;
+                            if (d0.evClock && n3 == 0) {
+                                d0.evSplit((String)object, (ArrayList)arrayList);
+                            } else {
+                            object2 = e.matcher((CharSequence)object);
                             n6 = 0;
                             while (((Matcher)object2).find()) {
                                 n8 = ((Matcher)object2).start();
@@ -412,6 +460,7 @@ public abstract class d0 {
                             }
                             if (n6 < ((String)object).length()) {
                                 d0.c(((String)object).substring(n6), (ArrayList)arrayList);
+                            }
                             }
                             object = new ArrayList();
                             n6 = 0;
@@ -441,6 +490,12 @@ public abstract class d0 {
                                     }
                                     if (!bl2) continue;
                                     ((ArrayList)object).set(n6, new e0(d0.s((String)((Object)arrayList)), 3));
+                                }
+                            }
+                            if (d0.evClock && n3 == 0) {
+                                for (int evI = 0; evI < ((ArrayList)object).size(); ++evI) {
+                                    e0 evSeg = (e0)((ArrayList)object).get(evI);
+                                    if (evSeg.a() == 3 && EV_CLOCK_TEXT.matcher(evSeg.c().trim()).matches()) evSeg.d(1);
                                 }
                             }
                             if (((ArrayList)object).isEmpty()) break block50;

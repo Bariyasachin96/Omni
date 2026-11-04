@@ -8,7 +8,36 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## AN INTERRUPT ALWAYS LANDS: FOUR LOST-STOP WINDOWS CLOSED; RESEARCH BEFORE ANY FIX (owner, 2026-11-04, latest)
+## A CLOCK TIME IS READ IN ENGLISH UNDER "AUTO LANGUAGE", IN EVERY LANGUAGE AND SCRIPT (owner, 2026-11-04, latest)
+*"Select language for reading numbers ... auto per rakha hai ... WhatsApp per ... 10:23 ... Hindi text chal raha hai to
+timing bhi Hindi mein hi bol deta hai ... timing jo hai vah English mein hi hona chahie"*, then *"sirf Hindi ke liye
+mat fix karna ... Kisi particular ek language ko mat lena ... sabhi language ke sath fix ho jaaye"*. docs/INVARIANTS.md
+**#33**.
+- **Measured first** (real core, probe): "Auto language" gives a number the type of the nearest text BEFORE it
+  (`surroundingType` = `c3.d0.k`), so "नमस्ते कैसे हो, 10:23 am" was one Hindi chunk "नमस्ते कैसे हो, 10:23" and English read
+  only "am"; the same for Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia, Bengali, Urdu, Arabic, Russian, Chinese,
+  Korean, Thai ... (probe over 21 enabled languages).
+- **The rule (`buildMixChunks`, no language list anywhere):** under number mode 0 only, a number segment that is
+  nothing but clock times (`isClockTimeText`: `[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?`, or a pair/range with spaces/ASCII
+  punctuation between) is **type 1**, Latin text -- in `originalTypes` too, so punctuation after it follows it. Mix and
+  multilingual: detected with the Latin text beside it ("10:23 am") or, alone, script 0 = the Latin preferred language
+  (English for the owner); dual: "en".
+- **Times in a script's own digits too** (`nativeClockLengthAt`): CLDR 48.2's `defaultNumberingSystem` (read) gives
+  Marathi/Nepali Devanagari digits, Bengali/Assamese Bengali, Urdu (India)/Persian Extended Arabic-Indic, Burmese
+  Myanmar, so those phones write "१०:२३". Such a time is cut out of the text as a number segment written in ASCII
+  digits (every Latin voice reads them) -- not after/before a letter, a digit or ':'.
+- **Left as before, on purpose:** Primary/Secondary/Specific modes; every other number; "2:1", "123:45", "10:23.5",
+  "1:23:45:67", "+05:30", "कल१०:२३"; Assamese "১০.২৩" ('.' cannot be told from a decimal); a time inside a sentence of
+  ANOTHER Latin-script language (Spanish beside English) joins that sentence. AM/PM words in a script ("م", "अपराह्न",
+  "上午") stay with their language. A time inside a Hindi sentence ("कल 10:30 बजे") is English too now.
+- **Proof:** segmenter harness now runs the AutoTTS reference twice -- plain, and with the rule written independently in
+  Java (`-Dev.clock`, java/README) -- and exits 0 only when ours equals the second except the known '£' (270): 193,536
+  cases (+30 clock texts), 9,864 by design, IDENTICAL; negatives `EV_NEG=noclock|nonative|widehour|norange` FAIL
+  (9,864 / 3,456 / 432 / 1,224). corebytes vs HEAD: 18,624 of 1,004,640 differ, ALL mix/dual, number mode 0, a text with
+  a clock time; auto mode and fold/window 0. stress 81/0 wrong; onecall 0 differ (+24 by design, as before); PGO
+  --update ALL PASS (1,029,516 plain == PGO, both ABIs, ASan+UBSan clean); check-all ALL PASS.
+
+## AN INTERRUPT ALWAYS LANDS: FOUR LOST-STOP WINDOWS CLOSED; RESEARCH BEFORE ANY FIX (owner, 2026-11-04)
 *"jaldi-jaldi swipe karta hai to ... pahla wala text bolna jari rakhta hai fir dusra wala text bolata hi nahin hai
 jab tak pahla wala text band nahin ho jata ... kabhi kabhar"*, *"TTS ke pass text jaldi pahunch nahin raha ...
 latency bilkul bhi nahin chahie"*, and HARD RULE 13 (research first). docs/INVARIANTS.md **#32**, invariants.sh **#30**.

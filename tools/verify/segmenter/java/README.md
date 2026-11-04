@@ -42,4 +42,21 @@ exercise it directly.
     cd autotts_reference/v5.7.7.26
     # see README.md there for the exact dex2jar + CFR invocation
 
-then re-apply the table above. Nothing else in these files was touched.
+then re-apply the table above, and the departure below. Nothing else in these
+files was touched.
+
+## Our departures, written into the reference on purpose
+
+One rule of ours is added to `d0.java`, **off by default**, so the plain run is
+still AutoTTS. `Main` turns it on with `-Dev.clock`, and `run.sh` runs the
+reference both ways: our segmenter is compared with the second run, and the
+count of cases where the two runs differ is printed as "by design".
+
+| switch | rule | where in `d0.java` |
+|---|---|---|
+| `evClock` (2026-11-04) | under "Auto language" (`n3 == 0`) a number segment made only of clock times (`EV_CLOCK_TEXT`) is type 1, the Latin text, instead of its neighbour's type; and a time written in a script's own digits (`EV_NATIVE_CLOCK`, "१०:२३") is first cut out of the text around it as such a segment in ASCII digits (`evSplit`) | the field and helpers below `j`; the split loop in `t()`; the block after the smart-number pass |
+
+It is written from the rule with regexes, not copied from the C++
+(`isClockTimeText`, `nativeClockLengthAt`), so the harness checks one against
+the other. Negatives: `EV_NEG=noclock|nonative|widehour|norange` break the C++
+side and the run must fail.

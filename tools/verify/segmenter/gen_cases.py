@@ -181,6 +181,49 @@ KW = [
  "12345678 " + "c" * 30 + " phone",
 ]
 TEXTS += KW
+
+# A clock time under "Auto language" is read with the Latin text (owner,
+# 2026-11-04): a WhatsApp message's time after a Hindi post, the separators a
+# range may have, and the shapes isClockTimeText must refuse (3-digit hours,
+# one-digit minutes, a decimal, a fourth field, a sign, native digits).
+CLOCK = [
+ HI + ", 10:23 am",
+ HI + " 10:23",
+ HI + NNBSP + "10:23" + NNBSP + "pm",
+ "Sachin, " + HI + ", 10:23 pm, 2 unread",
+ "10:23, " + HI,
+ "10:23",
+ HI + " 10:30 " + HI2,
+ HI + " 22:05:41 " + HI2,
+ HI + " 10:00 - 18:00 " + HI2,
+ HI + " 10:00\u201318:00 " + HI2,
+ HI + " 09:00 - 17:00",
+ HI + " 1:23 / 4:56",
+ HI + " 3:16",
+ HI + " 2:1 " + HI2,
+ HI + " 123:45",
+ HI + " 10:23:4",
+ HI + " 10:23.5",
+ HI + " 1:23:45:67",
+ HI + " +05:30",
+ HI + " 10:23 5",
+ HI + " \u0967\u0966:\u0968\u0969",
+ HI + "\u0967\u0966:\u0968\u0969",
+ HI + " \u0967\u0966:\u0968\u0969, " + HI2,
+ HI + " \u0967\u0966:\u0966\u0966 - \u0967\u096e:\u0966\u0966 " + HI2,
+ HI + " \u0967\u0966:\u0968\u0969:\u096a\u096b:\u096c\u096d",
+ HI + " \u0967\u0966\u0966:\u0968\u0969",
+ HI + " \u0967:\u0968",
+ HI + " 1\u0966:\u0968\u0969",
+ "\u0915\u0932\u0967\u0966:\u0968\u0969",
+ "\u09a8\u09ae\u09b8\u09cd\u0995\u09be\u09b0 \u09e7\u09e6:\u09e8\u09e9 PM",
+ AR + " \u0661\u0660:\u0662\u0663 \u0645",
+ "\u0633\u0644\u0627\u0645 \u06f1\u06f0:\u06f2\u06f3",
+ "\u1019\u1004\u103a \u1041\u1040:\u1042\u1043",
+ AR + " 10:23 " + EM,
+ HI + " 10:23 " + EM + " " + HI2,
+]
+TEXTS += CLOCK
 HINTS += ["zh,ja,ko,th", "zh", "th,ko", "hi,ur,fa,ru"]
 
 out=[]
