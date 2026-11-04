@@ -230,11 +230,75 @@ static int stress(const char* path){
 // enabled-language sets x quick-character on/off x smart numbers on/off x the
 // number/punctuation/emoji mode ints, and every record is compared field for
 // field -- the four base fields too, so turning detect on cannot move a chunk.
+//
+// ONE DIFFERENCE IS THE DESIGN (2026-11-03). processDirect names the chunks of
+// one utterance TOGETHER (chunksSpansFlat), so a sentence is a sentence
+// whatever the segmenter cut; nativeFoldAndDetect on one chunk sees only that
+// chunk. For a script two or more enabled languages share that can change a
+// language: "\u200E\u092E\u093E\u0930\u094D\u0915 test abc end" under {en,hi,mr} --
+// the Devanagari word beside three English ones is a GUEST of the sentence and
+// is read by CLD2 (mr), while the chunk alone has no English in it and takes
+// the script's context (hi). Such a record is counted apart, not failed, and
+// only when everything else still agrees: the fold, the text the spans cover,
+// every byte's latin flag, a language differing only inside a span that holds
+// a letter of a shared slot, and two or more named chunks in the utterance
+// (with one, both calls see the same text and the same context, so they must
+// agree). Any other difference fails as before.
 static std::vector<std::vector<std::string>> recsOf(const std::string& text, int nm, int pm, int em, bool smartOn, bool quick, bool detect){
     return records(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
         env, nullptr, J(text), J("eng"), J("hin"), J("mix"),
         nm, J("eng"), pm, J("hin"), em, J("guj"), JNI_TRUE, smartOn ? JNI_TRUE : JNI_FALSE, 2, J("eng"), 1, JNI_FALSE,
         detect ? JNI_TRUE : JNI_FALSE, quick ? JNI_TRUE : JNI_FALSE));
+}
+// The script slot of a language of the sets below (the core's languageSlot),
+// and of a code point by Unicode block, for the six slots languages share.
+static int slotOfLang(const std::string& c){
+    if (c == "en") return 1;
+    if (c == "ru" || c == "uk" || c == "bg" || c == "sr") return 2;
+    if (c == "ar" || c == "ur" || c == "fa" || c == "ps") return 3;
+    if (c == "hi" || c == "mr" || c == "ne" || c == "sa") return 4;
+    if (c == "zh" || c == "ja") return 5;
+    if (c == "bn" || c == "as") return 6;
+    return 0;
+}
+static int slotOfCp(uint32_t c){
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xC0 && c <= 0x24F && c != 0xD7 && c != 0xF7) || (c >= 0x1E00 && c <= 0x1EFF)) return 1;
+    if ((c >= 0x400 && c <= 0x52F) || (c >= 0x1C80 && c <= 0x1C8F) || (c >= 0x2DE0 && c <= 0x2DFF) || (c >= 0xA640 && c <= 0xA69F)) return 2;
+    if ((c >= 0x600 && c <= 0x6FF) || (c >= 0x750 && c <= 0x77F) || (c >= 0x870 && c <= 0x8FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF)) return 3;
+    if ((c >= 0x900 && c <= 0x97F) || (c >= 0xA8E0 && c <= 0xA8FF) || (c >= 0x1CD0 && c <= 0x1CFF)) return 4;
+    if ((c >= 0x2E80 && c <= 0x2FDF) || (c >= 0x3040 && c <= 0x30FF) || (c >= 0x31F0 && c <= 0x31FF) || (c >= 0x3400 && c <= 0x4DBF)
+        || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF66 && c <= 0xFF9F) || (c >= 0x20000 && c <= 0x3FFFF)) return 5;
+    if (c >= 0x980 && c <= 0x9FF) return 6;
+    return 0;
+}
+// See the note above recsOf: true when `want` (the chunk alone) and `have`
+// (named with the utterance) differ ONLY in the language of spans that hold a
+// letter of a slot in `sharedMask`.
+static bool togetherNamed(const std::vector<std::string>& want, const std::vector<std::string>& have, unsigned sharedMask){
+    if (want.empty() || have.empty() || want[0] != have[0]) return false;
+    if ((want.size() - 1) % 3 != 0 || (have.size() - 1) % 3 != 0) return false;
+    struct Side { std::string covered; std::vector<size_t> owner; };
+    auto expand = [](const std::vector<std::string>& v, Side& side){
+        for (size_t k = 1; k + 2 < v.size(); k += 3) {
+            side.covered += v[k + 2];
+            side.owner.insert(side.owner.end(), v[k + 2].size(), k);
+        }
+    };
+    auto sharedSpan = [&](const std::vector<std::string>& v, size_t k){
+        for (uint32_t c : cps(v[k + 2])) { int s = slotOfCp(c); if (s && (sharedMask >> s & 1)) return true; }
+        return false;
+    };
+    Side a, b; expand(want, a); expand(have, b);
+    if (a.covered != b.covered) return false;
+    bool differs = false;
+    for (size_t at = 0; at < a.owner.size(); at++) {
+        const size_t ka = a.owner[at], kb = b.owner[at];
+        if (want[ka + 1] != have[kb + 1]) return false;                 // a latin flag moved
+        if (want[ka] == have[kb]) continue;
+        if (!sharedSpan(want, ka) || !sharedSpan(have, kb)) return false;
+        differs = true;
+    }
+    return differs;
 }
 static int onecall(const char* path){
     std::vector<std::string> texts;
@@ -243,8 +307,12 @@ static int onecall(const char* path){
         {"hi","en","gu"}, {"en","hi","mr"}, {"en","ru","uk"}, {"en","ar","ur","fa"},
         {"zh","ja","ko","th"}, {}, {"en"}, {"en","hi","ar","zh","ru","gu","ta","bn"} };
     const int modes[][3] = {{0,0,0},{1,1,1},{2,2,2},{3,3,3},{0,3,1},{2,0,3}};
-    long records = 0, detected = 0, bad = 0;
+    long records = 0, detected = 0, bad = 0, together = 0;
     for (auto& set : sets2) {
+        int perSlot[7] = {0};
+        for (auto& c : set) perSlot[slotOfLang(c)]++;
+        unsigned sharedMask = 0;
+        for (int s = 1; s <= 6; s++) if (perSlot[s] >= 2) sharedMask |= 1u << s;
         std::vector<std::string> iso3;
         for (auto& c : set) iso3.push_back(c == "hi" ? "hin" : c == "en" ? "eng" : c == "gu" ? "guj" : c == "mr" ? "mar" : c);
         Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(env, nullptr, arr(iso3), arr(set));
@@ -255,6 +323,8 @@ static int onecall(const char* path){
             auto newR = recsOf(text, m[0], m[1], m[2], sm, quick, true);
             std::string why;
             if (oldR.size() != newR.size()) why = "record count " + std::to_string(oldR.size()) + " vs " + std::to_string(newR.size());
+            int named = 0;
+            for (auto& n : newR) if (n.size() > 5) named++;
             for (size_t i = 0; why.empty() && i < oldR.size(); i++) {
                 records++;
                 const std::vector<std::string>& o = oldR[i]; const std::vector<std::string>& n = newR[i];
@@ -278,6 +348,16 @@ static int onecall(const char* path){
                 // are the record's text); read them back as runsFromFlat does.
                 if (!have.empty() && have[0].empty()) have[0] = n[3];
                 for (size_t k = 3; k < have.size(); k += 3) if (have[k].empty()) have[k] = have[0];
+                if (want != have && named >= 2 && sharedMask && togetherNamed(want, have, sharedMask)) {
+                    if (++together <= 3) {
+                        printf("NAMED WITH THE UTTERANCE (by design) quick=%d smart=%d modes=%d%d%d record %zu:\n   %s\n   chunk alone:", quick, sm, m[0], m[1], m[2], i, text.c_str());
+                        for (size_t k = 1; k + 2 < want.size(); k += 3) printf(" %s|%s", want[k].c_str(), want[k + 2].c_str());
+                        printf("\n   together:   ");
+                        for (size_t k = 1; k + 2 < have.size(); k += 3) printf(" %s|%s", have[k].c_str(), have[k + 2].c_str());
+                        printf("\n");
+                    }
+                    continue;
+                }
                 if (want != have) why = "record " + std::to_string(i) + ": spans differ (" + std::to_string(want.size()) + " vs " + std::to_string(have.size()) + " fields)";
             }
             if (!why.empty()) {
@@ -287,7 +367,7 @@ static int onecall(const char* path){
             env->PopLocalFrame(nullptr);
         }
     }
-    printf("\n%zu texts, %ld records, %ld detected chunks compared: %ld differ\n", texts.size(), records, detected, bad);
+    printf("\n%zu texts, %ld records, %ld detected chunks compared: %ld differ, %ld named with the utterance (by design)\n", texts.size(), records, detected, bad, together);
     return bad ? 1 : 0;
 }
 int main(int argc, char** argv){

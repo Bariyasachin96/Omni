@@ -31,10 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -98,6 +100,8 @@ fun LabeledDropdown(
     // "Select language for reading numbers:" -> "Select language for reading numbers"
     // so the name does not read as "... numbers colon, comma, Auto language".
     val labelName = label.trimEnd(' ', ':')
+    val expandedWord = stringResource(R.string.state_expanded)
+    val collapsedWord = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         // The label is announced as part of the button below, not on its own.
         //
@@ -180,7 +184,7 @@ fun LabeledDropdown(
                 modifier = Modifier
                     .semantics {
                         contentDescription = labelName + ", " + selectedText
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        stateDescription = if (expanded) expandedWord else collapsedWord
                     }
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
                     .fillMaxWidth()
@@ -364,9 +368,6 @@ fun LabeledDropdown(
 // Do not reintroduce a step size of ours here without the owner saying so.
 // Said by the switch AND drawn under it, so there is one string rather than two
 // copies that can drift apart.
-private const val DEDICATED_ENGINES_DESCRIPTION =
-    "Gives every voice its own engine. Only turn this on if each voice really " +
-    "does have an engine to itself and no other app is using it."
 
 private const val SLIDER_MIN = 10          // AutoTTS's own floor (c3.k.P1())
 private const val SLIDER_BUTTON_STEP = 5   // AutoTTS's I1/J1/K1/L1/M1/N1
@@ -374,9 +375,13 @@ private const val SLIDER_BUTTON_STEP = 5   // AutoTTS's I1/J1/K1/L1/M1/N1
 @Composable
 fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     // LocalLocale, not Locale.getDefault(): composition state, so a change of
     // the phone's language re-lowers "Decrease speed" (lint NonObservableLocale).
     val lowered = label.lowercase(LocalLocale.current.platformLocale)
+    val stateText = stringResource(R.string.slider_state, value, maxValue)
+    val decrease = stringResource(R.string.slider_decrease, lowered)
+    val increase = stringResource(R.string.slider_increase, lowered)
     val clamp = { picked: Int ->
         if (picked < SLIDER_MIN) SLIDER_MIN else if (picked > maxValue) maxValue else picked
     }
@@ -385,7 +390,7 @@ fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit
     val step = { picked: Int ->
         val next = clamp(picked)
         onValue(next)
-        Toast.makeText(context, next.toString() + " of " + maxValue, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, resources.getString(R.string.slider_state, next, maxValue), Toast.LENGTH_SHORT).show()
     }
     // The Slider below is already named `label`, so this heading was a second
     // node speaking "Speed" right before "Speed, 100 of 500" -- the same
@@ -414,7 +419,7 @@ fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit
         // at that node. (A text child is what used to keep the role off it.)
         OutlinedIconButton(
             onClick = { step(value - SLIDER_BUTTON_STEP) },
-            modifier = Modifier.semantics { contentDescription = "Decrease " + lowered }
+            modifier = Modifier.semantics { contentDescription = decrease }
         ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = null) }
         Slider(
             value = value.toFloat(),
@@ -429,12 +434,12 @@ fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit
                 // Ours REPLACES the library's percentage, which would be wrong
                 // here: 100 on Speed is the engine's own rate, not 20 per cent.
                 // AutoTTS says the same thing, from D2()/E2()/C2().
-                stateDescription = value.toString() + " of " + maxValue
+                stateDescription = stateText
             }
         )
         OutlinedIconButton(
             onClick = { step(value + SLIDER_BUTTON_STEP) },
-            modifier = Modifier.semantics { contentDescription = "Increase " + lowered }
+            modifier = Modifier.semantics { contentDescription = increase }
         ) { Icon(painterResource(R.drawable.ic_add), contentDescription = null) }
     }
 }
@@ -448,14 +453,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val readingMode = remember { LangStore.readingMode() }
     val entry = LangStore.entryAt(langIndex)
     if (entry == null) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionHeader("Voices")
+                SectionHeader(stringResource(R.string.voices_header))
                 Text(
-                    text = "This mode has no voice settings.",
+                    text = stringResource(R.string.voices_none),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -473,7 +479,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     var pitch by remember { mutableIntStateOf(entry.pitch) }
     var dedicated by remember { mutableStateOf(EasyVoiceTtsService.dedicatedEnginesFlag) }
     var backup by remember { mutableStateOf(EasyVoiceTtsService.backupFor(selectedIso)) }
-    val voiceLabels = voiceRows.map { VoiceRows.label(it) }
+    val voiceLabels = voiceRows.map { VoiceRows.label(context, it) }
     // Name the heading after the language you opened. It used to read the
     // generic "Voices", so the only thing saying which language these voices
     // belong to was the window title -- announced once on entry and easy to
@@ -482,13 +488,13 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val languageLabel = entry.displayName + " (" + entry.iso3 + ")"
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            SectionHeader(languageLabel + " voices")
+            SectionHeader(stringResource(R.string.language_voices, languageLabel))
             Text(
-                text = "Pick a voice for this language. Keeping to one engine per language makes switching quickest.",
+                text = stringResource(R.string.voices_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            LabeledDropdown("Choose a voice for language", voiceLabels, voiceIndex) { picked ->
+            LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
                 if (picked != 0 && picked < voiceRows.size) {
                     voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                     voiceIndex = 0
@@ -508,7 +514,8 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // variants, and an empty dropdown is still a stop for a screen
                 // reader, so this stays a separate check.
                 if (variantOptions.isNotEmpty()) {
-                    LabeledDropdown("Choose a variant for voice", variantOptions, variantIndex) { picked ->
+                    val variantDefault = stringResource(R.string.variant_default)
+                    LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else it }, variantIndex) { picked ->
                         variantIndex = picked
                         if (picked < variantOptions.size) {
                             entry.variant = variantOptions[picked]
@@ -529,7 +536,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // a Row with Arrangement.Center -- the scope already answers it
                 // with no extra layout node.
                 EvButton(
-                    "Test",
+                    stringResource(R.string.test_voice),
                     Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp),
                     R.drawable.ic_play_arrow,
                     // 5.7.7.26 wrapped the Test click in a try/catch that toasts
@@ -540,15 +547,15 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         try {
                             VoiceRows.speakTest(voiceRows, entry, selectedIso, testTtsProvider(), sampleProvider)
                         } catch (_: Exception) {
-                            Toast.makeText(context, "Test unknown error", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
-                ValueSlider("Speed", speed, 500) { picked -> speed = picked; entry.speed = picked }
-                ValueSlider("Volume", volume, 100) { picked -> volume = picked; entry.volume = picked }
-                ValueSlider("Pitch", pitch, 200) { picked -> pitch = picked; entry.pitch = picked }
+                ValueSlider(stringResource(R.string.speed), speed, 500) { picked -> speed = picked; entry.speed = picked }
+                ValueSlider(stringResource(R.string.volume), volume, 100) { picked -> volume = picked; entry.volume = picked }
+                ValueSlider(stringResource(R.string.pitch), pitch, 200) { picked -> pitch = picked; entry.pitch = picked }
                 EvButton(
-                    "Default",
+                    stringResource(R.string.default_voice_settings),
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     R.drawable.ic_restore,
                     outlined = true,
@@ -564,7 +571,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             } else {
                 // Never leave the screen with nothing to perceive.
                 Text(
-                    text = "No voice is selected for this language yet. Once you choose one above, you can set its variant, speed, volume and pitch here.",
+                    text = stringResource(R.string.no_voice_selected),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
@@ -587,16 +594,16 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             // one switch for every language on the Advanced tab. Written at
             // once (LangStore.setBackup), like the voice picked above it.
             SettingSwitch(
-                label = "Backup TTS",
+                label = stringResource(R.string.backup_tts),
                 checked = backup
             ) { picked -> backup = picked; LangStore.setBackup(context, selectedIso, picked) }
-            SettingDescription("If the TTS chosen for " + entry.displayName + " stops working, another TTS that speaks it takes over at once and is set up for it.")
+            SettingDescription(stringResource(R.string.backup_tts_description, entry.displayName))
             SettingSwitch(
-                label = "Dedicated engines",
+                label = stringResource(R.string.dedicated_engines),
                 checked = dedicated,
                 enabled = readingMode != "none" && readingMode != "google"
             ) { picked -> dedicated = picked; EasyVoiceTtsService.dedicatedEnginesFlag = picked }
-            SettingDescription(DEDICATED_ENGINES_DESCRIPTION)
+            SettingDescription(stringResource(R.string.dedicated_engines_description))
             // Move to the next or previous language without returning to the
             // Configuration list. Hidden entirely when there is only one
             // language, where both buttons could never do anything. At the ends
@@ -605,7 +612,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             // how you know you are at the first or last language.
             if (total > 1) {
                 Text(
-                    text = "Language " + (langIndex + 1) + " of " + total,
+                    text = stringResource(R.string.language_position, langIndex + 1, total),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
@@ -618,14 +625,14 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // to do because WCAG 2.5.3 asks only that it CONTAIN the
                     // visible label.
                     EvButton(
-                        "Previous language",
+                        stringResource(R.string.previous_language),
                         Modifier.weight(1f),
                         R.drawable.ic_arrow_back,
                         enabled = langIndex > 0,
                         outlined = true
                     ) { onNavigate(langIndex - 1) }
                     EvButton(
-                        "Next language",
+                        stringResource(R.string.next_language),
                         Modifier.weight(1f),
                         R.drawable.ic_arrow_forward,
                         enabled = langIndex < total - 1

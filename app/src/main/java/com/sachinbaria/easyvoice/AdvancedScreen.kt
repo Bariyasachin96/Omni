@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -152,10 +153,6 @@ fun SettingDescription(text: String) {
 // used to reserve above itself.
 // One string, drawn once under the switch. It covers the Group size dropdown as well, which is why
 // it is not passed through SettingOption.
-private const val SMART_NUMBER_DESCRIPTION =
-    "Reads long numbers, like phone numbers and codes, in small groups of digits. " +
-    "A group size of one reads every digit on its own; two or three read them in " +
-    "pairs or threes, which is easier to follow for a long number."
 
 @Composable
 fun OptionGap() {
@@ -217,6 +214,7 @@ fun AdvancedScreen(
     requestNotificationPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     // AutoTTS holds this checkbox (c3.k.D0) and re-runs setEnabled(K != 3) when
     // the punctuation mode changes; mirror that instead of deciding once at
     // composition, which left the switch stale after a trip to Mode settings.
@@ -265,35 +263,35 @@ fun AdvancedScreen(
             // one of them -- and with "Advanced Synthesis Options" gone it is
             // the only thing that says why they exist. Nothing sits above it
             // now, so nothing can be mistaken for what it describes.
-            SettingDescription("On some phones, such as Oppo, OnePlus and Realme, only one chosen app is allowed to use the accessibility audio stream. The two settings below get around that.")
+            SettingDescription(stringResource(R.string.audio_stream_note))
             SettingOption(
-                "Remove audio attributes from synthesis request.",
-                "Sends synthesis requests to other TTS engines without any audio attributes. Easy Voice turns this on by itself if it hits an accessibility stream error.",
+                stringResource(R.string.strip_audio_attributes),
+                stringResource(R.string.strip_audio_attributes_description),
                 stripAudioAttr
             ) { picked -> stripAudioAttr = picked; EasyVoiceTtsService.stripAudioAttrFlag = picked }
             SettingOption(
-                "Force to use audio accessibility stream",
-                "Sends the speech out on the accessibility audio stream.",
+                stringResource(R.string.force_accessibility_stream),
+                stringResource(R.string.force_accessibility_stream_description),
                 forceAccessibility
             ) { picked -> forceAccessibility = picked; EasyVoiceTtsService.forceAccessibilityFlag = picked }
             SettingOption(
-                "Keep alive",
-                "Feeds a little silence between phrases, so the system does not cut the speech off mid-sentence.",
+                stringResource(R.string.keep_alive),
+                stringResource(R.string.keep_alive_description),
                 keepAlive
             ) { picked -> keepAlive = picked; EasyVoiceTtsService.keepAliveFlag = picked }
             SettingOption(
-                "Disable advanced language detection",
-                "Falls back to the simpler detection, which is faster.",
+                stringResource(R.string.disable_advanced_detection),
+                stringResource(R.string.disable_advanced_detection_description),
                 disableAdvanced
             ) { picked -> disableAdvanced = picked; EasyVoiceTtsService.disableAdvancedFlag = picked }
             SettingOption(
-                "Quick character read",
-                "When the text is a single character, it is read in your preferred language instead of being detected.",
+                stringResource(R.string.quick_character_read),
+                stringResource(R.string.quick_character_read_description),
                 quickCharacter
             ) { picked -> quickCharacter = picked; EasyVoiceTtsService.quickCharacterFlag = picked }
             SettingOption(
-                "Read punctuation in flow with text",
-                "Reads punctuation as part of the sentence. Turn it off and punctuation is read on its own.",
+                stringResource(R.string.punctuation_in_flow),
+                stringResource(R.string.punctuation_in_flow_description),
                 punctuationInFlow,
                 enabled = !punctuationModeIsSpecific
             ) { picked -> punctuationInFlow = picked; EasyVoiceTtsService.punctuationInFlowFlag = picked }
@@ -301,7 +299,7 @@ fun AdvancedScreen(
             // switch, so the switch, its description and the dropdown are one
             // group and the gap goes after the LAST of them.
             SettingSwitch(
-                "Smart number reading",
+                stringResource(R.string.smart_number_reading),
                 smartNumber
             ) { picked ->
                 smartNumber = picked; EasyVoiceTtsService.smartNumberFlag = picked
@@ -313,7 +311,7 @@ fun AdvancedScreen(
             // second would appear and disappear with it, so what the sizes mean
             // would only ever be readable AFTER you had already turned the
             // feature on. Said once, here, it is there either way.
-            SettingDescription(SMART_NUMBER_DESCRIPTION)
+            SettingDescription(stringResource(R.string.smart_number_reading_description))
             // c3.k:1101-1105 -- three entries, selection is f0 - 1.
             //
             // DRAWN ONLY WHILE THE SWITCH IS ON (owner, 2026-09-17:
@@ -336,7 +334,7 @@ fun AdvancedScreen(
             // it cannot even be written in a comment.
             if (smartNumber) {
                 LabeledDropdown(
-                    label = "Group size",
+                    label = stringResource(R.string.group_size),
                     options = listOf("1", "2", "3"),
                     selectedIndex = (if (groupSize in 1..3) groupSize else 1) - 1
                 ) { picked ->
@@ -351,8 +349,8 @@ fun AdvancedScreen(
             // sabse last mein log wala, log ke upar battery wala, uske upar
             // persistent notification").
             SettingOption(
-                "Show persistent notification",
-                "Keeps Easy Voice running in the foreground, so it carries on working under battery optimization and when the screen is off.",
+                stringResource(R.string.persistent_notification),
+                stringResource(R.string.persistent_notification_description),
                 showNotification
             ) { picked ->
                 showNotification = picked
@@ -361,7 +359,7 @@ fun AdvancedScreen(
                 EasyVoiceTtsService.applyForegroundSetting(context)
                 if (picked) requestNotificationPermission()
             }
-            ActionButton("Disable battery optimization", R.drawable.ic_battery_alert) {
+            ActionButton(stringResource(R.string.disable_battery_optimization), R.drawable.ic_battery_alert) {
                 // ContextCompat.getSystemService, not getSystemService(String)
                 // plus an unchecked cast: the library overload is typed, so a
                 // device that answers null for POWER_SERVICE is a null here
@@ -370,24 +368,24 @@ fun AdvancedScreen(
                 if (powerManager == null || !powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
                     try {
                         context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        Toast.makeText(context, "Set Easy Voice and each of your TTS engines to Unrestricted", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(R.string.toast_set_unrestricted), Toast.LENGTH_LONG).show()
                     } catch (_: Exception) {
-                        Toast.makeText(context, "Failed to open battery settings", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(R.string.toast_battery_settings_failed), Toast.LENGTH_LONG).show()
                     }
                 } else {
                     // Without this the button was completely silent whenever the
                     // exemption was already granted -- nothing opened, nothing was
                     // said -- which is indistinguishable from a broken button.
-                    Toast.makeText(context, "Battery optimization is already off for Easy Voice", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, resources.getString(R.string.toast_battery_already_off), Toast.LENGTH_LONG).show()
                 }
             }
-            SettingDescription("Turns battery optimization off for Easy Voice. Set each voice engine to Unrestricted as well.")
+            SettingDescription(stringResource(R.string.disable_battery_optimization_description))
             OptionGap()
             // Import and Export are gone (owner, 2026-09-17), and on 2026-09-24
             // the unreachable code behind them went too.
             SettingOption(
-                "Enable logging",
-                "Writes a log file that you can send along when you report a problem.",
+                stringResource(R.string.enable_logging),
+                stringResource(R.string.enable_logging_description),
                 loggingEnabled
             ) { picked ->
                 loggingEnabled = picked
@@ -399,13 +397,13 @@ fun AdvancedScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EvButton(
-                    "Share logs",
+                    stringResource(R.string.share_logs),
                     Modifier.weight(1f),
                     R.drawable.ic_share,
                     onClick = {
                         val logFile = EasyVoiceLogger.shareFileOrNull()
                         if (logFile == null) {
-                            Toast.makeText(context, "No log file to share", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
                         } else {
                             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", logFile)
                             // ShareCompat.IntentBuilder sets the ClipData and the URI grant.
@@ -424,7 +422,7 @@ fun AdvancedScreen(
                         }
                     }
                 )
-                EvButton("Clear logs", Modifier.weight(1f), R.drawable.ic_delete) { EasyVoiceLogger.clear() }
+                EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) { EasyVoiceLogger.clear() }
             }
         }
     }

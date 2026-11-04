@@ -63,7 +63,7 @@ android {
                 //
                 // -fno-exceptions -fno-rtti IS BEHAVIOUR-NEUTRAL HERE, not a trade:
                 // there is not one try, catch, throw, dynamic_cast or typeid in our core
-                // (nor was there in CLD2, linked until 2026-10-21). Nothing can be caught that was not already going to
+                // OR in CLD2. Nothing can be caught that was not already going to
                 // terminate. -fno-unwind-tables follows from that; it drops 18 KB of
                 // .eh_frame metadata that nothing unwinds.
                 //
@@ -103,9 +103,6 @@ android {
         }
         ndk { abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a")) }
     }
-    // (2026-10-21: CLD2 left the app and took its 6.1 MB of tables per ABI with it;
-    // the library is about 1.4 MB now. The split below still keeps each download
-    // to one ABI's code.)
     // ONE ABI PER DOWNLOAD (owner, 2026-09-09: "complete full CLD2 rahe aur file
     // size bhi kam ho jayegi"). This is the change that answers that, and it is
     // the only one that does -- the research is written up in CLAUDE.md and in
@@ -199,8 +196,8 @@ android {
     // Android EXTRACT it to the phone's storage on install, so the phone kept it
     // twice. AGP's default for minSdk 23+ stores it uncompressed and 16 KB
     // aligned and Android maps it straight out of the APK: the app takes about
-    // the library's size less space on the phone (about 1.4 MB since CLD2 left
-    // on 2026-10-21; it was 95% CLD2 tables before), installs without unpacking, and Google Play can serve
+    // the library's size less space on the phone (it is 95% CLD2 tables, so
+    // that is several MB), installs without unpacking, and Google Play can serve
     // it the same way from the bundle. The cost is a larger APK FILE when it is
     // downloaded outside Play, measured and stated in CLAUDE.md.
     // tools/check/native-pagesize.sh checks the 16 KB placement in the APK.
@@ -345,23 +342,6 @@ dependencies {
     // Only the `adaptive` artifact: adaptive-layout and adaptive-navigation are
     // the pane scaffolds, and we deliberately have no two-pane layout.
     implementation(libs.androidx.compose.material3.adaptive)
-    // GOOGLE'S ML KIT LANGUAGE IDENTIFICATION, THE LIBRARY ITSELF (owner,
-    // 2026-10-28: "original ml kit use karna chahta hun ... directly Gradle mein
-    // ... Kotlin mein ... yah model wala nahin chahta, bahut bada ho jata hai").
-    // The app keeps no model of its own ("koi model rakhna hi nahin ... ML Kit
-    // use karenge har jagah"): the native core reads scripts from the Unicode
-    // tables, and where the text has to name a language -- two or more enabled
-    // languages write its script (Hindi and Marathi, Urdu and Arabic, Spanish and
-    // Portuguese ...), or auto and Google mode's windows -- it asks this library
-    // through EasyVoiceTtsService.mlkitIdentify (Kotlin). A script one enabled
-    // language writes is decided by the script alone, with no call at all. The
-    // bundled model: liblanguage_id_l2c_jni.so (arm64 1.0 MB, armeabi-v7a
-    // 0.6 MB) and tflite_langid.tflite.jpg (0.3 MB), works with no network.
-    // WHAT IT BRINGS, read from its own AARs: ML Kit common, Play services
-    // base/basement/tasks, Firebase components and Google's datatransport
-    // (usage logging to Google -- its manifest adds INTERNET and
-    // ACCESS_NETWORK_STATE, a JobService and a receiver), and AppCompat.
-    implementation(libs.mlkit.language.id)
 
     // THE LIBRARIES NOTHING HERE DECLARES, RAISED TO THEIR LATEST STABLE (owner,
     // 2026-09-23: "baki aur bhi chijen jo hogi vah bhi update kar do ... properly
@@ -418,17 +398,6 @@ dependencies {
         implementation(libs.androidx.window.core)
         implementation(libs.kotlinx.serialization.core)
         implementation(libs.jspecify)
-        // brought by ML Kit's language-id (2026-10-28); same major, minSdk <= 24,
-        // nothing they need is newer than this graph, no permission or new
-        // component in their manifests (read from each AAR and pom)
-        implementation(libs.play.services.base)
-        implementation(libs.play.services.basement)
-        implementation(libs.play.services.tasks)
-        implementation(libs.androidx.fragment)
-        implementation(libs.androidx.drawerlayout)
-        implementation(libs.androidx.viewpager)
-        implementation(libs.androidx.loader)
-        implementation(libs.androidx.customview)
     }
 
     // Accessibility checks, run against the real screens on a real emulator.

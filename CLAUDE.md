@@ -2,13 +2,79 @@
 
 ## Project Overview
 - **App name**: Easy Voice — Android TTS screen reader for 100% blind users
-- **Goal**: Exactly match AutoTTS (com.vnspeak.autotts) behavior in all modes
+- **Goal**: an accurate, fast multi-language TTS router of our OWN design (owner, 2026-11-03: *"auto TTS wala Tarika Kuchh Nahin apna hai"*). It began as a port of AutoTTS (com.vnspeak.autotts) and the sections below record that; matching AutoTTS is no longer the goal.
 - **Source**: real files under `app/`, checked in. Edit them directly.
 - **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.0`**
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A FAILED ML KIT QUESTION IS NOT KEPT; EVERY LOG NAMES ITS BUILD AND ML KIT'S ANSWERS; VOICE SETUP SWIPES; CI RUNS AGAIN (owner, 2026-10-29, latest)
+## BUILD 981 IS THE BASE AGAIN; A SHARED SCRIPT IS NAMED SENTENCE BY SENTENCE; EVERY UI STRING IS IN strings.xml (owner, 2026-11-03, latest)
+*"build 981 wala source code Lo ... Jo current kam kar rahe the vah Chhod do"*, *"Arabic wala Shabd Urdu wala TTS per
+Chala Jata Hai ... chanking mein problem hai ... vah Hata Do ... uski Jagah per Kuchh smooth wala"*, *"isko is built ko
+Ham publish Karenge"*, *"user interface ki jo strings Hai vah Hamen XML mein rakhni hai ... Play Store ... automatic ...
+Jo faltu ke x m l Ban rahe hain usko mat rakhna"*.
+- **The tree is build 981's (d80a764, 2026-10-16) again, plus what this section lists.** CLD2 (full tables) is the
+  detector. There is no ML Kit, no word-and-ending model, no langblend/ortho/letters_rare, no kUniAttach mark rule in
+  the core, and no INTERNET (981 never had it). **Every section below dated 2026-10-20 to 2026-10-29 is HISTORY**: the
+  code it describes is not in the tree (nor its harnesses: allchars, automode, langsuite, mlkit, no-network). Taken from
+  after 981: AGP 9.5.0 + Gradle 9.8.2 (981's AGP 9.4.1 fails lint now that 9.5.0 exists), DataStore 1.3.0, tracing
+  2.0.5, kotlinx-serialization 1.12.0, gen_tables.py with CLDR's exemplar letters (`kUniSharedLangs`,
+  `kUniLetterLangs<slot>`, `kUniJoinedNeutral`, new `kUniMark`), and the unicode harness's dump.cpp/reference.py.
+  Postponed by the owner (later): the core in Kotlin (#47-49), Chinese not selectable (#51), Add-language redesign (#52).
+- **What 981 got wrong:** a run of a script that two or more ENABLED languages write was named alone, one CLD2 call
+  per run, each chunk on its own. An Urdu sentence and an Arabic one in one message got one voice, a short run fell to
+  the script's first enabled language, and a number or comma chunk cut a sentence into separately guessed pieces.
+- **Now (`nameSharedSentences`, `chunksSpansFlat`, tts_engine_core.cpp):** processDirect's chunks are named TOGETHER, so
+  a sentence is a sentence whatever the segmenter cut. A script one enabled language writes is that language, as
+  before (the owner's {hi,en,gu} never reaches the new code). A shared script (slots 1-6: Latin, Cyrillic, Arabic,
+  Devanagari, Han/kana, Bengali) is named SENTENCE BY SENTENCE; a sentence keeps one voice from its first word to its
+  last. The voice changes only at a sentence end (`kSentenceEnd`: . ! ? ; । ॥ ۔ ؟ ؛ newline ...; an ASCII "." before
+  a small letter is an abbreviation, not an end) or where a word's own letters prove another language (Cyrillic,
+  Arabic and Bengali scripts only, `lettersSwitchWords`). Each sentence, strongest evidence first: (1) its CLDR letters
+  leave one enabled language (Urdu's ٹ ڈ ڑ ں ے ہ ک ی, Arabic's ة ي ك ى, Hindi's danda) = sure; (2) CLD2 on the whole
+  sentence names first a language the letters allow, calls itself reliable, and the sentence has `kSureWords` lettered
+  words (Devanagari 3, the rest 1 -- CLD2 with flag 0x4000 always says reliable) = sure; (3) else the language the
+  script was last read in (per slot, set by the last sure sentence, process-wide, cleared when the language list
+  changes); (4) else CLD2's best guess, then the script's first enabled language. A GUEST (a run of a script in a
+  sentence where another script has more words: "اخلاق" in a Hindi sentence) is its own text and never takes the
+  context.
+- **Measured** (scratch harness: the suite's held-out texts through the real processDirect + CLD2; 981 -> now).
+  {en,hi,mr}/{en,ur,ar}/... sets: one-language texts 96.70 -> 97.09% (Urdu 98.23 -> 99.72, Arabic 99.63 -> 99.91,
+  Marathi 89.76 -> 89.67); a message of two languages, both right, 0.69 -> 93.94% (**Urdu+Arabic 0 -> 99.67**,
+  Hindi+Marathi 0 -> 84.67); texts read one after another, P(language changes) 0 / 0.1 / 0.3: 99.71 / 96.23 / 96.64 ->
+  99.86 / 98.07 / 96.96 (Marathi at 0.1: 86.94 -> 93.23). Other shared sets (ru/uk(/bg/sr), es/fr/de/pt/it, id/ms,
+  bn/as, zh/ja): one-language 89.38 -> 90.13, two-language messages 0.07 -> 77.74, stream 95.61 / 89.79 / 90.42 ->
+  97.51 / 91.85 / 92.14. Tried and dropped (measured worse): a sentence taking its neighbour's language (pairs 93.9 ->
+  84.3), a one-word neighbour rule, CLD2 alone on short Devanagari (kSureWords 1).
+- **What stays wrong, plainly:** a short label spelled the same in Hindi and Marathi follows the context (Marathi
+  one-language texts 89.7%); Persian typed with Arabic-keyboard letters reads as Arabic; Indonesian/Malay and the
+  Latin set are CLD2's own accuracy.
+- **Harnesses on this tree:** corebytes vs d80a764 0 of 895,440 differ ({hi,en,gu} and every one-language-per-script
+  set untouched); segmenter only the known '£' text; normalizer, scriptfamily, langcodes IDENTICAL; devanagari 64/64;
+  allscripts 62/0; stress 0 wrong. **onecall** (`autottslog/run.sh --onecall`) now counts apart, as "named with the
+  utterance (by design)", a shared-script record that processDirect names differently from nativeFoldAndDetect on that
+  chunk alone -- 24 cases, all "मार्क" beside English under {en,hi,mr}: alone it takes the context (hi), with the
+  utterance it is a guest and CLD2 reads it (mr). Only the language of a span holding a shared-slot letter may differ,
+  in an utterance of 2+ named chunks; fold, covered text and latin flags must still agree. Negatives (singleStops
+  ignored 3,312, en->de 34,524, Devanagari latin flag 14,208) still fail.
+- **Every string the app's SCREENS show or speak is in `res/values/strings.xml`** (owner, same day: *"sirf ... user
+  interface Jo application open karne ke bad ... Sabhi screen aur sari chijen ... Baki faltu strings ... Jahan Hai vahan
+  per Rahane Do"*): 139 strings -- screens, dropdown options ("*Disabled", "*Default" shown translated, stored as is),
+  toasts, accessibility names and states, the scan line, the four activity labels (`@string/...` in the manifest).
+  Compose reads `stringResource(...)`; a click handler `LocalResources.current.getString(...)` (lint
+  LocalContextGetResourceValueCall rejects LocalContext's); formats are positional. **Researched first:** Play Console's
+  app strings translation (Grow users > Translations > App strings; Gemini, free) reads `strings.xml` from the app
+  bundle -- not raw files, not hand-made `values-xx/` (there are none); developer.android.com's localization guide: give
+  translators context (comments above the ambiguous strings) and mark what must not change with `<xliff:g>` (the
+  placeholders with an example, "Easy Voice", "Vision Hacks", "Sachin Baria", "Telegram", "\@visionhacks", "Google");
+  `app_name` is `translatable="false"`. **Left where they were, on the owner's word (not the app's screens):** the
+  persistent notification ("Easy Voice active"), the sentence spoken when a voice has no sample, GetSampleText's
+  answer to Android's settings, the log share subject and chooser title (AOSP Intent.createChooser: the title is shown
+  "only when the target action is not ACTION_SEND"), log lines, SampleTexts.kt, language/engine names, the helpers' names, and the user guide
+  (res/raw/user_guide.txt, the owner's file -- Play does not translate raw files). Menu: "Text to speech settings" and
+  "About and help" (were "TTS Settings", "About Easy Voice"). Every resource in res/ is referenced.
+
+## A FAILED ML KIT QUESTION IS NOT KEPT; EVERY LOG NAMES ITS BUILD AND ML KIT'S ANSWERS; VOICE SETUP SWIPES; CI RUNS AGAIN (owner, 2026-10-29) -- HISTORY, see the section above
 *"Akela ... Arabic wale TTS ke pass ... sentence Ke Sath ... Urdu ke sath Jata Hai"*, *"detection Ka Tarika change
 karo"*, *"Main Jhooth Kyon bolunga ... uninstall Karke latest install Kiya"*, *"next aur previous wala ... swipe"*,
 *"work flow Mein Kuchh error ... vah bhi dekh lena"*.
@@ -4852,6 +4918,7 @@ the compiler reports unresolved references at all while the pattern matches none
 the script fails and says the wording has changed. Negative-tested both ways.
 
 ## HARD RULES (NEVER violate)
+**Rules 5-8 (AutoTTS parity, CFR first) are SUSPENDED (owner, 2026-11-03: *"Ham bilkul ab auto TTS wala Tarika Kuchh Nahin apna hai ... Apna dimag lagaenge"*).** Design changes are ours now; measure them instead. Rule 6's spirit stays: no guesswork -- every change is measured or read at the source.
 1. **NEVER build/push without explicit user request**
 2. **Fix #16 (Disable engine handling) — IMPLEMENTED 2026-07-10** (user override: "exactly AutoTTS"). `m.o()` (in `m.c` and not disabled, **no engine test**) is what `clsCLD2.b` accepts a detection with and what `a.e(cp, m.f)` filters by; on our side that is the `detectOk`/`enabledOk` arrays handed to the native detector. The auto and mix span resolution use a *different* test — `M(lang)` empty or `"Disable"` — which is `isLangRoutableRaw`. Do not merge the two. Dual mode untouched (type-based, no k.o). Previously set-aside; no longer.
 3. **Always develop on branch `claude/yaml-file-nk3czh`**

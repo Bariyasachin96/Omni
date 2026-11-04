@@ -801,7 +801,7 @@ object EngineFinder {
                 else mainHandler.post { onInitMain(status) }
             }
 
-            onProgress?.invoke("Scanning $pkg... $suffix")
+            onProgress?.invoke(ctx.getString(R.string.scan_progress, pkg, suffix))
             // A READY CLIENT THE SERVICE ALREADY HOLDS IS READ INSTEAD OF A NEW
             // ONE (owner, 2026-10-01; see EasyVoiceTtsService.liveClientFor).
             // cell[0] stays null, so release() never shuts the service's client

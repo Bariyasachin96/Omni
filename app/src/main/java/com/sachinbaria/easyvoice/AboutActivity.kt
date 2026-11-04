@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -70,11 +71,6 @@ class AboutActivity : EvActivity() {
 // page first showed them (owner, same day: back to one name per line).
 private val THANKS = listOf("Adil Hussain Shaikh", "Naresh Kushmi", "Rini Singh", "Syed Sharib Ali")
 
-private const val ABOUT_THIS_APP =
-    "Easy Voice is a TTS engine that works with the other TTS engines on your phone. " +
-    "It sends each language to the engine you set up for it, and numbers and punctuation " +
-    "can be read in a language of your choice."
-
 private const val CHANNEL_URL = "https://t.me/visionhacks"
 
 // Version comes from the build itself -- BuildConfig.VERSION_NAME is the
@@ -95,29 +91,29 @@ fun AboutScreen() {
         ) {
             // The heading names the SCREEN, as every other screen's first heading
             // does; the app's name sits under it as the page's title.
-            SectionHeader("About")
+            SectionHeader(stringResource(R.string.about_header))
             Text(
-                text = "Easy Voice",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
             )
-            SettingDescription("Easy Voice is a part of Vision Hacks.")
-            SettingDescription("Version: " + versionName)
+            SettingDescription(stringResource(R.string.about_part_of))
+            SettingDescription(stringResource(R.string.about_version, versionName))
             // In the centre and highlighted, as asked: larger, bold and in the
             // theme's accent, `primary` (12.32:1 on the dark page, 6.68:1 on the
             // light one). One Text, so a screen reader says it in one stop.
             Text(
-                text = "Developer and maintainer: Sachin Baria",
+                text = stringResource(R.string.about_developer),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
             )
-            SectionHeader("Huge thanks to")
+            SectionHeader(stringResource(R.string.about_thanks))
             for (name in THANKS) SettingDescription(name)
-            SectionHeader("About this app")
-            SettingDescription(ABOUT_THIS_APP)
+            SectionHeader(stringResource(R.string.about_this_app_header))
+            SettingDescription(stringResource(R.string.about_this_app))
             Spacer(Modifier.height(8.dp))
             // SIDE BY SIDE (owner, 2026-10-15: "upar niche nahin, agal-bagal"): the
             // app's own pair shape (Share logs / Clear logs), each half the row.
@@ -129,13 +125,13 @@ fun AboutScreen() {
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                EvButton("Join our Telegram channel: @visionhacks", Modifier.weight(1f).fillMaxHeight()) {
+                EvButton(stringResource(R.string.about_telegram), Modifier.weight(1f).fillMaxHeight()) {
                     openLink(context, CHANNEL_URL)
                 }
-                EvButton("Read user guide", Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
+                EvButton(stringResource(R.string.about_read_guide), Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
             }
             Spacer(Modifier.height(8.dp))
-            SettingDescription("Copyright © 2026 Sachin Baria. All rights reserved.")
+            SettingDescription(stringResource(R.string.about_copyright))
         }
     }
     if (guideOpen) UserGuideDialog(onDismiss = { guideOpen = false })
@@ -147,7 +143,7 @@ private fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No app on this phone can open this link", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.toast_no_link_app), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -165,7 +161,7 @@ fun UserGuideDialog(onDismiss: () -> Unit) {
     val paragraphs = remember { readUserGuide(context) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("User guide", modifier = Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.guide_title), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for (paragraph in paragraphs) {
@@ -183,7 +179,7 @@ fun UserGuideDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { EvButton(label = "Close", onClick = onDismiss) }
+        confirmButton = { EvButton(label = stringResource(R.string.close), onClick = onDismiss) }
     )
 }
 

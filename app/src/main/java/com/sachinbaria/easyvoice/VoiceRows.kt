@@ -14,11 +14,11 @@ object VoiceRows {
     // shown and read whole, with no "..." for a screen reader to speak.
     // abbreviateEngineName still breaks ties in the ORDER below, so the rows
     // come out in exactly the order they always did.
-    fun label(row: EngineFinder.ScanVoice?): String {
-        if (row == null) return "*Disabled"
+    fun label(context: Context, row: EngineFinder.ScanVoice?): String {
+        if (row == null) return context.getString(R.string.voice_disabled)
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) name + ", " + row.locale.getDisplayCountry() else name
-        return if (row.notFound) base + " (not found in the last scan)" else base
+        return if (row.notFound) context.getString(R.string.voice_not_found, base) else base
     }
     fun load(context: Context, readingMode: String, selectedIso: String): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) { LangStore.currentVoiceRows = emptyList(); return emptyList() }

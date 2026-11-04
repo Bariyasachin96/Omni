@@ -25,7 +25,6 @@ import androidx.core.text.getSpans
 import androidx.core.text.toSpannable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, var forcedEngine: String? = null, var forcedLocale: String? = null, var forcedVariant: String? = null) {
     // toIso3(lang) worked out once per chunk (owner, 2026-10-06): the prefetch,
     // the queue-ahead, speakChunk and onDone each converted the same chunk's
@@ -573,10 +572,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
         // e0() ends with s0(): the list has just been loaded, so hints go too.
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
-        // ML Kit's model read in now, off the main thread (2026-10-29), not by
-        // the first text that asks it. A text that asks while this is still
-        // reading waits for it, which it would have done anyway.
-        try { backgroundWork.launch { preloadLanguageIdentifier() } } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ML Kit preload failed: " + ex.toString()) }
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         // The two event sources restoreEngine waits on besides the keep-alive
@@ -3057,7 +3052,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // regression: LangStore.languages is a shared static that the settings
     // screens rebuild, and not always whole (dualLangList is two entries,
     // voiceLanguageLabels uses onlyEnabled = true), so re-deriving the hints on
-    // every utterance let a visit to the Configuration tab leave the detector hinting at
+    // every utterance let a visit to the Configuration tab leave CLD2 hinting at
     // two languages for the rest of the process. AutoTTS rebuilds its hint set
     // (c3.n.f) only inside s0(), which it never calls from onSynthesizeText.
     private fun refreshEnabledLangs() {
@@ -3487,6 +3482,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (callback?.hasFinished() == false) callback.done()
             return
         }
+        // The CLD2 tables are re-warmed only for text that will be detected; the
+        // empty interrupt above has none (it used to signal the worker too).
+        try { nativeRewarmTables() } catch (_: Throwable) {}
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // "Force to use audio accessibility stream" forces OUR attributes only
@@ -3760,7 +3758,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // unknown, the aggregate detector gets a turn. Both are in
                         // detectWindowThenAggregate, in one crossing.
                         val rawDetected = detectWindowThenAggregate(spanChunk.text, latinFallback, nonLatinFallback)
-                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Detected: " + rawDetected + " '" + spanChunk.text + "'" }
+                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Cld2: " + rawDetected + " '" + spanChunk.text + "'" }
                         // THE WHOLE CODE, NOT ITS FIRST TWO LETTERS (owner, 2026-10-16:
                         // "sabhi mod mein"). AutoTTS cut every answer to two letters to
                         // drop a subtag (zh-Hant, sr-ME, xx-Olck), and that also cut a
@@ -4985,84 +4983,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // and spans clsCLD2.f weighs up -- one crossing (owner, 2026-10-01).
         @JvmStatic external fun detectWindowOrSpans(text: String, latinFallback: String, nonLatinFallback: String,
             disableAdvancedDetection: Boolean, wantLog: Boolean, singleStops: Boolean): Array<String>
-
-        // GOOGLE'S ML KIT LANGUAGE IDENTIFICATION, ASKED BY THE NATIVE CORE (owner,
-        // 2026-10-28: "original ml kit use karna chahta hun ... directly Gradle mein
-        // ... Kotlin mein"; "koi model rakhna hi nahin ... ML Kit use karenge har
-        // jagah"). Wherever the text itself has to name a language -- a span of a
-        // script two or more enabled languages write, a span of a shared script no
-        // enabled language writes, every window of auto and Google mode --
-        // tts_engine_core.cpp calls this through JNI, from the thread that is
-        // detecting (the synthesis or speak thread), with the text. The answer is
-        // ML Kit's identifyPossibleLanguages at its default options -- every
-        // language it gives 0.01 or more -- as "tag confidence-in-millionths"
-        // lines (integers, so no locale reads them); "" when ML Kit could not
-        // answer. A span of a script one enabled language writes (the owner's own
-        // {hi, en, gu} in mix mode) never comes here. One client for the life of
-        // the process.
-        //
-        // ON THE CALLING THREAD, NOT ML KIT'S POOL (owner, 2026-10-29: "speed bahut
-        // fast chahie ... Jitna fast ho sakta hai"). At its default options ML Kit
-        // runs every identification on its own MlKitThreadPool (common 18.11.0:
-        // ExecutorSelector hands LanguageIdentifierImpl that pool unless the
-        // options name an executor; ModelResource.callAfterLoad submits the work
-        // through its TaskQueue to it), so each word asked cost the detecting
-        // thread two thread switches -- hand the work over, sleep in
-        // Tasks.await, be woken with the answer -- and the shared-script words of
-        // one utterance are asked one after another. With an executor that runs
-        // the work where it is handed over (LanguageIdentificationOptions'
-        // public setExecutor), identifyPossibleLanguages answers on this
-        // thread, at its priority, with no switch: the same model, the same
-        // call, the same answer. TaskQueue still runs ONE identification at a
-        // time: one asked while another thread's is running is queued and run
-        // by that thread straight after, and this one waits in Tasks.await as
-        // before. preloadLanguageIdentifier reads the model in at service
-        // start, on a background thread, so the first text that asks does not
-        // wait for that either.
-        private val languageIdentifier by lazy {
-            com.google.mlkit.nl.languageid.LanguageIdentification.getClient(
-                com.google.mlkit.nl.languageid.LanguageIdentificationOptions.Builder()
-                    .setExecutor { it.run() }
-                    .build())
-        }
-        @JvmStatic fun mlkitIdentify(text: String): String {
-            // Never on the main thread: the identification runs on the caller's
-            // thread now, and the first one reads the model in. Nothing detects
-            // there; before, the main thread got no answer either (Tasks.await
-            // refuses it).
-            if (android.os.Looper.getMainLooper().isCurrentThread) return ""
-            return try {
-                val task = languageIdentifier.identifyPossibleLanguages(text)
-                val found = if (task.isComplete) task.result else com.google.android.gms.tasks.Tasks.await(task)
-                val answer = buildString {
-                    found?.forEach {
-                        append(it.languageTag).append(' ').append((it.confidence * 1_000_000f).roundToInt()).append('\n')
-                    }
-                }
-                // Each text the detector asks and ML Kit's answer, while logging is
-                // on (owner, 2026-10-29: "اخلاق" in a sentence went to the Urdu
-                // voice on the phone while the same build's code, with ML Kit, gives
-                // it Arabic). The core keeps answers per thread, so a text is asked
-                // once per process: the log shows whether ML Kit answered at all.
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "ML Kit: " + text + " = " + answer.trimEnd().replace('\n', ',') }
-                answer
-            } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ML Kit language identification failed: $ex")
-                ""
-            }
-        }
-        // ML Kit's model read in ahead of the first text that needs it (the
-        // library, the 315 KB model file, the interpreter): one identification
-        // of a word, its answer thrown away, on the thread that calls this.
-        internal fun preloadLanguageIdentifier() {
-            try {
-                val task = languageIdentifier.identifyPossibleLanguages("a")
-                if (!task.isComplete) com.google.android.gms.tasks.Tasks.await(task)
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "ML Kit language identification ready" }
-            } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ML Kit preload failed: $ex")
-            }
-        }
+        // An utterance is starting: the core's own worker checks that the
+        // detector's tables are still in the page cache and reads back what the
+        // kernel dropped (image_warm.h). One mutex and a signal here.
+        @JvmStatic external fun nativeRewarmTables()
 
         // AutoTtsService.s0, "updateLanguage2LetterCodes". It rebuilds the enabled
         // two-letter set from the language list and pushes it to the detector:
@@ -5088,7 +5012,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             // The SAME hints in the SAME order are not sent again (owner,
             // 2026-10-01). setLanguageHints builds a new HintState, and a new
-            // HintState drops the native detection cache's span table -- so
+            // HintState drops the native CLD2 answer cache's span table -- so
             // every screen resume, which rebuilds an identical list, emptied the
             // cache the next utterance would have hit. Order is compared, not
             // just membership: it decides which 64 survive the native cap.

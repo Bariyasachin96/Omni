@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -101,7 +102,7 @@ fun ModesScreen(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .selectableGroup().padding(bottom = 88.dp)
         ) {
-            SectionHeader("Modes")
+            SectionHeader(stringResource(R.string.modes_header))
             for (spec in modeRowSpecs) {
                 val mode = spec.first
                 // Google TTS is NEVER a row, exactly like None. AutoTTS does the
@@ -116,6 +117,7 @@ fun ModesScreen(
                 // install, the list shows no checked radio at all. AutoTTS does
                 // the same, for the same reason, and that is the intent.
                 if (mode in HIDDEN_MODES) continue
+                val modeName = stringResource(spec.second)
                 val pick = {
                     // The system's toggle tick, only when the choice really
                     // changes -- picking the radio that is already on turns
@@ -148,19 +150,19 @@ fun ModesScreen(
                             role = Role.RadioButton,
                             onClick = pick
                         )
-                        .clearAndSetSemantics { contentDescription = spec.second }
+                        .clearAndSetSemantics { contentDescription = modeName }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = mode == selectedMode, onClick = null)
                     Text(
-                        text = spec.second,
+                        text = modeName,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(start = 12.dp).clearAndSetSemantics { }
                     )
                 }
                 Text(
-                    text = spec.third,
+                    text = stringResource(spec.third),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -266,7 +268,8 @@ private fun ReadingSettings(codes: List<String>, labels: List<String>) {
     // The four options and their order are AutoTTS's number_mode_* strings, and
     // the index written to each static is what d0.t re-types a segment with, so
     // neither may be reordered: 0 auto, 1 primary, 2 secondary, 3 specific.
-    val modeOptions = listOf("Auto language", "Primary language", "Secondary language", "Specific language")
+    val modeOptions = listOf(stringResource(R.string.reading_auto_language), stringResource(R.string.reading_primary_language),
+        stringResource(R.string.reading_secondary_language), stringResource(R.string.reading_specific_language))
     // NO SectionHeader here (owner, 2026-09-03: "yah dono heading ko hata do").
     // It used to read "Numbers, punctuation and emojis". The three groups below
     // each carry their own heading already -- "Select language for reading
@@ -278,35 +281,35 @@ private fun ReadingSettings(codes: List<String>, labels: List<String>) {
     var numberMode by remember { mutableIntStateOf(EasyVoiceTtsService.numberModeInt) }
     var puncMode by remember { mutableIntStateOf(EasyVoiceTtsService.punctuationModeInt) }
     var emojiMode by remember { mutableIntStateOf(EasyVoiceTtsService.emojiModeInt) }
-    LabeledRadioGroup("Select language for reading numbers", modeOptions, numberMode) { picked ->
+    LabeledRadioGroup(stringResource(R.string.reading_numbers), modeOptions, numberMode) { picked ->
         numberMode = picked
         EasyVoiceTtsService.numberModeInt = picked
     }
     if (numberMode == 3) {
-        LanguageChoice("Specific language for reading numbers", codes, labels,
+        LanguageChoice(stringResource(R.string.reading_numbers_specific), codes, labels,
             EasyVoiceTtsService.numberSpecificLang) { EasyVoiceTtsService.numberSpecificLang = it }
     }
-    LabeledRadioGroup("Select language for reading punctuations", modeOptions, puncMode) { picked ->
+    LabeledRadioGroup(stringResource(R.string.reading_punctuation), modeOptions, puncMode) { picked ->
         puncMode = picked
         EasyVoiceTtsService.punctuationModeInt = picked
     }
     if (puncMode == 3) {
-        LanguageChoice("Specific language for reading punctuations", codes, labels,
+        LanguageChoice(stringResource(R.string.reading_punctuation_specific), codes, labels,
             EasyVoiceTtsService.puncSpecificLang) { EasyVoiceTtsService.puncSpecificLang = it }
     }
-    LabeledRadioGroup("Select language for reading emojis", modeOptions, emojiMode) { picked ->
+    LabeledRadioGroup(stringResource(R.string.reading_emojis), modeOptions, emojiMode) { picked ->
         emojiMode = picked
         EasyVoiceTtsService.emojiModeInt = picked
     }
     if (emojiMode == 3) {
-        LanguageChoice("Specific language for reading emojis", codes, labels,
+        LanguageChoice(stringResource(R.string.reading_emojis_specific), codes, labels,
             EasyVoiceTtsService.emojiSpecificLang) { EasyVoiceTtsService.emojiSpecificLang = it }
     }
 }
 @Composable
 private fun LocaleSpanRow() {
     var localeSpans by remember { mutableStateOf(EasyVoiceTtsService.localeSpansFlag) }
-    SettingSwitch("Supports multilingual text with locale spans", localeSpans) { picked ->
+    SettingSwitch(stringResource(R.string.locale_spans), localeSpans) { picked ->
         localeSpans = picked
         EasyVoiceTtsService.localeSpansFlag = picked
     }
@@ -340,13 +343,14 @@ fun ModeSettingsScreen(mode: String) {
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            SectionHeader(if (modeTitle == null) "Mode settings" else modeTitle + " settings")
+            SectionHeader(if (modeTitle == null) stringResource(R.string.mode_settings)
+                          else stringResource(R.string.mode_settings_of, stringResource(modeTitle)))
             if (mode == "auto" || mode == "google") {
-                LanguageChoice("Select preferred language:", codes, labels,
+                LanguageChoice(stringResource(R.string.preferred_language), codes, labels,
                     EasyVoiceTtsService.autoLang) { EasyVoiceTtsService.autoLang = it }
             }
             if (mode == "dual") {
-                LanguageChoice("Select secondary language:", codes, labels,
+                LanguageChoice(stringResource(R.string.secondary_language), codes, labels,
                     EasyVoiceTtsService.dualLang) { EasyVoiceTtsService.dualLang = it }
                 ReadingSettings(codes, labels)
             }
@@ -357,9 +361,9 @@ fun ModeSettingsScreen(mode: String) {
                 // The owner has used it and does not want it: both dropdowns
                 // are already named in full ("Preferred language for Latin
                 // text"), so the heading only repeated them.
-                LanguageChoice("Preferred language for Latin text", codes, labels,
+                LanguageChoice(stringResource(R.string.preferred_latin), codes, labels,
                     EasyVoiceTtsService.mixLatinLang) { EasyVoiceTtsService.mixLatinLang = it }
-                LanguageChoice("Preferred language for non-Latin text", codes, labels,
+                LanguageChoice(stringResource(R.string.preferred_non_latin), codes, labels,
                     EasyVoiceTtsService.mixNonLatinLang) { EasyVoiceTtsService.mixNonLatinLang = it }
                 ReadingSettings(codes, labels)
             }
@@ -371,7 +375,7 @@ fun ModeSettingsScreen(mode: String) {
                 // is: it introduces a group of settings, so it is a section
                 // header, and a second hand-rolled heading style is how the two
                 // drift apart.
-                SectionHeader("Other options")
+                SectionHeader(stringResource(R.string.other_options))
                 LocaleSpanRow()
             }
         }
@@ -388,12 +392,13 @@ fun ModeSettingsScreen(mode: String) {
 // One list, read by ModesScreen's row loop and by MainScreen's settings FAB, so
 // the button cannot outlive the row it belongs to.
 val HIDDEN_MODES = setOf("none", "google")
+// Each mode's key, its name and its description (res/values/strings.xml).
 val modeRowSpecs = listOf(
-    Triple("dual", "Dual languages", "Reads Latin words in English and seamlessly switches to your secondary language for non-Latin text. Choose that language in Settings."),
-    Triple("auto", "Auto language detect", "Auto-detects the full sentence language and applies the ideal reading voice."),
-    Triple("google", "Google TTS", "The same as Auto, except it only uses Google's voices."),
-    Triple("mix", "Mixed mode", "Intelligently splits and reads mixed-script text, switching voices for each language segment."),
-    Triple("multilingual", "Multilingual mode (experimental)", "Analyzes and reads complex multi-language text using the most accurate voice for each specific language.")
+    Triple("dual", R.string.mode_dual, R.string.mode_dual_description),
+    Triple("auto", R.string.mode_auto, R.string.mode_auto_description),
+    Triple("google", R.string.mode_google, R.string.mode_google_description),
+    Triple("mix", R.string.mode_mix, R.string.mode_mix_description),
+    Triple("multilingual", R.string.mode_multilingual, R.string.mode_multilingual_description)
 )
 
 class ModeSettingsActivity : EvActivity() {

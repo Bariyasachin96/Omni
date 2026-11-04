@@ -27,8 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionItemInfo
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage: (Int) -> Unit, onDeleteConfiguration: (Int) -> Unit, onDisable: (Int) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     ResponsiveContent {
         // The heading and the instruction sit ABOVE the list, not inside it.
         // A LazyColumn publishes collectionInfo covering everything it holds,
@@ -53,15 +56,15 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             // on both and there was no way to tell them apart by heading alone.
             // This page is the one described by the line under it -- pick a
             // language, set up its voice.
-            SectionHeader("Set up voices")
+            SectionHeader(stringResource(R.string.config_header))
             Text(
-                text = "Choose a language to set up its voice.",
+                text = stringResource(R.string.config_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             if (labels.isEmpty()) {
                 Text(
-                    text = "No languages are set up yet. Use Add language to pick some.",
+                    text = stringResource(R.string.config_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
@@ -77,7 +80,9 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     // Naming the engine answers both at once: whether it is set
                     // up, and which engine is doing the speaking.
                     val enginePkg = engines.getOrElse(index) { "" }
-                    val status = if (enginePkg.isEmpty()) "Not set up" else EngineFinder.engineLabel(context, enginePkg)
+                    val status = if (enginePkg.isEmpty()) stringResource(R.string.config_not_set_up) else EngineFinder.engineLabel(context, enginePkg)
+                    val setUpLabel = stringResource(R.string.config_click_label)
+                    val moreActions = stringResource(R.string.config_more_actions, labels[index])
                     // Replaces the long press. A hidden gesture is a poor way to
                     // reach anything destructive; a named button is discoverable
                     // by everyone and gets its own focus stop.
@@ -108,7 +113,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             // three-dot menu. That is why the button is a sibling.
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable(onClickLabel = "Set up this voice") { onLanguage(index) }
+                                .clickable(onClickLabel = setUpLabel) { onLanguage(index) }
                                 .clearAndSetSemantics {
                                     contentDescription = labels[index] + ", " + status
                                     collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
@@ -118,7 +123,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             IconButton(
                                 onClick = { menuOpen = true },
                                 modifier = Modifier.semantics {
-                                    contentDescription = "More actions for " + labels[index]
+                                    contentDescription = moreActions
                                 }
                             ) {
                                 Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null)
@@ -140,15 +145,18 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 // The click is the item's own; the name is the one
                                 // thing added (INVARIANTS #7).
+                                val deleteName = stringResource(R.string.config_delete)
+                                val disableName = stringResource(R.string.config_disable)
+                                val voiceDataName = stringResource(R.string.config_download_voice_data)
                                 DropdownMenuItem(
-                                    text = { SilentText("Delete configuration") },
+                                    text = { SilentText(deleteName) },
                                     onClick = { menuOpen = false; onDeleteConfiguration(index) },
-                                    modifier = Modifier.semantics { contentDescription = "Delete configuration" }
+                                    modifier = Modifier.semantics { contentDescription = deleteName }
                                 )
                                 DropdownMenuItem(
-                                    text = { SilentText("Disable language") },
+                                    text = { SilentText(disableName) },
                                     onClick = { menuOpen = false; onDisable(index) },
-                                    modifier = Modifier.semantics { contentDescription = "Disable language" }
+                                    modifier = Modifier.semantics { contentDescription = disableName }
                                 )
                                 // THE ENGINE'S OWN VOICE DATA SCREEN (owner, 2026-10-07:
                                 // "download voice data ... jo TTS select kiya hai ...
@@ -160,14 +168,14 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                 val installData = remember(enginePkg) { voiceDataIntent(context, enginePkg) }
                                 if (installData != null) {
                                     DropdownMenuItem(
-                                        text = { SilentText("Download voice data") },
+                                        text = { SilentText(voiceDataName) },
                                         onClick = {
                                             menuOpen = false
                                             try { context.startActivity(installData) } catch (_: Exception) {
-                                                Toast.makeText(context, "This voice engine cannot open its voice data screen", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, resources.getString(R.string.toast_voice_data_failed), Toast.LENGTH_SHORT).show()
                                             }
                                         },
-                                        modifier = Modifier.semantics { contentDescription = "Download voice data" }
+                                        modifier = Modifier.semantics { contentDescription = voiceDataName }
                                     )
                                 }
                         }

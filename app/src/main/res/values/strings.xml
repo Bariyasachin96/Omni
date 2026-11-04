@@ -1,6 +1,196 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Easy Voice</string>
+<!--
+  EVERY STRING THE APP'S SCREENS SHOW OR SPEAK lives here (owner, 2026-11-03),
+  so Google Play's app strings translation (Play Console: Grow users >
+  Translations > App strings) can translate the app from this one file; it reads
+  res/values/strings.xml from the app bundle. No values-xx/ files are written by
+  hand. Words that must stay as they are (names, placeholders) are marked with
+  <xliff:g>, as developer.android.com's localization guide says.
+
+  NOT here, on purpose (not the app's screens): the persistent notification,
+  the sentence spoken when a voice has no sample, the sample text returned to
+  Android's settings, the log's share subject, log lines, the per-language
+  sample sentences (SampleTexts.kt, each in its own language), language and
+  engine names (from the system and the engines), and the About page's helpers'
+  names. The user guide is res/raw/user_guide.txt, the owner's own file.
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="app_name" translatable="false">Easy Voice</string>
+
+    <!-- Startup scan, tabs and app bar menu -->
+    <string name="scan_checking_engines">Checking your TTS engines</string>
+    <!-- Shown while the app reads each installed TTS engine. -->
+    <string name="scan_progress">Scanning <xliff:g id="engine" example="com.google.android.tts">%1$s</xliff:g> <xliff:g id="attempt" example="(2)">%2$s</xliff:g></string>
+    <string name="toast_configuration_deleted_kept">Configuration deleted. <xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> is needed by the current mode, so it stays in the list</string>
+    <string name="toast_configuration_deleted"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> configuration deleted</string>
+    <string name="toast_language_required"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> is needed by the current mode, so it cannot be turned off</string>
+    <string name="toast_language_disabled"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> disabled</string>
+    <!-- Tab name in the tab bar at the bottom of the main screen. -->
+    <string name="tab_main_settings">Main Settings</string>
+    <string name="tab_configuration">Configuration</string>
+    <string name="tab_advanced">Advanced</string>
+    <string name="mode_settings">Mode settings</string>
+    <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
+    <!-- Floating button that opens the settings of the selected mode. -->
+    <string name="fab_settings">Settings</string>
+    <!-- Floating button that opens the list of languages. -->
+    <string name="add_language">Add language</string>
+    <!-- Spoken name of the three-dot menu button in the app bar. -->
+    <string name="more_options">More options</string>
+    <string name="menu_tts_settings">Text to speech settings</string>
+    <string name="menu_about_help">About and help</string>
+    <string name="toast_no_tts_settings">Text to speech settings are not available on this device.</string>
+    <string name="scan_headline">Finding the languages and voices on your device</string>
+    <!-- Spoken by screen readers when the settings appear after the startup scan. -->
+    <string name="settings_pane"><xliff:g id="app_name">Easy Voice</xliff:g> settings</string>
+
+    <!-- Main Settings tab and the mode settings screen -->
+    <string name="modes_header">Modes</string>
+    <!-- Option in a dropdown: which language reads numbers, punctuation or emojis. -->
+    <string name="reading_auto_language">Auto language</string>
+    <string name="reading_primary_language">Primary language</string>
+    <string name="reading_secondary_language">Secondary language</string>
+    <string name="reading_specific_language">Specific language</string>
+    <string name="reading_numbers">Select language for reading numbers</string>
+    <string name="reading_numbers_specific">Specific language for reading numbers</string>
+    <string name="reading_punctuation">Select language for reading punctuations</string>
+    <string name="reading_punctuation_specific">Specific language for reading punctuations</string>
+    <string name="reading_emojis">Select language for reading emojis</string>
+    <string name="reading_emojis_specific">Specific language for reading emojis</string>
+    <string name="locale_spans">Supports multilingual text with locale spans</string>
+    <string name="preferred_language">Select preferred language:</string>
+    <string name="secondary_language">Select secondary language:</string>
+    <string name="preferred_latin">Preferred language for Latin text</string>
+    <string name="preferred_non_latin">Preferred language for non-Latin text</string>
+    <string name="other_options">Other options</string>
+    <string name="mode_dual">Dual languages</string>
+    <string name="mode_dual_description">Reads Latin words in English and seamlessly switches to your secondary language for non-Latin text. Choose that language in Settings.</string>
+    <string name="mode_auto">Auto language detect</string>
+    <string name="mode_auto_description">Auto-detects the full sentence language and applies the ideal reading voice.</string>
+    <string name="mode_google"><xliff:g id="company">Google</xliff:g> TTS</string>
+    <string name="mode_google_description">The same as Auto, except it only uses <xliff:g id="company">Google</xliff:g>\'s voices.</string>
+    <string name="mode_mix">Mixed mode</string>
+    <string name="mode_mix_description">Intelligently splits and reads mixed-script text, switching voices for each language segment.</string>
+    <string name="mode_multilingual">Multilingual mode (experimental)</string>
+    <string name="mode_multilingual_description">Analyzes and reads complex multi-language text using the most accurate voice for each specific language.</string>
+
+    <!-- Advanced tab -->
+    <string name="audio_stream_note">On some phones, such as Oppo, OnePlus and Realme, only one chosen app is allowed to use the accessibility audio stream. The two settings below get around that.</string>
+    <string name="strip_audio_attributes">Remove audio attributes from synthesis request.</string>
+    <string name="strip_audio_attributes_description">Sends synthesis requests to other TTS engines without any audio attributes. <xliff:g id="app_name">Easy Voice</xliff:g> turns this on by itself if it hits an accessibility stream error.</string>
+    <string name="force_accessibility_stream">Force to use audio accessibility stream</string>
+    <string name="force_accessibility_stream_description">Sends the speech out on the accessibility audio stream.</string>
+    <string name="keep_alive">Keep alive</string>
+    <string name="keep_alive_description">Feeds a little silence between phrases, so the system does not cut the speech off mid-sentence.</string>
+    <string name="disable_advanced_detection">Disable advanced language detection</string>
+    <string name="disable_advanced_detection_description">Falls back to the simpler detection, which is faster.</string>
+    <string name="quick_character_read">Quick character read</string>
+    <string name="quick_character_read_description">When the text is a single character, it is read in your preferred language instead of being detected.</string>
+    <string name="punctuation_in_flow">Read punctuation in flow with text</string>
+    <string name="punctuation_in_flow_description">Reads punctuation as part of the sentence. Turn it off and punctuation is read on its own.</string>
+    <string name="smart_number_reading">Smart number reading</string>
+    <string name="smart_number_reading_description">Reads long numbers, like phone numbers and codes, in small groups of digits. A group size of one reads every digit on its own; two or three read them in pairs or threes, which is easier to follow for a long number.</string>
+    <!-- Dropdown label: how many digits are read together. -->
+    <string name="group_size">Group size</string>
+    <string name="persistent_notification">Show persistent notification</string>
+    <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off.</string>
+    <string name="disable_battery_optimization">Disable battery optimization</string>
+    <string name="disable_battery_optimization_description">Turns battery optimization off for <xliff:g id="app_name">Easy Voice</xliff:g>. Set each voice engine to Unrestricted as well.</string>
+    <string name="toast_set_unrestricted">Set <xliff:g id="app_name">Easy Voice</xliff:g> and each of your TTS engines to Unrestricted</string>
+    <string name="toast_battery_settings_failed">Failed to open battery settings</string>
+    <string name="toast_battery_already_off">Battery optimization is already off for <xliff:g id="app_name">Easy Voice</xliff:g></string>
+    <string name="enable_logging">Enable logging</string>
+    <string name="enable_logging_description">Writes a log file that you can send along when you report a problem.</string>
+    <string name="share_logs">Share logs</string>
+    <string name="toast_no_log">No log file to share</string>
+    <string name="clear_logs">Clear logs</string>
+
+    <!-- Languages screen -->
+    <string name="languages_header">Languages</string>
+    <string name="languages_not_used">Dual languages mode does not use this list.</string>
+    <string name="languages_intro">Pick the languages you use. The list only shows what your installed engines can speak, so install another engine if the one you want is missing.</string>
+    <string name="select_all">Select all</string>
+    <string name="clear_all">Clear all</string>
+    <string name="my_languages">My languages</string>
+    <string name="search_languages">Search languages</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_languages_selected">No languages are selected yet.</string>
+    <string name="no_languages_match">No languages match your search.</string>
+    <string name="region_languages"><xliff:g id="country" example="India">%1$s</xliff:g> languages</string>
+    <string name="all_languages">All languages</string>
+
+    <!-- Dropdowns and sliders -->
+    <!-- Spoken state of a dropdown list. -->
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <!-- Value of a slider, spoken by screen readers and shown in a toast. -->
+    <string name="slider_state"><xliff:g id="value" example="100">%1$d</xliff:g> of <xliff:g id="maximum" example="500">%2$d</xliff:g></string>
+    <!-- Spoken name of the minus button next to a slider; the slider's name is in lower case. -->
+    <string name="slider_decrease">Decrease <xliff:g id="slider" example="speed">%1$s</xliff:g></string>
+    <string name="slider_increase">Increase <xliff:g id="slider" example="speed">%1$s</xliff:g></string>
+
+    <!-- Voice setup screen -->
+    <string name="voices_header">Voices</string>
+    <string name="voices_none">This mode has no voice settings.</string>
+    <string name="language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices</string>
+    <string name="voices_intro">Pick a voice for this language. Keeping to one engine per language makes switching quickest.</string>
+    <string name="choose_voice">Choose a voice for language</string>
+    <string name="choose_variant">Choose a variant for voice</string>
+    <!-- Button: speaks a sample sentence with the chosen voice. -->
+    <string name="test_voice">Test</string>
+    <string name="toast_test_error">Test unknown error</string>
+    <!-- Slider names. -->
+    <string name="speed">Speed</string>
+    <string name="volume">Volume</string>
+    <string name="pitch">Pitch</string>
+    <!-- Button: sets speed, volume and pitch back to their defaults. -->
+    <string name="default_voice_settings">Default</string>
+    <string name="no_voice_selected">No voice is selected for this language yet. Once you choose one above, you can set its variant, speed, volume and pitch here.</string>
+    <string name="backup_tts">Backup TTS</string>
+    <string name="backup_tts_description">If the TTS chosen for <xliff:g id="language" example="Hindi">%1$s</xliff:g> stops working, another TTS that speaks it takes over at once and is set up for it.</string>
+    <string name="dedicated_engines">Dedicated engines</string>
+    <string name="dedicated_engines_description">Gives every voice its own engine. Only turn this on if each voice really does have an engine to itself and no other app is using it.</string>
+    <string name="language_position">Language <xliff:g id="position" example="1">%1$d</xliff:g> of <xliff:g id="count" example="3">%2$d</xliff:g></string>
+    <string name="previous_language">Previous language</string>
+    <string name="next_language">Next language</string>
+    <!-- Dropdown option: no voice for this language. The asterisk marks it as special. -->
+    <string name="voice_disabled">*Disabled</string>
+    <string name="voice_not_found"><xliff:g id="voice" example="Speech Services by Google, India">%1$s</xliff:g> (not found in the last scan)</string>
+    <!-- Dropdown option: the voice engine's own default variant. The asterisk marks it as special. -->
+    <string name="variant_default">*Default</string>
+
+    <!-- Configuration tab -->
+    <string name="config_header">Set up voices</string>
+    <string name="config_intro">Choose a language to set up its voice.</string>
+    <string name="config_empty">No languages are set up yet. Use Add language to pick some.</string>
+    <string name="config_not_set_up">Not set up</string>
+    <!-- Spoken by screen readers as the action of a language row ("double-tap to set up this voice"). -->
+    <string name="config_click_label">Set up this voice</string>
+    <string name="config_more_actions">More actions for <xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g></string>
+    <string name="config_delete">Delete configuration</string>
+    <string name="config_disable">Disable language</string>
+    <string name="config_download_voice_data">Download voice data</string>
+    <string name="toast_voice_data_failed">This voice engine cannot open its voice data screen</string>
+
+    <!-- About screen and the user guide -->
+    <string name="about_header">About</string>
+    <string name="about_part_of"><xliff:g id="app_name">Easy Voice</xliff:g> is a part of <xliff:g id="team">Vision Hacks</xliff:g>.</string>
+    <string name="about_version">Version: <xliff:g id="version" example="1.0">%1$s</xliff:g></string>
+    <string name="about_developer">Developer and maintainer: <xliff:g id="developer">Sachin Baria</xliff:g></string>
+    <string name="about_thanks">Huge thanks to</string>
+    <string name="about_this_app_header">About this app</string>
+    <string name="about_this_app"><xliff:g id="app_name">Easy Voice</xliff:g> is a TTS engine that works with the other TTS engines on your phone. It sends each language to the engine you set up for it, and numbers and punctuation can be read in a language of your choice.</string>
+    <!-- Button that opens the Telegram channel. -->
+    <string name="about_telegram">Join our <xliff:g id="service">Telegram</xliff:g> channel: <xliff:g id="channel">\@visionhacks</xliff:g></string>
+    <string name="about_read_guide">Read user guide</string>
+    <string name="about_copyright">Copyright © 2026 <xliff:g id="developer">Sachin Baria</xliff:g>. All rights reserved.</string>
+    <string name="toast_no_link_app">No app on this phone can open this link</string>
+    <string name="guide_title">User guide</string>
+    <!-- Button that closes the user guide. -->
+    <string name="close">Close</string>
+
+    <!-- Window titles (spoken when a screen opens) -->
+    <string name="label_voice_setup">Voice setup</string>
 
     <!--
       DO NOT OVERRIDE androidx's `default_popup_window_title` HERE. It was tried

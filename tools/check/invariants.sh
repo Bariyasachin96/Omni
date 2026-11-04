@@ -295,47 +295,19 @@ done
 [ -z "$missing" ] && ok "#17 every activity that persists also loads first" \
                   || bad "#17 persists in onPause but never loads:$missing -- a fresh process would write defaults over real settings"
 
-# --- 16. ML Kit is the language identifier, and no model of ours comes back --
-# CLD3 was removed on 2026-09-02 at the owner's instruction, CLD2 on 2026-10-21
-# ("CLD2 hata do"), and on 2026-10-28 every model of our own -- the
-# word-and-ending model, the letter rules and the copy of ML Kit's network
-# (langnb.h, langblend.h, langhan.h, langid.h, langid_model.h): "koi model
-# rakhna hi nahin ... ML Kit use karenge har jagah ... aur Unicode". The core
-# reads scripts from the Unicode tables and asks Google's ML Kit library
-# (com.google.mlkit:language-id) through Kotlin. This checks that none of them
-# comes back by accident -- no CLD3 symbol or useCld3 flag, no CLD2 call or
-# header, no model header or its functions -- in the core, its headers or the
-# Kotlin. Comments are stripped, because the history notes quote these names.
-# (Which letters each language writes came back the same day, on the owner's
-# word -- "cldr ka properli jo data hai Unicode ka" -- as Unicode's own CLDR
-# data, generated into unicode_tables.h by gen_tables.py: kUniLetterLangs<slot>,
-# not the letters learned from text that langblend.h held.)
-strays=$(sed 's://.*::' app/src/main/cpp/*.cpp app/src/main/cpp/*.h $KT/*.kt |
-         grep -oE '\b(cld3[A-Za-z]*|useCld3[A-Za-z]*|NNetLanguageIdentifier|isRomanisedTag|lidClassify|kLidLabels|blendDetectors|nbScore|orthoSegment|hanIn)\b|CLD2::[A-Za-z_]+|compact_lang_det[a-z_.]*|ExtDetectLanguageSummary|cld2_src|#include "(langblend|langnb|langhan|langid|langid_model)\.h"' |
+# --- 16. there is ONE detector, and it must stay that way ------------------
+# CLD3 was removed on 2026-09-02 at the owner's instruction. Its arm had grown
+# three guards of its own -- a reliability flag, a wrong-script rejection and a
+# squeeze gate -- and all three are gone with it, so this checks that none of it
+# comes back by accident: no CLD3 symbol, no second detector, no useCld3 flag.
+# See CLAUDE.md, "CLD3 IS GONE", for why, and for the measurements that decided
+# it. Comments are stripped, because that section quotes these very names.
+strays=$(sed 's://.*::' $CPP $KT/*.kt |
+         grep -oE '\b(cld3[A-Za-z]*|useCld3[A-Za-z]*|NNetLanguageIdentifier|isRomanisedTag)\b' |
          sort -u || true)
-models=$(ls app/src/main/cpp | grep -E '^(langblend|langnb|langhan|langid|langid_model)\.h$' || true)
-[ -z "$strays$models" ] \
-  && ok "#16 ML Kit is the only language identifier -- no CLD2, CLD3 or model of ours anywhere" \
-  || bad "#16 an old detector or a model has come back: $strays $models"
-
-# --- 16b. ML Kit answers on the thread that asks (2026-10-29) ---------------
-# Owner: "speed bahut fast chahie ... Jitna fast ho sakta hai". At its default
-# options ML Kit runs each identification on its own thread pool, so every word
-# asked cost the detecting thread two thread switches. The client names an
-# executor that runs the work where it is handed over -- and because the work
-# then runs on the CALLER's thread, mlkitIdentify must answer "" on the main
-# thread BEFORE it asks, not after.
-svc16=$KT/EasyVoiceTtsService.kt
-inline16=$(sed 's://.*::' "$svc16" | tr '\n' ' ' |
-           grep -cE 'getClient\([[:space:]]*com\.google\.mlkit\.nl\.languageid\.LanguageIdentificationOptions\.Builder\(\)[[:space:]]*\.setExecutor[[:space:]]*\{[[:space:]]*it\.run\(\)[[:space:]]*\}' || true)
-body16=$(sed 's://.*::' "$svc16" | awk '/fun mlkitIdentify\(/{f=1} f{print} f&&/^        }$/{exit}')
-guard16=$(printf '%s\n' "$body16" | grep -n 'isCurrentThread) return ""' | head -1 | cut -d: -f1)
-ask16=$(printf '%s\n' "$body16" | grep -n 'identifyPossibleLanguages(' | head -1 | cut -d: -f1)
-if [ "$inline16" -ge 1 ] && [ -n "$guard16" ] && [ -n "$ask16" ] && [ "$guard16" -lt "$ask16" ]; then
-  ok "#16b ML Kit runs on the detecting thread, and never asked on the main thread"
-else
-  bad "#16b ML Kit's client lost its inline executor, or mlkitIdentify asks before refusing the main thread"
-fi
+[ -z "$strays" ] \
+  && ok "#16 CLD2 is the only detector -- no CLD3 symbol anywhere" \
+  || bad "#16 CLD3 has come back: $strays"
 
 # --- 14. a log tag is EasyVoiceLogger.TAG, or "TTS" at AutoTTS's own sites --
 # AutoTTS logs under exactly two tags: "AutoTTS" everywhere (133 calls) and
@@ -462,43 +434,25 @@ printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDie
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
 
-# --- 38. nothing leaves the phone ---------------------------------------------
-# ML Kit's language identification is offline; INTERNET and ACCESS_NETWORK_STATE
-# came only with datatransport, ML Kit's log upload. The app manifest removes
-# both permissions and the three upload components (it says why each is safe);
-# tools/check/no-network.sh checks the built APK, OfflineTest the device.
-man=app/src/main/AndroidManifest.xml
-fail38=""
-for name in android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE \
-            com.google.android.datatransport.runtime.backends.TransportBackendDiscovery \
-            com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService \
-            com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver; do
-  tr '\n' ' ' < "$man" | grep -qE "android:name=\"$name\"[[:space:]]+tools:node=\"remove\"" || fail38="$fail38 $name;"
-done
-[ -z "$fail38" ] \
-  && ok "#38 the manifest removes the network permissions and ML Kit's log upload" \
-  || bad "#38 no longer removed from the manifest:$fail38"
-
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \
                        || bad "#12 build.yml is $size bytes -- at 512,000 a run is never parsed"
 
-# --- the detector's build inputs: the core alone -----------------------------
+# --- the detector's build inputs stay CLD2-only -----------------------------
 # CMakeLists carried nineteen CLD3 sources, three generated protobufs and the
-# whole protobuf runtime, and until 2026-10-21 CLD2's 24 sources (6 MB of tables
-# per ABI); build.yml cloned cld3, protobuf and CLD2 and ran protoc. All of it
-# went with those detectors. If any of those names reappear the APK has grown a
-# dependency nobody asked for.
+# whole protobuf runtime; build.yml cloned cld3 and protobuf and ran protoc.
+# All of it went with the detector. If any of those names reappear the APK has
+# grown a dependency nobody asked for.
 # Comment lines are stripped first in BOTH files -- CMakeLists and build.yml
 # each carry a note saying these names must not come back, and a check that
 # fires on its own warning is a check nobody keeps.
 buildstray=$(cat app/src/main/cpp/CMakeLists.txt .github/workflows/build.yml |
              sed 's:#.*::' |
-             grep -oiE 'cld3|cld2|protobuf|protoc' | sort -u || true)
+             grep -oiE 'cld3|protobuf|protoc' | sort -u || true)
 [ -z "$buildstray" ] \
-  && ok "no CLD2, CLD3 or protobuf input in CMakeLists or build.yml" \
-  || bad "an old detector's build input is back: $buildstray"
+  && ok "no CLD3 or protobuf input in CMakeLists or build.yml" \
+  || bad "a CLD3/protobuf build input is back: $buildstray"
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

@@ -13,9 +13,12 @@
 #include <limits>
 #include <iterator>
 #include <atomic>
-#include <array>
-#include <cmath>
+#include "compact_lang_det.h"
 #include "unicode_tables.h"   // generated from the Unicode Character Database
+#include "encodings.h"
+#include "compact_lang_det_impl.h"
+// the tables read in at load (JNI_OnLoad); the harness slicer drops this line
+#include "image_warm.h"
 // java.lang.String, looked up ONCE. Android's JNI tips: "cache the IDs in
 // JNI_OnLoad" -- FindClass is a class-loader lookup, and nativeGetLanguages
 // ran it on every call. Held as a global ref, because a local one dies with the
@@ -38,15 +41,14 @@ static jclass stringClassRef(JNIEnv* env) {
 // looks each Java_* symbol up with dlsym the first time it is called. Defined
 // at the end of this file; registerNatives below is too.
 static void registerNatives(JNIEnv* env);
-// ML Kit's language identification, reached through Kotlin (owner, 2026-10-28):
-// defined at the end of this file too.
-static void installLanguageIdentifier(JavaVM* vm, JNIEnv* env);
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
+    // The detector's tables, read in now rather than on the first word: see
+    // image_warm.h. Any address inside this library names it.
+    evwarm::startAdvisingOwnImage(reinterpret_cast<const void*>(&JNI_OnLoad));
     JNIEnv* env = nullptr;
     if (vm && vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env) {
         if (!stringClassRef(env)) env->ExceptionClear();
         registerNatives(env);
-        installLanguageIdentifier(vm, env);
     }
     return JNI_VERSION_1_6;
 }
@@ -1187,32 +1189,6 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
             int codePoint = utf8ToCodepoint((const unsigned char*)&fullText[i], cpLen);
             bool latRange = isLatinBufferCp(codePoint);
             int kind = latRange ? 0 : 1;
-            // A CHARACTER THAT BELONGS TO THE ONE BEFORE IT (owner, 2026-10-21:
-            // "ek character bhi nahin chhutna chahie"): a combining mark
-            // (Script=Inherited, UAX #24) or a Common modifier letter, modifier
-            // symbol or mark stays in that character's buffer. c3.w's blocks
-            // know none of them, so "café" typed with a combining acute was cut
-            // into "cafe" and a lone mark, Uzbek "Oʻzbekiston" into three
-            // pieces, and a decomposed Vietnamese word apart -- each piece
-            // spoken on its own, the dual voice reading the mark. With nothing
-            // before it, it takes the buffer of the first character after it
-            // that is not one; alone, kUniAttach's own (DELIBERATE DEPARTURE).
-            if (kind == 1) {
-                int alone = uniValue(kUniAttach, codePoint, -1);
-                if (alone >= 0) {
-                    if (bufKind != -1) kind = bufKind;
-                    else {
-                        kind = alone;
-                        for (int ahead = i + cpLen; ahead < len;) {
-                            int aheadLen = 0;
-                            int aheadCp = utf8ToCodepoint((const unsigned char*)&fullText[ahead], aheadLen);
-                            bool aheadLatin = isLatinBufferCp(aheadCp);
-                            if (aheadLatin || uniValue(kUniAttach, aheadCp, -1) < 0) { kind = aheadLatin ? 0 : 1; break; }
-                            ahead += aheadLen;
-                        }
-                    }
-                }
-            }
             if (bufKind != -1 && bufKind != kind) { flushBuf(i); bufStart = i; }
             bufKind = kind;
             i += cpLen;
@@ -1405,7 +1381,6 @@ static bool jstringToStd(JNIEnv* env, jstring value, std::string& out){
 // Defined beside nativeFoldAndDetect, which shares it; processDirect uses it
 // to carry each chunk's spans in the same crossing.
 static std::vector<std::string> foldAndSpansFlat(const std::string& text, bool singleStops, bool alreadyFolded = false, bool forRecord = false);
-struct ChunkResult;
 static std::vector<std::vector<std::string>> chunksSpansFlat(const std::vector<ChunkResult>& chunks, bool singleStops);
 static jobjectArray toJavaStringArray(JNIEnv* env, jclass stringClass, const std::vector<std::string>& flat);
 // String.getBytes(UTF_8), byte for byte (owner, 2026-10-01): the Kotlin side
@@ -1508,13 +1483,14 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
     if (mode == "mix") {
         auto chunks = buildMixChunks(processed, latinFallback, nonLatinFallback, modes, neutralDefault, neutralType, disableAdvancedDetection);
         // ONE CROSSING FOR THE WHOLE SPAN (owner, 2026-10-01). A chunk of type
-        // 0, 1 or 2 is the one the caller hands to clsCLD2.e, so its fold and
-        // its language spans ride in the same record -- exactly what
-        // nativeFoldAndDetect answers for it, field for field: the folded text,
-        // then lang / latin / text triples. An empty chunk carries nothing,
-        // because the caller answers it before detecting. The chunks' spans are
-        // named together (chunksSpansFlat): the chunks are one utterance, and a
-        // script's runs in one sentence of it are one text to the detector.
+        // 0, 1 or 2 is the one the caller hands to clsCLD2.e, so its fold and its
+        // language spans ride in the same record -- exactly what
+        // nativeFoldAndDetect answers for it, field for field: the folded text
+        // (as "": the record's text is the fold), then lang / latin / text
+        // triples (a span covering the whole chunk as ""). An empty chunk
+        // carries nothing, because the caller answers it before detecting. The
+        // chunks are named TOGETHER (chunksSpansFlat, 2026-11-03): they are one
+        // utterance, and a sentence of a shared script is named once.
         std::vector<std::vector<std::string>> chunkSpans;
         if (detect) chunkSpans = chunksSpansFlat(chunks, singleStops);
         for(size_t i=0; i<chunks.size(); i++){
@@ -1918,354 +1894,127 @@ static std::string scriptLangForCpFiltered(int codePoint, const std::unordered_s
     return res;
 }
 
-// The language each script slot 7..25 is read in (libcld2's getLanguageSpans
-// jump table, 0x62f8f0): a span of one of these scripts is that language,
-// decided by the script alone.
-static const char* const SCRIPT_FIXED_LANG[19] = {
-    "el", "hy", "iw", "ka", "pa", "gu", "or", "ta", "te", "kn",
-    "ml", "si", "th", "lo", "bo", "my", "km", "am", "ko"
-};
 // ==========================================================================
-//  LANGUAGE IDENTIFICATION IS GOOGLE'S ML KIT     AutoTTS clsCLD2.d / getLanguage
-//  owner, 2026-10-28: "koi model rakhna hi nahin ... ML Kit use karenge har
-//  jagah ... aur Unicode use karenge". The core keeps no model of its own: not
-//  CLD2 (gone 2026-10-21), not CLD3 (2026-09-02), and since 2026-10-28 no
-//  word-and-ending model, no letter rules and no copy of ML Kit's network. A
-//  text's SCRIPT is read from the Unicode tables (unicode_tables.h); where the
-//  text itself has to name a LANGUAGE -- a span of a script two or more
-//  enabled languages write, a span of a shared script no enabled language
-//  writes, and every window of auto and Google mode -- the core asks Google's
-//  ML Kit language identification (com.google.mlkit:language-id, its bundled
-//  model) through EasyVoiceTtsService.mlkitIdentify in Kotlin, which
-//  JNI_OnLoad installs (end of this file). A desktop harness installs its own
-//  with evSetLanguageIdentifier (tools/mlkit runs ML Kit's own library).
+//  DETECTOR                    AutoTTS clsCLD2.d / libcld2.so getLanguage 0x6523c8
+//  CLD2 is the only detector. The CLD3 arm that used to sit beside it was
+//  removed on 2026-09-02 at the owner's instruction -- see CLAUDE.md.
 // ==========================================================================
-// The identifier: the text in UTF-8 in; out, ML Kit's languages, each one's
-// tag (as ML Kit spells it: "hi", "iw", "fil", "zh-Latn" ...) and confidence
-// (0..1) -- every language it gives 0.01 or more, its identifyPossibleLanguages
-// at its default options. Answers how many it wrote, at most `max`; 0 when
-// there was no answer.
-typedef int (*EvLidFn)(const char* utf8, size_t len, char (*tags)[16], float* confidences, int max);
-static std::atomic<EvLidFn> g_languageIdentifier{nullptr};
-extern "C" void evSetLanguageIdentifier(EvLidFn fn){
-    g_languageIdentifier.store(fn, std::memory_order_release);
-}
-// ML Kit's answer for one text. It knows 111 languages, and no more than 100
-// of them can each have 0.01.
-struct LidAnswer {
-    static constexpr int kMax = 112;
-    int n = 0;
-    char tags[kMax][16];
-    float confidences[kMax];
-};
-static int utf8Decode(const unsigned char* s, size_t n, int32_t* r);
-// The whitespace at either end of a text is left out of what ML Kit is asked
-// (2026-10-29): a run keeps the spaces after its last word, and that one space
-// moves ML Kit's answer -- "قدر" ar 0.714, "قدر " fa 0.329 sd 0.306 ar 0.080;
-// "اخلاق" ar 0.635, "اخلاق " ar 0.575 fa 0.284. A space says nothing about the
-// language.
-// How many times, on this thread, the identifier was asked and gave no answer
-// at all (owner, 2026-10-29): ML Kit always names something ("und" when it knows
-// nothing), so none means it failed -- an exception in Kotlin, a call it could
-// not take. Every cache below keeps an answer only when this did not move while
-// it was worked out: a failure once must not stay for the life of the process.
-// The phone read "اخلاق" in a sentence exactly as with no ML Kit at all (the
-// Urdu voice) and the word alone in Arabic; a failed question kept in a cache
-// gives that, every later reading of the sentence answered from the cache.
-static thread_local unsigned t_lidMisses = 0;
-static bool identifyLanguages(const char* utf8, size_t len, LidAnswer& answer){
-    answer.n = 0;
-    EvLidFn fn = g_languageIdentifier.load(std::memory_order_acquire);
-    if(!fn) return false;
-    while (len > 0) {
-        int32_t cp;
-        const int used = utf8Decode((const unsigned char*)utf8, len, &cp);
-        if (used <= 0 || !isJavaWhitespace(cp)) break;
-        utf8 += used;
-        len -= (size_t)used;
-    }
-    while (len > 0) {
-        size_t at = len - 1;
-        while (at > 0 && ((unsigned char)utf8[at] & 0xC0) == 0x80) at--;
-        int32_t cp;
-        const int used = utf8Decode((const unsigned char*)utf8 + at, len - at, &cp);
-        if (used <= 0 || at + (size_t)used != len || !isJavaWhitespace(cp)) break;
-        len = at;
-    }
-    if(len == 0) return false;
-    const int n = fn(utf8, len, answer.tags, answer.confidences, LidAnswer::kMax);
-    answer.n = n < 0 ? 0 : std::min(n, (int)LidAnswer::kMax);
-    for(int k = 0; k < answer.n; k++) answer.tags[k][15] = '\0';
-    if(answer.n == 0) t_lidMisses++;
-    return answer.n > 0;
-}
-
-// One code point of UTF-8 (MediaPipe's utf_charntorune, which ML Kit's own
-// tokenizer reads text with): the bytes it takes, *r set; 0xFFFD and 1 for a
-// byte that starts no valid sequence; 0 when the sequence runs past n.
-static int utf8Decode(const unsigned char* s, size_t n, int32_t* r){
-    *r = 0xFFFD;
-    if (n == 0) return 0;
-    int c = s[0];
-    if (c < 0x80) { *r = c; return 1; }
-    if (n <= 1) return 0;
-    int c1 = s[1] ^ 0x80;
-    if (c1 & 0xC0) return 1;
-    if (c < 0xE0) {
-        if (c < 0xC0) return 1;
-        int32_t l = ((c << 6) | c1) & 0x7FF;
-        if (l <= 0x7F) return 1;
-        *r = l;
-        return 2;
-    }
-    if (n <= 2) return 0;
-    int c2 = s[2] ^ 0x80;
-    if (c2 & 0xC0) return 1;
-    if (c < 0xF0) {
-        int32_t l = ((((c << 6) | c1) << 6) | c2) & 0xFFFF;
-        if (l <= 0x7FF) return 1;
-        *r = l;
-        return 3;
-    }
-    if (n <= 3) return 0;
-    int c3 = s[3] ^ 0x80;
-    if (c3 & 0xC0) return 1;
-    if (c < 0xF8) {
-        int32_t l = ((((((c << 6) | c1) << 6) | c2) << 6) | c3) & 0x1FFFFF;
-        if (l <= 0xFFFF || l > 0x10FFFF) return 1;
-        *r = l;
-        return 4;
-    }
-    return 1;
-}
-
-// A language code -- an enabled one, or ML Kit's tag -- spelled one way. ML Kit
-// says "iw", "fil", "jv", "no", "id", "yi" where a voice may say "he", "tl",
-// "jw", "nb" or "nn", "in", "ji"; "zh-Hant" is Chinese and "sr-ME" Serbian.
-static std::string canonicalLanguage(const std::string& c){
-    if(c == "he") return "iw";
-    if(c == "tl") return "fil";
-    if(c == "jw") return "jv";
-    if(c == "nb" || c == "nn") return "no";
-    if(c == "in") return "id";
-    if(c == "ji") return "yi";
-    if(c == "zh-Hant") return "zh";
-    if(c == "sr-ME") return "sr";
-    return c;
-}
-// The script slot (spanScriptSlot's numbering) a language writes, by its
-// canonical code. 1..6, the scripts two languages can share -- Latin, Cyrillic,
-// Arabic, Devanagari, Han and kana, Bengali -- by kUniSharedLangs (gen_tables.py
-// SHARED_LANGS: ML Kit's own list of the 111 languages it identifies, plus
-// Sanskrit and Assamese, which it does not name); 7..25 a script one language is
-// read in (SCRIPT_FIXED_LANG; Yiddish writes Hebrew); -1 for anything else: a
-// romanised tag ("hi-Latn"), "und", a language ML Kit does not know.
-static int languageSlot(const std::string& code){
-    for(const UniSharedLang& x : kUniSharedLangs) if(code == x.code) return x.slot;
-    for(int i = 0; i < 19; i++) if(code == SCRIPT_FIXED_LANG[i]) return 7 + i;
-    if(code == "yi") return 9;   // Yiddish: the Hebrew script
-    return -1;
-}
-// The enabled codes that write script slot `slot`, one per language, in the
-// order they were enabled.
-static void slotLanguages(int slot, const std::vector<std::string>& enabled, std::vector<std::string>& out){
-    out.clear();
-    for(const std::string& code : enabled){
-        const std::string c = canonicalLanguage(code);
-        if(languageSlot(c) != slot) continue;
-        bool seen = false;
-        for(const std::string& x : out) seen |= canonicalLanguage(x) == c;
-        if(!seen) out.push_back(code);
-    }
-}
-// Of `langs`, the one ML Kit gives the most; "" when it names none of them.
-// On a tie the first.
-static std::string mostLikely(const LidAnswer& answer, const std::vector<std::string>& langs){
-    std::string best;
-    float bestConfidence = -1.0f;
-    for(const std::string& code : langs){
-        const std::string c = canonicalLanguage(code);
-        for(int k = 0; k < answer.n; k++){
-            if(canonicalLanguage(answer.tags[k]) != c) continue;
-            if(answer.confidences[k] > bestConfidence){ bestConfidence = answer.confidences[k]; best = code; }
-            break;
-        }
-    }
-    return best;
-}
-// ML Kit's most likely language among those that write script slot `slot`, as
-// ML Kit spells it; "" when it names none.
-static std::string mostLikelyInSlot(const LidAnswer& answer, int slot){
-    int best = -1;
-    for(int k = 0; k < answer.n; k++){
-        if(languageSlot(canonicalLanguage(answer.tags[k])) != slot) continue;
-        if(best < 0 || answer.confidences[k] > answer.confidences[best]) best = k;
-    }
-    return best < 0 ? std::string() : std::string(answer.tags[best]);
-}
-
 // ==========================================================================
-//  DETECTION CACHE (owner, 2026-10-01)
+//  CLD2 ANSWER CACHE (owner, 2026-10-01)
 //  A screen reader says the same short labels again and again ("Settings",
-//  "Back", a contact's name). ML Kit keeps no state between calls, so for the
-//  same bytes it gives the same answer; the span answer also depends on the
-//  script and on the hint state, so a span entry is keyed by script + bytes and
-//  the whole span table is dropped when the hint state changes (the pointer is
-//  kept, so it cannot be reused). One cache per thread: no lock, and nothing
-//  shared. At most kDetectCacheMax entries each, cleared when full.
+//  "Back", a contact's name), and each one cost a full CLD2 call. CLD2 keeps no
+//  state between calls, so for the same bytes it gives the same answer; the
+//  span answer also depends on the script and on the hint state, so a span
+//  entry is keyed by script + bytes and the whole span table is dropped when
+//  the hint state changes (the pointer is kept, so it cannot be reused). One
+//  cache per thread: no lock, and nothing shared. At most kCld2CacheMax
+//  entries each, cleared when full.
 // ==========================================================================
-struct DetectCache {
+// CLD2's answer for one sentence of a shared script (nameSharedSentences).
+struct Cld2Unit { CLD2::Language summary; CLD2::Language lang3[3]; int percent3[3]; bool reliable; };
+struct Cld2Cache {
     std::shared_ptr<const void> spanHints;                      // the HintState the span entries belong to
     std::unordered_map<std::string, std::string> spans;         // script byte + span bytes -> language
-    std::shared_ptr<const void> windowsEnabled;                 // the enabled set the window entries belong to
     std::unordered_map<std::string, std::string> windows;       // window bytes -> detectWindowLang's answer
-    std::unordered_map<std::string, std::vector<float>> shared; // script byte + bytes -> sharedAnswer's confidences
+    std::unordered_map<std::string, Cld2Unit> units;           // script byte + sentence bytes -> CLD2's answer
 };
-static const size_t kDetectCacheMax = 256;
-static DetectCache& detectCache(){ static thread_local DetectCache cache; return cache; }
-// The span and shared entries belong to one HintState; a new one drops them.
-static void syncSpanCache(DetectCache& cache, const std::shared_ptr<const void>& hints){
-    if(cache.spanHints != hints){ cache.spans.clear(); cache.shared.clear(); cache.spanHints = hints; }
+static const size_t kCld2CacheMax = 256;
+// CLD2 READS ONLY WELL-FORMED UTF-8, AND A U+0000 IS NOT (2026-10-07). Found by
+// tools/pgo: CLD2's UTF8GenericProperty* step through a state table assuming
+// valid input (utf8statetable.h: "assumed to be valid"). An illegal lead or
+// second byte answers the table's error state 32768, and the next lookup is
+// Tbl_0[32768 << 6] -- 4 MB past a 32 KB table. JNI's modified UTF-8 spells
+// U+0000 as C0 80 (jstringToStd, utf16to8), so a text holding one sent CLD2
+// into that read: garbage on one memory layout, SIGSEGV on another (it crashed
+// the NDK-built static driver), and a crash here kills the TTS service.
+// Each byte that does not begin or continue a well-formed sequence becomes a
+// space, so the LENGTH is unchanged and every offset into the text still
+// holds; C0 80 becomes two spaces, which is what a U+0000 is to a language
+// detector anyway. Surrogates (ED A0..BF), which ART writes for a lone one,
+// stay: the table has rows for them (probed: in range). Returns `in` itself
+// when nothing needed changing, which is every ordinary text.
+static const char* cld2Bytes(const char* in, int n, std::string& scratch){
+    auto cont = [&](int at){ return at < n && ((unsigned char)in[at] & 0xC0) == 0x80; };
+    bool copied = false;
+    for(int i = 0; i < n;){
+        unsigned char c = (unsigned char)in[i];
+        int len = 0;
+        if(c < 0x80) len = 1;
+        else if(c >= 0xC2 && c <= 0xDF) len = cont(i + 1) ? 2 : 0;
+        else if(c >= 0xE0 && c <= 0xEF){
+            unsigned char d = i + 1 < n ? (unsigned char)in[i + 1] : 0;
+            bool ok2 = c == 0xE0 ? (d >= 0xA0 && d <= 0xBF) : (d >= 0x80 && d <= 0xBF);
+            len = ok2 && cont(i + 2) ? 3 : 0;
+        } else if(c >= 0xF0 && c <= 0xF4){
+            unsigned char d = i + 1 < n ? (unsigned char)in[i + 1] : 0;
+            bool ok2 = c == 0xF0 ? (d >= 0x90 && d <= 0xBF) : c == 0xF4 ? (d >= 0x80 && d <= 0x8F) : (d >= 0x80 && d <= 0xBF);
+            len = ok2 && cont(i + 2) && cont(i + 3) ? 4 : 0;
+        }
+        if(len){ i += len; continue; }
+        if(!copied){ scratch.assign(in, (size_t)n); in = scratch.data(); copied = true; }
+        scratch[(size_t)i] = ' ';
+        i++;
+    }
+    return in;
 }
-// ML Kit's identifyLanguage answers a language only when it gives it at least
-// this confidence, "und" otherwise -- its documented default threshold
-// (LanguageIdentificationOptions). The window detector keeps the same rule.
-static const float kMlKitThreshold = 0.5f;
-static std::string detectWindowLangUncached(const std::string& utf8Text, const std::unordered_set<std::string>& enabled);
-// The answer depends on the enabled set too, since ML Kit chooses between the
-// enabled languages of one script, so a new set drops the window entries, as a
-// new HintState drops the span ones.
-static std::string detectWindowLang(const std::string& utf8Text,
-                                    const std::shared_ptr<const std::unordered_set<std::string>>& enabled){
-    DetectCache& cache = detectCache();
-    if(cache.windowsEnabled != enabled){ cache.windows.clear(); cache.windowsEnabled = enabled; }
+static Cld2Cache& cld2Cache(){ static thread_local Cld2Cache cache; return cache; }
+static std::string detectWindowLangUncached(const std::string& utf8Text);
+static std::string detectWindowLang(const std::string& utf8Text){
+    Cld2Cache& cache = cld2Cache();
     auto hit = cache.windows.find(utf8Text);
-    if(hit == cache.windows.end()){
-        const unsigned misses = t_lidMisses;
-        std::string answer = detectWindowLangUncached(utf8Text, *enabled);
-        if(t_lidMisses != misses) return answer;   // ML Kit failed: not kept
-        if(cache.windows.size() >= kDetectCacheMax) cache.windows.clear();
-        hit = cache.windows.emplace(utf8Text, std::move(answer)).first;
-    }
-    return hit->second;
+    if(hit != cache.windows.end()) return hit->second;
+    std::string answer = detectWindowLangUncached(utf8Text);
+    if(cache.windows.size() >= kCld2CacheMax) cache.windows.clear();
+    cache.windows.emplace(utf8Text, answer);
+    return answer;
 }
-// The letters each language writes (below, "THE LETTERS EACH LANGUAGE WRITES").
-struct LetterLang { int bit; bool open; bool named; int readAs = -1; };
-static std::vector<LetterLang> letterLangs(int s, const std::vector<std::string>& langs);
-static uint64_t allOf(size_t n);
-static uint64_t lettersAllow(int s, const char* bytes, size_t len, const std::vector<LetterLang>& info);
-static uint64_t lettersHeard(uint64_t allowed, const std::vector<LetterLang>& info, const std::vector<float>& p);
-static size_t bestAllowed(uint64_t allowed, const std::vector<float>& p, size_t prefer);
-static std::string detectWindowLangUncached(const std::string& utf8Text, const std::unordered_set<std::string>& enabled){
-    // What clsCLD2.d asks per 64-character window (AutoTTS: CLD2's getLanguage,
-    // 0x6523c8): one language for the window, or none when the detector is not
-    // sure of it -- here ML Kit's most likely language, at ML Kit's own
-    // threshold.
-    //
-    // ONLY A LANGUAGE THAT WRITES THE WINDOW'S LETTERS (2026-10-21). CLD2 scored
-    // a text per script, so its answer was always a language of the text's own
-    // letters. ML Kit weighs all its languages at once, and on a letter it
-    // barely knows it names one of another script with confidence: "en" for a
-    // lone Greek beta, "hi" for a rare Han character, Khmer for "😂😂😂" (no
-    // letter at all). So the answer is ML Kit's most likely language among
-    // those that write a script the window's letters are in (Unicode's own
-    // letters, General_Category L), and a window without one letter answers
-    // UNKNOWN, as CLD2 did -- the script fallback after it then names the
-    // language. A romanised tag (hi-Latn, ar-Latn ...) is never taken: Latin
-    // text stays with the Latin-script languages, as in the span path.
-    uint64_t scripts = 0;
-    {
-        const unsigned char* s = (const unsigned char*)utf8Text.data();
-        size_t i = 0, n = utf8Text.size();
-        while(i < n){
-            int32_t r;
-            const int used = utf8Decode(s + i, n - i, &r);
-            if(used == 0) break;
-            i += (size_t)used;
-            if(!isLetterCodepoint((int)r)) continue;
-            const int slot = spanScriptSlot((int)r);
-            if(slot >= 1 && slot < 64) scripts |= (uint64_t)1 << slot;
-        }
-        if(!scripts) return "UNKNOWN";
-    }
-    LidAnswer answer;
-    if(!identifyLanguages(utf8Text.data(), utf8Text.size(), answer)) return "UNKNOWN";
-    int top = -1;
-    for(int k = 0; k < answer.n; k++){
-        const int slot = languageSlot(canonicalLanguage(answer.tags[k]));
-        if(slot < 1 || !((scripts >> slot) & 1)) continue;
-        if(top < 0 || answer.confidences[k] > answer.confidences[top]) top = k;
-    }
-    if(top < 0) return "UNKNOWN";
-    // Sorted, so the same code is chosen whatever order the set iterates in.
-    std::vector<std::string> codes(enabled.begin(), enabled.end());
-    std::sort(codes.begin(), codes.end());
-    // Where two or more enabled languages write the script of that answer, the
-    // window is the one of them ML Kit gives the most, whatever its confidence:
-    // between close languages (Indonesian and Malay, Spanish and Portuguese,
-    // Hindi and Marathi) ML Kit is split under 0.5, and an UNKNOWN there handed
-    // the window to the script's first enabled language, right or not. When ML
-    // Kit names none of them, UNKNOWN.
-    const std::string topTag = canonicalLanguage(answer.tags[top]);
-    const int slot = languageSlot(topTag);
-    if(slot >= 1 && slot <= 6){
-        std::vector<std::string> langs;
-        slotLanguages(slot, codes, langs);
-        if(langs.size() >= 2){
-            // Only a language the window's letters allow (lettersAllow, heard
-            // against ML Kit as a word's are): Urdu letters in it, an Urdu window.
-            const std::vector<LetterLang> info = letterLangs(slot, langs);
-            std::vector<float> p(langs.size(), 0.0f);
-            for(size_t l = 0; l < langs.size(); l++){
-                const std::string c = canonicalLanguage(langs[l]);
-                for(int k = 0; k < answer.n; k++)
-                    if(canonicalLanguage(answer.tags[k]) == c){ p[l] = answer.confidences[k]; break; }
-            }
-            const uint64_t allowed = lettersHeard(lettersAllow(slot, utf8Text.data(), utf8Text.size(), info), info, p);
-            if(allowed != allOf(langs.size())){
-                const size_t best = bestAllowed(allowed, p, langs.size());
-                // Two or more allowed and ML Kit gives none of them anything
-                // ("Мы арабы": Kyrgyz, Belarusian): the spans decide, word by
-                // word, as when it names none of `langs`.
-                if((allowed & (allowed - 1)) != 0 && p[best] <= 0.0f) return "UNKNOWN";
-                return langs[best];
-            }
-            const std::string chosen = mostLikely(answer, langs);
-            return chosen.empty() ? std::string("UNKNOWN") : chosen;
-        }
-    }
-    if(answer.confidences[top] < kMlKitThreshold) return "UNKNOWN";
-    // The enabled code that names this language, so its voice is found: ML Kit
-    // says "no", "iw", "id", "fil" where a voice may say "nb", "he", "in", "tl".
-    for(const std::string& code : codes) if(canonicalLanguage(code) == topTag) return code;
-    return answer.tags[top];
+static std::string detectWindowLangUncached(const std::string& utf8Text){
+    // getLanguage (0x6523c8), which is what clsCLD2.d calls per 64-character
+    // window. It passes no content-language hint, an EMPTY tld hint rather than
+    // a null one, encoding_hint 0 (ISO_8859_1, not UNKNOWN_ENCODING), and
+    // is_plain_text from CLD2::FLAGS_plain -- a flag nothing in the app ever
+    // sets, so false.
+    CLD2::CLDHints hints = {nullptr, "", 0, CLD2::UNKNOWN_LANGUAGE};
+    CLD2::Language lang3[3]; int percent3[3]; double score3[3];
+    int textBytes=0; bool reliable=false;
+    std::string clean;
+    const char* bytes = cld2Bytes(utf8Text.c_str(), (int)utf8Text.size(), clean);
+    CLD2::DetectLanguageSummaryV2(bytes, (int)utf8Text.size(), false, &hints,
+                                  true, 0x4000, CLD2::UNKNOWN_LANGUAGE,
+                                  lang3, percent3, score3, nullptr, &textBytes, &reliable);
+    if(!reliable) return "UNKNOWN";
+    const char* code = CLD2::LanguageCode(lang3[0]);
+    return code ? std::string(code) : "UNKNOWN";
 }
 
 // ==========================================================================
 //  LANGUAGE HINTS              libcld2.so setLanguageHints 0x653588
-//  setLanguageHints does more than remember the list: it derives, per script,
-//  the first enabled language that writes it (AutoTTS's scriptLanguageFallback
-//  table) -- what a run of only neutral characters and a few scripts' spans are
-//  read in. (AutoTTS's other table, the hint CLD2 was steered with, went with
-//  CLD2 on 2026-10-21.)
+//  setLanguageHints does more than remember the list: it derives two per-script
+//  tables that steer CLD2. The hint survives only where exactly one enabled
+//  language uses that script; the fallback is the first one that does.
 // ==========================================================================
 static std::mutex languageHintMutex;
 // AutoTTS's native setLanguageHints (0x653588) keeps the codes lowercased and
-// at most 64 of them. The script codes the span walk dispatches on stop at 39,
-// so the table has 40 entries.
+// at most 64 of them, and then derives two per-script tables that
+// getLanguageSpans steers CLD2 with. Both are 40 entries -- the script codes it
+// dispatches on stop at 39 -- and both start as UNKNOWN_LANGUAGE.
 static const int kScriptHintSlots = 40;
-// ONE IMMUTABLE SNAPSHOT (owner, 2026-10-01). setLanguageHints builds a new
+// ONE IMMUTABLE SNAPSHOT (owner, 2026-10-01). The list, the codes and the two
+// tables used to be separate statics behind languageHintMutex, and the span
+// detector took that mutex three to five times PER SPAN -- one of them copying
+// the whole code vector -- to read them. setLanguageHints now builds a new
 // HintState and swaps the pointer; nothing changes a HintState after that, so
 // a reader takes the mutex once, keeps a refcounted pointer, and reads freely.
 struct HintState {
     std::string list;                         // the comma list, = languageHintList
     std::vector<std::string> codes;           // = languageHintCodes
-    const char* fallback[kScriptHintSlots];   // = scriptLanguageFallback; nullptr where none
+    int hint[kScriptHintSlots];               // = scriptLanguageHint
+    int fallback[kScriptHintSlots];           // = scriptLanguageFallback
 };
 typedef std::shared_ptr<const HintState> HintStatePtr;
 static HintStatePtr emptyHintState(){
     std::shared_ptr<HintState> state = std::make_shared<HintState>();
-    for(int slot=0; slot<kScriptHintSlots; slot++) state->fallback[slot] = nullptr;
+    for(int slot=0; slot<kScriptHintSlots; slot++){ state->hint[slot] = 0; state->fallback[slot] = 0; }
     return state;
 }
 static HintStatePtr g_hintState = emptyHintState();
@@ -2275,54 +2024,69 @@ static HintStatePtr currentHintState(){
 }
 // The static table at 0x62f924: 48 {script, candidate language} pairs, in file
 // order, because the order is what decides which candidate becomes the
-// fallback. Only the six scripts a detector is ever asked about appear. (The
-// codes CLD2 named its languages by: zh-Hant, tl, no.)
-static const struct { int script; const char* code; } kScriptLangPairs[48] = {
-    { 3, "ar"},  { 3, "fa"},  { 3, "ur"},  { 3, "ps"},  { 3, "sd"},
-    { 2, "ru"},  { 2, "uk"},  { 2, "bg"},  { 2, "sr"},  { 2, "mk"},
-    { 2, "be"},  { 2, "mn"},  { 2, "tg"},  { 2, "kk"},  { 2, "ky"},
-    { 4, "hi"},  { 4, "mr"},  { 4, "ne"},  { 4, "sa"},
-    { 6, "bn"},  { 6, "as"},
-    { 5, "zh"},  { 5, "zh-Hant"}, { 5, "ja"},
-    { 1, "en"},  { 1, "es"},  { 1, "fr"},  { 1, "pt"},  { 1, "de"},
-    { 1, "it"},  { 1, "vi"},  { 1, "id"},  { 1, "tr"},  { 1, "nl"},
-    { 1, "pl"},  { 1, "ro"},  { 1, "cs"},  { 1, "hu"},  { 1, "sv"},
-    { 1, "da"},  { 1, "no"},  { 1, "fi"},  { 1, "sk"},  { 1, "hr"},
-    { 1, "ms"},  { 1, "tl"},  { 1, "sw"},  { 1, "af"}
+// fallback. Only the six scripts CLD2 is ever asked about appear.
+static const struct { int script; CLD2::Language lang; } kScriptLangPairs[48] = {
+    { 3, CLD2::ARABIC},   { 3, CLD2::PERSIAN},    { 3, CLD2::URDU},
+    { 3, CLD2::PASHTO},   { 3, CLD2::SINDHI},
+    { 2, CLD2::RUSSIAN},  { 2, CLD2::UKRAINIAN},  { 2, CLD2::BULGARIAN},
+    { 2, CLD2::SERBIAN},  { 2, CLD2::MACEDONIAN}, { 2, CLD2::BELARUSIAN},
+    { 2, CLD2::MONGOLIAN},{ 2, CLD2::TAJIK},      { 2, CLD2::KAZAKH},
+    { 2, CLD2::KYRGYZ},
+    { 4, CLD2::HINDI},    { 4, CLD2::MARATHI},    { 4, CLD2::NEPALI},
+    { 4, CLD2::SANSKRIT},
+    { 6, CLD2::BENGALI},  { 6, CLD2::ASSAMESE},
+    { 5, CLD2::CHINESE},  { 5, CLD2::CHINESE_T},  { 5, CLD2::JAPANESE},
+    { 1, CLD2::ENGLISH},  { 1, CLD2::SPANISH},    { 1, CLD2::FRENCH},
+    { 1, CLD2::PORTUGUESE},{ 1, CLD2::GERMAN},    { 1, CLD2::ITALIAN},
+    { 1, CLD2::VIETNAMESE},{ 1, CLD2::INDONESIAN},{ 1, CLD2::TURKISH},
+    { 1, CLD2::DUTCH},    { 1, CLD2::POLISH},     { 1, CLD2::ROMANIAN},
+    { 1, CLD2::CZECH},    { 1, CLD2::HUNGARIAN},  { 1, CLD2::SWEDISH},
+    { 1, CLD2::DANISH},   { 1, CLD2::NORWEGIAN},  { 1, CLD2::FINNISH},
+    { 1, CLD2::SLOVAK},   { 1, CLD2::CROATIAN},   { 1, CLD2::MALAY},
+    { 1, CLD2::TAGALOG},  { 1, CLD2::SWAHILI},    { 1, CLD2::AFRIKAANS}
 };
-// THE SEVEN SCRIPTS GEN_TABLES' SLOT_EXTRA NAMES (owner, 2026-10-21: "ek
-// character bhi nahin chhutna chahie ... Chahe Koi Bhi Lipi Ho"): Syriac,
-// Thaana, Cherokee, Canadian Aboriginal, Mongolian, Tagalog and Limbu, each
-// written by one language. A span of one of them is that language (as the
-// fixed slots 7..25 are theirs), and the fallback table below holds it where it
-// is enabled.
-static const struct { int script; const char* code; } kExtraSlotLangs[7] = {
-    {26, "syr"}, {27, "dv"}, {28, "chr"}, {29, "iu"}, {30, "mn"}, {31, "tl"}, {32, "lif"}};
 // This is the second half of setLanguageHints, run on a HintState nobody else
-// can see yet: for each script, the first enabled language of the tables above.
+// can see yet.
 static void rebuildScriptLanguageTables(HintState& state){
     const std::vector<std::string>& languageHintCodes = state.codes;
-    for(int slot=0; slot<kScriptHintSlots; slot++) state.fallback[slot] = nullptr;
+    int* scriptLanguageHint = state.hint;
+    int* scriptLanguageFallback = state.fallback;
+    for(int slot=0; slot<kScriptHintSlots; slot++){
+        scriptLanguageHint[slot] = CLD2::UNKNOWN_LANGUAGE;
+        scriptLanguageFallback[slot] = CLD2::UNKNOWN_LANGUAGE;
+    }
     if(languageHintCodes.empty()) return;
-    auto hinted = [&](const char* code){
-        return std::find(languageHintCodes.begin(), languageHintCodes.end(), code) != languageHintCodes.end();
-    };
+    int matched[kScriptHintSlots];
+    for(int slot=0; slot<kScriptHintSlots; slot++) matched[slot] = 0;
     for(int pair=0; pair<48; pair++){
-        if(!hinted(kScriptLangPairs[pair].code)) continue;
-        const int slot = kScriptLangPairs[pair].script;
-        if(!state.fallback[slot]) state.fallback[slot] = kScriptLangPairs[pair].code;
+        const char* code = CLD2::LanguageCode(kScriptLangPairs[pair].lang);
+        if(!code) continue;
+        bool hinted = false;
+        for(size_t at=0; at<languageHintCodes.size(); at++){
+            if(languageHintCodes[at] == code){ hinted = true; break; }
+        }
+        if(!hinted) continue;
+        int slot = kScriptLangPairs[pair].script;
+        if(slot < 0 || slot >= kScriptHintSlots) continue;
+        scriptLanguageHint[slot] = (int)kScriptLangPairs[pair].lang;
+        matched[slot]++;
+        if(scriptLanguageFallback[slot] == CLD2::UNKNOWN_LANGUAGE)
+            scriptLanguageFallback[slot] = (int)kScriptLangPairs[pair].lang;
     }
-    for(int pair=0; pair<7; pair++){
-        if(!hinted(kExtraSlotLangs[pair].code)) continue;
-        const int slot = kExtraSlotLangs[pair].script;
-        if(!state.fallback[slot]) state.fallback[slot] = kExtraSlotLangs[pair].code;
-    }
+    // The language hint is kept only where exactly one enabled language uses
+    // that script; anywhere else it goes back to UNKNOWN.
+    for(int slot=0; slot<kScriptHintSlots; slot++)
+        if(matched[slot] != 1) scriptLanguageHint[slot] = CLD2::UNKNOWN_LANGUAGE;
 }
 static std::string currentLanguageHints(){
     return currentHintState()->list;
 }
-static const char* scriptLanguageFallbackOf(const HintState& state, int script){
-    if(script < 0 || script >= kScriptHintSlots) return nullptr;
+static int scriptLanguageHintOf(const HintState& state, int script){
+    if(script < 0 || script >= kScriptHintSlots) return CLD2::UNKNOWN_LANGUAGE;
+    return state.hint[script];
+}
+static int scriptLanguageFallbackOf(const HintState& state, int script){
+    if(script < 0 || script >= kScriptHintSlots) return CLD2::UNKNOWN_LANGUAGE;
     return state.fallback[script];
 }
 
@@ -2423,7 +2187,7 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv* env, jc
 // windows, the first reliable answer that is an enabled language (or any
 // answer with advanced detection disabled), else the script family of the
 // window's first letter, else the whole text's. Answers the language, or
-// "UNKNOWN". logBuf, when set, collects the [DETECT] lines.
+// "UNKNOWN". logBuf, when set, collects the [CLD2] lines.
 static std::string detectWindowed(const jchar* chars, int textLen,
         const std::string& latinFallback, const std::string& nonLatinFallback,
         bool disableAdvanced, std::string* logBuf){
@@ -2439,10 +2203,10 @@ static std::string detectWindowed(const jchar* chars, int textLen,
         if(logBuf){
             int snippetLen = (windowEnd-winStart)<30?(windowEnd-winStart):30;
             char nbuf[32]; snprintf(nbuf,sizeof(nbuf),"%d",windowEnd-winStart);
-            *logBuf += std::string("[DETECT] detectWindow windowLen=")+nbuf+" latFall="+latinFallback+" nonLatFall="+nonLatinFallback+" isDisableAdv="+(disableAdvanced?"true":"false")+" snip='"+utf16to8(chars+winStart,snippetLen)+"'\n";
+            *logBuf += std::string("[CLD2] cld2DetectWindow windowLen=")+nbuf+" latFall="+latinFallback+" nonLatFall="+nonLatinFallback+" isDisableAdv="+(disableAdvanced?"true":"false")+" snip='"+utf16to8(chars+winStart,snippetLen)+"'\n";
         }
-        std::string detectedLang = detectWindowLang(windowUtf8, enabledPtr);
-        if(logBuf) *logBuf += std::string("[DETECT] detectWindow rawOut='")+(detectedLang.empty()?"UNKNOWN":detectedLang)+"|"+windowUtf8+"' → result="+(detectedLang.empty()?"null":detectedLang)+"\n";
+        std::string detectedLang = detectWindowLang(windowUtf8);
+        if(logBuf) *logBuf += std::string("[CLD2] cld2DetectWindow rawOut='")+(detectedLang.empty()?"UNKNOWN":detectedLang)+"|"+windowUtf8+"' → result="+(detectedLang.empty()?"null":detectedLang)+"\n";
         if(!detectedLang.empty() && detectedLang!="UNKNOWN"){
             if(disableAdvanced){ result=detectedLang; done=true; break; }
             if(okIso3.count(toIso3(detectedLang))){ result=detectedLang; done=true; break; }
@@ -2519,162 +2283,77 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(
 //  Script 0 -- a run with nothing classified: digits, punctuation, spaces,
 //  emoji -- answers "un" with latin = TRUE and never reaches a detector. That
 //  is why a bare number is read in the LATIN preferred language.
-//
-//  Three steps, with no JNI in any: scanScriptRuns cuts a text into runs of one
-//  script (getLanguageSpans' walk), nameSpanTexts gives every run its language
-//  (pieces of it, where it holds two), spanTriples merges and flattens them the
-//  way nativeGetLanguages carries them.
 // ==========================================================================
-// A run of one script slot inside a text, before it is named.
+// THE SPAN WALK, IN THREE STEPS (2026-11-03), with no JNI in any of them:
+// scanScriptRuns cuts a text into runs of one script slot -- libcld2's
+// getLanguageSpans walk, unchanged; nameSpanTexts gives every run its language;
+// spanTriples merges and flattens the named runs the way nativeFoldAndDetect
+// carries them (lang, latin flag, text triples). A script that one enabled
+// language writes, or none, or that one language is read in, is named run by
+// run exactly as before (nameRunAlone). A script two or more enabled languages
+// write -- Hindi and Marathi, Urdu and Arabic -- is named SENTENCE BY SENTENCE
+// over the whole utterance (nameSharedSentences, below).
 struct ScriptRun { int offset; int bytes; int script; };
 // A text whose runs are named: `named` false for one that only lies between
-// others (a number or punctuation chunk of processDirect), read for its
-// sentence ends; `pieces` per run, where each piece of it ends and its language.
+// others (a number or punctuation chunk of processDirect), read only for its
+// sentence ends; `pieces` per run: where each piece of it ends, and its language.
 struct SpanText {
     const std::string* text = nullptr;
     bool named = false;
     std::vector<ScriptRun> runs;
     std::vector<std::vector<std::pair<int, std::string>>> pieces;
 };
+static const char* const SCRIPT_FIXED_LANG[19] = {
+    "el", "hy", "iw", "ka", "pa", "gu", "or", "ta", "te", "kn",
+    "ml", "si", "th", "lo", "bo", "my", "km", "am", "ko"
+};
 
-// The walk of getLanguageSpans over one text: the runs of one script slot, in
-// order. A neutral character (a digit, punctuation, a space) stays with the run
-// it is in.
-static void scanScriptRuns(const std::string& text, const HintState& hints, std::vector<ScriptRun>& runs){
-    const std::vector<std::string>& hintCodes = hints.codes;
-    auto classifyScript = [](int codePoint) -> int { return spanScriptSlot(codePoint); };
-    auto emitScriptSpan = [&](int start, int len, int script) {
+// getLanguageSpans' walk: the runs of one script slot, in order. A neutral
+// character (a digit, punctuation, a space) stays with the run it is in.
+static void scanScriptRuns(const std::string& text, std::vector<ScriptRun>& runs){
+    const int textLen = (int)text.size();
+    auto emit = [&](int start, int len, int script) {
         if (len < 1) return;
-        if (start < 0 || start + len > (int)text.size()) return;
+        if (start < 0 || start + len > textLen) return;
         runs.push_back({start, len, script});
     };
-    // The lowest slot in `slots` (bit 1 << slot) that an enabled language
-    // writes: a detector slot (1-6, 26-32) with a fallback language, a fixed
-    // slot whose language is enabled; 0 when none.
-    auto hintedCode = [&](const char* code) -> bool {
-        for (const std::string& h : hintCodes) {
-            if (h == code) return true;
-            if ((h == "he" && strcmp(code, "iw") == 0) || (h == "iw" && strcmp(code, "he") == 0)) return true;
+    int spanStart = 0, curScript = 0, i = 0;
+    while (i < textLen) {
+        signed char signedByte = (signed char)text[i];
+        if (signedByte >= 0) {
+            int folded = ((int)(unsigned char)text[i]) & 0x5F;
+            if (folded < 0x41 || folded > 0x5A) { i++; continue; }
+            if (curScript >= 2) { emit(spanStart, i - spanStart, curScript); spanStart = i; }
+            curScript = 1;
+            i++;
+            continue;
         }
-        return false;
-    };
-    auto enabledNeutralSlot = [&](uint64_t slots) -> int {
-        if (hintCodes.empty()) return 0;
-        for (int slot = 1; slot < 64; slot++) {
-            if (!((slots >> slot) & 1)) continue;
-            bool enabled = false;
-            if (slot <= 6 || (slot >= 26 && slot <= 32))
-                enabled = scriptLanguageFallbackOf(hints, slot) != nullptr;
-            else if (slot >= 7 && slot <= 25)
-                enabled = hintedCode(SCRIPT_FIXED_LANG[slot - 7]);
-            else if (slot >= EV_FIXED_SLOT_FIRST && slot < EV_FIXED_SLOT_FIRST + EV_FIXED_SLOT_COUNT)
-                enabled = hintedCode(kUniFixedSlotLang[slot - EV_FIXED_SLOT_FIRST]);
-            if (enabled) return slot;
-        }
-        return 0;
-    };
-    {
-        int textLen = (int)text.size();
-        int spanStart = 0, curScript = 0, i = 0;
-        uint64_t neutralSlots = 0;
-        while (i < textLen) {
-            signed char signedByte = (signed char)text[i];
-            if (signedByte >= 0) {
-                int folded = ((int)(unsigned char)text[i]) & 0x5F;
-                if (folded < 0x41 || folded > 0x5A) { i++; continue; }
-                if (curScript >= 2) { emitScriptSpan(spanStart, i - spanStart, curScript); spanStart = i; }
-                curScript = 1;
-                i++;
-                continue;
-            }
-            int codePoint, cpLen;
-            const unsigned char* bytes = (const unsigned char*)text.data() + i;
-            int availableBytes = textLen - i;
-            if (availableBytes >= 2 && (bytes[0] & 0xE0) == 0xC0 && (bytes[1] & 0xC0) == 0x80) {
-                codePoint = ((bytes[0] & 0x1F) << 6) | (bytes[1] & 0x3F); cpLen = 2;
-            } else if (availableBytes >= 3 && (bytes[0] & 0xF0) == 0xE0 && (bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80) {
-                codePoint = ((bytes[0] & 0x0F) << 12) | ((bytes[1] & 0x3F) << 6) | (bytes[2] & 0x3F); cpLen = 3;
-            } else if (availableBytes >= 4 && (bytes[0] & 0xF8) == 0xF0 && (bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80 && (bytes[3] & 0xC0) == 0x80) {
-                codePoint = ((bytes[0] & 0x07) << 18) | ((bytes[1] & 0x3F) << 12) | ((bytes[2] & 0x3F) << 6) | (bytes[3] & 0x3F); cpLen = 4;
-            } else {
-                codePoint = 0xFFFD; cpLen = 1;
-            }
-            int stringClass = classifyScript(codePoint);
-            if (stringClass < 0) { stringClass = curScript; neutralSlots |= uniMask(kUniScxMask, codePoint); }
-            else if (curScript != 0 && stringClass != curScript) { emitScriptSpan(spanStart, i - spanStart, curScript); spanStart = i; }
-            i += cpLen;
-            curScript = stringClass;
-        }
-        // A TEXT OF NOTHING BUT NEUTRAL CHARACTERS (owner, 2026-10-21: "ek
-        // character bhi nahin chhutna chahie"). Script 0 takes the LATIN
-        // language (case 0 above, AutoTTS's rule) -- right for digits, ASCII
-        // punctuation and emoji, which name no script, but a lone danda, a
-        // Vedic sign, a North Indic fraction, a CJK full stop or bracket, an
-        // Arabic comma or a lone harakat went to the English voice too. Those
-        // name the scripts that use them (Script_Extensions, kUniScxMask): such
-        // a text is read as the lowest of those scripts an enabled language
-        // writes, and only when none is does case 0 stand.
-        if (curScript == 0 && neutralSlots != 0) curScript = enabledNeutralSlot(neutralSlots);
-        emitScriptSpan(spanStart, textLen - spanStart, curScript);
-    }
-}
-
-// What a span of a shared script slot (1..6) is read in, from these bytes:
-//   - one enabled language writes the script: that one, and ML Kit is not
-//     asked (what AutoTTS's per-script hint and fallback made of CLD2's
-//     answer). The owner's own {hi, en, gu} is only ever this;
-//   - two or more: the one of them ML Kit gives the most; when ML Kit names
-//     none of them, the script's first enabled language (AutoTTS's
-//     scriptLanguageFallback, which its CLD2 path took when CLD2's answer was
-//     not a language the user enabled);
-//   - none: ML Kit's most likely language of the script, which no voice of the
-//     user's reads ("un" when it names none).
-// Cached by script + bytes; the cache is dropped when the hints change.
-static std::string nameRange(const char* bytes, int len, int script, const HintStatePtr& hintState){
-    int detectBytes = len;
-    if (detectBytes > 1024) {
-        detectBytes = 1024;
-        while (detectBytes > 0 && ((unsigned char)bytes[detectBytes] & 0xC0) == 0x80) detectBytes--;
-    }
-    DetectCache& cache = detectCache();
-    syncSpanCache(cache, hintState);
-    std::string cacheKey;
-    cacheKey.reserve((size_t)detectBytes + 1);
-    cacheKey += (char)script;
-    cacheKey.append(bytes, (size_t)detectBytes);
-    auto cached = cache.spans.find(cacheKey);
-    if(cached == cache.spans.end()) {
-        const unsigned misses = t_lidMisses;
-        std::vector<std::string> langs;
-        slotLanguages(script, hintState->codes, langs);
-        std::string lang;
-        if(langs.size() == 1){
-            lang = langs[0];
+        int codePoint, cpLen;
+        const unsigned char* bytes = (const unsigned char*)text.data() + i;
+        int availableBytes = textLen - i;
+        if (availableBytes >= 2 && (bytes[0] & 0xE0) == 0xC0 && (bytes[1] & 0xC0) == 0x80) {
+            codePoint = ((bytes[0] & 0x1F) << 6) | (bytes[1] & 0x3F); cpLen = 2;
+        } else if (availableBytes >= 3 && (bytes[0] & 0xF0) == 0xE0 && (bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80) {
+            codePoint = ((bytes[0] & 0x0F) << 12) | ((bytes[1] & 0x3F) << 6) | (bytes[2] & 0x3F); cpLen = 3;
+        } else if (availableBytes >= 4 && (bytes[0] & 0xF8) == 0xF0 && (bytes[1] & 0xC0) == 0x80 && (bytes[2] & 0xC0) == 0x80 && (bytes[3] & 0xC0) == 0x80) {
+            codePoint = ((bytes[0] & 0x07) << 18) | ((bytes[1] & 0x3F) << 12) | ((bytes[2] & 0x3F) << 6) | (bytes[3] & 0x3F); cpLen = 4;
         } else {
-            LidAnswer answer;
-            const bool answered = identifyLanguages(bytes, (size_t)detectBytes, answer);
-            if(langs.empty()){
-                if(answered) lang = mostLikelyInSlot(answer, script);
-                if(lang.empty()) lang = "un";
-            } else {
-                if(answered) lang = mostLikely(answer, langs);
-                if(lang.empty()){
-                    const char* fallback = scriptLanguageFallbackOf(*hintState, script);
-                    lang = fallback ? fallback : langs[0];
-                }
-            }
+            codePoint = 0xFFFD; cpLen = 1;
         }
-        if(t_lidMisses != misses) return lang;   // ML Kit failed: not kept
-        if(cache.spans.size() >= kDetectCacheMax) cache.spans.clear();
-        cached = cache.spans.emplace(std::move(cacheKey), std::move(lang)).first;
+        int stringClass = spanScriptSlot(codePoint);
+        if (stringClass < 0) stringClass = curScript;
+        else if (curScript != 0 && stringClass != curScript) { emit(spanStart, i - spanStart, curScript); spanStart = i; }
+        i += cpLen;
+        curScript = stringClass;
     }
-    return cached->second;
+    emit(spanStart, textLen - spanStart, curScript);
 }
 
-// A run named on its own: every script but one two or more enabled languages
-// share.
+// What a run is read in when its script is not one two or more enabled
+// languages share: the run alone decides, as it always has.
 static std::string nameRunAlone(const std::string& text, const ScriptRun& run, const HintStatePtr& hintState){
-    const int script = run.script;
+    const std::vector<std::string>& hintCodes = hintState->codes;
+    const int script = run.script, start = run.offset, len = run.bytes;
     // getLanguageSpans dispatches on the script through a 26-entry jump
     // table (0x62f8f0; `cmp w3, #0x19 / b.hi` sends anything above 25 to
     // CLD2), and script 0 -- nothing classified, i.e. a run made only of
@@ -2696,14 +2375,11 @@ static std::string nameRunAlone(const std::string& text, const ScriptRun& run, c
     // Script 0 can only be the single final span of a text in which nothing
     // was classified: the two mid-text emits fire on `curScript >= 2` and on
     // `curScript != 0 && stringClass != curScript`, and neither can pass 0.
-    // The case still branches to 0x6544c0, which IS the merge, cap and push
-    // code (spanTriples here), so only the language and the flag are settled
-    // early.
     unsigned scriptIdx = (unsigned)(script - 7);
     if (script == 0) {
         // ...but "un" is only where case 0 STARTS. It then consults the
-        // LATIN fallback, hard-coded to slot 1 of the same table the
-        // detection path uses:
+        // LATIN fallback, hard-coded to slot 1 of the same table the CLD2
+        // path uses:
         //
         //     653f00: ldr  w8, [x8, #0x2b4]   ; hint count
         //     653f04: cmp  w8, #0x1
@@ -2716,472 +2392,425 @@ static std::string nameRunAlone(const std::string& text, const ScriptRun& run, c
         //
         // so a run of nothing but digits, punctuation, spaces or emoji is
         // named after the first enabled Latin language rather than left
-        // undetermined -- and latin stays true either way. It matters
-        // because the caller resolves an unnamed span with the PREFERRED
-        // Latin language while a named one goes through c3.e.c and the
-        // engine check first.
+        // undetermined -- and latin stays true either way.
         std::string lang = "un";
-        if(!hintState->codes.empty()){
-            const char* latinFallbackCode = scriptLanguageFallbackOf(*hintState, 1);
-            if(latinFallbackCode) lang = latinFallbackCode;
+        if(!hintCodes.empty()){
+            const int latinFallback = scriptLanguageFallbackOf(*hintState, 1);
+            if(latinFallback != CLD2::UNKNOWN_LANGUAGE){
+                const char* latinFallbackCode = CLD2::LanguageCode((CLD2::Language)latinFallback);
+                if(latinFallbackCode) lang = latinFallbackCode;
+            }
         }
         return lang;
     }
     if (scriptIdx < 19) return SCRIPT_FIXED_LANG[scriptIdx];
     if (script >= EV_FIXED_SLOT_FIRST && script < EV_FIXED_SLOT_FIRST + EV_FIXED_SLOT_COUNT) {
-        // A living script no slot above names (owner, 2026-10-16): CLD2 had no
+        // A living script no slot above names (owner, 2026-10-16): CLD2 has no
         // model for Ol Chiki, Meetei Mayek, Javanese, Tifinagh ... and answered
         // "un" or "xx-Olck", so the span never reached that language's voice.
-        // Decided by the script, like SCRIPT_FIXED_LANG; the language is CLDR's
-        // likely one (unicode_tables.h, generated).
+        // Decided by the script, like SCRIPT_FIXED_LANG; the language is
+        // CLDR's likely one (unicode_tables.h, generated).
         return kUniFixedSlotLang[script - EV_FIXED_SLOT_FIRST];
     }
-    if (script >= 1 && script <= 6) return nameRange(text.c_str() + run.offset, run.bytes, script, hintState);
-    // Syriac, Thaana, Cherokee, Canadian Aboriginal, Mongolian, Tagalog, Limbu:
-    // each written by one language, which reads it.
-    if (script >= 26 && script <= 32) return kExtraSlotLangs[script - 26].code;
-    // A script no language of today writes (gen_tables.py SLOT_OTHER: the
-    // historic ones), so no voice reads it: "un", the non-Latin preferred voice.
-    return "un";
+    int detectBytes = len;
+    if (detectBytes > 1024) {
+        detectBytes = 1024;
+        while (detectBytes > 0 && ((unsigned char)text[start + detectBytes] & 0xC0) == 0x80) detectBytes--;
+    }
+    // What follows depends on the script, these bytes and the hint state, and
+    // nothing else: answered from the cache when it can be.
+    Cld2Cache& cache = cld2Cache();
+    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.spanHints = hintState; }
+    std::string cacheKey;
+    cacheKey.reserve((size_t)detectBytes + 1);
+    cacheKey += (char)script;
+    cacheKey.append(text, (size_t)start, (size_t)detectBytes);
+    auto cached = cache.spans.find(cacheKey);
+    if(cached != cache.spans.end()) return cached->second;
+    // What these two do -- keep an answer only if the user has that language
+    // enabled, and otherwise fall back to the one language this script
+    // implies -- is what decides the voice for the span, more often than the
+    // detector itself does.
+    auto isHinted = [&](const std::string& candidate) -> bool {
+        if(candidate.empty()) return false;
+        for(size_t at=0; at<hintCodes.size(); at++)
+            if(hintCodes[at] == candidate) return true;
+        return false;
+    };
+    auto scriptFallbackCode = [&]() -> std::string {
+        const int fallback = scriptLanguageFallbackOf(*hintState, script);
+        if(fallback == CLD2::UNKNOWN_LANGUAGE) return "";
+        const char* fallbackCode = CLD2::LanguageCode((CLD2::Language)fallback);
+        return fallbackCode ? std::string(fallbackCode) : std::string();
+    };
+    // AutoTTS passes NO content-language hint here. What it passes is the
+    // per-script language hint setLanguageHints derived, and it then filters
+    // the answer against the hint list -- see 0x65400c (the two NULL
+    // pointers), 0x654030 (the table read) and 0x654098 onwards (the filter).
+    const int scriptHint = scriptLanguageHintOf(*hintState, script);
+    CLD2::CLDHints hints = {nullptr, nullptr, CLD2::UNKNOWN_ENCODING,
+                            hintCodes.empty() ? CLD2::UNKNOWN_LANGUAGE
+                                              : (CLD2::Language)scriptHint};
+    CLD2::Language lang3[3]; int percent3[3]; double score3[3];
+    int textBytes = 0; bool reliable = false;
+    std::string clean;
+    const char* bytes = cld2Bytes(text.c_str() + start, detectBytes, clean);
+    CLD2::Language cldLang = CLD2::ExtDetectLanguageSummary(bytes, detectBytes, true, &hints, 0x4000,
+                               lang3, percent3, score3, nullptr, &textBytes, &reliable);
+    const char* code = CLD2::LanguageCode(cldLang);
+    std::string lang = code ? std::string(code) : "un";
+    if(!hintCodes.empty() && !isHinted(lang)){
+        bool picked = false;
+        // lang3[0], [1] then [2] -- the compiler unrolled the loop into three
+        // identical blocks at 0x654190, 0x6542ac and 0x654380. Rank 0 is NOT a
+        // repeat of the summary above it: CalcSummaryLang returns
+        // language3[active_slot[1]] when it decides the top answer is English
+        // or FIGS boilerplate, and UNKNOWN_LANGUAGE when the top language
+        // covers too little of the text. Each rank counts only when it is a
+        // real language and covers at least one percent of the text.
+        for(int rank=0; rank<3 && !picked; rank++){
+            if(lang3[rank] == CLD2::UNKNOWN_LANGUAGE) continue;
+            if(percent3[rank] < 1) continue;
+            const char* other = CLD2::LanguageCode(lang3[rank]);
+            if(!other) continue;
+            if(!isHinted(other)) continue;
+            lang = other;
+            picked = true;
+        }
+        if(!picked){
+            const std::string fallbackCode = scriptFallbackCode();
+            if(!fallbackCode.empty()) lang = fallbackCode;
+        }
+    }
+    if(cache.spans.size() >= kCld2CacheMax) cache.spans.clear();
+    cache.spans.emplace(std::move(cacheKey), lang);
+    return lang;
 }
 
-// The marks that end a sentence: newline ! . ; ?, the Arabic semicolon, question
-// mark and full stop (؛ ؟ ۔), the Devanagari danda and double danda (। ॥), the
-// ideographic full stop and the fullwidth ! and ? (。！？).
+// ==========================================================================
+//  A SCRIPT TWO OR MORE ENABLED LANGUAGES WRITE, SENTENCE BY SENTENCE
+//  (owner, 2026-11-03: "Arabic wala Shabd Urdu wala TTS per Chala Jata Hai ...
+//  chunking mein problem hai ... uski Jagah per Kuchh smooth wala Kuchh Dekho
+//  Jo Sahi tarike se kam Karen")
+//
+//  Build 981 named a script's whole run at once, so a message holding an Urdu
+//  sentence and an Arabic one -- or a Hindi one and a Marathi one -- was read
+//  by ONE voice: measured over the language suite's held-out texts, the two
+//  languages of such a pair were both right 0 to 1.3% of the time. The builds
+//  after it decided every WORD on its own, and the voice could change in the
+//  middle of a sentence on one word's guess. This is the middle: the SENTENCE
+//  is the unit. Each sentence of the script is named as a whole and keeps
+//  one voice from its first word to its last; the voice can change only where
+//  a sentence ends -- or where a word's own LETTERS say it is another
+//  language (an Arabic quotation inside an Urdu sentence), never on a guess.
+//
+//  How one sentence is named, strongest evidence first:
+//    1. its letters (CLDR's exemplar characters, unicode_tables.h): a letter
+//       one enabled language writes and another never does settles it --
+//       "ٹ ڈ ڑ ں ے ہ ک ی" are Urdu's and never Arabic's, "ة ي ك ى" Arabic's and
+//       never Urdu's, the danda "।" is Hindi's and never Marathi's;
+//    2. CLD2 on the sentence's whole text, when CLD2 names first a language
+//       its letters allow, calls itself reliable, and the sentence has
+//       enough lettered words to judge by (kSureWords);
+//    3. otherwise the language the script was last read in -- set by the
+//       last sure sentence, this utterance or one before it (a short label
+//       after a Marathi page is Marathi);
+//    4. otherwise CLD2's best guess, then the script's first enabled
+//       language.
+//  A word of the script standing alone among another script's words (a
+//  guest: "اخلاق" inside a Hindi sentence) is a text of its own, named by
+//  its letters and by CLD2, never by the context.
+// ==========================================================================
+// A language code -- an enabled one, or CLD2's -- spelled one way, the way
+// unicode_tables.h's lists spell it: "he"/"iw", "tl"/"fil", "jw"/"jv",
+// "nb"/"nn"/"no", "in"/"id", "ji"/"yi", "zh-Hant"/"zh", "sr-ME"/"sr".
+static std::string canonicalLanguage(const std::string& c){
+    if(c == "he") return "iw";
+    if(c == "tl") return "fil";
+    if(c == "jw") return "jv";
+    if(c == "nb" || c == "nn") return "no";
+    if(c == "in") return "id";
+    if(c == "ji") return "yi";
+    if(c == "zh-Hant") return "zh";
+    if(c == "sr-ME") return "sr";
+    return c;
+}
+// The script slot a language writes: 1..6 for the scripts languages share
+// (kUniSharedLangs: Latin, Cyrillic, Arabic, Devanagari, Han and kana,
+// Bengali), 7..25 for a script one language is read in, -1 otherwise.
+static int languageSlot(const std::string& code){
+    const std::string c = canonicalLanguage(code);
+    for(const UniSharedLang& x : kUniSharedLangs) if(c == x.code) return x.slot;
+    for(int i = 0; i < 19; i++) if(c == SCRIPT_FIXED_LANG[i]) return 7 + i;
+    if(c == "yi") return 9;   // Yiddish: the Hebrew script
+    return -1;
+}
+// The enabled codes that write script slot `slot`, one per language, in the
+// order they were enabled.
+static void slotLanguages(int slot, const std::vector<std::string>& enabled, std::vector<std::string>& out){
+    out.clear();
+    for(const std::string& code : enabled){
+        const std::string c = canonicalLanguage(code);
+        if(languageSlot(c) != slot) continue;
+        bool seen = false;
+        for(const std::string& x : out) seen |= canonicalLanguage(x) == c;
+        if(!seen) out.push_back(code);
+    }
+}
+static uint64_t allOf(size_t n){ return n >= 64 ? ~0ULL : ((1ULL << n) - 1); }
+static bool allows(uint64_t allowed, size_t l){ return l < 64 && ((allowed >> l) & 1); }
+static bool oneBit(uint64_t x){ return x && !(x & (x - 1)); }
+static size_t firstBit(uint64_t x){ size_t l = 0; while(l < 64 && !((x >> l) & 1)) l++; return l; }
+// The code points of bytes [0, len).
+static void decodeAll(const char* bytes, size_t len, std::vector<int32_t>& out){
+    out.clear();
+    for(size_t i = 0; i < len;){
+        const unsigned char c = (unsigned char)bytes[i];
+        const size_t need = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 1;
+        if(i + need > len){ out.push_back(0xFFFD); break; }
+        int used = 0;
+        out.push_back(utf8ToCodepoint((const unsigned char*)bytes + i, used));
+        i += (size_t)(used > 0 ? used : 1);
+    }
+}
+// The letters each language writes. For each of `langs` (the enabled
+// languages of shared slot s): its bit in kUniLetterLangs<s> (-1 when CLDR has
+// no letters for it), and whether no letter ever rules it out (`open`: CLDR
+// has no locale for it, or no auxiliary letters, so it does not say which
+// letters the language never writes).
+struct LetterLang { int bit; bool open; };
+static std::vector<LetterLang> letterLangs(int s, const std::vector<std::string>& langs){
+    std::vector<LetterLang> info(langs.size(), LetterLang{-1, true});
+    for(size_t l = 0; l < langs.size(); l++){
+        const std::string c = canonicalLanguage(langs[l]);
+        for(const UniSharedLang& x : kUniSharedLangs)
+            if(x.slot == s && c == x.code){ info[l] = LetterLang{x.bit, x.open}; break; }
+    }
+    return info;
+}
+// A letter beside its script's virama that says nothing there
+// (kUniJoinedNeutral): Bengali's ra as reph or ra-phala looks like
+// Assamese's, and Assamese text has it.
+static bool joinedNeutral(int32_t cp, int32_t prev, int32_t next){
+    for(const UniJoined& j : kUniJoinedNeutral)
+        if(cp == j.letter && (prev == j.virama || next == j.virama)) return true;
+    return false;
+}
+// Which of `langs` write every letter (and CLDR_MARKS mark) of bytes [0, len),
+// as bits. A letter none of them writes, or a character the table has nothing
+// for (most punctuation, digits, symbols), rules nothing out; an open language
+// is never ruled out; 0 when two letters rule each other out.
+// `lettersOnly`: a word's own letters and marks alone, not the punctuation
+// around them -- a sentence's "۔" after an Arabic quotation's last word is
+// the Urdu sentence's, not that word's.
+static uint64_t lettersAllow(int s, const char* bytes, size_t len, const std::vector<LetterLang>& info,
+                             bool lettersOnly = false){
+    const size_t L = std::min<size_t>(info.size(), 64);
+    uint64_t allowed = allOf(L), open = 0;
+    for(size_t l = 0; l < L; l++) if(info[l].open) open |= 1ULL << l;
+    std::vector<int32_t> cps;
+    decodeAll(bytes, len, cps);
+    for(size_t k = 0; k < cps.size(); k++){
+        if(lettersOnly && !isLetterCodepoint(cps[k]) && !uniIn(kUniMark, cps[k])) continue;
+        const int32_t prev = k ? cps[k - 1] : -1, next = k + 1 < cps.size() ? cps[k + 1] : -1;
+        const uint64_t writers = joinedNeutral(cps[k], prev, next) ? 0 : uniLetterLangs(s, (int)cps[k]);
+        if(!writers) continue;
+        uint64_t claim = 0;
+        for(size_t l = 0; l < L; l++) if(info[l].bit >= 0 && ((writers >> info[l].bit) & 1)) claim |= 1ULL << l;
+        if(claim) allowed &= claim | open;
+    }
+    return allowed;
+}
+// The marks that end a sentence: newline ! . ; ?, the Arabic semicolon,
+// question mark and full stop (؛ ؟ ۔), the Devanagari danda and double danda
+// (। ॥), the ideographic full stop and the fullwidth ! and ? (。！？).
 static const uint32_t kSentenceEnd[] = {0xA, 0x21, 0x2E, 0x3B, 0x3F, 0x61B, 0x61F, 0x6D4, 0x964, 0x965,
                                         0x3002, 0xFF01, 0xFF1F};
 static bool isSentenceEnd(uint32_t cp){
-    for (uint32_t mark : kSentenceEnd) if (cp == mark) return true;
+    for(uint32_t mark : kSentenceEnd) if(cp == mark) return true;
     return false;
 }
-// Whether a sentence ends between run `a` of text `ta` and run `b` of text `tb`
-// (tb >= ta, b after a): a mark of kSentenceEnd in the text between them, the
-// texts that lie between included.
-static bool sentenceEndBetween(const std::vector<SpanText>& texts, size_t ta, size_t a, size_t tb, size_t b){
-    auto scan = [](const std::string& t, size_t from, size_t to) {
-        for (size_t i = from; i < to;) {
-            int32_t r;
-            int used = utf8Decode((const unsigned char*)t.data() + i, to - i, &r);
-            if (used <= 0) break;
-            if (isSentenceEnd((uint32_t)r)) return true;
-            i += (size_t)used;
-        }
-        return false;
-    };
-    const ScriptRun& ra = texts[ta].runs[a];
-    const ScriptRun& rb = texts[tb].runs[b];
-    if (ta == tb) return scan(*texts[ta].text, (size_t)(ra.offset + ra.bytes), (size_t)rb.offset);
-    if (scan(*texts[ta].text, (size_t)(ra.offset + ra.bytes), texts[ta].text->size())) return true;
-    for (size_t t = ta + 1; t < tb; t++) if (texts[t].text && scan(*texts[t].text, 0, texts[t].text->size())) return true;
-    return scan(*texts[tb].text, 0, (size_t)rb.offset);
-}
-
 // A word of a run: its bytes, whether a sentence end stands before its first
 // letter or after its last, and whether it holds a letter at all.
-struct RunWord { int start; int end; bool endBefore; bool endAfter; bool letters; };
+struct RunWord { int start; int end; bool endBefore; bool endAfter; bool letters; int32_t lastEnd = 0; int32_t first = 0; };
 // The words of bytes [from, to) of `text`: cut at whitespace, and after a
-// sentence end that a letter follows with no space between ("ہے۔یہ").
+// sentence end that a letter follows with no space between ("ہے۔یہ"). A full
+// stop between digits ("3.5") ends nothing: a digit after it takes that back.
 static void runWords(const std::string& text, int from, int to, std::vector<RunWord>& out){
     out.clear();
     RunWord cur{-1, -1, false, false, false};
     auto close = [&](int at) {
-        if (cur.start >= 0) { cur.end = at; out.push_back(cur); }
+        if(cur.start >= 0){ cur.end = at; out.push_back(cur); }
         cur = RunWord{-1, -1, false, false, false};
     };
-    for (int pos = from; pos < to;) {
-        int32_t cp;
-        int used = utf8Decode((const unsigned char*)text.data() + pos, (size_t)(to - pos), &cp);
-        if (used <= 0) used = 1;
-        if (isJavaWhitespace(cp)) { close(pos); pos += used; continue; }
+    // lastEnd: the sentence end after the word's last letter; first: its first letter.
+    for(int pos = from; pos < to;){
+        int used = 0;
+        const int cp = utf8ToCodepoint((const unsigned char*)text.data() + pos, used);
+        if(used <= 0) used = 1;
+        if(isJavaWhitespace(cp)){ close(pos); pos += used; continue; }
         const bool letter = isLetterCodepoint(cp);
-        if (letter && cur.start >= 0 && cur.endAfter) close(pos);
-        if (cur.start < 0) cur.start = pos;
-        if (isSentenceEnd((uint32_t)cp)) {
-            if (!cur.letters) cur.endBefore = true;
+        if(letter && cur.start >= 0 && cur.endAfter) close(pos);
+        if(cur.start < 0) cur.start = pos;
+        if(isSentenceEnd((uint32_t)cp)){
+            if(!cur.letters) cur.endBefore = true;
             cur.endAfter = true;
-        } else if (letter || isDecimalDigit(cp)) {
+            cur.lastEnd = cp;
+        } else if(letter || isDecimalDigit(cp)){
             cur.endAfter = false;
+            if(letter && !cur.letters) cur.first = cp;
             cur.letters = cur.letters || letter;
         }
         pos += used;
     }
     close(to);
 }
-
-// ML Kit's answer for ONE WORD, kept per thread (a screen reader says the same
-// words again and again): the languages it names, at most kWordLangsMax of
-// them, by canonicalLanguage.
-struct WordLang { char tag[8]; float p; };
-static const size_t kWordLangsMax = 8;
-static const size_t kWordAnswersMax = 2048;
-static std::unordered_map<std::string, std::vector<WordLang>>& wordAnswers(){
-    static thread_local std::unordered_map<std::string, std::vector<WordLang>> cache;
-    return cache;
+// A letter of a script with case, written small: "для", "abonenta" -- after an
+// abbreviation's full stop ("натис. для", "Ідентиф. абонента") the sentence
+// goes on, where after a sentence's it would start with a capital.
+static bool smallLetter(int32_t cp){
+    if(cp >= 'a' && cp <= 'z') return true;
+    if(cp < 0x80) return false;
+    return uniIn(kUniCased, cp) && uniValue(kUniLowerDelta, cp, 0) == 0;
 }
-// The letters (Unicode's General_Category L) of bytes [0, len).
-static int countLetters(const char* bytes, size_t len){
-    int letters = 0;
-    for (size_t i = 0; i < len;) {
-        int32_t cp;
-        int used = utf8Decode((const unsigned char*)bytes + i, len - i, &cp);
-        if (used <= 0) break;
-        if (isLetterCodepoint((int)cp)) letters++;
-        i += (size_t)used;
-    }
-    return letters;
+// Whether the full stop that ended word `prev` ends its sentence before word
+// `next`: not when it is the ASCII full stop of an abbreviation, a small letter
+// following it.
+static bool endsSentence(const RunWord& prev, const RunWord& next){
+    if(!(prev.endAfter || next.endBefore)) return false;
+    if(next.endBefore) return true;
+    return !(prev.lastEnd == '.' && next.letters && smallLetter(next.first));
 }
-// The index of the largest p and of the next one; p.size() where there is none
-// (a language ML Kit does not name has p 0).
-static void rankOf(const std::vector<float>& p, size_t& top, size_t& second){
-    const size_t none = p.size();
-    top = second = none;
-    for (size_t l = 0; l < p.size(); l++) {
-        if (p[l] <= 0.0f) continue;
-        if (top == none || p[l] > p[top]) { second = top; top = l; }
-        else if (second == none || p[l] > p[second]) second = l;
-    }
-}
-// How far ML Kit puts confidence `a` ahead of `b`, in nats. Below kWordFloor a
-// confidence counts as kWordFloor: ML Kit names no language under 0.01, so one
-// it leaves out is unlikely, not impossible.
-static const float kWordFloor = 0.005f;
-static float leadOf(float a, float b){ return std::log(std::max(a, kWordFloor) / std::max(b, kWordFloor)); }
-// A LANGUAGE ML KIT DOES NOT NAME, READ AS ANOTHER (owner, 2026-10-28: "Jo ml
-// kit language support nahin karta hai vah Unicode script ke through ... Usi
-// se deduction bnao"). ML Kit has no Assamese and gives Assamese text Bengali
-// -- all 300 of the language suite's Assamese texts asked, every one "bn" -- so
-// between the two its answer says nothing: a word it gives Bengali 0.99 is as
-// likely Assamese. Wherever ML Kit's confidences in `langs` are taken (a word,
-// a stretch), such a language gets just under the confidence of the one ML Kit
-// reads it as: no lead, no doubt, nothing for or against it -- the letters
-// decide (Assamese's ৰ ৱ, Bengali's র standing alone, which the other never
-// writes), then the language the script was last read in; and where nothing
-// does, the language ML Kit names. Sanskrit has no one such language (ML Kit
-// called the suite's 206 Sanskrit texts mr 98, ne 81, hi 26), so it has none.
-static const struct { const char* code; const char* readAs; } kMlKitReadsAs[] = {{"as", "bn"}};
-static const float kReadAsShare = 0.999999f;
-static void readAsNamed(const std::vector<std::string>& langs, std::vector<float>& p){
-    for (size_t l = 0; l < langs.size(); l++) {
-        const std::string c = canonicalLanguage(langs[l]);
-        for (const auto& r : kMlKitReadsAs) {
-            if (c != r.code) continue;
-            for (size_t k = 0; k < langs.size(); k++)
-                if (k != l && canonicalLanguage(langs[k]) == r.readAs) p[l] = p[k] * kReadAsShare;
+// Whether a sentence ends between run `a` of text `ta` and run `b` of text
+// `tb` (tb >= ta, b after a): a mark of kSentenceEnd in the text between them,
+// the texts that lie between included.
+static bool sentenceEndBetween(const std::vector<SpanText>& texts, size_t ta, size_t a, size_t tb, size_t b){
+    auto scan = [](const std::string& t, size_t from, size_t to) {
+        for(size_t i = from; i < to;){
+            int used = 0;
+            const int cp = utf8ToCodepoint((const unsigned char*)t.data() + i, used);
+            if(used <= 0) used = 1;
+            if(isSentenceEnd((uint32_t)cp)) return true;
+            i += (size_t)used;
         }
-    }
-}
-// ML Kit's answer for one word (cached), restricted to `langs`: p[l] is the
-// confidence it gives langs[l], 0 where it does not name it (readAsNamed aside).
-static void wordAnswer(const char* bytes, size_t len, const std::vector<std::string>& langs, std::vector<float>& p){
-    auto& cache = wordAnswers();
-    std::string key(bytes, len);
-    auto found = cache.find(key);
-    std::vector<WordLang> unkept;
-    const std::vector<WordLang>* words = found == cache.end() ? nullptr : &found->second;
-    if (!words) {
-        const unsigned misses = t_lidMisses;
-        std::vector<WordLang> answer;
-        LidAnswer lid;
-        if (identifyLanguages(bytes, len, lid)) {
-            std::vector<int> order;
-            for (int k = 0; k < lid.n; k++) order.push_back(k);
-            std::sort(order.begin(), order.end(), [&](int x, int y){ return lid.confidences[x] > lid.confidences[y]; });
-            for (int k : order) {
-                if (answer.size() >= kWordLangsMax) break;
-                const std::string c = canonicalLanguage(lid.tags[k]);
-                if (c.size() >= sizeof(WordLang::tag)) continue;
-                WordLang one;
-                memcpy(one.tag, c.c_str(), c.size() + 1);
-                one.p = lid.confidences[k];
-                answer.push_back(one);
-            }
-        }
-        if (t_lidMisses != misses) {   // ML Kit failed: not kept
-            unkept = std::move(answer);
-            words = &unkept;
-        } else {
-            if (cache.size() >= kWordAnswersMax) cache.clear();
-            words = &cache.emplace(std::move(key), std::move(answer)).first->second;
-        }
-    }
-    p.assign(langs.size(), 0.0f);
-    for (size_t l = 0; l < langs.size(); l++) {
-        const std::string c = canonicalLanguage(langs[l]);
-        for (const WordLang& one : *words) if (c == one.tag) { p[l] = one.p; break; }
-    }
-    readAsNamed(langs, p);
-}
-// How strongly one word speaks for each of `langs`: kWordWeight x ln p. A word
-// ML Kit names none of `langs` for (or has no answer for) says nothing: every
-// language gets the same.
-static const float kWordWeight = 0.5f;
-static void wordEvidence(const char* bytes, size_t len, const std::vector<std::string>& langs, std::vector<float>& out){
-    std::vector<float> p;
-    wordAnswer(bytes, len, langs, p);
-    out.assign(langs.size(), 0.0f);
-    size_t top, second;
-    rankOf(p, top, second);
-    if (top == langs.size()) return;
-    for (size_t l = 0; l < langs.size(); l++) out[l] = kWordWeight * std::log(std::max(p[l], kWordFloor));
-}
-// A word ML Kit is all but certain of: kWordSureLetters letters or more and
-// kWordSureP (0.99) for one of `langs` -- so under 0.01 for every other. Its
-// index in `langs`, or langs.size(). Such a word is read in its own language
-// even inside a sentence of another (nameSharedScript). Measured over the
-// suite's held-out texts: 2,021 Urdu and Arabic words at that certainty, none
-// of them wrong; over all eight sets 48 of 10,664, most of them English words
-// inside French, German or Italian UI strings, which an English voice does read
-// better.
-static const float kWordSureP = 0.99f;
-static const int kWordSureLetters = 2;
-static size_t certainWord(const char* bytes, size_t len, const std::vector<std::string>& langs){
-    std::vector<float> p;
-    wordAnswer(bytes, len, langs, p);
-    size_t top, second;
-    rankOf(p, top, second);
-    if (top < langs.size() && p[top] >= kWordSureP && countLetters(bytes, len) >= kWordSureLetters) return top;
-    return langs.size();
-}
-
-// THE LETTERS EACH LANGUAGE WRITES (owner, 2026-10-28: "cldr ka properli jo data
-// hai Unicode ka ... sab Kuchh complete karo aur ekadam accurate result
-// chahie"). A letter one enabled language writes and another never does settles
-// a word between them: "ٹ" is Urdu's and never Arabic's, "إ" Arabic's and never
-// Urdu's, "ї" Ukrainian's and never Russian's, kana Japanese and never
-// Chinese. Which language writes which letter is CLDR's (kUniLetterLangs<slot>,
-// gen_tables.py) -- and, since 2026-10-29, which writes a few marks one orthography
-// owns (gen_tables.py CLDR_MARKS: the danda "।" is Hindi's and Nepali's, never
-// Marathi's; "۔" Urdu's, never Arabic's or Persian's; "¿" Spanish's; "„" not
-// English's ...). For each of `langs` (the enabled languages of shared slot s):
-// its bit there (-1 when CLDR has no letters for it), whether no letter rules it
-// out (`open`: CLDR has no locale for it, or no auxiliary letters -- it does not
-// say which letters the language never writes; a Malay name with é is still
-// Malay), and whether ML Kit names it at all.
-//
-// And, for a language ML Kit does not name, `readAs`: the index in `langs` of
-// the language ML Kit reads its text as (kMlKitReadsAs), when that one is in
-// `langs` too.
-static std::vector<LetterLang> letterLangs(int s, const std::vector<std::string>& langs){
-    std::vector<LetterLang> info(langs.size(), LetterLang{-1, true, true});
-    for (size_t l = 0; l < langs.size(); l++) {
-        const std::string c = canonicalLanguage(langs[l]);
-        for (const UniSharedLang& x : kUniSharedLangs)
-            if (x.slot == s && c == x.code) { info[l] = LetterLang{x.bit, x.open, x.mlkit}; break; }
-        if (info[l].named) continue;
-        for (const auto& r : kMlKitReadsAs) {
-            if (c != r.code) continue;
-            for (size_t k = 0; k < langs.size(); k++)
-                if (k != l && canonicalLanguage(langs[k]) == r.readAs) info[l].readAs = (int)k;
-        }
-    }
-    return info;
-}
-// A letter beside its script's virama that says nothing there (kUniJoinedNeutral):
-// Bengali's ra as reph or ra-phala looks like Assamese's, and Assamese text has it.
-static bool joinedNeutral(int32_t cp, int32_t prev, int32_t next){
-    for (const UniJoined& j : kUniJoinedNeutral)
-        if (cp == j.letter && (prev == j.virama || next == j.virama)) return true;
-    return false;
-}
-// Every language of `langs` (the first 64), as bits: bit l is langs[l].
-static uint64_t allOf(size_t n){ return n >= 64 ? ~0ULL : ((1ULL << n) - 1); }
-// Which of `langs` write every letter (and CLDR_MARKS mark) of bytes [0, len), as
-// bits. A letter none of them writes, or a character the table has nothing for
-// (most punctuation, digits, symbols), rules nothing out; an open language is
-// never ruled out; 0 when two letters rule each other out (two languages in one).
-static uint64_t lettersAllow(int s, const char* bytes, size_t len, const std::vector<LetterLang>& info){
-    const size_t L = std::min<size_t>(info.size(), 64);
-    uint64_t allowed = allOf(L), open = 0;
-    for (size_t l = 0; l < L; l++) if (info[l].open) open |= 1ULL << l;
-    auto decode = [&](size_t& at, int32_t& out) {
-        if (at >= len) return false;
-        const int used = utf8Decode((const unsigned char*)bytes + at, len - at, &out);
-        if (used <= 0) return false;
-        at += (size_t)used;
-        return true;
+        return false;
     };
-    size_t i = 0;
-    int32_t prev = -1, cp = -1;
-    for (bool have = decode(i, cp); have;) {
-        size_t j = i;
-        int32_t next = -1;
-        const bool more = decode(j, next);
-        const uint64_t writers = joinedNeutral(cp, prev, more ? next : -1) ? 0 : uniLetterLangs(s, (int)cp);
-        if (writers) {
-            uint64_t claim = 0;
-            for (size_t l = 0; l < L; l++) if (info[l].bit >= 0 && ((writers >> info[l].bit) & 1)) claim |= 1ULL << l;
-            if (claim) allowed &= claim | open;
-        }
-        prev = cp;
-        cp = next;
-        i = j;
-        have = more;
+    const ScriptRun& ra = texts[ta].runs[a];
+    const ScriptRun& rb = texts[tb].runs[b];
+    if(ta == tb) return scan(*texts[ta].text, (size_t)(ra.offset + ra.bytes), (size_t)rb.offset);
+    if(scan(*texts[ta].text, (size_t)(ra.offset + ra.bytes), texts[ta].text->size())) return true;
+    for(size_t t = ta + 1; t < tb; t++) if(texts[t].text && scan(*texts[t].text, 0, texts[t].text->size())) return true;
+    return scan(*texts[tb].text, 0, (size_t)rb.offset);
+}
+// CLD2's answer for one sentence, kept with the span answers (dropped when the
+// hints change): its summary language, its top three and how much of the text
+// each covers, and whether CLD2 calls itself reliable.
+static const Cld2Unit& cld2Unit(const char* bytes, int len, int script, const HintStatePtr& hintState){
+    int detectBytes = len;
+    if(detectBytes > 1024){
+        detectBytes = 1024;
+        while(detectBytes > 0 && ((unsigned char)bytes[detectBytes] & 0xC0) == 0x80) detectBytes--;
     }
-    return allowed;
-}
-// What one word's letters allow (lettersAllow), or every language when they rule
-// out none -- or when ML Kit gives a language they rule out kLetterVetoP or more
-// while they allow one it names: CLDR lists the letters a language usually
-// writes, and a word ML Kit is that sure of is not ruled out by one it seldom
-// writes (the eyelash ra in Nepali, "नपुऱ्याउनुहोस्", ML Kit ne 0.979, was such a
-// word until gen_tables.py's CLDR_MISSES gave Nepali that letter). Measured over
-// the suite's held-out words (114,811, 9 sets): 8,857 words whose letters allow
-// ONE enabled language, one of them wrong -- that Nepali word; ML Kit disputed
-// none of the right ones at 0.9 or more.
-static const float kLetterVetoP = 0.95f;
-// Whether ML Kit can dispute `allowed` at all: it allows a language ML Kit names
-// (ML Kit has no Assamese or Sanskrit, so it gives such text another language).
-static bool disputable(uint64_t allowed, const std::vector<LetterLang>& info){
-    for (size_t l = 0; l < info.size() && l < 64; l++) if (((allowed >> l) & 1) && info[l].named) return true;
-    return false;
-}
-// `allowed`, heard against ML Kit's confidences `p` in `langs`.
-static uint64_t lettersHeard(uint64_t allowed, const std::vector<LetterLang>& info, const std::vector<float>& p){
-    const uint64_t all = allOf(p.size());
-    if (allowed == 0 || allowed == all) return all;
-    if (!disputable(allowed, info)) return allowed;
-    size_t top, second;
-    rankOf(p, top, second);
-    if (top < p.size() && top < 64 && !((allowed >> top) & 1) && p[top] >= kLetterVetoP) return all;
-    return allowed;
-}
-static uint64_t wordLetters(int s, const char* bytes, size_t len, const std::vector<std::string>& langs,
-                            const std::vector<LetterLang>& info){
-    const uint64_t allowed = lettersAllow(s, bytes, len, info);
-    if (allowed == 0 || allowed == allOf(langs.size())) return allOf(langs.size());
-    if (!disputable(allowed, info)) return allowed;
-    std::vector<float> p;
-    wordAnswer(bytes, len, langs, p);
-    return lettersHeard(allowed, info, p);
-}
-// Of the languages `allowed` (bits), the one ML Kit's `p` gives the most; when
-// it gives none of them anything, `prefer` (the language the words' path chose)
-// if allowed, else the first of them in `langs`. `allowed` is never 0 here.
-static size_t bestAllowed(uint64_t allowed, const std::vector<float>& p, size_t prefer){
-    size_t best = p.size();
-    for (size_t l = 0; l < p.size() && l < 64; l++) {
-        if (!((allowed >> l) & 1)) continue;
-        if (best == p.size() || p[l] > p[best]) best = l;
-    }
-    if (best < p.size() && p[best] <= 0.0f && prefer < p.size() && prefer < 64 && ((allowed >> prefer) & 1))
-        return prefer;
-    return best;
-}
-
-// ML Kit's confidence in each of `langs` for bytes [0, len) of script slot `s`,
-// kept with the span answers (dropped when the hints change, and the hints
-// decide `langs`).
-static void sharedAnswer(const char* bytes, size_t len, int s, const std::vector<std::string>& langs,
-                         const HintStatePtr& hintState, std::vector<float>& p){
-    DetectCache& cache = detectCache();
-    syncSpanCache(cache, hintState);
+    Cld2Cache& cache = cld2Cache();
+    if(cache.spanHints != hintState){ cache.spans.clear(); cache.units.clear(); cache.spanHints = hintState; }
     std::string key;
-    key.reserve(len + 1);
-    key += (char)s;
-    key.append(bytes, len);
-    auto hit = cache.shared.find(key);
-    if (hit == cache.shared.end()) {
-        const unsigned misses = t_lidMisses;
-        std::vector<float> fresh(langs.size(), 0.0f);
-        LidAnswer answer;
-        if (identifyLanguages(bytes, len, answer)) {
-            for (size_t l = 0; l < langs.size(); l++) {
-                const std::string c = canonicalLanguage(langs[l]);
-                for (int k = 0; k < answer.n; k++)
-                    if (canonicalLanguage(answer.tags[k]) == c) { fresh[l] = answer.confidences[k]; break; }
-            }
-        }
-        readAsNamed(langs, fresh);
-        if (t_lidMisses != misses) { p = std::move(fresh); return; }   // ML Kit failed: not kept
-        if (cache.shared.size() >= kDetectCacheMax) cache.shared.clear();
-        hit = cache.shared.emplace(std::move(key), std::move(fresh)).first;
-    }
-    p = hit->second;
+    key.reserve((size_t)detectBytes + 1);
+    key += (char)script;
+    key.append(bytes, (size_t)detectBytes);
+    auto hit = cache.units.find(key);
+    if(hit != cache.units.end()) return hit->second;
+    // As the span path asks: no content-language hint, the per-script hint
+    // (UNKNOWN wherever two or more enabled languages write the script).
+    const std::vector<std::string>& hintCodes = hintState->codes;
+    const int scriptHint = scriptLanguageHintOf(*hintState, script);
+    CLD2::CLDHints hints = {nullptr, nullptr, CLD2::UNKNOWN_ENCODING,
+                            hintCodes.empty() ? CLD2::UNKNOWN_LANGUAGE : (CLD2::Language)scriptHint};
+    Cld2Unit u;
+    double score3[3];
+    int textBytes = 0;
+    std::string clean;
+    const char* safe = cld2Bytes(bytes, detectBytes, clean);
+    u.summary = CLD2::ExtDetectLanguageSummary(safe, detectBytes, true, &hints, 0x4000,
+                                                u.lang3, u.percent3, score3, nullptr, &textBytes, &u.reliable);
+    if(cache.units.size() >= kCld2CacheMax) cache.units.clear();
+    return cache.units.emplace(std::move(key), u).first->second;
 }
-
-// THE LANGUAGE A SCRIPT WAS LAST READ IN (owner, 2026-10-28: "jo bhi language Ke
-// Jo Bhi characters ho ... Jo TTS set kara hai use TTS ke pass hi Jana chahie Ek
-// single character bhi"). A letter, or a short word, does not say which
-// language it is in: "ب" is Urdu's and Arabic's alike, and ML Kit names it
-// Chinese (0.885); "ل" it names Arabic (0.920), in Urdu text too. A screen
-// reader reads a text and then, character by character or word by word, the
-// same text -- so a text ML Kit is not sure of is read in the language its
-// script was last read in (a text of two words or more, or one ML Kit is sure
-// of). One per script for the whole process; a new language list starts
-// afresh. Measured (the suite's held-out texts read one after another, 1,200
-// per set, the language changing after P of them; right: whole texts / their
-// words read one by one / their first letters one by one): all 9 sets, P 0
-// 93.3 / 76.2 / 44.7% -> 98.9 / 98.9 / 99.1, P 0.1 91.1 / 70.3 / 45.6 -> 95.3 /
-// 95.1 / 95.0, P 0.5 91.1 / 68.9 / 44.6 -> 88.7 / 94.3 / 90.0; Urdu with
-// Arabic, P 0 99.7 / 97.5 / 95.2 -> 100 / 100 / 100, P 0.5 99.0 / 89.7 / 68.5
-// -> 97.4 / 99.7 / 99.0. The price: a short text right after the language
-// changed (a one-word Arabic label after Urdu) is read in the one before.
+// The first of `langs` CLD2 names for a sentence -- its summary, then its top
+// three, each covering at least one percent -- that `allowed` allows, and
+// whether that is CLD2's own first answer; langs.size() when it names none.
+static size_t cld2Pick(const Cld2Unit& u, const std::vector<std::string>& langs, uint64_t allowed, bool& top){
+    const size_t L = langs.size();
+    auto indexOf = [&](CLD2::Language lang) -> size_t {
+        if(lang == CLD2::UNKNOWN_LANGUAGE) return L;
+        const char* code = CLD2::LanguageCode(lang);
+        if(!code) return L;
+        const std::string c = canonicalLanguage(code);
+        for(size_t l = 0; l < L; l++) if(canonicalLanguage(langs[l]) == c) return l;
+        return L;
+    };
+    top = false;
+    size_t l = indexOf(u.summary);
+    if(l < L && allows(allowed, l)){ top = true; return l; }
+    for(int rank = 0; rank < 3; rank++){
+        if(u.percent3[rank] < 1) continue;
+        l = indexOf(u.lang3[rank]);
+        if(l < L && allows(allowed, l)){ top = rank == 0 && u.lang3[0] == u.summary; return l; }
+    }
+    return L;
+}
+// THE LANGUAGE A SCRIPT WAS LAST READ IN, per slot, for the life of the
+// process; a new language list starts afresh. A screen reader reads a page and
+// then, label by label, its parts: a label CLD2 cannot be sure of ("ब्लूटूथ",
+// written alike in Hindi and Marathi) is read in the language the page was.
 struct ScriptContext { std::mutex mutex; std::shared_ptr<const void> hints; std::string lang[7]; };
 static ScriptContext& scriptContext(){ static ScriptContext context; return context; }
 static std::string contextLanguage(int s, const HintStatePtr& hintState){
     ScriptContext& c = scriptContext();
     std::lock_guard<std::mutex> lock(c.mutex);
-    if (c.hints != hintState) { c.hints = hintState; for (std::string& l : c.lang) l.clear(); }
+    if(c.hints != hintState){ c.hints = hintState; for(std::string& l : c.lang) l.clear(); }
     return (s >= 0 && s < 7) ? c.lang[s] : std::string();
 }
 static void rememberContext(int s, const std::string& lang, const HintStatePtr& hintState){
     ScriptContext& c = scriptContext();
     std::lock_guard<std::mutex> lock(c.mutex);
-    if (c.hints != hintState) { c.hints = hintState; for (std::string& l : c.lang) l.clear(); }
-    if (s >= 0 && s < 7) c.lang[s] = lang;
+    if(c.hints != hintState){ c.hints = hintState; for(std::string& l : c.lang) l.clear(); }
+    if(s >= 0 && s < 7) c.lang[s] = lang;
 }
-// A text ML Kit is sure of: kSureLetters letters or more, and its likeliest
-// language given kSureP or more and kSureLead (e^4, 55 times) ahead of the next.
-// Over the suite's held-out texts (9 sets, 16,233) ML Kit is sure of 69.5% and
-// right in 99.27% of those -- right in 90.06% of all. A text it is not sure of
-// keeps ML Kit's own answer over the context only when it has kSureLetters
-// letters and that answer leads the context's language by kContextLead.
-static const int kSureLetters = 3;
-static const float kSureP = 0.9f;
-static const float kSureLead = 4.0f;
-static const float kContextLead = 3.0f;
-static const float kWordLeanP = 0.95f;
-
-// WHERE THE LANGUAGE CHANGES INSIDE A SHARED SCRIPT (owner, 2026-10-28: "ml kit
-// per raho ... Urdu ke liye alag TTS ... Arabic ke liye bhi alag"). ML Kit names
-// one language for the WHOLE of any text it is given: an Urdu sentence and an
-// Arabic one together came back "ur 0.985" with Arabic not even named, so a
-// message holding both was read by one voice. So every word of the script is
-// asked on its own, and the words choose where the language changes: a Viterbi
-// path over them, each word adding its wordEvidence, and a change costing
-// kSwitchCost (4) between two words -- a lone word, or two at the very end,
-// never moves a sentence's voice -- or kSentenceSwitchCost (0.5) after a
-// sentence end. Each
-// stretch that path finds is then named by ML Kit on the stretch's WHOLE text
-// (its best language, restricted to `langs`), and two neighbouring stretches
-// stay apart only when ML Kit confirms both (kKeepMargin, below). A text in one
-// language is one stretch, named by one ML Kit call, as before -- and when ML
-// Kit is not sure of it, the script's context (above) names it.
-static const float kSwitchCost = 4.0f;
-static const float kSentenceSwitchCost = 0.5f;
-static const float kKeepMargin = 2.3f;
-// A language a word's letters rule out (wordLetters) costs the path kLetterCost
-// at that word -- more than two changes (2 x kSwitchCost), so a word whose
-// letters only one language writes is read in it even inside another's
-// sentence, and a stretch is never named a language its letters rule out.
-static const float kLetterCost = 9.0f;
-static void nameSharedScript(std::vector<SpanText>& texts, int s, const std::vector<std::string>& langs,
-                             const HintStatePtr& hintState){
+// Where a word's letters say it is another language than its sentence, the
+// word is read in that language -- only in the scripts whose letters do say
+// so: Cyrillic (Ukrainian ї є і ґ, Russian ы э ъ ё), Arabic (Urdu's ٹ ں ے ہ ک ی
+// against Arabic's ة ي ك ى ه) and Bengali (Assamese's ৰ ৱ). Not the Latin
+// script, where an accent is a loanword ("café" in English), not Devanagari,
+// where the letters say too little, nor Han.
+static bool lettersSwitchWords(int s){ return s == 2 || s == 3 || s == 6; }
+// How many lettered words a sentence needs before CLD2 alone may name it,
+// per shared slot. Measured over the language suite's held-out texts read as a
+// screen reader reads them (one after another, the language changing between
+// texts with probability 0.1 / 0.3): Devanagari at 3 -- a shorter text is read
+// in the script's last language -- Marathi 86.9 -> 93.2% and Nepali 88.4 ->
+// 93.9% at 0.1 (Hindi 99.7 -> 99.3), the whole set 96.2 -> 98.1%; at 1, CLD2
+// on its own, nothing gained there. Every other slot at 1: on Arabic script the
+// letters already decide (a context there sent short Arabic texts after Urdu
+// ones to Urdu: 99.8 -> 98.4% at 0.3), and on Han there are no spaces to count
+// words by (Chinese 93 -> 37% at 2).
+static const int kSureWords[7] = {1, 1, 1, 1, 3, 1, 1};
+static void nameSharedSentences(std::vector<SpanText>& texts, int s, const std::vector<std::string>& langs,
+                                const HintStatePtr& hintState){
     struct Word { size_t t; size_t r; RunWord w; bool sentence; };
     std::vector<Word> words;
     std::vector<RunWord> inRun;
     bool havePrev = false;
     size_t prevT = 0, prevR = 0;
-    for (size_t t = 0; t < texts.size(); t++) {
-        if (!texts[t].named) continue;
-        for (size_t r = 0; r < texts[t].runs.size(); r++) {
+    for(size_t t = 0; t < texts.size(); t++){
+        if(!texts[t].named) continue;
+        for(size_t r = 0; r < texts[t].runs.size(); r++){
             const ScriptRun& run = texts[t].runs[r];
-            if (run.script != s) continue;
+            if(run.script != s) continue;
             runWords(*texts[t].text, run.offset, run.offset + run.bytes, inRun);
             const bool between = havePrev && sentenceEndBetween(texts, prevT, prevR, t, r);
-            for (size_t k = 0; k < inRun.size(); k++) {
-                bool sentence = !words.empty() && (words.back().w.endAfter || inRun[k].endBefore);
-                if (k == 0) sentence = sentence || between;
+            for(size_t k = 0; k < inRun.size(); k++){
+                bool sentence = !words.empty() && endsSentence(words.back().w, inRun[k]);
+                if(k == 0) sentence = sentence || between;
                 words.push_back({t, r, inRun[k], sentence});
             }
             havePrev = true;
@@ -3190,44 +2819,33 @@ static void nameSharedScript(std::vector<SpanText>& texts, int s, const std::vec
         }
     }
     const size_t W = words.size(), L = langs.size();
-    // A GUEST IN ANOTHER SCRIPT'S SENTENCE IS ITS OWN TEXT (owner, 2026-10-29:
-    // "اخلاق ... Arabic wala TTS ke pass Ja hi nahin Raha ... ml kit ka pura
-    // documentation padh lo"). ML Kit's documentation: "Confidence applies to
-    // the entire string. ML Kit does not detect multiple languages within a
-    // single string" -- each text it is given is one language. In "ज्ञान के
-    // साथ अच्छे اخلاق और जिम्मेदारी भी ضروری हैं।" the Arabic-script words are
-    // guests in a Hindi sentence, each standing alone between Hindi words, so
-    // each is a text of its own: "اخلاق" is what ML Kit says it is (Arabic,
-    // 0.635), "ضروری" what its letters say (ی: Urdu's, never Arabic's). They
-    // used to be joined into one Urdu stretch, as a Latin name inside a Russian
-    // sentence is ("Конгломерат Virgin приобрел"). Which of the two it is: the
-    // script whose lettered words are fewer in the sentence than another
-    // script's is the guest. A run of guest words is cut from the runs of its
-    // script on either side (`hard`): no path, stretch or join crosses the cut,
-    // and a guest text is not read in the script's context -- ML Kit's own
-    // answer for it, its letters first, is its language. A sentence of the
-    // script itself (as many words of it as of any other script, or more) is
-    // read as before.
-    std::vector<char> guest(W, 0), hard(W, 0);
+    // GUESTS (2026-10-29, kept): in a sentence where another script has more
+    // lettered words than this one ("ज्ञान के साथ अच्छे اخلاق और जिम्मेदारी भी
+    // ضروری हैं।"), this script's words are guests, and each run of them is a
+    // text of its own -- named by its letters and CLD2, never by the context.
+    std::vector<char> guest(W, 0);
     {
         std::vector<int> sentOf;
         sentOf.reserve(W);
         std::vector<std::vector<int>> counts(1, std::vector<int>(64, 0));
         std::vector<RunWord> all;
         bool anyRun = false, anyWord = false, lastEndAfter = false;
+        RunWord lastWord{-1, -1, false, false, false};
         size_t pT = 0, pR = 0;
-        auto newSentence = [&]() { counts.emplace_back(64, 0); };
-        for (size_t t = 0; t < texts.size(); t++) {
-            if (!texts[t].named) continue;
-            for (size_t r = 0; r < texts[t].runs.size(); r++) {
+        for(size_t t = 0; t < texts.size(); t++){
+            if(!texts[t].named) continue;
+            for(size_t r = 0; r < texts[t].runs.size(); r++){
                 const ScriptRun& run = texts[t].runs[r];
-                if (anyRun && sentenceEndBetween(texts, pT, pR, t, r)) newSentence();
+                if(anyRun && sentenceEndBetween(texts, pT, pR, t, r)) counts.emplace_back(64, 0);
                 runWords(*texts[t].text, run.offset, run.offset + run.bytes, all);
-                for (const RunWord& w : all) {
-                    if (anyWord && (lastEndAfter || w.endBefore)) newSentence();
-                    if (w.letters && run.script >= 0 && run.script < 64) counts.back()[(size_t)run.script]++;
-                    if (run.script == s) sentOf.push_back((int)counts.size() - 1);
+                for(const RunWord& w : all){
+                    if(anyWord && (lastEndAfter || w.endBefore)
+                        && !(lastWord.lastEnd == '.' && !w.endBefore && w.letters && smallLetter(w.first)))
+                        counts.emplace_back(64, 0);
+                    if(w.letters && run.script >= 0 && run.script < 64) counts.back()[(size_t)run.script]++;
+                    if(run.script == s) sentOf.push_back((int)counts.size() - 1);
                     lastEndAfter = w.endAfter;
+                    lastWord = w;
                     anyWord = true;
                 }
                 anyRun = true;
@@ -3235,273 +2853,167 @@ static void nameSharedScript(std::vector<SpanText>& texts, int s, const std::vec
                 pR = r;
             }
         }
-        if (sentOf.size() == W) {
-            for (size_t i = 0; i < W; i++) {
+        if(sentOf.size() == W){
+            for(size_t i = 0; i < W; i++){
                 const std::vector<int>& c = counts[(size_t)sentOf[i]];
-                for (size_t x = 0; x < 64; x++)
-                    if ((int)x != s && c[x] > c[(size_t)s]) { guest[i] = 1; break; }
+                for(size_t x = 0; x < 64; x++)
+                    if((int)x != s && c[x] > c[(size_t)s]){ guest[i] = 1; break; }
             }
-            for (size_t i = 1; i < W; i++)
-                hard[i] = (guest[i] || guest[i - 1]) && (words[i].t != words[i - 1].t || words[i].r != words[i - 1].r);
         }
     }
-    // What each word's letters allow (wordLetters; every language for a word
-    // whose letters say nothing).
+    // The units: a sentence of the script; a guest run on its own.
+    std::vector<size_t> unitOf(W, 0);
+    std::vector<std::pair<size_t, size_t>> units;   // first and last word
+    for(size_t i = 0; i < W; i++){
+        const bool runChange = i > 0 && (words[i].t != words[i - 1].t || words[i].r != words[i - 1].r);
+        const bool start = i == 0 || words[i].sentence || ((guest[i] || guest[i - 1]) && runChange);
+        if(start) units.push_back({i, i});
+        else units.back().second = i;
+        unitOf[i] = units.size() - 1;
+    }
     const std::vector<LetterLang> info = letterLangs(s, langs);
     const uint64_t everyLang = allOf(L);
     std::vector<uint64_t> letters(W, everyLang);
-    for (size_t i = 0; i < W; i++) {
-        if (!words[i].w.letters) continue;
+    for(size_t i = 0; i < W; i++){
+        if(!words[i].w.letters) continue;
         const std::string& text = *texts[words[i].t].text;
-        letters[i] = wordLetters(s, text.data() + words[i].w.start, (size_t)(words[i].w.end - words[i].w.start),
-                                 langs, info);
-    }
-    // The path: one language per word.
-    std::vector<int> label(W, 0);
-    size_t lettered = 0;
-    for (const Word& w : words) lettered += w.w.letters ? 1 : 0;
-    if (lettered >= 2 && L >= 2) {
-        std::vector<std::vector<float>> evidence(W);
-        for (size_t i = 0; i < W; i++) {
-            if (!words[i].w.letters) { evidence[i].assign(L, 0.0f); continue; }
-            const std::string& text = *texts[words[i].t].text;
-            wordEvidence(text.data() + words[i].w.start, (size_t)(words[i].w.end - words[i].w.start), langs, evidence[i]);
-            for (size_t l = 0; l < L && l < 64; l++) if (!((letters[i] >> l) & 1)) evidence[i][l] -= kLetterCost;
-        }
-        std::vector<float> score(evidence[0]), next(L);
-        std::vector<std::vector<int>> from(W, std::vector<int>(L, 0));
-        for (size_t i = 1; i < W; i++) {
-            size_t first = 0, second = 1;
-            if (score[second] > score[first]) std::swap(first, second);
-            for (size_t l = 2; l < L; l++) {
-                if (score[l] > score[first]) { second = first; first = l; }
-                else if (score[l] > score[second]) second = l;
-            }
-            const float cost = hard[i] ? 0.0f : words[i].sentence ? kSentenceSwitchCost : kSwitchCost;
-            for (size_t l = 0; l < L; l++) {
-                const size_t other = l == first ? second : first;
-                const float move = score[other] - cost;
-                if (move > score[l]) { next[l] = move + evidence[i][l]; from[i][l] = (int)other; }
-                else { next[l] = score[l] + evidence[i][l]; from[i][l] = (int)l; }
-            }
-            score.swap(next);
-        }
-        int at = 0;
-        for (size_t l = 1; l < L; l++) if (score[l] > score[(size_t)at]) at = (int)l;
-        for (size_t i = W; i-- > 0;) { label[i] = at; at = from[i][(size_t)at]; }
-    }
-    // The stretches of one path language, each named by ML Kit on its whole text.
-    struct Stretch { size_t first; size_t last; std::string lang; std::vector<float> p; int letters; };
-    std::vector<Stretch> stretches;
-    for (size_t first = 0; first < W;) {
-        size_t last = first;
-        while (last + 1 < W && label[last + 1] == label[first] && !hard[last + 1]) last++;
-        stretches.push_back({first, last, langs[(size_t)label[first]], std::vector<float>(L, 0.0f), 0});
-        first = last + 1;
+        const uint64_t a = lettersAllow(s, text.data() + words[i].w.start, (size_t)(words[i].w.end - words[i].w.start), info, true);
+        letters[i] = a ? a : everyLang;
     }
     auto sameRun = [&](size_t x, size_t y) { return words[x].t == words[y].t && words[x].r == words[y].r; };
-    // The languages every word of a stretch's letters allow (0: its words' letters
-    // rule each other out), and a language's index in `langs`.
-    auto lettersOf = [&](const Stretch& st) {
-        uint64_t a = everyLang;
-        for (size_t i = st.first; i <= st.last; i++) a &= letters[i];
-        return a;
-    };
-    auto indexOf = [&](const std::string& lang) {
-        for (size_t l = 0; l < L; l++) if (langs[l] == lang) return l;
-        return L;
-    };
-    auto allows = [](uint64_t allowed, size_t l) { return l < 64 && ((allowed >> l) & 1); };
-    // The stretch's text: each run's part of it, a whole run with the spaces and
-    // marks around its words, joined by a space between runs.
-    auto stretchText = [&](const Stretch& st) {
+    // A unit's text: each run's part of it -- a whole run with the spaces and
+    // marks around its words -- joined by a space between runs.
+    auto unitText = [&](size_t first, size_t last) {
         std::string joined;
-        for (size_t i = st.first; i <= st.last;) {
+        for(size_t i = first; i <= last;){
             size_t end = i;
-            while (end < st.last && sameRun(end + 1, i)) end++;
+            while(end < last && sameRun(end + 1, i)) end++;
             const ScriptRun& run = texts[words[i].t].runs[words[i].r];
             const int from = (i == 0 || !sameRun(i - 1, i)) ? run.offset : words[i].w.start;
             const int to = (end + 1 >= W || !sameRun(end + 1, i)) ? run.offset + run.bytes : words[end].w.end;
-            if (!joined.empty()) joined += ' ';
+            if(!joined.empty()) joined += ' ';
             joined.append(*texts[words[i].t].text, (size_t)from, (size_t)(to - from));
             i = end + 1;
         }
         return joined;
     };
-    // ML Kit on a stretch's whole text (its first 1024 bytes): how likely it
-    // makes each of `langs`, and the stretch's language, the likeliest -- the
-    // one it had when ML Kit names none of them.
-    auto askStretch = [&](Stretch& st) {
-        const size_t path = indexOf(st.lang);
-        const std::string joined = stretchText(st);
-        size_t ask = joined.size();
-        if (ask > 1024) {
-            ask = 1024;
-            while (ask > 0 && ((unsigned char)joined[ask] & 0xC0) == 0x80) ask--;
-        }
-        sharedAnswer(joined.data(), ask, s, langs, hintState, st.p);
-        st.letters = countLetters(joined.data(), joined.size());
-        size_t top, second;
-        rankOf(st.p, top, second);
-        if (top < L) st.lang = langs[top];
-        // Only a language every word's letters allow (lettersOf).
-        const uint64_t allowed = lettersOf(st);
-        if (allowed && allowed != everyLang && !allows(allowed, indexOf(st.lang)))
-            st.lang = langs[bestAllowed(allowed, st.p, path)];
-    };
-    for (Stretch& st : stretches) askStretch(st);
-    // Two neighbouring stretches stay apart only when ML Kit, on each one's whole
-    // text, makes its own language kKeepMargin (e^2.3, ten times) more likely
-    // than the other's. A clause of one language that a few words made look like
-    // another ("Всеки човек," in Bulgarian, "ज्या अर्थी," in Marathi) fails that
-    // and is joined to its neighbour, and the two are named again together -- ML
-    // Kit decides, not the words. Each join leaves one stretch fewer, so this
-    // ends.
-    auto margin = [&](const Stretch& st, const std::string& other) {
-        float own = 0.0f, theirs = 0.0f;
-        for (size_t l = 0; l < L; l++) {
-            if (langs[l] == st.lang) own = st.p[l];
-            if (langs[l] == other) theirs = st.p[l];
-        }
-        return leadOf(own, theirs);
-    };
-    for (size_t k = 0; k + 1 < stretches.size();) {
-        Stretch& a = stretches[k];
-        Stretch& b = stretches[k + 1];
-        // A stretch's letters that rule the other's language out confirm it too.
-        auto confirmed = [&](const Stretch& st, const std::string& other) {
-            return !allows(lettersOf(st), indexOf(other)) || margin(st, other) >= kKeepMargin;
-        };
-        const bool apart = hard[b.first] || (a.lang != b.lang && confirmed(a, b.lang) && confirmed(b, a.lang));
-        if (apart) { k++; continue; }
-        const std::string longer = (a.last - a.first >= b.last - b.first) ? a.lang : b.lang;
-        a.last = b.last;
-        stretches.erase(stretches.begin() + (std::ptrdiff_t)(k + 1));
-        stretches[k].lang = longer;
-        askStretch(stretches[k]);
-        if (k > 0) k--;
+    struct Unit { uint64_t own; size_t lang; bool sure; size_t pick; bool guest; int lettered; };
+    std::vector<Unit> named(units.size());
+    for(size_t u = 0; u < units.size(); u++){
+        Unit& n = named[u];
+        n.lettered = 0;
+        for(size_t i = units[u].first; i <= units[u].second; i++) n.lettered += words[i].w.letters ? 1 : 0;
+        const std::string joined = unitText(units[u].first, units[u].second);
+        // The sentence's letters and marks together (the danda, "۔" count here).
+        n.own = lettersAllow(s, joined.data(), joined.size(), info);
+        if(!n.own) n.own = everyLang;          // letters that rule each other out say nothing
+        n.guest = guest[units[u].first] != 0;
+        n.lang = L;
+        n.sure = false;
+        n.pick = L;
+        if(n.own != everyLang && oneBit(n.own)){ n.lang = firstBit(n.own); n.sure = true; continue; }
+        const Cld2Unit answer = cld2Unit(joined.data(), (int)joined.size(), s, hintState);
+        bool top = false;
+        n.pick = cld2Pick(answer, langs, n.own, top);
+        if(n.pick < L && top && answer.reliable && n.lettered >= kSureWords[s]){ n.lang = n.pick; n.sure = true; }
     }
-    // Sure, by ML Kit's own answer on the stretch's text: kSureLetters, kSureP,
-    // kSureLead -- and a single word only at kWordSureP (0.99): ML Kit is right
-    // in 98.9% of the Urdu and Arabic words it gives 0.9, and in all of those it
-    // gives 0.99.
-    auto wordsOf = [&](const Stretch& st) {
-        size_t n = 0;
-        for (size_t i = st.first; i <= st.last; i++) n += words[i].w.letters ? 1 : 0;
-        return n;
-    };
-    // And sure when its letters allow its language alone: "ٹ" is Urdu, read one
-    // letter at a time or not.
-    auto sure = [&](const Stretch& st) {
-        const uint64_t own = lettersOf(st);
-        if (own && (own & (own - 1)) == 0 && allows(own, indexOf(st.lang))) return true;
-        size_t top, second;
-        rankOf(st.p, top, second);
-        if (top == L) return false;
-        // kSureLead ahead of the next as well: at 0.99 that holds for every word
-        // (ln 99 > kSureLead) but one of a language ML Kit reads as another
-        // (readAsNamed: Assamese, which it gives Bengali's confidence).
-        const bool ahead = leadOf(st.p[top], second < L ? st.p[second] : 0.0f) >= kSureLead;
-        if (wordsOf(st) <= 1) return st.letters >= kWordSureLetters && st.p[top] >= kWordSureP && ahead;
-        return st.letters >= kSureLetters && st.p[top] >= kSureP && ahead;
-    };
-    if (stretches.size() == 1 && !sure(stretches[0])) {
-        // Not sure: the language the script was last read in, unless ML Kit
-        // puts its own answer kContextLead ahead of it -- on two words or more,
-        // or on one word it gives kWordLeanP; with no context, ML Kit's answer,
-        // and when it names none of `langs`, the script's first enabled
-        // language (AutoTTS's scriptLanguageFallback).
-        // Neither when the stretch's letters rule it out.
-        Stretch& st = stretches[0];
-        size_t top, second;
-        rankOf(st.p, top, second);
-        const uint64_t own = lettersOf(st) ? lettersOf(st) : everyLang;
-        // A guest text (above) is not read in the script's context.
-        const std::string context = guest[st.first] ? std::string() : contextLanguage(s, hintState);
-        size_t at = L;
-        for (size_t l = 0; l < L; l++) if (langs[l] == context && allows(own, l)) at = l;
-        if (at < L) {
-            const bool ownLean = top < L && top != at && st.letters >= kSureLetters
-                                 && (wordsOf(st) >= 2 || st.p[top] >= kWordLeanP)
-                                 && leadOf(st.p[top], st.p[at]) >= kContextLead;
-            if (!ownLean) st.lang = langs[at];
-        } else if (top == L) {
-            const char* fallback = scriptLanguageFallbackOf(*hintState, s);
-            st.lang = (fallback && allows(own, indexOf(fallback))) ? fallback : langs[bestAllowed(own, st.p, indexOf(st.lang))];
-        }
+    // The script's first enabled language (the table setLanguageHints builds),
+    // where nothing else names one.
+    size_t fallback = L;
+    {
+        const int f = scriptLanguageFallbackOf(*hintState, s);
+        const char* code = f == CLD2::UNKNOWN_LANGUAGE ? nullptr : CLD2::LanguageCode((CLD2::Language)f);
+        if(code) for(size_t l = 0; l < L; l++) if(canonicalLanguage(langs[l]) == canonicalLanguage(code)){ fallback = l; break; }
     }
-    // What the script was last read in: the last stretch of two words or more,
-    // or one ML Kit is sure of. (A letter or a lone word read on its own does
-    // not move it: that is how a text is read again, a piece at a time.)
-    for (size_t k = stretches.size(); k-- > 0;)
-        if (wordsOf(stretches[k]) >= 2 || sure(stretches[k])) { rememberContext(s, stretches[k].lang, hintState); break; }
-    std::vector<std::string> wordLang(W);
-    for (const Stretch& st : stretches)
-        for (size_t i = st.first; i <= st.last; i++) wordLang[i] = st.lang;
-    // A word ML Kit is all but certain of (certainWord), or whose letters only
-    // one language writes, is read in its own language, whatever its sentence
-    // is read in -- the sentence keeps the language it was named in above. A
-    // word's letters outrank ML Kit.
-    if (L >= 2) {
-        for (size_t i = 0; i < W; i++) {
-            if (!words[i].w.letters) continue;
-            const uint64_t own = letters[i];
-            if (own != everyLang && (own & (own - 1)) == 0) { wordLang[i] = langs[(size_t)__builtin_ctzll(own)]; continue; }
-            const std::string& text = *texts[words[i].t].text;
-            const char* bytes = text.data() + words[i].w.start;
-            const size_t len = (size_t)(words[i].w.end - words[i].w.start);
-            const size_t c = certainWord(bytes, len, langs);
-            // Not when a language ML Kit reads as that one (Assamese, as
-            // Bengali) is as allowed: ML Kit cannot be certain between them.
-            bool readAsToo = false;
-            for (size_t l = 0; l < L && c < L; l++) if (info[l].readAs == (int)c && allows(own, l)) readAsToo = true;
-            if (c < L && allows(own, c) && !readAsToo) { wordLang[i] = langs[c]; continue; }
-            if (!allows(own, indexOf(wordLang[i]))) {
-                std::vector<float> p;
-                wordAnswer(bytes, len, langs, p);
-                wordLang[i] = langs[bestAllowed(own, p, (size_t)label[i])];
+    const std::string context = contextLanguage(s, hintState);
+    size_t contextAt = L;
+    for(size_t l = 0; l < L; l++) if(canonicalLanguage(langs[l]) == canonicalLanguage(context)) contextAt = l;
+    for(size_t u = 0; u < units.size(); u++){
+        Unit& n = named[u];
+        if(n.sure) continue;
+        size_t lang = L;
+        // Not sure: the language the script was last read in (not for a guest);
+        // then CLD2's best guess; then the script's first enabled language.
+        // Not the sentence beside it in the same text: measured, a short
+        // sentence of one language beside one of another (a Marathi line after
+        // a Hindi one) went with its neighbour -- the two languages of such a
+        // pair both right 93.9% without that, 84.3% with it.
+        if(!n.guest && contextAt < L && allows(n.own, contextAt)) lang = contextAt;
+        if(lang == L) lang = n.pick;
+        if(lang == L && fallback < L && allows(n.own, fallback)) lang = fallback;
+        if(lang == L) lang = n.own != everyLang ? firstBit(n.own) : (fallback < L ? fallback : 0);
+        n.lang = lang;
+    }
+    // What the script was last read in: the last sentence that was sure (not a
+    // guest). A label read again on its own does not move it.
+    for(size_t u = units.size(); u-- > 0;)
+        if(named[u].sure && !named[u].guest){ rememberContext(s, langs[named[u].lang], hintState); break; }
+    std::vector<size_t> wordLang(W, 0);
+    for(size_t u = 0; u < units.size(); u++)
+        for(size_t i = units[u].first; i <= units[u].second; i++) wordLang[i] = named[u].lang;
+    // A word whose letters say it is one other language is read in it; the
+    // words between two such words of the same language join them.
+    if(lettersSwitchWords(s) && L >= 2){
+        for(size_t u = 0; u < units.size(); u++){
+            const size_t own = named[u].lang;
+            size_t lastForeign = W;
+            size_t lastLang = L;
+            for(size_t i = units[u].first; i <= units[u].second; i++){
+                if(!words[i].w.letters) continue;
+                const uint64_t a = letters[i];
+                if(a == everyLang || allows(a, own) || !oneBit(a)) continue;
+                const size_t f = firstBit(a);
+                if(lastForeign < W && lastLang == f){
+                    bool fits = true;
+                    for(size_t k = lastForeign + 1; k < i && fits; k++)
+                        if(words[k].w.letters && !allows(letters[k], f)) fits = false;
+                    if(fits) for(size_t k = lastForeign + 1; k < i; k++) wordLang[k] = f;
+                }
+                wordLang[i] = f;
+                lastForeign = i;
+                lastLang = f;
             }
         }
     }
     // Pieces: a word ends where the next word of its run starts, the run's last
     // word at the run's end.
-    for (size_t i = 0; i < W; i++) {
+    for(size_t i = 0; i < W; i++){
         const Word& w = words[i];
         const ScriptRun& run = texts[w.t].runs[w.r];
         const bool lastOfRun = i + 1 >= W || words[i + 1].t != w.t || words[i + 1].r != w.r;
         const int end = lastOfRun ? run.offset + run.bytes : words[i + 1].w.start;
-        texts[w.t].pieces[w.r].push_back({end, wordLang[i]});
+        texts[w.t].pieces[w.r].push_back({end, langs[wordLang[i]]});
     }
-    // A run with no word in it (none can have: a run starts at a letter) still
-    // gets its language.
-    for (SpanText& t : texts) {
-        if (!t.named) continue;
-        for (size_t r = 0; r < t.runs.size(); r++)
-            if (t.runs[r].script == s && t.pieces[r].empty())
-                t.pieces[r].push_back({t.runs[r].offset + t.runs[r].bytes, W ? wordLang[0] : langs[0]});
+    // A run with no word in it (none can have one: a run starts at a letter)
+    // still gets its language.
+    for(SpanText& t : texts){
+        if(!t.named) continue;
+        for(size_t r = 0; r < t.runs.size(); r++)
+            if(t.runs[r].script == s && t.pieces[r].empty())
+                t.pieces[r].push_back({t.runs[r].offset + t.runs[r].bytes, W ? langs[wordLang[0]] : langs[0]});
     }
 }
 
-// Every run is named. A script one enabled language writes (or none, or a script
-// one language is read in) is named run by run (nameRunAlone); a script two or
-// more enabled languages write is named word by word (nameSharedScript), over
+// Every run is named. A script one enabled language writes (or none, or a
+// script one language is read in) run by run (nameRunAlone); a script two or
+// more enabled languages write sentence by sentence (nameSharedSentences), over
 // every text of the utterance together -- processDirect's chunks are one
-// utterance -- so a word of another script standing between two of its runs
-// does not leave either alone to be guessed.
+// utterance, so an English word inside an Urdu sentence does not leave the
+// Urdu on either side of it to be guessed alone.
 static void nameSpanTexts(std::vector<SpanText>& texts, const HintStatePtr& hintState){
     std::vector<std::string> slotLangs[7];
-    for (int s = 1; s <= 6; s++) slotLanguages(s, hintState->codes, slotLangs[s]);
-    for (SpanText& t : texts) {
-        if (!t.named) continue;
+    for(int s = 1; s <= 6; s++) slotLanguages(s, hintState->codes, slotLangs[s]);
+    for(SpanText& t : texts){
+        if(!t.named) continue;
         t.pieces.assign(t.runs.size(), {});
-        for (size_t r = 0; r < t.runs.size(); r++) {
+        for(size_t r = 0; r < t.runs.size(); r++){
             const ScriptRun& run = t.runs[r];
-            if (run.script >= 1 && run.script <= 6 && slotLangs[run.script].size() >= 2) continue;
+            if(run.script >= 1 && run.script <= 6 && slotLangs[run.script].size() >= 2) continue;
             t.pieces[r].push_back({run.offset + run.bytes, nameRunAlone(*t.text, run, hintState)});
         }
     }
-    for (int s = 1; s <= 6; s++)
-        if (slotLangs[s].size() >= 2) nameSharedScript(texts, s, slotLangs[s], hintState);
+    for(int s = 1; s <= 6; s++)
+        if(slotLangs[s].size() >= 2) nameSharedSentences(texts, s, slotLangs[s], hintState);
 }
 
 // The named runs of one text as nativeGetLanguages carries them: lang, latin
@@ -3531,6 +3043,7 @@ static std::vector<std::string> spanTriples(SpanText& t, bool blankWhole){
     };
     for (size_t r = 0; r < t.runs.size(); r++) {
         const ScriptRun& run = t.runs[r];
+        // latin = (script == 1); script 0 (nothing classified) is latin too.
         const bool latin = run.script == 1 || run.script == 0;
         int at = run.offset;
         for (const auto& piece : t.pieces[r]) {
@@ -3562,7 +3075,6 @@ static std::vector<std::string> spanTriples(SpanText& t, bool blankWhole){
     }
     return flat;
 }
-
 // The spans of one text: lang, latin flag, text triples, flattened, exactly as
 // nativeFoldAndDetect's array carries them.
 static std::vector<std::string> languageSpansFlat(const std::string& text, bool blankWhole = false){
@@ -3570,7 +3082,7 @@ static std::vector<std::string> languageSpansFlat(const std::string& text, bool 
     std::vector<SpanText> texts(1);
     texts[0].text = &text;
     texts[0].named = true;
-    scanScriptRuns(text, *hintState, texts[0].runs);
+    scanScriptRuns(text, texts[0].runs);
     nameSpanTexts(texts, hintState);
     return spanTriples(texts[0], blankWhole);
 }
@@ -3608,37 +3120,39 @@ static std::vector<std::string> foldAndSpansFlat(const std::string& text, bool s
     }
     return flat;
 }
-// processDirect's records: for each chunk of type 0, 1 or 2 that is not empty,
-// what foldAndSpansFlat(chunk, singleStops, true, true) answers for it -- the
-// fold slot as "" (the record carries the chunk's text, which is the fold:
-// buildMixChunks folded it), then the triples, a span covering the whole chunk
-// as "" -- and nothing for any other chunk. Unlike foldAndSpansFlat one chunk
-// at a time, the chunks' runs are named together (nameSpanTexts), the chunks
-// in between read for their sentence ends.
+// processDirect's records (mix and multilingual): for each chunk of type 0, 1
+// or 2 that is not empty, what foldAndSpansFlat(chunk, singleStops, true, true)
+// answers for it -- the fold slot as "" (the record carries the chunk's text,
+// which is the fold: buildMixChunks folded it), then the triples, a span
+// covering the whole chunk as "" -- and nothing for any other chunk. Unlike
+// foldAndSpansFlat one chunk at a time, the chunks' runs are named together
+// (nameSpanTexts): the chunks are one utterance, so a sentence of a shared
+// script that an English word or a number cuts into chunks is still ONE
+// sentence, named once; the chunks in between are read for their sentence ends.
 static std::vector<std::vector<std::string>> chunksSpansFlat(const std::vector<ChunkResult>& chunks, bool singleStops){
     std::vector<std::vector<std::string>> out(chunks.size());
     const HintStatePtr hintState = currentHintState();
     std::vector<SpanText> texts(chunks.size());
-    for (size_t i = 0; i < chunks.size(); i++) {
+    for(size_t i = 0; i < chunks.size(); i++){
         texts[i].text = &chunks[i].text;
-        if (chunks[i].type < 0 || chunks[i].type > 2 || chunks[i].text.empty()) continue;
+        if(chunks[i].type < 0 || chunks[i].type > 2 || chunks[i].text.empty()) continue;
         out[i].emplace_back();
-        // The UTF-16 length: with singleStops a single unit is answered
-        // without spans (foldAndSpansFlat).
+        // The UTF-16 length: with singleStops a single unit is answered without
+        // spans (foldAndSpansFlat).
         const std::string& t = chunks[i].text;
         int units = 0;
-        for (size_t k = 0; k < t.size() && units < 2; k++) {
+        for(size_t k = 0; k < t.size() && units < 2; k++){
             unsigned char b = (unsigned char)t[k];
-            if ((b & 0xC0) == 0x80) continue;
+            if((b & 0xC0) == 0x80) continue;
             units += (b >= 0xF0) ? 2 : 1;
         }
-        if (singleStops && units == 1) continue;
+        if(singleStops && units == 1) continue;
         texts[i].named = true;
-        scanScriptRuns(t, *hintState, texts[i].runs);
+        scanScriptRuns(t, texts[i].runs);
     }
     nameSpanTexts(texts, hintState);
-    for (size_t i = 0; i < chunks.size(); i++) {
-        if (!texts[i].named) continue;
+    for(size_t i = 0; i < chunks.size(); i++){
+        if(!texts[i].named) continue;
         std::vector<std::string> triples = spanTriples(texts[i], true);
         out[i].insert(out[i].end(), std::make_move_iterator(triples.begin()), std::make_move_iterator(triples.end()));
     }
@@ -3732,6 +3246,16 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv* e
 }
 
 // ==========================================================================
+//  THE TABLES, READ BACK AT AN UTTERANCE START IF THE KERNEL DROPPED THEM
+//  (image_warm.h step 3). One mutex and a signal on the synthesis thread; the
+//  worker does the rest.
+// ==========================================================================
+extern "C" JNIEXPORT void JNICALL
+Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeRewarmTables(JNIEnv*, jclass){
+    evwarm::requestRewarm();
+}
+
+// ==========================================================================
 //  RegisterNatives: every entry point bound at load, ONE AT A TIME, so a
 //  signature that ever drifted from the Kotlin declaration costs only that
 //  method its binding (ART then finds it by its exported name, as before) and
@@ -3757,75 +3281,11 @@ static void registerNatives(JNIEnv* env){
         {const_cast<char*>("detectWindowOrSpans"),
          const_cast<char*>("(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZ)[Ljava/lang/String;"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans)},
+        {const_cast<char*>("nativeRewarmTables"), const_cast<char*>("()V"),
+         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeRewarmTables)},
     };
     for (const JNINativeMethod& m : methods) {
         if (env->RegisterNatives(cls, &m, 1) != JNI_OK) env->ExceptionClear();
     }
     env->DeleteLocalRef(cls);
-}
-
-// ==========================================================================
-//  ML KIT, ASKED FROM HERE (owner, 2026-10-28: "ML Kit use karenge har jagah").
-//  JNI_OnLoad finds EasyVoiceTtsService.mlkitIdentify (Kotlin; kept by
-//  proguard-rules.pro, since only this file calls it) and installs jniIdentify
-//  as the language identifier. It runs on the thread that is detecting -- one
-//  that called into this library from Java, so it is attached -- and hands the
-//  text to Kotlin, which asks ML Kit and answers its languages as lines of
-//  "tag confidence-in-millionths" (integers, so no locale can read them).
-// ==========================================================================
-static JavaVM* g_javaVm = nullptr;
-static jclass g_serviceClass = nullptr;
-static jmethodID g_mlkitIdentify = nullptr;
-static int jniIdentify(const char* utf8, size_t len, char (*tags)[16], float* confidences, int max){
-    JNIEnv* env = nullptr;
-    if(!g_javaVm || g_javaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return 0;
-    jstring text = newJavaString(env, std::string(utf8, len));
-    if(!text){ env->ExceptionClear(); return 0; }
-    jstring reply = static_cast<jstring>(env->CallStaticObjectMethod(g_serviceClass, g_mlkitIdentify, text));
-    env->DeleteLocalRef(text);
-    if(env->ExceptionCheck()){
-        env->ExceptionClear();
-        if(reply) env->DeleteLocalRef(reply);
-        return 0;
-    }
-    std::string lines;
-    const bool read = jstringToStd(env, reply, lines);
-    if(reply) env->DeleteLocalRef(reply);
-    if(!read){ env->ExceptionClear(); return 0; }
-    int n = 0;
-    for(size_t at = 0; at < lines.size() && n < max;){
-        size_t end = lines.find('\n', at);
-        if(end == std::string::npos) end = lines.size();
-        const size_t space = lines.find(' ', at);
-        if(space != std::string::npos && space > at && space < end && space - at < 16 && space + 1 < end){
-            long millionths = 0;
-            bool digits = true;
-            for(size_t i = space + 1; i < end && digits; i++){
-                const char c = lines[i];
-                if(c < '0' || c > '9') digits = false;
-                else if(millionths < 1000000) millionths = millionths * 10 + (c - '0');
-            }
-            if(digits){
-                memcpy(tags[n], lines.data() + at, space - at);
-                tags[n][space - at] = '\0';
-                confidences[n] = (float)std::min(millionths, 1000000L) / 1000000.0f;
-                n++;
-            }
-        }
-        at = end + 1;
-    }
-    return n;
-}
-static void installLanguageIdentifier(JavaVM* vm, JNIEnv* env){
-    jclass cls = env->FindClass("com/sachinbaria/easyvoice/EasyVoiceTtsService");
-    if(!cls){ env->ExceptionClear(); return; }
-    jmethodID method = env->GetStaticMethodID(cls, "mlkitIdentify", "(Ljava/lang/String;)Ljava/lang/String;");
-    if(!method){ env->ExceptionClear(); env->DeleteLocalRef(cls); return; }
-    jclass global = static_cast<jclass>(env->NewGlobalRef(cls));
-    env->DeleteLocalRef(cls);
-    if(!global){ env->ExceptionClear(); return; }
-    g_serviceClass = global;
-    g_mlkitIdentify = method;
-    g_javaVm = vm;
-    evSetLanguageIdentifier(jniIdentify);
 }

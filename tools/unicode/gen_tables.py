@@ -179,6 +179,7 @@ EMOJI = (prop("emoji-data.txt", "Extended_Pictographic") | prop("emoji-data.txt"
         - {0x23, 0x2A, 0x200D} - set(range(0x30, 0x3A))
 BIDI = prop("PropList.txt", "Bidi_Control")
 LETTER = {c for c, v in GC.items() if v in ("Lu", "Ll", "Lt", "Lm", "Lo")}
+MARK = {c for c, v in GC.items() if v in ("Mn", "Mc", "Me")}
 LATIN = {c for c, s in SCRIPT.items() if s == "Latin"}
 LCI = {c for c, s in SCRIPT.items() if s in ("Latin", "Common", "Inherited")}
 
@@ -576,6 +577,7 @@ h.append("template <size_t N> static inline uint64_t uniMask(const UniRangeM (&t
 h.append("// Extended_Pictographic + Emoji_Component, minus # * 0-9 and ZWJ.\n" + c_ranges("kUniEmoji", merge(EMOJI)) + "\n")
 h.append("// Bidi_Control (PropList).\n" + c_ranges("kUniBidiControl", merge(BIDI)) + "\n")
 h.append("// General_Category L* -- Java's Character.isLetter.\n" + c_ranges("kUniLetter", merge(LETTER)) + "\n")
+h.append("// General_Category M* (Mn, Mc, Me): the marks a word's letters carry.\n" + c_ranges("kUniMark", merge(MARK)) + "\n")
 h.append("// Script=Latin.\n" + c_ranges("kUniLatin", merge(LATIN)) + "\n")
 h.append("// The span detector's script slot of each code point from U+0080 (see the generator).\n" + c_vranges("kUniSpanSlot", span) + "\n")
 h.append("// The slots a neutral code point's Script_Extensions name, as bits (1 << slot).\n" + c_mranges("kUniScxMask", scxm) + "\n")

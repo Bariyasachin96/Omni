@@ -79,9 +79,7 @@ import androidx.lifecycle.lifecycleScope
 // and not on another. 48dp is Material's own minimum touch target, comfortably
 // past the ~8dp touch slop `draggable` has already absorbed before it reports
 // anything, so a wobble while scrolling vertically cannot reach it.
-// Voice setup's swipe between languages uses the same distance (owner,
-// 2026-10-29), so one flick means the same on both screens.
-val SWIPE_THRESHOLD = 48.dp
+private val SWIPE_THRESHOLD = 48.dp
 class MainActivity : EvActivity() {
     // The Test button's own client. AutoTTS's NewSettingsActivity creates two of
     // these and shuts down NEITHER -- its whole onDestroy is
@@ -124,7 +122,7 @@ class MainActivity : EvActivity() {
     // for this screen to come back (onResume) -- an event, not a delay.
     private var inFront = false
     private var pendingPublish: (() -> Unit)? = null
-    private var scanLine by mutableStateOf("Checking your TTS engines")
+    private var scanLine by mutableStateOf("")
     private var modeRefresh by mutableIntStateOf(0)
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -144,6 +142,7 @@ class MainActivity : EvActivity() {
         // is drawn, so it never delays a screen reader by a millisecond.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        scanLine = getString(R.string.scan_checking_engines)
         LangStore.loadModeLangs(this)
         LangStore.loadMode(this)
         LangStore.loadFlags(this)
@@ -189,11 +188,11 @@ class MainActivity : EvActivity() {
                         if (entry != null) {
                             LangStore.clearConfiguration(this, entry)
                             if (isRequiredLanguage(entry.iso3)) {
-                                Toast.makeText(this, "Configuration deleted. " + entry.displayName + " is needed by the current mode, so it stays in the list", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this, getString(R.string.toast_configuration_deleted_kept, entry.displayName), Toast.LENGTH_LONG).show()
                             } else {
                                 entry.disabled = true
                                 LangStore.persistDisabled(this)
-                                Toast.makeText(this, entry.displayName + " configuration deleted", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, getString(R.string.toast_configuration_deleted, entry.displayName), Toast.LENGTH_SHORT).show()
                             }
                             modeRefresh++
                         }
@@ -204,11 +203,11 @@ class MainActivity : EvActivity() {
                         val entry = LangStore.entryAt(index)
                         if (entry != null) {
                             if (isRequiredLanguage(entry.iso3)) {
-                                Toast.makeText(this, entry.displayName + " is needed by the current mode, so it cannot be turned off", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this, getString(R.string.toast_language_required, entry.displayName), Toast.LENGTH_LONG).show()
                             } else {
                                 entry.disabled = true
                                 LangStore.persistDisabled(this)
-                                Toast.makeText(this, entry.displayName + " disabled", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, getString(R.string.toast_language_disabled, entry.displayName), Toast.LENGTH_SHORT).show()
                                 modeRefresh++
                             }
                         }
@@ -292,7 +291,7 @@ fun MainScreen(
     requestNotificationPermission: () -> Unit
 ) {
     val context = LocalContext.current
-    val pageTitles = listOf("Main Settings", "Configuration", "Advanced")
+    val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration), stringResource(R.string.tab_advanced))
     val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_tab_advanced)
     // Reading the mode is cheap; the language list is NOT (it rebuilds LangStore
     // and commits), so it is built inside the Configuration page instead, which
@@ -353,9 +352,10 @@ fun MainScreen(
             // trade they already made when they rejected drawing the google
             // radio to keep that setting reachable.
             if (!scanning && currentPage == 0 && readingMode !in HIDDEN_MODES) {
-                val modeTitle = modeRowSpecs.firstOrNull { it.first == readingMode }?.second
+                val modeTitleRes = modeRowSpecs.firstOrNull { it.first == readingMode }?.second
                 val settingsName =
-                    if (modeTitle == null) "Mode settings" else modeTitle + " settings"
+                    if (modeTitleRes == null) stringResource(R.string.mode_settings)
+                    else stringResource(R.string.mode_settings_of, stringResource(modeTitleRes))
                 val openSettings = { onOpenModeSettings(readingMode) }
                 // BOTH FABs MOVED BACK TO THE CONTAINER PAIR (owner, 2026-09-17),
                 // which is also Material's own default for a FAB. They were
@@ -377,15 +377,16 @@ fun MainScreen(
                     // name is longer than the visible word, "<Mode> settings",
                     // so it is stated and the short label is silenced.
                     modifier = Modifier.semantics { contentDescription = settingsName },
-                ) { FabLabel(R.drawable.ic_settings, "Settings") }
+                ) { FabLabel(R.drawable.ic_settings, stringResource(R.string.fab_settings)) }
             }
             if (!scanning && currentPage == 1 && showAddLanguage) {
+                val addLanguage = stringResource(R.string.add_language)
                 ExtendedFloatingActionButton(
                     onClick = onAddLanguage,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.semantics { contentDescription = "Add language" },
-                ) { FabLabel(R.drawable.ic_add, "Add language") }
+                    modifier = Modifier.semantics { contentDescription = addLanguage },
+                ) { FabLabel(R.drawable.ic_add, addLanguage) }
             }
         },
         topBar = {
@@ -489,10 +490,14 @@ fun MainScreen(
                     // because it held nothing but a title until the menu was added.
                     if (!scanning) {
                     var menuOpen by remember { mutableStateOf(false) }
+                    val moreOptions = stringResource(R.string.more_options)
+                    val ttsSettings = stringResource(R.string.menu_tts_settings)
+                    val aboutHelp = stringResource(R.string.menu_about_help)
+                    val noTtsSettings = stringResource(R.string.toast_no_tts_settings)
                     Box {
                         IconButton(
                             onClick = { menuOpen = true },
-                            modifier = Modifier.semantics { contentDescription = "More options" }
+                            modifier = Modifier.semantics { contentDescription = moreOptions }
                         ) {
                             Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null)
                         }
@@ -502,7 +507,7 @@ fun MainScreen(
                                 try {
                                     context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 } catch (_: android.content.ActivityNotFoundException) {
-                                    Toast.makeText(context, "TTS settings are not available on this device.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, noTtsSettings, Toast.LENGTH_SHORT).show()
                                 }
                             }
                             val openAbout = {
@@ -510,14 +515,14 @@ fun MainScreen(
                                 context.startActivity(Intent(context, AboutActivity::class.java))
                             }
                             DropdownMenuItem(
-                                text = { SilentText("TTS Settings") },
+                                text = { SilentText(ttsSettings) },
                                 onClick = openTtsSettings,
-                                modifier = Modifier.semantics { contentDescription = "TTS Settings" }
+                                modifier = Modifier.semantics { contentDescription = ttsSettings }
                             )
                             DropdownMenuItem(
-                                text = { SilentText("About Easy Voice") },
+                                text = { SilentText(aboutHelp) },
                                 onClick = openAbout,
-                                modifier = Modifier.semantics { contentDescription = "About Easy Voice" }
+                                modifier = Modifier.semantics { contentDescription = aboutHelp }
                             )
                         }
                     }
@@ -567,6 +572,7 @@ fun MainScreen(
             }
         }
     ) { innerPadding ->
+        val settingsPane = stringResource(R.string.settings_pane)
         if (scanning) {
             ResponsiveContent(padding = innerPadding) {
                 // Scrollable so the headline is still reachable at the largest
@@ -582,7 +588,7 @@ fun MainScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "Finding the languages and voices on your device",
+                        text = stringResource(R.string.scan_headline),
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                         // The first screen the app ever shows, and it was the only
@@ -611,7 +617,7 @@ fun MainScreen(
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize()
-                    .semantics { paneTitle = "Easy Voice settings" }
+                    .semantics { paneTitle = settingsPane }
             ) {
                 // A plain Box, NOT a HorizontalPager, and this is a hard rule.
                 //

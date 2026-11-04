@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
@@ -209,9 +210,9 @@ fun LanguagesScreen() {
     if (readingMode == "none" || readingMode == "dual") {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
-                SectionHeader("Languages")
+                SectionHeader(stringResource(R.string.languages_header))
                 Text(
-                    text = "Dual languages mode does not use this list.",
+                    text = stringResource(R.string.languages_not_used),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -329,9 +330,9 @@ fun LanguagesScreen() {
                     .heightIn(max = if (evIsCompactHeight()) 140.dp else 280.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-            SectionHeader("Languages")
+            SectionHeader(stringResource(R.string.languages_header))
             Text(
-                text = "Pick the languages you use. The list only shows what your installed engines can speak, so install another engine if the one you want is missing.",
+                text = stringResource(R.string.languages_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -340,7 +341,7 @@ fun LanguagesScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EvButton(
-                    "Select all",
+                    stringResource(R.string.select_all),
                     Modifier.weight(1f),
                     onClick = {
                         for (index in visibleIdx) if (index < checked.size) checked[index] = true
@@ -352,7 +353,7 @@ fun LanguagesScreen() {
                     }
                 )
                 EvButton(
-                    "Clear all",
+                    stringResource(R.string.clear_all),
                     Modifier.weight(1f),
                     onClick = {
                         for (index in visibleIdx) if (index < checked.size) checked[index] = false
@@ -397,6 +398,7 @@ fun LanguagesScreen() {
                 // filter actually leaves on screen, which "Show selected" never
                 // did. (Owner asked for the accessibility attributes to be put
                 // right everywhere, 2026-09-02.)
+                val myLanguages = stringResource(R.string.my_languages)
                 FilterChip(
                     selected = showSelectedOnly,
                     onClick = {
@@ -422,19 +424,19 @@ fun LanguagesScreen() {
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        SilentText("My languages")
+                        SilentText(myLanguages)
                     },
                     // FilterChip itself sets Role.Checkbox, the selected state and
                     // the click; the delegate turns that state into "Selected" /
                     // "Not selected" from androidx's own strings, which is why the
                     // label stays free of a state word. Only the name is added.
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "My languages" }
+                    modifier = Modifier.weight(1f).semantics { contentDescription = myLanguages }
                 )
             }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search languages") },
+                label = { Text(stringResource(R.string.search_languages)) },
                 singleLine = true,
                 // A search field is the one place in this app where an icon is
                 // genuinely load-bearing rather than decoration: Material's own
@@ -454,9 +456,10 @@ fun LanguagesScreen() {
                 // without a contentDescription -- EditableContentDescCheck.
                 trailingIcon = {
                     if (query.isNotEmpty()) {
+                        val clearSearch = stringResource(R.string.clear_search)
                         IconButton(
                             onClick = { query = "" },
-                            modifier = Modifier.semantics { contentDescription = "Clear search" }
+                            modifier = Modifier.semantics { contentDescription = clearSearch }
                         ) {
                             Icon(painterResource(R.drawable.ic_close), contentDescription = null)
                         }
@@ -471,8 +474,8 @@ fun LanguagesScreen() {
             // nothing to perceive, so it gets a message.
             if (visibleIdx.isEmpty()) {
                 Text(
-                    text = if (showSelectedOnly) "No languages are selected yet."
-                           else "No languages match your search.",
+                    text = if (showSelectedOnly) stringResource(R.string.no_languages_selected)
+                           else stringResource(R.string.no_languages_match),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
@@ -493,13 +496,13 @@ fun LanguagesScreen() {
                     .semantics { collectionInfo = CollectionInfo(rowCount = visibleIdx.size, columnCount = 1) }
             ) {
                 if (grouped) {
-                    item { SectionHeader(regionName + " languages") }
+                    item { SectionHeader(stringResource(R.string.region_languages, regionName)) }
                     items(regionIdx.size) { position ->
                         val index = regionIdx[position]
                         LanguageCheckRow(labels[index], index < checked.size && checked[index],
                             position) { newValue -> onRowToggled(index, newValue) }
                     }
-                    item { SectionHeader("All languages") }
+                    item { SectionHeader(stringResource(R.string.all_languages)) }
                     items(otherIdx.size) { position ->
                         val index = otherIdx[position]
                         LanguageCheckRow(labels[index], index < checked.size && checked[index],

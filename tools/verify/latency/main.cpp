@@ -4,7 +4,7 @@
 // where start-to-first-speak is 8-12 ms. The report is about a text of 25 to 30
 // paragraphs, which no log covers, so this measures that case against the REAL
 // native core rather than guessing at it: the same tts_engine_core.cpp the app
-// loads, with a genuine JNIEnv.
+// loads, linked with CLD2, with a genuine JNIEnv.
 //
 // What it times is the work that must finish before speakChunk(true) runs:
 // buildMixChunks (through processDirect) and then one detection per chunk, which
@@ -15,7 +15,6 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
-#include "mlkit.h"
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
@@ -67,9 +66,6 @@ static std::string buildText(int paragraphs){
 }
 
 int main(){
-    // ML Kit as the core's language identifier (tools/mlkit): Devanagari here is
-    // shared by Hindi and Marathi, so the core asks it, as on a phone
-    installMlKit();
     JavaVMInitArgs a; a.version = JNI_VERSION_1_8; a.nOptions = 0; a.options = nullptr; a.ignoreUnrecognized = JNI_TRUE;
     JavaVM* vm = nullptr;
     if (JNI_CreateJavaVM(&vm, (void**)&env, &a) != JNI_OK) { printf("no JVM\n"); return 2; }

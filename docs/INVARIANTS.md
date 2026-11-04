@@ -27,9 +27,7 @@ afterwards.
 
 **Why.** `pushLanguageSets` is AutoTTS's `s0()`. It recomputes the enabled-ISO
 set from the *live* list and hands it to `NativeEngine.setLanguageHints`, which
-rebuilds the per-script fallback table and the list of enabled languages the
-native detector may choose among (CLD2 was steered with them until it left the
-app on 2026-10-21). AutoTTS
+rebuilds the two per-script tables the native detector steers CLD2 with. AutoTTS
 does this at **all eleven** of its rebuild sites, inside the same
 `synchronized` block, without exception. A rebuild that does not push leaves the
 detector hinting at the previous list.
@@ -60,9 +58,8 @@ select-all / clear-all / row tap change the disabled flag and call `n.y()`
 hints, and may only be called where the list was just loaded or rebuilt.
 `pushDetectSetsOnly()` is the per-utterance call and must never send hints.
 
-**Why.** The hints are what the detector may answer: the enabled languages
-of a script are the only candidates for a span of it (and until 2026-10-21 CLD2
-took its per-script language hint from the same list) -- so the list decides which
+**Why.** The hints steer the detector — CLD2 takes them as its per-script
+language hint is derived from that list — so it decides which
 languages may be named at all. `LangStore.languages` is a shared static that the
 settings screens rebuild, and **not always whole**: `dualLangList` is two
 entries, and `voiceLanguageLabels` uses `onlyEnabled = true`. Re-deriving the
@@ -345,61 +342,12 @@ That is the second time this exact trap has been hit; `selftest.sh` found both.
 
 ---
 
-## 16. Google's ML Kit is the language identifier — no CLD2, CLD3 or model of ours
+## 16. CLD2 is the only detector — CLD3 must not come back
 
 **Rule.** No `cld3*`, `useCld3*`, `NNetLanguageIdentifier` or `isRomanisedTag`
-symbol, no `CLD2::` call, `compact_lang_det` header, `ExtDetectLanguageSummary`
-or `cld2_src` in the core, its headers or the Kotlin, and no `cld2` / `cld3` /
-`protobuf` / `protoc` in `CMakeLists.txt` or `build.yml` (comments stripped).
-Since 2026-10-28 also no model header (`langnb.h`, `langblend.h`, `langhan.h`,
-`langid.h`, `langid_model.h`) in app/src/main/cpp and none of their functions
-(`lidClassify`, `kLidLabels`, `blendDetectors`, `nbScore`, `orthoSegment`,
-`hanIn`) in the core. Both halves are checked by `invariants.sh` and
-negative-tested in `selftest.sh`.
-
-**Every model of ours went on 2026-10-28** at the owner's instruction: *"koi
-model rakhna hi nahin ... ML Kit use karenge har jagah ... aur Unicode use
-karenge ... yah sab jhanjhat hi nahin rakhenge."* The core reads a text's script
-from the Unicode tables; where the text has to name a language -- a span of a
-script two or more enabled languages write, a span of a shared script none of
-them writes, every window of auto and Google mode -- it asks Google's ML Kit
-library (`com.google.mlkit:language-id`, the bundled model) through
-`EasyVoiceTtsService.mlkitIdentify` (Kotlin), which `JNI_OnLoad` installs. Of the
-enabled languages of the script, the one ML Kit gives the most is read; when it
-names none of them, the script's first enabled language (AutoTTS's
-scriptLanguageFallback). Measured with ML Kit's own library on the language
-suite's held-out half (`tools/verify/langsuite`, 35,212 texts where 2+ enabled
-languages share a script): 90.0% (97.1% with the models it replaced); Assamese
-beside Bengali 0% (ML Kit has no Assamese); the owner's {hi, en, gu} reads every
-voice exactly as before in mix mode (corebytes: 0 differ).
-
-**ML Kit answers on the thread that asks (2026-10-29, `invariants.sh` #16b).** Owner:
-*"speed bahut fast chahie ... Jitna fast ho sakta hai"*. At its default options ML Kit runs
-every identification on its own `MlKitThreadPool` (common 18.11.0: `ExecutorSelector` hands
-`LanguageIdentifierImpl` that pool unless the options name an executor, and
-`ModelResource.callAfterLoad` submits through its `TaskQueue`), so each word cost the
-detecting thread two thread switches -- desktop JVM, a hand-off and wait 31 us against 0.3
-inline, more on a phone -- and an utterance's shared-script words are asked one after
-another (the owner's 16-line text: 86). The client is built with
-`LanguageIdentificationOptions.Builder().setExecutor { it.run() }`: the same model, the same
-call, the same answer, on the synthesis thread at its priority. `TaskQueue` still runs one
-identification at a time (one asked while another runs is run by that thread straight after;
-the asker waits in `Tasks.await`). Because the work now runs on the caller's thread,
-`mlkitIdentify` answers "" on the main thread **before** asking (nothing detects there; the
-main thread got no answer before either). `preloadLanguageIdentifier` reads the model in at
-service start on a background thread, so the first text that asks does not wait for it.
-
-**CLD2 went on 2026-10-21** at the owner's instruction: *"jahan per CLD2 kam
-karega vahan per ab ML Kit kam karega ... CLD2 hata do."* Measured first, on the
-language suite's held-out half (35,212 texts where 2+ enabled languages share a
-script): 96.2% with CLD2, 96.1% without; with the context 99.79 / 98.63 / 96.42 /
-94.11% against 99.78 / 98.63 / 96.45 / 94.16%. Auto mode, on the same texts
-through the real core (`tools/verify/automode`), is BETTER without it in every
-set (es/fr/de/pt/it 97.86 -> 99.27%, id+ms 98.71 -> 99.42%, ru+uk+bg+sr 99.35 ->
-99.88%, the owner's set 100% both). The library lost 6.1 MB per ABI. What a span
-of a script two or more enabled languages share is read in is #34-#37; with one
-enabled language it is that one, with none the model's best language of the
-script (which no voice of the user's reads).
+symbol in `tts_engine_core.cpp` or the service, and no `cld3` / `protobuf` /
+`protoc` in `CMakeLists.txt` or `build.yml`. Both halves are checked by
+`invariants.sh` and both are negative-tested in `selftest.sh`.
 
 **Why.** CLD3 was removed on 2026-09-02 at the owner's instruction, after they had
 tested it on their own device for days. This invariant used to say the opposite
@@ -432,10 +380,9 @@ translation units, a protoc download per CI run, and 12x on the detection path.
 ---
 
 
-## 20. The span emitter has parts nobody would guess from the Java
+## 20. The span emitter has three parts nobody would guess from the Java
 
-**Rule.** The span walk (`scanScriptRuns`, `nameRunAlone`, `spanTriples`) must keep
-these (part 2 went with CLD2 on 2026-10-21). They are not visible in
+**Rule.** `emitScriptSpan` must keep all three of these. They are not visible in
 any `.java` file — `clsCLD2.nativeGetLanguages` is a `native` declaration, and
 everything below lives in `getLanguageSpans` at **0x65392c** in
 `lib/arm64-v8a/libcld2.so`.
@@ -461,8 +408,7 @@ way. Answering `"un"` there is not equivalent: an unnamed span is resolved by
 the caller with the *preferred* Latin language, a named one goes through
 `c3.e.c` and the engine check first.
 
-**2. (Until 2026-10-21, when CLD2 left the app.) The CLD2 answer filter tested
-FOUR candidates, not three.** In order: the
+**2. The CLD2 answer filter tests FOUR candidates, not three.** In order: the
 value `ExtDetectLanguageSummary` returns, then `language3[0]`, `[1]` and `[2]`,
 each of the last three only when it is a real language covering at least one
 percent. The compiler unrolled the loop into three identical blocks at
@@ -481,8 +427,8 @@ per-script fallback instead.
 `0x6535f4`: `sub x8, x0, #0x8 / cmn x8, #0x7 / b.lo <skip>` keeps a code only
 when `1 <= strlen <= 7` — it has to fit an 8-byte slot with its NUL — and a
 longer one is **skipped, not truncated**. `0x65373c` stops the loop once 64 have
-been kept. Our comma list, which the per-script fallback table is derived from, is
-built from the same accepted codes.
+been kept. Our comma list, which the per-script hint tables are derived from, is built
+from the same accepted codes so the two detectors are steered by one list.
 
 **4. In the script ladder, an ASCII letter means Latin and anything else means
 "no information".** `0x653ae8`: `and w8, w8, #0x5f / sub w8, w8, #0x5b /
@@ -1174,177 +1120,3 @@ reconnects. One restore per death is needed, and exactly one. The death callback
 therefore never restore (the old code restored there AND again from
 `onServiceConnected`); they mark `-1` and wait. Every engine restores in parallel.
 `invariants.sh` #29 checks each of those rules and `selftest.sh` breaks each one.
-
-## 32. Every character reaches a voice that writes its script, and no word is cut
-Owner, 2026-10-21: *"ek character bhi nahin chhutna chahie koi bhi Bhasha ka ... Chahe
-Koi Bhi Lipi Ho."* `tools/verify/allchars/run.sh` sends every assigned character of the
-UCD the app is generated from (635,459 texts) through the core's real JNI entry points,
-alone and after a letter of its script, with and without its script's language enabled,
-and judges each answer through the real IsoCodes. Three rules keep it at zero:
-
-- **A character that belongs to the one before it stays with it.** `kUniAttach`
-  (Script=Inherited, or a Common modifier letter, modifier symbol or mark; never an
-  emoji) keeps the segmenter's buffer of the character before it. Without it "café"
-  typed with a combining acute, Uzbek "Oʻzbekiston" and every decomposed Vietnamese word
-  were cut into pieces, the mark spoken on its own.
-- **A text of nothing but neutral characters is read in a script those characters
-  name.** `kUniScxMask` (their Script_Extensions) and the lowest of those scripts an
-  enabled language writes; only when none does is AutoTTS's case 0 (the Latin
-  language) used. A lone danda, Vedic sign, CJK full stop or Arabic comma went to the
-  English voice without it.
-- **Every script slot counts.** The single-slot Script_Extensions rule (`span_slot` in
-  gen_tables.py) and the per-script fallback table (`kExtraSlotLangs` beside the 48
-  pairs) cover all slots, not libcld2's 25: the Arabic comma and harakat are not Arabic after a
-  Syriac or N'Ko letter, and a Syriac or Limbu mark is Syriac or Limbu.
-
-Each rule has a negative test in that harness (`EV_NEG=noattach | noneutral | noextra |
-onlyold`), and all four fail.
-
-## 33. The harnesses load what the service loads
-Owner, 2026-10-21: *"aur Urdu aur arabik ke liye kya karta hai."*
-
-- **A real-core harness pushes the ISO map the service pushes at its start**
-  (`initIsoMaps` = `IsoCodes.iso2Pairs()` -> `setIsoMap`). Without it the core's `toIso3`
-  answers a two-letter code unchanged, auto mode's window answer never matches the iso3
-  detect set, and every window falls to the script family -- a path the app does not take.
-  `allchars` and `allscripts` write `isopairs.tsv` from the lifted Kotlin and their probes
-  refuse to run without it.
-- **And since 2026-10-28 the language identifier the app installs**: a harness that runs
-  the real core installs Google's ML Kit library (`tools/mlkit`, its own x86_64 build on
-  glibc) with `installMlKit()`, as `JNI_OnLoad` installs the Kotlin one on a phone.
-- *Retired 2026-10-28:* the letter veto on the context (`kNbRare`) went with every model
-  of ours (#16).
-
-## 34. (Retired 2026-10-28) A letter a language never writes rules it out
-The orthographic letters (`ortho.tsv`, `orthoDecide`, `orthoSegment`) went with every model
-of ours on the owner's word (#16): *"koi model rakhna hi nahin ... yah sab jhanjhat hi nahin
-rakhenge."* Two languages of one script with no sentence end between them are now read as
-one, in the language ML Kit gives that text the most.
-
-## 35. A shared script is named word by word, then by ML Kit on each stretch, then by context
-2026-10-28 (owner: "Urdu ke liye alag TTS ... Arabic ke liye bhi alag", then "jo bhi language
-Ke Jo Bhi characters ho ... Ek single character bhi"). Where two or more enabled languages
-write a script, `nameSharedScript` takes every word of that script in the utterance
-(processDirect's chunks together, `chunksSpansFlat`; a word of another script between them
-does not part them) and:
-1. **path**: a Viterbi over the words -- each adds 0.5 x ln p (ML Kit, one call per word,
-   cached), a change of language costs 4 between two words and 0.5 after a sentence end
-   (`kSentenceEnd`: newline ! . ; ? ؛ ؟ ۔ । ॥ 。 ！ ？). A lone word never moves a sentence's voice.
-2. **stretches**: each run of one path language is named by ML Kit on its WHOLE text; two
-   neighbours stay apart only when each one's own ML Kit answer puts its language e^2.3 ahead
-   of the other's, otherwise they are joined and named again together.
-3. **context**: a text that is one stretch and that ML Kit is NOT sure of (sure = 3+ letters,
-   0.9+, e^4 ahead; a single word only at 0.99) is read in the language its script was last
-   read in -- unless ML Kit puts its own answer e^3 ahead of that (on two words, or one word
-   at 0.95). The context is what the last text of two words or more, or a sure one, was read
-   in; one per script, cleared by a new language list (`scriptContext`). A letter or a lone
-   word never moves it: that is a text being read again a piece at a time.
-4. **certain words**: a word ML Kit gives 0.99 (2+ letters) is read in that language even
-   inside a sentence of another; the sentence keeps its own name.
-5. **letters** (2026-10-28, owner: "cldr ka properli jo data hai Unicode ka ... sab Kuchh
-   complete karo"): which language writes which letter is CLDR's (exemplar characters, main +
-   auxiliary + index, `kUniLetterLangs<slot>` from gen_tables.py; letters and marks of the
-   slot's own script only, no Han ideograph). A word's letters rule out the enabled languages
-   that never write one of them (`wordLetters`) -- unless ML Kit gives a ruled-out language
-   0.95+ while they allow one it names (CLDR gives the eyelash ra to Marathi alone; a Nepali
-   word with it is Nepali). A language with no CLDR locale or no auxiliary letters is `open`,
-   never ruled out (Malay names with é). A ruled-out language costs the path 9 at that word;
-   a stretch is named only a language its letters allow (when ML Kit gives none of them
-   anything, the one the words' path chose -- never the alphabet's first); letters that rule
-   the neighbour's language out keep two stretches apart; letters of one language make a
-   text sure (so it sets the context); a word whose letters allow one language is read in
-   it. Where CLDR leaves out a letter a language's own words write, `CLDR_MISSES` adds it,
-   measured: Nepali writes the eyelash ra (8 of 4,266 Nepali texts, Android's own strings).
-   And the other way round (`CLDR_FOREIGN`, owner: "Unicode ke through ... bahut Kuchh Kar
-   Hi sakte ho"): a letter CLDR gives a language only in its auxiliary set -- not its own
-   alphabet, the main set -- that the language's texts never write (or write only where
-   another language's keyboard typed it), while a language of the same script writes it in
-   1%+ of its texts, is the other's: Assamese's ৰ ৱ are not Bengali's, ы э ё not Bulgarian's
-   or Ukrainian's (nor ъ Ukrainian's), پ چ ژ ک گ ی not Arabic's, إ ك not Persian's, ة ټ ي أ ه
-   not Urdu's, the nukta not Marathi's, Bengali's র not Assamese's. gen_tables.py asserts each
-   was CLDR's and none is in the main set. A letter that looks like another's only inside a
-   conjunct says nothing there (`kUniJoinedNeutral`, beside the virama): Bengali's র as reph or
-   ra-phala looks like Assamese's ৰ, and Android's Assamese strings write it there.
-   **Marks too** (2026-10-29, `CLDR_MARKS`, owner: "Unicode detection Aur bhi satik"): CLDR's
-   punctuation exemplars say which marks a language writes, and a mark of a shared script one
-   enabled language never writes rules it out like a letter: the danda "।" never Marathi's
-   (0 of the suite's 4,305 Marathi texts; Hindi 1,367 of 4,284, Nepali 1,718 of 4,266); "۔"
-   never Arabic's or Persian's (0 of 4,268 and 0 of 4,283; Urdu 1,783 of 4,284); « » never
-   Urdu's; ZWNJ never Arabic's; "¿" "¡" never German's, English's, French's, Indonesian's,
-   Italian's, Malay's or Portuguese's (Spanish writes them); "„" never English's, Spanish's,
-   French's, Indonesian's, Italian's, Malay's or Portuguese's (German writes it); "’" never
-   Russian's or Bulgarian's (Ukrainian's apostrophe); "・" never Chinese's (Japanese writes it).
-   Each kept only where CLDR does not give that language the mark AND the suite's texts of it
-   never write it while another language of the script does in 1%+ (gen_tables.py asserts
-   CLDR gives each language it rules out neither the mark nor that letter in its main set). Measured (held-out half, every set): no one-language text, word or letter worse;
-   Urdu/Persian beside Arabic and Pashto pairs 79.8 -> 80.0%, Hindi beside Marathi 22.8 ->
-   23.6%, with Nepali 32.8 -> 33.3%, the Latin set 65.5 -> 65.8%. Not taken: "’" for Bengali,
-   dashes and quotes (keyboards type them all), digits.
-6. **a language ML Kit does not name** (owner: "Jo ml kit language support nahin karta hai
-   vah Unicode script ke through ... Usi se deduction bnao"): ML Kit reads Assamese text as
-   Bengali (300 of 300 asked), so every confidence it gives in `langs` (a word, a stretch)
-   gives Assamese just under Bengali's (`readAsNamed`, `kMlKitReadsAs`): ML Kit's answer is no
-   evidence between them, and neither is its 0.99 for one word (`certainWord`, `sure` also
-   wants e^4 over the next). The letters decide, then the context, then the language ML Kit
-   names. Sanskrit has no one such language (ML Kit: mr 98, ne 81, hi 26 of 206).
-7. **guest words** (2026-10-29, owner: "اخلاق ... Arabic wala TTS ke pass Ja hi nahin Raha"):
-   ML Kit's documentation says "Confidence applies to the entire string. ML Kit does not detect
-   multiple languages within a single string", so a text is one language. In each sentence
-   (the same `kSentenceEnd` marks, over every script of the utterance), a shared script with
-   fewer lettered words than another script is a GUEST there: a run of its words is cut from
-   the script's other runs (`hard`: the path changes language there at no cost, no stretch or
-   join crosses it) and is not read in the script's context -- its letters, then ML Kit's own
-   answer on it, name it. "ज्ञान के साथ अच्छे اخلاق और जिम्मेदारी भी ضروری हैं।": اخلاق Arabic (ML
-   Kit 0.635), ضروری Urdu (ی). A sentence in which the script has as many words as any other
-   is named as before. Measured: the suite's held-out half (every set, texts, pairs, stream,
-   cold words) identical -- none of it is a guest.
-   And every ML Kit question leaves out the whitespace at both ends (`identifyLanguages`): a
-   run keeps the spaces after its last word, and one space moved ML Kit's answer ("قدر" ar
-   0.714; "قدر " fa 0.329, sd 0.306, ar 0.080).
-8. **a failed question is not kept** (2026-10-29): ML Kit always names something ("und" when
-   it knows nothing), so no answer at all is a failure (`t_lidMisses`, per thread). The word
-   answers, the stretch answers, the span names and the window answers are cached per
-   thread for the life of the process; one worked out while ML Kit failed is returned and
-   NOT cached, so the next reading asks again. Measured with an identifier that fails the
-   first reading: build 994's core read "اخلاق" in the owner's sentence in Urdu on every
-   reading after; this one in Arabic on the second.
-Do NOT go back to one decision per sentence (Urdu and Arabic in one message got one voice),
-let a lone word switch below 0.99 (ML Kit is right in 98.9% of the Urdu/Arabic words it
-gives 0.9; for Hindi/Marathi 93%), or decide a single letter by ML Kit ("ب" -> Chinese 0.885,
-"ل" -> Arabic 0.920 in Urdu text). What no rule can do, stated plainly: a text written the
-same in two languages ("ب", "من", "ब्लूटूथ") has no language of its own; the context names it.
-
-## 36. Auto mode: a window is read in a language that writes its letters
-2026-10-21 (`detectWindowLangUncached`): ML Kit weighs all its languages at once, and on a
-letter it barely knows it names one of another script ("en" for a lone Greek beta, Khmer
-for "😂😂😂", which has no letter). So (a) the answer is ML Kit's most likely language
-among those that write a script the window's letters (Unicode General_Category L) are in;
-(b) a window without a letter is UNKNOWN; (c) where two or more enabled languages write
-that script, the one of them ML Kit gives the most, whatever its confidence (UNKNOWN when
-it names none of them); else (d) the answer stands only at ML Kit's own 0.5 (its
-identifyLanguage threshold). Since 2026-10-28 the answers are ML Kit's library itself,
-through Kotlin (#16). Also since 2026-10-28, in (c) the window's letters come first (#35's
-step 5, `lettersHeard`): only a language they allow is chosen; when two or more are allowed
-and ML Kit gives none of them anything, UNKNOWN, so the spans decide word by word ("Мы
-арабы": ML Kit says Kyrgyz, the letters allow Russian and Bulgarian -- it took the
-alphabet's first, Bulgarian, before).
-
-## 38. Nothing leaves the phone
-2026-10-28 (owner: "internet ki jarurat Nahin Hai Kyunki yah to offline kam Karti Hai ml kit
-... Har Jagah se internet Hata dena"). ML Kit's language identification is a model inside the
-APK. `INTERNET` and `ACCESS_NETWORK_STATE` came only with Google's datatransport, which ML Kit
-uploads its usage logs with; `app/src/main/AndroidManifest.xml` removes both permissions and
-datatransport's three components (`tools:node="remove"`), and says why that is safe, from the
-bytecode: ML Kit names `CCTDestination` directly, so the library stays; the backend is found
-only through the manifest, and with none `DefaultScheduler` drops each event before it is
-stored or scheduled; everything datatransport runs is inside its catch-all executor. Firebase
-components and encoders stay: they are ML Kit's own plumbing, not a Firebase service.
-Checked three ways: `invariants.sh` #38 (the manifest's removals), `tools/check/no-network.sh`
-on every release APK in CI before publishing, and `OfflineTest` on the emulator (no
-permission, no component, ML Kit still names Hindi and English, an event is refused).
-
-## 37. (Retired 2026-10-28) The word-and-ending model
-The word-and-ending model (`langnb.h`, `train_nb.py`), its Android-UI learning texts and the
-context margins went with every model of ours on the owner's word (#16). What it was
-worth, for the record: held-out 35,212 texts 97.1% with it, 90.0% with ML Kit alone.
-
