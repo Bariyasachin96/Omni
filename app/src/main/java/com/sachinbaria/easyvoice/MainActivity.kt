@@ -328,8 +328,8 @@ fun MainScreen(
             // name to CONTAIN the visible label, which it does; the reverse
             // mismatch is the one that had to be fixed on the Add language FAB,
             // where the visible word was absent from the name entirely. The
-            // label is kept short on purpose: "Multilingual mode (experimental)
-            // settings" is 41 characters and an extended FAB is a single line,
+            // label is kept short on purpose: "Auto language detect settings" is
+            // 29 characters and an extended FAB is a single line,
             // so spelling the mode out visibly would stretch the button across
             // a compact screen.
             //

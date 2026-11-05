@@ -13,6 +13,8 @@ plugins {
 android {
     namespace = "com.sachinbaria.easyvoice.baselineprofile"
     compileSdk = 37
+    compileSdkMinor = 2  // the app's own, see app/build.gradle.kts
+    buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
         // BaselineProfileRule needs API 28+ at run time; profiles are collected
         // on CI's API 34 emulator. The app itself still installs from 24.

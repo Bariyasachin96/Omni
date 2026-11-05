@@ -35,6 +35,8 @@ catalog() { sed -n "s/^$1 *= *\"\([^\"]*\)\".*/\1/p" "$ROOT/gradle/libs.versions
 KOTLIN_VERSION=$(catalog kotlin)
 BUILD_TOOLS=$(catalog buildTools)
 COMPILE_SDK=$(grep -oE '^\s*compileSdk\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+COMPILE_SDK_MINOR=$(grep -oE '^\s*compileSdkMinor\s*=\s*[0-9]+' "$ROOT/app/build.gradle.kts" | grep -oE '[0-9]+$')
+COMPILE_SDK_MINOR=${COMPILE_SDK_MINOR:-0}
 [ -n "$KOTLIN_VERSION" ] && [ -n "$BUILD_TOOLS" ] && [ -n "$COMPILE_SDK" ] || { echo "could not read the versions"; exit 1; }
 KOTLINC_URL="https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
 
@@ -96,15 +98,16 @@ if [ ! -x "$SDKMANAGER" ]; then
   unzip -q -o "$CACHE/tools.zip" -d "$SDK/cmdline-tools" && rm -f "$CACHE/tools.zip"
   mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
 fi
-if [ -d "$SDK/platforms/android-$COMPILE_SDK.0" ] || [ -d "$SDK/platforms/android-$COMPILE_SDK" ]; then
+if [ -d "$SDK/platforms/android-$COMPILE_SDK.$COMPILE_SDK_MINOR" ] || { [ "$COMPILE_SDK_MINOR" = 0 ] && [ -d "$SDK/platforms/android-$COMPILE_SDK" ]; }; then
   echo "sdk packages   already present"
 else
   yes 2>/dev/null | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
-  # The platform package is `android-37.0` in the current repository, and older
-  # ones used `android-37`; ask for the first and fall back to the second.
-  "$SDKMANAGER" --sdk_root="$SDK" "platforms;android-$COMPILE_SDK.0" "build-tools;$BUILD_TOOLS" >/dev/null 2>&1 \
+  # The platform package is `android-37.2` (compileSdkMinor) or `android-37.0` in
+  # the current repository, and older ones used `android-37`; ask for the first
+  # and fall back to the second.
+  "$SDKMANAGER" --sdk_root="$SDK" "platforms;android-$COMPILE_SDK.$COMPILE_SDK_MINOR" "build-tools;$BUILD_TOOLS" >/dev/null 2>&1 \
     || "$SDKMANAGER" --sdk_root="$SDK" "platforms;android-$COMPILE_SDK" "build-tools;$BUILD_TOOLS" >/dev/null
-  echo "sdk packages   ok (platform $COMPILE_SDK, build-tools $BUILD_TOOLS)"
+  echo "sdk packages   ok (platform $COMPILE_SDK.$COMPILE_SDK_MINOR, build-tools $BUILD_TOOLS)"
 fi
 
 # ------------------------------------------------------------------- kotlinc

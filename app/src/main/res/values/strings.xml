@@ -74,7 +74,7 @@
     <string name="mode_google_description">The same as Auto, except it only uses <xliff:g id="company">Google</xliff:g>\'s voices.</string>
     <string name="mode_mix">Mixed mode</string>
     <string name="mode_mix_description">Intelligently splits and reads mixed-script text, switching voices for each language segment.</string>
-    <string name="mode_multilingual">Multilingual mode (experimental)</string>
+    <string name="mode_multilingual">Multilingual mode</string>
     <string name="mode_multilingual_description">Analyzes and reads complex multi-language text using the most accurate voice for each specific language.</string>
 
     <!-- Advanced tab -->

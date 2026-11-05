@@ -10,7 +10,18 @@ plugins {
 android {
     namespace = "com.sachinbaria.easyvoice"
     compileSdk = 37
+    // The newest minor SDK, 37.2 (owner, 2026-11-05: "Jiska bhi Kuchh update
+    // aaya hai to update kar dena"). A minor SDK only ADDS APIs to compile
+    // against; it changes no behaviour -- that is targetSdk, which stays 37 --
+    // and nothing here calls a 37.2 API. The platform package is android-37.2;
+    // tools/ci/install-sdk.sh and tools/bootstrap.sh read both numbers from here.
+    compileSdkMinor = 2
     ndkVersion = libs.versions.ndk.get()
+    // The catalog's build-tools (37.0.0, the newest). Without this line AGP took
+    // its own default, 36.0.0 -- measured in the lint model's bootClasspath
+    // (build-tools/36.0.0/core-lambda-stubs.jar) -- while CI installed 37.0.0
+    // for nothing, and the catalog said the APK was built with it.
+    buildToolsVersion = libs.versions.buildTools.get()
     defaultConfig {
         applicationId = "com.sachinbaria.easyvoice"
         // minSdk STAYS 24. It is the oldest Android this app will install on,
@@ -39,7 +50,7 @@ android {
         // it comes from the workflow's run number; EV_BUILD_NUMBER is set on
         // the Gradle step and falls back to 1 for a local build.
         versionCode = (System.getenv("EV_BUILD_NUMBER") ?: "1").toInt()
-        versionName = "1.0"
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {

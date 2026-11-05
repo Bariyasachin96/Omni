@@ -4,11 +4,51 @@
 - **App name**: Easy Voice — Android TTS screen reader for 100% blind users
 - **Goal**: an accurate, fast multi-language TTS router of our OWN design (owner, 2026-11-03: *"auto TTS wala Tarika Kuchh Nahin apna hai"*). It began as a port of AutoTTS (com.vnspeak.autotts) and the sections below record that; matching AutoTTS is no longer the goal.
 - **Source**: real files under `app/`, checked in. Edit them directly.
-- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.0`**
+- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.1`** (since 2026-11-05)
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A CLOCK TIME THAT ENDS A TEXT IS READ IN ENGLISH UNDER "AUTO LANGUAGE"; MID-SENTENCE TIMES AS BEFORE (owner, 2026-11-04, latest)
+## VERSION 1.1; MULTILINGUAL IS NO LONGER "EXPERIMENTAL"; THE 18 LIBRARY STRINGS STAY, AND PLAY'S TABLE IS WHERE THEY ARE SKIPPED; SDK 37.2 + BUILD-TOOLS 37 (owner, 2026-11-05, latest)
+*"XML strings mein m3c_ ... yah Kyon a Raha Hai ... Play Store wala usi ko bhi translate karna Shuru kar dega"*,
+*"experimental ... vah Complete table ho gaya hai"*, *"varjan name ... 1.1"*, *"Jo Bhi dependency ... update aaya hai to
+update kar dena Sab Kuchh check kar lena"*.
+- **versionName 1.1**; `mode_multilingual` = "Multilingual mode" (the only "(experimental)" in the app).
+- **The library strings were MEASURED, in the release APK and in the .aab Play reads** (aapt2 dump; the bundle's
+  base/resources.pb read with aapt2-proto's own classes): 152 strings = our 134 + 18 of androidx's:
+  `tab switch_role state_on state_off selected not_selected state_empty in_progress indeterminate template_percent
+  default_error_message default_popup_window_title m3c_dialog m3c_dropdown_menu_collapsed m3c_dropdown_menu_expanded
+  m3c_dropdown_menu_toggle androidx_compose_foundation_autofill androidx_startup`. AGP 9.5's optimized resource
+  shrinking is ALREADY on (BooleanOption R8_OPTIMIZED_RESOURCE_SHRINKING defaults true, read in the jar), so these are
+  only the ones live code reads. They are NOT junk and must not be removed or overridden: 16 are the words the
+  accessibility delegate speaks for roles and states (2026-09-04: an emptied popup title made TalkBack say "sub
+  panel"), `androidx_compose_foundation_autofill` is the text field's Autofill menu item, and **`androidx_startup` is
+  compared at every process start** (AppInitializer.discoverAndInitialize: `getString(R.string.androidx_startup)`
+  against each manifest meta-data value "androidx.startup") -- if it is ever translated, App Startup runs NO
+  initializer in that language (SettingsPreload, ProcessLifecycleOwner, profile installer, emoji2). Each already
+  ships Google's own translations in 85-86 locales.
+- **What Play's table sees** (support.google.com/googleplay/android-developer/answer/9844778): it lists "all strings
+  in strings.xml files in bundles"; "Any existing translations for these languages will be overridden"; the
+  per-string **Translate** checkbox "will prevent that particular string from being translated into any language".
+  **The bundle cannot say which strings are ours**: every string, ours and androidx's, has the one source
+  `app-mergeReleaseResources-1:/values/values.xml`, and aapt2's Resources.proto `String` carries only its value --
+  **no `translatable="false"`, no comment, no `<xliff:g>`** reach Play (measured: `app_name` and the commented,
+  xliff-marked `scan_progress` arrive bare). So the 2026-11-03 comments and xliff marks help a human translator, not
+  Play. **The owner's step, in Play Console > Grow users > Translations > App strings: untick Translate for the 18
+  keys above and for `app_name`.** Nothing in the build can do it.
+- **Dependencies, all checked 2026-11-05** (maven-metadata, a direct POM probe of the next versions, Gradle's
+  versions API, the SDK's repository2-3.xml, `git ls-remote` for the Actions): only **uiautomator 2.4.0 -> 2.4.1**
+  and **platform android-37.2** (stable minor SDK) were new. AGP 9.5.0, Kotlin 2.4.21, Gradle 9.8.2, Compose BOM
+  2026.09.00, every androidx library, NDK 30.0.16248370, CMake 4.1.2, build-tools 37.0.0, cmdline-tools 23.0 and all
+  seven Actions' majors were already the newest stable.
+- **compileSdkMinor = 2** (app and baselineprofile; targetSdk stays 37: a minor SDK only adds APIs).
+  install-sdk.sh and bootstrap.sh read the minor and install `platforms/android-37.2`.
+- **buildToolsVersion = the catalog's 37.0.0, which the build never used:** AGP took its default 36.0.0 (lint
+  model bootClasspath: build-tools/36.0.0/core-lambda-stubs.jar) while CI installed 37.0.0; now 37.0.0/... is there.
+- **Checks:** check-all ALL PASS (gradle compile app + androidTest + baselineprofile 0/0, lint No issues); release
+  APKs (split + universal) and .aab built with a throwaway key (deleted): exports, 16 KB ok; versionName 1.1; the
+  same four permissions. No native change, so no PGO run.
+
+## A CLOCK TIME THAT ENDS A TEXT IS READ IN ENGLISH UNDER "AUTO LANGUAGE"; MID-SENTENCE TIMES AS BEFORE (owner, 2026-11-04)
 *"Select language for reading numbers ... auto per rakha hai ... WhatsApp per ... 10:23 ... Hindi text chal raha hai to
 timing bhi Hindi mein hi bol deta hai ... timing jo hai vah English mein hi hona chahie"*, then *"sirf Hindi ke liye
 mat fix karna ... sabhi language ke sath fix ho jaaye"*, and after the first version (07a41ef) made EVERY time
