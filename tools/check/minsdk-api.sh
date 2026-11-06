@@ -60,6 +60,19 @@ fi
 KOTLINC="$CACHE/kotlinc/bin/kotlinc"
 [ -x "$KOTLINC" ] || { echo "minsdk-api  SKIPPED -- run tools/bootstrap.sh"; exit 0; }
 CP="$JAR"
+# A STALE CLASSPATH LOOKS LIKE 400 UNGUARDED CALLS (2026-11-06). The file lists
+# Gradle's transformed jars (caches/<v>/transforms/<hash>/...); an AGP update
+# (9.5.0 -> 9.5.1) or Gradle's cache cleanup moves them, and every androidx
+# symbol then reads as "above API $MIN". When any jar it names is gone it is
+# written again, by the same Gradle task tools/bootstrap.sh runs.
+cp_stale() { while read -r f; do [ -f "$f" ] || return 0; done < "$1"; return 1; }
+if [ -s "$CACHE/androidx-classpath.txt" ] && cp_stale "$CACHE/androidx-classpath.txt"; then
+  echo "minsdk-api  androidx classpath is stale -- asking Gradle again"
+  (cd "$ROOT" && ANDROID_HOME="$CACHE/android-sdk" ./gradlew --no-daemon -q --no-configuration-cache \
+      -I tools/check/classpath.init.gradle.kts -PevOut="$CACHE/androidx-classpath.txt" :app:evClasspath) >/dev/null 2>&1 ||
+    { echo "minsdk-api  FAILED -- the classpath could not be rebuilt; run tools/bootstrap.sh"; exit 1; }
+  cp_stale "$CACHE/androidx-classpath.txt" && { echo "minsdk-api  FAILED -- the rebuilt classpath still names missing jars"; exit 1; }
+fi
 [ -s "$CACHE/androidx-classpath.txt" ] &&
   CP="$JAR:$(tr '\n' ':' < "$CACHE/androidx-classpath.txt" | sed 's/:*$//')"
 PLUGIN=""; [ -f "$CACHE/compose-plugin.jar" ] && PLUGIN="-Xplugin=$CACHE/compose-plugin.jar"

@@ -98,6 +98,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/voicelist/run.sh        # voice list split once; findEngineForLocale == before
     tools/verify/rebuild/run.sh          # rebuildFromScan with HashSet/maps == before
     tools/verify/runlang/run.sh          # a detected run's iso3 memoised per utterance == before
+    tools/verify/runjoin/run.sh          # neighbouring detected runs of one language -> one speak(); EV_NEG=nolang|noreset|never|joinsep FAIL
     tools/verify/readers/run.sh [ref]    # processDirect answer readers of <ref> (HEAD) == working tree, + cost per answer
     tools/verify/prefetch/run.sh         # loading the next language while the SAME engine speaks == loading it after
     tools/verify/speakpipe/run.sh        # the whole speak loop, last commit vs working tree, on a simulated AOSP engine

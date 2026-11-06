@@ -60,4 +60,15 @@ abstract class EvActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
     }
+    // EVERY SCREEN BRINGS THE FOREGROUND SERVICE BACK (owner, 2026-11-06:
+    // "background or foreground service abhi bhi sahi karni hai"). With "Show
+    // persistent notification" ON, Android 15+ refuses the foreground start when
+    // TalkBack is what starts Easy Voice -- after a reboot, an update, a kill --
+    // unless battery optimization is off; a screen in front is allowed to start
+    // it. Before, only switching the setting started it again. One field read
+    // when it is already running. See EasyVoiceTtsService.restoreForegroundFromScreen.
+    override fun onResume() {
+        super.onResume()
+        EasyVoiceTtsService.restoreForegroundFromScreen(this)
+    }
 }

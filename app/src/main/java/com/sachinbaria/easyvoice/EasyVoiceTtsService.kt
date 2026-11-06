@@ -39,6 +39,29 @@ data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, 
         return iso3OfCode(l).also { iso3Memo = Pair(l, it) }
     }
 }
+// ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06:
+// "switching or fast kar dena hai ... latency bilkul bhi nahin chahie").
+// The segmenter cuts the text wherever the script buffer changes, and a symbol
+// outside c3.w's Latin blocks -- an arrow, a music note, a CJK middle dot --
+// is a non-Latin piece of its own. Each detected run became its own chunk, so
+// its own speak(): its own utterance in the engine, with its own synthesis
+// start, its own AudioTrack and its own sentence-final pause. "Tap → next" was
+// three utterances and "lua・13 new messages from 7 chats" three, all of them
+// English (the real core, 2026-11-06). Neighbouring DETECTED runs whose final
+// language is the same are now one chunk, the text joined exactly as it was.
+// Nothing else joins: a locale span, and a number, punctuation or emoji piece
+// read in its "Specific language" (types 3/4/5), stay chunks of their own and
+// end the run. Mixed and multilingual modes; dual and auto build no such runs.
+// Proof: tools/verify/runjoin/run.sh lifts this class.
+class ChunkJoiner(private val chunks: MutableList<TextChunk>) {
+    private var last: TextChunk? = null
+    fun detected(text: String, lang: String) {
+        val prev = last
+        if (prev != null && prev.lang == lang) prev.text += text
+        else { val chunk = TextChunk(text, lang); chunks.add(chunk); last = chunk }
+    }
+    fun separate(chunk: TextChunk) { chunks.add(chunk); last = null }
+}
 class EasyVoiceTtsService : TextToSpeechService() {
     private val enginePool = ArrayList<EngineWrapper>()
     // THE SERVICE'S ONE MAIN-LOOPER HANDLER (2026-09-23). There were three --
@@ -3617,11 +3640,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val numberSpecific = normalizeLangCode(numberSpecificLang)
                 val puncSpecific = normalizeLangCode(puncSpecificLang)
                 val emojiSpecific = normalizeLangCode(emojiSpecificLang)
+                val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
                     if (!spanChunk.lang.equals("unknown", ignoreCase = true) && spanChunk.lang != "") {
                         val resolved = if (hasEngineForLang(spanChunk.lang)) spanChunk.lang else autoModeF
-                        chunks.add(TextChunk(spanChunk.text, resolved))
+                        joiner.separate(TextChunk(spanChunk.text, resolved))
                     } else {
                         val chunkOutput = processDirect(
                             spanChunk.text,
@@ -3644,10 +3668,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                                 // non-Latin run and is detected together with it.
                                 val spanMixType = fieldInt(chunkOutput[at]) ?: 0
                                 if (spanMixType == 3 || spanMixType == 4 || spanMixType == 5) {
-                                    chunks.add(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))
+                                    joiner.separate(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))
                                 } else {
                                     forEachDetectedRun(chunkOutput, at, n, quick) { lang, latin, text ->
-                                        chunks.add(TextChunk(text, detectedLangOf(lang, latin, latinFallback, nonLatinFallback, runLangMemo)))
+                                        joiner.detected(text, detectedLangOf(lang, latin, latinFallback, nonLatinFallback, runLangMemo))
                                     }
                                 }
                             }
@@ -3685,10 +3709,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val numberSpecific = normalizeLangCode(numberSpecificLang)
                 val puncSpecific = normalizeLangCode(puncSpecificLang)
                 val emojiSpecific = normalizeLangCode(emojiSpecificLang)
+                val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
                     if (!spanChunk.lang.equals("unknown", ignoreCase = true) && spanChunk.lang.isNotEmpty() && hasEngineForLang(spanChunk.lang)) {
-                        chunks.add(TextChunk(spanChunk.text, spanChunk.lang))
+                        joiner.separate(TextChunk(spanChunk.text, spanChunk.lang))
                     } else {
                         val chunkOutput = processDirect(
                             spanChunk.text,
@@ -3704,10 +3729,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             // Same branch as mixed above, and for the same reason.
                             val spanMixType = fieldInt(chunkOutput[at]) ?: 0
                             if (spanMixType == 3 || spanMixType == 4 || spanMixType == 5) {
-                                chunks.add(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))
+                                joiner.separate(TextChunk(chunkOutput[at + 3], iso3OfCode(normalizeLangCode(chunkOutput[at + 2]))))
                             } else {
                                 forEachDetectedRun(chunkOutput, at, n, quick) { lang, latin, text ->
-                                    chunks.add(TextChunk(text, detectedLangOf(lang, latin, latinFallback, nonLatinFallback, runLangMemo)))
+                                    joiner.detected(text, detectedLangOf(lang, latin, latinFallback, nonLatinFallback, runLangMemo))
                                 }
                             }
                         }
@@ -4990,13 +5015,49 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // next utterance in the background (see onStartCommand). OFF: only a
         // running service is told, so switching it off never creates one just to
         // stop it again.
+        // OFF also ends the STARTED state (2026-11-06): the start sent while it was
+        // ON kept the service started after the switch went off, which only the
+        // next onStartCommand undid (its OFF branch already stops itself).
+        // stopSelf() leaves a service that TalkBack has bound running; it only
+        // drops the start.
         @JvmStatic fun applyForegroundSetting(ctx: android.content.Context) {
             try {
                 if (showNotificationFlag) ctx.startService(android.content.Intent(ctx, EasyVoiceTtsService::class.java))
-                else running?.get()?.let { service -> service.onMainThread { if (service.isForegroundActive()) service.stopForegroundNow() } }
+                else running?.get()?.let { service -> service.onMainThread {
+                    if (service.isForegroundActive()) service.stopForegroundNow()
+                    service.stopSelf()
+                } }
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applyForegroundSetting: " + ex.toString())
             }
+        }
+        // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS
+        // SHOWS (owner, 2026-11-06), from EvActivity.onResume.
+        //
+        // Read in AOSP main (ActiveServices, ServiceRecord), not assumed: from
+        // Android 15, for an app targeting 35+ (USE_NEW_BFSL_LOGIC, ours is 37),
+        // startForeground() from the background is allowed only by the reasons
+        // getFgsAllowStart_new() combines -- [no-binding] and [by-bindings], NOT
+        // [in-bind-service]. TalkBack's TextToSpeech binds us THROUGH the system
+        // (TextToSpeech's isSystem = true -> TextToSpeechManagerPerUserService,
+        // BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP), so the binder is
+        // system_server: its REASON_SYSTEM_UID lands only in [in-bind-service],
+        // and canBindingClientStartFgsLocked() skips a persistent client. So every
+        // cold start by TalkBack -- reboot, update, a kill -- had its foreground
+        // start refused, unless battery optimization is off
+        // (isAllowlistedForFgsStartLOSP: the device-idle except-idle allowlist) --
+        // exactly what the owner saw on 2026-09-17. On Android 12-14 the legacy
+        // logic counted [in-bind-service], so it worked there.
+        //
+        // A screen in front is the documented exemption (REASON_PROC_STATE_TOP):
+        // startService() -> onStartCommand -> startForeground() is allowed. It
+        // also makes the service STARTED, which is what START_STICKY restarts.
+        // Nothing is sent when the service already runs in the foreground.
+        @JvmStatic fun restoreForegroundFromScreen(ctx: android.content.Context) {
+            if (!showNotificationFlag) return
+            val service = running?.get()
+            if (service != null && service.isForegroundActive()) return
+            applyForegroundSetting(ctx)
         }
         // Every scan ends here, whichever screen or service started it.
         @JvmStatic fun scanFinished() {

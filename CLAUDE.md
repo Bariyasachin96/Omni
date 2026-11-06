@@ -8,7 +8,55 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## VERSION 1.1; MULTILINGUAL IS NO LONGER "EXPERIMENTAL"; THE 18 LIBRARY STRINGS STAY, AND PLAY'S TABLE IS WHERE THEY ARE SKIPPED; SDK 37.2 + BUILD-TOOLS 37 (owner, 2026-11-05, latest)
+## THE FOREGROUND SERVICE COMES BACK WITH ANY SCREEN; ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06, latest)
+*"background or foreground service abhi bhi sahi karni hai ... kuchh kuchh chijen missing hai"*, *"switching or
+fast kar dena hai ... latency bilkul bhi nahin chahie"*, *"varjan name change mat karna jab tak main na bolo"*
+(versionName stays **1.1**).
+- **Researched first, in AOSP main** (ActiveServices, ServiceRecord, OomAdjuster, TextToSpeech,
+  TextToSpeechManagerPerUserService, ActivityTaskSupervisor, AMS) and TalkBack's FailoverTextToSpeech:
+  - TalkBack's `new TextToSpeech(ctx, l, engine)` has `isSystem = true`: the SYSTEM binds us
+    (`BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP`, never auto-unbound). A persistent client gives us
+    `PROCESS_STATE_IMPORTANT_FOREGROUND` and adj `VISIBLE_APP_ADJ` (100) while TalkBack holds us.
+  - **Android 15+, targetSdk 35+ (USE_NEW_BFSL_LOGIC; ours 37):** background `startForeground()` counts only
+    `[no-binding]` + `[by-bindings]`. The system binder's REASON_SYSTEM_UID lands in `[in-bind-service]`
+    (ignored now), and `canBindingClientStartFgsLocked` skips persistent clients. So **every cold start by
+    TalkBack (reboot, update, kill) had "Show persistent notification" refused**, unless battery
+    optimization is off (`isAllowlistedForFgsStartLOSP`: the device-idle allowlist). That is exactly the
+    owner's 2026-09-17 finding. Android 12-14 (legacy logic) allowed it. And nothing retried it: only
+    switching the setting sent a start.
+  - **Clear all** kills at once only a background process with no started service; any other is
+    `setWaitingToKill` (see the corrected 2026-09-24 note). TalkBack: a failed speak re-creates its client to
+    us; **3 failures move it to the next engine** until TTS_DEFAULT_SYNTH changes or TalkBack restarts.
+- **Fix 1 (`EvActivity.onResume` -> `restoreForegroundFromScreen`):** switch ON and not foreground ->
+  `startService` from the screen (REASON_PROC_STATE_TOP: allowed) -> onStartCommand -> startForeground, and
+  the service is STARTED, which START_STICKY needs. One field read when it already runs. **Switching OFF
+  now also `stopSelf()`s** (the start used to outlive the switch). Cold starts by TalkBack are still refused
+  on 15+ unless battery optimization is off; there is no other exemption for us (no accessibility one;
+  BOOT_COMPLETED may not start mediaPlayback on 35+).
+- **Fix 2 (`ChunkJoiner`, mixed + multilingual):** neighbouring DETECTED runs whose final language is the
+  same are one chunk, text joined as it was. A symbol outside c3.w's Latin blocks (→ ♪ ・ ✓ ★ ...) cut an
+  English sentence into three utterances, each with its own synthesis start, AudioTrack and sentence-end
+  pause. Locale spans and Specific-language number/punctuation/emoji pieces (types 3/4/5) never join.
+  Real core, {hi,en,gu}: "Tap → next", "lua・13 new messages from 7 chats", "Done ✓ Saved", "Sent ✓✓ Read",
+  "Music ♪ playing" 3 -> 1; "Hello नमस्ते World" stays 3; 11 texts 24 -> 13 speak() calls. Common ASCII and
+  typographic punctuation (’ “ ” • … › ° © ₹) never cut a sentence (measured).
+- **A real switch is at its floor on our side:** a named voice on the same engine is one `setVoice`, a voice
+  already set is none, the next chunk's language loads while the current one plays (prefetch), and a chunk
+  on the same engine is queued ahead. What remains is each engine's own time to first audio. The *Default
+  cache stays declined (owner, 2026-10-15).
+- **Proof:** `tools/verify/runjoin/run.sh` (lifts the real class, 200,000 random sequences: nothing lost
+  or reordered, no join across languages or into a separate chunk, every possible join made; 30.5% fewer
+  speak() calls there). Negatives `EV_NEG=nolang|noreset|never|joinsep` all FAIL. speakpipe 200,000 0 differ
+  0 hangs; prefetch, voicenow, coldstart, restore, scansched, runlang, chunkiso3, voicelist, langstore,
+  readers IDENTICAL / ALL PASS; check-all ALL PASS (compile 0/0, lint No issues).
+- **AGP 9.5.0 -> 9.5.1** (released 2026-11-06; lint's AndroidGradlePluginVersion is an error under
+  warningsAsErrors, so CI's lint would have failed). Its own jar says Gradle 9.6.0+ (VersionCheckPlugin);
+  ours is 9.8.2. **`minsdk-api.sh` now rebuilds a stale androidx classpath**: the cached file named Gradle
+  transform jars the AGP update had moved (71 of 89 gone), and every androidx symbol read as "410 calls above
+  API 24". When any jar it lists is missing, it asks Gradle again (bootstrap's own task). Negative: a missing
+  entry planted -> rebuilt -> passes.
+
+## VERSION 1.1; MULTILINGUAL IS NO LONGER "EXPERIMENTAL"; THE 18 LIBRARY STRINGS STAY, AND PLAY'S TABLE IS WHERE THEY ARE SKIPPED; SDK 37.2 + BUILD-TOOLS 37 (owner, 2026-11-05)
 *"XML strings mein m3c_ ... yah Kyon a Raha Hai ... Play Store wala usi ko bhi translate karna Shuru kar dega"*,
 *"experimental ... vah Complete table ho gaya hai"*, *"varjan name ... 1.1"*, *"Jo Bhi dependency ... update aaya hai to
 update kar dena Sab Kuchh check kar lena"*.
@@ -2163,7 +2211,11 @@ foreground mein acche se."*
   mat use karo ... sirf itni language"). Engines say "Working. N languages." (`languageCount`, no names);
   summary "Done. N working, M need attention."; every line is "Thing: state. Action." Keep it that way.
 - **Clear all, read in AOSP main** (`ActivityTaskSupervisor.killTaskProcessesIfPossible`): removing our
-  task from recents kills our process UNLESS it `hasForegroundServices()`. The restart is then
+  task from recents kills our process UNLESS it `hasForegroundServices()`. **CORRECTED 2026-11-06:** that
+  is only the first test. `ActivityManagerService.killProcessesForRemovedTask` then kills AT ONCE only a
+  process in a background proc state with no started service; any other is `setWaitingToKill` and dies
+  when it later drops to background. While TalkBack's TTS session binds us we are IMPORTANT_FOREGROUND /
+  VISIBLE (see the 2026-11-06 section), so on stock Android Clear all does not kill us then. The restart is then
   `ActiveServices.scheduleServiceRestartLocked`: 1 s first, x4 if restarted within 60 s, spaced **10 s
   apart from every other restarting service** (`SERVICE_MIN_RESTART_TIME_BETWEEN`) plus 10/20/30 s under
   memory pressure (`mExtraServiceRestartDelayOnMemPressure`). Clear all kills many apps at once, so we
