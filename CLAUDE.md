@@ -8,7 +8,37 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## APK SIZE: FULL LTO + lld -O2, NO DESUGARING, THREE UNREAD FILES OUT, R8 LOG RULE (owner, 2026-11-06, latest)
+## NORWEGIAN, FILIPINO AND JAVANESE REACH THEIR OWN VOICE: CLD2'S CODE MAPS TO THE VOICE'S (owner, 2026-11-06, latest)
+*"Norwegian, Filipino aur Javanese ke code jodna: CLD2 purane code deta hai (no, tl, jw) aur voices naye code wali
+hain (nb, fil, jv) ... Pehle AutoTTS jaisa chhoda tha; ab apna design hai, to theek ho sakta hai."*
+- **Measured first** (real core + CLD2 + genuine JNI, `tools/verify/devanagari`'s infra lifted into a scratch probe):
+  with the language ENABLED, **auto/Google mode** sent Norwegian/Filipino/Javanese text to the preferred Latin voice
+  (English), not the language's own voice. **Mix/multilingual already routed right** -- the shared-script sentence
+  path's `cld2Pick` folds the two spellings through the core's existing `canonicalLanguage` (nb/nn<->no, fil<->tl,
+  jv<->jw), so it emits the enabled code (nb/fil/jv) and `toIso3` reaches the voice. Auto mode's `detectWindowed`
+  filters CLD2's answer against the iso3 detect set with `toIso3`/`g_iso2to3` (core line 2371,
+  `okIso3.count(toIso3(detectedLang))`): CLD2 answers **"no"/"tl"/"jw"**, and `toIso3` mapped those to
+  **"nor"/"tgl"/null** -- none in the enabled set {nob,fil,jav} -- so the window fell to the script's first enabled
+  language. (The probe reproduced it: auto mode -> en for all three until the fix; the one enabled gate -- only en --
+  still fell to en, i.e. no hijack.)
+- **The whole fix is three lines in `IsoCodes.kt`, nothing in C++:** `toIso3Map["no"]="nob"`, `["tl"]="fil"`,
+  `["jw"]="jav"`. `toIso3` feeds BOTH the Kotlin routing (`languageForDetectedRun`, the auto block's `toIso3(detected)`)
+  AND the core's own iso map (`iso2Pairs()` -> `setIsoMap`, which `g_iso2to3` and the native `toIso3()` at
+  cpp:1672/2371 read), so one change fixes the span routing and the auto-mode filter together. `no`->`nob` routes
+  Norwegian to the **Bokmål** voice (Google's default `nb_NO`); Nynorsk still reaches its voice through the untouched
+  `nn`->`nno`. The native `canonicalLanguage` spots (`isHinted`, `rebuildScriptLanguageTables`) were tried and then
+  **reverted** -- the probe showed mix mode already worked without them and auto mode needs only the iso map, so a
+  core change (and a PGO cycle) was not warranted.
+- **The 2026-09-09 "leave jw as jw" note is REVERSED:** it stood only because rule 5 then governed detection, and the
+  owner retired rule 5 on 2026-11-03 ("ab apna design hai"). The `langcodes` guard that enforced the deprecated set
+  `[in, iw, ji]` now expects `[in, iw, ji, jw]`.
+- **Proof:** the probe -- Norwegian/Filipino/Javanese each reach their own voice in mix (nb/fil/jv) and auto
+  (no/tl/jw -> nob/fil/jav), an unenabled one still falls to the preferred voice; devanagari **64/64**; langcodes
+  **IDENTICAL over 283 CLD2 codes** (0 real differences, toIso3 fingerprint unchanged -- the C++ is byte-identical);
+  toiso3 **800,000 IDENTICAL**; corebytes vs HEAD **0 of 1,035,840 differ** (the owner's {hi,en,gu} and every standard
+  set untouched); check-all **ALL PASS** (gradle compile 0/0, lint No issues). No native change, so **no PGO run**.
+
+## APK SIZE: FULL LTO + lld -O2, NO DESUGARING, THREE UNREAD FILES OUT, R8 LOG RULE (owner, 2026-11-06)
 *"APK ki size aur kam ... R8 ki hidden settings"*, then *".so ke liye ... jo 75% hai ... aadhunik technology ... compiler
 update Nahin Hai to update ... hidden settings bhi enable kar dena"*. versionName stays 1.1.
 - **Measured, local release builds of HEAD (15cec42) and this tree, same key and flags:** arm64 8,519,049 -> **8,376,760**

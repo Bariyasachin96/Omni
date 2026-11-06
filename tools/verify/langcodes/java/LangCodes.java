@@ -66,16 +66,18 @@ public class LangCodes {
         List<String[]> put3 = handPuts(kotlin, "toIso3Map");
         List<String[]> put2 = handPuts(kotlin, "toIso2Map");
 
-        // AutoTTS's c3.e states exactly three deprecated ISO 639-1 spellings and
-        // no fourth. A jw -> jav line was added on 2026-09-09 and the owner
-        // reversed it the same day: "agar CLD2 jw kehta hai to jw hi rehne do".
-        // Detection is rule 5 territory, so a fourth pair here would be our own
-        // decision. Fail loudly rather than let it come back.
+        // AutoTTS's c3.e has three deprecated ISO 639-1 spellings (in, iw, ji);
+        // Javanese "jw" -> "jav" is the FOURTH, added 2026-11-06 at the owner's
+        // word ("Norwegian, Filipino aur Javanese ke code jodna ... ab apna
+        // design hai") once rule 5 on detection was retired (2026-11-03). A jw
+        // line was written on 2026-09-09 and reversed the same day under rule 5;
+        // that reversal is now itself reversed. Guard the set so a FIFTH pair,
+        // or a silent loss of jw, fails loudly.
         Set<String> deprecated = new TreeSet<>();
         for (String[] p : put3) if (p[0].equals("iw")||p[0].equals("in")||p[0].equals("ji")||p[0].equals("jw")) deprecated.add(p[0]);
-        if (!deprecated.toString().equals("[in, iw, ji]"))
+        if (!deprecated.toString().equals("[in, iw, ji, jw]"))
             throw new RuntimeException("IsoCodes.kt's deprecated-spelling pairs are " + deprecated
-                + ", AutoTTS c3.e has [in, iw, ji]. jw is deliberately absent -- see CLAUDE.md, 2026-09-09.");
+                + ", expected [in, iw, ji, jw] (jw -> jav added 2026-11-06). See CLAUDE.md.");
 
         for (String iso2 : Locale.getISOLanguages()) {
             String iso3;
