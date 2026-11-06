@@ -147,8 +147,10 @@ target_link_libraries(easyvoice ${log-lib})
 # --icf=safe folds identical functions whose address is never taken, so a
 # function-pointer compare cannot change meaning -- that is why it is `safe`
 # and not `all`, which measured only 448 bytes better and does take addresses.
-# -flto=thin must appear at link as well as at compile; see the measurement
-# table beside cppFlags in build.gradle.kts.
+# -flto (FULL LTO since 2026-11-06, was =thin) must appear at link as well as
+# at compile; see the measurement table beside cppFlags in build.gradle.kts.
+# -Wl,-O2 is lld's string tail merging ("abc" shares the bytes of "xabc"),
+# which C++ allows for string literals: 1.9 KB on arm64, 1.3 KB on v7a.
 #
 # THE EXPORT LIST AND PACKED RELOCATIONS (owner, 2026-10-01). The note that
 # used to sit here said --pack-dyn-relocs and --exclude-libs,ALL "measured zero".
@@ -176,7 +178,7 @@ target_link_libraries(easyvoice ${log-lib})
 # 16 KB device. On the 32-bit ABI they cost nothing but a little padding.
 # tools/check/native-pagesize.sh verifies the built APK.
 target_link_options(easyvoice PRIVATE
-    "-Wl,--gc-sections" "-Wl,--strip-all" "-Wl,--icf=safe" "-flto=thin"
+    "-Wl,--gc-sections" "-Wl,--strip-all" "-Wl,--icf=safe" "-flto" "-Wl,-O2"
     "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384"
     "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map"
     "-Wl,--exclude-libs,ALL" "-Wl,--pack-dyn-relocs=android")

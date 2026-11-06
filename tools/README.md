@@ -87,7 +87,8 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   chunk by chunk and language by language
     tools/verify/autottslog/run.sh --stress      # 80 emoji and mixed-script texts (stress.txt):
                                          #   nothing lost, no emoji cut in two, valid UTF-8
-    tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte
+    tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte (ICU4J for android.icu;
+                                         #   6 zones incl. two DST changes, with and without rotation; HEAD = java.time)
     tools/verify/langstore/run.sh [ref]  # one-walk LangStore answers + detect-set push logic + onGetVoices cache
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 6 scenarios
     tools/verify/toiso3/run.sh           # cached toIso3 == uncached, 4 threads
@@ -190,10 +191,12 @@ and that everything else was CFR noise.
   The sources are real files now, so both are gone; edit the file directly.
 
 ## `check/native-pagesize.sh` -- 16 KB page size, against a built APK
-    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad (CI runs it)
+    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad, and no dex loads the
+                                         #   excluded libdatastore_shared_counter.so (CI runs it)
 
     tools/check/native-pagesize.sh EasyVoice-<n>-arm64-v8a.apk
-    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad (CI runs it)
+    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad, and no dex loads the
+                                         #   excluded libdatastore_shared_counter.so (CI runs it)
 
 Reads every PT_LOAD `p_align` out of each `lib/*/*.so` and requires 16 KB on the
 **64-bit** ABIs. Android 16 runs a 4 KB-aligned 64-bit library in a compatibility

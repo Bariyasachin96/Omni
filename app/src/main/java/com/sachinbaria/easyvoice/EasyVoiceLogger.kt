@@ -1,20 +1,30 @@
 package com.sachinbaria.easyvoice
 import android.content.Context
+import android.icu.text.SimpleDateFormat
+import android.icu.util.TimeZone
 import android.util.Log
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
-    // java.time (owner, 2026-10-07: the current API, not the old one): an
-    // immutable, thread-safe DateTimeFormatter instead of SimpleDateFormat,
-    // which is neither. Below API 26 the app's core-library desugaring supplies
-    // java.time. Same pattern, same text (tools/verify/logger compares files).
-    private val timestampFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    // THE TIMESTAMP IS THE PLATFORM'S OWN ICU (owner, 2026-11-06: "APK ki size
+    // aur kam"). It was java.time (2026-10-07), which is API 26, so minSdk 24
+    // carried core-library desugaring for it: a 175 KB dex of j$.time (72 KB of
+    // the APK) for this one line. R8's L8 keep rules prove it was the only use
+    // in the app and every library: LocalDateTime.now and DateTimeFormatter
+    // ofPattern/format, nothing else. android.icu.text.SimpleDateFormat is
+    // ICU4J inside the framework since API 24 = minSdk: the same pattern
+    // letters, ASCII digits under Locale.US. writeLine is @Synchronized, so one
+    // instance is safe. The zone is set per line because LocalDateTime.now()
+    // read ZoneId.systemDefault() per call: Android's ICU default follows
+    // java.util.TimeZone's (AOSP libcore TimeZone.setDefault notifies ICU4J,
+    // and ICU's getDefault() rebuilds from the JVM default), so a time-zone
+    // change shows in the next line, as it did. Same text: tools/verify/logger
+    // compares the files with ICU4J against the java.time logger.
+    private val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var logFile: File? = null
     @PublishedApi @Volatile internal var loggingOn = false
     // ---- THE WRITER IS HELD OPEN -------------------------------------------
@@ -99,7 +109,8 @@ object EasyVoiceLogger {
         if (writer != null && writtenBytes >= MAX_LOG_BYTES) closeWriter()
         val line = try {
             if (writer == null) rotate(file)
-            timestampFormat.format(LocalDateTime.now()) + " [" + level + "] " + tag + ": " + msg
+            timestampFormat.timeZone = TimeZone.getDefault()
+            timestampFormat.format(System.currentTimeMillis()) + " [" + level + "] " + tag + ": " + msg
         } catch (ex: Throwable) {
             Log.e("TtsLogger", "Failed to prepare a log line", ex)
             closeWriter()

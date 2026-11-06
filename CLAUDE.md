@@ -8,7 +8,55 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE FOREGROUND SERVICE COMES BACK WITH ANY SCREEN; ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06, latest)
+## APK SIZE: FULL LTO + lld -O2, NO DESUGARING, THREE UNREAD FILES OUT, R8 LOG RULE (owner, 2026-11-06, latest)
+*"APK ki size aur kam ... R8 ki hidden settings"*, then *".so ke liye ... jo 75% hai ... aadhunik technology ... compiler
+update Nahin Hai to update ... hidden settings bhi enable kar dena"*. versionName stays 1.1.
+- **Measured, local release builds of HEAD (15cec42) and this tree, same key and flags:** arm64 8,519,049 -> **8,376,760**
+  (-142,289), armeabi-v7a 8,428,901 -> **8,296,950** (-131,951), universal 15,032,160 -> **14,867,269** (-164,891).
+- **Where the APK is (arm64):** libeasyvoice.so 6.57 MB stored (77%); of it CLD2's tables (.rodata) 6.31 MB -- kQuad0122
+  4,194,304, kDeltaOcta0122 1,048,576, kQuad0122Ind 569,836, the rest < 132 KB each -- and code (.text) only 178 KB. dex
+  1.40 MB compressed (2.76 MB raw), icons 226 KB, resources.arsc 177 KB (stored), META-INF 41 KB.
+- **The compiler is the newest:** NDK 30.0.16248370 (clang 21, r574158c), CMake 4.1.2, build-tools 37.0.0 -- Google's
+  repository2-3.xml that day. Nothing to update.
+- **Native, every setting built with the exact CMake compile/link lines (scratch harness, stripped bytes):** full LTO
+  -26,304 arm64 / -16,588 v7a (.text -14 KB, .data.rel.ro -5 KB); lld -O2 (string tail merging) -1,888 / -1,264; MLGO
+  size inliner -3,488 / -1,904 and import-instr-limit=5 -2,336 (ThinLTO only, full LTO beats both); --icf=all -800
+  (unsafe for function addresses: not taken); outliner=always, -fno-ident, _LIBCPP_DISABLE_EXTERN_TEMPLATE,
+  -fvirtual-function-elimination 0. **Adopted: `-flto` (full) + `-Wl,-O2`** (cppFlags, CMakeLists, tools/pgo/run.sh).
+  MLGO, researched: the NDK clang embeds `arm64/inlining-Oz-chromium` (toolchain/llvm_android builders.py) and errors
+  without `-ml-inliner-model-selector`; the names are Chromium's (build/config/compiler/BUILD.gn: arm32-size,
+  arm64-mixed); AOSP soong passes `-enable-ml-inliner=release` for -Oz modules.
+  Proof: tools/pgo/run.sh on full LTO ALL PASS (profile identical, plain == PGO, ASan+UBSan clean) and its answers vs
+  thin LTO **1,061,438 IDENTICAL** (plain and PGO builds); speed the same within noise.
+- **No core-library desugaring:** it was on (2026-10-07) only for the logger's java.time -- R8's L8 keep rules list
+  LocalDateTime.now and DateTimeFormatter.ofPattern/format and nothing else, app and libraries. The logger uses
+  `android.icu.text.SimpleDateFormat` (framework ICU4J, API 24 = minSdk), zone set per line (AOSP: Android's ICU default
+  follows java.util.TimeZone's). -175,536 dex bytes (-72 KB of the APK). Proof: tools/verify/logger/run.sh HEAD (ICU4J
+  79.1 for android.icu), **60/60 IDENTICAL**: 6 zones incl. a US spring-forward and a UK fall-back crossed line by line,
+  5 seeds, with and without rotation; negative (UTC forced) 18 DIFFER. Known, left: without desugaring R8's API modeling
+  outlines 399 calls to post-24 framework APIs (was 29), +11.8 KB in classes2 -- R8's own choice so API 24-28 classes
+  verify; the net is still -165 KB.
+- **Three files nothing reads, excluded:** DebugProbesKt.bin (kotlinx.coroutines README: "at no loss of
+  functionality"), `*.kotlin_builtins` (12 KB; read only by kotlin-reflect, which is not on the classpath; the dex names
+  none), libdatastore_shared_counter.so (10 KB per ABI; DataStore's multi-process counter, R8 removes SharedCounter).
+  tools/check/native-exports.sh now fails an APK whose dex loads datastore_shared_counter.
+- **R8's hidden settings, read in the AGP 9.5.1 and R8 9.5.29 jars:** every size option of AGP is already on by default
+  (fullMode, optimizedResourceShrinking, integratedResourceShrinking "always enabled", strictFullModeForKeepRules,
+  useMinimalKeepRules, globalOptionsInConsumerRules.disallowed, proguardAndroidTxt.disallowed); `android.r8.
+  optimizedShrinking` is FeatureStage.Removed since 8.11 (no effect); useConditionalKeepRules matters only for layouts (we
+  have none). R8's own rules: **`-maximumremovedandroidloglevel 4` adopted** (Log.v/d/i -> 0: every Log.d and Log.i(tag,
+  msg) went, -748 dex bytes; the Throwable overloads are not matched by LogMethodOptimizer); `-processkotlinnullchecks` /
+  `-convertchecknotnull` 0 (Intrinsics is already gone); Compose trace strings were already removed by R8.
+- **What is left is the owner's call, not done:** (1) the GitHub APKs with a compressed .so
+  (`jniLibs.useLegacyPackaging = true` for the -PevAbiSplit APK build only; the .aab stays uncompressed for Play):
+  6,541,216 -> 4.82 MB deflated, about -1.72 MB per ABI APK and -3.4 MB universal, but Android then extracts the library
+  on install (+6.5 MB on the phone) -- the "old" packaging removed on 2026-10-08; (2) CLD2's compact tables: -5.1 MB per
+  ABI, ~100 quadgram languages lost; (3) lossy icons. Compressing the tables inside the .so was refused again: 6 MB of
+  dirty RAM in the TTS process makes the low-memory killer likelier to stop speech.
+- **Checks:** check-all ALL PASS (gradle compile 0/0, lint No issues -- NewApi with no desugaring, minsdk-api 9
+  allowlisted); native-exports + 16 KB alignment on the new APKs ok; merged release manifest: the same four permissions.
+
+## THE FOREGROUND SERVICE COMES BACK WITH ANY SCREEN; ONE speak() FOR NEIGHBOURING TEXT OF ONE LANGUAGE (owner, 2026-11-06)
 *"background or foreground service abhi bhi sahi karni hai ... kuchh kuchh chijen missing hai"*, *"switching or
 fast kar dena hai ... latency bilkul bhi nahin chahie"*, *"varjan name change mat karna jab tak main na bolo"*
 (versionName stays **1.1**).

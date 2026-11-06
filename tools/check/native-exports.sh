@@ -36,4 +36,14 @@ for so in "$work"/lib/*/libeasyvoice.so; do
   [ "$(printf '%s\n' "$syms" | grep -c '^Java_')" -ge 6 ] || { echo "FAIL $abi exports fewer than 6 Java_ entry points"; fail=1; }
 done
 [ "$n" -gt 0 ] || { echo "FAIL no libeasyvoice.so in $apk"; exit 1; }
+# AN EXCLUDED LIBRARY MUST STAY UNUSED (2026-11-06). app/build.gradle.kts leaves
+# libdatastore_shared_counter.so out because R8 removes DataStore's
+# SharedCounter (the app's store is single-process). If any dex ever loads it
+# again, that APK would die with UnsatisfiedLinkError, so it fails here. grep -c
+# reads all of its input: grep -q under pipefail would SIGPIPE unzip and pass.
+uses=$(unzip -p "$apk" 'classes*.dex' | grep -ca "datastore_shared_counter" || true)
+if [ "${uses:-0}" -gt 0 ]; then
+  if unzip -l "$apk" | grep -q "libdatastore_shared_counter.so"; then echo "ok   the dex loads datastore_shared_counter and the library is there"
+  else echo "FAIL the dex loads datastore_shared_counter, but build.gradle.kts excludes the library"; fail=1; fi
+else echo "ok   no dex loads datastore_shared_counter (the excluded library is unused)"; fi
 exit $fail

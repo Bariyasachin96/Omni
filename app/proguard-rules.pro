@@ -66,3 +66,16 @@
 # it would delete that trace from the log file, and would save nothing worth
 # having: the message strings are built by our own code and handed to
 # EasyVoiceLogger, so they stay in the APK either way. Do not add it.
+
+# ------------------------------------- Log.v / Log.d / Log.i calls go (2026-11-06)
+# R8's own option, read in R8 9.5.29 (ProguardConfigurationParser accepts
+# -maximumremovedandroidloglevel <int>; LogMethodOptimizer does the work):
+# every android.util.Log call at VERBOSE(2), DEBUG(3) or INFO(4) becomes the
+# constant 0, and Log.isLoggable(tag, level <= 4) becomes false, so the strings
+# built only for them go as well. This is NOT the rule warned about above:
+# WARN, ERROR and getStackTraceString stay, so EasyVoiceLogger (it calls only
+# Log.e and Log.w) and easy_voice.log are untouched. Measured on the release
+# dex: 12 of the libraries' 18 debug/info calls went (every Log.d, and Log.i
+# with tag and message). The 6 that pass a Throwable stay: LogMethodOptimizer
+# matches only the (tag, msg) overload of each level.
+-maximumremovedandroidloglevel 4

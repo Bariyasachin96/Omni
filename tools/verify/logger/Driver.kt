@@ -7,6 +7,12 @@ object FakeClock {
     fun now(): java.util.Date { t += 7; return java.util.Date(t) }
     // The same tick for a java.time logger (2026-10-07).
     fun nowLocal(): java.time.LocalDateTime { t += 7; return java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(t), java.time.ZoneId.systemDefault()) }
+    // And for the ICU logger (2026-11-06): epoch milliseconds.
+    fun nowMillis(): Long { t += 7; return t }
+    // EV_CLOCK_BASE moves the start, so a run can cross a DST change.
+    val base: Long = System.getenv("EV_CLOCK_BASE")?.takeIf { it.isNotEmpty() }?.toLong() ?: 1_700_000_000_000L
+    // A DST run keeps every line: clear() would wipe the lines before the change.
+    val keepAll = System.getenv("EV_CLOCK_BASE")?.isNotEmpty() == true
 }
 
 fun main(args: Array<String>) {
@@ -21,7 +27,7 @@ fun main(args: Array<String>) {
     repeat(ops) { plan.add(rnd.nextInt(1000)) }
     fun run(dir: File, which: String) {
         dir.deleteRecursively(); dir.mkdirs()
-        FakeClock.t = 1_700_000_000_000L
+        FakeClock.t = FakeClock.base
         val ctx = android.content.Context(dir)
         val r = java.util.Random(args[2].toLong() + 1)
         if (which == "old") { old.EasyVoiceLogger.init(ctx); old.EasyVoiceLogger.setLoggingEnabled(true) }
@@ -29,7 +35,7 @@ fun main(args: Array<String>) {
         for (p in plan) {
             val msg = pool[r.nextInt(pool.size)] + " " + p
             when {
-                p < 3 -> if (which == "old") old.EasyVoiceLogger.clear() else new.EasyVoiceLogger.clear()
+                p < 3 -> if (FakeClock.keepAll) {} else if (which == "old") old.EasyVoiceLogger.clear() else new.EasyVoiceLogger.clear()
                 p < 8 -> { val on = p % 2 == 0; if (which == "old") old.EasyVoiceLogger.setLoggingEnabled(on) else new.EasyVoiceLogger.setLoggingEnabled(on) }
                 p < 500 -> if (which == "old") old.EasyVoiceLogger.debug("EasyVoice", msg) else new.EasyVoiceLogger.debug("EasyVoice") { msg }
                 else -> if (which == "old") old.EasyVoiceLogger.error("EasyVoice", msg) else new.EasyVoiceLogger.error("EasyVoice", msg)

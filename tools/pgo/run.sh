@@ -39,7 +39,7 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 # The shipped cppFlags (app/build.gradle.kts) and the -DNDEBUG CMake adds.
 FLAGS="-std=c++17 -Wno-narrowing -Oz -g0 -fvisibility=hidden -fvisibility-inlines-hidden
  -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-unwind-tables
- -fno-asynchronous-unwind-tables -flto=thin -DNDEBUG"
+ -fno-asynchronous-unwind-tables -flto -DNDEBUG"
 QUIET="$FLAGS"; FLAGS="$FLAGS -w"   # -w would also silence the -Werror of step 5
 INC="-I$CPP/cld2_src/public -I$CPP/cld2_src/internal -I$CPP"
 SRCS=$(python3 "$ROOT/tools/verify/latency/sources.py" "$CPP")
@@ -55,7 +55,7 @@ build() {
 link() {   # link <name> <arch> <extra flags...>: the driver against that build
   local name=$1 arch=$2; shift 2
   "$BIN/clang++" --target=$arch-linux-android24 $FLAGS -I"$HERE" $* -c "$HERE/driver.cpp" -o "$WORK/$name/driver.o"
-  "$BIN/clang++" --target=$arch-linux-android24 -static -static-libstdc++ -flto=thin -fuse-ld=lld $* \
+  "$BIN/clang++" --target=$arch-linux-android24 -static -static-libstdc++ -flto -Wl,-O2 -fuse-ld=lld $* \
     "$WORK/$name"/*.o -o "$WORK/$name/driver"
 }
 

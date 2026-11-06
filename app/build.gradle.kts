@@ -70,6 +70,28 @@ android {
                 //   + -flto=thin                                 -58,896   gz -19,832
                 //   + -Oz instead of -Os                         -75,528   gz -26,463
                 //
+                // FULL LTO, NOT THIN (owner, 2026-11-06: "compiler ki hidden settings
+                // ... file size kam"). NDK 30.0.16248370 (clang 21, r574158c) is the
+                // newest stable NDK and CMake 4.1.2 the newest CMake, read off Google's
+                // repository2-3.xml that day. Each setting was built with the exact
+                // CMake compile and link lines (scratch harness), stripped .so bytes:
+                //                                        arm64-v8a  armeabi-v7a
+                //   ThinLTO (was)                        6,569,408    6,479,252
+                //   full LTO (-flto)                       -26,304      -16,588
+                //   + lld -O2 (string tail merging)         -1,888       -1,264
+                //   MLGO size inliner, ThinLTO only         -3,488       -1,904
+                //   ThinLTO import-instr-limit=5            -2,336
+                //   --icf=all (unsafe for function addresses)  -800       -256
+                //   machine outliner=always, -fno-ident,
+                //   _LIBCPP_DISABLE_EXTERN_TEMPLATE,
+                //   -fvirtual-function-elimination              0
+                // Full LTO sees every source as one module: less code (.text -14 KB)
+                // and fewer pointer tables (.data.rel.ro -5 KB). MLGO (the ML inliner
+                // AOSP and Chromium use, selector arm32-size/arm64-mixed) and the
+                // import limit only act on ThinLTO, and full LTO beats both. The rest
+                // is CLD2's tables (.rodata 6.3 MB), which no code flag touches. Proof
+                // the answers did not move: tools/pgo/run.sh on these flags.
+                //
                 // and the APK ships two ABIs compressed, so about 53 KB of download.
                 //
                 // -fno-exceptions -fno-rtti IS BEHAVIOUR-NEUTRAL HERE, not a trade:
@@ -93,7 +115,7 @@ android {
                     "-ffunction-sections", "-fdata-sections",
                     "-fno-exceptions", "-fno-rtti",
                     "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
-                    "-flto=thin",
+                    "-flto",
                 )
                 // THE FLAGS ABOVE WERE NEVER IN EFFECT UNTIL 2026-09-24. AGP builds
                 // the release library as CMake's RelWithDebInfo, and CMake puts
@@ -195,9 +217,12 @@ android {
         }
         debug { isMinifyEnabled = false }
     }
-    // Core library desugaring (2026-10-07): java.time on API 24-25 too, so the app
-    // uses the current date/time API everywhere (the logger's DateTimeFormatter).
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17; isCoreLibraryDesugaringEnabled = true }
+    // NO CORE-LIBRARY DESUGARING (owner, 2026-11-06: "APK ki size aur kam"). It
+    // was on from 2026-10-07 for one thing, java.time in the logger, and cost a
+    // whole 175 KB dex (72 KB of the APK). The logger uses the platform's ICU
+    // (API 24 = minSdk) now, and lint's NewApi (warningsAsErrors) fails the
+    // build if anything above API 24 is used without a guard.
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     // buildConfig: the About screen reads BuildConfig.VERSION_NAME instead of
     // asking PackageManager for the app's own version at run time.
     buildFeatures { compose = true; buildConfig = true }
@@ -212,8 +237,24 @@ android {
     // it the same way from the bundle. The cost is a larger APK FILE when it is
     // downloaded outside Play, measured and stated in CLAUDE.md.
     // tools/check/native-pagesize.sh checks the 16 KB placement in the APK.
+    // THREE FILES NOTHING READS (owner, 2026-11-06), each checked first:
+    //   DebugProbesKt.bin   kotlinx.coroutines' own README: "not required for the
+    //                       coroutines to operate normally and is only used by the
+    //                       debugger. To exclude it at no loss of functionality ..."
+    //   *.kotlin_builtins   read only by kotlin-reflect, which the app does not
+    //                       have; the dex names no such file (12 KB)
+    //   libdatastore_shared_counter.so   DataStore's counter for MULTI-process
+    //                       stores; R8 removes SharedCounter (single-process
+    //                       preferencesDataStore), so nothing loads it (10 KB per
+    //                       ABI, stored uncompressed). tools/check/native-exports.sh
+    //                       fails the APK if the dex ever names it again.
     packaging {
-        resources { excludes.add("**/libc++_shared.so") }
+        resources {
+            excludes.add("**/libc++_shared.so")
+            excludes.add("DebugProbesKt.bin")
+            excludes.add("**/*.kotlin_builtins")
+        }
+        jniLibs { excludes.add("**/libdatastore_shared_counter.so") }
     }
     // ANDROID LINT IS A GATE (owner, 2026-10-08: "library ke rule ke hisab se").
     // Lint is Android's own rule book plus the checks each AndroidX library ships
@@ -277,7 +318,6 @@ baselineProfile {
 }
 dependencies {
     baselineProfile(project(":baselineprofile"))
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
     // core-ktx is what NotificationCompat, ServiceCompat and FileProvider come
     // from, so it is the one that actually earns its place.
     implementation(libs.androidx.core.ktx)
