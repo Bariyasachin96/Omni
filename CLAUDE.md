@@ -56,6 +56,17 @@ variant"*, and *"dusri app mein result to sem hi milega na"* (yes -- guaranteed 
   No native change (tts_engine_core.cpp untouched), so **no PGO run**. Harness note: speakpipe's gen.py
   stubs `appForced=false`/`appVoice=null` into the lifted NewSvc -- exactly the OFF path it tests -- and
   Driver.kt's LangStore stub gained `AppVoice`.
+- **Build 1007 failed, fixed in 1008 (same feature):** `UsageEvents.Event.MOVE_TO_FOREGROUND`
+  is deprecated (renamed `ACTIVITY_RESUMED` in API 29, SAME value 1), and the app's
+  `allWarningsAsErrors` turned that deprecation warning into a compile error (`e: warnings found
+  and -Werror specified`, in BOTH the build and accessibility jobs). `foregroundAppPackage` now
+  carries `@Suppress("DEPRECATION")`, like `hasUsageAccess`'s `checkOpNoThrow` and
+  `launcherApps`'/`appLabel`'s `getApplicationInfo`/`queryIntentActivities`. **Why it slipped:
+  `minsdk-api.sh` compiles with `-nowarn`, so it cannot see a deprecation-as-error. To reproduce
+  the real CI condition locally, compile the main source set against the compileSdk jar
+  (`android-37.2`, where the deprecation annotation EXISTS -- API 24's jar has none) with
+  `-Werror`** -- that went from the one CI error to 0, 91 classes generated. No behaviour change
+  (value stays 1); the harness proofs above stand.
 - **Play note (owner's call):** `PACKAGE_USAGE_STATS` is a sensitive permission; Play Console asks you to
   declare why. The honest answer: per-app accessibility voice routing, read on the device only, nothing
   collected or sent.

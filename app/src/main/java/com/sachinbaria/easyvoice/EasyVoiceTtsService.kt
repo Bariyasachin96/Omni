@@ -5328,6 +5328,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         } catch (_: Throwable) { false }
 
+        // MOVE_TO_FOREGROUND is deprecated (renamed ACTIVITY_RESUMED in API 29, same
+        // value 1), so suppress the deprecation warning -- allWarningsAsErrors makes
+        // it a compile error otherwise.
+        @Suppress("DEPRECATION")
         fun foregroundAppPackage(ctx: Context): String? {
             val tick = android.os.SystemClock.uptimeMillis()
             val cached = fgPkgCache
