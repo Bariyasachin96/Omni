@@ -117,6 +117,7 @@ object LangStore {
     lateinit var run: Run
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
     fun voiceParamsFor(lang: String): IntArray { val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50) }
+    data class AppVoice(val enginePkg: String, val localeTag: String, val variant: String, val speed: Int, val volume: Int, val pitch: Int)
 }
 fun localeOf(l: String, c: String = "", v: String = "") = Locale(l, c, v)
 

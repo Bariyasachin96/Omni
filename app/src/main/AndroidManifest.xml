@@ -14,6 +14,10 @@
         <intent><action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" /></intent>
         <intent><action android:name="android.speech.tts.engine.CHECK_TTS_DATA" /></intent>
         <intent><action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" /></intent>
+        <!-- Per-app voice: list the user's launchable apps in the picker.
+             This is the documented alternative to QUERY_ALL_PACKAGES, which
+             stays banned. Usage stats need no <queries> entry. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
     <!-- NO QUERY_ALL_PACKAGES (owner, 2026-10-08: "library ke rule ke hisab se").
          It is a Play-restricted permission and lint's QueryAllPackagesPermission
@@ -29,6 +33,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Per-app voice (owner, 2026-11-10). Usage Access: read ON THE DEVICE
+         which app is in the foreground so that app's chosen voice is used.
+         The user grants it in system Settings; it is OFF until they do, the
+         feature is OFF by default, and nothing is collected or leaves the
+         phone. tools:ignore=ProtectedPermissions: declaring it is the
+         documented way an app uses Usage Access. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- No WAKE_LOCK (2026-10-08): AutoTTS declares it and nothing here ever
          took a wake lock, so it was a permission with no use. -->
     <!-- Two lint warnings are answered here rather than silenced blindly

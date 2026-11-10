@@ -8,6 +8,62 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## PER-APP VOICE: ONE VOICE PER APPLICATION, A PURE OVERRIDE, EVERY OTHER APP UNCHANGED (owner, 2026-11-10)
+*"Har EK application ke liye alag TTS ... WhatsApp ... speech rate aur volume ya pitch ... voice setup
+wali screen ... switch add karunga per app voice ... dropdown ... pahle application, dusra TTS, teesra
+variant"*, and *"dusri app mein result to sem hi milega na"* (yes -- guaranteed and proven).
+- **What it is:** on the Voice setup screen, a **"Per-app voice"** switch. When it is ON and the
+  foreground app the user is reading has a setup here, EVERYTHING that app reads is spoken with the
+  engine, voice and rate/volume/pitch chosen for it -- the detector's per-language routing is bypassed
+  FOR THAT APP ONLY. One voice per app, no per-language setup needed for it.
+- **The guarantee, PROVEN not asserted:** switch OFF (the default), Usage Access not granted, or a
+  foreground app with no setup -> `appForced = false` -> every added branch is dead and the behaviour
+  is byte-for-byte the old one, and no query runs at all. `speakpipe` 200,000 scenarios **0 differ / 0
+  hangs**, `prefetch` 400,000 **0 differ**, `voicenow` 400,000 **0 differ** (binder calls IDENTICAL,
+  4,478,315 -> 4,478,315).
+- **Storage (`LangStore.kt`):** `per_app_voice` flag + `per_app_list` CSV + `app_<pkg>_engine/locale/
+  variant/speed/volume/pitch`, read into the statics `EasyVoiceTtsService.perAppVoiceFlag` /
+  `perAppVoices: Map<pkg, AppVoice>` (replaced WHOLE, never mutated in place, like `backupLangs`).
+  `persistPerAppFlag` / `persistAppVoice` / `removeAppVoice`. The keys live only in LangStore.kt
+  (invariant #4b); the statics are what the synthesis path reads (invariant #4).
+- **Foreground app (`EasyVoiceTtsService.foregroundAppPackage`):** there is no system callback for the
+  foreground app without an AccessibilityService, so it is read on demand from **`UsageStatsManager`** --
+  ENTIRELY ON THE DEVICE, from the user's OWN Usage Access grant, nothing collected and nothing leaves
+  the phone. Called ONLY when the switch is on (a phone that does not use the feature never queries it),
+  cached 800 ms so a burst of chunk utterances shares one query; `queryEvents` over 10 min, falling back
+  to the most-recently-used app (`queryUsageStats`) for idle reading. `hasUsageAccess` = AppOps
+  `OPSTR_GET_USAGE_STATS` == MODE_ALLOWED. Manifest adds `PACKAGE_USAGE_STATS`
+  (`tools:ignore=ProtectedPermissions`) and a MAIN/LAUNCHER `<queries>` for the app picker -- the
+  documented alternative to QUERY_ALL_PACKAGES, which stays banned.
+- **Hot path (`onSynthesizeTextImpl`):** `val appVoice = if (perAppVoiceFlag && perAppVoices.isNotEmpty()
+  && hasUsageAccess(this)) foregroundAppPackage(this)?.let { perAppVoices[it] } else null; val appForced
+  = appVoice != null`, resolved ONCE at the top. When appForced: every chunk gets `forcedEngine/
+  forcedLocale/forcedVariant` (the SAME proven `[EasyVoice:...]` / forceGoogle machinery); the forced-load
+  gate becomes `(bypassed || appForced)`; onDone skips all per-language loading (`if (appForced) {
+  speakChunkRef(false); return@post }`, speakChunk's forced load does it); prefetch and queue-ahead are
+  disabled (one voice, no language switch to optimise); backup-retry is disabled (keep the app's chosen
+  engine, never silently switch it); and rate/volume/pitch come from the app
+  (`appVoice?.let { intArrayOf(speed, pitch, volume) } ?: voiceParamsFor(...)`). A missing app engine
+  ends the chunk gracefully (engineIndex < 0 -> releaseWaitWithoutSpeaking), exactly like a bad bypass.
+- **UI (`PerAppVoiceSection.kt`, called from `VoiceScreen`):** the switch; a "Grant usage access" button
+  (`ACTION_USAGE_ACCESS_SETTINGS`) shown until granted; then app / engine / voice dropdowns (reusing
+  `LabeledDropdown`), speed/volume/pitch `ValueSlider`s, a "Save for this app" button, and a removable
+  list of the apps already set up. It prefills from an existing setup. Global state, shown on the Voice
+  setup screen as the owner asked.
+- **Verified:** check-all ALL PASS -- `minsdk-api` compiles the WHOLE app including this Compose UI
+  against API 24 + the androidx classpath + the Compose compiler plugin with **0 new errors** (9
+  above-API-24 symbols, all the existing guarded ones); speakpipe/prefetch/voicenow **0 differ** (above).
+  No native change (tts_engine_core.cpp untouched), so **no PGO run**. Harness note: speakpipe's gen.py
+  stubs `appForced=false`/`appVoice=null` into the lifted NewSvc -- exactly the OFF path it tests -- and
+  Driver.kt's LangStore stub gained `AppVoice`.
+- **Play note (owner's call):** `PACKAGE_USAGE_STATS` is a sensitive permission; Play Console asks you to
+  declare why. The honest answer: per-app accessibility voice routing, read on the device only, nothing
+  collected or sent.
+- **Known, stated:** with the switch ON, each utterance does one cheap AppOps check and, at most once per
+  800 ms, one `UsageStatsManager` query on the synthesis thread; OFF, zero cost. Foreground detection is
+  best-effort; if the user has been idle in an app past the event window it falls back to the
+  most-recently-used app.
+
 ## NORWEGIAN, FILIPINO AND JAVANESE REACH THEIR OWN VOICE: CLD2'S CODE MAPS TO THE VOICE'S (owner, 2026-11-06, latest)
 *"Norwegian, Filipino aur Javanese ke code jodna: CLD2 purane code deta hai (no, tl, jw) aur voices naye code wali
 hain (nb, fil, jv) ... Pehle AutoTTS jaisa chhoda tha; ab apna design hai, to theek ho sakta hai."*

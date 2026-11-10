@@ -3565,6 +3565,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + trimmedText + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
+        // Per-app voice (owner, 2026-11-10): when the switch is on, Usage Access
+        // is granted, and the foreground app the user is reading has its own
+        // setup, every chunk is forced to that app's engine, voice and
+        // rate/volume/pitch. Resolved once here; everything below is gated on
+        // appForced, so switch off (the default), no permission, or a foreground
+        // app with no setup takes none of it and behaves byte-for-byte as before.
+        // No query runs unless the switch is on.
+        val appVoice: LangStore.AppVoice? =
+            if (perAppVoiceFlag && perAppVoices.isNotEmpty() && hasUsageAccess(this))
+                foregroundAppPackage(this)?.let { perAppVoices[it] }
+            else null
+        val appForced = appVoice != null
         var bypassed = false
         if (bypassPrefix) {
             val splitParts = trimmedText.split("]").dropLastWhile { it.isEmpty() }
@@ -3849,6 +3861,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
+        appVoice?.let { av -> chunks.forEach { it.forcedEngine = av.enginePkg; it.forcedLocale = av.localeTag; it.forcedVariant = av.variant } }
         val firstChunkParamLang = when (readingMode) {
             "dual" -> iso3OfCode(requestedLang.ifEmpty { latinFallback })
             "auto", "google" -> if (chunks.isNotEmpty()) iso3OfCode(chunks[chunks.size - 1].lang) else ""
@@ -3856,7 +3869,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         var firstChunkForced = false
         if (chunks.isNotEmpty()) {
-            firstChunkForced = bypassed && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
+            firstChunkForced = (bypassed || appForced) && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
             if (!firstChunkForced && (bypassed || effectiveMode == "none") && !isStopped && !isFlushed) {
                 val requestLang = request?.language ?: ""
                 val firstLangLoad = onLoadLanguage(requestLang, request?.country ?: "", request?.variant ?: "")
@@ -3981,6 +3994,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // construct or shut down a TextToSpeech and that must not happen inside an
         // engine callback.
         fun prefetchNextLanguage() {
+            if (appForced) return
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) return
             if (prefetchedLang.isNotEmpty()) return
@@ -4031,7 +4045,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun retryChunkElsewhere(failedRawPkg: String, why: String): Boolean {
             if (!backupFor(currentPairLang)) return false
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return false
-            if (bypassed) return false
+            if (bypassed || appForced) return false
             val pair = currentPair ?: return false
             if (currentPairLang.isEmpty() || failedRawPkg.isEmpty()) return false
             failedThisUtterance.add(normPkg(failedRawPkg))
@@ -4305,6 +4319,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
                         if (next == null) { speakChunkRef(false); return@post }
                         chunkCounter++
+                        if (appForced) { speakChunkRef(false); return@post }
                         var advance = true
                         if (modeInt == 1) {
                             val nextLang = when (next.typeCode) {
@@ -4573,7 +4588,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         fun queueNextAhead() {
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return
-            if (bypassed || ahead.get() != null) return
+            if (bypassed || appForced || ahead.get() != null) return
             val current = currentListener ?: return
             val pair = synchronized(chunkQueue) { chunkQueue.firstOrNull() } ?: return
             val next = pair.second
@@ -4700,7 +4715,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // settings-live-in-statics rule forbids, and on the Test button
             // of all places: the user changes a voice and presses Test before
             // anything has been persisted.
-            if (bypassed && (chunk.forcedEngine != null || chunk.forcedLocale != null)) {
+            if ((bypassed || appForced) && (chunk.forcedEngine != null || chunk.forcedLocale != null)) {
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false)
             }
@@ -4777,7 +4792,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val pkg = wrapper.pkg
             val paramLang = if (first && firstChunkParamLang.isNotEmpty()) firstChunkParamLang else effectiveLang
             // One walk for all three (owner, 2026-10-01): speed, pitch, volume.
-            val voiceParams = LangStore.voiceParamsFor(paramLang)
+            val voiceParams = appVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(paramLang)
             val appRate   = voiceParams[0] / 100.0f
             val appPitch  = voiceParams[1] / 100.0f
             val appVolume = voiceParams[2] / 100.0f
@@ -5288,6 +5303,64 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // replaced whole, never mutated in place, like backupLangs.
         @Volatile @JvmField var perAppVoiceFlag = false
         @Volatile @JvmField var perAppVoices: Map<String, LangStore.AppVoice> = emptyMap()
+
+        // The foreground app the user is reading, for the per-app voice feature.
+        // There is no system callback for this without an AccessibilityService, so
+        // it is read on demand from UsageStatsManager -- entirely on the device,
+        // from the user's own Usage Access grant, and nothing leaves the phone. It
+        // is only ever called when the per-app switch is ON (so a phone that does
+        // not use the feature never queries it), and the answer is cached for a
+        // short window so a burst of chunk utterances shares one query.
+        @Volatile private var fgPkgCache: String? = null
+        @Volatile private var fgPkgCacheAt = 0L
+        private const val FG_CACHE_MS = 800L
+        private const val FG_EVENT_WINDOW_MS = 10L * 60L * 1000L
+        private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
+
+        fun hasUsageAccess(ctx: Context): Boolean = try {
+            val ops = ctx.getSystemService<android.app.AppOpsManager>()
+            if (ops == null) false else {
+                @Suppress("DEPRECATION")
+                val mode = ops.checkOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), ctx.packageName)
+                mode == android.app.AppOpsManager.MODE_ALLOWED
+            }
+        } catch (_: Throwable) { false }
+
+        fun foregroundAppPackage(ctx: Context): String? {
+            val tick = android.os.SystemClock.uptimeMillis()
+            val cached = fgPkgCache
+            if (cached != null && tick - fgPkgCacheAt < FG_CACHE_MS) return cached
+            val pkg = try {
+                val usm = ctx.getSystemService<android.app.usage.UsageStatsManager>()
+                if (usm == null) null else {
+                    val end = System.currentTimeMillis()
+                    var found: String? = null
+                    val events = usm.queryEvents(end - FG_EVENT_WINDOW_MS, end)
+                    val ev = android.app.usage.UsageEvents.Event()
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(ev)
+                        if (ev.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) found = ev.packageName
+                    }
+                    if (found == null) {
+                        // Idle reading: the app was foregrounded before the event
+                        // window. Fall back to the most recently used app.
+                        val stats = usm.queryUsageStats(
+                            android.app.usage.UsageStatsManager.INTERVAL_BEST,
+                            end - FG_STATS_WINDOW_MS, end)
+                        var best = 0L
+                        if (stats != null) for (st in stats) {
+                            if (st.lastTimeUsed > best) { best = st.lastTimeUsed; found = st.packageName }
+                        }
+                    }
+                    found
+                }
+            } catch (_: Throwable) { null }
+            fgPkgCache = pkg
+            fgPkgCacheAt = tick
+            return pkg
+        }
         @Volatile @JvmField var stripAudioAttrFlag = false
         @Volatile @JvmField var forceAccessibilityFlag = false
         @JvmField var numberModeInt = 0

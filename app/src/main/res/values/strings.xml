@@ -206,4 +206,19 @@
       to already hota hai na ... bhale vah to bolta hi rahata hai, to aapko yah
       extra fix karne ki jarurat hi nahin hai."
     -->
+    <!-- Per-app voice (owner, 2026-11-10) -->
+    <string name="per_app_voice_header">Per-app voice</string>
+    <string name="per_app_voice">Per-app voice</string>
+    <string name="per_app_voice_description">Give an app its own voice. When the app you are reading has a setup here, everything it reads uses the engine, voice and speed, volume and pitch you choose for it. Every other app, and the whole app while this is off, works exactly as before.</string>
+    <string name="per_app_usage_access">Grant usage access</string>
+    <string name="per_app_usage_access_description">To use a different voice for each app, Easy Voice needs to know which app is in front. Turn on usage access for Easy Voice in Settings. It is read on your phone only and nothing leaves the device.</string>
+    <string name="per_app_choose_app">Select application</string>
+    <string name="per_app_choose_engine">Select voice engine</string>
+    <string name="per_app_choose_variant">Select voice</string>
+    <string name="per_app_save">Save for this app</string>
+    <string name="per_app_saved">Saved for <xliff:g id="app" example="WhatsApp">%1$s</xliff:g></string>
+    <string name="per_app_remove">Remove this app</string>
+    <string name="per_app_removed">Removed <xliff:g id="app" example="WhatsApp">%1$s</xliff:g></string>
+    <string name="per_app_no_engines">No voice engines were found. Open Easy Voice once so it can scan the engines on your phone, then come back.</string>
+    <string name="per_app_configured_header">Apps set up</string>
 </resources>

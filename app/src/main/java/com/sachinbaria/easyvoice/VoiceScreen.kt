@@ -604,6 +604,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 enabled = readingMode != "none" && readingMode != "google"
             ) { picked -> dedicated = picked; EasyVoiceTtsService.dedicatedEnginesFlag = picked }
             SettingDescription(stringResource(R.string.dedicated_engines_description))
+            // Per-app voice lives here too (owner, 2026-11-10): the switch and
+            // the app/engine/voice pickers. Global state, shown on the Voice
+            // setup screen as the owner asked.
+            PerAppVoiceSection()
             // Move to the next or previous language without returning to the
             // Configuration list. Hidden entirely when there is only one
             // language, where both buttons could never do anything. At the ends

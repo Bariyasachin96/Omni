@@ -75,6 +75,11 @@ def lift(path, cls):
 
 om, ob, oend = lift(old_file, "OldSvc")
 nm, nb, nend = lift(new_file, "NewSvc")
+# Per-app voice (2026-11-10) is resolved above the lifted region and gates the
+# speak loop on appForced. speakpipe tests the switch-OFF path, so stub both to
+# their off values: the feature adds nothing to the loop when it is off, which
+# is exactly the owner's guarantee ("dusri app mein result sem milega").
+nb = "        val appForced = false\n        val appVoice: LangStore.AppVoice? = null\n" + nb
 before = (nm, nb)
 if NEG == "noflushgen":
     # the stop rule without the flushed-generation test: always skip a spent order
