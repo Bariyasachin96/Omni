@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -41,8 +44,22 @@ import androidx.compose.ui.unit.dp
 // the "Add language" button it used to carry now live in MainScreen, which owns
 // the only Scaffold: Material puts a floating action button in the Scaffold, and
 // nesting a second one inside a pager page would fight the first for placement.
+//
+// THE PER-APP SCREENS USE THIS SAME LIST (owner, 2026-11-10: "jaise abhi karte
+// hain vaise hi"): the Per-app voice tab lists the chosen apps with it, and an
+// app's own screen its languages. Every parameter after onDisable is theirs, and
+// each one's default is exactly what the Configuration tab has always shown.
+//   statuses     the second line of each row, instead of the engine's name
+//   topContent   controls above the list (the per-app switch), in a capped
+//                scrollable block so a large font cannot squeeze the list away
+//   listHeader   a heading between them and the list
 @Composable
-fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage: (Int) -> Unit, onDeleteConfiguration: (Int) -> Unit, onDisable: (Int) -> Unit) {
+fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage: (Int) -> Unit, onDeleteConfiguration: (Int) -> Unit, onDisable: (Int) -> Unit,
+                        header: String? = null, intro: String? = null, empty: String? = null,
+                        disableLabel: String? = null, notSetUpLabel: String? = null,
+                        statuses: List<String>? = null, clickLabel: String? = null,
+                        showVoiceData: Boolean = true, listHeader: String? = null,
+                        topContent: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     ResponsiveContent {
@@ -56,15 +73,29 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
             // on both and there was no way to tell them apart by heading alone.
             // This page is the one described by the line under it -- pick a
             // language, set up its voice.
-            SectionHeader(stringResource(R.string.config_header))
-            Text(
-                text = stringResource(R.string.config_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+            SectionHeader(header ?: stringResource(R.string.config_header))
+            // An empty intro is left out (the per-app tab says its piece under
+            // its switch instead).
+            val introText = intro ?: stringResource(R.string.config_intro)
+            if (introText.isNotEmpty()) {
+                Text(
+                    text = introText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            if (topContent != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (evIsCompactHeight()) 140.dp else 280.dp)
+                        .verticalScroll(rememberScrollState())
+                ) { topContent() }
+            }
+            if (listHeader != null) SectionHeader(listHeader)
             if (labels.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.config_empty),
+                    text = empty ?: stringResource(R.string.config_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
@@ -80,8 +111,10 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     // Naming the engine answers both at once: whether it is set
                     // up, and which engine is doing the speaking.
                     val enginePkg = engines.getOrElse(index) { "" }
-                    val status = if (enginePkg.isEmpty()) stringResource(R.string.config_not_set_up) else EngineFinder.engineLabel(context, enginePkg)
-                    val setUpLabel = stringResource(R.string.config_click_label)
+                    val status = statuses?.getOrNull(index)
+                        ?: if (enginePkg.isEmpty()) (notSetUpLabel ?: stringResource(R.string.config_not_set_up))
+                           else EngineFinder.engineLabel(context, enginePkg)
+                    val setUpLabel = clickLabel ?: stringResource(R.string.config_click_label)
                     val moreActions = stringResource(R.string.config_more_actions, labels[index])
                     // Replaces the long press. A hidden gesture is a poor way to
                     // reach anything destructive; a named button is discoverable
@@ -146,7 +179,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                 // The click is the item's own; the name is the one
                                 // thing added (INVARIANTS #7).
                                 val deleteName = stringResource(R.string.config_delete)
-                                val disableName = stringResource(R.string.config_disable)
+                                val disableName = disableLabel ?: stringResource(R.string.config_disable)
                                 val voiceDataName = stringResource(R.string.config_download_voice_data)
                                 DropdownMenuItem(
                                     text = { SilentText(deleteName) },
@@ -165,7 +198,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                 // ACTION_INSTALL_TTS_DATA, which <queries> declares.
                                 // Asked here, inside the menu's content, so the package
                                 // manager is asked only when the menu is opened.
-                                val installData = remember(enginePkg) { voiceDataIntent(context, enginePkg) }
+                                val installData = remember(enginePkg, showVoiceData) { if (showVoiceData) voiceDataIntent(context, enginePkg) else null }
                                 if (installData != null) {
                                     DropdownMenuItem(
                                         text = { SilentText(voiceDataName) },

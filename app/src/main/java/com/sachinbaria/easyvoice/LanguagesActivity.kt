@@ -158,9 +158,10 @@ fun SectionHeader(title: String) {
     )
 }
 // One row, used by both groups. `position` is the row's index across the WHOLE
-// list, not within its group, so the announced position stays continuous.
+// list, not within its group, so the announced position stays continuous. The
+// per-app checklists (PerAppScreens.kt) use the same row for apps and languages.
 @Composable
-private fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (Boolean) -> Unit) {
+fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
     ListItem(
         // Small, regular weight, light purple -- the same option-label

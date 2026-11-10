@@ -31,6 +31,7 @@
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_main_settings">Main Settings</string>
     <string name="tab_configuration">Configuration</string>
+    <string name="tab_per_app">Per-app voice</string>
     <string name="tab_advanced">Advanced</string>
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
@@ -206,19 +207,52 @@
       to already hota hai na ... bhale vah to bolta hi rahata hai, to aapko yah
       extra fix karne ki jarurat hi nahin hai."
     -->
-    <!-- Per-app voice (owner, 2026-11-10) -->
+    <!-- Per-app voice (owner, 2026-11-10): an app chosen here reads the languages
+         set up for it with its own voices. -->
+    <!-- Heading of the per-app voice tab. -->
     <string name="per_app_voice_header">Per-app voice</string>
-    <string name="per_app_voice">Per-app voice</string>
-    <string name="per_app_voice_description">Give an app its own voice. When the app you are reading has a setup here, everything it reads uses the engine, voice and speed, volume and pitch you choose for it. Every other app, and the whole app while this is off, works exactly as before.</string>
+    <!-- Switch that turns the per-app voices on. -->
+    <string name="per_app_voice">Use per-app voices</string>
+    <string name="per_app_voice_description">When this is on, an app on the list below reads the languages set up for it with its own voices. A language not set up for the app, and every app not on the list, uses the voices from the Configuration tab.</string>
     <string name="per_app_usage_access">Grant usage access</string>
-    <string name="per_app_usage_access_description">To use a different voice for each app, Easy Voice needs to know which app is in front. Turn on usage access for Easy Voice in Settings. It is read on your phone only and nothing leaves the device.</string>
-    <string name="per_app_choose_app">Select application</string>
-    <string name="per_app_choose_engine">Select voice engine</string>
-    <string name="per_app_choose_variant">Select voice</string>
-    <string name="per_app_save">Save for this app</string>
-    <string name="per_app_saved">Saved for <xliff:g id="app" example="WhatsApp">%1$s</xliff:g></string>
-    <string name="per_app_remove">Remove this app</string>
-    <string name="per_app_removed">Removed <xliff:g id="app" example="WhatsApp">%1$s</xliff:g></string>
-    <string name="per_app_no_engines">No voice engines were found. Open Easy Voice once so it can scan the engines on your phone, then come back.</string>
-    <string name="per_app_configured_header">Apps set up</string>
+    <string name="per_app_usage_access_description">To know which app is in front, Easy Voice needs usage access. Turn it on for Easy Voice in Settings. It is read on your phone only and nothing leaves the device.</string>
+    <!-- Heading above the list of apps chosen for their own voices. -->
+    <string name="per_app_apps_header">Apps</string>
+    <string name="per_app_no_apps">No apps yet. Use Add app to choose the apps that should read with their own voices.</string>
+    <!-- Floating button that opens the list of apps. -->
+    <string name="add_app">Add app</string>
+    <!-- Spoken hint for opening one app's setup. -->
+    <string name="per_app_open">Set up this app</string>
+    <!-- Menu item: take the app off the list but keep its setup. -->
+    <string name="per_app_remove_app">Remove app</string>
+    <string name="per_app_removed">Removed <xliff:g id="item" example="WhatsApp">%1$s</xliff:g></string>
+    <!-- Shown under an app that has no languages set up yet. -->
+    <string name="per_app_no_languages">No languages yet</string>
+    <!-- Title of the screen that lists every app on the phone. -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_header">Choose apps</string>
+    <string name="apps_intro">Tick the apps that should read with their own voices. Then open an app on the Per-app voice tab to pick its languages and voices.</string>
+    <string name="search_apps">Search apps</string>
+    <!-- Filter that shows only the ticked apps. -->
+    <string name="my_apps">My apps</string>
+    <string name="no_apps_selected">No apps are selected yet.</string>
+    <string name="no_apps_match">No apps match your search.</string>
+    <string name="no_apps_found">No apps were found on this phone.</string>
+    <!-- Title of the screen that lists the languages set up for one app. -->
+    <string name="app_config_title">App voices</string>
+    <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voices</string>
+    <string name="app_voices_list_intro">Choose a language to give it its own voice in this app. A language without one here uses its main voice.</string>
+    <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
+    <!-- Shown for a language that uses the voice from the Configuration tab. -->
+    <string name="app_voice_main">Main voice</string>
+    <!-- Menu item: take a language off one app's list. -->
+    <string name="app_remove_language">Remove language</string>
+    <!-- Title of the screen where the languages of one app are ticked. -->
+    <string name="app_languages_title">App languages</string>
+    <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
+    <string name="app_languages_intro">Tick the languages that should have their own voice in this app. These are the languages picked with Add language on the Configuration tab, the ones Easy Voice reads.</string>
+    <string name="app_languages_none">No languages are set up yet. Pick languages with Add language on the Configuration tab first.</string>
+    <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
+    <string name="app_voices_intro">Choose the voice this app reads the language with. Main voice keeps the voice set on the Configuration tab.</string>
+    <string name="app_voice_uses_main">This language uses its main voice in this app. Choose a voice above to give it its own, then set its variant, speed, volume and pitch here.</string>
 </resources>

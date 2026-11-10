@@ -472,7 +472,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val selectedIso = entry.iso3
     var voiceRows by remember { mutableStateOf(VoiceRows.load(context, readingMode, selectedIso)) }
     var voiceIndex by remember { mutableIntStateOf(0) }
-    var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, entry)) }
+    var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, entry.variant)) }
     var variantIndex by remember { mutableIntStateOf(0) }
     var speed by remember { mutableIntStateOf(entry.speed) }
     var volume by remember { mutableIntStateOf(entry.volume) }
@@ -498,7 +498,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 if (picked != 0 && picked < voiceRows.size) {
                     voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
                     voiceIndex = 0
-                    variantOptions = VoiceRows.variantsFor(voiceRows, entry)
+                    variantOptions = VoiceRows.variantsFor(voiceRows, entry.variant)
                     variantIndex = 0
                 }
             }
@@ -545,7 +545,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // settings screen went down with it.
                     onClick = {
                         try {
-                            VoiceRows.speakTest(voiceRows, entry, selectedIso, testTtsProvider(), sampleProvider)
+                            VoiceRows.speakTest(voiceRows, entry.variant, selectedIso, testTtsProvider(), sampleProvider)
                         } catch (_: Exception) {
                             Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }
@@ -604,10 +604,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 enabled = readingMode != "none" && readingMode != "google"
             ) { picked -> dedicated = picked; EasyVoiceTtsService.dedicatedEnginesFlag = picked }
             SettingDescription(stringResource(R.string.dedicated_engines_description))
-            // Per-app voice lives here too (owner, 2026-11-10): the switch and
-            // the app/engine/voice pickers. Global state, shown on the Voice
-            // setup screen as the owner asked.
-            PerAppVoiceSection()
             // Move to the next or previous language without returning to the
             // Configuration list. Hidden entirely when there is only one
             // language, where both buttons could never do anything. At the ends

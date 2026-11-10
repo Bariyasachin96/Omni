@@ -169,6 +169,50 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (waitedSince != 0L) EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " waited " + (android.os.SystemClock.uptimeMillis() - waitedSince) + " ms")
     }
+    // THE SAME WAIT FOR AN APP'S OWN ENGINE (per-app voice, 2026-11-10). A
+    // chunk spoken with an app's voice is loaded by package, not through
+    // onLoadLanguage, so it gets the wait by package: the loop above, the same
+    // events, the same syncLock. Not on the main thread. Unlike the language
+    // load it also runs on the speak thread's next-chunk step, which holds no
+    // lock there, so a wait is safe.
+    private fun awaitAppEngineStarting(rawPkg: String) {
+        if (rawPkg.isEmpty() || android.os.Looper.getMainLooper().isCurrentThread) return
+        val norm = normPkg(rawPkg)
+        val generation = synthesisGeneration
+        var waitedSince = 0L
+        synchronized(syncLock) {
+            while (!destroyed && generation == synthesisGeneration && !isStopped && !isFlushed) {
+                var settling = false
+                try {
+                    for (index in 0 until enginePool.size) {
+                        val wrapper = enginePool[index]
+                        if (wrapper.pkg == norm) { settling = wrapper.state == 0 || wrapper.state == 1; break }
+                    }
+                } catch (_: Throwable) { settling = false }
+                if (!settling) break
+                if (waitedSince == 0L) {
+                    waitedSince = android.os.SystemClock.uptimeMillis()
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is still starting -- waiting for it (app voice)")
+                }
+                try { syncLock.wait() } catch (_: InterruptedException) { break }
+            }
+        }
+        if (waitedSince != 0L) EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " waited " + (android.os.SystemClock.uptimeMillis() - waitedSince) + " ms")
+    }
+    // An app's engine we can speak with: one the pool holds, ready (2) or
+    // still starting (0 / 1). A dead (-1) or uninstalled one is not used -- the
+    // language keeps its main voice there rather than going silent.
+    private fun appEngineUsable(rawPkg: String): Boolean {
+        val norm = normPkg(rawPkg)
+        return try {
+            var usable = false
+            for (index in 0 until enginePool.size) {
+                val wrapper = enginePool[index]
+                if (wrapper.pkg == norm) { usable = wrapper.state == 0 || wrapper.state == 1 || wrapper.state == 2; break }
+            }
+            usable
+        } catch (_: Throwable) { false }
+    }
     private val keepAliveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     @Volatile var engineIndex = -1
     // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
@@ -1713,6 +1757,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             if (modeInt == 3 && EngineFinder.builtInEngine.isNotEmpty()) used.add(normPkg(EngineFinder.builtInEngine))
+            if (perAppVoiceFlag) for (setup in perAppSetups.values) for (voice in setup.langs)
+                if (voice.configured()) used.add(normPkg(voice.enginePkg))
             if (walkList.isNotEmpty()) used.add(normPkg(walkList[0]))
         } catch (_: Throwable) { used.clear() }
         return used
@@ -3565,18 +3611,35 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Speak: " + trimmedText + " id: " + utteranceId }
         var requestedLang = request?.language ?: ""
         val bypassPrefix = trimmedText.length >= 11 && trimmedText.substring(0, 11) == "[EasyVoice:"
-        // Per-app voice (owner, 2026-11-10): when the switch is on, Usage Access
-        // is granted, and the foreground app the user is reading has its own
-        // setup, every chunk is forced to that app's engine, voice and
-        // rate/volume/pitch. Resolved once here; everything below is gated on
-        // appForced, so switch off (the default), no permission, or a foreground
-        // app with no setup takes none of it and behaves byte-for-byte as before.
-        // No query runs unless the switch is on.
-        val appVoice: LangStore.AppVoice? =
-            if (perAppVoiceFlag && perAppVoices.isNotEmpty() && hasUsageAccess(this))
-                foregroundAppPackage(this)?.let { perAppVoices[it] }
+        // PER-APP VOICE (owner, 2026-11-10): the app in front, and the languages
+        // set up for it there. Resolved once per utterance. The switch off (the
+        // default), no Usage Access, the Test button's own text, or an app with
+        // nothing set up leave it null, and then nothing below differs from the
+        // path without the feature -- no query runs either.
+        val appSetup: LangStore.AppSetup? =
+            if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
+                foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
-        val appForced = appVoice != null
+        // ONE decision per language for the whole utterance, so a first-chunk
+        // load below and the forcing after the split cannot disagree: the app's
+        // voice when one is chosen and its engine is one we hold (ready or still
+        // starting), else null -- the language's main voice. A dead or
+        // uninstalled engine therefore costs the app its own voice, never the
+        // speech.
+        val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()
+        fun appVoiceForLang(iso3: String): LangStore.AppLangVoice? {
+            if (appSetup == null) return null
+            if (appVoiceMemo.containsKey(iso3)) return appVoiceMemo[iso3]
+            val voice = appSetup.voiceFor(iso3)
+            val usable = if (voice != null && voice.configured() && appEngineUsable(voice.enginePkg)) voice else null
+            appVoiceMemo[iso3] = usable
+            return usable
+        }
+        // The chunks spoken with an app's voice, and that voice: its rate,
+        // volume and pitch are read from it live, as a language's are read from
+        // its LangEntry. Filled before the chunks are queued and never changed
+        // after, so the speak thread reads it without a lock.
+        val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()
         var bypassed = false
         if (bypassPrefix) {
             val splitParts = trimmedText.split("]").dropLastWhile { it.isEmpty() }
@@ -3584,11 +3647,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 var forcedEng = ""
                 var forcedLoc = ""
                 var forcedVariant = ""
+                // A fifth field names the app whose voice screen pressed Test:
+                // the rate, volume and pitch then come from that app's voice for
+                // the language, as they come from the language's own otherwise.
+                var testAppPkg = ""
                 val innerParts = splitParts[0].substring(1).split(":").dropLastWhile { it.isEmpty() }
-                if (innerParts.size == 4) {
+                if (innerParts.size == 4 || innerParts.size == 5) {
                     forcedEng     = innerParts[1]
                     forcedLoc     = innerParts[2]
                     forcedVariant = innerParts[3]
+                    if (innerParts.size == 5) testAppPkg = innerParts[4]
                     requestedLang      = localeIso3(parseVoiceNameAsLocale(forcedLoc) ?: localeOf(""))
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "FIXED: " + forcedEng + " " + forcedLoc + " " + forcedVariant }
                 }
@@ -3612,10 +3680,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     } catch (_: Exception) { latinFallback }
                 }
                 if (stripped.isNotEmpty()) {
-                    chunks.add(TextChunk(stripped, baseLang,
+                    val testChunk = TextChunk(stripped, baseLang,
                         forcedEngine = forcedEng.ifEmpty { null },
                         forcedLocale = forcedLoc.ifEmpty { null },
-                        forcedVariant = forcedVariant.ifEmpty { null }))
+                        forcedVariant = forcedVariant.ifEmpty { null })
+                    chunks.add(testChunk)
+                    if (testAppPkg.isNotEmpty()) {
+                        val testVoice = perAppSetups[testAppPkg]?.voiceFor(iso3OfCode(baseLang))
+                        if (testVoice != null) appChunkVoices[testChunk] = testVoice
+                    }
                 }
                 bypassed = true
             }
@@ -3694,7 +3767,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     val firstLang = iso3OfCode(chunks[0].lang)
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "language: " + firstLang }
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "engine: " + LangStore.engineFor(firstLang, modeInt) }
-                    if (!preflightLanguage(firstLang)) {
+                    if (appVoiceForLang(firstLang) == null && !preflightLanguage(firstLang)) {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                             // 5.7.7.26 fixed AutoTTS's "Languge" typo at seven of its
                             // nine sites and left it at two: the mix preflight (line
@@ -3755,7 +3828,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     finishCallback(callback)
                     return
                 }
-                if (!preflightLanguage(chunks[0].lang)) {
+                if (appVoiceForLang(iso3OfCode(chunks[0].lang)) == null && !preflightLanguage(chunks[0].lang)) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                         "Language is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
                     finishCallback(callback)
@@ -3802,7 +3875,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         }
                         if (preflight.isNotEmpty()) {
                             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "language: " + preflight }
-                            if (!preflightLanguage(preflight)) {
+                            if (appVoiceForLang(iso3OfCode(preflight)) == null && !preflightLanguage(preflight)) {
                                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                                     "Language is not supported: " + preflight + ", text: " + chunks[0].text)
                                 finishCallback(callback)
@@ -3861,7 +3934,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
-        appVoice?.let { av -> chunks.forEach { it.forcedEngine = av.enginePkg; it.forcedLocale = av.localeTag; it.forcedVariant = av.variant } }
+        // A language the app in front has its own voice for is read with it:
+        // the chunk carries the app's engine, voice and variant (the same forced
+        // load the Test button uses), and its rate, volume and pitch come from
+        // the app's voice. The language is the one speakChunk speaks it as.
+        if (appSetup != null) for (chunk in chunks) {
+            val appLang = if (modeInt == 1) when (chunk.typeCode) {
+                2 -> iso3OfCode(dualLang)
+                3, 4, 5 -> chunk.iso3()
+                else -> "eng"
+            } else chunk.iso3()
+            val voice = appVoiceForLang(appLang) ?: continue
+            chunk.forcedEngine = voice.enginePkg
+            chunk.forcedLocale = voice.localeTag
+            chunk.forcedVariant = voice.variant
+            appChunkVoices[chunk] = voice
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "app " + appSetup.pkg + ": " + appLang + " -> " + voice.enginePkg + " " + voice.localeTag + " " + voice.variant }
+        }
         val firstChunkParamLang = when (readingMode) {
             "dual" -> iso3OfCode(requestedLang.ifEmpty { latinFallback })
             "auto", "google" -> if (chunks.isNotEmpty()) iso3OfCode(chunks[chunks.size - 1].lang) else ""
@@ -3869,7 +3958,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         var firstChunkForced = false
         if (chunks.isNotEmpty()) {
-            firstChunkForced = (bypassed || appForced) && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
+            firstChunkForced = (bypassed || appChunkVoices.containsKey(chunks[0])) && (chunks[0].forcedEngine != null || chunks[0].forcedLocale != null)
             if (!firstChunkForced && (bypassed || effectiveMode == "none") && !isStopped && !isFlushed) {
                 val requestLang = request?.language ?: ""
                 val firstLangLoad = onLoadLanguage(requestLang, request?.country ?: "", request?.variant ?: "")
@@ -3928,6 +4017,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             finishCallback(callback)
         }
+        // The app's voice a chunk is spoken with, or null: the language's main
+        // voice, and the whole path exactly as it is without per-app voice.
+        fun appVoiceOf(chunk: TextChunk): LangStore.AppLangVoice? =
+            if (appChunkVoices.isEmpty()) null else appChunkVoices[chunk]
         // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING
         // (owner, 2026-09-16: "alag-alag bhashaen read karne ke liye jo TTS change
         // hote hain to vah time thoda lagata hai ... switching bahut fast honi
@@ -3994,11 +4087,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // construct or shut down a TextToSpeech and that must not happen inside an
         // engine callback.
         fun prefetchNextLanguage() {
-            if (appForced) return
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) return
             if (prefetchedLang.isNotEmpty()) return
             val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second } ?: return
+            // An app's own voice is loaded by speakChunk itself (the forced load
+            // below); the language's main voice is not the one to load for it.
+            if (appVoiceOf(next) != null) return
             // The same three branches onDone resolves the next language with, and
             // they must stay the same three: this only decides WHEN the load runs.
             val lang = if (modeInt == 1) when (next.typeCode) {
@@ -4045,8 +4140,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun retryChunkElsewhere(failedRawPkg: String, why: String): Boolean {
             if (!backupFor(currentPairLang)) return false
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return false
-            if (bypassed || appForced) return false
+            if (bypassed) return false
             val pair = currentPair ?: return false
+            // An app's own voice is kept, never handed to another engine:
+            // switchToAlternative would also rewrite the language's MAIN setup.
+            if (appVoiceOf(pair.second) != null) return false
             if (currentPairLang.isEmpty() || failedRawPkg.isEmpty()) return false
             failedThisUtterance.add(normPkg(failedRawPkg))
             synchronized(this) {
@@ -4319,7 +4417,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
                         if (next == null) { speakChunkRef(false); return@post }
                         chunkCounter++
-                        if (appForced) { speakChunkRef(false); return@post }
+                        // An app's own voice: speakChunk's forced load is the load.
+                        if (appVoiceOf(next) != null) { speakChunkRef(false); return@post }
                         var advance = true
                         if (modeInt == 1) {
                             val nextLang = when (next.typeCode) {
@@ -4588,10 +4687,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         fun queueNextAhead() {
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return
-            if (bypassed || appForced || ahead.get() != null) return
+            if (bypassed || ahead.get() != null) return
             val current = currentListener ?: return
             val pair = synchronized(chunkQueue) { chunkQueue.firstOrNull() } ?: return
             val next = pair.second
+            // Its voice is loaded only when it is spoken (the forced load), so it
+            // is never ready to go ahead.
+            if (appVoiceOf(next) != null) return
             // The language onDone would load for it, by the same three branches.
             val loadLang = if (modeInt == 1) when (next.typeCode) {
                 1 -> "eng"
@@ -4715,7 +4817,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // settings-live-in-statics rule forbids, and on the Test button
             // of all places: the user changes a voice and presses Test before
             // anything has been persisted.
-            if ((bypassed || appForced) && (chunk.forcedEngine != null || chunk.forcedLocale != null)) {
+            val chunkAppVoice = appVoiceOf(chunk)
+            if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null)) {
+                // After a cold start the app's engine may still be starting, as a
+                // language's may: wait for it the same way (awaitEngineStarting).
+                if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: "")
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false)
             }
@@ -4792,7 +4898,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val pkg = wrapper.pkg
             val paramLang = if (first && firstChunkParamLang.isNotEmpty()) firstChunkParamLang else effectiveLang
             // One walk for all three (owner, 2026-10-01): speed, pitch, volume.
-            val voiceParams = appVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(paramLang)
+            val voiceParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(paramLang)
             val appRate   = voiceParams[0] / 100.0f
             val appPitch  = voiceParams[1] / 100.0f
             val appVolume = voiceParams[2] / 100.0f
@@ -5295,14 +5401,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var showNotificationFlag = false
         @Volatile @JvmField var localeSpansFlag = false
         // PER-APP VOICE (owner, 2026-11-10). When the master switch is ON and the
-        // foreground app has its own setup, THAT app's engine/variant and
-        // rate/volume/pitch are used for everything it reads. Every app WITHOUT a
-        // setup -- and the whole service when the switch is OFF or the Usage
-        // Access permission is not granted -- behaves exactly as before: this is a
-        // pure override, never a change to the normal path. perAppVoices is
-        // replaced whole, never mutated in place, like backupLangs.
+        // app in front has languages set up for it, those languages are read with
+        // THE APP'S voice for each (engine, voice, variant, speed, volume, pitch).
+        // Every language not set up for the app, every app with nothing set up --
+        // and the whole service when the switch is OFF or Usage Access is not
+        // granted -- behaves exactly as before: a pure override, never a change to
+        // the normal path. The map is replaced whole, never changed in place,
+        // like backupLangs (LangStore's per-app functions are its only writers).
         @Volatile @JvmField var perAppVoiceFlag = false
-        @Volatile @JvmField var perAppVoices: Map<String, LangStore.AppVoice> = emptyMap()
+        @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 
         // The foreground app the user is reading, for the per-app voice feature.
         // There is no system callback for this without an AccessibilityService, so

@@ -164,6 +164,9 @@ class AccessibilityChecksTest {
         EasyVoiceTtsService.punctuationInFlowFlag = true
         EasyVoiceTtsService.smartNumberFlag = false
         EasyVoiceTtsService.smartNumberGroupSize = 1
+        // Per-app voice: no apps and the switch off, unless a test sets them.
+        EasyVoiceTtsService.perAppVoiceFlag = false
+        EasyVoiceTtsService.perAppSetups = emptyMap()
     }
 
     @After
@@ -826,5 +829,95 @@ class AccessibilityChecksTest {
     @Test
     fun voiceSetupNoLanguage() {
         check { VoiceScreen(99, 1, { }) { null } }
+    }
+
+    // ======================================================================
+    //  PER-APP VOICE (owner, 2026-11-10): its tab, its two tick lists and
+    //  its two screens, each in the states it can show. The packages are not
+    //  installed on the emulator, so the apps are named by their packages --
+    //  exactly what the screens show for an app that has been uninstalled.
+    // ======================================================================
+    private fun seedApps() {
+        val hindi = LangStore.AppLangVoice("hin").also { it.enginePkg = "com.google.android.tts"; it.localeTag = "hi_IN" }
+        val english = LangStore.AppLangVoice("eng")
+        EasyVoiceTtsService.perAppSetups = linkedMapOf(
+            "com.example.chat" to LangStore.AppSetup("com.example.chat", listOf(hindi, english)),
+            "com.example.mail" to LangStore.AppSetup("com.example.mail", emptyList())
+        )
+    }
+
+    // The switch on and usage access not granted (an emulator never has it),
+    // so the Grant usage access button is on screen too.
+    @Test
+    fun perAppTab() {
+        seedApps()
+        EasyVoiceTtsService.perAppVoiceFlag = true
+        check { PerAppScreen(0) { } }
+    }
+
+    @Test
+    fun perAppTabEmpty() {
+        check { PerAppScreen(0) { } }
+    }
+
+    // An app row's More actions: Delete configuration and Remove app, on the
+    // menu's own surface.
+    @Test
+    fun perAppRowMenuOpen() {
+        seedApps()
+        themed { PerAppScreen(0) { } }
+        rule.enableAccessibilityChecks()
+        rule.onNodeWithContentDescription("More actions for com.example.chat").performClick()
+        sweepSchemes()
+    }
+
+    // The tab's Add app button exists only on that tab.
+    @Test
+    fun mainScreenAddAppButton() {
+        themed { mainScreen(scanning = false, scanLine = "")() }
+        rule.enableAccessibilityChecks()
+        rule.onNodeWithContentDescription("Per-app voice").performClick()
+        rule.onNodeWithContentDescription("Add app").performClick()
+        sweepSchemes()
+    }
+
+    // Every launchable app on the emulator, as a tick list.
+    @Test
+    fun appsList() {
+        check { AppsScreen() }
+    }
+
+    @Test
+    fun appConfigScreen() {
+        seedApps()
+        check { AppConfigScreen("com.example.chat", "com.example.chat", 0) }
+    }
+
+    @Test
+    fun appConfigScreenEmpty() {
+        seedApps()
+        check { AppConfigScreen("com.example.mail", "com.example.mail", 0) }
+    }
+
+    @Test
+    fun appLanguagesList() {
+        seedApps()
+        check { AppLanguagesScreen("com.example.chat", "com.example.chat") }
+    }
+
+    // A language with a voice of the app's own: variant, Test, the sliders,
+    // Default, Previous/Next.
+    @Test
+    fun appVoiceSetup() {
+        seedApps()
+        check { AppVoiceScreen("com.example.chat", "com.example.chat", 0, 2, { }) { null } }
+    }
+
+    // A language on its main voice in the app: "Main voice" chosen and the
+    // line that says what that means, instead of the controls.
+    @Test
+    fun appVoiceSetupMainVoice() {
+        seedApps()
+        check { AppVoiceScreen("com.example.chat", "com.example.chat", 1, 2, { }) { null } }
     }
 }

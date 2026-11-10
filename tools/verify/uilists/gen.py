@@ -17,8 +17,17 @@ def balanced(text, start):
         j += 1
 abbr = balanced(open(new_vr).read(), "fun abbreviateEngineName(")
 o = open(old_vr).read(); n = open(new_vr).read()
-old_sort = block(o, "fun tieBreakLabel(", "val stored = try")
-new_sort = block(n, "fun tieBreakLabel(", "val stored = try")
+# The sort ended at load()'s "val stored = try" until 2026-11-10; since then it
+# is its own function, sortedRows (shared with the per-app voice screen), and
+# ends at its `return sorted`.
+def sort_block(text):
+    i = text.index("fun tieBreakLabel(")
+    for end in ("val stored = try", "        return sorted\n"):
+        j = text.find(end, i)
+        if j >= 0: return text[i:j]
+    sys.exit("the voice row sort's end was not found")
+old_sort = sort_block(o)
+new_sort = sort_block(n)
 lo = open(old_la).read(); ln = open(new_la).read()
 old_filter = block(lo, "val visibleIdx = labels.indices.filter", "ResponsiveContent {")
 # Since 2026-10-08 the tree lowers with Compose's LocalLocale (lint

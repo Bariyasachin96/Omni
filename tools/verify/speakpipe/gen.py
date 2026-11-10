@@ -75,11 +75,20 @@ def lift(path, cls):
 
 om, ob, oend = lift(old_file, "OldSvc")
 nm, nb, nend = lift(new_file, "NewSvc")
-# Per-app voice (2026-11-10) is resolved above the lifted region and gates the
-# speak loop on appForced. speakpipe tests the switch-OFF path, so stub both to
-# their off values: the feature adds nothing to the loop when it is off, which
-# is exactly the owner's guarantee ("dusri app mein result sem milega").
-nb = "        val appForced = false\n        val appVoice: LangStore.AppVoice? = null\n" + nb
+# Per-app voice (2026-11-10) is resolved above the lifted region. The first
+# version gated the loop on appForced/appVoice; the per-language one (same day)
+# on appChunkVoices, the chunks spoken with an app's voice. speakpipe tests the
+# switch-OFF path, so each body gets its own off values: the feature adds
+# nothing to the loop when it is off, which is the owner's guarantee ("dusri app
+# mein result sem milega").
+def stub_app(body):
+    if "appForced" in body:
+        body = "        val appForced = false\n        val appVoice: LangStore.AppVoice? = null\n" + body
+    if "appChunkVoices" in body:
+        body = "        val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()\n" + body
+    return body
+ob = stub_app(ob)
+nb = stub_app(nb)
 before = (nm, nb)
 if NEG == "noflushgen":
     # the stop rule without the flushed-generation test: always skip a spent order

@@ -181,6 +181,10 @@ class MainActivity : EvActivity() {
                     onLanguage = { index ->
                         startActivity(Intent(this, VoiceSetupActivity::class.java).putExtra("lang_index", index))
                     },
+                    onAddApp = { startActivity(Intent(this, AppsActivity::class.java)) },
+                    onOpenApp = { pkg ->
+                        startActivity(Intent(this, AppConfigActivity::class.java).putExtra("app_pkg", pkg))
+                    },
                     // Wipe what was configured AND drop the language. A language
                     // the current mode requires cannot leave the list -- the same
                     // guard onRowToggled has -- but its settings can still go, so
@@ -290,11 +294,16 @@ fun MainScreen(
     onLanguage: (Int) -> Unit,
     onDeleteConfiguration: (Int) -> Unit,
     onDisableLanguage: (Int) -> Unit,
-    requestNotificationPermission: () -> Unit
+    requestNotificationPermission: () -> Unit,
+    // Per-app voice's tab (owner, 2026-11-10: "alag sa hi tab"): Add app, and
+    // opening one app's setup.
+    onAddApp: () -> Unit = { },
+    onOpenApp: (String) -> Unit = { }
 ) {
     val context = LocalContext.current
-    val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration), stringResource(R.string.tab_advanced))
-    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_tab_advanced)
+    val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration),
+        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced))
+    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced)
     // Reading the mode is cheap; the language list is NOT (it rebuilds LangStore
     // and commits), so it is built inside the Configuration page instead, which
     // the pager composes only while that tab is showing -- the same moment
@@ -389,6 +398,17 @@ fun MainScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.semantics { contentDescription = addLanguage },
                 ) { FabLabel(R.drawable.ic_add, addLanguage) }
+            }
+            // The Per-app voice tab's own Add button: the apps list, as Add
+            // language opens the languages.
+            if (!scanning && currentPage == 2) {
+                val addApp = stringResource(R.string.add_app)
+                ExtendedFloatingActionButton(
+                    onClick = onAddApp,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.semantics { contentDescription = addApp },
+                ) { FabLabel(R.drawable.ic_add, addApp) }
             }
         },
         topBar = {
@@ -698,6 +718,7 @@ fun MainScreen(
                             }
                             ConfigurationScreen(page.first, page.second, onLanguage, onDeleteConfiguration, onDisableLanguage)
                         }
+                        2 -> PerAppScreen(modeRefresh, onOpenApp)
                         else -> AdvancedScreen(modeRefresh, requestNotificationPermission)
                     }
                 }
@@ -715,8 +736,9 @@ fun MainScreen(
 // focuses. Here the icon has no description and the label is only drawn, so
 // the FAB has no children and is ONE node. 12dp between them is Material's
 // ExtendedFabEndIconPadding, private in that file.
+// Also the per-app screens' floating buttons (PerAppScreens.kt).
 @Composable
-private fun FabLabel(iconRes: Int, label: String) {
+fun FabLabel(iconRes: Int, label: String) {
     Icon(painterResource(iconRes), contentDescription = null)
     Spacer(Modifier.width(12.dp))
     SilentText(label)

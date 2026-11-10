@@ -118,6 +118,7 @@ object LangStore {
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
     fun voiceParamsFor(lang: String): IntArray { val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50) }
     data class AppVoice(val enginePkg: String, val localeTag: String, val variant: String, val speed: Int, val volume: Int, val pitch: Int)
+    class AppLangVoice(val iso3: String) { var enginePkg = ""; var localeTag = ""; var variant = "*Default"; var speed = 100; var volume = 100; var pitch = 100 }
 }
 fun localeOf(l: String, c: String = "", v: String = "") = Locale(l, c, v)
 
@@ -461,6 +462,7 @@ class XSvc(val run: Run) : Svc {
     fun clientIsDead(w: EngineWrapper, why: String) { w.state = -1 }
     fun walkPending(raw: String) = false
     fun loadVoice(p: String, l: Locale, v: String, d: Boolean) {}
+    fun awaitAppEngineStarting(rawPkg: String) {}
     fun parseVoiceNameAsLocale(s: String?): Locale? = null
     fun switchToAlternative(lang: String, excluded: Set<String>, setUp: Boolean, why: String): String? {
         if (!engineFallbackFlag) return null

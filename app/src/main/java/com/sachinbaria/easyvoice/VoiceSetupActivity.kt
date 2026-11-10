@@ -23,6 +23,12 @@ class VoiceSetupActivity : EvActivity() {
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
     private var total by mutableIntStateOf(0)
+    // PER-APP VOICE (owner, 2026-11-10): opened from an app's screen, this is
+    // that app's voice for its languages -- the same screen, walking the app's
+    // own language list, saving into the app's setup. Null: a language's own
+    // (main) voice, exactly as before.
+    private var appPkg: String? = null
+    private var appName = ""
     // ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16). The whole
     // reasoning is on EngineSample; what lives here is the one thing only an
     // Activity can do, because ACTION_GET_SAMPLE_TEXT is an ACTIVITY action.
@@ -64,10 +70,17 @@ class VoiceSetupActivity : EvActivity() {
             try { retry?.invoke() } catch (_: Throwable) { }
         }
         langIndex = intent.getIntExtra("lang_index", -1)
-        val modeInt = modeIntOf(LangStore.readingMode())
-        // Rebuilds LangStore.languages, which is what lang_index indexes, and
-        // its size is the list Configuration shows -- the same list to walk.
-        total = voiceLanguageLabels(this, modeInt).size
+        appPkg = intent.getStringExtra("app_pkg")?.takeIf { it.isNotEmpty() }
+        val forApp = appPkg
+        if (forApp != null) {
+            appName = appLabel(packageManager, forApp)
+            total = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.size ?: 0
+        } else {
+            val modeInt = modeIntOf(LangStore.readingMode())
+            // Rebuilds LangStore.languages, which is what lang_index indexes, and
+            // its size is the list Configuration shows -- the same list to walk.
+            total = voiceLanguageLabels(this, modeInt).size
+        }
         // applyTitle() is deliberately NOT called here. See its comment: on
         // entry the window already announces the manifest title, and setting a
         // second one during startup meant the screen introduced itself twice.
@@ -83,7 +96,7 @@ class VoiceSetupActivity : EvActivity() {
                         // it for the language we are about to move to. Skip
                         // this and everything configured before the last
                         // Next is silently thrown away.
-                        LangStore.persistAll(this@VoiceSetupActivity)
+                        persistCurrent()
                         langIndex = target
                         applyTitle()
                     }
@@ -120,7 +133,9 @@ class VoiceSetupActivity : EvActivity() {
                     // would survive the switch and show the previous language's
                     // settings.
                     key(langIndex) {
-                        VoiceScreen(langIndex, total, goTo, ::engineSample) { testTts }
+                        val forApp = appPkg
+                        if (forApp != null) AppVoiceScreen(forApp, appName, langIndex, total, goTo, ::engineSample) { testTts }
+                        else VoiceScreen(langIndex, total, goTo, ::engineSample) { testTts }
                     }
                 }
             }
@@ -166,11 +181,25 @@ class VoiceSetupActivity : EvActivity() {
     // adding one during onCreate is what made every screen introduce itself
     // twice.
     private fun applyTitle() {
+        val forApp = appPkg
+        if (forApp != null) {
+            val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
+            setTitle(appLanguageLabel(iso3))
+            return
+        }
         val entry = LangStore.entryAt(langIndex)
         if (entry != null) setTitle(entry.displayName + " (" + entry.iso3 + ")")
     }
+    // What this screen changed, to the file: the main setup, or the app's voice
+    // for the language on screen (its sliders are saved here).
+    private fun persistCurrent() {
+        val forApp = appPkg
+        if (forApp == null) { LangStore.persistAll(this); return }
+        val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
+        LangStore.persistAppLangVoice(this, forApp, iso3)
+    }
     override fun onPause() {
-        LangStore.persistAll(this)
+        persistCurrent()
         super.onPause()
     }
     // THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT.

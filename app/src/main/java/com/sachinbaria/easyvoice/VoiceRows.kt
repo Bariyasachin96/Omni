@@ -14,8 +14,11 @@ object VoiceRows {
     // shown and read whole, with no "..." for a screen reader to speak.
     // abbreviateEngineName still breaks ties in the ORDER below, so the rows
     // come out in exactly the order they always did.
-    fun label(context: Context, row: EngineFinder.ScanVoice?): String {
-        if (row == null) return context.getString(R.string.voice_disabled)
+    // `noVoice` names the null row: "*Disabled" on a language's own screen,
+    // "Main voice" on an app's (per-app voice, where null means "no voice of the
+    // app's own").
+    fun label(context: Context, row: EngineFinder.ScanVoice?, noVoice: Int = R.string.voice_disabled): String {
+        if (row == null) return context.getString(noVoice)
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) name + ", " + row.locale.getDisplayCountry() else name
         return if (row.notFound) context.getString(R.string.voice_not_found, base) else base
@@ -25,6 +28,56 @@ object VoiceRows {
         LangStore.currentVoiceIso = selectedIso
         LangStore.currentVoiceChosen = false
         val settings = LangStore.prefs(context)
+        val allVoices = EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso }
+        val filtered = if (readingMode == "google") allVoices.filter { it.pkg.equals(EngineFinder.builtInEngine, true) } else allVoices
+        val rows = ArrayList<EngineFinder.ScanVoice?>(filtered)
+        val autoModeC = EasyVoiceTtsService.autoLang
+        val mixLatinIso3 = EasyVoiceTtsService.mixLatinLang
+        val mixNonLatinIso3 = EasyVoiceTtsService.mixNonLatinLang
+        if (readingMode == "auto" && selectedIso != autoModeC) rows.add(null)
+        if ((readingMode == "mix" || readingMode == "multilingual") && selectedIso != mixLatinIso3 && selectedIso != mixNonLatinIso3) rows.add(null)
+        val sorted = sortedRows(settings, rows, selectedIso)
+        val stored = try { settings[stringPreferencesKey(selectedIso)] ?: "" } catch (_: Exception) { "" }
+        val pinned = pinConfigured(context, sorted, stored, selectedIso, readingMode) {
+            try { LangStore.prefs(context)[stringPreferencesKey(selectedIso + "_variant")] ?: "*Default" }
+            catch (_: Exception) { "*Default" }
+        }
+        LangStore.currentVoiceRows = pinned
+        var weightIdx = 0
+        while (weightIdx < pinned.size) { EngineFinder.voiceWeights[voiceKey(pinned[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
+        return pinned
+    }
+    // AN APP'S VOICE FOR A LANGUAGE (per-app voice, owner 2026-11-10): the same
+    // voices in the same order as the language's own screen, plus a null row,
+    // "Main voice", which means no voice of the app's own. The app's chosen voice
+    // is pinned first exactly as a language's is (pinConfigured); with none
+    // chosen the null row is. Nothing here touches currentVoiceRows,
+    // currentVoiceChosen or the weights: those describe the language's MAIN
+    // setup, and persistVoiceRows writes them back as such.
+    fun loadForApp(context: Context, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
+        if (selectedIso.isEmpty()) return emptyList()
+        val settings = LangStore.prefs(context)
+        val rows = ArrayList<EngineFinder.ScanVoice?>(EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso })
+        rows.add(null)
+        val sorted = sortedRows(settings, rows, selectedIso)
+        if (voice == null || !voice.configured()) {
+            val out = ArrayList(sorted)
+            val at = out.indexOf(null)
+            if (at > 0) out.add(0, out.removeAt(at))
+            return out
+        }
+        return pinConfigured(context, sorted, voice.enginePkg + "#" + voice.localeTag, selectedIso, "") { voice.variant }
+    }
+    // The picked row to the front, for an app's screen: moveToFront without the
+    // main setup's bookkeeping.
+    fun pickForApp(rows: List<EngineFinder.ScanVoice?>, position: Int): List<EngineFinder.ScanVoice?> {
+        val reordered = ArrayList<EngineFinder.ScanVoice?>(rows)
+        reordered.add(0, reordered.removeAt(position))
+        return reordered
+    }
+    // The rows in the stored weight order, ties by engine name.
+    private fun sortedRows(settings: androidx.datastore.preferences.core.Preferences,
+                           rows: List<EngineFinder.ScanVoice?>, selectedIso: String): List<EngineFinder.ScanVoice?> {
         fun voiceOrder(key: String): Int {
             val cached = EngineFinder.voiceWeights[key]
             if (cached != null) return cached
@@ -44,14 +97,6 @@ object VoiceRows {
             EngineFinder.voiceWeights[key] = storedWeight
             return storedWeight
         }
-        val allVoices = EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso }
-        val filtered = if (readingMode == "google") allVoices.filter { it.pkg.equals(EngineFinder.builtInEngine, true) } else allVoices
-        val rows = ArrayList<EngineFinder.ScanVoice?>(filtered)
-        val autoModeC = EasyVoiceTtsService.autoLang
-        val mixLatinIso3 = EasyVoiceTtsService.mixLatinLang
-        val mixNonLatinIso3 = EasyVoiceTtsService.mixNonLatinLang
-        if (readingMode == "auto" && selectedIso != autoModeC) rows.add(null)
-        if ((readingMode == "mix" || readingMode == "multilingual") && selectedIso != mixLatinIso3 && selectedIso != mixNonLatinIso3) rows.add(null)
         fun tieBreakLabel(row: EngineFinder.ScanVoice?): String = if (row == null) "*Disabled" else abbreviateEngineName(row.engineName)
         // Each row's weight and tie-break label are worked out ONCE (owner,
         // 2026-10-01); the comparator used to rebuild both keys, look both
@@ -65,12 +110,7 @@ object VoiceRows {
                 if (a.first != b.first) a.first - b.first else a.second.compareTo(b.second, ignoreCase = true)
             }).map { it.third }
         }
-        val stored = try { settings[stringPreferencesKey(selectedIso)] ?: "" } catch (_: Exception) { "" }
-        val pinned = pinConfigured(context, sorted, stored, selectedIso, readingMode)
-        LangStore.currentVoiceRows = pinned
-        var weightIdx = 0
-        while (weightIdx < pinned.size) { EngineFinder.voiceWeights[voiceKey(pinned[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
-        return pinned
+        return sorted
     }
     // THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google
     // ... uska voice sab ko chala jata hai ... aisa kuchh karo ki vah jaaye hi
@@ -93,7 +133,7 @@ object VoiceRows {
     // Only picking a different voice (moveToFront) changes the configuration.
     // With nothing configured the weight order stands, as before.
     private fun pinConfigured(context: Context, rows: List<EngineFinder.ScanVoice?>, stored: String, selectedIso: String,
-                              readingMode: String): List<EngineFinder.ScanVoice?> {
+                              readingMode: String, savedVariantOf: () -> String): List<EngineFinder.ScanVoice?> {
         val parts = stored.split("#")
         if (parts.size < 2 || parts[0].isEmpty()) return rows
         val out = ArrayList<EngineFinder.ScanVoice?>(rows)
@@ -110,8 +150,7 @@ object VoiceRows {
         if (EngineFinder.iso3Of(locale) != selectedIso) return rows
         val engineName = EngineFinder.engineLabel(context, parts[0])
         val variants = arrayListOf("*Default")
-        val savedVariant = try { LangStore.prefs(context)[stringPreferencesKey(selectedIso + "_variant")] ?: "*Default" }
-            catch (_: Exception) { "*Default" }
+        val savedVariant = savedVariantOf()
         if (savedVariant.isNotEmpty() && savedVariant != "*Default") variants.add(savedVariant)
         out.add(0, EngineFinder.ScanVoice(parts[0], engineName, locale, variants, notFound = true))
         return out
@@ -127,7 +166,7 @@ object VoiceRows {
         if (picked != null) { entry.enginePkg = picked.pkg; entry.localeTag = picked.locale.toString() }
         return reordered
     }
-    fun variantsFor(rows: List<EngineFinder.ScanVoice?>, entry: LangEntry): List<String> {
+    fun variantsFor(rows: List<EngineFinder.ScanVoice?>, savedVariant: String): List<String> {
         if (rows.isEmpty()) return emptyList()
         val picked = rows[0]
         if (picked == null) return emptyList()
@@ -135,7 +174,6 @@ object VoiceRows {
         val slotCount = base.size
         if (slotCount == 0) return emptyList()
         val ordered = Array(slotCount) { "" }
-        val savedVariant = entry.variant
         if (savedVariant.isNotEmpty()) {
             ordered[0] = savedVariant
             var nextSlot = 1
@@ -165,26 +203,30 @@ object VoiceRows {
     // `retry` is this same call with this same arguments, so the second pass
     // finds the cache populated and speaks. It cannot loop: the provider always
     // writes the key before replaying, even when the engine answered nothing.
+    // `variant` is the voice's variant (the language's own, or an app's);
+    // `appPkg`, on an app's screen, rides in the prefix as a fifth field so the
+    // service reads the rate, volume and pitch from that app's voice.
     fun speakTest(
         rows: List<EngineFinder.ScanVoice?>,
-        entry: LangEntry,
+        variant: String,
         selectedIso: String,
         testClient: TextToSpeech?,
-        sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null
+        sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
+        appPkg: String = ""
     ) {
         val row = rows.firstOrNull()
         if (testClient == null || row == null) return
         val voiceLocale = row.locale
-        val qualityTag = entry.variant
+        val qualityTag = variant
         val fromEngine = if (sampleProvider == null) "" else {
-            val retry = { speakTest(rows, entry, selectedIso, testClient, sampleProvider) }
+            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg) }
             sampleProvider(row.pkg, voiceLocale, retry) ?: return
         }
         val sample = if (fromEngine.isNotEmpty()) fromEngine
                      else SampleTexts.get(EngineFinder.iso3Of(voiceLocale))
         val spoken = if (sample.isEmpty())
             "Sorry. Sample text for language " + (try { voiceLocale.getDisplayName(localeOf("eng")) } catch (_: Exception) { selectedIso }) + " is missing."
-        else "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + "]" + sample
+        else "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + (if (appPkg.isNotEmpty()) ":" + appPkg else "") + "]" + sample
         testClient.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test")
     }
 }
@@ -357,6 +399,28 @@ fun voiceLanguageEngines(modeInt: Int): List<String> {
             }
             val pkg = entry.enginePkg
             out.add(if (pkg.isNotEmpty() && !pkg.equals("disable", true)) pkg else "")
+        }
+    }
+    return out
+}
+// The same list again, as three-letter codes: the languages an app can be given
+// its own voices for (per-app voice) are exactly the ones the Configuration tab
+// shows, in its order. Same walk, same filters, so it lines up with the labels.
+fun voiceLanguageCodes(modeInt: Int): List<String> {
+    val out = ArrayList<String>()
+    val dualIso3 = EasyVoiceTtsService.dualLang
+    val pkgFilter = if (modeInt == 3) EngineFinder.builtInEngine else null
+    synchronized(LangStore.languages) {
+        var index = 0
+        while (index < LangStore.languages.size) {
+            val entry = LangStore.languages[index]
+            index++
+            if (modeInt == 2 || modeInt == 3 || modeInt == 4 || modeInt == 5) {
+                if (pkgFilter != null && !entry.enginePkgs.contains(pkgFilter) || entry.disabled) continue
+            } else {
+                if (!entry.iso3.equals("eng", true) && !entry.iso3.equals(dualIso3, true)) continue
+            }
+            out.add(entry.iso3)
         }
     }
     return out
