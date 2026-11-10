@@ -752,6 +752,75 @@ object LangStore {
         EasyVoiceTtsService.punctuationInFlowFlag = (settings[booleanPreferencesKey("punctuation_with_sentence")] ?: true)
         EasyVoiceTtsService.smartNumberFlag = (settings[booleanPreferencesKey("smart_number_reading")] ?: false)
         EasyVoiceTtsService.smartNumberGroupSize = (settings[intPreferencesKey("smart_number_reading_group_size")] ?: 1)
+        EasyVoiceTtsService.perAppVoiceFlag = (settings[booleanPreferencesKey("per_app_voice")] ?: false)
+        EasyVoiceTtsService.perAppVoices = perAppVoicesIn(settings)
+    }
+    // ONE FIXED VOICE FOR AN APP: the engine, the voice's locale tag and variant,
+    // and the three rates -- the same fields the per-language voice screen sets,
+    // but keyed by the app's package instead of a language. Held immutable and
+    // replaced whole (perAppVoices), so a read on the speaking path never sees a
+    // half-written entry.
+    data class AppVoice(
+        val enginePkg: String,
+        val localeTag: String,
+        val variant: String,
+        val speed: Int,
+        val volume: Int,
+        val pitch: Int,
+    )
+    private const val PER_APP_LIST_KEY = "per_app_list"
+    private fun perAppVoicesIn(settings: androidx.datastore.preferences.core.Preferences): Map<String, AppVoice> {
+        val raw = settings[stringPreferencesKey(PER_APP_LIST_KEY)] ?: return emptyMap()
+        val out = LinkedHashMap<String, AppVoice>()
+        for (pkg in raw.split(",")) {
+            if (pkg.isEmpty()) continue
+            out[pkg] = AppVoice(
+                settings[stringPreferencesKey("app_${pkg}_engine")] ?: "",
+                settings[stringPreferencesKey("app_${pkg}_locale")] ?: "",
+                settings[stringPreferencesKey("app_${pkg}_variant")] ?: "*Default",
+                settings[intPreferencesKey("app_${pkg}_speed")] ?: 100,
+                settings[intPreferencesKey("app_${pkg}_volume")] ?: 100,
+                settings[intPreferencesKey("app_${pkg}_pitch")] ?: 100,
+            )
+        }
+        return out
+    }
+    @JvmStatic
+    fun persistPerAppFlag(ctx: Context, on: Boolean) {
+        EasyVoiceTtsService.perAppVoiceFlag = on
+        writeLater(ctx) { it[booleanPreferencesKey("per_app_voice")] = on }
+    }
+    @JvmStatic
+    fun persistAppVoice(ctx: Context, pkg: String, voice: AppVoice) {
+        if (pkg.isEmpty()) return
+        val updated = LinkedHashMap(EasyVoiceTtsService.perAppVoices)
+        updated[pkg] = voice
+        EasyVoiceTtsService.perAppVoices = updated
+        write(ctx) {
+            it[stringPreferencesKey(PER_APP_LIST_KEY)] = updated.keys.joinToString(",")
+            it[stringPreferencesKey("app_${pkg}_engine")] = voice.enginePkg
+            it[stringPreferencesKey("app_${pkg}_locale")] = voice.localeTag
+            it[stringPreferencesKey("app_${pkg}_variant")] = voice.variant
+            it[intPreferencesKey("app_${pkg}_speed")] = voice.speed
+            it[intPreferencesKey("app_${pkg}_volume")] = voice.volume
+            it[intPreferencesKey("app_${pkg}_pitch")] = voice.pitch
+        }
+    }
+    @JvmStatic
+    fun removeAppVoice(ctx: Context, pkg: String) {
+        val updated = LinkedHashMap(EasyVoiceTtsService.perAppVoices)
+        updated.remove(pkg)
+        EasyVoiceTtsService.perAppVoices = updated
+        write(ctx) {
+            if (updated.isEmpty()) it.remove(stringPreferencesKey(PER_APP_LIST_KEY))
+            else it[stringPreferencesKey(PER_APP_LIST_KEY)] = updated.keys.joinToString(",")
+            it.remove(stringPreferencesKey("app_${pkg}_engine"))
+            it.remove(stringPreferencesKey("app_${pkg}_locale"))
+            it.remove(stringPreferencesKey("app_${pkg}_variant"))
+            it.remove(intPreferencesKey("app_${pkg}_speed"))
+            it.remove(intPreferencesKey("app_${pkg}_volume"))
+            it.remove(intPreferencesKey("app_${pkg}_pitch"))
+        }
     }
     @JvmStatic
     fun persistEngines(ctx: Context) {

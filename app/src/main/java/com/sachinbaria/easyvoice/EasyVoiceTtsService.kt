@@ -5279,6 +5279,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var utteranceId = ""
         @Volatile @JvmField var showNotificationFlag = false
         @Volatile @JvmField var localeSpansFlag = false
+        // PER-APP VOICE (owner, 2026-11-10). When the master switch is ON and the
+        // foreground app has its own setup, THAT app's engine/variant and
+        // rate/volume/pitch are used for everything it reads. Every app WITHOUT a
+        // setup -- and the whole service when the switch is OFF or the Usage
+        // Access permission is not granted -- behaves exactly as before: this is a
+        // pure override, never a change to the normal path. perAppVoices is
+        // replaced whole, never mutated in place, like backupLangs.
+        @Volatile @JvmField var perAppVoiceFlag = false
+        @Volatile @JvmField var perAppVoices: Map<String, LangStore.AppVoice> = emptyMap()
         @Volatile @JvmField var stripAudioAttrFlag = false
         @Volatile @JvmField var forceAccessibilityFlag = false
         @JvmField var numberModeInt = 0
