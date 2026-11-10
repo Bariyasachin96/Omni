@@ -8,15 +8,20 @@ package com.sachinbaria.easyvoice
 //  to add language iska Ek button ... more action button ke sath ... TTS select
 //  karo ... variant select karo ... slider").
 //
-//  The same shape as the main setup, one level down:
+//  The same shape as the main setup, one level down -- and since the second
+//  pass the same SCREENS (owner, same day: "extra screen banane ki jarurat Kyon
+//  Padi ... add language per click karta hun to ... Puri list aani chahie ...
+//  voice setup wali Jo screen Hai vaise hi aani chahie ... sare option Sab
+//  Kuchh"):
 //    Per-app voice tab      the switch, usage access, the chosen apps
 //                           (ConfigurationScreen's list), Add app
 //    Add app (AppsActivity) every launchable app, ticked like Languages
-//    an app (AppConfig...)  its languages with their voices and More actions,
-//                           Add language
-//    its Add language       the Configuration tab's languages, ticked
-//    a language             VoiceSetupActivity with the app: engine and voice,
-//                           variant, Test, speed, volume, pitch
+//    an app (AppConfig...)  its languages with their voices and the same More
+//                           actions as a language, Add language
+//    its Add language       LanguagesActivity with the app: the main Add
+//                           language screen, every language, the app's ticks
+//    a language             VoiceSetupActivity with the app: the main voice
+//                           screen, every option, the app's voice
 //
 //  The speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup,
 //  appChunkVoices); the storage is LangStore's per-app block. Which app is in
@@ -29,7 +34,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +68,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -388,14 +391,16 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
     var changed by remember { mutableIntStateOf(0) }
     val voices = remember(refresh, changed) { EasyVoiceTtsService.perAppSetups[pkg]?.langs ?: emptyList() }
     val labels = remember(voices) { voices.map { appLanguageLabel(it.iso3) } }
-    // The engine of a language with a voice of the app's own; "" -> "Main voice".
+    // The engine of a language's voice in this app; "" -> "Not set up", as on
+    // the Configuration tab (such a language keeps its main voice here).
     val engines = voices.map { if (it.configured()) it.enginePkg else "" }
     val addLanguage = stringResource(R.string.add_language)
     Scaffold(
         floatingActionButton = {
-            // The Configuration tab's Add language button, for this app.
+            // The Configuration tab's Add language button, opening the same
+            // screen for this app.
             ExtendedFloatingActionButton(
-                onClick = { context.startActivity(Intent(context, AppLanguagesActivity::class.java).putExtra("app_pkg", pkg)) },
+                onClick = { context.startActivity(Intent(context, LanguagesActivity::class.java).putExtra("app_pkg", pkg)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.semantics { contentDescription = addLanguage },
@@ -410,9 +415,14 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
                     context.startActivity(Intent(context, VoiceSetupActivity::class.java)
                         .putExtra("app_pkg", pkg).putExtra("lang_index", index))
                 },
+                // The Configuration tab's two actions, for this app: Delete
+                // configuration wipes the language's voice here AND drops it from
+                // the app's list; Disable language drops it and keeps its voice,
+                // so ticking it again brings that back.
                 onDeleteConfiguration = { index ->
                     voices.getOrNull(index)?.let { voice ->
                         LangStore.clearAppLangVoice(context, pkg, voice.iso3)
+                        LangStore.setAppLanguages(context, pkg, voices.map { it.iso3 }.filter { it != voice.iso3 })
                         Toast.makeText(context, resources.getString(R.string.toast_configuration_deleted, labels[index]), Toast.LENGTH_SHORT).show()
                         changed++
                     }
@@ -420,211 +430,14 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
                 onDisable = { index ->
                     voices.getOrNull(index)?.let { voice ->
                         LangStore.setAppLanguages(context, pkg, voices.map { it.iso3 }.filter { it != voice.iso3 })
-                        Toast.makeText(context, resources.getString(R.string.per_app_removed, labels[index]), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.toast_language_disabled, labels[index]), Toast.LENGTH_SHORT).show()
                         changed++
                     }
                 },
                 header = stringResource(R.string.app_voices_header, appName),
                 intro = stringResource(R.string.app_voices_list_intro),
-                empty = stringResource(R.string.app_languages_empty),
-                disableLabel = stringResource(R.string.app_remove_language),
-                notSetUpLabel = stringResource(R.string.app_voice_main)
+                empty = stringResource(R.string.app_languages_empty)
             )
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-//  ONE APP'S ADD LANGUAGE
-// ---------------------------------------------------------------------------
-// The choices are the Configuration tab's languages: those are the ones Easy
-// Voice detects, so a voice for any other could never be heard. A language the
-// app still has but the main list has lost stays listed, so it can be unticked.
-class AppLanguagesActivity : EvActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        LangStore.ensureLoaded(this)
-        val pkg = intent.getStringExtra("app_pkg").orEmpty()
-        val name = appLabel(packageManager, pkg)
-        setContent { EasyVoiceTheme { AppLanguagesScreen(pkg, name) } }
-    }
-}
-
-@Composable
-fun AppLanguagesScreen(pkg: String, appName: String) {
-    val context = LocalContext.current
-    val choices = remember {
-        val modeInt = modeIntOf(LangStore.readingMode())
-        // Rebuilds the list exactly as the Configuration tab does, and walks it
-        // the same way, so the codes line up with the labels.
-        val labels = voiceLanguageLabels(context, modeInt)
-        val codes = voiceLanguageCodes(modeInt)
-        val out = ArrayList<Pair<String, String>>()
-        for (index in codes.indices) out.add(codes[index] to labels.getOrElse(index) { appLanguageLabel(codes[index]) })
-        for (voice in EasyVoiceTtsService.perAppSetups[pkg]?.langs ?: emptyList()) {
-            if (out.none { it.first == voice.iso3 }) out.add(voice.iso3 to appLanguageLabel(voice.iso3))
-        }
-        out
-    }
-    val labels = remember(choices) { choices.map { it.second } }
-    val checked = remember {
-        mutableStateListOf<Boolean>().also { list ->
-            val mine = EasyVoiceTtsService.perAppSetups[pkg]?.langs?.map { it.iso3 }?.toHashSet() ?: HashSet()
-            for (choice in choices) list.add(choice.first in mine)
-        }
-    }
-    CheckListScreen(
-        header = stringResource(R.string.app_languages_header, appName),
-        intro = stringResource(R.string.app_languages_intro),
-        labels = labels,
-        checked = checked,
-        filterLabel = stringResource(R.string.my_languages),
-        searchLabel = stringResource(R.string.search_languages),
-        noneSelected = stringResource(R.string.no_languages_selected),
-        noMatch = stringResource(R.string.no_languages_match),
-        nothingToList = stringResource(R.string.app_languages_none)
-    ) {
-        // The app's languages in the order they were ticked.
-        val ticked = choices.indices.filter { it < checked.size && checked[it] }.map { choices[it].first }
-        val tickedSet = ticked.toHashSet()
-        val kept = (EasyVoiceTtsService.perAppSetups[pkg]?.langs ?: emptyList()).map { it.iso3 }.filter { it in tickedSet }
-        val keptSet = kept.toHashSet()
-        LangStore.setAppLanguages(context, pkg, kept + ticked.filter { it !in keptSet })
-    }
-}
-
-// ---------------------------------------------------------------------------
-//  ONE LANGUAGE'S VOICE IN ONE APP
-// ---------------------------------------------------------------------------
-// The language's own voice screen, for an app: the same voices (plus "Main
-// voice", which means none of the app's own), variant, Test, the three sliders
-// and Default, and Previous/Next through the app's languages. Every change goes
-// to the app's voice object the service reads (LangStore.appVoice), looked up
-// afresh each time; picks are saved at once, the sliders when the screen is
-// left or the language changes (VoiceSetupActivity).
-@Composable
-fun AppVoiceScreen(appPkg: String, appName: String, langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
-                   sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
-                   testTtsProvider: () -> TextToSpeech?) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val iso3 = remember { EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.getOrNull(langIndex)?.iso3 }
-    if (iso3 == null) {
-        ResponsiveContent {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SectionHeader(stringResource(R.string.voices_header))
-                Text(
-                    text = stringResource(R.string.voices_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        }
-        return
-    }
-    fun current(): LangStore.AppLangVoice? = LangStore.appVoice(appPkg, iso3)
-    val startVoice = remember { current() }
-    var voiceRows by remember { mutableStateOf(VoiceRows.loadForApp(context, iso3, startVoice)) }
-    var voiceIndex by remember { mutableIntStateOf(0) }
-    var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, startVoice?.variant ?: "*Default")) }
-    var variantIndex by remember { mutableIntStateOf(0) }
-    var speed by remember { mutableIntStateOf(startVoice?.speed ?: 100) }
-    var volume by remember { mutableIntStateOf(startVoice?.volume ?: 100) }
-    var pitch by remember { mutableIntStateOf(startVoice?.pitch ?: 100) }
-    val voiceLabels = voiceRows.map { VoiceRows.label(context, it, R.string.app_voice_main) }
-    val languageLabel = remember { appLanguageLabel(iso3) }
-    ResponsiveContent {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            SectionHeader(stringResource(R.string.app_language_voices, languageLabel, appName))
-            Text(
-                text = stringResource(R.string.app_voices_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
-                if (picked != 0 && picked < voiceRows.size) {
-                    voiceRows = VoiceRows.pickForApp(voiceRows, picked)
-                    voiceIndex = 0
-                    val first = voiceRows.firstOrNull()
-                    current()?.let { voice ->
-                        if (first == null) { voice.enginePkg = ""; voice.localeTag = "" }
-                        else { voice.enginePkg = first.pkg; voice.localeTag = first.locale.toString() }
-                    }
-                    variantOptions = VoiceRows.variantsFor(voiceRows, current()?.variant ?: "*Default")
-                    variantIndex = 0
-                    LangStore.persistAppLangVoice(context, appPkg, iso3)
-                }
-            }
-            if (voiceRows.firstOrNull() != null) {
-                if (variantOptions.isNotEmpty()) {
-                    val variantDefault = stringResource(R.string.variant_default)
-                    LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else it }, variantIndex) { picked ->
-                        variantIndex = picked
-                        if (picked < variantOptions.size) {
-                            current()?.variant = variantOptions[picked]
-                            LangStore.persistAppLangVoice(context, appPkg, iso3)
-                        }
-                    }
-                }
-                EvButton(
-                    stringResource(R.string.test_voice),
-                    Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp),
-                    R.drawable.ic_play_arrow,
-                    onClick = {
-                        try {
-                            VoiceRows.speakTest(voiceRows, current()?.variant ?: "*Default", iso3, testTtsProvider(), sampleProvider, appPkg)
-                        } catch (_: Exception) {
-                            Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
-                ValueSlider(stringResource(R.string.speed), speed, 500) { picked -> speed = picked; current()?.speed = picked }
-                ValueSlider(stringResource(R.string.volume), volume, 100) { picked -> volume = picked; current()?.volume = picked }
-                ValueSlider(stringResource(R.string.pitch), pitch, 200) { picked -> pitch = picked; current()?.pitch = picked }
-                EvButton(
-                    stringResource(R.string.default_voice_settings),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    R.drawable.ic_restore,
-                    outlined = true,
-                    onClick = {
-                        speed = 100
-                        volume = 100
-                        pitch = 100
-                        current()?.let { voice -> voice.speed = 100; voice.volume = 100; voice.pitch = 100 }
-                    }
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.app_voice_uses_main),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-            if (total > 1) {
-                Text(
-                    text = stringResource(R.string.language_position, langIndex + 1, total),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    EvButton(
-                        stringResource(R.string.previous_language),
-                        Modifier.weight(1f),
-                        R.drawable.ic_arrow_back,
-                        enabled = langIndex > 0,
-                        outlined = true
-                    ) { onNavigate(langIndex - 1) }
-                    EvButton(
-                        stringResource(R.string.next_language),
-                        Modifier.weight(1f),
-                        R.drawable.ic_arrow_forward,
-                        enabled = langIndex < total - 1
-                    ) { onNavigate(langIndex + 1) }
-                }
-            }
         }
     }
 }

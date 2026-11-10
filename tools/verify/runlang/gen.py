@@ -25,6 +25,8 @@ with open(out, "w") as f:
     # the working tree takes (lang, latin) and a RunLangMemo (owner, 2026-10-07)
     memo = n[n.index("private class RunLangMemo"):n.index("\n", n.index("private class RunLangMemo"))].replace("private class", "class")
     f.write(memo + "\n")
-    f.write("class NewX(val prefs: P, val modeInt: Int) {\n" + block(n, "private fun detectedLangOf(") + "\n" + block(n, "private fun languageForDetectedRun(") +
+    # per-app voice (2026-11-10): the app in front's own languages; none here,
+    # which is the switch-off path every comparison below is about
+    f.write("class NewX(val prefs: P, val modeInt: Int) {\nval appRoutedLangs: Set<String> = emptySet()\n" + block(n, "private fun detectedLangOf(") + "\n" + block(n, "private fun languageForDetectedRun(") +
             "\nfun lang(r: DetectedRun, a: String, b: String, m: RunLangMemo?) = detectedLangOf(r.lang, r.latin, a, b, m)\n}\n")
     f.write(open(driver).read())

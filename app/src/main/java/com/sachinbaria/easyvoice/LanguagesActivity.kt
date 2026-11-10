@@ -59,7 +59,14 @@ class LanguagesActivity : EvActivity() {
         // statics: Android can restore it alone into a fresh process. No-op
         // whenever anything is already loaded -- see LangStore.ensureLoaded.
         LangStore.ensureLoaded(this)
-        setContent { EasyVoiceTheme { LanguagesScreen() } }
+        // PER-APP VOICE (owner, 2026-11-10: "add language per click karta hun ...
+        // Puri list aani chahie Jaise add language per click karte hain
+        // configuration Mein"): opened from an app's screen, this is that app's
+        // Add language -- the same screen and the same list, the ticks being the
+        // app's own languages.
+        val appPkg = intent.getStringExtra("app_pkg")?.takeIf { it.isNotEmpty() }
+        val appName = if (appPkg != null) appLabel(packageManager, appPkg) else ""
+        setContent { EasyVoiceTheme { LanguagesScreen(appPkg, appName) } }
     }
     override fun onPause() {
         LangStore.persistAll(this)
@@ -205,10 +212,13 @@ fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (
     )
 }
 @Composable
-fun LanguagesScreen() {
+fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     val context = LocalContext.current
     val readingMode = remember { LangStore.readingMode() }
-    if (readingMode == "none" || readingMode == "dual") {
+    // An app in Dual languages mode is offered the two languages that mode
+    // reads (English and the dual language), the list the Configuration tab
+    // shows then; the main list itself is not used in that mode.
+    if (readingMode == "none" || (readingMode == "dual" && appPkg == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.languages_header))
@@ -226,13 +236,20 @@ fun LanguagesScreen() {
         val required = LangStore.requiredLangs(modeInt, EasyVoiceTtsService.autoLang,
             EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
         LangStore.persistLanguages(context)
-        LangStore.replaceAll(LangStore.rebuildFromScan(context, false, modeInt, required, EngineFinder.lastScanVoices))
+        LangStore.replaceAll(
+            if (modeInt == 1) LangStore.dualLangList(context, EasyVoiceTtsService.dualLang, EngineFinder.lastScanVoices)
+            else LangStore.rebuildFromScan(context, false, modeInt, required, EngineFinder.lastScanVoices)
+        )
         // s0(), as c3/k.java:1299 does after rebuilding for this same screen.
         EasyVoiceTtsService.pushLanguageSets()
         val pkgFilter = if (readingMode == "google") EngineFinder.builtInEngine else null
         val loadedLabels = LangStore.languageLabelsFor(pkgFilter)
         val loadedCodes = LangStore.languageCodesFor(pkgFilter)
-        val loadedChecked = LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
+        val loadedChecked = if (appPkg != null) {
+            // The app's own ticks; the main list's flags are not touched.
+            val mine = EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.map { it.iso3 }?.toHashSet() ?: HashSet()
+            ArrayList(loadedCodes.map { mine.contains(it) })
+        } else LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
             EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
         LangStore.persistLanguages(context)
         Triple(loadedLabels, loadedCodes, loadedChecked)
@@ -265,7 +282,21 @@ fun LanguagesScreen() {
     fun requiredNow(): ArrayList<String> = LangStore.requiredLangs(modeInt,
         EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
         EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
+    // The app's languages from the ticks: those it had, in their order, then
+    // the new ones in list order. An app has no required languages.
+    fun saveAppLanguages() {
+        val pkg = appPkg ?: return
+        val ticked = codes.indices.filter { it < checked.size && checked[it] }.map { codes[it] }
+        val tickedSet = ticked.toHashSet()
+        val kept = (EasyVoiceTtsService.perAppSetups[pkg]?.langs ?: emptyList()).map { it.iso3 }.filter { it in tickedSet }
+        val keptSet = kept.toHashSet()
+        LangStore.setAppLanguages(context, pkg, kept + ticked.filter { it !in keptSet })
+    }
     fun onRowToggled(orig: Int, isChecked: Boolean) {
+        if (appPkg != null) {
+            if (orig < checked.size) { checked[orig] = isChecked; saveAppLanguages() }
+            return
+        }
         // Under the list monitor -- see LangStore.replaceAll. The bounds test
         // and the read below it were two separate steps against a list another
         // thread can replace between them.
@@ -331,9 +362,9 @@ fun LanguagesScreen() {
                     .heightIn(max = if (evIsCompactHeight()) 140.dp else 280.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-            SectionHeader(stringResource(R.string.languages_header))
+            SectionHeader(if (appPkg != null) stringResource(R.string.app_languages_header, appName) else stringResource(R.string.languages_header))
             Text(
-                text = stringResource(R.string.languages_intro),
+                text = if (appPkg != null) stringResource(R.string.app_languages_intro) else stringResource(R.string.languages_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -346,6 +377,7 @@ fun LanguagesScreen() {
                     Modifier.weight(1f),
                     onClick = {
                         for (index in visibleIdx) if (index < checked.size) checked[index] = true
+                        if (appPkg != null) { saveAppLanguages(); return@EvButton }
                         synchronized(LangStore.languages) {
                             var enableIdx = 0
                             while (enableIdx < LangStore.languages.size) { LangStore.languages[enableIdx].disabled = false; enableIdx++ }
@@ -358,6 +390,7 @@ fun LanguagesScreen() {
                     Modifier.weight(1f),
                     onClick = {
                         for (index in visibleIdx) if (index < checked.size) checked[index] = false
+                        if (appPkg != null) { saveAppLanguages(); return@EvButton }
                         val requiredForClear = requiredNow()
                         synchronized(LangStore.languages) {
                             var disableIdx = 0

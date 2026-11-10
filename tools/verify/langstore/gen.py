@@ -36,7 +36,7 @@ def cls(path, name):
     return text[i:j+2]
 OLD = ["engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFor", "availableLanguagesFor"]
 NEW = ["isAvailable", "voiceParamsFor", "voiceTargetFor", "replaceAll", "sameDerivedContent", "engineFor", "loadPlan"]
-SVC = ["refillEnabledIso2", "detectOkIso3", "pushDetectSetsOnly", "pushLanguageSets", "sendDetectSets", "onGetVoices"]
+SVC = ["refillEnabledIso2", "detectOkIso3", "pushDetectSetsOnly", "pushLanguageSets", "sendDetectSets", "onGetVoices", "applyAppLanguages"]
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\n')
     f.write(cls(new_ls, "LangEntry").replace("LangStore.listVersion", "Lists.listVersion") + "\n")
@@ -53,6 +53,10 @@ with open(out, "w", encoding="utf-8") as f:
  var sentEnabled: Set<String>? = null
  var pushedListVersion = -1L
  var sentHints: Array<String>? = null
+ var mainDetectOk: Set<String>? = null
+ var mainEnabled: Set<String>? = null
+ var mainHints: Array<String>? = null
+ var appSetsActive = false
  var coreHints: Array<String>? = null
  var hintSends = 0
  var serviceVoices: Pair<Long, List<Voice>>? = null

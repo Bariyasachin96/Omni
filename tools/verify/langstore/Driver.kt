@@ -126,6 +126,46 @@ fun main() {
         if (Svc.pushedListVersion == -1L) return@repeat   // a push threw: retried next utterance
         if (Svc.coreOk != truthOk() || Svc.coreEnabled != truthEn()) { bad++; if (bad < 10) println("DIFF sets after step $it") }
     }
+    // PER-APP VOICE (2026-11-10, second pass): an app's own languages join the
+    // detector's sets while the app is in front. After every utterance -- the
+    // per-utterance push, then applyAppLanguages with what the app in front
+    // reads with its own voices -- the core must hold the main sets PLUS those,
+    // and the hints s0 last sent plus theirs; with no app, exactly the main
+    // ones. And an utterance with no app, after none had any, sends NOTHING
+    // (the switch-off path costs no push).
+    fun hintsWanted(extra: List<String>): List<String> {
+        val out = ArrayList(Svc.mainHints?.toList() ?: emptyList())
+        for (iso3 in extra) { val iso2 = IsoCodes.toIso2(iso3) ?: continue; if (!out.contains(iso2)) out.add(iso2) }
+        return out
+    }
+    var appUtterances = 0; var appBad = 0; var offSends = 0
+    var active = false
+    repeat(200000) { step ->
+        when (rnd.nextInt(12)) {
+            0 -> { val l = ArrayList<LangEntry>(); repeat(rnd.nextInt(10)) { l.add(entry()) }; NewLS.replaceAll(l) }
+            1 -> Lists.languages.randomOrNull()?.let { it.disabled = !it.disabled }
+            2 -> Lists.languages.randomOrNull()?.let { it.enginePkg = engines[rnd.nextInt(engines.size)] }
+            3 -> Svc.pushLanguageSets()
+            4 -> Svc.failNext = true
+        }
+        // no app (half the time), or an app with 0..3 languages of its own
+        val extra = if (rnd.nextBoolean()) emptyList() else (0 until rnd.nextInt(4)).map { isos[rnd.nextInt(isos.size)] }.distinct()
+        val sendsBefore = Svc.sends; val hintsBefore = Svc.hintSends
+        try { Svc.pushDetectSetsOnly() } catch (_: Throwable) {}
+        val afterMain = Svc.sends
+        Svc.applyAppLanguages(extra)
+        appUtterances++
+        if (extra.isEmpty() && !active && (Svc.sends != afterMain || Svc.hintSends != hintsBefore)) offSends++
+        active = extra.isNotEmpty()
+        if (Svc.failNext || Svc.pushedListVersion == -1L || Svc.sentDetectOk == null) { active = true; return@repeat }   // a push threw: retried next time
+        val wantOk = truthOk().also { it.addAll(extra) }
+        val wantEn = truthEn().also { en -> for (iso3 in extra) IsoCodes.toIso2(iso3)?.let { en.add(it) } }
+        if (Svc.coreOk != wantOk || Svc.coreEnabled != wantEn) { appBad++; if (appBad < 10) println("DIFF app sets after step $step: extra $extra") }
+        if (Svc.coreHints?.toList() != hintsWanted(extra)) { appBad++; if (appBad < 10) println("DIFF app hints after step $step: extra $extra ${Svc.coreHints?.toList()} vs ${hintsWanted(extra)}") }
+        if (sendsBefore < 0) appBad++
+    }
+    println("per-app: $appUtterances utterances, wrong sets/hints $appBad, sends on an app-less utterance after an app-less one $offSends")
+    if (appBad != 0 || offSends != 0) bad++
     println("hints sent " + Svc.hintSends + " times; identical rebuilds " + sameRebuilds + ", of them bumping the version: " + needlessBumps)
     if (needlessBumps != 0) bad++
     println("$cases cases ($utterances utterances, the sets built on $builds of them): " + if (bad == 0) "IDENTICAL" else "$bad DIFFER")

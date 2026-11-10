@@ -241,18 +241,9 @@
     <!-- Title of the screen that lists the languages set up for one app. -->
     <string name="app_config_title">App voices</string>
     <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voices</string>
-    <string name="app_voices_list_intro">Choose a language to give it its own voice in this app. A language without one here uses its main voice.</string>
+    <string name="app_voices_list_intro">Choose a language to set up its voice in this app. A language without a voice of its own here keeps its voice from the Configuration tab.</string>
     <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
-    <!-- Shown for a language that uses the voice from the Configuration tab. -->
-    <string name="app_voice_main">Main voice</string>
-    <!-- Menu item: take a language off one app's list. -->
-    <string name="app_remove_language">Remove language</string>
-    <!-- Title of the screen where the languages of one app are ticked. -->
-    <string name="app_languages_title">App languages</string>
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
-    <string name="app_languages_intro">Tick the languages that should have their own voice in this app. These are the languages picked with Add language on the Configuration tab, the ones Easy Voice reads.</string>
-    <string name="app_languages_none">No languages are set up yet. Pick languages with Add language on the Configuration tab first.</string>
+    <string name="app_languages_intro">Tick the languages to set up for this app. While the app is in front, a language ticked here is recognised and read with the voice you set for it, even if it is not ticked on the Configuration tab.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
-    <string name="app_voices_intro">Choose the voice this app reads the language with. Main voice keeps the voice set on the Configuration tab.</string>
-    <string name="app_voice_uses_main">This language uses its main voice in this app. Choose a voice above to give it its own, then set its variant, speed, volume and pitch here.</string>
 </resources>

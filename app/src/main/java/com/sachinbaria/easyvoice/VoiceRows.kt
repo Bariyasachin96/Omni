@@ -14,11 +14,12 @@ object VoiceRows {
     // shown and read whole, with no "..." for a screen reader to speak.
     // abbreviateEngineName still breaks ties in the ORDER below, so the rows
     // come out in exactly the order they always did.
-    // `noVoice` names the null row: "*Disabled" on a language's own screen,
-    // "Main voice" on an app's (per-app voice, where null means "no voice of the
-    // app's own").
-    fun label(context: Context, row: EngineFinder.ScanVoice?, noVoice: Int = R.string.voice_disabled): String {
-        if (row == null) return context.getString(noVoice)
+    // The null row is "*Disabled" on every voice screen, an app's included
+    // (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie
+    // Jaise configuration Mein"). In an app it means no voice of the app's own:
+    // the language keeps its main voice there.
+    fun label(context: Context, row: EngineFinder.ScanVoice?): String {
+        if (row == null) return context.getString(R.string.voice_disabled)
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) name + ", " + row.locale.getDisplayCountry() else name
         return if (row.notFound) context.getString(R.string.voice_not_found, base) else base
@@ -48,16 +49,20 @@ object VoiceRows {
         return pinned
     }
     // AN APP'S VOICE FOR A LANGUAGE (per-app voice, owner 2026-11-10): the same
-    // voices in the same order as the language's own screen, plus a null row,
-    // "Main voice", which means no voice of the app's own. The app's chosen voice
-    // is pinned first exactly as a language's is (pinConfigured); with none
-    // chosen the null row is. Nothing here touches currentVoiceRows,
-    // currentVoiceChosen or the weights: those describe the language's MAIN
-    // setup, and persistVoiceRows writes them back as such.
-    fun loadForApp(context: Context, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
+    // rows as the language's own screen -- the same voices, the same Google-mode
+    // filter, the same order -- and the "*Disabled" row, which here means no
+    // voice of the app's own (the language keeps its main voice in the app). An
+    // app has no required languages, so that row is always offered. The app's
+    // chosen voice is pinned first exactly as a language's is (pinConfigured);
+    // with none chosen the "*Disabled" row is. Nothing here touches
+    // currentVoiceRows, currentVoiceChosen or the weights: those describe the
+    // language's MAIN setup, and persistVoiceRows writes them back as such.
+    fun loadForApp(context: Context, readingMode: String, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) return emptyList()
         val settings = LangStore.prefs(context)
-        val rows = ArrayList<EngineFinder.ScanVoice?>(EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso })
+        val allVoices = EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso }
+        val filtered = if (readingMode == "google") allVoices.filter { it.pkg.equals(EngineFinder.builtInEngine, true) } else allVoices
+        val rows = ArrayList<EngineFinder.ScanVoice?>(filtered)
         rows.add(null)
         val sorted = sortedRows(settings, rows, selectedIso)
         if (voice == null || !voice.configured()) {
@@ -66,7 +71,7 @@ object VoiceRows {
             if (at > 0) out.add(0, out.removeAt(at))
             return out
         }
-        return pinConfigured(context, sorted, voice.enginePkg + "#" + voice.localeTag, selectedIso, "") { voice.variant }
+        return pinConfigured(context, sorted, voice.enginePkg + "#" + voice.localeTag, selectedIso, readingMode) { voice.variant }
     }
     // The picked row to the front, for an app's screen: moveToFront without the
     // main setup's bookkeeping.
@@ -399,28 +404,6 @@ fun voiceLanguageEngines(modeInt: Int): List<String> {
             }
             val pkg = entry.enginePkg
             out.add(if (pkg.isNotEmpty() && !pkg.equals("disable", true)) pkg else "")
-        }
-    }
-    return out
-}
-// The same list again, as three-letter codes: the languages an app can be given
-// its own voices for (per-app voice) are exactly the ones the Configuration tab
-// shows, in its order. Same walk, same filters, so it lines up with the labels.
-fun voiceLanguageCodes(modeInt: Int): List<String> {
-    val out = ArrayList<String>()
-    val dualIso3 = EasyVoiceTtsService.dualLang
-    val pkgFilter = if (modeInt == 3) EngineFinder.builtInEngine else null
-    synchronized(LangStore.languages) {
-        var index = 0
-        while (index < LangStore.languages.size) {
-            val entry = LangStore.languages[index]
-            index++
-            if (modeInt == 2 || modeInt == 3 || modeInt == 4 || modeInt == 5) {
-                if (pkgFilter != null && !entry.enginePkgs.contains(pkgFilter) || entry.disabled) continue
-            } else {
-                if (!entry.iso3.equals("eng", true) && !entry.iso3.equals(dualIso3, true)) continue
-            }
-            out.add(entry.iso3)
         }
     }
     return out

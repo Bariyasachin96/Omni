@@ -2820,6 +2820,39 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, lang + " is now set up on " + pkg + " " + loc)
     }
+    // AN APP'S BACKUP TTS (per-app voice, 2026-11-10, second pass: the app's
+    // voice screen has every option the main one has). The same search as the
+    // main Backup TTS (findBackupEngine: the last scan's voices, then every live
+    // engine, loaded at "*Default"); the engine found is set up for the APP's
+    // language (setUpAppAlternative), never the main one.
+    private fun findAppBackup(lang: String, excluded: Set<String>, why: String): Pair<String, Locale>? {
+        return try {
+            val target = findBackupEngine(lang, HashSet(excluded))
+            if (target == null) EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- no other working engine speaks " + lang + " (app voice)")
+            else EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- speaking " + lang + " with " + target.first + " " + target.second + " (app voice)")
+            target
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "findAppBackup: " + ex.toString())
+            null
+        }
+    }
+    // The app's voice for the language now names the engine that took over,
+    // written the way setUpAlternative writes the main one: at once in memory
+    // (the object the next utterance reads), queued to the file.
+    private fun setUpAppAlternative(appPkg: String, voice: LangStore.AppLangVoice, pkg: String, loc: String) {
+        voice.enginePkg = pkg
+        voice.localeTag = loc
+        voice.variant = "*Default"
+        try { LangStore.persistAppLangVoice(this, appPkg, voice.iso3, later = true) } catch (_: Throwable) { }
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, voice.iso3 + " in " + appPkg + " is now set up on " + pkg + " " + loc)
+    }
+    // At the start of an utterance (appVoiceForLang): the app's engine is gone.
+    // True when another engine took over and the app's voice now names it.
+    private fun switchAppVoice(appPkg: String, voice: LangStore.AppLangVoice, excluded: Set<String>, why: String): Boolean {
+        val target = synchronized(this) { findAppBackup(voice.iso3, excluded, why) } ?: return false
+        setUpAppAlternative(appPkg, voice, target.first, target.second.toString())
+        return true
+    }
     // THE ENGINE-GONE FALLBACK WAS HERE AND IS REMOVED (owner, 2026-09-17:
     // "vah sahi tarike se hua nahin hai ... to usko code hata dena, uski jarurat
     // nahin hai").
@@ -3053,6 +3086,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     private fun hasEngineForLang(lang: String): Boolean {
+        if (appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(lang))) return true
         val engine = LangStore.engineFor(lang, modeInt)
         return engine.isNotEmpty() && engine != "Disable"
     }
@@ -3107,6 +3141,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun refreshEnabledLangs() {
         pushDetectSetsOnly()
     }
+    // PER-APP VOICE, SECOND PASS (owner, 2026-11-10: "add language per click
+    // karta hun ... Puri list aani chahie"): the languages the app in front reads
+    // with a voice of its own, for this utterance. An app may tick a language the
+    // main setup does not have, so while it is in front these are routed as the
+    // app's (languageForDetectedRun, hasEngineForLang, the auto branch) and are in
+    // the detector's sets (applyAppLanguages). Set at the top of every utterance
+    // on the synthesis thread, read only there; empty -- the switch off, no
+    // access, no setup, the Test button -- and every one of those reads is the
+    // line it was before.
+    @Volatile private var appRoutedLangs: Set<String> = emptySet()
     // processDirect's answer, one record at a time: each record is the number
     // of fields that follow, then the fields (type, kind, lang, text and, for a
     // detected chunk, its fold and spans). A count that runs past the end ends
@@ -3246,6 +3290,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun languageForDetectedRun(lang: String, latin: Boolean, latinFallback: String, nonLatinFallback: String): String {
         val byScript = if (latin) latinFallback else nonLatinFallback
         var resolved = IsoCodes.toIso3(lang) ?: byScript
+        // A language the app in front reads with its own voice is its own,
+        // whether or not the main setup has it (per-app voice). Empty -- the
+        // switch off, or no app setup -- and this is the line before it.
+        if (appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(resolved))) return resolved
         val enginePkg = LangStore.engineFor(iso3OfCode(resolved), modeInt)
         if (enginePkg.isEmpty() || enginePkg == "Disable") resolved = byScript
         return resolved
@@ -3631,10 +3679,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (appSetup == null) return null
             if (appVoiceMemo.containsKey(iso3)) return appVoiceMemo[iso3]
             val voice = appSetup.voiceFor(iso3)
-            val usable = if (voice != null && voice.configured() && appEngineUsable(voice.enginePkg)) voice else null
+            val usable = if (voice == null || !voice.configured()) null
+                else if (appEngineUsable(voice.enginePkg)) voice
+                // The app's Backup TTS: its engine is gone (not one we hold, or
+                // dead), so another engine that speaks the language takes over and
+                // is set up for the app -- what the main Backup TTS does when a
+                // language's engine cannot load it. Not while the startup walk has
+                // simply not reached that engine.
+                else if (voice.backup && !walkPending(voice.enginePkg) &&
+                         switchAppVoice(appSetup.pkg, voice, setOf(normPkg(voice.enginePkg)), voice.enginePkg + " is not available")) voice
+                else null
             appVoiceMemo[iso3] = usable
             return usable
         }
+        // Every language the app reads with its own voice now, routed as the
+        // app's and handed to the detector for this utterance. Nothing at all
+        // when there is no app setup: applyAppLanguages returns at once unless an
+        // earlier utterance left an app's languages in the detector.
+        appRoutedLangs = if (appSetup == null) emptySet()
+            else appSetup.langs.mapNotNullTo(HashSet()) { voice -> if (appVoiceForLang(voice.iso3) != null) voice.iso3 else null }
+        applyAppLanguages(appRoutedLangs)
         // The chunks spoken with an app's voice, and that voice: its rate,
         // volume and pitch are read from it live, as a language's are read from
         // its LangEntry. Filled before the chunks are queued and never changed
@@ -3910,12 +3974,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         rawDetected
                     } else spanChunk.lang
                     var resolved = IsoCodes.toIso3(detected) ?: autoModeF
-                    val engAuto = LangStore.engineFor(resolved, modeInt)
-                    if (engAuto.isEmpty() || engAuto == "Disable") resolved = autoModeF
+                    // The app in front's own language (per-app voice) needs no
+                    // engine in the main setup.
+                    if (!(appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(resolved)))) {
+                        val engAuto = LangStore.engineFor(resolved, modeInt)
+                        if (engAuto.isEmpty() || engAuto == "Disable") resolved = autoModeF
+                    }
                     chunks.add(TextChunk(spanChunk.text, resolved))
                 }
-                // Not after an interrupt: see preflightLanguage.
-                if (chunks.isNotEmpty() && !isStopped && !isFlushed) {
+                // Not after an interrupt: see preflightLanguage. A first chunk the
+                // app in front reads with its own voice is loaded by speakChunk
+                // (the forced load), as in the other branches.
+                if (chunks.isNotEmpty() && !isStopped && !isFlushed && appVoiceForLang(iso3OfCode(chunks[0].lang)) == null) {
                     val firstLoad = onLoadLanguage(chunks[0].lang, "", "")
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLoad }
                     if (firstLoad == TextToSpeech.LANG_MISSING_DATA || firstLoad == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -4138,13 +4208,34 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val failedThisUtterance = HashSet<String>()
         lateinit var speakChunkRef: (Boolean) -> Unit
         fun retryChunkElsewhere(failedRawPkg: String, why: String): Boolean {
-            if (!backupFor(currentPairLang)) return false
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return false
             if (bypassed) return false
             val pair = currentPair ?: return false
-            // An app's own voice is kept, never handed to another engine:
-            // switchToAlternative would also rewrite the language's MAIN setup.
-            if (appVoiceOf(pair.second) != null) return false
+            // A chunk spoken with an app's own voice follows THAT voice's Backup
+            // TTS, and the engine taking over is set up for the app -- never the
+            // language's main setup (switchToAlternative rewrites that).
+            val appVoice = appVoiceOf(pair.second)
+            if (appVoice != null) {
+                if (!appVoice.backup || failedRawPkg.isEmpty() || appSetup == null) return false
+                failedThisUtterance.add(normPkg(failedRawPkg))
+                val target = synchronized(this) { findAppBackup(appVoice.iso3, failedThisUtterance, why) } ?: return false
+                val loc = target.second.toString()
+                if (!walkPending(failedRawPkg)) setUpAppAlternative(appSetup.pkg, appVoice, target.first, loc)
+                // This chunk and every later one with this voice go to the engine
+                // that took over (the chunks carry the engine they load).
+                pair.second.forcedEngine = target.first; pair.second.forcedLocale = loc; pair.second.forcedVariant = "*Default"
+                synchronized(chunkQueue) {
+                    for (queued in chunkQueue) if (appVoiceOf(queued.second) === appVoice) {
+                        queued.second.forcedEngine = target.first; queued.second.forcedLocale = loc; queued.second.forcedVariant = "*Default"
+                    }
+                }
+                prefetchedLang = ""
+                retryCount++
+                synchronized(chunkQueue) { chunkQueue.add(0, pair) }
+                speakChunkRef(currentPairFirst)
+                return true
+            }
+            if (!backupFor(currentPairLang)) return false
             if (currentPairLang.isEmpty() || failedRawPkg.isEmpty()) return false
             failedThisUtterance.add(normPkg(failedRawPkg))
             synchronized(this) {
@@ -5260,7 +5351,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "updateLanguage2LetterCodes" }
             val version = LangStore.listVersion.get()
             val enabledSet = refillEnabledIso2(true)
-            if (sendDetectSets(detectOkIso3(), enabledSet, always = true)) {
+            val detectOk = detectOkIso3()
+            if (sendDetectSets(detectOk, enabledSet, always = true)) {
                 synchronized(sentDetectLock) { pushedListVersion = version }
             }
             // The SAME hints in the SAME order are not sent again (owner,
@@ -5270,6 +5362,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // cache the next utterance would have hit. Order is compared, not
             // just membership: it decides which 64 survive the native cap.
             val hints = enabledSet.toTypedArray()
+            // The main setup's sets and hints, for applyAppLanguages to add an
+            // app's languages to (per-app voice).
+            synchronized(sentDetectLock) { mainDetectOk = HashSet(detectOk); mainEnabled = HashSet(enabledSet); mainHints = hints }
             val sameHints = synchronized(sentDetectLock) { sentHints?.contentEquals(hints) == true }
             if (!sameHints) {
                 try {
@@ -5333,8 +5428,59 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val version = LangStore.listVersion.get()
             synchronized(sentDetectLock) { if (version == pushedListVersion) return }
             val enabledSet = refillEnabledIso2(false)
-            if (sendDetectSets(detectOkIso3(), enabledSet, always = false)) {
+            val detectOk = detectOkIso3()
+            synchronized(sentDetectLock) { mainDetectOk = HashSet(detectOk); mainEnabled = HashSet(enabledSet) }
+            if (sendDetectSets(detectOk, enabledSet, always = false)) {
                 synchronized(sentDetectLock) { pushedListVersion = version }
+            }
+        }
+        // AN APP'S LANGUAGES IN THE DETECTOR (per-app voice, owner 2026-11-10:
+        // "add language per click karta hun ... Puri list aani chahie"). An app
+        // may tick a language the main setup does not have; while that app is in
+        // front the detector must be able to name it, so the core holds the main
+        // sets and hints PLUS the app's languages -- the same additions ticking
+        // them on the Configuration tab would make -- and the main ones again as
+        // soon as no such app is in front. Called once per utterance with the
+        // languages the app in front reads with its own voice (none: no app).
+        // Nothing is sent when nothing changes: compared, as the per-utterance
+        // push is, with what the core holds. With no app languages and none left
+        // in the core, it returns before taking the lock -- the switch off costs
+        // one boolean read.
+        @JvmStatic
+        fun applyAppLanguages(appIso3: Collection<String>) {
+            if (appIso3.isEmpty() && !appSetsActive) return
+            synchronized(sentDetectLock) {
+                val okMain = mainDetectOk ?: return
+                val enabledMain = mainEnabled ?: return
+                val hintsMain = mainHints ?: return
+                val ok = HashSet(okMain)
+                val enabled = HashSet(enabledMain)
+                val hints = ArrayList(hintsMain.asList())
+                for (iso3 in appIso3) {
+                    ok.add(iso3)
+                    val iso2 = IsoCodes.toIso2(iso3) ?: continue
+                    enabled.add(iso2)
+                    if (!hints.contains(iso2)) hints.add(iso2)
+                }
+                if (ok != sentDetectOk || enabled != sentEnabled) {
+                    try {
+                        setDetectSets(ok.toTypedArray(), enabled.toTypedArray())
+                        sentDetectOk = ok
+                        sentEnabled = enabled
+                    } catch (_: Throwable) {
+                        sentDetectOk = null
+                        sentEnabled = null
+                        pushedListVersion = -1L
+                    }
+                }
+                val hintArray = hints.toTypedArray()
+                if (sentHints?.contentEquals(hintArray) != true) {
+                    try {
+                        setLanguageHints(hintArray)
+                        sentHints = hintArray
+                    } catch (_: Throwable) { sentHints = null }
+                }
+                appSetsActive = appIso3.isNotEmpty()
             }
         }
         // WHAT THE CORE HOLDS NOW (owner, 2026-10-01: "jab badle tabhi bhejo").
@@ -5351,6 +5497,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private var sentEnabled: Set<String>? = null
         private var sentHints: Array<String>? = null
         private var pushedListVersion = -1L
+        // The main setup's sets and hints as last worked out (pushLanguageSets,
+        // pushDetectSetsOnly), and whether the core may hold an app's languages
+        // on top of them (applyAppLanguages).
+        private var mainDetectOk: Set<String>? = null
+        private var mainEnabled: Set<String>? = null
+        private var mainHints: Array<String>? = null
+        @Volatile private var appSetsActive = false
         // True when the core now holds these sets (already did, or just sent).
         private fun sendDetectSets(detectOk: List<String>, enabled: Set<String>, always: Boolean): Boolean {
             val okNow = HashSet(detectOk)

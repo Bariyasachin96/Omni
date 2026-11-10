@@ -23,10 +23,11 @@ class VoiceSetupActivity : EvActivity() {
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
     private var total by mutableIntStateOf(0)
-    // PER-APP VOICE (owner, 2026-11-10): opened from an app's screen, this is
-    // that app's voice for its languages -- the same screen, walking the app's
-    // own language list, saving into the app's setup. Null: a language's own
-    // (main) voice, exactly as before.
+    // PER-APP VOICE (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi
+    // aani chahie"): opened from an app's screen, this is that app's voice for
+    // its languages -- the same screen with every option, walking the app's own
+    // language list, saving into the app's setup. Null: a language's own (main)
+    // voice, exactly as before.
     private var appPkg: String? = null
     private var appName = ""
     // ASKING THE ENGINE FOR ITS OWN SAMPLE (owner, 2026-09-16). The whole
@@ -132,10 +133,10 @@ class VoiceSetupActivity : EvActivity() {
                     // slider values in plain remember blocks; without this they
                     // would survive the switch and show the previous language's
                     // settings.
+                    // One screen for both: with an app it sets that app's voice
+                    // for its languages (VoiceScreen's appPkg).
                     key(langIndex) {
-                        val forApp = appPkg
-                        if (forApp != null) AppVoiceScreen(forApp, appName, langIndex, total, goTo, ::engineSample) { testTts }
-                        else VoiceScreen(langIndex, total, goTo, ::engineSample) { testTts }
+                        VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName) { testTts }
                     }
                 }
             }

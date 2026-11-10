@@ -778,10 +778,20 @@ object LangStore {
     //    per_app_list                   the chosen apps, comma-separated, in order
     //    app_<pkg>_langs                the app's languages (iso3), comma-separated
     //    app_<pkg>_<iso3>               "<engine>#<locale>", the app's voice for it
-    //    app_<pkg>_<iso3>_variant, _speed, _volume, _pitch
+    //    app_<pkg>_<iso3>_variant, _speed, _volume, _pitch, _backup
     //  An app or a language taken off its list keeps its keys, so ticking it
     //  again brings its voices back -- the way a language's own settings survive
     //  being unticked. Delete configuration is what removes them.
+    //
+    //  SECOND PASS, SAME DAY (owner: "add language per click karta hun to vahi
+    //  language Aati Hai Jo configuration mein add kar rakhi hai ... Puri list
+    //  aani chahie ... voice setup wali Jo screen Hai vaise hi aani chahie"): an
+    //  app's Add language is the main Add language screen (every language), its
+    //  voice screen is the main voice screen, and a language ticked only for an
+    //  app is recognised while that app is in front (the service adds it to the
+    //  detector's sets then). A language ticked for the first time in an app
+    //  starts with the voice it has in the main setup, when it has one
+    //  (seedFromMain).
     // ==========================================================================
     // One language's voice inside one app. Mutable like LangEntry, because the
     // voice screen moves the sliders live and Test must hear them; @Volatile
@@ -793,6 +803,10 @@ object LangStore {
         @Volatile @JvmField var speed: Int = 100
         @Volatile @JvmField var volume: Int = 100
         @Volatile @JvmField var pitch: Int = 100
+        // Backup TTS for this language in this app (2026-11-10, second pass:
+        // "sare option Sab Kuchh"): if the app's engine stops working, another
+        // engine that speaks the language takes over and is set up for the app.
+        @Volatile @JvmField var backup: Boolean = false
         // A voice is chosen. Without one the language uses its main voice in
         // this app too.
         fun configured(): Boolean =
@@ -822,7 +836,31 @@ object LangStore {
         voice.speed = settings[intPreferencesKey(key + "_speed")] ?: 100
         voice.volume = settings[intPreferencesKey(key + "_volume")] ?: 100
         voice.pitch = settings[intPreferencesKey(key + "_pitch")] ?: 100
+        voice.backup = settings[booleanPreferencesKey(key + "_backup")] ?: false
         return voice
+    }
+    // Anything stored for this language in this app (a voice, or the sliders a
+    // voice screen saved): ticking it again restores that, never a new seed.
+    private fun hasAppKeys(settings: Preferences, pkg: String, iso3: String): Boolean {
+        val key = appVoiceKey(pkg, iso3)
+        return settings[stringPreferencesKey(key)] != null || settings[stringPreferencesKey(key + "_variant")] != null
+    }
+    // A language ticked for an app for the first time starts as it is in the
+    // main setup: the same voice, variant, speed, volume and pitch -- so ticking
+    // it changes nothing that is heard until a voice is changed for the app. A
+    // language with no voice of its own in the main setup ("Disable", or none)
+    // starts with none here too; its voice screen picks one, as the main one does.
+    private fun seedFromMain(settings: Preferences, voice: AppLangVoice) {
+        val iso3 = voice.iso3
+        val parts = (settings[stringPreferencesKey(iso3)] ?: "").split("#")
+        if (parts.size >= 2 && parts[0].isNotEmpty() && !parts[0].equals("disable", true) && parts[1].isNotEmpty()) {
+            voice.enginePkg = parts[0]
+            voice.localeTag = parts[1]
+            voice.variant = settings[stringPreferencesKey(iso3 + "_variant")] ?: "*Default"
+        }
+        voice.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100
+        voice.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
+        voice.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
     }
     private fun appSetupIn(settings: Preferences, pkg: String): AppSetup =
         AppSetup(pkg, csvIn(settings, appLangsKey(pkg)).map { appLangVoiceIn(settings, pkg, it) })
@@ -857,15 +895,23 @@ object LangStore {
             else it[stringPreferencesKey(PER_APP_LIST_KEY)] = joined
         }
     }
-    // The app's languages, exactly as listed (its own Add language screen).
+    // The app's languages, exactly as listed (its own Add language screen). A
+    // language new to the app is seeded from the main setup (seedFromMain) and
+    // its voice saved with the list, so it survives a restart as it is shown.
     @JvmStatic
     fun setAppLanguages(ctx: Context, pkg: String, langs: List<String>) {
         val setup = EasyVoiceTtsService.perAppSetups[pkg] ?: return
         val voices = ArrayList<AppLangVoice>()
+        val seeded = ArrayList<AppLangVoice>()
         var settings: Preferences? = null
         for (iso3 in langs) {
             if (iso3.isEmpty() || voices.any { it.iso3 == iso3 }) continue
-            voices.add(setup.voiceFor(iso3) ?: appLangVoiceIn(settings ?: prefs(ctx).also { settings = it }, pkg, iso3))
+            val kept = setup.voiceFor(iso3)
+            if (kept != null) { voices.add(kept); continue }
+            val stored = settings ?: prefs(ctx).also { settings = it }
+            val voice = appLangVoiceIn(stored, pkg, iso3)
+            if (!hasAppKeys(stored, pkg, iso3)) { seedFromMain(stored, voice); seeded.add(voice) }
+            voices.add(voice)
         }
         val updated = LinkedHashMap(EasyVoiceTtsService.perAppSetups)
         updated[pkg] = AppSetup(pkg, voices)
@@ -874,39 +920,52 @@ object LangStore {
         write(ctx) {
             if (joined.isEmpty()) it.remove(stringPreferencesKey(appLangsKey(pkg)))
             else it[stringPreferencesKey(appLangsKey(pkg))] = joined
+            for (voice in seeded) putAppLangVoice(it, pkg, voice)
         }
     }
     @JvmStatic
     fun appVoice(pkg: String, iso3: String): AppLangVoice? = EasyVoiceTtsService.perAppSetups[pkg]?.voiceFor(iso3)
     // What the voice screen set, to the file. Read from the object the static
     // holds NOW, so it is always the one the speaking path reads.
+    // `later`: queued, not waited for -- the speaking path's Backup TTS writes
+    // this way, as setUpAlternative writes the main setup.
     @JvmStatic
-    fun persistAppLangVoice(ctx: Context, pkg: String, iso3: String) {
+    fun persistAppLangVoice(ctx: Context, pkg: String, iso3: String, later: Boolean = false) {
         val voice = appVoice(pkg, iso3) ?: return
-        val key = appVoiceKey(pkg, iso3)
-        val engine = voice.enginePkg
-        val locale = voice.localeTag
-        val variant = voice.variant
-        val speed = voice.speed
-        val volume = voice.volume
-        val pitch = voice.pitch
-        write(ctx) {
-            if (engine.isEmpty() || locale.isEmpty()) it.remove(stringPreferencesKey(key))
-            else it[stringPreferencesKey(key)] = engine + "#" + locale
-            it[stringPreferencesKey(key + "_variant")] = variant
-            it[intPreferencesKey(key + "_speed")] = speed
-            it[intPreferencesKey(key + "_volume")] = volume
-            it[intPreferencesKey(key + "_pitch")] = pitch
-        }
+        // A copy, filled on the caller's thread: the queued edit only merges it.
+        val copy = AppLangVoice(iso3)
+        copy.enginePkg = voice.enginePkg; copy.localeTag = voice.localeTag; copy.variant = voice.variant
+        copy.speed = voice.speed; copy.volume = voice.volume; copy.pitch = voice.pitch; copy.backup = voice.backup
+        if (later) writeLater(ctx) { putAppLangVoice(it, pkg, copy) } else write(ctx) { putAppLangVoice(it, pkg, copy) }
     }
-    // Everything set up for one language in one app, undone; the language stays
-    // on the app's list and uses its main voice there again.
+    private fun putAppLangVoice(editor: MutablePreferences, pkg: String, voice: AppLangVoice) {
+        val key = appVoiceKey(pkg, voice.iso3)
+        if (voice.enginePkg.isEmpty() || voice.localeTag.isEmpty()) editor.remove(stringPreferencesKey(key))
+        else editor[stringPreferencesKey(key)] = voice.enginePkg + "#" + voice.localeTag
+        editor[stringPreferencesKey(key + "_variant")] = voice.variant
+        editor[intPreferencesKey(key + "_speed")] = voice.speed
+        editor[intPreferencesKey(key + "_volume")] = voice.volume
+        editor[intPreferencesKey(key + "_pitch")] = voice.pitch
+        editor[booleanPreferencesKey(key + "_backup")] = voice.backup
+    }
+    // The Backup TTS switch on an app's voice screen, written at once like the
+    // main one (setBackup).
+    @JvmStatic
+    fun setAppBackup(ctx: Context, pkg: String, iso3: String, on: Boolean) {
+        val voice = appVoice(pkg, iso3) ?: return
+        voice.backup = on
+        val key = appVoiceKey(pkg, iso3)
+        writeLater(ctx) { it[booleanPreferencesKey(key + "_backup")] = on }
+    }
+    // Everything set up for one language in one app, undone (the app screen's
+    // Delete configuration, which then takes the language off the app's list as
+    // the main one does). Ticked again later, it is seeded from the main setup.
     @JvmStatic
     fun clearAppLangVoice(ctx: Context, pkg: String, iso3: String) {
         val voice = appVoice(pkg, iso3)
         if (voice != null) {
             voice.enginePkg = ""; voice.localeTag = ""; voice.variant = "*Default"
-            voice.speed = 100; voice.volume = 100; voice.pitch = 100
+            voice.speed = 100; voice.volume = 100; voice.pitch = 100; voice.backup = false
         }
         val key = appVoiceKey(pkg, iso3)
         write(ctx) {
@@ -915,6 +974,7 @@ object LangStore {
             it.remove(intPreferencesKey(key + "_speed"))
             it.remove(intPreferencesKey(key + "_volume"))
             it.remove(intPreferencesKey(key + "_pitch"))
+            it.remove(booleanPreferencesKey(key + "_backup"))
         }
     }
     // An app and everything set up for it, gone: off the list, and every key it
@@ -930,7 +990,7 @@ object LangStore {
         EasyVoiceTtsService.perAppSetups = updated
         val joined = updated.keys.joinToString(",")
         val own = Regex("^app_" + Regex.escape(pkg) +
-            "_(langs|engine|locale|variant|speed|volume|pitch|[a-z]{3}(_variant|_speed|_volume|_pitch)?)$")
+            "_(langs|engine|locale|variant|speed|volume|pitch|[a-z]{3}(_variant|_speed|_volume|_pitch|_backup)?)$")
         write(ctx) {
             if (joined.isEmpty()) it.remove(stringPreferencesKey(PER_APP_LIST_KEY))
             else it[stringPreferencesKey(PER_APP_LIST_KEY)] = joined

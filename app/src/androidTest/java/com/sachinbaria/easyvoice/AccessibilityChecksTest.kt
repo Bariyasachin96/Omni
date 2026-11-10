@@ -899,25 +899,39 @@ class AccessibilityChecksTest {
         check { AppConfigScreen("com.example.mail", "com.example.mail", 0) }
     }
 
+    // The app's Add language is the main Add language screen (every language),
+    // ticked with the app's own languages (owner, second pass the same day).
     @Test
     fun appLanguagesList() {
         seedApps()
-        check { AppLanguagesScreen("com.example.chat", "com.example.chat") }
+        check { LanguagesScreen("com.example.chat", "com.example.chat") }
+        rule.onNodeWithText("com.example.chat languages").assertExists()
     }
 
-    // A language with a voice of the app's own: variant, Test, the sliders,
-    // Default, Previous/Next.
+    // In Dual languages mode an app is offered the two languages that mode
+    // reads, where the main screen says the list is not used.
+    @Test
+    fun appLanguagesListDual() {
+        seedApps()
+        EasyVoiceTtsService.modeInt = 1
+        check { LanguagesScreen("com.example.chat", "com.example.chat") }
+    }
+
+    // The app's voice for a language is the main voice screen with every
+    // option: the voice, variant, Test, the sliders, Default, Backup TTS,
+    // Dedicated engines, Previous/Next.
     @Test
     fun appVoiceSetup() {
         seedApps()
-        check { AppVoiceScreen("com.example.chat", "com.example.chat", 0, 2, { }) { null } }
+        check { VoiceScreen(0, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
+        rule.onNodeWithContentDescription("Backup TTS").assertExists()
     }
 
-    // A language on its main voice in the app: "Main voice" chosen and the
-    // line that says what that means, instead of the controls.
+    // A language with no voice of the app's own: "*Disabled" chosen and the
+    // main screen's own line in place of the controls.
     @Test
-    fun appVoiceSetupMainVoice() {
+    fun appVoiceSetupNoVoice() {
         seedApps()
-        check { AppVoiceScreen("com.example.chat", "com.example.chat", 1, 2, { }) { null } }
+        check { VoiceScreen(1, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
     }
 }

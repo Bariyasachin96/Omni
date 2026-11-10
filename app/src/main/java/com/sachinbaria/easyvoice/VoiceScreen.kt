@@ -448,15 +448,30 @@ fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit
 // Configuration tab shows, so several languages can be set up one after another
 // without going back each time. testTtsProvider stays last so the existing
 // trailing-lambda call site still reads naturally.
+//
+// THE SAME SCREEN FOR AN APP (owner, 2026-11-10: "voice setup wali Jo screen
+// Hai vaise hi aani chahie Jaise configuration Mein Aati Hai ... Sabhi TTS drop
+// down list mein ... sare option Sab Kuchh"). With `appPkg`, langIndex walks the
+// app's own languages and every control writes that app's voice for the
+// language (LangStore.appVoice, looked up afresh each time, the object the
+// service reads) instead of the language's main one: the same rows -- "*Disabled"
+// and every voice -- the variant, Test, the three sliders, Default, Backup TTS
+// (the app's own), Dedicated engines (one switch for the whole app, as here) and
+// Previous/Next. "*Disabled" in an app means no voice of the app's own: the
+// language keeps its main voice there. Without `appPkg` nothing differs.
 @Composable
 fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
+                appPkg: String? = null, appName: String = "",
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val readingMode = remember { LangStore.readingMode() }
-    val entry = LangStore.entryAt(langIndex)
-    if (entry == null) {
+    val appIso3 = remember(appPkg, langIndex) {
+        if (appPkg == null) null else EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.getOrNull(langIndex)?.iso3
+    }
+    val entry = if (appPkg == null) LangStore.entryAt(langIndex) else null
+    if ((appPkg == null && entry == null) || (appPkg != null && appIso3 == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.voices_header))
@@ -469,26 +484,37 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         }
         return
     }
-    val selectedIso = entry.iso3
-    var voiceRows by remember { mutableStateOf(VoiceRows.load(context, readingMode, selectedIso)) }
+    val selectedIso = entry?.iso3 ?: appIso3 ?: ""
+    // The app's voice object for this language, looked up afresh each time:
+    // the Add app / Add language screens replace the app's objects as a whole.
+    fun appVoice(): LangStore.AppLangVoice? = if (appPkg == null) null else LangStore.appVoice(appPkg, selectedIso)
+    val startApp = remember { appVoice() }
+    fun variantNow(): String = if (appPkg != null) (appVoice()?.variant ?: "*Default") else entry?.variant ?: "*Default"
+    var voiceRows by remember {
+        mutableStateOf(if (appPkg != null) VoiceRows.loadForApp(context, readingMode, selectedIso, startApp)
+                       else VoiceRows.load(context, readingMode, selectedIso))
+    }
     var voiceIndex by remember { mutableIntStateOf(0) }
-    var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, entry.variant)) }
+    var variantOptions by remember { mutableStateOf(VoiceRows.variantsFor(voiceRows, variantNow())) }
     var variantIndex by remember { mutableIntStateOf(0) }
-    var speed by remember { mutableIntStateOf(entry.speed) }
-    var volume by remember { mutableIntStateOf(entry.volume) }
-    var pitch by remember { mutableIntStateOf(entry.pitch) }
+    var speed by remember { mutableIntStateOf(if (appPkg != null) startApp?.speed ?: 100 else entry?.speed ?: 100) }
+    var volume by remember { mutableIntStateOf(if (appPkg != null) startApp?.volume ?: 100 else entry?.volume ?: 100) }
+    var pitch by remember { mutableIntStateOf(if (appPkg != null) startApp?.pitch ?: 100 else entry?.pitch ?: 100) }
     var dedicated by remember { mutableStateOf(EasyVoiceTtsService.dedicatedEnginesFlag) }
-    var backup by remember { mutableStateOf(EasyVoiceTtsService.backupFor(selectedIso)) }
+    var backup by remember { mutableStateOf(if (appPkg != null) startApp?.backup ?: false else EasyVoiceTtsService.backupFor(selectedIso)) }
     val voiceLabels = voiceRows.map { VoiceRows.label(context, it) }
     // Name the heading after the language you opened. It used to read the
     // generic "Voices", so the only thing saying which language these voices
     // belong to was the window title -- announced once on entry and easy to
     // miss while setting up several languages in a row. Same fix, same reason,
-    // as the Mode settings heading.
-    val languageLabel = entry.displayName + " (" + entry.iso3 + ")"
+    // as the Mode settings heading. In an app it names the app too, so the
+    // screen says whose voice is being set.
+    val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
+    val languageName = entry?.displayName ?: languageLabel.substringBefore(" (")
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            SectionHeader(stringResource(R.string.language_voices, languageLabel))
+            SectionHeader(if (appPkg != null) stringResource(R.string.app_language_voices, languageLabel, appName)
+                          else stringResource(R.string.language_voices, languageLabel))
             Text(
                 text = stringResource(R.string.voices_intro),
                 style = MaterialTheme.typography.bodyMedium,
@@ -496,9 +522,21 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             )
             LabeledDropdown(stringResource(R.string.choose_voice), voiceLabels, voiceIndex) { picked ->
                 if (picked != 0 && picked < voiceRows.size) {
-                    voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
+                    if (entry != null) {
+                        voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
+                    } else if (appPkg != null) {
+                        // The app's voice is the picked row; "*Disabled" clears it.
+                        // Saved at once, as a language's own pick is.
+                        voiceRows = VoiceRows.pickForApp(voiceRows, picked)
+                        val first = voiceRows.firstOrNull()
+                        appVoice()?.let { voice ->
+                            if (first == null) { voice.enginePkg = ""; voice.localeTag = "" }
+                            else { voice.enginePkg = first.pkg; voice.localeTag = first.locale.toString() }
+                        }
+                        LangStore.persistAppLangVoice(context, appPkg, selectedIso)
+                    }
                     voiceIndex = 0
-                    variantOptions = VoiceRows.variantsFor(voiceRows, entry.variant)
+                    variantOptions = VoiceRows.variantsFor(voiceRows, variantNow())
                     variantIndex = 0
                 }
             }
@@ -518,8 +556,13 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else it }, variantIndex) { picked ->
                         variantIndex = picked
                         if (picked < variantOptions.size) {
-                            entry.variant = variantOptions[picked]
-                            LangStore.persistLanguages(context)
+                            if (entry != null) {
+                                entry.variant = variantOptions[picked]
+                                LangStore.persistLanguages(context)
+                            } else if (appPkg != null) {
+                                appVoice()?.variant = variantOptions[picked]
+                                LangStore.persistAppLangVoice(context, appPkg, selectedIso)
+                            }
                         }
                     }
                 }
@@ -545,15 +588,18 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // settings screen went down with it.
                     onClick = {
                         try {
-                            VoiceRows.speakTest(voiceRows, entry.variant, selectedIso, testTtsProvider(), sampleProvider)
+                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "")
                         } catch (_: Exception) {
                             Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
-                ValueSlider(stringResource(R.string.speed), speed, 500) { picked -> speed = picked; entry.speed = picked }
-                ValueSlider(stringResource(R.string.volume), volume, 100) { picked -> volume = picked; entry.volume = picked }
-                ValueSlider(stringResource(R.string.pitch), pitch, 200) { picked -> pitch = picked; entry.pitch = picked }
+                // Written to the object the service reads, so Test hears them at
+                // once; saved to the file when the screen is left or the language
+                // changes (VoiceSetupActivity.persistCurrent).
+                ValueSlider(stringResource(R.string.speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }
+                ValueSlider(stringResource(R.string.volume), volume, 100) { picked -> volume = picked; if (entry != null) entry.volume = picked else appVoice()?.volume = picked }
+                ValueSlider(stringResource(R.string.pitch), pitch, 200) { picked -> pitch = picked; if (entry != null) entry.pitch = picked else appVoice()?.pitch = picked }
                 EvButton(
                     stringResource(R.string.default_voice_settings),
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -563,9 +609,11 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         speed = 100
                         volume = 100
                         pitch = 100
-                        entry.speed = 100
-                        entry.volume = 100
-                        entry.pitch = 100
+                        if (entry != null) {
+                            entry.speed = 100
+                            entry.volume = 100
+                            entry.pitch = 100
+                        } else appVoice()?.let { voice -> voice.speed = 100; voice.volume = 100; voice.pitch = 100 }
                     }
                 )
             } else {
@@ -596,8 +644,12 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             SettingSwitch(
                 label = stringResource(R.string.backup_tts),
                 checked = backup
-            ) { picked -> backup = picked; LangStore.setBackup(context, selectedIso, picked) }
-            SettingDescription(stringResource(R.string.backup_tts_description, entry.displayName))
+            ) { picked ->
+                backup = picked
+                if (appPkg != null) LangStore.setAppBackup(context, appPkg, selectedIso, picked)
+                else LangStore.setBackup(context, selectedIso, picked)
+            }
+            SettingDescription(stringResource(R.string.backup_tts_description, languageName))
             SettingSwitch(
                 label = stringResource(R.string.dedicated_engines),
                 checked = dedicated,

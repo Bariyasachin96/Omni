@@ -86,6 +86,9 @@ def stub_app(body):
         body = "        val appForced = false\n        val appVoice: LangStore.AppVoice? = null\n" + body
     if "appChunkVoices" in body:
         body = "        val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()\n" + body
+    # the app's Backup TTS (second pass, same day) names the app in front
+    if "appSetup" in body:
+        body = "        val appSetup: LangStore.AppSetup? = null\n" + body
     return body
 ob = stub_app(ob)
 nb = stub_app(nb)

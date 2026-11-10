@@ -118,7 +118,8 @@ object LangStore {
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
     fun voiceParamsFor(lang: String): IntArray { val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50) }
     data class AppVoice(val enginePkg: String, val localeTag: String, val variant: String, val speed: Int, val volume: Int, val pitch: Int)
-    class AppLangVoice(val iso3: String) { var enginePkg = ""; var localeTag = ""; var variant = "*Default"; var speed = 100; var volume = 100; var pitch = 100 }
+    class AppLangVoice(val iso3: String) { var enginePkg = ""; var localeTag = ""; var variant = "*Default"; var speed = 100; var volume = 100; var pitch = 100; var backup = false }
+    class AppSetup(val pkg: String, val langs: List<AppLangVoice>)
 }
 fun localeOf(l: String, c: String = "", v: String = "") = Locale(l, c, v)
 
@@ -480,6 +481,10 @@ class XSvc(val run: Run) : Svc {
         }
         return null
     }
+    // An app's Backup TTS (2026-11-10): speakpipe runs the switch-OFF path, where
+    // no chunk has an app's voice, so these are never reached.
+    fun findAppBackup(lang: String, excluded: Set<String>, why: String): Pair<String, Locale>? = null
+    fun setUpAppAlternative(appPkg: String, voice: LangStore.AppLangVoice, pkg: String, loc: String) {}
     // the ADPF report (2026-10-07) has no scheduler to report to here
     fun reportSynthesisWork(nanos: Long) {}
     //MEMBERS//
