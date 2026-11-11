@@ -213,7 +213,7 @@
     <string name="per_app_voice_header">Per-app voice</string>
     <!-- Switch that turns the per-app voices on. -->
     <string name="per_app_voice">Use per-app voices</string>
-    <string name="per_app_voice_description">When this is on, an app on the list below reads the languages set up for it with its own voices. A language not set up for the app, and every app not on the list, uses the voices from the Configuration tab.</string>
+    <string name="per_app_voice_description">When this is on, an app on the list below reads the languages set up for it with its own voices.</string>
     <string name="per_app_usage_access">Grant usage access</string>
     <string name="per_app_usage_access_description">To know which app is in front, Easy Voice needs usage access. Turn it on for Easy Voice in Settings. It is read on your phone only and nothing leaves the device.</string>
     <!-- Heading above the list of apps chosen for their own voices. -->
@@ -243,9 +243,9 @@
     <!-- Title of the screen that lists the languages set up for one app. -->
     <string name="app_config_title">App voices</string>
     <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voices</string>
-    <string name="app_voices_list_intro">Choose a language to set up its voice in this app. A language without a voice of its own here keeps its voice from the Configuration tab.</string>
+    <string name="app_voices_list_intro">Choose a language to set up its voice in this app.</string>
     <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
-    <string name="app_languages_intro">Tick the languages to set up for this app. While the app is in front, a language ticked here is recognised and read with the voice you set for it, even if it is not ticked on the Configuration tab.</string>
+    <string name="app_languages_intro">Tick the languages to set up for this app. While the app is in front, a language ticked here is recognised and read with the voice you set for it.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
 </resources>

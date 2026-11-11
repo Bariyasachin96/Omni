@@ -302,10 +302,18 @@ object LangStore {
         }
         out
     }
+    // `later`: a tap or a screen opening, where nothing reads these keys back
+    // before the next waiting write -- and every write goes through the one
+    // queue, so that write (the screen's onPause, a rebuild's own persist) runs
+    // after this one has (owner, 2026-11-11: "language setting mein bhi thodi
+    // si speed nahin hai"). A waiting write is a whole-file rewrite and an fsync
+    // on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag on a
+    // desktop with the real DataStore 1.3.0 (a phone's flash is slower), on
+    // every tick of the Languages list.
     @JvmStatic
-    fun persistLanguages(ctx: Context) {
+    fun persistLanguages(ctx: Context, later: Boolean = false) {
         val list = snapshot()
-        write(ctx) { putLanguages(it, list) }
+        if (later) writeLater(ctx) { putLanguages(it, list) } else write(ctx) { putLanguages(it, list) }
     }
     private fun putLanguages(editor: MutablePreferences, list: List<Persisted>) {
         for (index in list.indices) {
@@ -322,8 +330,9 @@ object LangStore {
     // variant and the three sliders, in memory AND in prefs. The stored keys
     // have to be removed rather than just blanked, because rebuildFromScan
     // reads them straight back in.
+    // `later`: see persistLanguages.
     @JvmStatic
-    fun clearConfiguration(ctx: Context, entry: LangEntry) {
+    fun clearConfiguration(ctx: Context, entry: LangEntry, later: Boolean = false) {
         entry.enginePkg = ""
         entry.localeTag = ""
         entry.variant = "*Default"
@@ -331,21 +340,24 @@ object LangStore {
         entry.volume = 100
         entry.pitch = 100
         val iso3 = entry.iso3
-        write(ctx) {
+        val put: (MutablePreferences) -> Unit = {
             it.remove(stringPreferencesKey(iso3))
             it.remove(intPreferencesKey(iso3 + "_speed"))
             it.remove(intPreferencesKey(iso3 + "_volume"))
             it.remove(intPreferencesKey(iso3 + "_pitch"))
             it.remove(stringPreferencesKey(iso3 + "_variant"))
         }
+        if (later) writeLater(ctx) { put(it) } else write(ctx) { put(it) }
     }
+    // `later`: see persistLanguages.
     @JvmStatic
-    fun persistDisabled(ctx: Context) {
+    fun persistDisabled(ctx: Context, later: Boolean = false) {
         val list = snapshot()
-        write(ctx) {
+        val put: (MutablePreferences) -> Unit = {
             var index = 0
             while (index < list.size) { val entry = list[index]; index++; it[booleanPreferencesKey(entry.iso3 + "_disabled")] = entry.disabled }
         }
+        if (later) writeLater(ctx) { put(it) } else write(ctx) { put(it) }
     }
     @JvmStatic
     fun requiredLangs(modeInt: Int, autoLang: String, dualLang: String, mixLatin: String, mixNonLatin: String): ArrayList<String> {
@@ -950,7 +962,9 @@ object LangStore {
         updated[pkg] = AppSetup(pkg, voices)
         EasyVoiceTtsService.perAppSetups = updated
         val joined = voices.joinToString(",") { it.iso3 }
-        write(ctx) {
+        // A tick or a menu action; the static above is what everything reads
+        // (see persistLanguages for `later`).
+        writeLater(ctx) {
             if (joined.isEmpty()) it.remove(stringPreferencesKey(appLangsKey(pkg)))
             else it[stringPreferencesKey(appLangsKey(pkg))] = joined
         }

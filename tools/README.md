@@ -90,7 +90,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte (ICU4J for android.icu;
                                          #   6 zones incl. two DST changes, with and without rotation; HEAD = java.time)
     tools/verify/langstore/run.sh [ref]  # one-walk LangStore answers + detect-set push logic + onGetVoices cache
-    tools/verify/restore/run.sh          # the service's restore state machine, lifted, 6 scenarios
+    tools/verify/restore/run.sh          # the service's restore state machine, lifted, 14 scenarios (S10-S14: an engine update
+                                         #   whose keep-alive never comes back; EV_NEG=gate|noquiet|norefusal|nolive|nowait)
+    tools/verify/fgquery/run.sh          # per-app voice's foreground-app lookup, HEAD vs tree: same answers, fewer system queries
     tools/verify/toiso3/run.sh           # cached toIso3 == uncached, 4 threads
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
     tools/verify/sortkeys/run.sh         # sortedByName == fold-per-comparison order, 13 locales

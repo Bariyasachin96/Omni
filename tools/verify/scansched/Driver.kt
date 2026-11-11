@@ -92,7 +92,7 @@ class XSvc(val w: World) : Svc {
     class EngineWrapper(val pkg: String) { var state = 0 }
     fun wrapperFor(p: String): EngineWrapper? = null
     fun bindEngineKeepAlive(p: String) {}
-    fun restoreEngine(p: String, why: String) {}
+    fun restoreEngine(p: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {}
     fun onMainThread(block: () -> Unit) = block()
     fun appOnScreen(): Boolean = w.appOpen
     //MEMBERS//

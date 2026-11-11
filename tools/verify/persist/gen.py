@@ -46,7 +46,10 @@ def body(path):
     # A DataStore body reads and writes the REAL library (Driver.kt's dsPrefs /
     # dsWrite over a real PreferenceDataStoreFactory store).
     if "MutablePreferences" in out:
-        out = out.replace("prefs(ctx)", "dsPrefs(ctx)").replace("write(ctx)", "dsWrite(ctx)")
+        # writeLater (2026-11-11: a tap's write is queued, not waited for) is the
+        # same edit through the same queue; here it is written at once, so the
+        # store can be compared right after the call.
+        out = out.replace("prefs(ctx)", "dsPrefs(ctx)").replace("writeLater(ctx)", "dsWrite(ctx)").replace("write(ctx)", "dsWrite(ctx)")
     return out
 def is_datastore(path):
     return "MutablePreferences" in open(path, encoding="utf-8").read()

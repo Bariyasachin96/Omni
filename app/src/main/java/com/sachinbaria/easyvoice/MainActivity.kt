@@ -195,12 +195,15 @@ class MainActivity : EvActivity() {
                     onDeleteConfiguration = { index ->
                         val entry = LangStore.entryAt(index)
                         if (entry != null) {
-                            LangStore.clearConfiguration(this, entry)
+                            // Not waited for (LangStore.persistLanguages): the
+                            // list this tab rebuilds next is read after its own
+                            // waiting write, which the one queue runs after these.
+                            LangStore.clearConfiguration(this, entry, later = true)
                             if (isRequiredLanguage(entry.iso3)) {
                                 Toast.makeText(this, getString(R.string.toast_configuration_deleted_kept, entry.displayName), Toast.LENGTH_LONG).show()
                             } else {
                                 entry.disabled = true
-                                LangStore.persistDisabled(this)
+                                LangStore.persistDisabled(this, later = true)
                                 Toast.makeText(this, getString(R.string.toast_configuration_deleted, entry.displayName), Toast.LENGTH_SHORT).show()
                             }
                             modeRefresh++
@@ -215,7 +218,7 @@ class MainActivity : EvActivity() {
                                 Toast.makeText(this, getString(R.string.toast_language_required, entry.displayName), Toast.LENGTH_LONG).show()
                             } else {
                                 entry.disabled = true
-                                LangStore.persistDisabled(this)
+                                LangStore.persistDisabled(this, later = true)
                                 Toast.makeText(this, getString(R.string.toast_language_disabled, entry.displayName), Toast.LENGTH_SHORT).show()
                                 modeRefresh++
                             }

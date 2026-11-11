@@ -41,9 +41,31 @@ def cls(name):
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "onMainThread"]
+        "engineProcessUp", "onMainThread", "onEngineAnswered", "enginePackageChanged", "clientIsDead",
+        "speakRefused", "onLiveClientFailed"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
+# Negatives: each puts back one piece of the old behaviour; the scenario that
+# piece exists for must then FAIL.
+import os
+NEG = {
+    # a restore waits for our own binding again, whatever the event
+    "gate": [("if (viaSystem) {", "if (false) {"),
+             ("if (!viaSystem && !engineProcessUp(wrapper.rawPkg)) {", "if (!engineProcessUp(wrapper.rawPkg)) {")],
+    # the utterance's restore through the system is waited for (state 1)
+    "noquiet": [("wrapper.state = if (quiet) -1 else 1", "wrapper.state = 1")],
+    # a refused speak is not looked at
+    "norefusal": [("if (wrapper.tts !== client || wrapper.state != 2) return", "return")],
+    # the scan's silent live client is not reported
+    "nolive": [("if (wrapper.tts !== client || wrapper.state != 2 || wrapper.restoring) return@onMainThread", "return@onMainThread")],
+    # the utterance gets no restore while our binding says the process is down
+    "nowait": [("val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)", "val keepAliveSaysDown = false")],
+}
+neg = os.environ.get("EV_NEG", "")
+if neg:
+    for a, b in NEG[neg]:
+        if a not in body: sys.exit("negative " + neg + ": pattern not found: " + a)
+        body = body.replace(a, b)
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST")\n')
     f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body))

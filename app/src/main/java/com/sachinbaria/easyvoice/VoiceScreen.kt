@@ -560,7 +560,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         if (picked < variantOptions.size) {
                             if (entry != null) {
                                 entry.variant = variantOptions[picked]
-                                LangStore.persistLanguages(context)
+                                LangStore.persistLanguages(context, later = true)
                             } else if (appPkg != null) {
                                 appVoice()?.variant = variantOptions[picked]
                                 LangStore.persistAppLangVoice(context, appPkg, selectedIso)

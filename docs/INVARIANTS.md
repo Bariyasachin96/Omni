@@ -1121,6 +1121,29 @@ therefore never restore (the old code restored there AND again from
 `onServiceConnected`); they mark `-1` and wait. Every engine restores in parallel.
 `invariants.sh` #29 checks each of those rules and `selftest.sh` breaks each one.
 
+### 2026-11-11: our keep-alive binding is an event source, never a gate
+Owner: *"Google TTS ... update ... scan Karke restore bhi nahin kar raha hai ... ram ko
+clear Karke ... fir Chalna shuru ho jata hai"*. A restore used to wait until OUR
+keep-alive binding saw the engine's process up (`processGone`, `engineProcessUp`), and
+refused otherwise -- also right after the package was replaced and right after the scan
+had read the engine through a fresh client. Read in AOSP main (`ActiveServices`): a bind
+made while the package is frozen for its install is parked in `mPendingBringups` and is
+brought up only by a `PACKAGE_CHANGED` for that package; a maker's auto-start control may
+refuse one app starting another. Every client we build goes through the system's TTS
+manager, which starts the engine itself, so:
+
+| rule | where |
+|---|---|
+| an event that shows the engine can be reached -- its package installed / replaced / changed, the scan read it, an event during a failed restore -- restores **through the system** (`viaSystem`), not waiting for our binding | `enginePackageChanged`, `onEngineAnswered`, `onScanFinished`, `restoreFailed` |
+| a language needing a `-1` engine our binding has not seen back gets **one** restore per episode through the system, **quiet** (the wrapper stays `-1`, so no utterance waits on an engine that may be mid-install); shares `needRetryUsed` with the spent-restore retry | `recoverEngineNotReadyMain` |
+| a ready (2) client that refuses `speak()` and does not answer `getVoices()` through its own engine is dead (`clientIsDead`) -- before, the wrapper stayed 2 for ever when the load made no call | `speakRefused` |
+| the scan finding our ready client silent says the same | `onLiveClientFailed` (EngineFinder) |
+| a successful restore clears `processGone` and makes a missing or parked binding again, into the running process | `RestoreInitListener` |
+
+Proof `tools/verify/restore` S10-S14; `EV_NEG=gate|noquiet|norefusal|nolive|nowait` each
+FAIL (`gate` = the old rule: package replaced, scan answered, binding never back -> no
+restore, 10 FAILED).
+
 ## 32. An interrupt must reach the utterance it was meant for
 *(`invariants.sh` #30, negative-tested five ways in `selftest.sh`; behaviour proven by
 `tools/verify/speakpipe`, four `EV_NEG` negatives)*

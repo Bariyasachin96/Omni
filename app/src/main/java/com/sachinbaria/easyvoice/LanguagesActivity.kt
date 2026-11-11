@@ -251,7 +251,9 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             ArrayList(loadedCodes.map { mine.contains(it) })
         } else LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
             EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
-        LangStore.persistLanguages(context)
+        // Not waited for: the screen is drawing. The first persist above waits,
+        // because the rebuild reads those keys back.
+        LangStore.persistLanguages(context, later = true)
         Triple(loadedLabels, loadedCodes, loadedChecked)
     }
     val labels = loaded.first
@@ -318,7 +320,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             }
             found
         }
-        if (hit) LangStore.persistDisabled(context)
+        if (hit) LangStore.persistDisabled(context, later = true)
     }
     // Lowered ONCE (owner, 2026-10-01): this filter runs on every recomposition
     // -- every keystroke and every tick -- and lowered all ~137 labels AND the
@@ -382,7 +384,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                             var enableIdx = 0
                             while (enableIdx < LangStore.languages.size) { LangStore.languages[enableIdx].disabled = false; enableIdx++ }
                         }
-                        LangStore.persistDisabled(context)
+                        LangStore.persistDisabled(context, later = true)
                     }
                 )
                 EvButton(
@@ -406,7 +408,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                             if (!requiredForClear.contains(codes[index])) continue
                             if (index < checked.size) checked[index] = true
                         }
-                        LangStore.persistDisabled(context)
+                        LangStore.persistDisabled(context, later = true)
                     }
                 )
                 // This one FILTERS the list, it does not perform an action.

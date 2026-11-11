@@ -461,6 +461,9 @@ class XSvc(val run: Run) : Svc {
     // on for every language, which is what the old global switch meant.
     fun backupFor(lang: String): Boolean = engineFallbackFlag && lang.isNotEmpty()
     fun clientIsDead(w: EngineWrapper, why: String) { w.state = -1 }
+    // A refused speak on a client whose engine is gone takes the wrapper out of
+    // use (2026-11-11), as the load above does for an engine found dead there.
+    fun speakRefused(w: EngineWrapper, c: TextToSpeech, why: String) { if (w.tts === c && w.state == 2 && c.engine.dead) clientIsDead(w, why) }
     fun walkPending(raw: String) = false
     fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {}
     fun awaitAppEngineStarting(rawPkg: String) {}

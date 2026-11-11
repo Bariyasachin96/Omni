@@ -8,6 +8,49 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## AN ENGINE UPDATE NO LONGER NEEDS A RAM CLEAR; LANGUAGES SCREEN TAPS DO NOT WAIT FOR THE DISK; PER-APP LOOKUP INCREMENTAL (owner, 2026-11-11)
+*"Google TTS ... Play Store se ... update ... scan Karke restore bhi nahin kar raha hai properli ... ram ko clear Karke
+... fir Chalna shuru ho jata hai"*, *"switching ... speed thodi aur ... koi jugaadu nahin"*, *"language setting mein bhi
+thodi si speed nahin hai"*. docs/INVARIANTS.md (restore section, "2026-11-11").
+- **Researched in AOSP main first.** `ActiveServices.deferServiceBringupIfFrozenLocked`: a bind made while a package is
+  frozen for its install is parked in `mPendingBringups` and brought up ONLY by `PACKAGE_CHANGED` for that package
+  (`BroadcastController` -> `schedulePendingServiceStartLocked`) or dropped when its record is brought down
+  (`PackageFreezer` -> `killApplication` -> `forceStopPackageLocked`; `PACKAGE_REMOVED(replacing)` force-stops again).
+  System TTS sessions (`TextToSpeechManagerPerUserService`, `ServiceConnector.Impl`): a dead engine's session never
+  reconnects; `binderDied` before `onServiceDisconnected` means the client is never told. `TextToSpeech.Connection.
+  runAction`: `mService == null` answers the error value with NO reconnect.
+- **The bug:** a restore waited for OUR keep-alive binding to see the engine's process (processGone/engineProcessUp)
+  and refused otherwise -- after the package was replaced and after the scan had read the engine through a fresh client
+  too. A binding parked by the freeze or refused by a maker's auto-start control never reports back, nothing else starts
+  the engine (the reader speaks to us), so its languages stayed silent until our process died. And a ready (2) client
+  whose session went away failed every `speak()` while the load made no call (params-locale / "Do nothing!" paths):
+  nothing took it out of use, and the scan's engineAnswered restores only -1 wrappers.
+- **Fixed:** (1) events that show the engine can be reached (package installed/replaced/changed, scan answered, an event
+  during a failed restore, a scan-found engine) restore `viaSystem` -- the client's own system session starts the
+  engine; (2) a language needing a -1 engine our binding has not seen back gets ONE `quiet` restore per episode
+  (wrapper stays -1: no utterance waits on a maybe-installing engine); (3) `speakRefused`: a refused/throwing speak on a
+  client that does not answer getVoices through its own engine -> clientIsDead; (4) the scan's silent live client ->
+  `liveClientFailed` -> clientIsDead, then its own client's answer restores; (5) a successful restore clears processGone
+  and re-makes a missing/parked keep-alive into the running process. The keep-alive stays an event source.
+- **Languages screen:** every tick / Select all / Clear all, the open's second persist, the Configuration menu's
+  delete/disable and the variant pick now `writeLater` (one FIFO queue: the next waiting write -- onPause, a rebuild's
+  own persist -- runs after them, so nothing reads stale keys). Measured with the real DataStore 1.3.0 (desktop): a
+  waiting write is 1.6 ms when nothing changed (file not rewritten), 2.7 ms median / 8.4 ms p90 for one changed flag --
+  on the main thread at every tap before; a phone's flash is slower.
+- **Per-app foreground lookup** (synthesis thread, before the first word, whenever the 800 ms answer aged): reads only
+  events since the last answer (+5 s back for AOSP's late-stored events, `FG_REPORT_SLACK_MS`); none = the last answer
+  holds. Before: ten minutes of every event (below Android 15) and, after 10 min in one app, a 4-hour usage-stats query
+  per swipe. `tools/verify/fgquery`: 20,000 histories, 6.07 M lookups, old answer from an event 2.52 M -> new the same,
+  0 differ; events sent 529 M -> 42 M, usage-stats queries 2.51 M -> 29 K; `EV_NEG=noslack|nokeep` FAIL.
+- **Switching itself is at its floor on our side** (measured before: ~1 ms per utterance; named voices switch with one
+  setVoice; the next chunk's language loads while the current plays). What remains is each engine's own model load and
+  time to first audio. The *Default-voice cache stays declined (owner, 2026-10-15).
+- **Proof:** restore 14 scenarios ALL PASS (S10-S14 new), negatives gate/noquiet/norefusal/nolive/nowait FAIL;
+  speakpipe 60,000 0 differ 0 hangs; prefetch 400,000 / voicenow 3x400,000 0 differ; coldstart 413, scansched,
+  persist 12,000 IDENTICAL, rebuild 16,002 ALL PASS; check-all and selftest (see the commit).
+- **Descriptions:** the per-app switch, the app screen and the app's Add language no longer mention the Configuration
+  tab (owner: describe only the function itself).
+
 ## AFTER A KILL ANDROID BRINGS EASY VOICE BACK, AND TALKBACK RETURNS TO IT; THE AUDIT FIXES (owner, 2026-11-11)
 *"Xiaomi jaise devices mein ... automatically application kill ho jaati hai"*; Auto-start / App info buttons and
 "Show persistent notification" ON by default were both REJECTED (*"default on nahin karna hai, kuchh aur bhi hoga"*);

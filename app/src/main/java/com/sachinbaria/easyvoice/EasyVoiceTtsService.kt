@@ -1311,6 +1311,52 @@ class EasyVoiceTtsService : TextToSpeechService() {
         wrapper.tts = null; wrapper.forgetClientState()
         restoreEngine(wrapper.pkg, why)
     }
+    // A READY CLIENT THAT REFUSES TO SPEAK (owner, 2026-11-11: "update ... vah
+    // Nahin chalta hai ... ram ko clear Karke ... Chalna shuru ho jata hai").
+    // Only a failed setLanguage / setVoice, a re-bound client and our binding's
+    // death notice ever took a ready (2) wrapper out of use. But a load that
+    // finds the voice already in place makes no call at all (the params-locale
+    // and "Do nothing!" paths), and a client whose system session went away
+    // answers every call with its error value -- AOSP TextToSpeech.Connection.
+    // runAction: `if (mService == null) return errorResult`, no reconnect -- so
+    // speak() failed on every utterance, the wrapper stayed at 2, and nothing
+    // looked at it again: the scan's engineAnswered hands a restore back only
+    // to a -1 wrapper. Only this process dying cleared it. Now the refusal is
+    // checked the way setVoiceFailed checks a refused voice: a client that
+    // still answers getVoices() through its own engine is kept (the engine
+    // refused this request); one that does not is dead, and its engine's
+    // restore is asked for.
+    private fun speakRefused(wrapper: EngineWrapper, client: TextToSpeech, why: String) {
+        try {
+            if (wrapper.tts !== client || wrapper.state != 2) return
+            val voices = try { client.voices } catch (_: Exception) { null }
+            if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " but is connected and answering -- kept")
+                return
+            }
+            clientIsDead(wrapper, why + " and the engine does not answer")
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "speakRefused: " + ex.toString())
+        }
+    }
+    // THE SCAN FOUND OUR READY CLIENT NOT ANSWERING (EngineFinder, through the
+    // companion). It read getVoices() on the client liveClient handed it and got
+    // nothing back, which a connected client never answers (an engine with no
+    // voices answers an empty set). Same evidence as a refused speak; the scan's
+    // own retry then reads the engine with a fresh client, and its answer
+    // (engineAnswered) gives the restore back.
+    private fun onLiveClientFailed(rawPkg: String, client: TextToSpeech) {
+        onMainThread {
+            try {
+                val wrapper = wrapperFor(rawPkg) ?: return@onMainThread
+                if (wrapper.tts !== client || wrapper.state != 2 || wrapper.restoring) return@onMainThread
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the scan found our client not answering")
+                clientIsDead(wrapper, "the scan found its client not answering")
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onLiveClientFailed: " + ex.toString())
+            }
+        }
+    }
 
     private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoice " + pkg + " " + locale + " " + variant }
@@ -1569,9 +1615,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // while the app stays closed -- so the language stayed silent until
             // the app was opened. A language asking for the engine now gets ONE
             // more restore per episode (needRetryUsed), never one per utterance.
-            if (wrapper.restoreSpent && !wrapper.restoring && !wrapper.needRetryUsed) {
+            //
+            // AND THE SAME ONE ATTEMPT WHEN OUR BINDING SAYS THE PROCESS IS DOWN
+            // (2026-11-11). Waiting for it is right only while it can still see
+            // the process come back; parked or refused (see restoreEngine) it
+            // never does, and with no package event and no scan the language
+            // stayed silent until this process died. So the language's need is
+            // the event: one restore through the system, quiet -- this utterance
+            // is already released, and no later one waits on an engine that may
+            // still be mid-install. If it fails, the episode waits for events as
+            // before (the binding, the package, the scan, the engine speaking).
+            val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)
+            if (!wrapper.restoring && !wrapper.needRetryUsed && (wrapper.restoreSpent || keepAliveSaysDown)) {
                 wrapper.needRetryUsed = true
                 wrapper.restoreSpent = false
+                if (keepAliveSaysDown) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
+                    restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
+                    return
+                }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": its last restore failed and a language needs it -- one more")
             }
             restoreEngine(wrapper.pkg, "not ready when a language asked for it")
@@ -2038,7 +2100,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         added.state = -1
                         enginePool.add(added)
                         bindEngineKeepAlive(rawPkg)
-                        restoreEngine(added.pkg, "the scan found it")
+                        restoreEngine(added.pkg, "the scan found it", viaSystem = true)
                     }
                 }
                 tryOwedScan("a change arrived during the last scan")
@@ -2210,7 +2272,35 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // It runs on the main looper, like every callback that ends it: the flags
     // are then only ever touched on one thread, and a caller on the synthesis
     // or binder thread never builds a TextToSpeech inside onLoadLanguage.
-    private fun restoreEngine(pkg: String, why: String) { onMainThread { restoreEngineMain(pkg, why) } }
+    // THROUGH THE SYSTEM, NOT AFTER OUR OWN BINDING (owner, 2026-11-11: "Google
+    // TTS ... update ... scan Karke restore bhi nahin kar raha hai ... ram ko
+    // clear Karke ... fir Chalna shuru ho jata hai"). Every client we build goes
+    // through the system's TTS manager (TextToSpeech's public constructor:
+    // isSystem = true; TextToSpeechManagerPerUserService binds the engine), and
+    // system_server starts the engine's process itself. Our keep-alive binding
+    // is an app's own bind, and two things can keep it from ever seeing the
+    // process come back, read in AOSP main (ActiveServices):
+    //   * a bind made while the package is FROZEN for its install is parked in
+    //     mPendingBringups (deferServiceBringupIfFrozenLocked) and is brought up
+    //     only by a PACKAGE_CHANGED for that package
+    //     (BroadcastController -> schedulePendingServiceStartLocked), or dropped
+    //     when the record is brought down;
+    //   * a phone maker's auto-start control may refuse one app starting another
+    //     app's process, and our bind is such a start; the system's is not.
+    // Before this, a restore waited for that binding (processGone /
+    // engineProcessUp) and refused otherwise -- also when the engine's package
+    // had just been replaced and when the settings scan had just read the engine
+    // through a fresh client. Nothing else could start the engine (the reader
+    // speaks to us, not to it), so its languages stayed silent until this
+    // process died. `viaSystem`: an event says the engine can be reached (its
+    // package was installed, replaced or changed; the scan read it), so the
+    // restore is made now and the system brings the engine up. `quiet`: the
+    // wrapper stays at -1 while the restore is in flight, so no utterance waits
+    // for a restore whose engine may still be mid-install (awaitEngineStarting
+    // waits on 0 and 1 only).
+    private fun restoreEngine(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
+        onMainThread { restoreEngineMain(pkg, why, viaSystem, quiet) }
+    }
     private fun wrapperFor(rawPkg: String): EngineWrapper? {
         val norm = normPkg(rawPkg)
         for (index in 0 until enginePool.size) { if (enginePool[index].pkg.equals(norm, ignoreCase = true)) return enginePool[index] }
@@ -2219,7 +2309,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Set in onDestroy: no restore starts after it, and one still in flight
     // releases its client instead of handing it to a dead service.
     @Volatile private var destroyed = false
-    private fun restoreEngineMain(pkg: String, why: String) {
+    private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         if (destroyed) return
         try {
             // NORMALISED, like every other pool lookup in this file (2026-09-16):
@@ -2234,7 +2324,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // (initFinished, afterStartupFailure) is what follows instead.
             if (wrapper.state == 0 && wrapper.tts == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its first start is still pending" }; return }
             if (wrapper.restoreSpent) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): restored once already -- waiting for it to come back" }; return }
-            if (wrapper.processGone) {
+            if (viaSystem) {
+                // The system binds it (see restoreEngine); our binding's view of
+                // the process is not asked. A failure sets processGone again
+                // (restoreFailed) when the binding does not show the process up.
+                wrapper.processGone = false
+            } else if (wrapper.processGone) {
                 // Waiting needs a binding that can report the return. One that
                 // is missing (its bind failed mid-update) is made again here;
                 // if that fails too, the package receiver reports the install.
@@ -2251,7 +2346,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // left to give it back. So it waits instead: processGone is set, the
             // binding is made if missing, and its onServiceConnected (the
             // process is up) makes this restore. The restore is not spent.
-            if (!engineProcessUp(wrapper.rawPkg)) {
+            if (!viaSystem && !engineProcessUp(wrapper.rawPkg)) {
                 wrapper.processGone = true
                 bindEngineKeepAlive(wrapper.rawPkg)
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its process is not up yet -- restoring it when it is" }
@@ -2259,8 +2354,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             wrapper.restoring = true
             wrapper.restoreSpent = true
-            wrapper.state = 1
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + " (" + why + ")")
+            // A quiet restore leaves the wrapper at -1 (see restoreEngine): no
+            // loader picks it either way, and no utterance waits for it.
+            wrapper.state = if (quiet) -1 else 1
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + " (" + why + ")" +
+                (if (viaSystem) " through the system" else "") + (if (quiet) ", not waited for" else ""))
             // stop() and shutdown() capture the client at call time (see
             // EngineWrapper.stop), so dropping it from the wrapper right after is
             // safe, and nothing can speak into it while the new one binds.
@@ -2327,7 +2425,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             wrapper.restoreWanted = false
             wrapper.restoreSpent = false
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + "); an event came in meanwhile -- restoring it again")
-            restoreEngine(wrapper.pkg, "an event arrived during the last restore")
+            // Every event that sets restoreWanted says the engine can be reached
+            // (its process back, its package installed, the scan read it), so the
+            // repeat goes through the system rather than waiting on our binding.
+            restoreEngine(wrapper.pkg, "an event arrived during the last restore", viaSystem = true)
             return
         }
         if (!engineProcessUp(wrapper.rawPkg)) {
@@ -2340,11 +2441,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight
     // the event is remembered (restoreFailed answers it) instead of dropped.
-    private fun rearmRestore(wrapper: EngineWrapper, why: String) {
+    // `viaSystem`: the event itself shows the engine can be reached -- its package
+    // was installed, replaced or changed, or the scan just read it through a
+    // fresh client -- so the restore does not wait for our keep-alive binding to
+    // see the process (see restoreEngine).
+    private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.restoreSpent = false
         wrapper.needRetryUsed = false
         if (wrapper.restoring) { wrapper.restoreWanted = true; return }
-        if (wrapper.state == -1) restoreEngine(wrapper.pkg, why)
+        if (wrapper.state == -1) restoreEngine(wrapper.pkg, why, viaSystem)
     }
     // THE ENGINE'S PROCESS IS BACK (keep-alive onServiceConnected). The event
     // that ends a death episode: the restore is handed back, and a wrapper left
@@ -2366,7 +2471,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun onEngineAnswered(rawPkg: String) {
         onMainThread {
             val wrapper = wrapperFor(rawPkg) ?: return@onMainThread
-            rearmRestore(wrapper, "the scan reached it")
+            rearmRestore(wrapper, "the scan reached it", viaSystem = true)
         }
     }
     // THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED. An update kills
@@ -2408,17 +2513,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (intent.action == android.content.Intent.ACTION_PACKAGE_ADDED && replacing) return
                 val wrapper = wrapperFor(changed) ?: return
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
-                // A live binding reports the process itself; only a missing or
-                // dead one is made again, and its connect event does the rest.
-                if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) {
-                    unbindEngineKeepAlive(wrapper.rawPkg)
-                    bindEngineKeepAlive(wrapper.rawPkg)
-                }
-                rearmRestore(wrapper, "its package was " + (intent.action?.substringAfterLast('_')?.lowercase() ?: "changed"))
+                enginePackageChanged(wrapper, intent.action?.substringAfterLast('_')?.lowercase() ?: "changed")
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "packageReceiver: " + ex.toString())
             }
         }
+    }
+    // An engine's package was installed, replaced or changed (the install is
+    // over: the system sends these after it, AOSP InstallPackageHelper's post-
+    // install step). A live keep-alive binding reports the process itself; only
+    // a missing or dead one is made again. The restore it gives back goes through
+    // the system at once (rearmRestore, viaSystem): before 2026-11-11 it waited
+    // for that binding to connect, and a binding that never did -- parked while
+    // the package was frozen, or refused by the phone maker -- left the engine
+    // silent until this process died.
+    private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
+        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) {
+            unbindEngineKeepAlive(wrapper.rawPkg)
+            bindEngineKeepAlive(wrapper.rawPkg)
+        }
+        rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
     @Volatile private var packageReceiverRegistered = false
     private fun isTtsEngine(pkg: String): Boolean = EngineFinder.isTtsEngine(this, pkg)
@@ -2485,6 +2599,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     wrapper.voiceName = ""
                     wrapper.locale = null
                     wrapper.restoreWanted = false
+                    // Its process is up: the client just connected to it. A
+                    // keep-alive binding that does not show it -- missing, or
+                    // parked (see restoreEngine) -- is made again now, into a
+                    // running process, so the next death is seen again.
+                    wrapper.processGone = false
+                    if (!engineProcessUp(wrapper.rawPkg)) {
+                        unbindEngineKeepAlive(wrapper.rawPkg)
+                        bindEngineKeepAlive(wrapper.rawPkg)
+                    }
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored")
                 } else {
                     try { initializingTts?.shutdown() } catch (_: Throwable) {}
@@ -5243,6 +5366,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         }
                     } else {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Speaking failed!!!")
+                        speakRefused(wrapper, tts, "refused to speak")
                         if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " refused to speak")) {
                             // the chunk is being spoken elsewhere
                         } else if (first) {
@@ -5253,6 +5377,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         }
                     }
                 } catch (ex: Exception) {
+                    speakRefused(wrapper, tts, "threw on speak")
                     if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " threw on speak")) {
                         // the chunk is being spoken elsewhere
                     } else if (first) {
@@ -5372,6 +5497,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         @JvmStatic fun engineAnswered(rawPkg: String) {
             try { running?.get()?.onEngineAnswered(rawPkg) } catch (_: Throwable) {}
+        }
+        @JvmStatic fun liveClientFailed(rawPkg: String, client: TextToSpeech) {
+            try { running?.get()?.onLiveClientFailed(rawPkg, client) } catch (_: Throwable) {}
         }
         // "Show persistent notification" was switched, on one of the app's own
         // screen (the Advanced tab). ON: a start is sent while the
@@ -5754,9 +5882,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // short window so a burst of chunk utterances shares one query.
         @Volatile private var fgPkgCache: String? = null
         @Volatile private var fgPkgCacheAt = 0L
+        // The wall time the last answered query ran to (see foregroundAppPackage).
+        @Volatile private var fgQueriedTo = 0L
         private const val FG_CACHE_MS = 800L
         private const val FG_EVENT_WINDOW_MS = 10L * 60L * 1000L
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
+        // How far back past the last query the next one reads. AOSP's
+        // UsageStatsService stores an event from its handler
+        // (reportEventOrAddToQueue -> MSG_REPORT_EVENT) with the time it HAPPENED
+        // (convertToSystemTimeLocked), so one can land in the store just after a
+        // query that ran past its time; the next query reads back over it.
+        private const val FG_REPORT_SLACK_MS = 5000L
 
         // USAGE ACCESS, decided the way the system itself decides it (2026-11-11).
         // AOSP's UsageStatsService (BinderService.hasQueryPermission) allows a
@@ -5818,7 +5954,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val usm = ctx.getSystemService<android.app.usage.UsageStatsManager>()
                 if (usm == null) null else {
                     val end = System.currentTimeMillis()
-                    var found: String? = lastResumedPackage(usm, end - FG_EVENT_WINDOW_MS, end)
+                    // ONLY WHAT HAPPENED SINCE THE LAST ANSWER (owner, 2026-11-11:
+                    // "switching ... speed thodi aur"). This runs on the synthesis
+                    // thread before the first word whenever the 800 ms answer has
+                    // aged, and it asked for ten minutes of events every time --
+                    // below Android 15 every event of every app, not only the
+                    // resumes -- and, once the reader had stayed in one app longer
+                    // than that, a second query for four hours of usage stats on
+                    // every swipe. An app brought to the front since the last
+                    // answer is found in the few seconds since it; none means the
+                    // last answer still holds. That is the old answer whenever
+                    // the old one came from an event (its latest resume is in the
+                    // new window, or it is the one already held); where the old
+                    // fell back to "most recently used" because the resume was
+                    // older than ten minutes, the app still in front is kept.
+                    val since = fgQueriedTo
+                    val incremental = cached != null && since in 1..end &&
+                        end - since + FG_REPORT_SLACK_MS <= FG_EVENT_WINDOW_MS
+                    val begin = if (incremental) since - FG_REPORT_SLACK_MS else end - FG_EVENT_WINDOW_MS
+                    var found: String? = lastResumedPackage(usm, begin, end)
+                    if (found == null && incremental) found = cached
                     if (found == null) {
                         // Idle reading: the app was foregrounded before the event
                         // window. Fall back to the most recently used app.
@@ -5830,6 +5985,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             if (st.lastTimeUsed > best) { best = st.lastTimeUsed; found = st.packageName }
                         }
                     }
+                    fgQueriedTo = if (found != null) end else 0L
                     found
                 }
             } catch (_: Throwable) { null }
