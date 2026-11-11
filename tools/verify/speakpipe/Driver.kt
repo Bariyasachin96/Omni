@@ -462,7 +462,7 @@ class XSvc(val run: Run) : Svc {
     fun backupFor(lang: String): Boolean = engineFallbackFlag && lang.isNotEmpty()
     fun clientIsDead(w: EngineWrapper, why: String) { w.state = -1 }
     fun walkPending(raw: String) = false
-    fun loadVoice(p: String, l: Locale, v: String, d: Boolean) {}
+    fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {}
     fun awaitAppEngineStarting(rawPkg: String) {}
     fun parseVoiceNameAsLocale(s: String?): Locale? = null
     fun switchToAlternative(lang: String, excluded: Set<String>, setUp: Boolean, why: String): String? {

@@ -834,6 +834,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // as long as voiceNow() would keep the voice it reads: dropped whenever a
         // setLanguage makes the voice unknown again, and with the client.
         @Volatile var paramLocale: Array<String>? = null
+        // WHOSE NAMED VOICE THE CLIENT IS ON (per-app voice, owner 2026-11-11:
+        // "WhatsApp ke liye Samantha ... Telegram ke liye Lekha ... donon app mein
+        // alag-alag kaam nahin kar rahe"). 0: the engine's own default voice for
+        // its language (the last change was a setLanguage), or nothing loaded
+        // yet; 1: a named voice a language's MAIN setup asked for (setVoice);
+        // 2: a named voice an APP's voice (or its Test) asked for. A *Default
+        // request whose locale matches the current voice did nothing at all, so
+        // once two apps -- or an app and the main setup -- put different voices
+        // of ONE engine and ONE language on the client, the named one stayed for
+        // whoever came next. With 2 here the main setup puts its own voice back;
+        // an app's load puts back the engine's default over any named voice.
+        // Nothing sets 2 without an app's voice, so without per-app voice every
+        // load is decided exactly as before.
+        @Volatile var namedBy: Int = 0
+        // The last change to the client's voice was an APP's load (its own voice
+        // or its Test), named or the engine's default. "Use dedicated engines"
+        // keeps whatever a language loaded first (loadVoiceDedicated's guard);
+        // a voice an app put on the engine is not that, so the language's own
+        // voice is loaded back first and then kept again.
+        @Volatile var appLoaded: Boolean = false
         // Called wherever `tts` is replaced. A new TextToSpeech is a new connection
         // with empty mParams, so getVoice() would answer null and the old engine's
         // Voice objects belong to the old connection.
@@ -875,6 +895,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             localeSet = false
             paramLocale = null
             refusedLocale = null
+            namedBy = 0
+            appLoaded = false
         }
         // The locale of the voice the client's params name, as AOSP wrote it there
         // (ISO3 language, ISO3 country, variant of that voice), read with
@@ -1102,11 +1124,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // under the same monitor, to decide whether to use another engine.
     @Volatile private var voiceLoadFailed = false
 
-    private fun loadVoice(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean) {
+    // `exact`: the variant is the one to load, as asked -- an app's own voice
+    // (and its Test), never replaced by the main setup's variant for the same
+    // engine and locale (see loadVoiceImpl).
+    private fun loadVoice(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         val outer = insideLoadVoice.get() == true
         if (!outer) voiceLoadFailed = false
         insideLoadVoice.set(true)
-        try { loadVoiceImpl(pkg, locale, variant, dedicated) } finally { if (!outer) insideLoadVoice.set(false) }
+        try { loadVoiceImpl(pkg, locale, variant, dedicated, exact) } finally { if (!outer) insideLoadVoice.set(false) }
     }
 
     // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, read from
@@ -1229,7 +1254,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         restoreEngine(wrapper.pkg, why)
     }
 
-    private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean) {
+    private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoice " + pkg + " " + locale + " " + variant }
         if (dedicated && modeInt != 3) { loadVoiceDedicated(pkg, locale, variant, dedicated); return }
         val normPkg = normPkg(if (pkg.isEmpty()) lastEnginePkg else { lastEnginePkg = pkg; pkg })
@@ -1300,7 +1325,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             var effectiveVariant = variant
-            run {
+            // THE MAIN SETUP'S VARIANT REPLACED THE ONE ASKED FOR (per-app voice,
+            // owner 2026-11-11). AutoTTS's f0 looks the variant up again here --
+            // the first language entry on this engine and locale -- and loads
+            // THAT, whatever the caller asked. For a language's own load it is the
+            // same entry, so nothing changes; for an app's voice it was the main
+            // setup's variant, so WhatsApp's Samantha and Telegram's Lekha both
+            // spoke whatever the Configuration tab had for that language (and the
+            // app's Test button too). An exact load keeps what it asked for.
+            if (!exact) run {
                 val voices = voiceEntries()
                 val localeTag = locale.toString()
                 for (index in voices.indices) {
@@ -1336,6 +1369,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " variant " + effectiveVariant }
+            // The client is on a named voice that is not this load's to keep: an
+            // app's (for anyone), or any named voice (for an app's own load). The
+            // engine's default voice for the language is then loaded even when the
+            // language already matches (namedBy).
+            val otherNamedVoice = wrapper.namedBy == 2 || (exact && wrapper.namedBy != 0)
             if (nameOwed && effectiveVariant != "*Default" &&
                 (effectiveVariant.isEmpty() || !languageDiffersFromParams(locale, paramsLocale!!))) {
                 // A named voice in the SAME language is wanted after all: the
@@ -1348,10 +1386,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (curVoice != null) { curLocale = curVoice.locale; curVoiceName = curVoice.name }
             }
             if (effectiveVariant == "*Default") {
-                if (if (nameOwed) !localeMatchesParams(locale, paramsLocale!!) else !localeMatches(locale, curLocale)) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + curLocale.toString() }
+                if (otherNamedVoice || (if (nameOwed) !localeMatchesParams(locale, paramsLocale!!) else !localeMatches(locale, curLocale))) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + curLocale.toString() + (if (otherNamedVoice) " (" + curVoiceName + " is not this voice)" else "") }
                     val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             } else if (effectiveVariant != curVoiceName) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Check voice 1" }
@@ -1401,7 +1439,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     for (voiceObj in list) {
                         if (voiceObj.name.equals(effectiveVariant, ignoreCase = true)) {
                             val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
-                            if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) { wrapper.localeSet = true; wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult } } else setVoiceFailed(wrapper, voiceObj, setVoiceResult)
+                            if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) { wrapper.localeSet = true; wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult } } else setVoiceFailed(wrapper, voiceObj, setVoiceResult)
                             return true
                         }
                     }
@@ -1412,9 +1450,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     val fresh = try { wrapper.tts?.voices } catch (_: Exception) { null }
                     if (fresh != null) { wrapper.voicesCache = fresh; matchedAVoice = scanFor(fresh) }
                 }
-                if (!matchedAVoice && !(if (nameOwed) localeMatchesParams(locale, paramsLocale!!) else localeMatches(locale, curLocale))) {
+                if (!matchedAVoice && (otherNamedVoice || !(if (nameOwed) localeMatchesParams(locale, paramsLocale!!) else localeMatches(locale, curLocale)))) {
                     val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3: " + locale + " res = " + setLangResult + " " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3: " + locale + " res = " + setLangResult + " " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             }
             wrapper.locale = locale; wrapper.voiceName = effectiveVariant
@@ -1499,7 +1537,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (nullableIso3(wrapperLocale) == nullableIso3(locale) &&
                 (nullableIso3Country(wrapperLocale) == reqCountry || reqCountry.isEmpty())) return
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.locale = locale; wrapper.voiceName = "" } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = "" } else setLanguageFailed(wrapper, locale, setLangResult)
         } else { engineIndex = -1; voiceLoadFailed = true; recoverEngineNotReady(if (pkg.isEmpty()) lastEnginePkg else pkg) }
     }
     private fun loadVoiceDedicated(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean) {
@@ -1549,7 +1587,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The line below is a LOG, not a behaviour change. Without it the one
         // path that can silently keep the wrong voice left no trace at all, so
         // no log the owner sends could ever name it.
-        if (dedicated && wrapper.localeSet) {
+        // A voice an app put on the engine (appLoaded) is not the voice this
+        // guard keeps: the language's own voice is loaded back first, then kept.
+        if (dedicated && wrapper.localeSet && !wrapper.appLoaded) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
                 " *dedicated: keeping " + wrapper.voiceName + " on " + wrapper.pkg +
                 ", not loading " + locale.toString() + " " + variant }
@@ -1565,8 +1605,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Engine Variant " + engineName }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Engine Locale " + engineLocale }
             if (localeMatches(locale, engineLocale) &&
-                (engineName == variant || variant == "*Default" || variant.isEmpty())) {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *0 Do nothing" }; return
+                (engineName == variant || ((variant == "*Default" || variant.isEmpty()) && wrapper.namedBy != 2))) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *0 Do nothing" }; wrapper.appLoaded = false; return
             }
         }
         var effectiveVariant = variant
@@ -1592,11 +1632,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Variant " + effectiveVariant }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Locale " + locale }
-        if ((effectiveVariant == "*Default" || effectiveVariant.isEmpty()) && !localeMatches(locale, engineLocale)) {
+        if ((effectiveVariant == "*Default" || effectiveVariant.isEmpty()) && (wrapper.namedBy == 2 || !localeMatches(locale, engineLocale))) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *1" }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + engineLocale }
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.locale = locale; wrapper.voiceName = locale.variant } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant } else setLanguageFailed(wrapper, locale, setLangResult)
             return
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *2" }
@@ -1605,7 +1645,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Engine Locale " + engineLocale }
             if (localeMatches(locale, engineLocale) &&
                 (engineName == effectiveVariant || effectiveVariant == "*Default" || effectiveVariant.isEmpty())) {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *2.1 Do nothing" }; return
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *2.1 Do nothing" }; wrapper.appLoaded = false; return
             }
         }
         // CACHED, as loadVoice's scan already is (2026-09-11). This read was left
@@ -1624,7 +1664,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
                 if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
-                    wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true
+                    wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
                     wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true
                     return
                 }
@@ -1632,9 +1672,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 break
             }
         }
-        if (!localeMatches(locale, engineLocale)) {
+        if (wrapper.namedBy == 2 || !localeMatches(locale, engineLocale)) {
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.currentVoiceKnown = false; wrapper.locale = locale; wrapper.voiceName = locale.variant; wrapper.localeSet = true; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3" } } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant; wrapper.localeSet = true; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3" } } else setLanguageFailed(wrapper, locale, setLangResult)
         }
     }
 
@@ -4914,7 +4954,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // language's may: wait for it the same way (awaitEngineStarting).
                 if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: "")
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
-                loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false)
+                loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
             }
             if (engineIndex < 0 || engineIndex >= enginePool.size) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "mTTSIndex out of range.")

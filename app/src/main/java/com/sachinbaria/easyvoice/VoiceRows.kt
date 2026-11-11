@@ -171,6 +171,18 @@ object VoiceRows {
         if (picked != null) { entry.enginePkg = picked.pkg; entry.localeTag = picked.locale.toString() }
         return reordered
     }
+    // A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11). Picking another voice
+    // used to leave the variant of the one before it in place: the new voice's
+    // variant list then opened on a name that voice does not have (variantsFor
+    // puts the saved variant first, whatever it is), and the engine was asked
+    // for a voice it does not know and fell back to its default. False when the
+    // first row is a voice that does not offer `variant`, so the caller goes
+    // back to *Default; a variant the new voice does offer stays.
+    fun offersVariant(rows: List<EngineFinder.ScanVoice?>, variant: String): Boolean {
+        if (variant.isEmpty() || variant == "*Default") return true
+        val picked = rows.firstOrNull() ?: return true
+        return picked.variants.any { it.equals(variant, ignoreCase = true) }
+    }
     fun variantsFor(rows: List<EngineFinder.ScanVoice?>, savedVariant: String): List<String> {
         if (rows.isEmpty()) return emptyList()
         val picked = rows[0]

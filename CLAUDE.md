@@ -29,9 +29,15 @@ Sab Kuchh"*. **Now the app uses the MAIN screens.** The one-voice keys (`app_<pk
 - **The app's Add language IS `LanguagesScreen(appPkg, appName)`**: the same full list for the mode (every scanned
   language; Google mode Google's; in Dual mode an app gets the two dual languages, where the main screen says "not
   used"), region grouping, search, Select all / Clear all / My languages; the ticks are the app's, no required
-  languages, the main flags untouched. A language new to an app is **seeded from the main setup**
-  (`LangStore.seedFromMain`: its voice, variant, speed, volume, pitch; none if the main has no voice) and saved;
-  ticked again later it gets back what it had (`hasAppKeys`).
+  languages, the main flags untouched. **A language new to an app starts with NOTHING of the app's own** --
+  no voice ("Not set up", "*Disabled" first), *Default, sliders 100, backup off -- and keeps its main voice in the
+  app until a voice is picked there (owner, 2026-11-11, REVERSING the same-day seeding: *"voice wale screen open
+  karta hun ... Pahle Se Hi sari chijen setup Ho Rakhi Hoti Hai vaise set Nahin honi chahie ... default setting
+  honi chahie"*). Ticked again later it gets back what was set for it IN THAT APP (its keys survive unticking).
+  `undoMainCopies` (once, marker `per_app_main_copies_undone`): what the seeding build saved and is still exactly
+  the main setup goes back to default -- each slider = main, and the voice (engine, locale, variant as one) only
+  when NOTHING of it was changed for the app; anything set differently for the app stays (scratch test against
+  the real DataStore 1.3.0 jars, 11 cases incl. an unticked language, a moved slider, Samantha/Lekha kept: ALL PASS).
 - **The app's voice IS `VoiceScreen(..., appPkg, appName)`** (VoiceSetupActivity passes `app_pkg`): the same rows
   ("*Disabled" + every voice, Google-mode filter, same order; `VoiceRows.loadForApp`), variant, Test, sliders,
   Default, **Backup TTS (the app's own, `app_<pkg>_<iso3>_backup`)**, Dedicated engines (the global switch),
@@ -50,6 +56,21 @@ Sab Kuchh"*. **Now the app uses the MAIN screens.** The one-voice keys (`app_<pk
   / pushDetectSetsOnly (`mainDetectOk/mainEnabled/mainHints`); a push happens only when what the core holds differs.
   Known: a hint change resets the core's per-script context (it is keyed on the HintState), so moving between an app
   with its own languages and one without starts that context afresh.
+- **AN APP'S VARIANT IS LOADED AS ASKED (owner, 2026-11-11: *"WhatsApp ke liye Samantha ... Telegram ke liye
+  Lekha ... donon app mein alag-alag kaam nahin kar rahe"*).** `loadVoiceImpl` (AutoTTS's f0) looked the variant up
+  AGAIN in the main language entries for the same engine+locale (`variantForEngineLocale`) and loaded THAT, so every
+  app -- and the app screen's Test -- spoke the Configuration tab's variant. App chunks and the app's Test now pass
+  `exact = true` (speakChunk: `chunkAppVoice != null`) and skip that lookup; a language's own load is unchanged.
+  Two more holes of the same kind: a *Default request whose locale matched the current voice did nothing, so a named
+  voice another app (or the main setup) left on the client stayed -- `EngineWrapper.namedBy` (0 default, 1 main's
+  named, 2 an app's named) makes an app's load reset ANY named voice and the main setup reset an APP's; and
+  "Dedicated engines" pinned whatever an app loaded -- `appLoaded` lets the language's own voice load back once.
+  Without an app's voice namedBy never reaches 2 and appLoaded stays false, so every main load is decided as before.
+  Picking another voice row now drops a variant that voice does not offer (`VoiceRows.offersVariant`, app and main).
+  **Proof, voicenow** (per-app check added): 379,516 loads (189,850 an app's own), not on the voice asked for: HEAD
+  54,549 -> **0**; OLD vs NEW main-only 120,000 cases **0 differ** (calls and marshals identical); negatives
+  `EV_NEG=noexact|nonamed|pin` 26,201 / 7,365 / 4,938 caught. prefetch 80,000 0 differ; speakpipe 200,000 0 differ,
+  0 hangs, silences identical; restore, coldstart, langstore 9,200,000, persist, settingsread, uilists, runlang pass.
 - **The app's Backup TTS:** at the start of an utterance, a chosen app engine that is gone (not held, or dead) and
   the walk not pending -> `switchAppVoice` -> `findAppBackup` (the main `findBackupEngine`) -> `setUpAppAlternative`
   (the APP's voice, written later). Mid-speech (`retryChunkElsewhere`): an app chunk with backup on retries on another

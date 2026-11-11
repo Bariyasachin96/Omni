@@ -62,6 +62,12 @@ elif neg == "nostale":    # the remembered locale outlives a setLanguage
     new_body = new_body.replace("set(value) { field = value; if (!value) paramLocale = null }", "", 1)
 elif neg == "known":       # take the params path even when the voice is known
     new_body = new_body.replace("!wrapper.currentVoiceKnown && !EasyVoiceLogger.loggingOn", "!EasyVoiceLogger.loggingOn", 1)
+elif neg == "noexact":     # an app's voice gets the main setup's variant again (2026-11-11)
+    new_body = new_body.replace("if (!exact) run {", "run {", 1)
+elif neg == "nonamed":     # *Default leaves another's named voice of the same language on
+    new_body = new_body.replace("val otherNamedVoice = wrapper.namedBy == 2 || (exact && wrapper.namedBy != 0)", "val otherNamedVoice = false", 1)
+elif neg == "pin":         # dedicated engines keep an app's voice for the main setup
+    new_body = new_body.replace("if (dedicated && wrapper.localeSet && !wrapper.appLoaded)", "if (dedicated && wrapper.localeSet)", 1)
 if neg and new_body == lift(new_svc): sys.exit("EV_NEG=" + neg + " changed nothing")
 d = open(driver, encoding="utf-8").read().replace("//OLD//", old_body).replace("//NEW//", new_body)
 with open(out, "w", encoding="utf-8") as f:

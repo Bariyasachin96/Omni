@@ -113,6 +113,8 @@ object LangStore {
 interface Arm {
     fun setUp(engines: List<FakeEngine>, mode: Int, voiceList: List<String>)
     fun load(pkg: String, l: Locale, v: String, d: Boolean)
+    // An app's own voice for a language, as speakChunk loads it.
+    fun loadApp(pkg: String, l: Locale, v: String)
     fun current(): Pair<String, TextToSpeech?>?
     fun summary(): List<String>
 }
@@ -137,6 +139,8 @@ class SvcOld : Base(), Arm {
         for (e in engines) { val w = EngineWrapper(e.pkg); w.state = 2; w.tts = TextToSpeech(e); w.listenerSet = true; enginePool.add(w) }
     }
     override fun load(pkg: String, l: Locale, v: String, d: Boolean) = loadVoice(pkg, l, v, d)
+    // The last commit's speakChunk: loadVoice(engine, locale, variant, false).
+    override fun loadApp(pkg: String, l: Locale, v: String) = loadVoice(pkg, l, v, false)
     override fun current(): Pair<String, TextToSpeech?>? { val w = enginePool.getOrNull(engineIndex) ?: return null; return if (w.state != 2) null else Pair(w.pkg, w.tts) }
     override fun summary() = enginePool.map { w -> "wrapper " + w.pkg + " state=" + w.state + " tts=" + (w.tts != null) +
         " locale=" + w.locale + " voice=" + w.voiceName + " localeSet=" + w.localeSet + " refused=" + w.refusedLocale } + events
@@ -150,6 +154,7 @@ class SvcNew : Base(), Arm {
         for (e in engines) { val w = EngineWrapper(e.pkg); w.state = 2; w.tts = TextToSpeech(e); w.listenerSet = true; enginePool.add(w) }
     }
     override fun load(pkg: String, l: Locale, v: String, d: Boolean) = loadVoice(pkg, l, v, d)
+    override fun loadApp(pkg: String, l: Locale, v: String) = loadVoice(pkg, l, v, false, exact = true)
     override fun current(): Pair<String, TextToSpeech?>? { val w = enginePool.getOrNull(engineIndex) ?: return null; return if (w.state != 2) null else Pair(w.pkg, w.tts) }
     override fun summary() = enginePool.map { w -> "wrapper " + w.pkg + " state=" + w.state + " tts=" + (w.tts != null) +
         " locale=" + w.locale + " voice=" + w.voiceName + " localeSet=" + w.localeSet + " refused=" + w.refusedLocale } + events
@@ -255,8 +260,71 @@ fun alternation() {
     }
 }
 
+// PER-APP VOICE (owner, 2026-11-11: "WhatsApp ke liye Samantha ... Telegram ke
+// liye Lekha ... donon app mein alag-alag kaam nahin kar rahe"). Engines with
+// several named voices per language; each language has its main voice (a
+// language entry: engine, locale, *Default or a named variant); two apps give
+// some languages their own voice -- any engine, *Default or named. A run of
+// utterances, each from no app, app A or app B, in one language: the app's
+// own voice when it has one (loadApp), else the language's main voice (load,
+// dedicated on in some runs, with one language then, the case that switch is
+// for). After every load the client must be on the voice asked for: the named
+// voice, or the engine's default voice for the language at *Default.
+fun perAppCheck(): Boolean {
+    val n = (System.getenv("EV_APP_CASES") ?: "40000").toInt()
+    val engines = listOf("com.v.tts", "com.g.tts")
+    val locs = listOf(Locale("en", "US"), Locale("hi", "IN"))
+    fun names(pkg: String, l: Locale) = (0 until 3).map { pkg.substring(4, 5) + "-" + l.language + "-" + it }
+    var wrongOld = 0L; var wrongNew = 0L; var loads = 0L; var appLoads = 0L
+    var firstNew: String? = null; var dedicatedWrongOld = 0L
+    for (seed in 0 until n) {
+        val rnd = java.util.Random(seed * 7919L + 13)
+        val dedicated = rnd.nextInt(4) == 0
+        val langs = if (dedicated) locs.take(1) else locs
+        fun pickVoice(): Triple<String, Locale, String>? = null
+        val main = langs.associateWith { l ->
+            val e = engines[rnd.nextInt(engines.size)]
+            Pair(e, if (rnd.nextInt(2) == 0) "*Default" else names(e, l)[rnd.nextInt(3)])
+        }
+        val apps = (0 until 2).map { langs.associateWith { l ->
+            if (rnd.nextInt(4) == 0) null else {
+                val e = engines[rnd.nextInt(engines.size)]
+                Pair(e, if (rnd.nextInt(3) == 0) "*Default" else names(e, l)[rnd.nextInt(3)])
+            } } }
+        val steps = (0 until 4 + rnd.nextInt(12)).map { Pair(rnd.nextInt(3) - 1, langs[rnd.nextInt(langs.size)]) }
+        val logging = rnd.nextInt(2) == 0
+        for (arm in listOf<Arm>(SvcOld(), SvcNew())) {
+            val fakes = engines.map { pkg -> FakeEngine(pkg).apply { for (l in locs) for (nm in names(pkg, l)) voices.add(Voice(nm, l)) } }
+            LangStore.entries = ArrayList(main.map { (l, v) -> LangEntry(v.first, l.toString(), v.second) })
+            EasyVoiceLogger.loggingOn = logging
+            arm.setUp(fakes, 4, engines.flatMap { pkg -> locs.flatMap { l -> names(pkg, l).map { pkg + "#" + l + "#" + it } } })
+            var trace = StringBuilder()
+            for ((app, l) in steps) {
+                val own = if (app >= 0) apps[app][l] else null
+                val (pkg, variant) = own ?: main.getValue(l)
+                if (own != null) arm.loadApp(pkg, l, variant) else arm.load(pkg, l, variant, dedicated)
+                val e = fakes.first { it.pkg == pkg }
+                val want = if (variant == "*Default") e.defaultName(l) else variant
+                val c = arm.current()
+                val got = if (c == null || c.first != pkg) "(not on " + pkg + ")" else c.second?.pName ?: "(none)"
+                trace.append("  " + (if (app < 0) "main" else "app" + app) + " " + l + " -> " + pkg + " " + variant + ": got " + got + (if (got != want) "  WRONG, want " + want else "") + "\n")
+                if (arm is SvcNew) { loads++; if (own != null) appLoads++ }
+                if (got != want) {
+                    if (arm is SvcOld) { wrongOld++; if (dedicated && own == null) dedicatedWrongOld++ }
+                    else { wrongNew++; if (firstNew == null) firstNew = "seed " + seed + " dedicated=" + dedicated + " logging=" + logging + "\n" + trace }
+                }
+            }
+        }
+    }
+    println("per-app voice: " + loads + " loads (" + appLoads + " an app's own voice), not on the voice asked for: last commit " +
+        wrongOld + " (" + dedicatedWrongOld + " of them a dedicated language's), working tree " + wrongNew)
+    if (firstNew != null) println(firstNew)
+    return wrongNew == 0L && wrongOld > 0L
+}
+
 fun main() {
     alternation()
+    val perAppOk = perAppCheck()
     val n = (System.getenv("EV_CASES") ?: "200000").toInt()
     val s0 = (System.getenv("EV_SEED") ?: "0").toInt()
     var failed = false
@@ -283,5 +351,5 @@ fun main() {
         if (!uninstall && !deaths) { if (differ != 0) { failed = true; println(first) } }
         else if (System.getenv("EV_TRACE") != null && first != null) println(first)
     }
-    if (failed) System.exit(1)
+    if (failed || !perAppOk) System.exit(1)
 }

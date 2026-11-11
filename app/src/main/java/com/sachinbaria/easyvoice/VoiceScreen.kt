@@ -524,6 +524,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 if (picked != 0 && picked < voiceRows.size) {
                     if (entry != null) {
                         voiceRows = VoiceRows.moveToFront(voiceRows, picked, selectedIso, entry)
+                        if (!VoiceRows.offersVariant(voiceRows, entry.variant)) entry.variant = "*Default"
                     } else if (appPkg != null) {
                         // The app's voice is the picked row; "*Disabled" clears it.
                         // Saved at once, as a language's own pick is.
@@ -532,6 +533,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         appVoice()?.let { voice ->
                             if (first == null) { voice.enginePkg = ""; voice.localeTag = "" }
                             else { voice.enginePkg = first.pkg; voice.localeTag = first.locale.toString() }
+                            if (!VoiceRows.offersVariant(voiceRows, voice.variant)) voice.variant = "*Default"
                         }
                         LangStore.persistAppLangVoice(context, appPkg, selectedIso)
                     }
