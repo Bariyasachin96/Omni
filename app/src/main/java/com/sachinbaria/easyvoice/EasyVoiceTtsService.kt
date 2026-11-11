@@ -147,6 +147,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (!anyStarting) return
         val rawPkg = try { LangStore.engineFor(iso3OfCode(langCode.lowercase()), modeInt) } catch (_: Throwable) { "" }
         if (rawPkg.isEmpty() || rawPkg.equals("disable", true)) return
+        awaitEngineSettled(rawPkg, "")
+    }
+    // THE WAIT ITSELF, for one engine by package: the language's engine
+    // (awaitEngineStarting) and an app's own engine (awaitAppEngineStarting)
+    // waited in two copies of this loop until 2026-11-11; it is one loop now.
+    // `note` only marks the log line.
+    private fun awaitEngineSettled(rawPkg: String, note: String) {
         val norm = normPkg(rawPkg)
         val generation = synthesisGeneration
         var waitedSince = 0L
@@ -162,7 +169,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (!settling) break
                 if (waitedSince == 0L) {
                     waitedSince = android.os.SystemClock.uptimeMillis()
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is still starting -- waiting for it")
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is still starting -- waiting for it" + note)
                 }
                 try { syncLock.wait() } catch (_: InterruptedException) { break }
             }
@@ -171,33 +178,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // THE SAME WAIT FOR AN APP'S OWN ENGINE (per-app voice, 2026-11-10). A
     // chunk spoken with an app's voice is loaded by package, not through
-    // onLoadLanguage, so it gets the wait by package: the loop above, the same
+    // onLoadLanguage, so it gets the wait by package: the same loop, the same
     // events, the same syncLock. Not on the main thread. Unlike the language
     // load it also runs on the speak thread's next-chunk step, which holds no
     // lock there, so a wait is safe.
     private fun awaitAppEngineStarting(rawPkg: String) {
         if (rawPkg.isEmpty() || android.os.Looper.getMainLooper().isCurrentThread) return
-        val norm = normPkg(rawPkg)
-        val generation = synthesisGeneration
-        var waitedSince = 0L
-        synchronized(syncLock) {
-            while (!destroyed && generation == synthesisGeneration && !isStopped && !isFlushed) {
-                var settling = false
-                try {
-                    for (index in 0 until enginePool.size) {
-                        val wrapper = enginePool[index]
-                        if (wrapper.pkg == norm) { settling = wrapper.state == 0 || wrapper.state == 1; break }
-                    }
-                } catch (_: Throwable) { settling = false }
-                if (!settling) break
-                if (waitedSince == 0L) {
-                    waitedSince = android.os.SystemClock.uptimeMillis()
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is still starting -- waiting for it (app voice)")
-                }
-                try { syncLock.wait() } catch (_: InterruptedException) { break }
-            }
-        }
-        if (waitedSince != 0L) EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " waited " + (android.os.SystemClock.uptimeMillis() - waitedSince) + " ms")
+        awaitEngineSettled(rawPkg, " (app voice)")
     }
     // An app's engine we can speak with: one the pool holds, ready (2) or
     // still starting (0 / 1). A dead (-1) or uninstalled one is not used -- the
@@ -670,6 +657,60 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "screen observer failed: " + ex.toString()) }
         try { logRecentExits() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "exit reasons failed: " + ex.toString()) }
         running = java.lang.ref.WeakReference(this)
+        keepStarted("service created")
+    }
+
+    // ==========================================================================
+    //  STAYING STARTED, SO ANDROID BRINGS EASY VOICE BACK AFTER A KILL
+    //  (owner, 2026-11-11: "Xiaomi jaise devices mein app apne aap band ho jaati
+    //  hai ... Android ka jo source hai usi ko chhan maro")
+    //
+    //  Read in AOSP main, not assumed:
+    //   - ActiveServices.scheduleServiceRestartLocked: after a process dies, a
+    //     service is brought back ONLY if it was STARTED and not stop-if-killed
+    //     (START_STICKY), or while a BIND_AUTO_CREATE connection is still there
+    //     ("start-requested" / "connection"); bringDownServiceIfNeededLocked
+    //     cancels the restart once neither is left.
+    //   - Easy Voice was never started, only BOUND: TalkBack's TextToSpeech binds
+    //     us through the system (TextToSpeechManagerPerUserService, a
+    //     ServiceConnector.Impl), and ServiceConnector.binderDied() calls unbind()
+    //     the moment our process dies. So no connection was left either, and the
+    //     START_STICKY we have always returned never applied: after ANY kill --
+    //     an OEM's, the low-memory killer's -- Easy Voice stayed dead until
+    //     TalkBack tried again, and then started cold while TalkBack was speaking.
+    //   - TalkBack's FailoverTextToSpeech counts every failed speak against the
+    //     dead client (trySpeak returns ERROR, attemptTtsFailover), and at
+    //     MAX_TTS_FAILURES = 3 it moves to the next engine (Google) and stays
+    //     there until TTS_DEFAULT_SYNTH changes or TalkBack restarts. A cold start
+    //     that takes a few utterances is all it needs.
+    //
+    //  So the service starts ITSELF while it is in use (startService of its own
+    //  class, the documented way a bound service also becomes started). Android
+    //  allows that only while our uid is active (ActiveServices.startServiceLocked
+    //  -> getAppStartModeLOSP: a uid that is not idle), which it is whenever the
+    //  system binds us for a screen reader (IMPORTANT_FOREGROUND) or a screen of
+    //  ours is in front. Then a kill is followed by Android's own restart
+    //  ("start-requested"), and the screen reader's next attempt finds us running.
+    //  It ends by itself, too: when nothing binds us any more the uid goes idle
+    //  and ActiveServices.stopInBackgroundLocked stops the service ("Stopping
+    //  service due to app idle") -- nothing of ours keeps it, no clock, no
+    //  notification, no permission.
+    //  Two tries per service instance: from onCreate, and at the first utterance
+    //  if the start has not arrived. Android's own restart after a kill creates
+    //  us while the uid is still idle, so the onCreate try is refused there --
+    //  harmless, that restart keeps the service started itself (onStartCommand
+    //  with a null intent sets keptStarted) -- hence a debug line, not an error.
+    // ==========================================================================
+    @Volatile private var keptStarted = false
+    @Volatile private var keepStartTries = 0
+    private fun keepStarted(why: String) {
+        if (keptStarted || keepStartTries >= 2) return
+        keepStartTries++
+        try {
+            startService(android.content.Intent(this, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED))
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "not started yet (" + why + "): " + ex.toString() }
+        }
     }
     // WHY THE LAST PROCESS ENDED, IN THE LOG THE OWNER SHARES (2026-10-08).
     // Android 11+ keeps the reason each of the app's processes ended --
@@ -724,16 +765,33 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // optimization could stay off without a word. The app's screens now send a
     // start (applyForegroundSetting) while they are showing, and Android lets an
     // app on screen start its foreground service. Switched off, the foreground
-    // is dropped and the start undone: the service lives on only as long as the
-    // system keeps it bound, as it always did.
+    // is dropped.
+    //
+    // THE START IS NO LONGER UNDONE WHEN THE SWITCH IS OFF (2026-11-11). It was
+    // (stopSelf), so that "off" meant "only as long as the system keeps us
+    // bound". The service now keeps itself started while it is in use
+    // (keepStarted, above), because the start is what makes Android restart it
+    // after a kill; the switch decides only the FOREGROUND state and its
+    // notification. Android ends the start itself once nothing uses us.
+    //
+    // Three kinds of start arrive here: a screen's (applyForegroundSetting), ours
+    // (ACTION_KEEP_STARTED) and Android's restart after a kill (intent == null:
+    // START_STICKY with no pending start). Only a screen's clears an earlier
+    // foreground refusal -- Android lets a screen in front start the foreground
+    // service; for the other two onCreate has just tried, from the background.
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
+        keptStarted = true
         try {
+            val fromScreen = intent != null && intent.action != ACTION_KEEP_STARTED
             if (showNotificationFlag) {
-                foregroundRefused = false
-                if (!isForegroundActive()) startForegroundIfPossible()
-            } else {
-                if (isForegroundActive()) stopForegroundNow()
-                stopSelf(startId)
+                if (fromScreen) foregroundRefused = false
+                if (!isForegroundActive() && !foregroundRefused) startForegroundIfPossible()
+            } else if (isForegroundActive()) {
+                stopForegroundNow()
+            }
+            if (intent == null) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Android restarted Easy Voice after its process was killed")
+                recallScreenReader(this, "restarted after a kill")
             }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStartCommand: " + ex.toString())
@@ -2446,8 +2504,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     private fun keepAliveLockFor(pkg: String): Any {
-        val fresh = Any()
-        return keepAliveLocks.putIfAbsent(pkg, fresh) ?: fresh
+        return keepAliveLocks.computeIfAbsent(pkg) { Any() }
     }
     private fun bindEngineKeepAlive(pkg: String) {
         synchronized(keepAliveLockFor(pkg)) {
@@ -3024,8 +3081,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // ==========================================================================
-    //  LOCALE SPANS                AutoTTS e0.g
-    //  Two quirks copied on purpose: getSpans(0, length - 1), and end + 1.
+    //  LOCALE SPANS                began as AutoTTS e0.g
+    //  The text is cut where a LocaleSpan begins and ends. Until 2026-11-11 it
+    //  carried e0.g's two quirks, and with them three faults (ours now, rule 5
+    //  retired on 2026-11-03):
+    //   - `prevEnd = end + 1`: the character right after every span was DROPPED
+    //     (a span's end is exclusive, so that character belongs to what follows);
+    //   - spans were taken in the order they were SET, not in the order of the
+    //     text (SpannableString.getSpans), so one set out of order repeated or
+    //     skipped text; a span inside another repeated it;
+    //   - LocaleSpan.getLocale() is null for a span built from an empty
+    //     LocaleList, and `!!` threw the whole utterance away.
+    //  Now: spans in text order, an overlap spoken once, the gap between two
+    //  spans kept whole, a span with no locale detected like unmarked text. A
+    //  piece of only white space -- a gap or a span -- says nothing and is no
+    //  chunk (it was an empty speak() to an engine); a text that is nothing
+    //  else stays one chunk, as before. Proof: tools/verify/localespans.
+    //  The callers' half of this is in the mix and multilingual branches: the
+    //  span's language is the locale's TWO-letter code and the language list is
+    //  keyed by three letters -- see spanLang there.
     // ==========================================================================
     // plainText is input.toString(), which the caller already made: with locale
     // spans off the chunk is that string, not a second copy (owner, 2026-10-01).
@@ -3035,20 +3109,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // core-ktx (2026-10-07): toSpannable() and the reified getSpans<T>(),
             // the same SpannableString and the same getSpans(start, end, class).
             val span = input.toSpannable()
-            val spans = span.getSpans<LocaleSpan>(0, span.length - 1)
+            val spans = span.getSpans<LocaleSpan>(0, span.length).sortedBy { span.getSpanStart(it) }
             var prevEnd = 0
+            fun unmarked(from: Int, to: Int) {
+                val text = span.subSequence(from, to).toString()
+                if (text.isNotBlank()) result.add(TextChunk(text, "UNKNOWN"))
+            }
             for (localeSpan in spans) {
-                val start = span.getSpanStart(localeSpan)
+                val start = maxOf(span.getSpanStart(localeSpan), prevEnd)
                 val end   = span.getSpanEnd(localeSpan)
-                if (start > prevEnd) {
-                    result.add(TextChunk(span.subSequence(prevEnd, start).toString(), "UNKNOWN"))
-                }
-                result.add(TextChunk(span.subSequence(start, end).toString(), localeSpan.locale!!.language))
-                prevEnd = end + 1
+                if (end <= start) continue
+                if (start > prevEnd) unmarked(prevEnd, start)
+                val text = span.subSequence(start, end).toString()
+                if (text.isNotBlank()) result.add(TextChunk(text,
+                    localeSpan.locale?.language.orEmpty().ifEmpty { "UNKNOWN" }))
+                prevEnd = end
             }
-            if (prevEnd < span.length) {
-                result.add(TextChunk(span.subSequence(prevEnd, span.length).toString(), "UNKNOWN"))
-            }
+            if (prevEnd < span.length) unmarked(prevEnd, span.length)
+            if (result.isEmpty() && plainText.isNotEmpty()) result.add(TextChunk(plainText, "UNKNOWN"))
             return result
         }
         result.add(TextChunk(plainText, "UNKNOWN"))
@@ -3575,6 +3653,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val workStart = System.nanoTime()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
         reloadLanguagesIfMissing()
+        // The start onCreate asked for, once more if it has not arrived (a
+        // volatile read once it has): a screen reader speaking through us means
+        // our uid is active, which is when Android allows it.
+        if (!keptStarted) keepStarted("utterance")
         if (showNotificationFlag && !isForegroundActive()) {
             if (!foregroundRefused) startForegroundIfPossible()
         } else if (!showNotificationFlag && foregroundStarted) {
@@ -3746,7 +3828,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()
         var bypassed = false
         if (bypassPrefix) {
-            val splitParts = trimmedText.split("]").dropLastWhile { it.isEmpty() }
+            // limit = 2 (2026-11-11): only the FIRST "]" ends the prefix. A sample
+            // sentence that itself holds a "]" made three parts, the test was not
+            // recognised and the prefix was read aloud as text.
+            val splitParts = trimmedText.split("]", limit = 2).dropLastWhile { it.isEmpty() }
             if (splitParts.size == 2) {
                 var forcedEng = ""
                 var forcedLoc = ""
@@ -3833,7 +3918,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
                     if (!spanChunk.lang.equals("unknown", ignoreCase = true) && spanChunk.lang != "") {
-                        val resolved = if (hasEngineForLang(spanChunk.lang)) spanChunk.lang else autoModeF
+                        // THE SPAN'S LANGUAGE, AS THE LIST KEYS IT (2026-11-11). A
+                        // LocaleSpan names its language with the locale's two-letter
+                        // code ("hi"); the language list, the engines and
+                        // appRoutedLangs are keyed by three ("hin"). The check below
+                        // compared the two-letter code with that list (AutoTTS's
+                        // Q(e0.b()) does the same), so it never matched and EVERY
+                        // span was read in the auto-mode language, whatever it said.
+                        val spanLang = iso3OfCode(spanChunk.lang.lowercase())
+                        val resolved = if (hasEngineForLang(spanLang)) spanLang else autoModeF
                         joiner.separate(TextChunk(spanChunk.text, resolved))
                     } else {
                         val chunkOutput = processDirect(
@@ -3901,8 +3994,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
-                    if (!spanChunk.lang.equals("unknown", ignoreCase = true) && spanChunk.lang.isNotEmpty() && hasEngineForLang(spanChunk.lang)) {
-                        joiner.separate(TextChunk(spanChunk.text, spanChunk.lang))
+                    // the span's language as the list keys it: see the mix branch
+                    val spanLang = if (spanChunk.lang.equals("unknown", ignoreCase = true)) "" else iso3OfCode(spanChunk.lang.lowercase())
+                    if (spanLang.isNotEmpty() && hasEngineForLang(spanLang)) {
+                        joiner.separate(TextChunk(spanChunk.text, spanLang))
                     } else {
                         val chunkOutput = processDirect(
                             spanChunk.text,
@@ -4460,7 +4555,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // ONE CHUNK'S LISTENER. It used to be built inline in speakChunk; it is a
         // function now because the chunk queued AHEAD (below) needs the very same
         // listener, built the very same way. `mine` is that ahead chunk, or null.
-        fun makeListener(wrapper: EngineWrapper, expectedId: String, mine: AheadChunk?, lang: String): UtteranceProgressListener =
+        // `appVoice` is the app's voice the chunk is spoken with, or null: an
+        // app's language has its OWN Backup TTS switch (see handOver).
+        fun makeListener(wrapper: EngineWrapper, expectedId: String, mine: AheadChunk?, lang: String,
+                         appVoice: LangStore.AppLangVoice? = null): UtteranceProgressListener =
             object : UtteranceProgressListener() {
                 init { mine?.handOver = { code, n -> handOver(code, n) } }
                 override fun onStart(id: String) {
@@ -4641,7 +4739,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                     // Switch OFF: straight to endSynthesis on this thread, which
                     // is exactly what onError did before the hand-over existed.
-                    if (!backupFor(lang) || code == TextToSpeech.ERROR_OUTPUT || code == TextToSpeech.ERROR_INVALID_REQUEST) {
+                    // THE SWITCH IS THE CHUNK'S OWN (2026-11-11). A chunk spoken
+                    // with an app's voice asked the MAIN language's switch here,
+                    // so an app with Backup TTS on (and the main one off) ended
+                    // at the engine's error instead of being retried elsewhere --
+                    // retryChunkElsewhere, which this gate guards, reads the
+                    // app's switch. Read live, as backupFor is.
+                    if (!(appVoice?.backup ?: backupFor(lang)) || code == TextToSpeech.ERROR_OUTPUT || code == TextToSpeech.ERROR_INVALID_REQUEST) {
                         // ONLY WHILE THIS IS STILL THE UTTERANCE (owner, 2026-11-04).
                         // A chunk the interrupt did not stop in time can fail after
                         // the reader's next utterance has begun -- on another engine,
@@ -4958,7 +5062,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (engineIndex < 0 || engineIndex >= enginePool.size) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "mTTSIndex out of range.")
-                if (retryChunkElsewhere(LangStore.engineFor(effectiveLang, modeInt), "no engine could take " + effectiveLang)) return
+                // THE ENGINE THAT FAILED IS THE CHUNK'S OWN (2026-11-11). For a
+                // chunk spoken with an app's voice that is the APP's engine, the
+                // one the forced load above could not use. Naming the main
+                // setup's engine for the language instead kept the app's dead
+                // engine in the search, took the main engine -- often the best
+                // backup -- out of it, and for a language with no main engine
+                // (an app may have any language) was "" = no retry at all.
+                val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else LangStore.engineFor(effectiveLang, modeInt)
+                if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang)) return
                 releaseWaitWithoutSpeaking("engine index out of range")
                 return
             }
@@ -5061,7 +5173,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the framework; and every dispatchOn* sends getUtteranceId(). An
             // engine implementation overrides onSynthesizeText, never those.
             val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
-            val listener = makeListener(wrapper, expectedId, null, effectiveLang)
+            val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice)
             currentListener = listener
             tts.setOnUtteranceProgressListener(listener)
             val params = buildParams(wrapper, finalVolume)
@@ -5267,20 +5379,49 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // next utterance in the background (see onStartCommand). OFF: only a
         // running service is told, so switching it off never creates one just to
         // stop it again.
-        // OFF also ends the STARTED state (2026-11-06): the start sent while it was
-        // ON kept the service started after the switch went off, which only the
-        // next onStartCommand undid (its OFF branch already stops itself).
-        // stopSelf() leaves a service that TalkBack has bound running; it only
-        // drops the start.
+        // OFF ended the STARTED state too from 2026-11-06 to 2026-11-11 (stopSelf).
+        // It no longer does: the service keeps itself started while it is in use,
+        // so that Android restarts it after a kill (keepStarted), and OFF only
+        // drops the foreground state and its notification.
         @JvmStatic fun applyForegroundSetting(ctx: android.content.Context) {
             try {
                 if (showNotificationFlag) ctx.startService(android.content.Intent(ctx, EasyVoiceTtsService::class.java))
                 else running?.get()?.let { service -> service.onMainThread {
                     if (service.isForegroundActive()) service.stopForegroundNow()
-                    service.stopSelf()
                 } }
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applyForegroundSetting: " + ex.toString())
+            }
+        }
+
+        // OUR OWN START (keepStarted); onStartCommand tells it from a screen's.
+        private const val ACTION_KEEP_STARTED = "com.sachinbaria.easyvoice.action.KEEP_STARTED"
+
+        // TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11). Read in
+        // TalkBack's source (FailoverTextToSpeech): after three failed speaks it
+        // moves to the next installed engine and stays there; what brings it back
+        // is its ContentObserver on Settings.Secure.TTS_DEFAULT_SYNTH, whose
+        // updateDefaultEngine() switches to the system's default engine -- and
+        // does NOTHING when it is already on it ("if (ttsEngine == null ||
+        // !ttsEngine.equals(defaultTtsEngine))"). So when Easy Voice IS the
+        // default engine, telling that setting's observers to look again
+        // (ContentResolver.notifyChange, flags 0: no sync) brings TalkBack back
+        // if a kill moved it away, and changes nothing if it did not. Allowed for
+        // any app (AOSP ContentService.notifyChange -> checkContentProviderAccess:
+        // the "settings" provider is exported and asks no permission). Nothing is
+        // written. Sent only at the two moments a screen reader may have moved
+        // away: Android restarting us after a kill, and the app being opened.
+        @JvmStatic fun recallScreenReader(ctx: android.content.Context, why: String) {
+            try {
+                val resolver = ctx.contentResolver
+                val default = android.provider.Settings.Secure.getString(
+                    resolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
+                if (default != ctx.packageName) return
+                resolver.notifyChange(android.provider.Settings.Secure.getUriFor(
+                    android.provider.Settings.Secure.TTS_DEFAULT_SYNTH), null, 0)
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "asked the screen reader to use the default engine again (" + why + ")" }
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallScreenReader: " + ex.toString())
             }
         }
         // THE FOREGROUND SERVICE IS STARTED AGAIN WHENEVER ONE OF THE APP'S SCREENS
@@ -5617,21 +5758,58 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private const val FG_EVENT_WINDOW_MS = 10L * 60L * 1000L
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
 
+        // USAGE ACCESS, decided the way the system itself decides it (2026-11-11).
+        // AOSP's UsageStatsService (BinderService.hasQueryPermission) allows a
+        // query when the app op is ALLOWED, and when it is DEFAULT it asks the
+        // PACKAGE_USAGE_STATS permission instead. This read only ALLOWED, so a
+        // phone where the op stays DEFAULT and the permission is granted (a
+        // grant through adb or a device policy, some makers' builds) was told
+        // "no access" and per-app voice never ran there. The op is read with
+        // checkOpNoThrow(String, int, String) on every Android: deprecated at
+        // API 29 for unsafeCheckOpNoThrow and current again -- in the SDK 37 jar
+        // unsafeCheckOpNoThrow is the deprecated one (read with javap).
         fun hasUsageAccess(ctx: Context): Boolean = try {
             val ops = ctx.getSystemService<android.app.AppOpsManager>()
             if (ops == null) false else {
-                @Suppress("DEPRECATION")
-                val mode = ops.checkOpNoThrow(
-                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
                     android.os.Process.myUid(), ctx.packageName)
-                mode == android.app.AppOpsManager.MODE_ALLOWED
+                if (mode == android.app.AppOpsManager.MODE_DEFAULT)
+                    ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                else mode == android.app.AppOpsManager.MODE_ALLOWED
             }
         } catch (_: Throwable) { false }
 
-        // MOVE_TO_FOREGROUND is deprecated (renamed ACTIVITY_RESUMED in API 29, same
-        // value 1), so suppress the deprecation warning -- allWarningsAsErrors makes
-        // it a compile error otherwise.
-        @Suppress("DEPRECATION")
+        // THE LAST APP BROUGHT TO THE FRONT in [begin, end). ACTIVITY_RESUMED is
+        // the current name of MOVE_TO_FOREGROUND (the same value, 1; a constant
+        // the compiler copies in, so it is read on every Android). From Android
+        // 15 the system filters the events itself (UsageEventsQuery with only
+        // that type): ten minutes of every event used to be sent across to us
+        // for every utterance burst, and only these few are needed. If that
+        // query finds nothing -- or a phone cannot answer it -- the full query
+        // runs as before, so the answer is never different from the old one.
+        private fun lastResumedPackage(usm: android.app.usage.UsageStatsManager, begin: Long, end: Long): String? {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                val found = try { lastResumedIn(queryResumed35(usm, begin, end)) } catch (_: Throwable) { null }
+                if (found != null) return found
+            }
+            return lastResumedIn(usm.queryEvents(begin, end))
+        }
+        @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM)
+        private fun queryResumed35(usm: android.app.usage.UsageStatsManager, begin: Long, end: Long): android.app.usage.UsageEvents? =
+            usm.queryEvents(android.app.usage.UsageEventsQuery.Builder(begin, end)
+                .setEventTypes(android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED).build())
+        private fun lastResumedIn(events: android.app.usage.UsageEvents?): String? {
+            if (events == null) return null
+            var found: String? = null
+            val ev = android.app.usage.UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                if (ev.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) found = ev.packageName
+            }
+            return found
+        }
+
         fun foregroundAppPackage(ctx: Context): String? {
             val tick = android.os.SystemClock.uptimeMillis()
             val cached = fgPkgCache
@@ -5640,13 +5818,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val usm = ctx.getSystemService<android.app.usage.UsageStatsManager>()
                 if (usm == null) null else {
                     val end = System.currentTimeMillis()
-                    var found: String? = null
-                    val events = usm.queryEvents(end - FG_EVENT_WINDOW_MS, end)
-                    val ev = android.app.usage.UsageEvents.Event()
-                    while (events.hasNextEvent()) {
-                        events.getNextEvent(ev)
-                        if (ev.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) found = ev.packageName
-                    }
+                    var found: String? = lastResumedPackage(usm, end - FG_EVENT_WINDOW_MS, end)
                     if (found == null) {
                         // Idle reading: the app was foregrounded before the event
                         // window. Fall back to the most recently used app.

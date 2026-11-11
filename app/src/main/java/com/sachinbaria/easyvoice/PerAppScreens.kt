@@ -32,6 +32,7 @@ package com.sachinbaria.easyvoice
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -64,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,15 +81,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // The user's launchable apps for the Add app list, as (package, label), sorted
 // by label. Made visible by the manifest's MAIN/LAUNCHER <queries>, the
 // documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out.
+//
+// It reads every app's label, i.e. every app's resources: on a slow phone that
+// takes seconds, so AppsScreen runs it OFF the main thread (2026-11-11; it ran
+// in composition, and the screen stood still until it was done).
 fun launcherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    @Suppress("DEPRECATION")
-    val found = try { pm.queryIntentActivities(intent, 0) } catch (_: Throwable) { emptyList() }
+    val found = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) queryActivities33(pm, intent)
+        else @Suppress("DEPRECATION") pm.queryIntentActivities(intent, 0)
+    } catch (_: Throwable) { emptyList() }
     return found.asSequence()
         .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
         .filter { it.first != ctx.packageName }
@@ -99,10 +109,21 @@ fun launcherApps(ctx: Context): List<Pair<String, String>> {
 // An app's name, or its package when it is not installed any more.
 fun appLabel(pm: PackageManager, pkg: String): String =
     try {
-        @Suppress("DEPRECATION")
-        val info = pm.getApplicationInfo(pkg, 0)
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) applicationInfo33(pm, pkg)
+            else @Suppress("DEPRECATION") pm.getApplicationInfo(pkg, 0)
         pm.getApplicationLabel(info).toString()
     } catch (_: Throwable) { pkg }
+
+// THE API-33 FORMS (2026-11-11): from Android 13 PackageManager takes its flags
+// as ResolveInfoFlags / ApplicationInfoFlags and the int overloads are
+// deprecated. Flags 0 in both, so the answer is the same; each call sits in its
+// own method, the shape the platform's own compat classes use.
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun queryActivities33(pm: PackageManager, intent: Intent): List<android.content.pm.ResolveInfo> =
+    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun applicationInfo33(pm: PackageManager, pkg: String): android.content.pm.ApplicationInfo =
+    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
 
 // "Hindi (hin)": the name the Configuration tab gives a language.
 fun appLanguageLabel(iso3: String): String {
@@ -335,10 +356,15 @@ class AppsActivity : EvActivity() {
 @Composable
 fun AppsScreen() {
     val context = LocalContext.current
-    val apps = remember { launcherApps(context) }
+    // Read on Dispatchers.IO (see launcherApps); null until it is done, and the
+    // list's own empty-state line says so meanwhile.
+    val loaded by produceState<List<Pair<String, String>>?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) { launcherApps(context) }
+    }
+    val apps = loaded ?: emptyList()
     val listed = remember(apps) { apps.map { it.first }.toHashSet() }
     val labels = remember(apps) { apps.map { it.second } }
-    val checked = remember {
+    val checked = remember(apps) {
         mutableStateListOf<Boolean>().also { list ->
             val chosen = EasyVoiceTtsService.perAppSetups.keys
             for (app in apps) list.add(chosen.contains(app.first))
@@ -353,8 +379,9 @@ fun AppsScreen() {
         searchLabel = stringResource(R.string.search_apps),
         noneSelected = stringResource(R.string.no_apps_selected),
         noMatch = stringResource(R.string.no_apps_match),
-        nothingToList = stringResource(R.string.no_apps_found)
+        nothingToList = stringResource(if (loaded == null) R.string.loading_apps else R.string.no_apps_found)
     ) {
+        if (loaded == null) return@CheckListScreen   // nothing read yet: nothing to save
         // The chosen apps in the order they were chosen. One that is not on
         // this list any more (uninstalled) stays until it is removed on the tab.
         val ticked = apps.indices.filter { it < checked.size && checked[it] }.map { apps[it].first }

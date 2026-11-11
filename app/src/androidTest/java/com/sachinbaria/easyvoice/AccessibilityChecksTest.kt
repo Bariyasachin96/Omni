@@ -19,6 +19,7 @@ import androidx.compose.ui.test.isHeading
 // rule.waitForIdle() or by an onNode lookup, which synchronises.
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -884,7 +885,13 @@ class AccessibilityChecksTest {
     // Every launchable app on the emulator, as a tick list.
     @Test
     fun appsList() {
-        check { AppsScreen() }
+        // The list is read off the main thread (2026-11-11); the checks run on
+        // the list itself, once its "reading" line has gone.
+        themed { AppsScreen() }
+        val reading = rule.activity.getString(R.string.loading_apps)
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(reading).fetchSemanticsNodes().isEmpty() }
+        rule.enableAccessibilityChecks()
+        sweepSchemes()
     }
 
     @Test

@@ -23,7 +23,7 @@ def fun(name):
     if not m: sys.exit("no fun " + name)
     i = m.start(); head = text[i:text.index("\n", i)]
     return head if (head.rstrip().endswith("}") or "{" not in head) else block(i)
-body = "\n".join(fun(n) for n in ["engineSettled", "awaitEngineStarting", "normPkg"])
+body = "\n".join(fun(n) for n in ["engineSettled", "awaitEngineStarting", "awaitEngineSettled", "normPkg"])
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper").replace("android.os.SystemClock", "SystemClock")
 neg = os.environ.get("EV_NEG", "")
 def breaks(old, new):

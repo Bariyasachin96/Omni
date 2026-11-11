@@ -238,6 +238,8 @@
     <string name="no_apps_selected">No apps are selected yet.</string>
     <string name="no_apps_match">No apps match your search.</string>
     <string name="no_apps_found">No apps were found on this phone.</string>
+    <!-- Shown for the moment the Add app list is being read. -->
+    <string name="loading_apps">Reading the apps on this phone.</string>
     <!-- Title of the screen that lists the languages set up for one app. -->
     <string name="app_config_title">App voices</string>
     <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voices</string>

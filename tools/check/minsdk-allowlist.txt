@@ -27,3 +27,13 @@ IsoCodes.kt:of                                       # Locale.of (Java 19, Andro
                                                      # only behind SDK_INT >= BAKLAVA in localeOf
 IsoCodes.kt:BAKLAVA                                  # API 36's VERSION_CODES name, a compile-time
                                                      # constant: nothing is resolved at runtime on API 24
+EasyVoiceTtsService.kt:ACTIVITY_RESUMED              # API 29's name for MOVE_TO_FOREGROUND, the same
+                                                     # static final int 1, inlined by the compiler
+EasyVoiceTtsService.kt:UsageEventsQuery              # API 35, only in queryResumed35 (@RequiresApi),
+                                                     # called behind SDK_INT >= VANILLA_ICE_CREAM
+EasyVoiceTtsService.kt:VANILLA_ICE_CREAM             # API 35's VERSION_CODES name, a compile-time constant
+PerAppScreens.kt:ResolveInfoFlags                    # API 33, only in queryActivities33 (@RequiresApi),
+                                                     # called behind SDK_INT >= TIRAMISU
+PerAppScreens.kt:ApplicationInfoFlags                # API 33, only in applicationInfo33 (@RequiresApi),
+                                                     # called behind SDK_INT >= TIRAMISU
+PerAppScreens.kt:TIRAMISU                            # API 33's VERSION_CODES name, a compile-time constant

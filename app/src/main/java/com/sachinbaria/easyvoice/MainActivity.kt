@@ -149,6 +149,9 @@ class MainActivity : EvActivity() {
         LangStore.loadMode(this)
         LangStore.loadFlags(this)
         EasyVoiceLogger.setLoggingEnabled(LangStore.loggingEnabled(this))
+        // If a kill moved the screen reader to another engine, opening Easy Voice
+        // brings it back (a no-op when it is already here; see the function).
+        if (savedInstanceState == null) EasyVoiceTtsService.recallScreenReader(this, "app opened")
         setContent {
             EasyVoiceTheme {
                 MainScreen(

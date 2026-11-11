@@ -8,6 +8,62 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## AFTER A KILL ANDROID BRINGS EASY VOICE BACK, AND TALKBACK RETURNS TO IT; THE AUDIT FIXES (owner, 2026-11-11)
+*"Xiaomi jaise devices mein ... automatically application kill ho jaati hai"*; Auto-start / App info buttons and
+"Show persistent notification" ON by default were both REJECTED (*"default on nahin karna hai, kuchh aur bhi hoga"*);
+then *"Android ka jo source hai usi ko chhan maro ... koi missing cheez hogi jo ham use nahin karte"*.
+- **Read in AOSP main + TalkBack, not assumed:** `ActiveServices.scheduleServiceRestartLocked` brings a service back
+  after its process dies ONLY when it was STARTED and not stop-if-killed (START_STICKY, "start-requested") or while a
+  BIND_AUTO_CREATE connection is left ("connection"; `bringDownServiceIfNeededLocked` cancels it once neither is).
+  **Easy Voice was never started, only bound** -- TalkBack's client binds through `TextToSpeechManagerPerUserService`
+  (a `ServiceConnector.Impl`, BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP), and `ServiceConnector.binderDied()` calls
+  `unbind()` the moment our process dies -- so the START_STICKY we always returned NEVER applied: after any kill (an
+  OEM's, lmkd's) we stayed dead until TalkBack tried again and then started cold while it was speaking. TalkBack's
+  `FailoverTextToSpeech`: every speak on the dead (or shut-down) client is ERROR -> `attemptTtsFailover`, each attempt
+  shuts down the one still connecting, and at `MAX_TTS_FAILURES` = 3 it moves to the next engine (Google) and STAYS
+  until TTS_DEFAULT_SYNTH changes (its ContentObserver -> `updateDefaultEngine`, a no-op when it is already on the
+  default), media mounts, or TalkBack restarts. That is "app band ho jaati hai" as a blind user hears it.
+- **Fix 1, `keepStarted`:** the service starts ITSELF (`startService` of its own class, action KEEP_STARTED) from
+  onCreate, and once more at the first utterance if the start has not arrived (two tries per instance). Allowed only
+  while our uid is active (`startServiceLocked` -> `getAppStartModeLOSP`: not idle) -- a reader bound through the
+  system (IMPORTANT_FOREGROUND) or a screen of ours in front. A kill is then followed by Android's own restart, and
+  the reader's next attempt finds us running. It ends by itself: no binding -> uid idle (~60 s) ->
+  `stopInBackgroundLocked` ("Stopping service due to app idle"). No notification, no permission, no clock.
+  **onStartCommand no longer stopSelf()s with the notification switch OFF, and `applyForegroundSetting` OFF only drops
+  the foreground** (the 2026-11-06 stopSelf is reversed): the switch decides the FOREGROUND state, not the start.
+  Only a screen's start clears a foreground refusal; ours and Android's restart (intent == null) do not.
+- **Fix 2, `recallScreenReader`:** when TTS_DEFAULT_SYNTH is our package, `ContentResolver.notifyChange(Secure.
+  getUriFor(TTS_DEFAULT_SYNTH), null, 0)` -- TalkBack re-reads the default and, if a kill moved it to Google, comes
+  back; already on us, nothing happens (it reloads its engine list once). Allowed for any app: AOSP `ContentService.
+  notifyChange` -> `checkContentProviderAccess`, the "settings" provider is exported with no permission. Nothing is
+  written. Sent at Android's restart after a kill (onStartCommand, intent == null) and when MainActivity opens
+  (savedInstanceState == null). **Tell the user: if TalkBack ever speaks in Google's voice, open Easy Voice once.**
+- **Known, stated:** an OEM FORCE-STOP (no restart) or an OEM that blocks restarts (MIUI's Autostart off) is outside
+  every app API; TalkBack can still fail over if it speaks 3 times during our cold start -- opening Easy Voice then
+  brings it back. MediaSession/AccessibilityService/battery-exemption were considered and NOT used (a notification,
+  a misuse of the API, or a Play-restricted dialog).
+- **The audit fixes of the same sweep** (owner: *"voice loading, restore, media ... bug ho ... aadhunik technology
+  ... Android API se ho sakta hai to native rakho"*): an app chunk's onError hand-over read the MAIN language's Backup
+  TTS switch (now the app's own, `appVoice?.backup`); "mTTSIndex out of range" for an app chunk retried with the
+  main setup's engine named as the failed one (now the chunk's forced engine); `awaitAppEngineStarting` was a second
+  copy of the wait loop (one `awaitEngineSettled` now; coldstart lifts it); `keepAliveLockFor` = `computeIfAbsent`;
+  the Test prefix split with `limit = 2` (a "]" in the sample sentence broke it); usage access decided as AOSP's
+  `BinderService.hasQueryPermission` does (op MODE_DEFAULT -> the PACKAGE_USAGE_STATS permission; `checkOpNoThrow`, current
+  again in the SDK 37 jar, where `unsafeCheckOpNoThrow` is the deprecated one); the foreground app from `UsageEventsQuery` (ACTIVITY_RESUMED only) on 35+, the full query as before
+  otherwise and as a fallback; the Add app list read OFF the main thread (`produceState` + Dispatchers.IO; it read
+  every app's label in composition) with API-33 `ResolveInfoFlags`/`ApplicationInfoFlags`.
+- **Locale spans, three faults (ours since rule 5 retired):** `prevEnd = end + 1` dropped the character after every
+  span; spans were walked in the order they were SET, not text order; a null `LocaleSpan.getLocale()` threw (`!!`);
+  and mix/multilingual compared the span's TWO-letter code with a three-letter list (`hasEngineForLang("hi")`), so
+  every span went to the auto-mode language -- `iso3OfCode` now. A piece of only white space (gap or span) is no
+  chunk. **Proof `tools/verify/localespans/run.sh`** (lifts the real function, tree and HEAD, fakes of Spanned/
+  LocaleSpan with Android's getSpans rule): 200,000 texts, tree 0 wrong; HEAD: realistic spans (apart, in order,
+  with a locale) 34,613 texts, a letter dropped in 20,846. Negatives `EV_NEG=plusone|unsorted|nomax|nolocale` FAIL.
+- **Proof, the rest:** coldstart 413 ALL PASS (+ its negatives); speakpipe 60,000 vs HEAD 0 differ, 0 hangs, silences
+  identical; restore ALL PASS; check-all ALL PASS (Gradle 9.9.0: app + androidTest + baselineprofile 0 errors 0 warnings,
+  lint No issues, minSdk: the six new API-29/33/35 names allowlisted behind their guards). Manifest unchanged: the same
+  five permissions. The Add app accessibility test now waits for the list (read off the main thread) before ATF runs.
+
 ## PER-APP VOICE: ITS OWN TAB, THE MAIN SETUP'S OWN SCREENS, ANY LANGUAGE (owner, 2026-11-10)
 First built the same day as ONE voice per app (switch + dropdowns on Voice setup) and rejected within hours:
 *"per app voice iske liye Hamen Ek alag sa hi tab Rakhna chahie ... add application ka button ... add language ...
