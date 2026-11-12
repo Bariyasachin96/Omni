@@ -32,6 +32,7 @@ package com.sachinbaria.easyvoice
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -147,6 +148,31 @@ fun appLanguageLabel(iso3: String): String {
 // The switch, usage access while it is missing, and the chosen apps -- the
 // Configuration tab's own list, one row per app, its languages under its name.
 // Tapping an app opens its setup; More actions deletes it or takes it off.
+// THE USAGE ACCESS BUTTON OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner,
+// 2026-11-12: "Puri app ki list khulati hai ... mujhe aisa Nahin chahie Direct
+// Access"). Read in AOSP's Settings, not assumed: its manifest has TWO activities
+// for android.settings.USAGE_ACCESS_SETTINGS -- Settings$UsageAccessSettingsActivity
+// (no <data>: the list of every app that asks for usage access) and, since
+// Android 10 (in android-10.0.0_r1, still in main), Settings$AppUsageAccessSettings-
+// Activity with <data android:scheme="package"/>, whose fragment is
+// UsageAccessDetails: that one app's switch. AppInfoBase.retrieveAppEntry takes
+// the package from intent.getData().getSchemeSpecificPart(). An intent with data
+// cannot match a filter that has no <data> (IntentFilter.matchData), so on
+// Android 7-9, or a maker's Settings without that page, the first start throws
+// ActivityNotFoundException and the list opens as before. Starting an activity
+// is not limited by package visibility, so no <queries> entry is needed.
+private fun openUsageAccess(context: Context, label: String) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        return
+    } catch (_: Throwable) { }
+    try {
+        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    } catch (_: Throwable) {
+        Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val context = LocalContext.current
@@ -201,11 +227,7 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
             if (on && !hasAccess) {
                 SettingDescription(stringResource(R.string.per_app_usage_access_description))
                 EvButton(usageAccess, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    try {
-                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    } catch (_: Throwable) {
-                        Toast.makeText(context, usageAccess, Toast.LENGTH_SHORT).show()
-                    }
+                    openUsageAccess(context, usageAccess)
                 }
             }
         }

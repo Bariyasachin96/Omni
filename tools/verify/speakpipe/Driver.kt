@@ -78,6 +78,7 @@ class TextToSpeech(val engine: FakeEngine) {
         const val LANG_AVAILABLE = 0; const val LANG_COUNTRY_AVAILABLE = 1; const val LANG_COUNTRY_VAR_AVAILABLE = 2
         const val LANG_MISSING_DATA = -1; const val LANG_NOT_SUPPORTED = -2
         const val ERROR_SYNTHESIS = -3; const val ERROR_OUTPUT = -5; const val ERROR_INVALID_REQUEST = -8
+        const val ERROR_NOT_INSTALLED_YET = -9
     }
     object Engine {
         const val KEY_PARAM_STREAM = "streamType"; const val KEY_PARAM_UTTERANCE_ID = "utteranceId"
@@ -465,6 +466,17 @@ class XSvc(val run: Run) : Svc {
     // use (2026-11-11), as the load above does for an engine found dead there.
     fun speakRefused(w: EngineWrapper, c: TextToSpeech, why: String) { if (w.tts === c && w.state == 2 && c.engine.dead) clientIsDead(w, why) }
     fun walkPending(raw: String) = false
+    // Invert TTS (2026-11-12): the kind of failure, and whether it may move a
+    // language's setting. The fake switchToAlternative below moves the
+    // language's engine whatever it is told, as it always did, so these answers
+    // do not change what is heard here -- tools/verify/invert proves the
+    // decision itself.
+    val FAIL_AWAY = 0
+    val FAIL_LOAD = 1
+    val FAIL_SPEAK = 2
+    fun failureIsLasting(raw: String, kind: Int): Boolean = true
+    fun mayMoveSetting(lang: String, raw: String, kind: Int): Boolean = !walkPending(raw)
+    val appStandInCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
     fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {}
     fun awaitAppEngineStarting(rawPkg: String) {}
     fun parseVoiceNameAsLocale(s: String?): Locale? = null

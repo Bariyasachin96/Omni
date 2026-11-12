@@ -93,6 +93,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 14 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; EV_NEG=gate|noquiet|norefusal|nolive|nowait)
     tools/verify/fgquery/run.sh          # per-app voice's foreground-app lookup, HEAD vs tree: same answers, fewer system queries
+    tools/verify/invert/run.sh           # Invert TTS: a failure moves a language's setting only for a lasting failure of its own
+                                         #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
+                                         #   nogone|nostandin|noagain|noappguard|nocache|nodrop FAIL)
     tools/verify/toiso3/run.sh           # cached toIso3 == uncached, 4 threads
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
     tools/verify/sortkeys/run.sh         # sortedByName == fold-per-comparison order, 13 locales

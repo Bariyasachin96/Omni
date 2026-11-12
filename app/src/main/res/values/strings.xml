@@ -149,9 +149,10 @@
     <string name="pitch">Pitch</string>
     <!-- Button: sets speed, volume and pitch back to their defaults. -->
     <string name="default_voice_settings">Default</string>
-    <string name="no_voice_selected">No voice is selected for this language yet. Once you choose one above, you can set its variant, speed, volume and pitch here.</string>
-    <string name="backup_tts">Backup TTS</string>
-    <string name="backup_tts_description">If the TTS chosen for <xliff:g id="language" example="Hindi">%1$s</xliff:g> stops working, another TTS that speaks it takes over at once and is set up for it.</string>
+    <string name="no_voice_selected">No voice is selected for this language yet. Once you choose one above, you can set its variant, speed, volume, pitch and Invert TTS here.</string>
+    <!-- Switch name, chosen by the owner: the language is switched to another TTS while the chosen one is not working, and back when it works again. -->
+    <string name="backup_tts">Invert TTS</string>
+    <string name="backup_tts_description">If the TTS chosen for <xliff:g id="language" example="Hindi">%1$s</xliff:g> stops working, <xliff:g id="language" example="Hindi">%1$s</xliff:g> is switched at once to another TTS that speaks it. When the chosen TTS works again, for example after an update, <xliff:g id="language" example="Hindi">%1$s</xliff:g> is switched back to it. If it is uninstalled or cannot speak <xliff:g id="language" example="Hindi">%1$s</xliff:g> any more, the other TTS is set up for it.</string>
     <string name="dedicated_engines">Dedicated engines</string>
     <string name="dedicated_engines_description">Gives every voice its own engine. Only turn this on if each voice really does have an engine to itself and no other app is using it.</string>
     <string name="language_position">Language <xliff:g id="position" example="1">%1$d</xliff:g> of <xliff:g id="count" example="3">%2$d</xliff:g></string>

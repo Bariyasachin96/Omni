@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Invert TTS (owner, 2026-11-12): a failure speaks the language elsewhere at
+# once, and moves its setting only when its own engine failed for good. The
+# REAL decision functions and call-site lines are lifted by gen.py and driven by
+# Driver.kt through every failure an engine can produce.
+#   run.sh             EV_NEG=<name> breaks one piece on purpose (see gen.py)
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-invert${EV_NEG:+-$EV_NEG}
+rm -rf "$WORK"; mkdir -p "$WORK"
+python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
+"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL

@@ -8,6 +8,39 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## "INVERT TTS": A FAILURE NO LONGER MOVES A LANGUAGE OFF AN ENGINE THAT IS ONLY AWAY; USAGE ACCESS OPENS OUR OWN PAGE (owner, 2026-11-12)
+*"uses access ... button per ... Puri app ki list khulati hai ... mujhe aisa Nahin chahie Direct Access"*, *"backup TTS
+ki jagah per invert TTS ... uska koi error Ho Kuchh bag ho to usko fix kar dena"* (the name is **"Invert TTS"**, owner's
+correction of a first "Inverter TTS"), *"voice ke related Aur Bhi Koi bag ho"*. docs/INVARIANTS.md **#34**.
+- **Usage access** (`openUsageAccess`, PerAppScreens.kt): `ACTION_USAGE_ACCESS_SETTINGS` + `package:<ours>`. Read in AOSP
+  Settings' manifest: `Settings$AppUsageAccessSettingsActivity` (`<data android:scheme="package"/>`, fragment
+  `UsageAccessDetails`; in android-10.0.0_r1 and main, not 9) -- `AppInfoBase.retrieveAppEntry` takes the package from
+  `intent.getData().getSchemeSpecificPart()`. A data intent cannot match the list's filter (no `<data>`), so Android 7-9 or a
+  Settings without the page throws ActivityNotFoundException and the list opens as before. No `<queries>` needed.
+- **The switch is shown as "Invert TTS"** (`backup_tts`; the keys `backup_languages` / `app_<pkg>_<iso3>_backup` and the
+  code names stay, nothing stored changes), with a description that says it switches back, and it is now drawn only with a
+  voice chosen (like Test and the sliders): with "*Disabled" it did nothing at all.
+- **THE BUG: every failure moved the language's setting** (setUpAlternative / setUpAppAlternative), so an engine that was
+  only AWAY lost its languages for good: an update (PackageFreezer kills it before any broadcast, the package still
+  installed), a cold start (up, `setLanguage` -2 with ZERO voices until loaded -- the 2026-09-23 log), our walk/restore
+  (state 0/1/-1), and a stand-in failing (moved to a third engine). With the switch on, one Google TTS update while Hindi
+  was read left Hindi on another engine for ever. **Now** the chunk is still spoken elsewhere at once, and the setting
+  moves only when the setting's OWN engine failed for good (`mayMoveSetting`, `failureIsLasting`): uninstalled (package
+  manager; unknown = installed), or it answered and refused for good (-1, or voices listed and none INSTALLED for the
+  language -- `KEY_FEATURE_NOT_INSTALLED` voices do not count; remembered per client as `refusedLasting` for the repeat),
+  or it is up and answering and failed the chunk (onError other than ERROR_NOT_INSTALLED_YET, a refused/throwing speak on a
+  live client). Away (no client, not ready, re-bound, died) never moves it by itself. Walk exemption and Google mode as
+  before. The cheap answers are asked first; the package manager only when they say "for now".
+- **An app's language whose engine is away is read by a STAND-IN** for the utterance (`appStandIns`, chunks forced to it,
+  the app's voice keeps its own engine) and the stand-in is kept across utterances (`appStandInCache`) until the app's own
+  engine is usable, so the search and its proving load run once per outage, not per utterance per language.
+- **Proof:** NEW `tools/verify/invert/run.sh` (setLanguageFailed, clientIsDead, the decision functions, findAppBackup,
+  appEngineUsable, appVoiceForLang and the exact call-site lines, lifted): 29 named scenarios ALL PASS and 13,968
+  combinations vs the rule written out alone, 0 wrong; the old rule (`EV_NEG=always`) moves the setting in 3,330 of them
+  instead of 783 (2,547 wrong); `noempty|nofeature|nogone|nostandin|noagain|noappguard|nocache|nodrop` all FAIL.
+  speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical (its fake ignores setUp as it always did); prefetch
+  400,000 0 differ; voicenow 3x400,000 0 differ; restore 14 ALL PASS; coldstart 413 ALL PASS; check-all (see the commit).
+
 ## AN ENGINE UPDATE NO LONGER NEEDS A RAM CLEAR; LANGUAGES SCREEN TAPS DO NOT WAIT FOR THE DISK; PER-APP LOOKUP INCREMENTAL (owner, 2026-11-11)
 *"Google TTS ... Play Store se ... update ... scan Karke restore bhi nahin kar raha hai properli ... ram ko clear Karke
 ... fir Chalna shuru ho jata hai"*, *"switching ... speed thodi aur ... koi jugaadu nahin"*, *"language setting mein bhi

@@ -618,6 +618,26 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         } else appVoice()?.let { voice -> voice.speed = 100; voice.volume = 100; voice.pitch = 100 }
                     }
                 )
+                // BACKUP TTS LIVES HERE NOW, ONE PER LANGUAGE (owner, 2026-10-06:
+                // "voice wali activity ... jahan per ham voice select karte hain
+                // ... us language ke liye ... switch hai uske upar rakhna"). It was
+                // one switch for every language on the Advanced tab. Written at
+                // once (LangStore.setBackup), like the voice picked above it.
+                // Named "Invert TTS" since 2026-11-12 (the owner's name), and
+                // shown only with a voice chosen, like Test and the sliders: with
+                // "*Disabled" there is no chosen TTS for it to stand in for (a
+                // language's own "*Disabled" is not read; an app's keeps the
+                // main voice, whose own switch is the one that applies), so the
+                // switch did nothing at all there.
+                SettingSwitch(
+                    label = stringResource(R.string.backup_tts),
+                    checked = backup
+                ) { picked ->
+                    backup = picked
+                    if (appPkg != null) LangStore.setAppBackup(context, appPkg, selectedIso, picked)
+                    else LangStore.setBackup(context, selectedIso, picked)
+                }
+                SettingDescription(stringResource(R.string.backup_tts_description, languageName))
             } else {
                 // Never leave the screen with nothing to perceive.
                 Text(
@@ -638,20 +658,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
             // SettingDescription, which is also why it drew in `onSurface` while
             // every other description in the app draws in `onSurfaceVariant` --
             // going through the shared composable fixes that too.
-            // BACKUP TTS LIVES HERE NOW, ONE PER LANGUAGE (owner, 2026-10-06:
-            // "voice wali activity ... jahan per ham voice select karte hain
-            // ... us language ke liye ... switch hai uske upar rakhna"). It was
-            // one switch for every language on the Advanced tab. Written at
-            // once (LangStore.setBackup), like the voice picked above it.
-            SettingSwitch(
-                label = stringResource(R.string.backup_tts),
-                checked = backup
-            ) { picked ->
-                backup = picked
-                if (appPkg != null) LangStore.setAppBackup(context, appPkg, selectedIso, picked)
-                else LangStore.setBackup(context, selectedIso, picked)
-            }
-            SettingDescription(stringResource(R.string.backup_tts_description, languageName))
             SettingSwitch(
                 label = stringResource(R.string.dedicated_engines),
                 checked = dedicated,

@@ -1230,3 +1230,40 @@ every-time rule) 6,480 / nobefore 1,440 / noputback 3,024 / nonative 3,888 / wid
 norange 1,224 differ. corebytes vs 517315d (before any clock rule): 12,864 of 1,035,840 cases
 differ, ALL mix or dual with number mode 0 on a text whose time ends it; auto mode and every
 fold/window answer 0 differ; every mid-sentence text is identical to before.
+
+## 34. A failure moves a language's setting only when its OWN engine failed for good
+
+*Owner, 2026-11-12: "backup TTS ki jagah per invert TTS ... uska koi error Ho Kuchh bag ho to
+usko fix kar dena".* The per-language switch (shown as "Invert TTS", stored as Backup TTS:
+`backupLangs`, `app_<pkg>_<iso3>_backup`) speaks a language with another engine the moment its
+own one fails, and it used to REWRITE the language's setting on every such failure
+(`setUpAlternative`, `setUpAppAlternative`). So an engine that was only away lost its
+languages for good:
+
+* an update: AOSP's `PackageFreezer` kills the engine's process and the install runs before any
+  package broadcast is sent, so the failure is seen while the package is still installed;
+* a cold start after a reboot, an update or a kill: the engine is up and answers `setLanguage`
+  -2 with NO voices listed until it has loaded them (the 2026-09-23 log, "SUCCESS with 0
+  voices"); our client sits at state 0/1/-1 during the walk or a restore;
+* a stand-in failing: the language moved to a third engine and off its own for good.
+
+With the switch on, one Google TTS update from the Play Store while Hindi was being read left
+Hindi on another engine from then on. **The rule now** (`failureIsLasting`, `mayMoveSetting`,
+EasyVoiceTtsService.kt): the chunk is still spoken elsewhere at once, and the setting moves
+only when (a) the failed engine is the one the setting names, (b) the startup walk is not
+pending for it, (c) not Google mode, and (d) the failure will not end by waiting:
+
+| failure | lasting when |
+|---|---|
+| any | the package manager no longer resolves the package as a TTS service (unknown = installed) |
+| FAIL_LOAD (setLanguage refused) | -1 (no data), or a live engine lists voices and none INSTALLED for the language (`KEY_FEATURE_NOT_INSTALLED` counts as not) -- remembered per client for the repeat (`refusedLasting`) |
+| FAIL_SPEAK (onError, refused or throwing speak) | the engine is up and answering (state 2, not restoring, not gone, client held) |
+| FAIL_AWAY (no client, not ready, re-bound, died, nothing could take it, ERROR_NOT_INSTALLED_YET) | never by itself |
+
+An app's language whose engine is away is read by a STAND-IN for the utterance (`appStandIns`),
+kept across utterances (`appStandInCache`) until its own engine is usable again, so the search
+and its proving load run once per outage. Proof: `tools/verify/invert/run.sh` -- the real
+functions and call-site lines lifted: 29 named scenarios and every combination (13,968) against
+the rule written out on its own, 0 wrong; the old rule (`EV_NEG=always`) moves the setting in
+3,330 combinations instead of 783 (2,547 wrong); `noempty|nofeature|nogone|nostandin|noagain|
+noappguard|nocache|nodrop` all FAIL.

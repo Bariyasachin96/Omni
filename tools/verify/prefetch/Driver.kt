@@ -30,7 +30,11 @@ object EasyVoiceLogger {
 object FakeLog { fun w(a: String, b: String, c: Throwable) {} }
 fun localeOf(l: String, c: String = "", v: String = ""): Locale = Locale(l, c, v)
 
-class Voice(val name: String, val locale: Locale)
+class Voice(val name: String, val locale: Locale) {
+    // what setLanguageFailed reads since 2026-11-12 (Invert TTS): no voice here
+    // is marked as needing a download
+    val features: MutableSet<String>? = null
+}
 
 val EAGER = System.getenv("EV_NEG") == "eagerengine"
 
@@ -55,6 +59,7 @@ class FakeEngine(val pkg: String) {
 }
 
 class TextToSpeech(val engine: FakeEngine) {
+    object Engine { const val KEY_FEATURE_NOT_INSTALLED = "notInstalled" }
     companion object {
         const val SUCCESS = 0; const val ERROR = -1
         const val LANG_AVAILABLE = 0; const val LANG_MISSING_DATA = -1; const val LANG_NOT_SUPPORTED = -2
@@ -115,6 +120,8 @@ class Svc(val engines: List<FakeEngine>) {
     var lastEnginePkg = ""
     var engineIndex = -1
     var voiceLoadFailed = false
+    // the kind of that failure (Invert TTS, 2026-11-12); nothing here reads it
+    var voiceLoadLasting = false
     val insideLoadVoice = ThreadLocal<Boolean>()
     var synthesisGeneration = 0
     val events = ArrayList<String>()

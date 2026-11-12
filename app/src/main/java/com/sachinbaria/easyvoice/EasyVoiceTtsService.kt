@@ -857,6 +857,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The last locale this client refused while provably live (see
         // setLanguageFailed). Describes the client, so forgetClientState clears it.
         @Volatile var refusedLocale: String? = null
+        // That refusal would not end by waiting (Invert TTS, failureIsLasting):
+        // the engine lists voices and none installed for that language. False
+        // while it has no voices at all yet (still loading them) or one for it.
+        @Volatile var refusedLasting: Boolean = false
         // The engine's own voice set, cached. See loadVoice for why. Cleared
         // wherever `tts` is replaced, because a new TextToSpeech is a new
         // connection to the engine and the old objects belong to the old one.
@@ -953,6 +957,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             localeSet = false
             paramLocale = null
             refusedLocale = null
+            refusedLasting = false
             namedBy = 0
             appLoaded = false
         }
@@ -1181,13 +1186,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // by onLoadLanguage straight after its own loadVoice, on the same thread and
     // under the same monitor, to decide whether to use another engine.
     @Volatile private var voiceLoadFailed = false
+    // ... and that failure will not end by waiting: the engine answered and has
+    // no data for the language, or lists voices and none installed for it
+    // (setLanguageFailed). An engine that is away -- not ready, restoring,
+    // dead, or up and still loading its voices -- leaves it false. Read with
+    // voiceLoadFailed, by failureIsLasting.
+    @Volatile private var voiceLoadLasting = false
 
     // `exact`: the variant is the one to load, as asked -- an app's own voice
     // (and its Test), never replaced by the main setup's variant for the same
     // engine and locale (see loadVoiceImpl).
     private fun loadVoice(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         val outer = insideLoadVoice.get() == true
-        if (!outer) voiceLoadFailed = false
+        if (!outer) { voiceLoadFailed = false; voiceLoadLasting = false }
         insideLoadVoice.set(true)
         try { loadVoiceImpl(pkg, locale, variant, dedicated, exact) } finally { if (!outer) insideLoadVoice.set(false) }
     }
@@ -1225,10 +1236,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // or its process dies, both of which clear refusedLocale.
         if (result == TextToSpeech.LANG_MISSING_DATA) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = -1: the engine has no data for it -- kept, not restored")
+            voiceLoadLasting = true
             return
         }
         if (wrapper.tts != null && wrapper.refusedLocale == locale.toString()) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result + " again -- kept")
+            voiceLoadLasting = wrapper.refusedLasting
             return
         }
         // A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner: "force stop
@@ -1267,8 +1280,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 (if (forLang != null) ", for this language = " + forLang else ""))
             if (client != null && voices != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored")
+                // LASTING OR FOR NOW (Invert TTS, 2026-11-12; see
+                // failureIsLasting). A live engine that lists voices and NONE
+                // installed for this language cannot speak it, and waiting will
+                // not change that. One with no voices at all is still loading
+                // them -- a cold start after a reboot, an update or a kill: the
+                // 2026-09-23 log above, "SUCCESS with 0 voices" -- and one that
+                // has an installed voice for it refused only for now. A voice
+                // listed with KEY_FEATURE_NOT_INSTALLED ("notInstalled", AOSP
+                // TextToSpeech.Engine: "may need to download additional data to
+                // be fully functional") is not one it can speak.
+                val installedForLang = voices.count { v ->
+                    try { v.locale.isO3Language == locale.isO3Language &&
+                          v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
+                }
+                val lasting = voices.isNotEmpty() && installedForLang == 0
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored" +
+                    (if (lasting) "; it cannot speak this language" else "; it may speak it once it is ready"))
                 wrapper.refusedLocale = locale.toString()
+                wrapper.refusedLasting = lasting
+                voiceLoadLasting = lasting
                 return
             }
         } catch (_: Throwable) {}
@@ -2790,12 +2821,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (localeIso3(loc) == lang) {
                         loadVoice(enginePkg, loc, variantOut, dedicatedEnginesFlag)
                         if (lastEnginePkg != enginePkg) lastEnginePkg = enginePkg
-                        if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(enginePkg)), !walkPending(enginePkg), enginePkg + " could not load " + lang)
+                        if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(enginePkg)), mayMoveSetting(lang, enginePkg, FAIL_LOAD), enginePkg + " could not load " + lang)
                     } else {
                         val langOnly = localeOf(lang)
                         val foundPkg = findEngineForLocale(langOnly)
                         loadVoice(foundPkg, langOnly, variantOut, dedicatedEnginesFlag)
-                        if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(foundPkg)), !walkPending(foundPkg), foundPkg + " could not load " + lang)
+                        if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(foundPkg)), mayMoveSetting(lang, foundPkg, FAIL_LOAD), foundPkg + " could not load " + lang)
                     }
                 } catch (ex: Throwable) {
                     // Silent until 2026-09-11, and this is the one place a "wrong
@@ -2934,6 +2965,69 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return true
     }
+    // INVERT TTS: SPEAK ELSEWHERE AT ONCE, MOVE THE SETTING ONLY WHEN IT WILL
+    // NOT COME BACK (owner, 2026-11-12: "backup TTS ki jagah per invert TTS ...
+    // uska koi error Ho Kuchh bag ho to usko fix kar dena"; the switch's name).
+    // It switches the language to another engine while its own is not working,
+    // and back when it works again. The switch did the first half and not the
+    // second: every failure moved the language's setting to the engine that took
+    // over (setUpAlternative), so an engine that was only AWAY lost its
+    // languages for good. That is what an
+    // update does -- AOSP's PackageFreezer kills the engine's process and the
+    // install runs before the package broadcasts are sent -- and a cold start
+    // after a reboot or a kill: the engine is up and lists NO voices until it has
+    // loaded them (setLanguage -2, the 2026-09-23 log), and the startup walk or a
+    // restore holds its client at state 0/1/-1. With the switch on, one Google TTS
+    // update from the Play Store while Hindi was being read left Hindi on another
+    // engine from then on. Now the chunk is still spoken elsewhere at once, and
+    // the setting moves only when the language's OWN engine (the one the setting
+    // names: a stand-in that fails must not cost the language its engine) failed
+    // in a way waiting will not mend:
+    //
+    //   gone for good  the package manager no longer resolves it as a TTS
+    //                  service (uninstalled, turned off)             -> move
+    //   FAIL_AWAY      no client, not ready, re-bound, its process died, no
+    //                  engine could take the language, or "voice data not
+    //                  installed yet" (ERROR_NOT_INSTALLED_YET)       -> stay
+    //   FAIL_LOAD      it answered and refused the language: move only for a
+    //                  lasting refusal (voiceLoadLasting: no data, or voices
+    //                  listed and none installed for it)
+    //   FAIL_SPEAK     it took the chunk and failed it (onError, a refused or
+    //                  throwing speak): move while it is up and answering; one
+    //                  found dead on the way (clientIsDead) is away    -> stay
+    //
+    // Staying costs nothing audible: the next load finds the engine still away
+    // and the same search speaks with the engine that took over, until the
+    // engine is back (its restore, the scan, its package broadcasts) and the
+    // language is read with its own voice again. The startup walk's own
+    // exemption (walkPending) is unchanged; Google mode never moves a setting.
+    private fun engineGoneForGood(rawPkg: String): Boolean =
+        rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)
+    private fun engineUpAndAnswering(rawPkg: String): Boolean {
+        val wrapper = wrapperFor(rawPkg) ?: return false
+        return wrapper.state == 2 && !wrapper.restoring && !wrapper.processGone && wrapper.tts != null
+    }
+    // The answers that need no call first; the package manager (one binder call)
+    // only when they say "for now", which is the only case it can change.
+    private fun failureIsLasting(rawPkg: String, kind: Int): Boolean {
+        if (rawPkg.isEmpty()) return false
+        val byKind = when (kind) {
+            FAIL_LOAD -> voiceLoadLasting
+            FAIL_SPEAK -> engineUpAndAnswering(rawPkg)
+            else -> false
+        }
+        return byKind || engineGoneForGood(rawPkg)
+    }
+    // The engine standing in for an app's language while its own is away, kept
+    // from one utterance to the next ("appPkg|iso3" -> (engine, locale)), so the
+    // search (and the load it proves the engine with) runs once per outage and
+    // not on every utterance for every language of the app -- what the old
+    // rewrite cost once. Dropped when the app's own engine is usable again, or
+    // when the stand-in itself cannot be used.
+    private val appStandInCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private fun mayMoveSetting(lang: String, rawPkg: String, kind: Int): Boolean =
+        !walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&
+            failureIsLasting(rawPkg, kind)
     private fun switchToAlternative(lang: String, excluded: Set<String>, setUp: Boolean, why: String): String? {
         if (!backupFor(lang)) return null
         try {
@@ -2942,7 +3036,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- no other working engine speaks " + lang)
                 return null
             }
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- speaking " + lang + " with " + target.first + " " + target.second)
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- speaking " + lang + " with " + target.first + " " + target.second +
+                (if (setUp && modeInt != 3) "" else " for now; its setting stays"))
             if (setUp && modeInt != 3) setUpAlternative(lang, target.first, target.second)
             return target.first
         } catch (ex: Throwable) {
@@ -3065,13 +3160,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         voice.variant = "*Default"
         try { LangStore.persistAppLangVoice(this, appPkg, voice.iso3, later = true) } catch (_: Throwable) { }
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, voice.iso3 + " in " + appPkg + " is now set up on " + pkg + " " + loc)
-    }
-    // At the start of an utterance (appVoiceForLang): the app's engine is gone.
-    // True when another engine took over and the app's voice now names it.
-    private fun switchAppVoice(appPkg: String, voice: LangStore.AppLangVoice, excluded: Set<String>, why: String): Boolean {
-        val target = synchronized(this) { findAppBackup(voice.iso3, excluded, why) } ?: return false
-        setUpAppAlternative(appPkg, voice, target.first, target.second.toString())
-        return true
     }
     // THE ENGINE-GONE FALLBACK WAS HERE AND IS REMOVED (owner, 2026-09-17:
     // "vah sahi tarike se hua nahin hai ... to usko code hata dena, uski jarurat
@@ -3920,19 +4008,44 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // uninstalled engine therefore costs the app its own voice, never the
         // speech.
         val appVoiceMemo = HashMap<String, LangStore.AppLangVoice?>()
+        // The engine an app's language is read with for THIS utterance while its
+        // own engine is away (Invert TTS): (engine, locale). The app's voice
+        // keeps naming its own engine, so it is back the moment that engine is.
+        val appStandIns = HashMap<String, Pair<String, String>>()
         fun appVoiceForLang(iso3: String): LangStore.AppLangVoice? {
             if (appSetup == null) return null
             if (appVoiceMemo.containsKey(iso3)) return appVoiceMemo[iso3]
             val voice = appSetup.voiceFor(iso3)
+            val standInKey = appSetup.pkg + "|" + iso3
             val usable = if (voice == null || !voice.configured()) null
-                else if (appEngineUsable(voice.enginePkg)) voice
-                // The app's Backup TTS: its engine is gone (not one we hold, or
-                // dead), so another engine that speaks the language takes over and
-                // is set up for the app -- what the main Backup TTS does when a
-                // language's engine cannot load it. Not while the startup walk has
-                // simply not reached that engine.
-                else if (voice.backup && !walkPending(voice.enginePkg) &&
-                         switchAppVoice(appSetup.pkg, voice, setOf(normPkg(voice.enginePkg)), voice.enginePkg + " is not available")) voice
+                else if (appEngineUsable(voice.enginePkg)) { appStandInCache.remove(standInKey); voice }
+                // The app's Invert TTS: its engine is not one we can speak with
+                // now (not one we hold, or dead), so another engine that speaks
+                // the language takes over. The app's voice is moved to it only
+                // when its engine is gone for good (failureIsLasting); otherwise
+                // that engine stands in until the app's own is usable again. Not
+                // while the startup walk has simply not reached the engine.
+                else if (voice.backup && !walkPending(voice.enginePkg)) {
+                    val kept = appStandInCache[standInKey]
+                    if (kept != null && appEngineUsable(kept.first)) { appStandIns[iso3] = kept; voice }
+                    else {
+                        val target = synchronized(this) {
+                            findAppBackup(voice.iso3, setOf(normPkg(voice.enginePkg)), voice.enginePkg + " is not available")
+                        }
+                        if (target == null) { appStandInCache.remove(standInKey); null }
+                        else {
+                            if (failureIsLasting(voice.enginePkg, FAIL_AWAY)) {
+                                appStandInCache.remove(standInKey)
+                                setUpAppAlternative(appSetup.pkg, voice, target.first, target.second.toString())
+                            } else {
+                                val standIn = Pair(target.first, target.second.toString())
+                                appStandIns[iso3] = standIn
+                                appStandInCache[standInKey] = standIn
+                            }
+                            voice
+                        }
+                    }
+                }
                 else null
             appVoiceMemo[iso3] = usable
             return usable
@@ -4273,9 +4386,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 else -> "eng"
             } else chunk.iso3()
             val voice = appVoiceForLang(appLang) ?: continue
-            chunk.forcedEngine = voice.enginePkg
-            chunk.forcedLocale = voice.localeTag
-            chunk.forcedVariant = voice.variant
+            val standIn = appStandIns[appLang]
+            chunk.forcedEngine = standIn?.first ?: voice.enginePkg
+            chunk.forcedLocale = standIn?.second ?: voice.localeTag
+            chunk.forcedVariant = if (standIn != null) "*Default" else voice.variant
             appChunkVoices[chunk] = voice
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "app " + appSetup.pkg + ": " + appLang + " -> " + voice.enginePkg + " " + voice.localeTag + " " + voice.variant }
         }
@@ -4465,7 +4579,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var retryCount = 0
         val failedThisUtterance = HashSet<String>()
         lateinit var speakChunkRef: (Boolean) -> Unit
-        fun retryChunkElsewhere(failedRawPkg: String, why: String): Boolean {
+        fun retryChunkElsewhere(failedRawPkg: String, why: String, kind: Int): Boolean {
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return false
             if (bypassed) return false
             val pair = currentPair ?: return false
@@ -4478,7 +4592,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 failedThisUtterance.add(normPkg(failedRawPkg))
                 val target = synchronized(this) { findAppBackup(appVoice.iso3, failedThisUtterance, why) } ?: return false
                 val loc = target.second.toString()
-                if (!walkPending(failedRawPkg)) setUpAppAlternative(appSetup.pkg, appVoice, target.first, loc)
+                // The app's voice moves only when ITS engine failed for good (see
+                // failureIsLasting); a stand-in failing leaves it naming its own.
+                if (!walkPending(failedRawPkg) && isSameEnginePkg(appVoice.enginePkg, failedRawPkg) &&
+                    failureIsLasting(failedRawPkg, kind)) {
+                    appStandInCache.remove(appSetup.pkg + "|" + appVoice.iso3)
+                    setUpAppAlternative(appSetup.pkg, appVoice, target.first, loc)
+                } else appStandInCache[appSetup.pkg + "|" + appVoice.iso3] = Pair(target.first, loc)
                 // This chunk and every later one with this voice go to the engine
                 // that took over (the chunks carry the engine they load).
                 pair.second.forcedEngine = target.first; pair.second.forcedLocale = loc; pair.second.forcedVariant = "*Default"
@@ -4497,7 +4617,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (currentPairLang.isEmpty() || failedRawPkg.isEmpty()) return false
             failedThisUtterance.add(normPkg(failedRawPkg))
             synchronized(this) {
-                switchToAlternative(currentPairLang, failedThisUtterance, !walkPending(failedRawPkg), why)
+                switchToAlternative(currentPairLang, failedThisUtterance, mayMoveSetting(currentPairLang, failedRawPkg, kind), why)
             } ?: return false
             // A prefetch is "the last load", and it is only reusable while it still
             // is: switchToAlternative has just loaded this chunk's language on
@@ -4597,7 +4717,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (myGeneration != synthesisGeneration) return@post
                 val moved = try {
                     cancelAhead(false)
-                    retryChunkElsewhere(rawPkg, rawPkg + " died while speaking")
+                    retryChunkElsewhere(rawPkg, rawPkg + " died while speaking", FAIL_AWAY)
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "retry after engine death: " + ex.toString()); false
                 }
@@ -4893,7 +5013,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // Already handed over (its process died first, and that
                         // path moved the chunk): the chunk is someone else's now.
                         if (speakingPkg != wrapper.pkg) return@post
-                        val moved = try { retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " failed with error " + code) } catch (ex: Throwable) {
+                        val kind = if (code == TextToSpeech.ERROR_NOT_INSTALLED_YET) FAIL_AWAY else FAIL_SPEAK
+                        val moved = try { retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " failed with error " + code, kind) } catch (ex: Throwable) {
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "retry after error: " + ex.toString()); false
                         }
                         if (!moved) endSynthesis(callback, n)
@@ -5193,14 +5314,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // backup -- out of it, and for a language with no main engine
                 // (an app may have any language) was "" = no retry at all.
                 val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else LangStore.engineFor(effectiveLang, modeInt)
-                if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang)) return
+                if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang, FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine index out of range")
                 return
             }
             val wrapper = enginePool[engineIndex]
             val tts = wrapper.tts ?: run {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "mTTSIndex refers null tts.")
-                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " has no client")) return
+                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " has no client", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine has no TextToSpeech")
                 return
             }
@@ -5209,7 +5330,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // speak() on it can only fail, one binder call later.
             if (wrapper.state != 2) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is not ready (state " + wrapper.state + ")")
-                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not ready")) return
+                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not ready", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine is not ready")
                 return
             }
@@ -5251,7 +5372,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     "client for " + wrapper.rawPkg + " is bound to " + boundNow +
                     " -- not speaking through it")
                 try { clientIsDead(wrapper, "its client was re-bound to " + boundNow) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore after re-bind: " + ex.toString()) }
-                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not reachable")) return
+                if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not reachable", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine client re-bound to another engine")
                 return
             }
@@ -5367,7 +5488,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     } else {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Speaking failed!!!")
                         speakRefused(wrapper, tts, "refused to speak")
-                        if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " refused to speak")) {
+                        if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " refused to speak", FAIL_SPEAK)) {
                             // the chunk is being spoken elsewhere
                         } else if (first) {
                             finishCallback(callback)
@@ -5378,7 +5499,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                 } catch (ex: Exception) {
                     speakRefused(wrapper, tts, "threw on speak")
-                    if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " threw on speak")) {
+                    if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " threw on speak", FAIL_SPEAK)) {
                         // the chunk is being spoken elsewhere
                     } else if (first) {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onSynthesis Error: " + ex.message)
@@ -5884,6 +6005,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile private var fgPkgCacheAt = 0L
         // The wall time the last answered query ran to (see foregroundAppPackage).
         @Volatile private var fgQueriedTo = 0L
+        // What kind of failure handed a chunk over (failureIsLasting).
+        private const val FAIL_AWAY = 0
+        private const val FAIL_LOAD = 1
+        private const val FAIL_SPEAK = 2
         private const val FG_CACHE_MS = 800L
         private const val FG_EVENT_WINDOW_MS = 10L * 60L * 1000L
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
@@ -6013,7 +6138,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var mixNonLatinLang = ""
         @Volatile @JvmField var keepAliveFlag = false
         // "Backup TTS", PER LANGUAGE (owner, 2026-10-06; it was one global
-        // switch on the Advanced tab from 2026-09-23). The iso3 codes it is on
+        // switch on the Advanced tab from 2026-09-23). Shown as "Invert TTS"
+        // since 2026-11-12 (the owner's name; the key and these names stay, so
+        // nothing stored changes) -- and since then a failure moves the setting
+        // only when the language's own engine failed for good (failureIsLasting).
+        // The iso3 codes it is on
         // for, set on the Voice setup screen of each language; an immutable set
         // replaced whole, so a reader on any thread sees one consistent answer.
         // Gates every automatic engine substitution for THAT language:

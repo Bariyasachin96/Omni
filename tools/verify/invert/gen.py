@@ -1,0 +1,117 @@
+# Lifts the REAL Invert TTS decision out of EasyVoiceTtsService.kt -- the
+# functions that classify a failure and decide whether the language's setting
+# moves, and the exact lines at the call sites that use them -- into a fake
+# service run by Driver.kt. See run.sh.
+import os, re, sys
+svc, driver, out = sys.argv[1:4]
+text = open(svc, encoding="utf-8").read()
+NEG = os.environ.get("EV_NEG", "")
+
+def block(start):
+    j = text.index("{", start); depth = 0
+    while True:
+        c = text[j]
+        if c == "{": depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0: return text[start:j+1]
+        elif c == '"':
+            j += 1
+            while text[j] != '"':
+                if text[j] == "\\": j += 1
+                j += 1
+        j += 1
+
+def fun(name):
+    m = re.search(r"^([ \t]*)(?:private |override )?fun " + name + r"\(", text, re.M)
+    if not m: sys.exit("no fun " + name)
+    i = m.start(); indent = len(m.group(1))
+    eol = text.index("\n", i)
+    head = text[i:eol]
+    if "{" not in head:
+        # expression body: the head and every following line indented deeper
+        k = eol
+        while True:
+            nxt_end = text.index("\n", k + 1)
+            nxt = text[k+1:nxt_end]
+            if nxt.strip() and len(nxt) - len(nxt.lstrip()) > indent: k = nxt_end
+            else: break
+        return text[i:k]
+    return block(i)
+
+def stmt(start, nlines):
+    i = text.index(start)
+    a = text.rindex("\n", 0, i) + 1
+    b = a
+    for _ in range(nlines): b = text.index("\n", b) + 1
+    lines = text[a:b].rstrip("\n").split("\n")
+    pad = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
+    return "\n".join("        " + l[pad:] for l in lines)
+
+FUNS = ["setLanguageFailed", "clientIsDead", "engineGoneForGood", "engineUpAndAnswering",
+        "failureIsLasting", "mayMoveSetting", "switchToAlternative", "wrapperFor", "normPkg",
+        "isSameEnginePkg", "walkPending", "appEngineUsable", "findAppBackup"]
+body = "\n".join(fun(n) for n in FUNS)
+body = body.replace("private fun", "fun").replace("LangStore.AppLangVoice", "AppVoice")
+sites = """
+    // onLoadLanguage, after its load failed
+    fun loadSite(lang: String, enginePkg: String) {
+%s
+    }
+    // retryChunkElsewhere, a chunk spoken with a language's main voice
+    fun speakSite(currentPairLang: String, failedThisUtterance: HashSet<String>, failedRawPkg: String, kind: Int, why: String) {
+%s
+    }
+    // retryChunkElsewhere, a chunk spoken with an app's voice
+    fun appRetrySite(appSetup: AppSetup, appVoice: AppVoice, target: Pair<String, java.util.Locale>, failedRawPkg: String, kind: Int) {
+        val loc = target.second.toString()
+%s
+    }
+    // appVoiceForLang, a local function of onSynthesizeTextImpl, where appSetup is
+    // the utterance's own val
+    fun appVoiceAt(appSetup: AppSetup?, iso3: String): AppVoice? {
+%s
+        return appVoiceForLang(iso3)
+    }
+    // the listener's onError hand-over
+    fun errorKind(code: Int): Int {
+%s
+        return kind
+    }
+""" % (stmt("if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(enginePkg))", 1),
+       stmt("switchToAlternative(currentPairLang, failedThisUtterance,", 1),
+       stmt("if (!walkPending(failedRawPkg) && isSameEnginePkg(appVoice.enginePkg, failedRawPkg) &&", 5),
+       "\n".join("        " + l[8:] if l.startswith("        ") else l for l in fun("appVoiceForLang").replace("LangStore.AppLangVoice", "AppVoice").split("\n")),
+       stmt("val kind = if (code == TextToSpeech.ERROR_NOT_INSTALLED_YET)", 1))
+body += "\n" + sites
+# Negatives: each puts back one piece of the old behaviour, or breaks one piece
+# of the new; a scenario must then FAIL.
+NEGS = {
+    # every failure moves the setting again (the code before 2026-11-12)
+    "always": [("!walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&\n            failureIsLasting(rawPkg, kind)",
+                "!walkPending(rawPkg)")],
+    # an engine with no voices yet counts as refusing for good
+    "noempty": [("val lasting = voices.isNotEmpty() && installedForLang == 0", "val lasting = installedForLang == 0")],
+    # a voice listed as not installed counts as one it can speak
+    "nofeature": [("v.locale.isO3Language == locale.isO3Language &&\n                          v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true",
+                   "v.locale.isO3Language == locale.isO3Language")],
+    # an uninstalled engine is not noticed
+    "nogone": [("rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)", "false")],
+    # a stand-in that fails moves the language off its own engine
+    "nostandin": [("isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&", "")],
+    # the repeated refusal forgets what kind it was
+    "noagain": [("            voiceLoadLasting = wrapper.refusedLasting\n", "")],
+    # an app's stand-in that fails moves the app's voice
+    "noappguard": [("isSameEnginePkg(appVoice.enginePkg, failedRawPkg) &&", "")],
+    # an app's stand-in is searched for again on every utterance
+    "nocache": [("if (kept != null && appEngineUsable(kept.first))", "if (kept != null && appEngineUsable(kept.first) && System.nanoTime() < 0)")],
+    # an app's stand-in outlives the outage: kept after its own engine is back
+    "nodrop": [("else if (appEngineUsable(voice.enginePkg)) { appStandInCache.remove(standInKey); voice }",
+                "else if (appStandInCache[standInKey] == null && appEngineUsable(voice.enginePkg)) voice")],
+}
+if NEG:
+    for a, b in NEGS[NEG]:
+        if a not in body: sys.exit("negative " + NEG + ": text not found")
+        body = body.replace(a, b, 1)
+d = open(driver, encoding="utf-8").read()
+open(out, "w", encoding="utf-8").write(d.replace("    //LIFTED//", body))

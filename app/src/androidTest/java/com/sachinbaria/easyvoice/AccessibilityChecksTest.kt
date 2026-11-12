@@ -416,7 +416,7 @@ class AccessibilityChecksTest {
         check { VoiceScreen(0, 3, { }) { null } }
     }
 
-    // The per-language Backup TTS switch ON (it moved here from the Advanced
+    // The per-language Invert TTS switch ON (it moved here from the Advanced
     // tab on 2026-10-06), so its checked state is measured too.
     @Test
     fun voiceSetupBackupOn() {
@@ -925,13 +925,13 @@ class AccessibilityChecksTest {
     }
 
     // The app's voice for a language is the main voice screen with every
-    // option: the voice, variant, Test, the sliders, Default, Backup TTS,
+    // option: the voice, variant, Test, the sliders, Default, Invert TTS,
     // Dedicated engines, Previous/Next.
     @Test
     fun appVoiceSetup() {
         seedApps()
         check { VoiceScreen(0, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
-        rule.onNodeWithContentDescription("Backup TTS").assertExists()
+        rule.onNodeWithContentDescription("Invert TTS").assertExists()
     }
 
     // A language with no voice of the app's own: "*Disabled" chosen and the
