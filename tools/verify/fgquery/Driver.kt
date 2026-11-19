@@ -31,14 +31,24 @@ class FQuery(val begin: Long, val end: Long, val types: IntArray?) {
 }
 class FStats(val packageName: String, val lastTimeUsed: Long)
 class Ev(val time: Long, val type: Int, val pkg: String, val storedAt: Long)
-class FUsm(private val events: List<Ev>) {
+// filterMode (Android 15's filtered query, 2026-11-19): 0 it works, as AOSP's
+// does; 1 a build where it answers nothing at all; 2 one where it throws now
+// and then. The new code trusts an empty filtered answer only once the filtered
+// query has found a resume on that phone, and never when it threw.
+class FUsm(private val events: List<Ev>, private val filterMode: Int = 0, seed: Long = 0L) {
+    private val throwRnd = java.util.Random(seed)
     var eventsSent = 0L        // events marshalled to the caller (the binder cost)
     var eventQueries = 0
     var statsQueries = 0
     private fun visible(b: Long, e: Long, types: IntArray?): List<Ev> =
         events.filter { it.storedAt <= Fake.wall && it.time >= b && it.time < e && (types == null || it.type in types) }
     fun queryEvents(b: Long, e: Long): FEvents { eventQueries++; val l = visible(b, e, null); eventsSent += l.size; return FEvents(l) }
-    fun queryEvents(q: FQuery): FEvents { eventQueries++; val l = visible(q.begin, q.end, q.types); eventsSent += l.size; return FEvents(l) }
+    fun queryEvents(q: FQuery): FEvents {
+        eventQueries++
+        if (filterMode == 1) return FEvents(emptyList())
+        if (filterMode == 2 && throwRnd.nextInt(10) < 3) throw IllegalStateException("filtered query failed")
+        val l = visible(q.begin, q.end, q.types); eventsSent += l.size; return FEvents(l)
+    }
     fun queryUsageStats(interval: Int, b: Long, e: Long): List<FStats> {
         statsQueries++
         val last = HashMap<String, Long>()
@@ -63,9 +73,13 @@ fun main(args: Array<String>) {
     var fromEventSame = 0L; var fromEventDiffer = 0L
     var fallbackOldRight = 0L; var fallbackNewRight = 0L; var fallbackCases = 0L
     var oldSent = 0L; var newSent = 0L; var oldStats = 0; var newStats = 0
+    var oldEventQueries = 0L; var newEventQueries = 0L
     var examples = 0
     for (h in 0 until histories) {
         val sdk = if (h % 2 == 0) 34 else 35
+        // on Android 15: mostly a build whose filtered query works, some where it
+        // answers nothing, some where it throws now and then
+        val filterMode = if (sdk < 35) 0 else when (h % 10) { 1, 3 -> 1; 5 -> 2; else -> 0 }
         // A day of switching between apps: resumes, their pauses, and other
         // events (interactions, notifications) of every app in between.
         val evs = ArrayList<Ev>()
@@ -97,9 +111,9 @@ fun main(args: Array<String>) {
         fun truthAt(w: Long): String? { var a: String? = null; for (r in resumes) if (r.first <= w) a = r.second; return a }
         // Both versions start fresh and are asked at the same moments.
         for (side in 0..1) {
-            if (side == 0) { OldFg.fgPkgCache = null; OldFg.fgPkgCacheAt = 0L } else { NewFg.fgPkgCache = null; NewFg.fgPkgCacheAt = 0L; NewFg.fgQueriedTo = 0L }
+            if (side == 0) { OldFg.fgPkgCache = null; OldFg.fgPkgCacheAt = 0L } else { NewFg.fgPkgCache = null; NewFg.fgPkgCacheAt = 0L; NewFg.fgQueriedTo = 0L; NewFg.resumedQueryAnswered = false }
         }
-        val usmOld = FUsm(evs); val usmNew = FUsm(evs)
+        val usmOld = FUsm(evs, filterMode, h.toLong()); val usmNew = FUsm(evs, filterMode, h.toLong())
         var w = startT + 500
         val endT = t
         val uptime0 = 50_000L
@@ -133,13 +147,15 @@ fun main(args: Array<String>) {
             w += when (rnd.nextInt(12)) { 0 -> 60_000L + rnd.nextInt(10 * 60_000); 1 -> 5_000L + rnd.nextInt(30_000); else -> 200L + rnd.nextInt(2_500) }
         }
         oldSent += usmOld.eventsSent; newSent += usmNew.eventsSent; oldStats += usmOld.statsQueries; newStats += usmNew.statsQueries
+        oldEventQueries += usmOld.eventQueries; newEventQueries += usmNew.eventQueries
     }
     println("$histories histories, $queries lookups ($cached answered from the 800 ms cache, the same in both)")
     println("  old answer from an event (a resume in the last ten minutes): new the same $fromEventSame, different $fromEventDiffer")
     println("  old fell back to the most recently used app ($fallbackCases): right old $fallbackOldRight, new $fallbackNewRight")
     println("  events sent to us: old $oldSent, new $newSent; usage-stats queries: old $oldStats, new $newStats")
+    println("  event queries (binder calls before the first word): old $oldEventQueries, new $newEventQueries")
     // Same answers, and never more asked of the system than before.
-    if (fromEventDiffer > 0 || fallbackNewRight < fallbackOldRight || newSent > oldSent || newStats > oldStats) {
+    if (fromEventDiffer > 0 || fallbackNewRight < fallbackOldRight || newSent > oldSent || newStats > oldStats || newEventQueries > oldEventQueries) {
         println("FAIL"); kotlin.system.exitProcess(1)
     }
     println("ALL PASS")

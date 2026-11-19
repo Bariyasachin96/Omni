@@ -201,13 +201,41 @@ class Scenario(val seed: Int) {
     // Drawn after everything else, so the scenarios above are unchanged.
     var raceKind = 0
     var raceAnchor: String? = null
+    val appSetup: LangStore.AppSetup? get() = appCached
+    private var appCached: LangStore.AppSetup? = null
+    private var appDrawn = false
+    fun drawApp() { if (!appDrawn) { appDrawn = true; appCached = appSetupFor(this) } }
     init {
         if (interrupt == null && death == null && r.nextInt(3) == 0) {
             raceKind = 1 + r.nextInt(4)
             if (raceKind >= 3) { val c0 = utts[0].chunks; raceAnchor = c0[r.nextInt(c0.size)].text }
             if (utts.size == 1) utts.add(utt(1 + r.nextInt(3)))
         }
+        drawApp()
     }
+}
+
+// ---------------- an app in front (2026-11-19) ----------------
+// Half the scenarios have one: some of the languages are read with the app's
+// own voice -- an engine of their own, a variant, a rate, volume and pitch, and
+// its Invert TTS switch. Drawn with their own random numbers, so every scenario
+// is otherwise the one it was.
+val APPS = System.getenv("EV_APPS") != "0"
+fun appSetupFor(sc: Scenario): LangStore.AppSetup? {
+    if (!APPS) return null
+    val r = java.util.Random(sc.seed * 7919L + 13)
+    if (r.nextInt(2) == 0) return null
+    val list = ArrayList<LangStore.AppLangVoice>()
+    for (l in sc.langs) if (r.nextInt(3) > 0) {
+        val v = LangStore.AppLangVoice(l)
+        v.enginePkg = sc.engines[r.nextInt(3)]
+        v.localeTag = l
+        v.variant = if (r.nextInt(3) == 0) "*Default" else "v" + r.nextInt(4)
+        v.speed = 50 + r.nextInt(150); v.volume = 30 + r.nextInt(70); v.pitch = 50 + r.nextInt(150)
+        v.backup = r.nextBoolean()
+        list.add(v)
+    }
+    return if (list.isEmpty()) null else LangStore.AppSetup("com.example.app", list)
 }
 
 // ---------------- the clock ----------------
@@ -477,9 +505,23 @@ class XSvc(val run: Run) : Svc {
     fun failureIsLasting(raw: String, kind: Int): Boolean = true
     fun mayMoveSetting(lang: String, raw: String, kind: Int): Boolean = !walkPending(raw)
     val appStandInCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
-    fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {}
+    // The forced load of a chunk with an app's voice (2026-11-19): engineIndex on
+    // the engine it names, and the client's voice is that app voice -- labelled
+    // "app/<language>/<variant>" (exact, as an app's load is) so a chunk spoken
+    // with any other voice, or a load made the wrong way, is a different voice.
+    fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {
+        val norm = normPkg(p)
+        var idx = -1
+        for (i in 0 until enginePool.size) if (enginePool[i].pkg == norm && enginePool[i].state == 2) { idx = i; break }
+        engineIndex = idx
+        if (idx >= 0) {
+            val w = enginePool[idx]
+            val cl = w.tts
+            if (cl == null || cl.engine.dead) clientIsDead(w, "load") else cl.lang = (if (exact) "app/" else "forced/") + l.language + "/" + v
+        }
+    }
     fun awaitAppEngineStarting(rawPkg: String) {}
-    fun parseVoiceNameAsLocale(s: String?): Locale? = null
+    fun parseVoiceNameAsLocale(s: String?): Locale? = if (s.isNullOrEmpty()) null else Locale(s)
     fun switchToAlternative(lang: String, excluded: Set<String>, setUp: Boolean, why: String): String? {
         if (!engineFallbackFlag) return null
         for (raw in run.sc.engines) {
@@ -496,9 +538,17 @@ class XSvc(val run: Run) : Svc {
         }
         return null
     }
-    // An app's Backup TTS (2026-11-10): speakpipe runs the switch-OFF path, where
-    // no chunk has an app's voice, so these are never reached.
-    fun findAppBackup(lang: String, excluded: Set<String>, why: String): Pair<String, Locale>? = null
+    // An app's Invert TTS (2026-11-10): the first live engine, not one that
+    // failed this utterance, that speaks the language -- as switchToAlternative
+    // finds one for a language's own voice.
+    fun findAppBackup(lang: String, excluded: Set<String>, why: String): Pair<String, Locale>? {
+        for (raw in run.sc.engines) {
+            if (excluded.contains(normPkg(raw))) continue
+            if (!run.sc.supports[raw]!!.contains(lang)) continue
+            for (w in enginePool) if (w.rawPkg == raw && w.state == 2 && w.tts?.engine?.dead == false) return Pair(raw, Locale(lang))
+        }
+        return null
+    }
     fun setUpAppAlternative(appPkg: String, voice: LangStore.AppLangVoice, pkg: String, loc: String) {}
     // the ADPF report (2026-10-07) has no scheduler to report to here
     fun reportSynthesisWork(nanos: Long) {}
@@ -575,6 +625,11 @@ fun leakOf(run: Run, sc: Scenario): Double {
     val lim = t + sc.dStop + 3.0
     return run.plays.filter { it.utt == 0 && it.end > lim }.sumOf { it.end - lim }
 }
+// the chunks of an utterance heard to the end (before its interrupt), in order
+fun fullOf(run: Run, utt: Int): List<String> {
+    val until = run.interruptAt[utt] ?: Double.MAX_VALUE
+    return run.plays.filter { it.utt == utt && !it.cut && !it.errored && it.end <= until }.sortedBy { it.start }.map { it.key() }
+}
 fun summary(run: Run, utt: Int): String {
     // An interrupted utterance is compared up to its interrupt: what plays after
     // it is the stop's business, counted on its own below.
@@ -593,6 +648,7 @@ fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 100000
     if (args.getOrNull(1) == "dump") {
         val sc = Scenario(n)
+        println("app " + sc.appSetup?.langs?.map { it.iso3 + ":" + it.enginePkg + "/" + it.variant + (if (it.backup) "+b" else "") })
         println("mode ${sc.mode} fb ${sc.fallback} lat ${sc.latency} cfg ${sc.config} faults ${sc.faults.mapValues { "${it.value.immediate}/${it.value.at.toInt()}/${it.value.code}" }} death ${sc.death} int ${sc.interrupt} mainHop ${sc.mainHop} dStop ${sc.dStop}")
         for (u in sc.utts) println("  utt " + u.chunks.map { it.text + "(" + it.type + "," + it.dur.toInt() + ")" } + " firstLoad=" + u.firstLoad)
         for (newCode in listOf(false, true)) {
@@ -607,6 +663,8 @@ fun main(args: Array<String>) {
     }
     var differ = 0; var cases = 0; var chunksHeard = 0
     var gapOld = 0.0; var gapNew = 0.0; var gapsCompared = 0; var newLonger = 0
+    var appScenarios = 0; var appGapOld = 0.0; var appGapNew = 0.0; var appGaps = 0
+    var startsLater = 0; var longerButSooner = 0
     var leakOld = 0; var leakNew = 0; var leakOldMs = 0.0; var leakNewMs = 0.0
     var glitch = 0; var glitchMs = 0.0; var hangOld = 0; var hangNew = 0; var cutLaterNew = 0; var cutLaterOld = 0
     var wrongOld = 0; var wrongNew = 0; var fixedWrong = 0; var afterFix = 0
@@ -619,6 +677,10 @@ fun main(args: Array<String>) {
     // an utterance (after the first) ended while its own audio still played --
     // a callback of an older utterance set the flags every utterance shares
     var endedEarlyOld = 0; var endedEarlyNew = 0
+    // kind 3/4 anchored to a chunk the new code queues ahead (an app's voice,
+    // 2026-11-19): that chunk is handed to its engine sooner, so the interrupt
+    // tied to that moment comes sooner too
+    var raceSooner = 0; var raceSoonerCuts = 0; var afterSooner = 0; var cutWhilePlaying = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
         val o = runOne(Scenario(seed), false)
@@ -626,6 +688,7 @@ fun main(args: Array<String>) {
         val w = runOne(Scenario(seed), true)
         EasyVoiceLogger.loggingOn = true
         cases++
+        if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
         // a late stop of utterance 0 (kind 2) leaves utterance 1 fresh: the new
         // code asks its callback with start(), which starts it -- allowed there only
@@ -650,12 +713,20 @@ fun main(args: Array<String>) {
         // both versions; an utterance the old code got wrong and the new one
         // gets right is a fix, not a difference -- and a new wrong voice fails.
         val wantLang = HashMap<String, String>()
-        for (c in sc.utts.flatMap { it.chunks }) if (c.lang != "xxx") wantLang[c.text] = c.lang
+        // a chunk of a language the app in front has its own voice for wants THAT
+        // voice: "app/<language>/" and any variant (its own, or "*Default" on the
+        // engine its Invert TTS moved it to)
+        val appLangs = sc.appSetup?.langs?.map { it.iso3 }?.toSet() ?: emptySet()
+        for (c in sc.utts.flatMap { it.chunks }) if (c.lang != "xxx") wantLang[c.text] = if (c.lang in appLangs) "app/" + c.lang + "/" else c.lang
+        fun langOk(want: String, got: String) = if (want.startsWith("app/")) got.startsWith(want) else got == want
         // (cut or failed ones too: an attempt in the wrong language is the fault
         // whatever happened to it afterwards)
         // Counted at speak(), so one an engine refused at once counts too.
-        fun wrongIn(run: Run, u: Int) = run.attempts.count { it.first == u && wantLang[it.second] != null && wantLang[it.second] != it.third }
+        fun wrongIn(run: Run, u: Int) = run.attempts.count { it.first == u && wantLang[it.second] != null && !langOk(wantLang[it.second]!!, it.third) }
         val differentUtts = HashSet<Int>()
+        // kind 3/4 tied to a chunk the new code handed to its engine sooner
+        val soonerRace = (sc.raceKind == 3 || sc.raceKind == 4) && w.interruptAt[0] != null &&
+            (o.interruptAt[0] == null || w.interruptAt[0]!! < o.interruptAt[0]!! - 1e-6)
         var firstFixed = -1
         // An utterance held in AOSP's queue behind one the reader had stopped:
         // its start after the moment it was asked for. The new code must hold none.
@@ -696,10 +767,33 @@ fun main(args: Array<String>) {
                 continue
             }
             if ((sc.raceKind == 3 || sc.raceKind == 4) && u == 0 && o.lateUtt0 > 0 && summary(o, 0) != summary(w, 0)) { oldLeakHarm++; continue }
+            // Kind 3/4 is tied to the moment its chunk is handed to the engine.
+            // Queued ahead, that moment comes sooner (an app's voice since
+            // 2026-11-19), and so does the interrupt: utterance 0 then hears
+            // less, but only what the old code heard first, in that order.
+            // (Or it came only in the new run: the old one never handed that
+            // chunk to an engine -- an error ended utterance 0 first.)
+            if (soonerRace && u == 0) {
+                differentUtts.add(0)
+                val fo = fullOf(o, 0); val fn = fullOf(w, 0)
+                if (fn.size <= fo.size && fo.subList(0, fn.size) == fn) { raceSooner++; continue }
+                if (why == null) why = "new: kind ${sc.raceKind} came sooner and utterance 0 heard what the old code did not\n   old $fo\n   new $fn"
+                continue
+            }
             val so = summary(o, u); val sn = summary(w, u)
             val wo = wrongIn(o, u); val wn = wrongIn(w, u)
             wrongOld += wo; wrongNew += wn
             if (wn > 0 && why == null) why = "new: a chunk heard in the wrong language in utterance $u"
+            // After a sooner interrupt the two runs no longer share a history (a
+            // chunk's error that the old run met never came in the new one, so
+            // its Invert TTS did not move a language): a later utterance is held
+            // to the rules that do not depend on it -- no hang, no wrong voice,
+            // nothing heard after an interrupt, nothing held -- not to equality.
+            if (soonerRace && u > 0) {
+                if (!w.uttEnd.containsKey(u) && w.callbacks.containsKey(u)) hangNew++
+                if (so != sn) { afterSooner++; differentUtts.add(u) }
+                continue
+            }
             if (so != sn) differentUtts.add(u)
             if (wo > 0 && wn == 0 && firstFixed < 0) firstFixed = u
             if (so != sn && wo > 0 && wn == 0) { fixedWrong++; continue }
@@ -735,11 +829,33 @@ fun main(args: Array<String>) {
             val go = gaps(o); val gn = gaps(w)
             if (u > 0 && oldLeakedHere) continue
             if (u in differentUtts) continue
+            // when each chunk began, counted from its utterance's start
+            fun starts(run: Run): List<Double> {
+                val t0 = run.startedAt[u] ?: 0.0
+                return run.plays.filter { it.utt == u && !it.cut && !it.errored }.sortedBy { it.start }.map { it.start - t0 }
+            }
+            val so = starts(o); val sn = starts(w)
+            if (so.size == sn.size) for (k in so.indices) if (sn[k] > so[k] + 1.0) {
+                startsLater++
+                if (System.getenv("EV_SHOW") == "later") println("later seed $seed utt $u chunk $k old %.1f new %.1f".format(so[k], sn[k]))
+            }
             if (go.size == gn.size) for (k in go.indices) {
                 gapsCompared++; gapOld += go[k]; gapNew += gn[k]
+                if (sc.appSetup != null) { appGaps++; appGapOld += go[k]; appGapNew += gn[k] }
                 if (sc.mainHop < 1.0) { idleN++; idleOld += go[k]; idleNew += gn[k] }
                 if (gn[k] > go[k] + 1e-6) maxLonger = maxOf(maxLonger, gn[k] - go[k])
-                if (gn[k] > go[k] + 1.0) { newLonger++; if (System.getenv("EV_SHOW") == "longer") println("longer seed $seed utt $u gap $k old %.1f new %.1f".format(go[k], gn[k])) }
+                if (gn[k] > go[k] + 1.0) {
+                    // A silence can only grow when the chunk BEFORE it ended
+                    // sooner -- the app's voice queued ahead since 2026-11-19
+                    // plays a chunk up to an engine's whole start-up time earlier,
+                    // and the one after it waits for its own synthesis, which
+                    // could not start before the one in front was promoted. That
+                    // chunk is heard no later than before (startsLater is the
+                    // rule); a silence that grows with the chunk after it heard
+                    // later is a delay.
+                    if (sn.size == so.size && sn[k + 1] <= so[k + 1] + 1e-6) longerButSooner++
+                    else { newLonger++; if (System.getenv("EV_SHOW") == "longer") println("longer seed $seed utt $u gap $k old %.1f new %.1f".format(go[k], gn[k])) }
+                }
                 if (gn[k] < go[k] - 1e-6) queuedUsed++
             }
         }
@@ -751,21 +867,39 @@ fun main(args: Array<String>) {
         // chunk queued ahead, started the moment the chunk in front of it
         // failed and stopped as soon as that error arrived. Anything else is a
         // stop cutting audio it should not have: a difference.
-        fun cuts(run: Run) = run.plays.filter { it.cut }.groupingBy { "${it.utt}|${it.engine}|${it.text}" }.eachCount()
+        // A chunk queued ahead that started as (or just after) the chunk in front
+        // failed, and was stopped by that error's handling within a binder hop --
+        // the cost the queue-ahead has had since 2026-10-01. Set apart in both
+        // runs before cuts are matched, so such a cut can never stand in for (and
+        // use up) the old run's cut of the same chunk at another moment (an app's
+        // chunk queued ahead, 2026-11-19, then killed by its engine's death).
+        fun glitchOf(run: Run, p: Play) = run.plays.any { it.errored && it.engine == p.engine && p.start >= it.end - 1e-6 && p.start <= it.end + 2.0 }
+        fun cuts(run: Run) = run.plays.filter { it.cut && !glitchOf(run, it) }.groupingBy { "${it.utt}|${it.engine}|${it.text}" }.eachCount()
         val co0 = cuts(o); val cn0 = cuts(w)
         val seen = HashMap<String, Int>()
         for (p in w.plays.filter { it.cut }.sortedBy { it.start }) {
+            if (glitchOf(w, p)) { glitch++; glitchMs += p.end - p.start; continue }
             val k = "${p.utt}|${p.engine}|${p.text}"
             val n = (seen[k] ?: 0) + 1; seen[k] = n
             if (n <= (co0[k] ?: 0)) continue
             if (ci != null && p.utt == 0 && p.text == ci.first && w.interruptAt.containsKey(0) && p.end >= w.interruptAt[0]!!) continue
+            // the chunk utterance 0 was playing when its (sooner) kind-3/4
+            // interrupt came: that interrupt's own cut
+            if (soonerRace && p.utt == 0 && p.end >= w.interruptAt[0]!! - 1e-6) { raceSoonerCuts++; continue }
+            // a chunk queued ahead (an app's voice since 2026-11-19) that had
+            // STARTED when the interrupt came -- in the old run it was still on
+            // its way to the engine, not yet heard -- and that the interrupt's
+            // stop cut at once: the stop doing its job on what was playing
+            val iw = w.interruptAt[0]
+            if (p.utt == 0 && iw != null && p.start < iw && p.end >= iw - 1e-6 && p.end <= iw + sc.dStop + 3.0 &&
+                o.plays.none { it.utt == 0 && it.text == p.text && it.start < iw }) { cutWhilePlaying++; continue }
             // started as (or just after) the chunk in front failed, and stopped by
             // that error's handling within a binder hop
             val afterFailure = w.plays.any { it.errored && it.engine == p.engine && p.start >= it.end - 1e-6 && p.start <= it.end + 2.0 }
             // or started in the moment between an interrupt and its stop landing
             // -- the window in which the old code went on playing the chunk in front
             val inStopWindow = p.utt == 0 && w.interruptAt.containsKey(0) && p.end <= w.interruptAt[0]!! + sc.dStop + 3.0 && p.start >= w.interruptAt[0]!!
-            if (afterFailure) { glitch++; glitchMs += p.end - p.start }
+            if (afterFailure) { glitch++; glitchMs += p.end - p.start }   // set apart above; kept for the order of the rest
             else if (inStopWindow) { stopWindow++; stopWindowMs += p.end - p.start }
             else if (p.utt > 0 && oldLeakedHere) oldLeakHarm++
             else if (firstFixed in 0..p.utt) afterFix++
@@ -779,6 +913,9 @@ fun main(args: Array<String>) {
     println("  chunks handed to an engine in a language they do not need: old $wrongOld, new $wrongNew; utterances old got wrong and new gets right: $fixedWrong (what followed from them in the same scenario: $afterFix)")
     println("  silence between chunks: old %.0f ms, new %.0f ms over %d boundaries (%d shorter, %d longer by over 1 ms; the most any was longer: %.1f ms)".format(gapOld, gapNew, gapsCompared, queuedUsed, newLonger, maxLonger))
     println("    of them with the main thread idle (no settings screen busy): old %.0f ms, new %.0f ms over %d boundaries".format(idleOld, idleNew, idleN))
+    println("    of them with an app in front (%d scenarios): old %.0f ms, new %.0f ms over %d boundaries".format(appScenarios, appGapOld, appGapNew, appGaps))
+    println("    a silence longer by over 1 ms only because the chunk before it was heard sooner (the chunk after it no later): $longerButSooner")
+    println("  chunks heard later than before, from their utterance's start, by over 1 ms: $startsLater")
     println("  interrupted audio still playing after its stop: old %d cases %.0f ms, new %d cases %.0f ms".format(leakOld, leakOldMs, leakNew, leakNewMs))
     println("  next utterance changed by that old leak (e.g. ended early by its late error): $oldLeakHarm")
     println("  cuts only one version made: old $cutLaterOld, new (not a failed chunk's queued one) $cutLaterNew")
@@ -792,5 +929,7 @@ fun main(args: Array<String>) {
     println("  next utterance held behind a stopped one: old %d cases %.0f ms, new %d cases %.0f ms".format(heldOld, heldOldMs, heldNew, heldNewMs))
     println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
     println("  an utterance ended while its own audio still played (a late callback of the one before): old $endedEarlyOld, new $endedEarlyNew")
-    if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0) kotlin.system.exitProcess(1)
+    println("  interrupt tied to a chunk the new code queued ahead, so it came sooner (utterance 0 heard a prefix of the old): $raceSooner, the chunk it cut: $raceSoonerCuts, later utterances that went otherwise after it: $afterSooner")
+    println("  a chunk queued ahead already playing when the interrupt came (the old run had not started it), cut by its stop: $cutWhilePlaying")
+    if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 || cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0) kotlin.system.exitProcess(1)
 }

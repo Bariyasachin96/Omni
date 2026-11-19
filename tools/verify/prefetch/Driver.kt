@@ -37,6 +37,10 @@ class Voice(val name: String, val locale: Locale) {
 }
 
 val EAGER = System.getenv("EV_NEG") == "eagerengine"
+// app voices in the scenarios (EV_APPS=0 leaves them out: the scenarios before 2026-11-19)
+val APPS = System.getenv("EV_APPS") != "0"
+// the new order loads an app's voice ahead WITHOUT exact (the main variant lookup)
+val NOTEXACT = System.getenv("EV_NEG") == "appnotexact"
 
 class FakeEngine(val pkg: String) {
     val voices = LinkedHashSet<Voice>()
@@ -131,7 +135,11 @@ class Svc(val engines: List<FakeEngine>) {
 //LIFTED//
 }
 
-class Target(val pkg: String, val locale: Locale, val variant: String, val dedicated: Boolean)
+// exact: a chunk with an APP's voice (per-app voice), loaded the way speakChunk
+// and prefetchAppVoice load it -- exact, never dedicated, its engine always
+// named. Before 2026-11-19 such a chunk was never prefetched at all; since, it
+// is loaded while the chunk before it plays, like a language's.
+class Target(val pkg: String, val locale: Locale, val variant: String, val dedicated: Boolean, val exact: Boolean = false)
 class Scenario(val seed: Long) {
     val rnd = java.util.Random(seed)
     val pkgs = listOf("com.a.tts", "com.b_x.tts", "com.c-y.tts")
@@ -163,6 +171,9 @@ class Scenario(val seed: Long) {
             add(LangEntry(s.pkg.replace("-", "").replace("_", ""), l.toString(), v))
         }
     }
+    // which chunks carry an app's voice: drawn apart, so the draws above (and
+    // every scenario without app voices) are what they were
+    private val rndApp = java.util.Random(seed * 31 + 7)
     val targets = (0 until nChunks).map {
         // Runs of the same engine are what the owner's text has (Hindi and
         // Gujarati on one engine), so keep the engine more often than not.
@@ -170,7 +181,12 @@ class Scenario(val seed: Long) {
         val l = locs[rnd.nextInt(locs.size)]
         val name = s.voices.filter { it.second == l }.map { it.first }
         val v = when (rnd.nextInt(5)) { 0, 1 -> "*Default"; 2 -> name.firstOrNull() ?: "x"; 3 -> ""; else -> "nope" }
-        Target(if (rnd.nextInt(10) == 0) "" else s.pkg, l, v, rnd.nextInt(8) == 0)
+        val emptyPkg = rnd.nextInt(10) == 0
+        val dedicated = rnd.nextInt(8) == 0
+        val exact = APPS && rndApp.nextInt(3) == 0
+        // an app's voice names its engine and has a variant ("*Default" at least)
+        if (exact) Target(s.pkg, l, if (v.isEmpty()) "*Default" else v, false, true)
+        else Target(if (emptyPkg) "" else s.pkg, l, v, dedicated)
     }
 }
 
@@ -187,7 +203,8 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
     val out = ArrayList<String>()
     fun load(i: Int, when_: String) {
         val t = sc.targets[i]
-        svc.loadVoice(t.pkg, t.locale, t.variant, t.dedicated)
+        val exact = t.exact && !(NOTEXACT && when_ == "prefetch")
+        svc.loadVoice(t.pkg, t.locale, t.variant, t.dedicated, exact)
         out.add("load " + i + " idx=" + svc.engineIndex + " failed=" + svc.voiceLoadFailed + " last=" + svc.lastEnginePkg)
     }
     fun pkgOf(i: Int): String { val p = sc.targets[i].pkg; return if (p.isEmpty()) "" else p.replace("-", "").replace("_", "") }
@@ -214,12 +231,15 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
         midpoint(i)
         val hasNext = i + 1 < sc.nChunks
         // prefetchNextLanguage: never without a next engine; OLD only when that
-        // engine is not the one speaking.
+        // engine is not the one speaking, and never for an app's voice (it was
+        // loaded only when its chunk was spoken); NEW always (prefetchAppVoice
+        // for an app's voice).
         var prefetched = false
         if (hasNext) {
             val next = pkgOf(i + 1)
             val speakingPkg = speaking?.pkg?.replace("-", "")?.replace("_", "")
-            if (next.isNotEmpty() && (newOrder || next != speakingPkg)) {
+            val nextApp = sc.targets[i + 1].exact
+            if (next.isNotEmpty() && (newOrder || (!nextApp && next != speakingPkg))) {
                 val before = engines.sumOf { it.callsWhilePlaying }
                 load(i + 1, "prefetch"); prefetched = true
                 moved += engines.sumOf { it.callsWhilePlaying } - before

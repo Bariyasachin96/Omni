@@ -8,6 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## AN APP'S VOICE IS LOADED AND QUEUED AHEAD; PER-APP VOICE IS NOW "APP CONFIGURATION"; INVERT TTS SAID SHORT (owner, 2026-11-19)
+*"Maine Kisi application ke liye vah language aur voice setup kar rakhe FIR vah application ko open karta hun to Jo
+swiping Mein ... system Mein ... turant bolane lag jata Hai To Aisa Nahin ho raha hai thoda time lagata hai"*, *"per app
+ka naam kya Rakhna chahie voice bhi Sahi Nahin lag raha"*, *"discription ... language ka naam bar-bar ... short"*, and
+*"strings ... XML Mein Nahin Dali hai ... Google Play ... upload ke time per error"*. docs/INVARIANTS.md **#35**.
+- **The delay, found in the code:** a chunk with an app's own voice was loaded only at its turn (speakChunk's forced load,
+  after the chunk before had ENDED: setVoice/setLanguage and the engine's own load in front of the speech) and
+  `queueNextAhead` refused it, so an app's mixed text was read in pieces with a gap at every chunk, where the same text with
+  the main voices ran on. **Now** `prefetchAppVoice` makes that same exact load while the chunk before is heard (one
+  prefetch slot: `prefetchedApp` or `prefetchedLang`), speakChunk reuses it (`appLoadedAhead`), `queueNextAhead` queues an
+  app's chunk on the speaking engine at the app voice's rate/pitch/volume with a listener that knows its Invert TTS, and
+  `promote` starts the next chunk's work the moment a queued chunk becomes current (was its onStart).
+- **Before the first word:** `hasUsageAccess` (AppOps binder call) only when the 800 ms foreground answer has aged
+  (`foregroundAnswerFresh`); Android 15+: one query, not two, once the filtered query has found a resume on that phone
+  (`resumedQueryAnswered`; AOSP main: `queryEvents` and `queryEventsWithFilter` reach the same
+  `UserUsageStatsService.queryEvents`, same flags, the filter only skips other types). A single-language swipe in an app
+  now costs the same as without the feature except, once per 800 ms, the access check and one usage-events query.
+- **Names (strings only; resource keys unchanged):** tab and heading **"App configuration"**, switch **"Use app
+  configuration"**, the app's screen "App configuration" / "<app> configuration", texts that said "with their own voices"
+  say "their own configuration". **Invert TTS description:** "If the chosen TTS stops working, another TTS reads this
+  language until it works again." (no placeholder; the heading names the language).
+- **The Play upload error:** every per-app string IS in strings.xml (no UI text in Kotlin; 163 strings, none with a raw
+  new line -- Play rejects "a string resource ... that has a new line with no escape"); `per_app_usage_access_description`
+  now wraps "Easy Voice" in `<xliff:g id="app_name">` like every other mention. **The exact Play message is still needed.**
+- **Proof:** speakpipe (half its scenarios now with an app in front; its fake load labels the voice a chunk was loaded
+  with) **200,000 vs HEAD: 0 differ, 0 hangs, no chunk heard later**; silence between chunks with an app in front
+  **17,358,366 -> 6,164,391 ms** (134,117 boundaries, -64%), without one equal or less. The harness now judges timing by
+  when each chunk starts (a gap may grow by a hop only when the chunk before it was heard sooner: 86 such), sets the
+  known 1 ms queued-chunk glitch apart before matching cuts, and holds a kind-3/4 interrupt that came sooner (its chunk
+  was queued ahead) to "utterance 0 heard a prefix of the old". Negatives `noappparams|noappload|appexactfalse` FAIL
+  (3,741 / 2,816 / 5,338 of 20,000) and every earlier one still FAILS; `otherengine` now removes BOTH checks (with the
+  commit's own, since 2026-11-04, left in, removing the early one only moved a "speak 2" line). invert, voicenow,
+  restore, coldstart pass. prefetch **400,000 0 differ** with
+  app (exact) loads early vs late, `appnotexact`/`eagerengine` FAIL. fgquery 20,000 histories 0 differ (incl. builds whose
+  filtered query answers nothing or throws), usage-events queries 7,440,375 -> 6,183,410, `unproven`/`throwtrust` FAIL.
+- **Dependencies (lint's AndroidGradlePluginVersion / NewerVersionAvailable, errors under warningsAsErrors):** Gradle
+  **9.9.0 -> 9.9.1** (released 2026-11-10, wrapper SHA-256 d8a18a7a...; the wrapper jar unchanged) and
+  kotlinx-serialization-core **1.12.0 -> 1.13.0** (needs stdlib 2.4.10; ours 2.4.21). Checks on the final tree: gradle
+  compile (9.9.1) app + androidTest + baselineprofile 0/0, lint **No issues found**, minSdk 15 symbols all allowlisted,
+  invariants, ktcheck/ktresolve/ktimports/xmlcheck, C++ syntax, selftest **EVERY CHECK FIRES** -- whose #30 negative this
+  change had first put to sleep: `prefetchAppVoice`'s guard was a word-for-word twin of the commit's
+  `if (myGeneration != synthesisGeneration || isStopped || isFlushed) false`, and the negative's perl broke the twin; it
+  is written as `val live = ...` now. Locally Maven Central kept answering Gradle 429 for two androidTest jars
+  (javawriter, guava) while curl got them: lint ran with them served from a scratch folder (an init script, not
+  committed).
+
 ## "INVERT TTS": A FAILURE NO LONGER MOVES A LANGUAGE OFF AN ENGINE THAT IS ONLY AWAY; USAGE ACCESS OPENS OUR OWN PAGE (owner, 2026-11-12)
 *"uses access ... button per ... Puri app ki list khulati hai ... mujhe aisa Nahin chahie Direct Access"*, *"backup TTS
 ki jagah per invert TTS ... uska koi error Ho Kuchh bag ho to usko fix kar dena"* (the name is **"Invert TTS"**, owner's

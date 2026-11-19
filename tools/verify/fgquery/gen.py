@@ -38,7 +38,8 @@ def fun(text, name):
 def lift(path):
     text = open(path, encoding="utf-8").read()
     parts = []
-    for m in re.finditer(r"^[ \t]*@Volatile private var fg\w+.*$|^[ \t]*private const val FG_\w+.*$", text, re.M):
+    # the lookup's own fields: fg* (2026-11-11) and resumedQueryAnswered (2026-11-19)
+    for m in re.finditer(r"^[ \t]*@Volatile private var (?:fg\w+|resumedQueryAnswered\b).*$|^[ \t]*private const val FG_\w+.*$", text, re.M):
         parts.append(m.group(0).strip())
     for n in ["foregroundAppPackage", "lastResumedPackage", "queryResumed35", "lastResumedIn"]:
         parts.append(fun(text, n))
@@ -59,7 +60,11 @@ def lift(path):
     return body
 newb = lift(new_svc)
 NEG = {"noslack": ("private const val FG_REPORT_SLACK_MS = 5000L", "const val FG_REPORT_SLACK_MS = 0L"),
-       "nokeep": ("if (found == null && incremental) found = cached", "")}
+       "nokeep": ("if (found == null && incremental) found = cached", ""),
+       # trust an empty filtered answer before the filtered query ever found a resume
+       "unproven": ("if (answered && resumedQueryAnswered) return null", "if (answered) return null"),
+       # trust it even when it threw
+       "throwtrust": ("if (answered && resumedQueryAnswered) return null", "if (resumedQueryAnswered) return null")}
 neg = os.environ.get("EV_NEG", "")
 if neg:
     a, b = NEG[neg]

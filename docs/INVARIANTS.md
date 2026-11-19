@@ -1267,3 +1267,38 @@ functions and call-site lines lifted: 29 named scenarios and every combination (
 the rule written out on its own, 0 wrong; the old rule (`EV_NEG=always`) moves the setting in
 3,330 combinations instead of 783 (2,547 wrong); `noempty|nofeature|nogone|nostandin|noagain|
 noappguard|nocache|nodrop` all FAIL.
+
+## 35. A chunk read with an app's voice is prepared like any other: loaded ahead, queued ahead
+
+*Owner, 2026-11-19: "kisi application ke liye vah language aur voice setup kar rakhe ... swiping
+mein ... system mein ... turant bolane lag jata hai, to aisa nahin ho raha hai, thoda time
+lagata hai".* A chunk spoken with an app's own voice (per-app voice, "App configuration") was
+loaded only when its turn came -- speakChunk's forced, exact load, after the chunk before it had
+ENDED -- and `queueNextAhead` refused it outright, so an app's text was read in pieces with a gap
+at every chunk, where the same text with the main voices ran on (the language prefetch since
+2026-09-16, the queue-ahead since 2026-10-01). Now:
+
+* `prefetchAppVoice` makes that same forced load (engine, locale, variant, `exact = true`) while
+  the chunk before is heard, under the service's monitor and not for an ended utterance, exactly
+  as the language prefetch does. It shares the ONE prefetch slot: `prefetchedApp` (the chunk
+  whose voice was loaded) or `prefetchedLang`, never both, only for the chunk at the head.
+* speakChunk skips its forced load when the chunk popped IS the one loaded ahead and the engine
+  was ready (`appLoadedAhead`), as `loadOrPrefetched` reuses a language's prefetch; whatever
+  chunk is popped, the mark is spent. Both retry paths clear it; `cancelAhead` restores it.
+* `queueNextAhead` takes an app's chunk only when `prefetchedApp === next`, reads it at the app
+  voice's rate, pitch and volume, and gives it a listener that knows the app voice (its Invert
+  TTS switch on an error).
+* `promote` starts the next chunk's load and queueing the moment the chunk queued ahead becomes
+  the current one (nothing can take it back after that); the onStart post stays for the other
+  order and returns when a chunk is already queued ahead.
+* Before the first word: `hasUsageAccess` (an AppOps binder call) runs only when the 800 ms
+  foreground answer has aged (`foregroundAnswerFresh`), and on Android 15+ one query, not two,
+  once the filtered query has found a resume on that phone (`resumedQueryAnswered`) -- read in
+  AOSP main, `queryEvents` and `queryEventsWithFilter` reach the same
+  `UserUsageStatsService.queryEvents` with the same flags; the filter only skips other types.
+
+Proof: `tools/verify/speakpipe` runs half its scenarios with an app in front (REST forces its
+chunks as onSynthesizeTextImpl does; its fake load labels a chunk with the voice it was loaded
+with); `tools/verify/prefetch` loads app voices (exact) early and late; `tools/verify/fgquery`
+models a build whose filtered query answers nothing and one where it throws. Numbers in
+CLAUDE.md (2026-11-19).

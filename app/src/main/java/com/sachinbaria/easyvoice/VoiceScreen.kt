@@ -510,7 +510,6 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     // as the Mode settings heading. In an app it names the app too, so the
     // screen says whose voice is being set.
     val languageLabel = if (entry != null) entry.displayName + " (" + entry.iso3 + ")" else appLanguageLabel(selectedIso)
-    val languageName = entry?.displayName ?: languageLabel.substringBefore(" (")
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             SectionHeader(if (appPkg != null) stringResource(R.string.app_language_voices, languageLabel, appName)
@@ -637,7 +636,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     if (appPkg != null) LangStore.setAppBackup(context, appPkg, selectedIso, picked)
                     else LangStore.setBackup(context, selectedIso, picked)
                 }
-                SettingDescription(stringResource(R.string.backup_tts_description, languageName))
+                // Short, as every other description here, and the language is
+                // not named in it again (owner, 2026-11-19): the screen's own
+                // heading names it.
+                SettingDescription(stringResource(R.string.backup_tts_description))
             } else {
                 // Never leave the screen with nothing to perceive.
                 Text(

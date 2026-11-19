@@ -77,10 +77,12 @@ om, ob, oend = lift(old_file, "OldSvc")
 nm, nb, nend = lift(new_file, "NewSvc")
 # Per-app voice (2026-11-10) is resolved above the lifted region. The first
 # version gated the loop on appForced/appVoice; the per-language one (same day)
-# on appChunkVoices, the chunks spoken with an app's voice. speakpipe tests the
-# switch-OFF path, so each body gets its own off values: the feature adds
-# nothing to the loop when it is off, which is the owner's guarantee ("dusri app
-# mein result sem milega").
+# on appChunkVoices, the chunks spoken with an app's voice. Until 2026-11-19
+# speakpipe tested only the switch-OFF path (the feature adds nothing to the
+# loop when it is off -- the owner's guarantee, "dusri app mein result sem
+# milega", still checked by every scenario without an app); since, half the
+# scenarios have an app in front (Scenario.appSetup) and REST forces its
+# chunks as onSynthesizeTextImpl does.
 def stub_app(body):
     if "appForced" in body:
         body = "        val appForced = false\n        val appVoice: LangStore.AppVoice? = null\n" + body
@@ -88,7 +90,7 @@ def stub_app(body):
         body = "        val appChunkVoices = java.util.IdentityHashMap<TextChunk, LangStore.AppLangVoice>()\n" + body
     # the app's Backup TTS (second pass, same day) names the app in front
     if "appSetup" in body:
-        body = "        val appSetup: LangStore.AppSetup? = null\n" + body
+        body = "        val appSetup: LangStore.AppSetup? = run.sc.appSetup\n" + body
     return body
 ob = stub_app(ob)
 nb = stub_app(nb)
@@ -111,8 +113,12 @@ elif NEG == "nodeathback":
     # an engine death does not take the queued chunk back
     nb = nb.replace("                    cancelAhead(false)\n                    retryChunkElsewhere(rawPkg", "                    retryChunkElsewhere(rawPkg", 1)
 elif NEG == "otherengine":
-    # queue ahead even when the next chunk goes to another engine
+    # queue ahead even when the next chunk goes to another engine: both checks
+    # (the early one, and the commit's since 2026-11-04 -- with that one left in,
+    # removing the early one changes only when the chunk's "speak 2" line comes)
     nb = nb.replace("            if (wrapper.pkg != speakingPkg) return\n", "", 1)
+    nb = nb.replace("myGeneration == synthesisGeneration && !isStopped && !isFlushed && speakingPkg == wrapper.pkg",
+                    "myGeneration == synthesisGeneration && !isStopped && !isFlushed", 1)
 elif NEG == "norate":
     # the queued chunk keeps the playing chunk's rate
     nb = nb.replace("            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)\n            val expectedId = ", "            tts.setPitch(finalPitch)\n            val expectedId = ", 1)
@@ -143,6 +149,16 @@ elif NEG == "nosecond":
     # nobody stops the chunk when the stop thread got there first
     nb = nb.replace("if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }", "if (isFlushed) { return@Runnable }", 1)
     nb = nb.replace("if (isFlushed) { wrapper.stop(myGeneration); return }", "if (isFlushed) { return }", 1)
+elif NEG == "noappparams":
+    # a chunk queued ahead with an app's voice reads at the language's rate, pitch and volume
+    nb = nb.replace("val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)",
+                    "val voiceParams = LangStore.voiceParamsFor(effectiveLang)", 1)
+elif NEG == "noappload":
+    # the app voice is marked as loaded ahead, but not loaded
+    nb = nb.replace('if (live) loadVoice(engine, forcedLocale, next.forcedVariant ?: "", false, exact = true)', "", 1)
+elif NEG == "appexactfalse":
+    # the app voice is loaded ahead as a language's (not exact)
+    nb = nb.replace('loadVoice(engine, forcedLocale, next.forcedVariant ?: "", false, exact = true)', 'loadVoice(engine, forcedLocale, next.forcedVariant ?: "", false, exact = false)', 1)
 elif NEG == "nogenguard":
     # a late error of an older utterance's chunk ends the current one
     nb = nb.replace("if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)", "endSynthesis(callback, n)", 1)
@@ -154,8 +170,18 @@ REST = """        val bypassed = false
         val isForceAccessibility = forceAccessibilityFlag
         val isStripAudioAttr = stripAudioAttrFlag
         val chunks = plan.chunks.map { TextChunk(it.text, it.lang, typeCode = it.type) }
-        // the first chunk's language, loaded as each mode's branch does
-        if (plan.firstLoad.isNotEmpty()) {
+        // An app in front (2026-11-19): its languages' chunks carry the app's
+        // engine, locale and variant, and are spoken with its voice -- what
+        // onSynthesizeTextImpl's forcing loop does above the lifted region.
+        val appInFront = run.sc.appSetup
+        if (appInFront != null) for (c in chunks) {
+            val v = appInFront.langs.firstOrNull { it.iso3 == c.lang } ?: continue
+            c.forcedEngine = v.enginePkg; c.forcedLocale = v.localeTag; c.forcedVariant = v.variant
+            appChunkVoices[c] = v
+        }
+        // the first chunk's language, loaded as each mode's branch does (not for
+        // an app's voice: speakChunk's forced load is its load)
+        if (plan.firstLoad.isNotEmpty() && (chunks.isEmpty() || !appChunkVoices.containsKey(chunks[0]))) {
             val first = onLoadLanguage(plan.firstLoad, "", "")
             if (first == TextToSpeech.LANG_NOT_SUPPORTED || first == TextToSpeech.LANG_MISSING_DATA) { ENDCB(callback); return }
         }

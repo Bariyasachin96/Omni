@@ -165,7 +165,7 @@ class AccessibilityChecksTest {
         EasyVoiceTtsService.punctuationInFlowFlag = true
         EasyVoiceTtsService.smartNumberFlag = false
         EasyVoiceTtsService.smartNumberGroupSize = 1
-        // Per-app voice: no apps and the switch off, unless a test sets them.
+        // App configuration (per-app voice): no apps and the switch off, unless a test sets them.
         EasyVoiceTtsService.perAppVoiceFlag = false
         EasyVoiceTtsService.perAppSetups = emptyMap()
     }
@@ -877,7 +877,7 @@ class AccessibilityChecksTest {
     fun mainScreenAddAppButton() {
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
-        rule.onNodeWithContentDescription("Per-app voice").performClick()
+        rule.onNodeWithContentDescription("App configuration").performClick()
         rule.onNodeWithContentDescription("Add app").performClick()
         sweepSchemes()
     }

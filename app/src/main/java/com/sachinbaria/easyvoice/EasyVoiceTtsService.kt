@@ -3998,7 +3998,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // nothing set up leave it null, and then nothing below differs from the
         // path without the feature -- no query runs either.
         val appSetup: LangStore.AppSetup? =
-            if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
+            if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && (foregroundAnswerFresh() || hasUsageAccess(this)))
                 foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
         // ONE decision per language for the whole utterance, so a first-chunk
@@ -4514,6 +4514,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // from the prefetch only when it was for the same language.
         var prefetchedLang = ""
         var prefetchedResult = 0
+        // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or
+        // null. The same one slot as prefetchedLang: at most one of the two is
+        // set, and only ever for the chunk at the head of the queue.
+        var prefetchedApp: TextChunk? = null
         // A prefetch that ran while the engine was still starting found no
         // client (engineIndex -1). Its answer is not reused: the chunk loads
         // again, now able to wait for that engine, instead of being dropped.
@@ -4528,14 +4532,55 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the callback arrives on, for the same reason onDone posts: this can
         // construct or shut down a TextToSpeech and that must not happen inside an
         // engine callback.
+        // AN APP'S OWN VOICE IS LOADED AHEAD TOO (owner, 2026-11-19: "kisi
+        // application ke liye ... language aur voice setup kar rakhe ... swiping
+        // mein ... system mein ... turant bolane lag jata hai, to aisa nahin ho
+        // raha hai, thoda time lagata hai"). Until now a chunk read with an app's
+        // voice was loaded only when its turn came (speakChunk's forced load):
+        // after the chunk before it had ENDED, the load ran -- setVoice or
+        // setLanguage, binder calls and the engine's own load queued in front of
+        // the speech -- and only then the speak; and such a chunk could never be
+        // queued ahead on the engine that was speaking. So an app's text was read
+        // in pieces with a gap at every change of voice, where the same text
+        // without the app's voices ran on. This is that same forced load (the
+        // same engine, locale, variant, exact), made while the chunk before is
+        // still being heard -- the language prefetch's reason and AOSP's
+        // guarantee: a load only changes the client's own params and queues the
+        // engine's load at QUEUE_ADD, behind what is playing, so the chunk on the
+        // speaker is untouched (tools/verify/prefetch proves app loads too).
+        // Under the service's monitor and not for an utterance that has ended,
+        // as the language prefetch's load is (loadLanguage): a reader's
+        // setLanguage on a binder thread cannot interleave with it. It does not
+        // wait for an engine that is still starting -- that chunk's own load in
+        // speakChunk does, as before.
+        fun prefetchAppVoice(next: TextChunk) {
+            val engine = next.forcedEngine ?: return
+            try {
+                val forcedLocale = parseVoiceNameAsLocale(next.forcedLocale ?: "") ?: localeOf("")
+                // Written as "live", not as the commit's "!= ... false" line: that
+                // line is the one tools/check/selftest.sh breaks to wake #30, and
+                // a twin of it here took the hit instead (2026-11-19).
+                val loaded = synchronized(this) {
+                    val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
+                    if (live) loadVoice(engine, forcedLocale, next.forcedVariant ?: "", false, exact = true)
+                    live
+                }
+                if (!loaded) return
+                prefetchedReady = engineIndex >= 0
+                prefetchedApp = next
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch app voice " + next.forcedLocale + " " + next.forcedVariant + " on " + engine + " ready=" + prefetchedReady }
+            } catch (ex: Throwable) {
+                prefetchedApp = null
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "prefetch failed for an app voice on " + engine + ": " + ex.toString())
+            }
+        }
         fun prefetchNextLanguage() {
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) return
-            if (prefetchedLang.isNotEmpty()) return
+            if (prefetchedLang.isNotEmpty() || prefetchedApp != null) return
             val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second } ?: return
-            // An app's own voice is loaded by speakChunk itself (the forced load
-            // below); the language's main voice is not the one to load for it.
-            if (appVoiceOf(next) != null) return
+            // An app's own voice: its own load, not the language's main voice.
+            if (appVoiceOf(next) != null) { prefetchAppVoice(next); return }
             // The same three branches onDone resolves the next language with, and
             // they must stay the same three: this only decides WHEN the load runs.
             val lang = if (modeInt == 1) when (next.typeCode) {
@@ -4607,7 +4652,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         queued.second.forcedEngine = target.first; queued.second.forcedLocale = loc; queued.second.forcedVariant = "*Default"
                     }
                 }
+                // Both prefetches are "the last load", and neither is one now:
+                // this retry loads elsewhere, and the chunks behind it with this
+                // voice now name the engine that took over.
                 prefetchedLang = ""
+                prefetchedApp = null
                 retryCount++
                 synchronized(chunkQueue) { chunkQueue.add(0, pair) }
                 speakChunkRef(currentPairFirst)
@@ -4624,8 +4673,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // another engine and moved engineIndex there. Kept, the next chunk would
             // be spoken (or queued ahead) on the engine this retry chose, with the
             // language loaded on a different one. Dropped, the next chunk loads
-            // again -- and the retry's own speak() starts that load at once.
+            // again -- and the retry's own speak() starts that load at once. The
+            // same for an app's voice loaded ahead (prefetchAppVoice).
             prefetchedLang = ""
+            prefetchedApp = null
             retryCount++
             synchronized(chunkQueue) { chunkQueue.add(0, pair) }
             speakChunkRef(currentPairFirst)
@@ -4667,7 +4718,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //  AOSP-shaped engine and compares it with the code before this.
         // ==========================================================================
         class AheadChunk(val pair: Pair<Int, TextChunk>, val wrapper: EngineWrapper, val lang: String,
-                         val savedCounter: Int, val savedPrefetchLang: String, val savedPrefetchResult: Int) {
+                         val savedCounter: Int, val savedPrefetchLang: String, val savedPrefetchResult: Int,
+                         val savedPrefetchApp: TextChunk?) {
             lateinit var listener: UtteranceProgressListener
             var handOver: (Int, String) -> Unit = { _, _ -> }
             @Volatile var takenBack = false
@@ -4695,6 +4747,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             chunkCounter = queued.savedCounter
             prefetchedLang = queued.savedPrefetchLang
             prefetchedResult = queued.savedPrefetchResult
+            prefetchedApp = queued.savedPrefetchApp
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "queued chunk taken back: " + queued.pair.second.text }
         }
         fun promote(queued: AheadChunk) {
@@ -4705,7 +4758,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
             currentPairFirst = false
             currentPairLang = queued.lang
             currentListener = queued.listener
-            if (failure != null) queued.handOver(failure.first, failure.second)
+            if (failure != null) { queued.handOver(failure.first, failure.second); return }
+            // THE NEXT CHUNK'S WORK STARTS HERE (owner, 2026-11-19: "turant").
+            // From this moment the chunk in front is done and this one is the
+            // current one -- nothing can take it back -- which is the earliest the
+            // next chunk's load and its queueing ahead may start (the chunk queued
+            // ahead held the one prefetch slot until now). It used to wait for this
+            // chunk's onStart, which comes later whenever this chunk's first audio
+            // was not ready when the chunk in front ended: the next chunk's load
+            // and synthesis then began that much later (speakpipe, before this
+            // line: the chunk after such a chunk began 1.3-1.6 ms later at 17
+            // boundaries). A chunk spoken the ordinary way starts this work at its
+            // speak(); this is the same moment for a chunk queued ahead. The
+            // onStart post stays for the order where it comes first, and does
+            // nothing when this already queued the next one (it holds the slot).
+            if (synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) { prefetchNextLanguage(); queueNextAheadRef() }
         }
         // The engine's process died while this utterance held it. Run on the speak
         // thread with every other step of this utterance (they share currentPair,
@@ -4832,7 +4899,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // Not when no chunk is waiting: both return at once on an empty
                         // queue (see speakChunk). A taken-back chunk returns anyway.
                         if (mine != null && synchronized(chunkQueue) { chunkQueue.isNotEmpty() }) speakHandler.post {
-                            if (mine.takenBack) return@post
+                            // Taken back, or the next chunk is already queued
+                            // ahead (promote did this work first): it holds the slot.
+                            if (mine.takenBack || ahead.get() != null) return@post
                             prefetchNextLanguage(); queueNextAheadRef()
                         }
                     } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStart failed: " + ex.toString()) }
@@ -4889,7 +4958,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val next = synchronized(chunkQueue) { chunkQueue.firstOrNull()?.second }
                         if (next == null) { speakChunkRef(false); return@post }
                         chunkCounter++
-                        // An app's own voice: speakChunk's forced load is the load.
+                        // An app's own voice: its load is speakChunk's forced load,
+                        // or the one prefetchAppVoice already made for it.
                         if (appVoiceOf(next) != null) { speakChunkRef(false); return@post }
                         var advance = true
                         if (modeInt == 1) {
@@ -5170,11 +5240,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val current = currentListener ?: return
             val pair = synchronized(chunkQueue) { chunkQueue.firstOrNull() } ?: return
             val next = pair.second
-            // Its voice is loaded only when it is spoken (the forced load), so it
-            // is never ready to go ahead.
-            if (appVoiceOf(next) != null) return
+            // A chunk with an app's own voice goes ahead only when THAT voice is
+            // the load the prefetch made (prefetchAppVoice), as a language's chunk
+            // goes only when its language is; the checks of engineIndex below then
+            // hold for both.
+            val nextApp = appVoiceOf(next)
+            if (nextApp != null && prefetchedApp !== next) return
             // The language onDone would load for it, by the same three branches.
-            val loadLang = if (modeInt == 1) when (next.typeCode) {
+            val loadLang = if (nextApp != null) "" else if (modeInt == 1) when (next.typeCode) {
                 1 -> "eng"
                 2 -> dualLang
                 3 -> numberSpecificLang
@@ -5197,11 +5270,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val savedCounter = chunkCounter
             val savedLang = prefetchedLang
             val savedResult = prefetchedResult
+            val savedApp = prefetchedApp
             synchronized(chunkQueue) {
                 if (chunkQueue.firstOrNull() !== pair) return
                 chunkQueue.removeAt(0)
             }
-            if (loadLang.isNotEmpty()) prefetchedLang = ""
+            if (nextApp != null) prefetchedApp = null
+            else if (loadLang.isNotEmpty()) prefetchedLang = ""
             chunkCounter++
             val chunk = pair.second
             val effectiveLang = if (modeInt == 1) when (chunk.typeCode) {
@@ -5209,14 +5284,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 3, 4, 5 -> chunk.iso3()
                 else -> "eng"
             } else chunk.iso3()
-            val voiceParams = LangStore.voiceParamsFor(effectiveLang)
+            // An app's voice reads at its own rate, pitch and volume, as speakChunk
+            // reads it (chunkAppVoice).
+            val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)
             val finalRate   = sysRate  * (voiceParams[0] / 100.0f)
             val finalPitch  = sysPitch * (voiceParams[1] / 100.0f)
             val finalVolume = requestVolume * (voiceParams[2] / 100.0f)
             tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
             val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
-            val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult)
-            val listener = makeListener(wrapper, expectedId, queued, effectiveLang)
+            val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
+            val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
             queued.listener = listener
             // Until the chunk in front is done the client carries both listeners:
             // the queued chunk's id goes to its own, everything else to the one
@@ -5297,7 +5374,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // of all places: the user changes a voice and presses Test before
             // anything has been persisted.
             val chunkAppVoice = appVoiceOf(chunk)
-            if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null)) {
+            // Its app voice already loaded while the chunk before was heard
+            // (prefetchAppVoice) -- that load is this one, and engineIndex is where
+            // it put it, as loadOrPrefetched uses a language's prefetch. The mark
+            // is for the chunk at the head of the queue, so whatever was taken it
+            // is spent now.
+            val appLoadedAhead = chunkAppVoice != null && prefetchedApp === chunk && prefetchedReady
+            prefetchedApp = null
+            if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null) && !appLoadedAhead) {
                 // After a cold start the app's engine may still be starting, as a
                 // language's may: wait for it the same way (awaitEngineStarting).
                 if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: "")
@@ -6048,11 +6132,30 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // that type): ten minutes of every event used to be sent across to us
         // for every utterance burst, and only these few are needed. If that
         // query finds nothing -- or a phone cannot answer it -- the full query
-        // runs as before, so the answer is never different from the old one.
+        // runs as before, so the answer is never different from the old one
+        // (until the filtered query has answered on this phone: below).
+        //
+        // ONE QUERY, NOT TWO, ONCE THE FILTERED ONE HAS ANSWERED ON THIS PHONE
+        // (owner, 2026-11-19: per-app swipes "thoda time lagata hai"). Staying in
+        // one app -- every swipe but the first after a switch -- the filtered
+        // query finds no resume, and the full query ran after it every time: two
+        // binder calls into UsageStatsService before the first word. Read in AOSP
+        // main: queryEvents and queryEventsWithFilter both reach
+        // queryEventsHelper -> queryEventsWithQueryFilters ->
+        // UserUsageStatsService.queryEvents, with the same permission check, the
+        // same flags (instant apps, shortcuts, locus, notifications) and the same
+        // events; the type filter only skips the other types. So on a phone where
+        // the filtered query works, its "no resume" IS the full query's. It is
+        // trusted once it has found one resume (resumedQueryAnswered); until then,
+        // and whenever it throws, the full query runs as before -- a build that
+        // answers it wrongly keeps the old two queries.
+        @Volatile private var resumedQueryAnswered = false
         private fun lastResumedPackage(usm: android.app.usage.UsageStatsManager, begin: Long, end: Long): String? {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                val found = try { lastResumedIn(queryResumed35(usm, begin, end)) } catch (_: Throwable) { null }
-                if (found != null) return found
+                var answered = false
+                val found = try { val r = lastResumedIn(queryResumed35(usm, begin, end)); answered = true; r } catch (_: Throwable) { null }
+                if (found != null) { resumedQueryAnswered = true; return found }
+                if (answered && resumedQueryAnswered) return null
             }
             return lastResumedIn(usm.queryEvents(begin, end))
         }
@@ -6071,6 +6174,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return found
         }
 
+        // THE USAGE ACCESS CHECK ONLY WHEN THERE IS SOMETHING TO ASK (owner,
+        // 2026-11-19: per-app swipes "thoda time lagata hai"). hasUsageAccess is
+        // a binder call into the system's AppOpsService (cached on the client
+        // only from AOSP main's appop_mode_caching flag on), and it ran before
+        // EVERY utterance with the feature on -- also inside the 800 ms in which
+        // foregroundAppPackage answers from its cache without asking anything. An
+        // answer that fresh came from a query the access check let through
+        // moments before; the check is made again whenever a query is due.
+        fun foregroundAnswerFresh(): Boolean =
+            fgPkgCache != null && android.os.SystemClock.uptimeMillis() - fgPkgCacheAt < FG_CACHE_MS
         fun foregroundAppPackage(ctx: Context): String? {
             val tick = android.os.SystemClock.uptimeMillis()
             val cached = fgPkgCache

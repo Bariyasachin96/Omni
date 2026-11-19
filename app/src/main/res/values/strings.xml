@@ -31,7 +31,7 @@
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_main_settings">Main Settings</string>
     <string name="tab_configuration">Configuration</string>
-    <string name="tab_per_app">Per-app voice</string>
+    <string name="tab_per_app">App configuration</string>
     <string name="tab_advanced">Advanced</string>
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
@@ -152,7 +152,7 @@
     <string name="no_voice_selected">No voice is selected for this language yet. Once you choose one above, you can set its variant, speed, volume, pitch and Invert TTS here.</string>
     <!-- Switch name, chosen by the owner: the language is switched to another TTS while the chosen one is not working, and back when it works again. -->
     <string name="backup_tts">Invert TTS</string>
-    <string name="backup_tts_description">If the TTS chosen for <xliff:g id="language" example="Hindi">%1$s</xliff:g> stops working, <xliff:g id="language" example="Hindi">%1$s</xliff:g> is switched at once to another TTS that speaks it. When the chosen TTS works again, for example after an update, <xliff:g id="language" example="Hindi">%1$s</xliff:g> is switched back to it. If it is uninstalled or cannot speak <xliff:g id="language" example="Hindi">%1$s</xliff:g> any more, the other TTS is set up for it.</string>
+    <string name="backup_tts_description">If the chosen TTS stops working, another TTS reads this language until it works again.</string>
     <string name="dedicated_engines">Dedicated engines</string>
     <string name="dedicated_engines_description">Gives every voice its own engine. Only turn this on if each voice really does have an engine to itself and no other app is using it.</string>
     <string name="language_position">Language <xliff:g id="position" example="1">%1$d</xliff:g> of <xliff:g id="count" example="3">%2$d</xliff:g></string>
@@ -208,18 +208,20 @@
       to already hota hai na ... bhale vah to bolta hi rahata hai, to aapko yah
       extra fix karne ki jarurat hi nahin hai."
     -->
-    <!-- Per-app voice (owner, 2026-11-10): an app chosen here reads the languages
-         set up for it with its own voices. -->
-    <!-- Heading of the per-app voice tab. -->
-    <string name="per_app_voice_header">Per-app voice</string>
-    <!-- Switch that turns the per-app voices on. -->
-    <string name="per_app_voice">Use per-app voices</string>
-    <string name="per_app_voice_description">When this is on, an app on the list below reads the languages set up for it with its own voices.</string>
+    <!-- App configuration (owner, 2026-11-10; named so on 2026-11-19, it was
+         "Per-app voice"): an app chosen here reads with the languages, TTS and
+         voices set up for it, as the Configuration tab sets them up for every
+         app. -->
+    <!-- Heading of the App configuration tab. -->
+    <string name="per_app_voice_header">App configuration</string>
+    <!-- Switch that turns the app configurations on. -->
+    <string name="per_app_voice">Use app configuration</string>
+    <string name="per_app_voice_description">When this is on, an app on the list below reads with the languages and voices set up for it.</string>
     <string name="per_app_usage_access">Grant usage access</string>
-    <string name="per_app_usage_access_description">To know which app is in front, Easy Voice needs usage access. Turn it on for Easy Voice in Settings. It is read on your phone only and nothing leaves the device.</string>
-    <!-- Heading above the list of apps chosen for their own voices. -->
+    <string name="per_app_usage_access_description">To know which app is in front, <xliff:g id="app_name">Easy Voice</xliff:g> needs usage access. Turn it on for <xliff:g id="app_name">Easy Voice</xliff:g> in Settings. It is read on your phone only and nothing leaves the device.</string>
+    <!-- Heading above the list of apps chosen for their own configuration. -->
     <string name="per_app_apps_header">Apps</string>
-    <string name="per_app_no_apps">No apps yet. Use Add app to choose the apps that should read with their own voices.</string>
+    <string name="per_app_no_apps">No apps yet. Use Add app to choose the apps that should have their own configuration.</string>
     <!-- Floating button that opens the list of apps. -->
     <string name="add_app">Add app</string>
     <!-- Spoken hint for opening one app's setup. -->
@@ -232,7 +234,7 @@
     <!-- Title of the screen that lists every app on the phone. -->
     <string name="apps_title">Apps</string>
     <string name="apps_header">Choose apps</string>
-    <string name="apps_intro">Tick the apps that should read with their own voices. Then open an app on the Per-app voice tab to pick its languages and voices.</string>
+    <string name="apps_intro">Tick the apps that should have their own configuration. Then open an app on the App configuration tab to pick its languages and voices.</string>
     <string name="search_apps">Search apps</string>
     <!-- Filter that shows only the ticked apps. -->
     <string name="my_apps">My apps</string>
@@ -242,8 +244,8 @@
     <!-- Shown for the moment the Add app list is being read. -->
     <string name="loading_apps">Reading the apps on this phone.</string>
     <!-- Title of the screen that lists the languages set up for one app. -->
-    <string name="app_config_title">App voices</string>
-    <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voices</string>
+    <string name="app_config_title">App configuration</string>
+    <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> configuration</string>
     <string name="app_voices_list_intro">Choose a language to set up its voice in this app.</string>
     <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
