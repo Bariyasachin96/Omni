@@ -98,6 +98,8 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
                                          #   nogone|nostandin|noagain|noappguard|nocache|nodrop FAIL)
     tools/verify/toiso3/run.sh           # cached toIso3 == uncached, 4 threads
+    # (toiso3, voicelist and logger run the app's library calls -- androidx.collection's LruCache, Okio's
+    #  utf8Size -- with the JVM jar tools/verify/libjar.sh fetches at the version gradle/libs.versions.toml names)
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
     tools/verify/sortkeys/run.sh         # sortedByName == fold-per-comparison order, 13 locales
     tools/verify/uilists/run.sh          # Voice setup row order + Languages filter == before

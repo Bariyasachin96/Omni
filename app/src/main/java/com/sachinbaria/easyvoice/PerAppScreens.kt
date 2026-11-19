@@ -30,7 +30,6 @@ package com.sachinbaria.easyvoice
 // ==========================================================================
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -63,7 +62,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -81,8 +79,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -104,11 +101,16 @@ fun launcherApps(ctx: Context): List<Pair<String, String>> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) queryActivities33(pm, intent)
         else @Suppress("DEPRECATION") pm.queryIntentActivities(intent, 0)
     } catch (_: Throwable) { emptyList() }
+    // In the phone language's alphabetical order: java.text.Collator, as the
+    // language list is sorted (LangStore.sortedByName), not lowercased text
+    // compared character by character, which put every accented or non-Latin
+    // name after "z" (owner, 2026-11-19: the library's way, not a hand-made one).
+    val collator = java.text.Collator.getInstance(Locale.getDefault())
     return found.asSequence()
         .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
         .filter { it.first != ctx.packageName }
         .distinctBy { it.first }
-        .sortedBy { it.second.lowercase(Locale.getDefault()) }
+        .sortedWith(compareBy(collator) { it.second })
         .toList()
 }
 
@@ -178,17 +180,6 @@ private fun openUsageAccess(context: Context): Boolean {
     } catch (_: Throwable) { false }
 }
 
-// The screen's own Lifecycle (the activity behind LocalContext, through any
-// wrappers): ON_RESUME is when it comes back from the usage access page.
-private fun lifecycleOf(context: Context): Lifecycle? {
-    var current: Context? = context
-    while (current != null) {
-        if (current is LifecycleOwner) return current.lifecycle
-        current = (current as? ContextWrapper)?.baseContext
-    }
-    return null
-}
-
 @Composable
 fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val context = LocalContext.current
@@ -208,18 +199,20 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     // switch off under the user.
     var accessOff by remember { mutableIntStateOf(0) }
     var on by remember(modeRefresh, accessOff) { mutableStateOf(EasyVoiceTtsService.perAppVoiceFlag) }
-    val lifecycle = remember(context) { lifecycleOf(context) }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && EasyVoiceTtsService.perAppVoiceFlag &&
-                !EasyVoiceTtsService.hasUsageAccess(context)) {
-                LangStore.persistPerAppFlag(context, false)
-                accessOff++
-                Toast.makeText(context, resources.getString(R.string.per_app_usage_access_off), Toast.LENGTH_LONG).show()
-            }
+    // lifecycle-runtime-compose's own effect (owner, 2026-11-19: "manual code
+    // likhane ki jarurat nahin hai"): it runs the block at every ON_RESUME of
+    // the screen's LocalLifecycleOwner, which is what a hand-written walk to the
+    // activity behind LocalContext + DisposableEffect + LifecycleEventObserver
+    // did. Read in the library: an observer added to a resumed lifecycle is
+    // handed ON_RESUME at once, so the check also runs when the tab first
+    // shows, as before; and the block is held with rememberUpdatedState, so the
+    // newest one runs without registering again.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (EasyVoiceTtsService.perAppVoiceFlag && !EasyVoiceTtsService.hasUsageAccess(context)) {
+            LangStore.persistPerAppFlag(context, false)
+            accessOff++
+            Toast.makeText(context, resources.getString(R.string.per_app_usage_access_off), Toast.LENGTH_LONG).show()
         }
-        lifecycle?.addObserver(observer)
-        onDispose { lifecycle?.removeObserver(observer) }
     }
     var changed by remember { mutableIntStateOf(0) }
     val setups = remember(modeRefresh, changed) { EasyVoiceTtsService.perAppSetups.values.toList() }

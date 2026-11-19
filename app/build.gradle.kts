@@ -333,6 +333,20 @@ dependencies {
     // in the APK -- emoji2 pulls it in at runtime and androidx.startup's
     // InitializationProvider starts it -- and is declared now that the app calls it.
     implementation(libs.androidx.lifecycle.process)
+    // LIBRARY PIECES INSTEAD OF HAND-WRITTEN ONES (owner, 2026-11-19: "humko
+    // manual code likhane ki jarurat nahin hai ... jo bhi ekadam latest tarika
+    // hai"). Each was already in the APK through another library and is
+    // declared now that the app calls it:
+    //  * lifecycle-runtime-compose: LifecycleEventEffect, the per-app tab's
+    //    "came back to the screen" check (Compose UI and activity-compose bring
+    //    it in);
+    //  * collection: LruCache, the bounded caches of language codes and voice
+    //    locales (Compose brings it in; it was a constraint only);
+    //  * okio: String.utf8Size(), the logger's byte count for its size cap
+    //    (DataStore 1.3.0 reads and writes its file with Okio 3.17.0).
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.collection)
+    implementation(libs.squareup.okio)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
     // The app-opening splash. From API 31 the platform shows one for every app
@@ -432,7 +446,6 @@ dependencies {
         implementation(libs.androidx.annotation.experimental)
         implementation(libs.androidx.appcompat.resources)
         implementation(libs.androidx.autofill)
-        implementation(libs.androidx.collection)
         implementation(libs.androidx.customview.poolingcontainer)
         implementation(libs.androidx.emoji2)
         implementation(libs.androidx.graphics.path)

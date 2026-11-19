@@ -8,6 +8,40 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## LIBRARY MODULES WHERE HAND-WRITTEN CODE STOOD (owner, 2026-11-19, latest)
+*"humko manual code likhane ki jarurat nahin hai jo bhi ekadam latest tarika hai aur latest model available hai ...
+vahi sari chijen implementation karo"*.
+- **Versions, re-checked that day** (maven-metadata, services.gradle.org, repository2-3.xml): everything was already the
+  latest stable -- AGP 9.5.1, Kotlin 2.4.21, Gradle 9.9.1, BOM 2026.09.00 (ui 1.12.1, material3 1.4.0), every androidx
+  library, NDK 30.0.16248370, CMake 4.1.2, build-tools 37.0.0, platform 37.2, cmdline-tools 23.0.
+- **The Kotlin tree was swept for code a library does** (earlier sweeps: 2026-09-03, 09-24, 10-07/08). Four were left:
+  1. Per-app tab's "back on screen" check: **`LifecycleEventEffect(ON_RESUME)`** (lifecycle-runtime-compose), was a
+     ContextWrapper walk + DisposableEffect + LifecycleEventObserver. Read in 2.11.0's source: the same observer
+     underneath, plus rememberUpdatedState; an observer added to a resumed lifecycle gets ON_RESUME at once, as before.
+  2. The two hand-capped caches (`iso3OfCode` 512, `parseVoiceNameAsLocale` 256): **androidx.collection
+     `lruCache(max, create = ...)`** -- the library computes a miss itself and keeps the most recently used, where the
+     cap kept the first N for good. toiso3 800,000 calls / 1,520 codes / 4 threads IDENTICAL (negative: a wrong
+     cached answer, 469,948 differ); voicelist 3,984,980 IDENTICAL.
+  3. The logger's byte count: **Okio's `String.utf8Size()`** (Okio ships in the APK through DataStore). Read in Okio
+     3.18.2's Utf8.kt: a pair is 4 bytes, a lone surrogate 1 ('?'), as the hand-written one counted. logger 60/60
+     IDENTICAL; negative (characters, not bytes) 30 of 30 DIFFER.
+  4. The Add app list is sorted with **`java.text.Collator`**, like the language list; lowercased text compared by
+     character put every accented or non-Latin app name after "z".
+- **Declared** in the catalog and the app: `lifecycle-runtime-compose` (2.11.0), `collection` (1.7.0; was only a
+  constraint), `okio` **3.18.2** (DataStore asked for 3.17.0). Harnesses: `tools/verify/libjar.sh` fetches a library's
+  JVM jar at the catalog version; toiso3 and voicelist compile at `-jvm-target 17` (`lruCache` is inline, built for 11).
+- **Checked and left hand-written, with the reason (do not re-sweep):** the speaking path's threads (Handler,
+  HandlerThread, synchronized/wait-notify, stopExec: already library classes; a coroutine rewrite is risk without gain);
+  the log file and its rotation (no androidx or Kotlin library writes a rotating file; java.util.logging's FileHandler
+  writes its own format and .lck files); the usage access check (`AppOpsManagerCompat` has only noteOp, which RECORDS an
+  access, no check); UsageStatsManager, the TTS_DEFAULT_SYNTH observer and the engine queries (platform only, no androidx
+  wrapper); `LauncherApps.getActivityList` for Add app (from Android 10 it adds a synthetic entry for an app with no
+  launcher activity, so the list would change); lifecycle-service's `ServiceLifecycleDispatcher` for the service's
+  background scope (read in 2.11.0: it POSTS ON_STOP/ON_DESTROY with postAtFrontOfQueue, so the scope would be cancelled
+  after onDestroy returns; ours is cancelled inside onDestroy); IsoCodes, UnicodeTables (UCD 18) and the native core
+  (proven; Android's ICU is an older Unicode, and ICU's BreakIterator changes the voices); Hilt and Navigation Compose
+  (2026-09-09 decisions).
+
 ## EASY VOICE CHOSEN IN SYSTEM SETTINGS MAKES EVERY ENGINE READY; THE SCAN RESTORES NOTHING; THE SWITCH ASKS FOR USAGE ACCESS (owner, 2026-11-19, later)
 *"system se jo play karne wala Rakha Hai scanning ke time per vah Nahin Rakhna hai ... system ka jo Text tu speech output
 Mein jakar Ham Jab yah iji voice ko chalu karte hain use time per hi yah sari prakriya Ho Jaani chahie"* and *"uses access

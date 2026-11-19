@@ -17,6 +17,7 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-logger
 ICU_V=79.1; ICU="$ROOT/tools/.cache/icu4j-$ICU_V.jar"
 [ -s "$ICU" ] || curl -sSf -m 300 -o "$ICU" "https://repo1.maven.org/maven2/com/ibm/icu/icu4j/$ICU_V/icu4j-$ICU_V.jar" ||
   { echo "could not fetch ICU4J $ICU_V"; exit 1; }
+. "$HERE/../libjar.sh"; OKIO=$(lib_okio)  # the logger counts bytes with Okio's utf8Size
 fail=0
 check() {  # $1 = log size cap in bytes
   local CAP=$1 W="$WORK/cap$1"
@@ -39,7 +40,7 @@ check() {  # $1 = log size cap in bytes
   if grep -q "inline fun debug(" "$W/src/Old.kt"; then
     sed -i 's/old.EasyVoiceLogger.debug("EasyVoice", msg)/old.EasyVoiceLogger.debug("EasyVoice") { msg }/' "$W/src/Driver.kt"
   fi
-  "$KOTLINC" -nowarn -cp "$ICU" "$W"/src/*.kt -include-runtime -d "$W/logger.jar" 2>&1 | grep -v '^warning' || true
+  "$KOTLINC" -nowarn -cp "$ICU:$OKIO" "$W"/src/*.kt -include-runtime -d "$W/logger.jar" 2>&1 | grep -v '^warning' || true
   [ -f "$W/logger.jar" ] || { echo "did not compile"; exit 1; }
   # Several zones, and two starts just before a DST change (US spring forward
   # 2024-03-10 07:00Z, UK fall back 2024-10-27 01:00Z): a run covers ~28 s.
@@ -48,7 +49,7 @@ check() {  # $1 = log size cap in bytes
               "America/New_York:1710053990000" "Europe/London:1729990790000"; do
     tz=${case%%:*}; base=${case#*:}
     for seed in 1 2 3 4 5; do
-      EV_CLOCK_BASE=$base java -Duser.timezone="$tz" -Dfile.encoding=UTF-8 -cp "$W/logger.jar:$ICU" DriverKt \
+      EV_CLOCK_BASE=$base java -Duser.timezone="$tz" -Dfile.encoding=UTF-8 -cp "$W/logger.jar:$ICU:$OKIO" DriverKt \
         "$W/run" 4000 "$seed" 2>&1 | grep -v JAVA_TOOL | sed "s|^|cap $CAP $tz ${base:-default} |" || fail=1
     done
   done

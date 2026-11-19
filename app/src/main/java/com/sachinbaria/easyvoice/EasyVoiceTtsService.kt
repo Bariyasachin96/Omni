@@ -2978,16 +2978,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // parsed the same few stored locale tags again -- a split and a new Locale
     // each -- and loadVoiceDedicated parsed one per list entry. A Locale is
     // immutable and compared by value, so handing back the same object is the
-    // same answer; NO_LOCALE stands in for null. Capped like toIso3's cache.
+    // same answer; NO_LOCALE stands in for null (a cache holds no null).
+    // Bounded like iso3OfCode's: androidx.collection's LruCache, which parses a
+    // missing tag itself (create) and keeps the 256 used most recently (owner,
+    // 2026-11-19: the library's cache, not a hand-written cap).
     private fun parseVoiceNameAsLocale(voiceName: String?): java.util.Locale? {
         if (voiceName == null) return null
-        val cached = parsedLocales[voiceName]
-        if (cached != null) return if (cached === NO_LOCALE) null else cached
-        val parsed = parseVoiceNameAsLocaleUncached(voiceName)
-        if (parsedLocales.size < 256) parsedLocales[voiceName] = parsed ?: NO_LOCALE
-        return parsed
+        val parsed = parsedLocales[voiceName] ?: return parseVoiceNameAsLocaleUncached(voiceName)
+        return if (parsed === NO_LOCALE) null else parsed
     }
-    private val parsedLocales = java.util.concurrent.ConcurrentHashMap<String, java.util.Locale>()
+    private val parsedLocales = androidx.collection.lruCache<String, java.util.Locale>(256, create = { parseVoiceNameAsLocaleUncached(it) ?: NO_LOCALE })
     private val NO_LOCALE: java.util.Locale = localeOf("x-none")
     private fun parseVoiceNameAsLocaleUncached(voiceName: String): java.util.Locale? {
         return try {

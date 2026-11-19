@@ -122,11 +122,13 @@ fun localeOf(language: String, country: String = "", variant: String = ""): Loca
 // Called several times per chunk with the same few codes. A code's answer never
 // changes within a process (Locale's ISO tables are fixed), so it is remembered:
 // a two-letter code built a Locale and looked it up every time (owner,
-// 2026-10-01). Same answers -- tools/verify/toiso3. Capped: a client could send
-// endless odd codes, and past 512 the answer is simply computed.
-private val iso3OfCodeCache = java.util.concurrent.ConcurrentHashMap<String, String>()
-fun iso3OfCode(lang: String): String =
-    iso3OfCodeCache[lang] ?: iso3OfCodeUncached(lang).also { if (iso3OfCodeCache.size < 512) iso3OfCodeCache[lang] = it }
+// 2026-10-01). Same answers -- tools/verify/toiso3. Bounded, because a client
+// could send endless odd codes: androidx.collection's LruCache (owner,
+// 2026-11-19: "manual code likhane ki jarurat nahin hai"), which computes a
+// missing answer itself (create) and keeps the 512 codes used most recently,
+// where the hand-written cap kept the first 512 it ever saw for good.
+private val iso3OfCodeCache = androidx.collection.lruCache<String, String>(512, create = ::iso3OfCodeUncached)
+fun iso3OfCode(lang: String): String = iso3OfCodeCache[lang] ?: iso3OfCodeUncached(lang)
 fun iso3OfCodeUncached(lang: String): String {
     val iso3 = if (lang.length != 2) lang else try { localeOf(lang).isO3Language.ifEmpty { lang } } catch (_: Exception) { lang }
     return when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }

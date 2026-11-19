@@ -7,6 +7,7 @@ import java.io.File
 import java.io.FileWriter
 import java.io.IOException
 import java.util.Locale
+import okio.utf8Size
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
@@ -126,33 +127,20 @@ object EasyVoiceLogger {
             out.write(line)
             out.newLine()
             out.flush()
-            writtenBytes += utf8Length(line) + LINE_SEPARATOR_BYTES
+            writtenBytes += line.utf8Size() + LINE_SEPARATOR_BYTES
         } catch (ex: Throwable) {
             Log.e("TtsLogger", "Failed to write log", ex)
             try { closeWriter() } catch (_: Throwable) {}
         }
     }
-    private val LINE_SEPARATOR_BYTES = utf8Length(System.lineSeparator())
-    // Bytes UTF-8 writes for `text`: a surrogate pair is four, a surrogate with
-    // no partner is the one '?' the encoder puts in its place.
-    private fun utf8Length(text: String): Long {
-        var bytes = 0L
-        var index = 0
-        while (index < text.length) {
-            val ch = text[index]
-            if (Character.isHighSurrogate(ch) && index + 1 < text.length && Character.isLowSurrogate(text[index + 1])) {
-                bytes += 4; index += 2; continue
-            }
-            bytes += when {
-                ch.code < 0x80 -> 1
-                ch.code < 0x800 -> 2
-                Character.isSurrogate(ch) -> 1
-                else -> 3
-            }
-            index++
-        }
-        return bytes
-    }
+    // THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19:
+    // "manual code likhane ki jarurat nahin hai"). String.utf8Size() is the
+    // count Okio itself encodes by -- and DataStore already ships Okio in this
+    // APK. Read in Okio 3.18.2's Utf8.kt: a surrogate pair is four bytes, and a
+    // surrogate with no partner is one ("A malformed surrogate, which yields
+    // '?'"), the '?' the writer puts in its place -- what the hand-written
+    // utf8Length counted. tools/verify/logger: the files are byte-identical.
+    private val LINE_SEPARATOR_BYTES = System.lineSeparator().utf8Size()
     private fun rotate(file: File) {
         if (!file.exists() || file.length() < MAX_LOG_BYTES) return
         closeWriter()
