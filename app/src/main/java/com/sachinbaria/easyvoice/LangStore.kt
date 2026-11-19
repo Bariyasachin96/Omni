@@ -373,26 +373,25 @@ object LangStore {
         if (EasyVoiceTtsService.emojiModeInt == 3) out.add(EasyVoiceTtsService.emojiSpecificLang)
         return out
     }
-    // Compiled ONCE. `"\\p{M}".toRegex()` inside sortKey compiled a fresh Pattern
-    // on every call, and sortKey is called from inside a Collator comparator over
-    // ~137 languages -- about 2,000 compilations per rebuild, on the path the app
-    // takes when it opens. Java's String.replaceAll compiles per call too, so
-    // AutoTTS's `c3.n.g` pays the same cost; the output is identical either way,
-    // which is what makes hoisting it a speed change and not a behaviour one.
-    private val COMBINING_MARKS = "\\p{M}".toRegex()
-    private fun sortKey(text: String): String =
-        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
-    // EACH NAME IS FOLDED ONCE, NOT ONCE PER COMPARISON (owner, 2026-10-01).
-    // The comparator used to run Normalizer + the regex on BOTH sides of every
-    // comparison: about 2,000 folds for ~137 languages, at every rebuild and at
-    // the end of every scan. The fold is a pure function of the name, and the
-    // sort is the same stable TimSort with the same Collator.compare on the same
-    // folded strings, so the order is identical (tools/verify/sortkeys/run.sh).
+    // SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane
+    // ki jarurat nahin hai ... library ke hisab se"). Each name used to be folded
+    // by hand first -- NFD, then every combining mark (\p{M}) removed -- and the
+    // folds compared with the Collator. A Collator already compares accents and
+    // case only where the base letters tie, so for English, French, Spanish,
+    // German, Arabic, Japanese and Chinese names the fold changed nothing
+    // (measured with ICU4J 79.1, the library behind Android's own Collator: 0 of
+    // 184 language names moved). Everywhere else it was wrong: \p{M} includes the
+    // Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali,
+    // Tamil and Telugu names were sorted as if their matras were not there (117 to
+    // 126 of 184 names out of place), and it turned Russian й into и and Swedish
+    // ä/ö, Polish ó and Turkish İ into the letters those languages sort them apart
+    // from (4 to 26 names each, Urdu too). A CollationKey is the library's own way
+    // to compare each name once, which is what the 2026-10-01 fold-once change
+    // did by hand; the sort is stable, as before (tools/verify/sortkeys/run.sh).
     @JvmStatic
     fun <T> sortedByName(items: Collection<T>, name: (T) -> String): List<T> {
         val collator = java.text.Collator.getInstance()
-        val keyed = items.map { Pair(sortKey(name(it)), it) }
-        return keyed.sortedWith { left, right -> collator.compare(left.first, right.first) }.map { it.second }
+        return items.map { Pair(collator.getCollationKey(name(it)), it) }.sortedBy { it.first }.map { it.second }
     }
     // Three-letter code -> the platform's own two-letter code for it
     // (Locale.getISOLanguages), so a language's row has one name whichever engine

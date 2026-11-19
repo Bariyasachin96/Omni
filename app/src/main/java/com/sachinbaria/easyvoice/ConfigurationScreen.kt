@@ -204,7 +204,10 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                         text = { SilentText(voiceDataName) },
                                         onClick = {
                                             menuOpen = false
-                                            try { context.startActivity(installData) } catch (_: Exception) {
+                                            // The scan reads the engines again when the app
+                                            // comes back: voice data lives inside the engine,
+                                            // so no package event will say it changed.
+                                            try { context.startActivity(installData); EngineFinder.rescanWhenBack() } catch (_: Exception) {
                                                 Toast.makeText(context, resources.getString(R.string.toast_voice_data_failed), Toast.LENGTH_SHORT).show()
                                             }
                                         },

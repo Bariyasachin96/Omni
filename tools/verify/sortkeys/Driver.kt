@@ -1,38 +1,49 @@
 
 // ---- hand-written driver; everything above is lifted verbatim ----
-// The old shape, as LangStore.rebuildFromScan / dualLangList and
-// EngineFinder.finalizeScan wrote it before 2026-10-01.
-fun oldSortEntries(out: MutableList<String>) {
+// The reference is the library's own comparison: the names sorted (stably) with
+// java.text.Collator.compare on the names themselves. `run.sh broken` sorts with
+// the hand fold that LangStore had until 2026-11-19 (NFD, combining marks
+// removed) and must FAIL: that fold dropped Indic vowel signs and folded letters
+// several languages sort apart (Swedish a-ring/a-umlaut, Turkish dotted I).
+val COMBINING_MARKS = "\\p{M}".toRegex()
+fun oldFold(text: String): String =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
+fun librarySort(names: List<String>): List<String> {
     val collator = java.text.Collator.getInstance()
-    java.util.Collections.sort(out) { left, right -> collator.compare(sortKey(left), sortKey(right)) }
+    return names.sortedWith { l, r -> collator.compare(l, r) }
 }
-fun oldSortCodes(langs: Collection<String>, names: Map<String, String>): List<String> {
+fun librarySortCodes(codes: Collection<String>, map: Map<String, String>): List<String> {
     val collator = java.text.Collator.getInstance()
-    fun key(code: String) = java.text.Normalizer.normalize(names[code] ?: code, java.text.Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
-    return langs.sortedWith { l, r -> collator.compare(key(l), key(r)) }
+    return codes.sortedWith { l, r -> collator.compare(map[l] ?: l, map[r] ?: r) }
+}
+fun oldSort(names: List<String>): List<String> {
+    val collator = java.text.Collator.getInstance()
+    return names.map { oldFold(it) to it }.sortedWith { l, r -> collator.compare(l.first, r.first) }.map { it.second }
 }
 fun main(args: Array<String>) {
     val broken = args.isNotEmpty()
     val rnd = java.util.Random(5)
     val locales = java.util.Locale.getAvailableLocales()
-    val defaults = listOf("en-US", "hi-IN", "gu-IN", "ar", "de", "sv", "tr", "zh-CN", "ja", "fr", "es", "th", "vi").map { java.util.Locale.forLanguageTag(it) }
+    val defaults = listOf("en-US", "hi-IN", "gu-IN", "ar", "de", "sv", "tr", "zh-CN", "ja", "fr", "es", "th", "vi", "ru", "pl", "mr-IN", "bn-IN", "ta-IN", "te-IN", "ur").map { java.util.Locale.forLanguageTag(it) }
     var cases = 0; var bad = 0
     for (def in defaults) {
         java.util.Locale.setDefault(def)
         // every language name Java knows, in this display locale, plus odd ones
         val all = locales.map { it.getDisplayLanguage(def) }.filter { it.isNotEmpty() }.distinct() +
-            listOf("", "Ångström", "angstrom", "Éwé", "ewe", "Ewe", "Œ", "oe", "ß", "ss", "İ", "i", "ı")
+            listOf("", "\u00c5ngstr\u00f6m", "angstrom", "\u00c9w\u00e9", "ewe", "Ewe", "\u0152", "oe", "\u00df", "ss", "\u0130", "i", "\u0131",
+                   "\u0939\u093f\u0928\u094d\u0926\u0940", "\u0939\u0902\u0917\u0947\u0930\u0940", "\u0438\u0439", "\u0438\u0438")
         repeat(400) {
             val n = 1 + rnd.nextInt(200)
             val names = MutableList(n) { all[rnd.nextInt(all.size)] }   // duplicates allowed: stability matters
-            val a = ArrayList(names); oldSortEntries(a)
-            val b = if (broken) names.sortedWith { l, r -> java.text.Collator.getInstance().compare(l, r) } else sortedByName(names) { it }
-            cases++; if (a != b) { bad++; if (bad < 3) println("DIFF $def: $a\n vs $b") }
+            val a = librarySort(names)
+            val b = if (broken) oldSort(names) else sortedByName(names) { it }
+            cases++; if (a != b) { bad++; if (bad < 3) println("DIFF $def") }
             // the EngineFinder shape: codes in a LinkedHashSet, names in a map, some missing
             val codes = LinkedHashSet<String>(); val map = HashMap<String, String>()
             repeat(n) { val c = "c" + rnd.nextInt(300); codes.add(c); if (rnd.nextInt(6) != 0) map[c] = all[rnd.nextInt(all.size)] }
-            val c1 = oldSortCodes(codes, map)
-            val c2 = if (broken) codes.sorted() else sortedByName(codes) { map[it] ?: it }
+            val c1 = librarySortCodes(codes, map)
+            val c2 = if (broken) codes.map { oldFold(map[it] ?: it) to it }.sortedWith { l, r -> java.text.Collator.getInstance().compare(l.first, r.first) }.map { it.second }
+                     else sortedByName(codes) { map[it] ?: it }
             cases++; if (c1 != c2) { bad++; if (bad < 3) println("DIFF codes $def") }
         }
     }

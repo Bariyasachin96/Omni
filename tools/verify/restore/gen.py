@@ -64,8 +64,8 @@ NEG = {
     "nochosen": [("for (wrapper in ArrayList(enginePool)) rearmRestore(wrapper, why, viaSystem = true)", "")],
     # any notification of the setting counts as a choice, the value unchanged too
     "anychange": [("if (now != packageName || was == packageName) return", "if (now != packageName) return")],
-    # the choice scans at once, over the startup walk
-    "nowalk": [("if (startupScanDone) tryOwedScan(why)", "tryOwedScan(why)")],
+    # the choice asks for no scan
+    "noscanask": [("EngineFinder.scanIfOwed(applicationContext, why)", "")],
 }
 neg = os.environ.get("EV_NEG", "")
 if neg:

@@ -63,8 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 // How far a horizontal drag must travel before it counts as a tab swipe.
 //
 // RESTORED 2026-09-17 at the owner's request -- "ye swiping wala aapne hataya
@@ -83,48 +82,16 @@ import androidx.lifecycle.lifecycleScope
 // 2026-10-29), so one flick means the same on both screens.
 val SWIPE_THRESHOLD = 48.dp
 class MainActivity : EvActivity() {
-    // The Test button's own client. AutoTTS's NewSettingsActivity creates two of
-    // these and shuts down NEITHER -- its whole onDestroy is
-    // `K.removeCallbacksAndMessages(null); super.onDestroy();` -- and ours was
-    // that byte for byte, so this leaked a binding and the Context it was built
-    // with on every rotate, fold, resize and theme change.
-    //
-    // DELIBERATE DEPARTURE, and the owner granted it explicitly on 2026-09-09
-    // ("yah jo MainActivity wala hai vah bhi fix kar dena") after it was raised
-    // as needing their override. Rule 5's forbidden-justification list names
-    // "prevents a leak", which is exactly why it was not done unilaterally.
-    // VoiceSetupActivity has carried the same two lines since 2026-09-09.
-    private var testTts: android.speech.tts.TextToSpeech? = null
-    private fun newTestClient() {
-        // Nothing cancels the scan when the Activity goes, so its completion
-        // callback can land after onDestroy -- backing out of the app during a
-        // scan is the case. A client made then has no Test button to serve and
-        // no onDestroy left to shut it down, which is the same leak one step
-        // further along. (A rotation does not reach here: the new Activity's
-        // scan bumps EngineFinder's generation and the old finalize is skipped.)
-        if (isDestroyed) return
-        // The scan can finish more than once in one Activity, and each finish
-        // used to drop the previous client on the floor.
-        try { testTts?.shutdown() } catch (_: Exception) { }
-        testTts = android.speech.tts.TextToSpeech(this, null, BuildConfig.APPLICATION_ID)
-    }
-    // THE SCREEN DOES NOT WAIT FOR A SCAN IT ALREADY HAS (owner, 2026-10-07).
-    // A finished scan in this process -- the service's own startup scan, or this
-    // screen's last one -- is the same data the new scan is about to produce,
-    // so the settings show at once and the scan runs behind them. Only a
-    // process that has never finished one (first run, or a process the system
-    // started for this screen alone) shows the scanning screen, because then
-    // there is nothing to show.
-    private var scanning by mutableStateOf(EngineFinder.lastScanEngines.isEmpty())
-    // The scan's result is APPLIED only while this screen is the one in front.
-    // Applying rebuilds the language list, and a screen opened from here
-    // (Languages, Voice setup, Mode settings) holds entries of the list it was
-    // opened with: replaced under it, its changes would land on entries nothing
-    // reads any more. So a result that arrives while one of them is open waits
-    // for this screen to come back (onResume) -- an event, not a delay.
-    private var inFront = false
-    private var pendingPublish: (() -> Unit)? = null
-    private var scanLine by mutableStateOf("")
+    // THIS SCREEN SCANS NOTHING (owner, 2026-11-19: "jitni bhi double double
+    // scanning Jagah Jagah per ho rahi na vah Sab Hata Dena sirf ek hi Jagah per
+    // scanning honi chahie vah bhi Ram Ke Andar"). It started a scan of its own
+    // in every onCreate -- a rotation and every return to the app included --
+    // although the process already held one; there is one scan now, in the
+    // background, in EngineFinder, and this screen shows what it left in memory
+    // (EngineFinder.scanState). Only a process with no finished scan at all shows
+    // the scanning page, and that page waits for the same scan. The screen's
+    // lifecycle (EngineFinder.mainScreen) tells the scan when its result may be
+    // applied and when the user came back from installing voices.
     private var modeRefresh by mutableIntStateOf(0)
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -144,7 +111,7 @@ class MainActivity : EvActivity() {
         // is drawn, so it never delays a screen reader by a millisecond.
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        scanLine = getString(R.string.scan_checking_engines)
+        lifecycle.addObserver(EngineFinder.mainScreen)
         LangStore.loadModeLangs(this)
         LangStore.loadMode(this)
         LangStore.loadFlags(this)
@@ -153,11 +120,18 @@ class MainActivity : EvActivity() {
         // brings it back (a no-op when it is already here; see the function).
         if (savedInstanceState == null) EasyVoiceTtsService.recallScreenReader(this, "app opened")
         setContent {
+            // The scan's state, held in memory and collected only while this
+            // screen is started (lifecycle-runtime-compose).
+            val scan by EngineFinder.scanState.collectAsStateWithLifecycle()
             EasyVoiceTheme {
                 MainScreen(
-                    scanning = scanning,
-                    scanLine = scanLine,
-                    modeRefresh = modeRefresh,
+                    scanning = scan.applied == 0,
+                    scanLine = scan.progress.ifEmpty { stringResource(R.string.scan_checking_engines) },
+                    // The refresh key: everything the screen lists is read again
+                    // when it comes back (onResume) and when a scan result is
+                    // applied while it shows. Both only ever grow, so their sum
+                    // changes exactly when either does.
+                    modeRefresh = modeRefresh + scan.applied,
                     // core-ktx's Drawable.toBitmap, not a hand-rolled
                     // Bitmap + Canvas. It does two things the hand-rolled
                     // version did not: it RESTORES the drawable's original
@@ -249,38 +223,14 @@ class MainActivity : EvActivity() {
                 )
             }
         }
-        // lifecycleScope (androidx lifecycle-runtime-ktx) instead of runOnUiThread
-        // (owner, 2026-10-07): the same hop to the main thread, but cancelled with
-        // the screen, so a scan that ends after the screen closed touches nothing.
-        EngineFinder.scanLanguages(this, { line -> lifecycleScope.launch { scanLine = line } },
-            publish = { apply -> if (inFront) apply() else pendingPublish = apply }) { newTestClient(); lifecycleScope.launch {
-            scanning = false
-            modeRefresh++
-        } }
     }
     override fun onPause() {
-        inFront = false
         LangStore.persistAll(this)
         super.onPause()
     }
     override fun onResume() {
         super.onResume()
-        inFront = true
-        // A result that arrived while another screen was in front. persistAll
-        // in that screen's onPause already saved what it changed, so the
-        // rebuild reads it back.
-        pendingPublish?.let { pendingPublish = null; it() }
         modeRefresh++
-    }
-    override fun onDestroy() {
-        // Leaving the app (or turning the phone) with a result still held: no
-        // screen of ours is in front to hold the old list now, so it is applied.
-        // A newer scan (the next onCreate) supersedes it, which it checks itself.
-        pendingPublish?.let { pendingPublish = null; try { it() } catch (_: Exception) { } }
-        // TextToSpeech holds a binding until shutdown() is called; see the field.
-        try { testTts?.shutdown() } catch (_: Exception) { }
-        testTts = null
-        super.onDestroy()
     }
 }
 // Scaffold is Material's screen skeleton: it places the app bar and the bottom
@@ -534,6 +484,9 @@ fun MainScreen(
                                 menuOpen = false
                                 try {
                                     context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    // Voices are installed from there: the scan reads the
+                                    // engines again when the app comes back.
+                                    EngineFinder.rescanWhenBack()
                                 } catch (_: android.content.ActivityNotFoundException) {
                                     Toast.makeText(context, noTtsSettings, Toast.LENGTH_SHORT).show()
                                 }

@@ -496,6 +496,40 @@ EOF
   && ok "#30 an interrupt reaches the utterance it was meant for" \
   || bad "#30 an interrupt can be lost or land on the wrong utterance: $fail30"
 
+# --- 31. one scan, in the background (owner, 2026-11-19) -------------------
+# "sirf ek hi jagah per scanning honi chahie": only EngineFinder.scanIfOwed may
+# start the scan, only when a change is owed, and no screen starts one (the main
+# screen used to scan in every onCreate). docs/INVARIANTS.md #36.
+fail31=$(python3 - <<'EOF'
+import re, glob
+def code(path):
+    return "\n".join(re.sub(r"//.*", "", l) for l in open(path, encoding="utf-8").read().split("\n"))
+fails = []
+src = "app/src/main/java/com/sachinbaria/easyvoice/"
+ef = code(src + "EngineFinder.kt")
+if not re.search(r"\n    private fun runScan\(", ef):
+    fails.append("runScan is not EngineFinder's own private function")
+if len(re.findall(r"\brunScan\(", ef)) != 2:
+    fails.append("runScan is started from somewhere other than scanIfOwed")
+m = re.search(r"fun scanIfOwed\([^)]*\) \{(.*?)\n    \}", ef, re.S)
+if not m or "if (!scanOwed()) return" not in m.group(1) or "runScan(" not in m.group(1):
+    fails.append("scanIfOwed starts the scan without asking whether one is owed")
+for f in sorted(glob.glob(src + "*.kt")):
+    name = f.rsplit("/", 1)[1]
+    t = code(f)
+    if re.search(r"\bscanLanguages\(", t):
+        fails.append(name + " has a scan of its own")
+    if name != "EngineFinder.kt" and re.search(r"\brunScan\(", t):
+        fails.append(name + " starts the scan itself")
+    if name.endswith("Activity.kt") and "scanIfOwed(" in t:
+        fails.append(name + " (a screen) asks for a scan")
+print("; ".join(fails))
+EOF
+)
+[ -z "$fail31" ] \
+  && ok "#31 one scan, started only by EngineFinder.scanIfOwed when a change is owed; no screen scans" \
+  || bad "#31 a second way into the scan: $fail31"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

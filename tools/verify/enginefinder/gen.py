@@ -53,6 +53,9 @@ STATE = """
  @Volatile var scanLabels: Pair<List<ScanVoice>, Map<String, String>>? = null
  val lastScanVoices get() = Shared.lastScanVoices
  data class EngineService(val pkg: String, val label: String, val system: Boolean, val priority: Int)
+ // attach registers the package receiver of the one scan (2026-11-19); an older
+ // attach does not call it, and nothing here observes it.
+ fun watchPackages() {}
 """
 with open(out, "w") as f:
     f.write("import java.util.Locale\n")

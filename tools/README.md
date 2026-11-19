@@ -101,7 +101,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     # (toiso3, voicelist and logger run the app's library calls -- androidx.collection's LruCache, Okio's
     #  utf8Size -- with the JVM jar tools/verify/libjar.sh fetches at the version gradle/libs.versions.toml names)
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
-    tools/verify/sortkeys/run.sh         # sortedByName == fold-per-comparison order, 13 locales
+    tools/verify/sortkeys/run.sh         # sortedByName (Collator keys) == Collator.compare order, 20 locales; --negative = the old hand fold
     tools/verify/uilists/run.sh          # Voice setup row order + Languages filter == before
     tools/verify/enginefinder/run.sh     # built-in engine asked once, no labels; scan label map
     tools/verify/voicelist/run.sh        # voice list split once; findEngineForLocale == before
@@ -111,8 +111,10 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/readers/run.sh [ref]    # processDirect answer readers of <ref> (HEAD) == working tree, + cost per answer
     tools/verify/prefetch/run.sh         # loading the next language (or an app's voice, exact) while the SAME engine speaks == loading it after
     tools/verify/speakpipe/run.sh        # the whole speak loop, last commit vs working tree, on a simulated AOSP engine (half the scenarios with an app's voices)
-    tools/verify/scansched/run.sh        # background-scan scheduling: no change left unscanned, no needless scan
-                                         #   (package events, app open/close, Easy Voice chosen; EV_NEG=...|nochosenscan)
+    tools/verify/scansched/run.sh        # the ONE scan's scheduling (INVARIANTS #36): nothing left unscanned, no needless,
+                                         #   overlapping or mid-walk scan, nothing applied under another screen
+                                         #   (EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|
+                                         #   applyalways|openscans|noreturn FAIL)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
     tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:

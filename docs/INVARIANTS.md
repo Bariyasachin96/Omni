@@ -1152,7 +1152,7 @@ use time per hi yah sari prakriya Ho Jaani chahie"* -- and, asked, *"han bilkul 
 | rule | where |
 |---|---|
 | a scan reading an engine restores nothing (`onEngineAnswered` and the companion's `engineAnswered` are gone); an engine the scan finds that the pool lacks is added at `-1` and its keep-alive bound, and the process coming back restores it like any other | `EngineFinder.applyRead`, `onScanFinished` |
-| `Settings.Secure.TTS_DEFAULT_SYNTH` turning INTO our package is "Easy Voice chosen": every engine's restore is handed back (`rearmRestore`), a `-1` one is restored through the system at once, the change is counted and a scan asked for -- or, while the startup walk runs, left to `startupScan` | `watchDefaultEngine`, `onDefaultEngineChanged`, `easyVoiceChosen` |
+| `Settings.Secure.TTS_DEFAULT_SYNTH` turning INTO our package is "Easy Voice chosen": every engine's restore is handed back (`rearmRestore`), a `-1` one is restored through the system at once, the change is counted and the one scan is asked for (`EngineFinder.scanIfOwed`, which waits for a startup walk that is still running -- see #36) | `watchDefaultEngine`, `onDefaultEngineChanged`, `easyVoiceChosen` |
 | a notification that leaves the value as it was (`recallScreenReader`'s, Settings writing the same engine) and a change to another engine do nothing | `onDefaultEngineChanged` |
 | the scan finding our ready client silent still takes it out of use and asks for its restore (`clientIsDead`) -- that is a dead client found, not a restore made by the scan | `onLiveClientFailed` |
 
@@ -1162,9 +1162,8 @@ running) and only `onUpdateEngine(SUCCESS)` writes `TTS_DEFAULT_SYNTH`;
 `SettingsState.Setting.update` returns false, and nothing is notified, when the value does
 not change. Kept, deliberately: the package-event, process-back and language-needs-it
 restores -- an engine update or a kill happens without anyone opening Settings.
-Proof `tools/verify/restore` S11 and S14-S16 (`EV_NEG=nochosen|anychange|nowalk` FAIL 3 / 3
-/ 1); `tools/verify/scansched` with the chosen event in its random histories: new 0 left
-unscanned, 0 needless, 0 intrusive over 200,000 histories (`EV_NEG=nochosenscan` FAILS).
+Proof `tools/verify/restore` S11 and S14-S16 (`EV_NEG=nochosen|anychange|noscanask` each
+FAIL 3); `tools/verify/scansched` (#36) has the chosen event in its random histories.
 
 ## 32. An interrupt must reach the utterance it was meant for
 *(`invariants.sh` #30, negative-tested five ways in `selftest.sh`; behaviour proven by
@@ -1324,3 +1323,34 @@ chunks as onSynthesizeTextImpl does; its fake load labels a chunk with the voice
 with); `tools/verify/prefetch` loads app voices (exact) early and late; `tools/verify/fgquery`
 models a build whose filtered query answers nothing and one where it throws. Numbers in
 CLAUDE.md (2026-11-19).
+
+## 36. One scan, in the background; its result lives in memory and no screen reads the engines
+*(owner, 2026-11-19: "jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab Hata
+Dena sirf ek hi Jagah per scanning honi chahie vah bhi Ram Ke Andar")*
+
+The main screen used to start a scan of its own in EVERY onCreate -- a rotation and every return
+to the app included -- although the process already held one and nothing had changed; when the
+service's background scan was still walking, the screen's scan superseded it (the engines read
+twice, the first walk thrown away); and the service put its own scans off while the app was open.
+
+| rule | where |
+|---|---|
+| there is ONE scan function and ONE way into it; nothing else reads every engine's voices | `EngineFinder.runScan`, `scanIfOwed` |
+| a scan starts only when a change no finished scan covered is owed (`changeSeq > coveredSeq`): the process starting, a TTS engine's package changing, Easy Voice chosen in the system's TTS settings, the app coming back from an engine's voice data screen or the system's TTS settings | `scanIfOwed`, `engineChanged`, `easyVoiceChosen`, `rescanWhenBack` |
+| never over a running scan (or one whose result waits to be applied): it is asked again when that result is applied | `scanIfOwed`, `resultApplied` |
+| never while the service's startup walk is still building every engine's client; the walk's end asks again | `EasyVoiceTtsService.startupWalkPending`, `startupScan` |
+| the package receiver that numbers engine changes is EngineFinder's own, registered once per process with the application context -- it lives as long as the memory it guards; the service's receiver only makes the pool's engine ready again | `EngineFinder.watchPackages`, the service's `packageReceiver` |
+| the result lives in memory (`lastScanVoices`, `lastScanEngines`, `scanState`); the main screen shows it and starts NO scan -- only a process with no applied result shows the scanning page, and that page waits for the same scan | `MainActivity` (`collectAsStateWithLifecycle`), `EngineFinder.mainScreen` |
+| a result is applied only while the main screen is in front or none of the app's screens shows (a screen opened from the main screen holds entries of the old list); otherwise it is held until the main screen resumes or the app closes | `applyOrHold`, `applyHeld`, `mainScreen`, `appScreens` |
+| the scan yields to speech unless the scanning page waits for it (no result yet, the app on screen); a step parked before the page appeared is asked again by `ScanYield.wake()` | `runScan`'s ScanYield question, `ScanYield.wake` |
+| the voice-order cache is cleared when a result is applied, not when a scan starts -- a scan may start while Voice setup is open | `publishScan` |
+
+Proof `tools/verify/scansched` (the real `scanIfOwed`, `engineChanged`, `applyOrHold`,
+`resultApplied`, `applyHeld`, both observers, `startupScan`, `easyVoiceChosen`, over random
+histories of engine changes, service starts, walks and stops, Easy Voice chosen, the main
+screen opening and closing, screens opened from it, the app left and trips to install voices):
+0 changes left unscanned, 0 needless scans, 0 overlapping, 0 started during the startup walk,
+0 results applied under another screen, 0 scanning pages left waiting; `EV_NEG=nobump|noreask|
+nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|applyalways|openscans|noreturn` each
+FAIL. `tools/verify/scanyield` covers the waiting page (`EV_NEG=nowake` FAILS).
+

@@ -237,9 +237,9 @@
     <!-- Title of the screen that lists every app on the phone. -->
     <string name="apps_title">Apps</string>
     <string name="apps_header">Choose apps</string>
-    <string name="apps_intro">Tick the apps that should have their own configuration. Then open an app on the App configuration tab to pick its languages and voices.</string>
+    <string name="apps_intro">Select the apps that should have their own configuration. Then open an app on the App configuration tab to pick its languages and voices.</string>
     <string name="search_apps">Search apps</string>
-    <!-- Filter that shows only the ticked apps. -->
+    <!-- Filter that shows only the selected apps. -->
     <string name="my_apps">My apps</string>
     <string name="no_apps_selected">No apps are selected yet.</string>
     <string name="no_apps_match">No apps match your search.</string>
@@ -252,6 +252,6 @@
     <string name="app_voices_list_intro">Choose a language to set up its voice in this app.</string>
     <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
-    <string name="app_languages_intro">Tick the languages to set up for this app. While the app is in front, a language ticked here is recognised and read with the voice you set for it.</string>
+    <string name="app_languages_intro">Select the languages to set up for this app. While the app is in front, a language selected here is recognised and read with the voice you set for it.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
 </resources>

@@ -8,7 +8,56 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## LIBRARY MODULES WHERE HAND-WRITTEN CODE STOOD (owner, 2026-11-19, latest)
+## ONE SCAN, IN THE BACKGROUND, ITS RESULT IN MEMORY; "TICK" IS "SELECT"; THE LANGUAGE LIST SORTS BY COLLATION KEYS (owner, 2026-11-19, latest)
+*"aur bhi koi manual code bacha ho to vah bhi hata do ... library ke hisab se aur module ke hisab se complete karo"*,
+*"scanning Ram Mein honi chahie ... jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab Hata Dena sirf ek
+hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"*, and *"tik wala Jo Shabd Hai vah Sahi Nahin Hai"*.
+docs/INVARIANTS.md **#36**, invariants.sh **#31**. **Supersedes** every older note that says the main screen scans in
+every onCreate (2026-09-30 "rotation ... as AutoTTS does", 2026-10-07 "the scan runs behind the settings").
+- **What was double:** MainActivity started its own scan in EVERY onCreate (rotation and every return included) though
+  the process held one and nothing had changed; a running service scan was superseded by it (engines read twice); the
+  service put its scans off while the app was open; and MainActivity's dead "Test client" (no Test button there since the
+  Voice setup screen) bound our own service after every scan.
+- **Now one scan, one way in:** `EngineFinder.runScan` (private) and `scanIfOwed` (main thread). A scan starts only when
+  a change is owed (`changeSeq > coveredSeq`): the process starting, a TTS engine's package changing (EngineFinder's OWN
+  receiver, registered once per process with the application context -- it lives as long as the memory it guards; the
+  service's receiver only re-readies its pool), Easy Voice chosen (service), and the app coming back from Download voice
+  data or the system TTS settings (`rescanWhenBack`: voice data lives inside an engine, no package event says so). Never
+  over a running or held scan (asked again in `resultApplied`), never during the service's startup walk
+  (`EasyVoiceTtsService.startupWalkPending`; the walk's end asks again). The service's `tryOwedScan`, `requestScan`,
+  `appOnScreen`, `screensClosedObserver`, `startupScanDone` and the scan generation are gone.
+- **The result lives in memory** (`lastScanVoices`, `lastScanEngines`, `EngineFinder.scanState` StateFlow). MainActivity
+  collects it (`collectAsStateWithLifecycle`), shows it at once and scans nothing; only a process with no applied
+  result shows the scanning page, which waits for the same scan (it stops yielding to speech then: the `ScanYield`
+  question is asked per step, `ScanYield.wake()` re-runs a parked step). A result is applied only while the main screen
+  is in front or no screen of ours shows (`applyOrHold`; held until the main screen resumes -- `EngineFinder.mainScreen`
+  observer -- or the app closes -- ProcessLifecycleOwner ON_STOP). The voice-order cache is cleared at apply, not at
+  scan start (a scan can now start while Voice setup is open).
+- **Stated cost:** a voice installed inside an engine's OWN app (not through our Download voice data or the TTS settings
+  menu) shows at the next process start or engine package change, not at the next open of Easy Voice.
+- **Wording:** `apps_intro` / `app_languages_intro` say **Select** (with "Select all" and "No apps are selected yet").
+- **Sorting:** `LangStore.sortedByName` sorts by the Collator's own `CollationKey`s; the hand fold (NFD + every `\p{M}`
+  removed) is gone. Measured with ICU4J 79.1 (Android's collation library) over 184 language names: en/fr/es/de/ar/ja/zh
+  0 moved; the fold had put hi 123, gu 126, mr 119, bn 117, ta 124, te 120 names out of place (it stripped matras and
+  virama), ur 26, tr 14, sv 13, ru 7 (й -> и), vi 4, pl 4.
+- **Proof:** `tools/verify/scansched` rewritten for the real scheduler (EngineFinder + the service's startupScan /
+  easyVoiceChosen): 200,000 histories, 2,452,190 changes, 558,661 main-screen opens (251,464 found the result in memory
+  and read nothing), 777,903 scans -- 0 unscanned, 0 needless, 0 overlapping, 0 during the walk, 0 applied under another
+  screen, 0 stuck pages; `EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|applyalways|
+  openscans|noreturn` all FAIL. scanyield 100,000 PASS + new `nowake` FAILS (and nogate/noresume/nopause). restore 16 ALL
+  PASS (S11/S15/S16 read EngineFinder's scan asks; new `noscanask` FAILS; the old ones still FAIL). rebuild 16,002 ALL
+  PASS; enginefinder 256,869 IDENTICAL; sortkeys 16,000 == Collator.compare over 20 locales (the old fold 9,784 differ).
+  speakpipe 20,000 vs HEAD 0 differ, 0 hangs, silences identical; coldstart 413 ALL PASS; uilists 45,000 and langstore
+  9,200,000 IDENTICAL; check-all ALL PASS (Gradle 9.9.1 compile app + androidTest + baselineprofile 0/0, lint No issues);
+  invariants **#31** (only `scanIfOwed` starts the scan, only when owed; no screen asks) and selftest EVERY CHECK FIRES
+  (42; its first #31 negative was asleep on its own quoting -- an inner `\"` ended bash's string -- now fixed).
+- **Library sweep, the rest checked and left:** every SDK branch left is for an API with no androidx compat (read in core
+  1.19.1's jar: `PackageManagerCompat` has no ResolveInfoFlags/ApplicationInfoFlags form); `TextToSpeech.getLanguage`
+  stays (memory read; `getVoice` marshals); activity onResume/onPause overrides are the lifecycle API itself; the scan's
+  per-engine walk keeps Handler timeouts and the TextToSpeech callbacks (platform API; a coroutine rewrite of a proven
+  walk is risk without gain -- offered, not done).
+
+## LIBRARY MODULES WHERE HAND-WRITTEN CODE STOOD (owner, 2026-11-19)
 *"humko manual code likhane ki jarurat nahin hai jo bhi ekadam latest tarika hai aur latest model available hai ...
 vahi sari chijen implementation karo"*.
 - **Versions, re-checked that day** (maven-metadata, services.gradle.org, repository2-3.xml): everything was already the

@@ -154,6 +154,10 @@ run "#30 leave a chunk playing when its stop came first" "#30" \
     "perl -0pi -e 's/if \\(isFlushed\\) \\{ wrapper.stop\\(myGeneration\\); return\\@Runnable \\}/if (isFlushed) { return\\@Runnable }/' $K/EasyVoiceTtsService.kt"
 run "#30 let a late error end the next utterance" "#30" \
     "perl -0pi -e 's/if \\(myGeneration == synthesisGeneration\\) endSynthesis\\(callback, n\\) else finishCallback\\(callback\\)/endSynthesis(callback, n)/' $K/EasyVoiceTtsService.kt"
+run "#31 scan from the main screen again" "#31" \
+    "perl -0pi -e 's/(lifecycle\\.addObserver\\(EngineFinder\\.mainScreen\\))/\\1\\n        EngineFinder.scanIfOwed(this, javaClass.name)/' $K/MainActivity.kt"
+run "#31 scan with nothing owed" "#31" \
+    "perl -0pi -e 's/        if \\(!scanOwed\\(\\)\\) return\\n//' $K/EngineFinder.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

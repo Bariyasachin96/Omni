@@ -28,8 +28,9 @@ def block(text, start):
 o = open(old).read(); n = open(new).read()
 def cls(text):
     i = text.index("class LangEntry("); j = text.index("\n}\n", i); return text[i:j+2]
-shared = re.search(r"private val COMBINING_MARKS = .*\n", n).group(0) + re.search(r"private fun sortKey\(text: String\): String =\n.*\n", n).group(0)
-i = n.index("fun <T> sortedByName("); shared += n[i:n.index("\n    }\n", i)+6]
+# The working tree's sortedByName (the Collator's own keys since 2026-11-19), for
+# both: the two rebuilds are compared, not the sort.
+i = n.index("fun <T> sortedByName("); shared = n[i:n.index("\n    }\n", i)+6]
 with open(out, "w") as f:
     f.write(cls(n).replace("LangStore.listVersion", "Ver.v") + "\nobject Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
     f.write("object Shared {\n" + shared + "\n}\n")

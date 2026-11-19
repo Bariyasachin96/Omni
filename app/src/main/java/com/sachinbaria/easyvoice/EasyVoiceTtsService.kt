@@ -651,12 +651,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the five above.
         try { registerPackageReceiver() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "registerPackageReceiver failed: " + ex.toString()) }
         try { watchDefaultEngine() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the preferred engine failed: " + ex.toString()) }
-        // Tells the background scan when the app's screens close. onCreate runs on
-        // the main thread, which is where a Lifecycle may be observed.
-        try {
-            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(screensClosedObserver)
-            screensObserved = true
-        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "screen observer failed: " + ex.toString()) }
         try { logRecentExits() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "exit reasons failed: " + ex.toString()) }
         running = java.lang.ref.WeakReference(this)
         keepStarted("service created")
@@ -2036,95 +2030,30 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     // ==========================================================================
-    //  THE BACKGROUND SCAN (owner, 2026-09-24: "background mein scanning nahin ho
-    //  rahi hai, vah tabhi scan ho rahi hai jab app open hoti hai ... jaise hi RAM
-    //  clear ho jaaye to automatically scanning shuru ho jaani chahie")
+    //  THE SERVICE STARTS NO SCAN OF ITS OWN ANY MORE (owner, 2026-11-19:
+    //  "sirf ek hi jagah per scanning honi chahie vah bhi Ram Ke Andar")
     //
-    //  The engine scan used to run only when the settings app was opened. The
-    //  service is what the system starts on its own -- a screen reader binds the
-    //  preferred engine at boot, and binds it again after its process was killed
-    //  (a RAM clear) -- so the service's own start is the event that means "the
-    //  phone came back", and the scan now runs from it:
-    //    * once per process, when the startup walk has finished (every engine
-    //      then has a warm client of ours, so the scan's fresh clients bind fast);
-    //    * when a TTS engine is installed, updated, turned on or off, or removed
-    //      (packageReceiver);
-    //  quietly (no screen, nothing shown). A finished
-    //  scan saves the engine, voice and language lists, and onScanFinished adds
-    //  any engine the pool did not have (its keep-alive binding starts it, and
-    //  its process coming back restores it). The scan itself restores nothing
-    //  (owner, 2026-11-19): restores come from events, and from Easy Voice being
-    //  chosen in the system's TTS settings (easyVoiceChosen).
-    //
-    //  NEVER while the app's own screens are showing (ProcessLifecycleOwner): the
-    //  main screen scans on every open anyway, and a background scan that rebuilt
-    //  the language list under the Languages screen would move its rows. Nor
-    //  while another scan runs -- a newer scan supersedes the older one, whose
-    //  screen would then never finish. A scan put off for either reason is run
-    //  when the screens close (onStop below) or when that scan finishes. No clock:
-    //  every trigger is an event.
+    //  The scan runs in the background from its start in 2026-09-24 ("jaise hi
+    //  RAM clear ho jaaye to automatically scanning shuru ho jaani chahie"), and
+    //  the service's start is still one of the events that asks for it: the
+    //  process starting is the first change EngineFinder counts, and the end of
+    //  the startup walk (every engine then has a ready client of ours, which the
+    //  scan reads instead of binding every engine again) asks EngineFinder's
+    //  scanIfOwed. So does Easy Voice being chosen in the system's TTS settings
+    //  (easyVoiceChosen). An engine's package changing is counted by EngineFinder's
+    //  own receiver, which lives as long as the process. Deciding whether a scan
+    //  runs, when, and when its result is applied is EngineFinder's alone; the
+    //  service only adds to its pool the engines a finished scan found
+    //  (onScanFinished). The scan itself restores nothing (owner, 2026-11-19):
+    //  restores come from events, and from Easy Voice being chosen.
     //
     //  WHAT IT CANNOT DO, stated: if the phone's maker does not let Easy Voice start
     //  by itself (Auto-start on Xiaomi, Oppo, Realme, Vivo, Huawei and others),
     //  the system never starts the service after a restart or a RAM clear, and
-    //  nothing inside the app can run.
+    //  nothing inside the app can run until the app or a screen reader starts it.
     // ==========================================================================
-    // The startup scan. The process starting is the first change EngineFinder
-    // counts, so it is owed until the first scan of this process finishes -- the
-    // main screen's, if the app was opened first, or this one.
     private fun startupScan() {
-        if (startupScanDone) return
-        startupScanDone = true
-        tryOwedScan("the service started")
-    }
-    private fun appOnScreen(): Boolean = try {
-        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-    } catch (_: Throwable) { false }
-    // A package event that needs the engines read again. One the running scan
-    // will read anyway (it has not reached that engine yet, or the package is
-    // gone and its finalize drops it) owes nothing; any other is numbered, and
-    // the first scan to START after it covers it -- the main screen's or ours.
-    private fun requestScan(why: String, pkg: String) {
-        onMainThread {
-            if (destroyed) return@onMainThread
-            try {
-                if (EngineFinder.scanRunning &&
-                    (EngineFinder.runningScanWillRead(pkg) || !EngineFinder.isInstalled(applicationContext, pkg))) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Background scan (" + why + "): the running scan covers it" }
-                    return@onMainThread
-                }
-                EngineFinder.changeSeq.incrementAndGet()
-                tryOwedScan(why)
-            } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "requestScan: " + ex.toString())
-            }
-        }
-    }
-    // Starts a scan only when one is owed, none is running and none of the app's
-    // screens is open (the main screen scans for itself). A running scan ending
-    // and the app's screens closing both come back here, so an owed scan is never
-    // dropped -- it waits -- and one already covered is never run twice.
-    private fun tryOwedScan(why: String) {
-        onMainThread {
-            if (destroyed) return@onMainThread
-            try {
-                if (!EngineFinder.scanOwed()) return@onMainThread
-                if (EngineFinder.scanRunning) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Background scan (" + why + "): a scan is already running -- scanning again after it if it does not cover this" }
-                    return@onMainThread
-                }
-                if (appOnScreen()) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Background scan (" + why + "): the app is open -- scanning when it closes unless it scans first" }
-                    return@onMainThread
-                }
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Background scan: " + why)
-                EngineFinder.scanLanguages(applicationContext, yieldToSpeech = true) { langs ->
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Background scan finished: " + langs.size + " languages" }
-                }
-            } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "tryOwedScan: " + ex.toString())
-            }
-        }
+        EngineFinder.scanIfOwed(applicationContext, "the service's engines are ready")
     }
     private fun onScanFinished() {
         onMainThread {
@@ -2147,18 +2076,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         bindEngineKeepAlive(rawPkg)
                     }
                 }
-                tryOwedScan("a change arrived during the last scan")
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onScanFinished: " + ex.toString())
             }
         }
     }
-    private val screensClosedObserver = object : androidx.lifecycle.DefaultLifecycleObserver {
-        override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
-            tryOwedScan("a change arrived while the app was open")
-        }
-    }
-    @Volatile private var screensObserved = false
 
     // ==========================================================================
     //  EASY VOICE CHOSEN IN THE SYSTEM'S TTS SETTINGS MAKES EVERY ENGINE READY
@@ -2220,8 +2142,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // that restore fails. An engine whose first start is still running (0)
         // or that is ready (2) is left as it is.
         for (wrapper in ArrayList(enginePool)) rearmRestore(wrapper, why, viaSystem = true)
+        // Numbered first, so the scan that runs covers it: now, or -- when the
+        // choice itself started this process -- when the startup walk ends.
         EngineFinder.changeSeq.incrementAndGet()
-        if (startupScanDone) tryOwedScan(why)
+        EngineFinder.scanIfOwed(applicationContext, why)
     }
     // onInit IS NOT ALWAYS ON THE MAIN THREAD, and both listeners below assume
     // it is (2026-09-23, read from AOSP main). The public
@@ -2587,29 +2511,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             try {
                 val changed = intent?.data?.schemeSpecificPart ?: return
-                // Its name and whether it is ours are asked again, not remembered.
-                EngineFinder.forget(changed)
-                // An engine installed, updated or turned on can change which one
-                // is the phone's built-in engine; ask again.
-                EngineFinder.refreshBuiltInEngine()
-                // A TTS ENGINE CHANGED, SO THE VOICE LISTS ARE READ AGAIN. The
-                // halves of an update (REMOVED and ADDED while replacing) are
-                // skipped; REPLACED follows them. A removed package is known only
-                // by our own list, since the system no longer resolves it.
+                // The engine lists are read again by EngineFinder's own receiver
+                // (one scan, 2026-11-19); this one makes the pool's engine ready
+                // again.
                 val replacing = intent.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)
-                val isEngine = !EngineFinder.isSelfEngine(changed) && when (intent.action) {
-                    android.content.Intent.ACTION_PACKAGE_REMOVED -> !replacing && engineList.contains(changed)
-                    android.content.Intent.ACTION_PACKAGE_ADDED -> !replacing && isTtsEngine(changed)
-                    else -> isTtsEngine(changed)
-                }
-                if (isEngine) requestScan("package " + changed + ": " + intent.action?.substringAfterLast('_')?.lowercase(), changed)
                 if (intent.action == android.content.Intent.ACTION_PACKAGE_REMOVED) return
                 // ONE REBIND PER UPDATE (2026-09-30, "koi chijen double double
                 // nahin honi chahie"). An update sends ADDED(replacing) and then
                 // REPLACED; both used to unbind and bind the keep-alive and ask for
                 // the restore, the second while the first bind was still
-                // connecting. The ADDED half is skipped here as the scan above
-                // already skips it; REPLACED does the work.
+                // connecting. The ADDED half is skipped here, as EngineFinder's
+                // receiver skips it; REPLACED does the work.
                 if (intent.action == android.content.Intent.ACTION_PACKAGE_ADDED && replacing) return
                 val wrapper = wrapperFor(changed) ?: return
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
@@ -2635,7 +2547,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
     @Volatile private var packageReceiverRegistered = false
-    private fun isTtsEngine(pkg: String): Boolean = EngineFinder.isTtsEngine(this, pkg)
     private fun registerPackageReceiver() {
         val filter = android.content.IntentFilter()
         filter.addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
@@ -5728,7 +5639,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { unbindAllEngineKeepAlive() } catch (_: Throwable) {}
         try { if (packageReceiverRegistered) { packageReceiverRegistered = false; unregisterReceiver(packageReceiver) } } catch (_: Throwable) {}
         try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
-        try { if (screensObserved) { screensObserved = false; androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(screensClosedObserver) } } catch (_: Throwable) {}
         try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Throwable) {}
         try { speakHandler.removeCallbacksAndMessages(null); speakThread.quitSafely() } catch (_: Throwable) {}
         try { backgroundWork.cancel() } catch (_: Throwable) {}
@@ -5856,10 +5766,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun scanFinished() {
             try { running?.get()?.onScanFinished() } catch (_: Throwable) {}
         }
-        // Once per PROCESS, not per service instance: the system may destroy and
-        // recreate the service while the process lives, and the lists the scan
-        // saved are still in it.
-        @Volatile private var startupScanDone = false
+        // Is the running service's startup walk still building its engines'
+        // clients? EngineFinder's scan waits for it rather than binding every
+        // engine a second time; the walk's end asks for the scan again.
+        @JvmStatic fun startupWalkPending(): Boolean = try {
+            running?.get()?.let { !it.destroyed && it.initializingIndex < it.walkList.size } ?: false
+        } catch (_: Throwable) { false }
         // THE NATIVE METHODS LIVE HERE, NOT IN A CLASS OF THEIR OWN (owner,
         // 2026-09-09: "vah sari native method aa jaaye, alag se class na bane").
         // They used to sit in a `NativeEngine` object, which survived R8 as its

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# #2 (owner, 2026-10-01): LangStore.sortedByName folds each name once and sorts
-# in exactly the order the old fold-per-comparison comparators gave, under 13
-# default locales, with duplicates (stability). run.sh --negative sorts the
-# unfolded names and must FAIL.
+# LangStore.sortedByName sorts by the Collator's own CollationKeys (2026-11-19) and
+# must equal the library's own Collator.compare sort, stably, under 20
+# default locales, with duplicates. run.sh --negative sorts with the old hand
+# fold (NFD, combining marks removed) and must FAIL.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
