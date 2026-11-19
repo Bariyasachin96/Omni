@@ -41,8 +41,8 @@ def cls(name):
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "onMainThread", "onEngineAnswered", "enginePackageChanged", "clientIsDead",
-        "speakRefused", "onLiveClientFailed"]
+        "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
+        "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # Negatives: each puts back one piece of the old behaviour; the scenario that
@@ -60,6 +60,12 @@ NEG = {
     "nolive": [("if (wrapper.tts !== client || wrapper.state != 2 || wrapper.restoring) return@onMainThread", "return@onMainThread")],
     # the utterance gets no restore while our binding says the process is down
     "nowait": [("val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)", "val keepAliveSaysDown = false")],
+    # Easy Voice being chosen in the settings restores nothing (2026-11-19)
+    "nochosen": [("for (wrapper in ArrayList(enginePool)) rearmRestore(wrapper, why, viaSystem = true)", "")],
+    # any notification of the setting counts as a choice, the value unchanged too
+    "anychange": [("if (now != packageName || was == packageName) return", "if (now != packageName) return")],
+    # the choice scans at once, over the startup walk
+    "nowalk": [("if (startupScanDone) tryOwedScan(why)", "tryOwedScan(why)")],
 }
 neg = os.environ.get("EV_NEG", "")
 if neg:

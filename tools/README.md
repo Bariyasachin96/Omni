@@ -90,8 +90,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte (ICU4J for android.icu;
                                          #   6 zones incl. two DST changes, with and without rotation; HEAD = java.time)
     tools/verify/langstore/run.sh [ref]  # one-walk LangStore answers + detect-set push logic + onGetVoices cache
-    tools/verify/restore/run.sh          # the service's restore state machine, lifted, 14 scenarios (S10-S14: an engine update
-                                         #   whose keep-alive never comes back; EV_NEG=gate|noquiet|norefusal|nolive|nowait)
+    tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
+                                         #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
+                                         #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)
     tools/verify/fgquery/run.sh          # per-app voice's foreground-app lookup, HEAD vs tree: same answers, fewer system queries
     tools/verify/invert/run.sh           # Invert TTS: a failure moves a language's setting only for a lasting failure of its own
                                          #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
@@ -109,6 +110,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/prefetch/run.sh         # loading the next language (or an app's voice, exact) while the SAME engine speaks == loading it after
     tools/verify/speakpipe/run.sh        # the whole speak loop, last commit vs working tree, on a simulated AOSP engine (half the scenarios with an app's voices)
     tools/verify/scansched/run.sh        # background-scan scheduling: no change left unscanned, no needless scan
+                                         #   (package events, app open/close, Easy Voice chosen; EV_NEG=...|nochosenscan)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
     tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:

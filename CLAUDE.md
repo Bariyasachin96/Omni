@@ -8,6 +8,39 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## EASY VOICE CHOSEN IN SYSTEM SETTINGS MAKES EVERY ENGINE READY; THE SCAN RESTORES NOTHING; THE SWITCH ASKS FOR USAGE ACCESS (owner, 2026-11-19, later)
+*"system se jo play karne wala Rakha Hai scanning ke time per vah Nahin Rakhna hai ... system ka jo Text tu speech output
+Mein jakar Ham Jab yah iji voice ko chalu karte hain use time per hi yah sari prakriya Ho Jaani chahie"* and *"uses access
+... switch chalu karne ke time per hi a Jana chahie ... alag se button ... time kharab karta hai"*; asked first, then
+*"han bilkul kar do"*. docs/INVARIANTS.md (restore section, "2026-11-19").
+- **"System se play" = the log's "restoreTts ... (the scan reached it / the scan found it) through the system".** Both
+  are gone: `onEngineAnswered` and the companion's `engineAnswered` (EngineFinder.applyRead no longer calls it), and
+  onScanFinished's viaSystem restore. An engine the scan finds that the pool lacks is still added at -1 with its
+  keep-alive bound; the process coming back (onServiceConnected) restores it. The scan finding OUR ready client silent
+  still calls clientIsDead (a dead client found, not a restore made by the scan).
+- **Easy Voice chosen = TTS_DEFAULT_SYNTH turning INTO our package** (`watchDefaultEngine` in onCreate, a ContentObserver
+  on the main handler, unregistered in onDestroy; `onDefaultEngineChanged` compares with the last value seen). Read in
+  AOSP Settings main: TtsEnginePreferenceFragment.updateDefaultEngine binds the chosen engine (`new TextToSpeech(mContext,
+  mUpdateListener, engine)`, so our service runs) and onUpdateEngine(SUCCESS) writes the setting; SettingsState.Setting.
+  update notifies nothing for an unchanged value. Then `easyVoiceChosen`: rearmRestore every wrapper (viaSystem; a -1 one
+  is restored at once, a restoring one gets one more try), count the change, tryOwedScan -- or, while the startup walk
+  runs (the choice started the process), leave the scan to startupScan. recallScreenReader's notifyChange (value
+  unchanged) and a change to another engine do nothing. **Kept on purpose**: package-event, process-back and
+  language-needs-it restores (an update or a kill happens without Settings).
+- **Usage access (PerAppScreen):** the "Grant usage access" button and its line are gone (strings `per_app_usage_access`,
+  `_description` removed). Switch ON without access opens our own usage access page (`openUsageAccess`, now Boolean;
+  neither page -> switch back off + `per_app_usage_access_unavailable`). An ON_RESUME observer on the screen's lifecycle
+  (`lifecycleOf(LocalContext)`, lifecycle-common, not modeRefresh: a scan finishing while the page is in front must not
+  flip it) turns the switch off with `per_app_usage_access_off` when it is on without access (back without granting, or
+  revoked later). Android has no dialog for this permission: PACKAGE_USAGE_STATS is
+  signature|privileged|development|appop|retailDemo ("grant ... through the Settings application", core/res manifest).
+  The switch description now says turning it on asks for usage access.
+- **Proof:** restore 16 scenarios ALL PASS (S11 rewritten: chosen restores a dead engine through the system + asks a scan;
+  S14: the scan's silent-client finding waits for the process; S15 unchanged value / other engine do nothing; S16 chosen
+  during the startup walk leaves the scan to it); negatives nochosen 3 / anychange 3 / nowalk 1 FAILED, the old five still
+  FAIL. scansched with the chosen event in its histories: new 0 unscanned / 0 needless / 0 intrusive over 200,000;
+  nochosenscan and the old negatives FAIL. AccessibilityChecksTest.perAppTab now asserts the switch turned itself off.
+
 ## AN APP'S VOICE IS LOADED AND QUEUED AHEAD; PER-APP VOICE IS NOW "APP CONFIGURATION"; INVERT TTS SAID SHORT (owner, 2026-11-19)
 *"Maine Kisi application ke liye vah language aur voice setup kar rakhe FIR vah application ko open karta hun to Jo
 swiping Mein ... system Mein ... turant bolane lag jata Hai To Aisa Nahin ho raha hai thoda time lagata hai"*, *"per app

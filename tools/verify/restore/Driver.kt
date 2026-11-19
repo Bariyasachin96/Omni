@@ -22,6 +22,7 @@ object EngineFinder {
     fun boundEngineOf(c: TextToSpeech?, expected: String): String = boundTo ?: expected
     fun isTtsEngine(ctx: Any, pkg: String) = true
     fun isSelfEngine(pkg: String) = false
+    val changeSeq = java.util.concurrent.atomic.AtomicLong(0)
 }
 class FakeBinder { var isBinderAlive = true }
 class FakeHandler {
@@ -58,6 +59,15 @@ class Svc {
     fun engineSettled() {}
     var scanned = 0
     fun startupScan() { scanned++ }
+    // Easy Voice chosen in the settings (2026-11-19): TTS_DEFAULT_SYNTH as the
+    // settings provider answers it, what the observer saw last, and the scans
+    // asked for.
+    var defaultEngine: String? = null
+    var defaultEngineSeen: String? = null
+    fun readDefaultEngine(): String? = defaultEngine
+    var startupScanDone = false
+    var owedScans = 0
+    fun tryOwedScan(why: String) { owedScans++ }
     // two-wave start (2026-10-01): which engines a language uses; null = all
     var usedPkgs: Set<String>? = null
     fun usedEnginePkgs(): Set<String> = usedPkgs ?: walkList.map { normPkg(it) }.toSet()
@@ -88,7 +98,7 @@ fun check(name: String, ok: Boolean, extra: String = "") { println((if (ok) "ok 
 // A scenario that throws (an index past the clients built, because a restore
 // that should have happened did not) counts as a failure and the rest still run.
 fun scenario(body: () -> Unit) { try { body() } catch (e: Throwable) { println("FAIL scenario threw " + e); bad++ } }
-fun fresh(): Svc { TextToSpeech.built.clear(); EngineFinder.boundTo = null; return Svc() }
+fun fresh(): Svc { TextToSpeech.built.clear(); EngineFinder.boundTo = null; EngineFinder.changeSeq.set(0); return Svc() }
 const val G = "com.google.android.tts"
 
 fun main() {
@@ -221,14 +231,21 @@ fun main() {
         check("S10 engine ready", w.state == 2 && !w.processGone)
         check("S10 keep-alive made again into the running process", s.unbinds.contains(G) && s.engineBinders.containsKey(G))
     }
-    // S11: the settings scan read the engine through a fresh client while our
-    // binding still says its process is down: the scan's answer restores it.
+    // S11 (2026-11-19): our binding still says the engine's process is down (its
+    // bind parked by an update, no package event seen). The scan no longer
+    // restores; Easy Voice being chosen in the system's settings does, through
+    // the system at once, and asks for a scan.
     scenario {
         val s = fresh(); val w = readyWithKeepAlive(s)
         s.engineServiceBinders.remove(G); s.onEngineProcessGone(G)
-        s.onEngineAnswered(G)
-        check("S11 scan answered -> restored through the system", TextToSpeech.built.size == 2 && w.state == 1,
+        s.startupScanDone = true
+        s.defaultEngine = G; s.defaultEngineSeen = G
+        s.defaultEngine = s.packageName; s.onDefaultEngineChanged()                   // Settings wrote Easy Voice
+        check("S11 Easy Voice chosen -> the dead engine restored through the system at once", TextToSpeech.built.size == 2 && w.state == 1,
             "clients=${TextToSpeech.built.size} state=${w.state}")
+        check("S11 ... and the engines are scanned again", s.owedScans == 1 && EngineFinder.changeSeq.get() == 1L, "scans=${s.owedScans}")
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S11 engine ready", w.state == 2 && !w.processGone)
     }
     // S12: an ordinary death, the binding never back, no event at all: a language
     // asking is the event -- once, quietly, then it waits for events again.
@@ -259,19 +276,51 @@ fun main() {
         check("S13 engine ready", w.state == 2)
     }
     // S14: the keep-alive missed the death (it was not connected); the wrapper
-    // still says ready. The scan finds our client silent, then reads the engine
-    // with its own client: restored.
+    // still says ready. The scan finds our client silent: it is taken out of use
+    // and its restore waits for the process (2026-11-19: the scan's own answer
+    // restores nothing); the binding connecting restores it.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)                    // ready, no keep-alive connected
         val w = s.enginePool[0]
         val c = TextToSpeech.built[0]; c.voices = null                                // its session went away
         s.onLiveClientFailed(G, c)
-        check("S14 the silent client is taken out of use", w.state == -1)
-        s.onEngineAnswered(G)                                                        // the scan's own client read it
-        check("S14 the scan's answer restores it", TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size} state=${w.state}")
+        check("S14 the silent client is taken out of use", w.state == -1 && c.shut)
+        check("S14 the scan builds no client; the binding is asked for", TextToSpeech.built.size == 1 && s.binds.contains(G),
+            "clients=${TextToSpeech.built.size}")
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)            // the binding connects
+        check("S14 the process coming back restores it", TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size} state=${w.state}")
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S14 engine ready", w.state == 2)
+    }
+    // S15: a notification that leaves the preferred engine as it was
+    // (recallScreenReader, Settings writing the same engine) is not a choice,
+    // nor is choosing another engine.
+    scenario {
+        val s = fresh(); val w = readyWithKeepAlive(s)
+        s.engineServiceBinders.remove(G); s.onEngineProcessGone(G)
+        s.startupScanDone = true
+        s.defaultEngine = s.packageName; s.defaultEngineSeen = s.packageName
+        s.onDefaultEngineChanged()
+        check("S15 Easy Voice again, unchanged -> nothing", TextToSpeech.built.size == 1 && s.owedScans == 0)
+        s.defaultEngine = G; s.onDefaultEngineChanged()
+        check("S15 another engine chosen -> nothing", TextToSpeech.built.size == 1 && s.owedScans == 0)
+        s.defaultEngine = s.packageName; s.onDefaultEngineChanged()
+        check("S15 Easy Voice chosen after it -> made ready", TextToSpeech.built.size == 2 && w.state == 1 && s.owedScans == 1,
+            "clients=${TextToSpeech.built.size} scans=${s.owedScans}")
+    }
+    // S16: the choice itself started this process: the startup walk is still
+    // building the engines' clients. One still starting is left alone, and the
+    // scan is the walk's own, when it ends (the change is counted for it).
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()        // first start in flight
+        s.defaultEngineSeen = G; s.defaultEngine = s.packageName
+        s.onDefaultEngineChanged()
+        check("S16 an engine still starting is not restored", TextToSpeech.built.size == 1 && s.enginePool[0].state == 0)
+        check("S16 no scan over the startup walk; the change is counted", s.owedScans == 0 && EngineFinder.changeSeq.get() == 1L,
+            "scans=${s.owedScans}")
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
+        check("S16 the walk's own scan runs when it ends", s.scanned == 1 && s.enginePool[0].state == 2)
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

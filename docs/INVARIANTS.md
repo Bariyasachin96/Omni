@@ -1111,7 +1111,7 @@ ten-try cap (`restoreCount`) are gone. Each wrapper carries three flags:
 | flag | meaning | cleared by |
 |---|---|---|
 | `restoring` | a restore of this engine is in flight (state 1) | the watchdog, the constructor's catch, the listener's `finally` |
-| `restoreSpent` | this episode's one restore is used | `onStart` (it spoke), `onEngineProcessBack` (process back), `packageReceiver` (installed/updated), `engineAnswered` (the scan reached it) |
+| `restoreSpent` | this episode's one restore is used | `onStart` (it spoke), `onEngineProcessBack` (process back), `packageReceiver` (installed/updated), `easyVoiceChosen` (Easy Voice chosen in the system's TTS settings, since 2026-11-19; until then `engineAnswered`, the scan reaching it) |
 | `processGone` | the keep-alive binding saw the process die | `onEngineProcessBack` |
 
 Read from AOSP (`TextToSpeechManagerPerUserService`): on an engine death the system's
@@ -1134,7 +1134,7 @@ manager, which starts the engine itself, so:
 
 | rule | where |
 |---|---|
-| an event that shows the engine can be reached -- its package installed / replaced / changed, the scan read it, an event during a failed restore -- restores **through the system** (`viaSystem`), not waiting for our binding | `enginePackageChanged`, `onEngineAnswered`, `onScanFinished`, `restoreFailed` |
+| an event that shows the engine can be reached -- its package installed / replaced / changed, an event during a failed restore -- restores **through the system** (`viaSystem`), not waiting for our binding (the scan's own two were taken out on 2026-11-19, below) | `enginePackageChanged`, `restoreFailed` |
 | a language needing a `-1` engine our binding has not seen back gets **one** restore per episode through the system, **quiet** (the wrapper stays `-1`, so no utterance waits on an engine that may be mid-install); shares `needRetryUsed` with the spent-restore retry | `recoverEngineNotReadyMain` |
 | a ready (2) client that refuses `speak()` and does not answer `getVoices()` through its own engine is dead (`clientIsDead`) -- before, the wrapper stayed 2 for ever when the load made no call | `speakRefused` |
 | the scan finding our ready client silent says the same | `onLiveClientFailed` (EngineFinder) |
@@ -1143,6 +1143,28 @@ manager, which starts the engine itself, so:
 Proof `tools/verify/restore` S10-S14; `EV_NEG=gate|noquiet|norefusal|nolive|nowait` each
 FAIL (`gate` = the old rule: package replaced, scan answered, binding never back -> no
 restore, 10 FAILED).
+
+### 2026-11-19: the scan restores nothing; Easy Voice being chosen makes every engine ready
+Owner: *"system se jo play karne wala Rakha Hai scanning ke time per vah Nahin Rakhna hai
+... system ka jo Text tu speech output Mein jakar Ham Jab yah iji voice ko chalu karte hain
+use time per hi yah sari prakriya Ho Jaani chahie"* -- and, asked, *"han bilkul kar do"*.
+
+| rule | where |
+|---|---|
+| a scan reading an engine restores nothing (`onEngineAnswered` and the companion's `engineAnswered` are gone); an engine the scan finds that the pool lacks is added at `-1` and its keep-alive bound, and the process coming back restores it like any other | `EngineFinder.applyRead`, `onScanFinished` |
+| `Settings.Secure.TTS_DEFAULT_SYNTH` turning INTO our package is "Easy Voice chosen": every engine's restore is handed back (`rearmRestore`), a `-1` one is restored through the system at once, the change is counted and a scan asked for -- or, while the startup walk runs, left to `startupScan` | `watchDefaultEngine`, `onDefaultEngineChanged`, `easyVoiceChosen` |
+| a notification that leaves the value as it was (`recallScreenReader`'s, Settings writing the same engine) and a change to another engine do nothing | `onDefaultEngineChanged` |
+| the scan finding our ready client silent still takes it out of use and asks for its restore (`clientIsDead`) -- that is a dead client found, not a restore made by the scan | `onLiveClientFailed` |
+
+Read in AOSP's Settings (main): `TtsEnginePreferenceFragment.updateDefaultEngine` binds the
+chosen engine (`new TextToSpeech(mContext, mUpdateListener, engine)`, so this service is
+running) and only `onUpdateEngine(SUCCESS)` writes `TTS_DEFAULT_SYNTH`;
+`SettingsState.Setting.update` returns false, and nothing is notified, when the value does
+not change. Kept, deliberately: the package-event, process-back and language-needs-it
+restores -- an engine update or a kill happens without anyone opening Settings.
+Proof `tools/verify/restore` S11 and S14-S16 (`EV_NEG=nochosen|anychange|nowalk` FAIL 3 / 3
+/ 1); `tools/verify/scansched` with the chosen event in its random histories: new 0 left
+unscanned, 0 needless, 0 intrusive over 200,000 histories (`EV_NEG=nochosenscan` FAILS).
 
 ## 32. An interrupt must reach the utterance it was meant for
 *(`invariants.sh` #30, negative-tested five ways in `selftest.sh`; behaviour proven by

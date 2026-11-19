@@ -3,7 +3,8 @@
 // OldSvc and NewSvc hold the REAL scheduling functions of two versions of
 // EasyVoiceTtsService.kt (gen.py lifts startupScan, the package-event scan
 // request, onScanFinished and the screens-closed observer). Random histories of
-// TTS-engine package events, the app opening (on the main screen, which scans
+// TTS-engine package events, Easy Voice being chosen in the system's TTS
+// settings (2026-11-19), the app opening (on the main screen, which scans
 // itself, or on another screen, which does not), the app closing, the service's
 // startup walk finishing, and scans reading engines one at a time, are run
 // through both. Each change that needs the engines read again is tracked:
@@ -76,6 +77,7 @@ interface Svc {
     fun walkDone()
     fun appClosed()
     fun scanFinished()
+    fun chosen()
 }
 
 // ---- SVC TEMPLATE BEGIN ----
@@ -93,6 +95,7 @@ class XSvc(val w: World) : Svc {
     fun wrapperFor(p: String): EngineWrapper? = null
     fun bindEngineKeepAlive(p: String) {}
     fun restoreEngine(p: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {}
+    fun rearmRestore(w: EngineWrapper, why: String, viaSystem: Boolean = false) {}
     fun onMainThread(block: () -> Unit) = block()
     fun appOnScreen(): Boolean = w.appOpen
     //MEMBERS//
@@ -101,6 +104,8 @@ class XSvc(val w: World) : Svc {
     override fun walkDone() { startupScan() }
     override fun appClosed() { screensClosedObserver.onStop(FakeOwner()) }
     override fun scanFinished() { onScanFinished() }
+    override fun chosen() { //CHOSEN//
+    }
 }
 // ---- SVC TEMPLATE END ----
 //SERVICES//
@@ -132,6 +137,9 @@ fun runOne(seed: Int, newCode: Boolean, neg: String): Result {
             }
             3 -> if (w.appOpen) { w.appOpen = false; svc.appClosed() }
             4 -> if (!walkDone) { walkDone = true; svc.walkDone() }
+            // Easy Voice chosen in the system's TTS settings: another app is in
+            // front then, so never while ours is
+            5 -> if (!w.appOpen && w.r.nextInt(2) == 0) { w.changes.add(Change(i, null, -1)); svc.chosen() } else w.step()
             else -> w.step()
         }
     }

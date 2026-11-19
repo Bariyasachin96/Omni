@@ -847,13 +847,15 @@ class AccessibilityChecksTest {
         )
     }
 
-    // The switch on and usage access not granted (an emulator never has it),
-    // so the Grant usage access button is on screen too.
+    // The switch on and usage access not granted (an emulator never has it):
+    // the tab turns the switch off when it is shown (2026-11-19: the switch asks
+    // for usage access itself, there is no separate button) and says why.
     @Test
     fun perAppTab() {
         seedApps()
         EasyVoiceTtsService.perAppVoiceFlag = true
         check { PerAppScreen(0) { } }
+        org.junit.Assert.assertFalse("the switch stayed on without usage access", EasyVoiceTtsService.perAppVoiceFlag)
     }
 
     @Test

@@ -30,6 +30,7 @@ package com.sachinbaria.easyvoice
 // ==========================================================================
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -62,6 +63,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -78,6 +80,9 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -148,7 +153,7 @@ fun appLanguageLabel(iso3: String): String {
 // The switch, usage access while it is missing, and the chosen apps -- the
 // Configuration tab's own list, one row per app, its languages under its name.
 // Tapping an app opens its setup; More actions deletes it or takes it off.
-// THE USAGE ACCESS BUTTON OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner,
+// USAGE ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner,
 // 2026-11-12: "Puri app ki list khulati hai ... mujhe aisa Nahin chahie Direct
 // Access"). Read in AOSP's Settings, not assumed: its manifest has TWO activities
 // for android.settings.USAGE_ACCESS_SETTINGS -- Settings$UsageAccessSettingsActivity
@@ -161,26 +166,61 @@ fun appLanguageLabel(iso3: String): String {
 // Android 7-9, or a maker's Settings without that page, the first start throws
 // ActivityNotFoundException and the list opens as before. Starting an activity
 // is not limited by package visibility, so no <queries> entry is needed.
-private fun openUsageAccess(context: Context, label: String) {
+// False when neither page could be opened.
+private fun openUsageAccess(context: Context): Boolean {
     try {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-        return
+        return true
     } catch (_: Throwable) { }
-    try {
+    return try {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-    } catch (_: Throwable) {
-        Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+        true
+    } catch (_: Throwable) { false }
+}
+
+// The screen's own Lifecycle (the activity behind LocalContext, through any
+// wrappers): ON_RESUME is when it comes back from the usage access page.
+private fun lifecycleOf(context: Context): Lifecycle? {
+    var current: Context? = context
+    while (current != null) {
+        if (current is LifecycleOwner) return current.lifecycle
+        current = (current as? ContextWrapper)?.baseContext
     }
+    return null
 }
 
 @Composable
 fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    var on by remember(modeRefresh) { mutableStateOf(EasyVoiceTtsService.perAppVoiceFlag) }
-    // Read again when the screen comes back (modeRefresh), so returning from
-    // Settings with access granted takes the button away at once.
-    val hasAccess = remember(modeRefresh, on) { EasyVoiceTtsService.hasUsageAccess(context) }
+    // THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu
+    // karne ke time per hi a Jana chahie ... alag se button aur alag se yah thoda
+    // time kharab karta hai"). Android has no dialog for this permission:
+    // PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo
+    // (frameworks/base core/res/AndroidManifest.xml, main: "device can grant
+    // permission through the Settings application"), so its page IS the request.
+    // Turning the switch on without access opens Easy Voice's own page at once.
+    // When the screen comes back (ON_RESUME: back from that page, or the app
+    // opened again) with the switch on and no access, the switch is turned off
+    // and a short message says why: a switch that says On while nothing can work
+    // would tell a screen reader the wrong thing. ON_RESUME, not modeRefresh: a
+    // scan can finish while the page is in front, and that must not turn the
+    // switch off under the user.
+    var accessOff by remember { mutableIntStateOf(0) }
+    var on by remember(modeRefresh, accessOff) { mutableStateOf(EasyVoiceTtsService.perAppVoiceFlag) }
+    val lifecycle = remember(context) { lifecycleOf(context) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && EasyVoiceTtsService.perAppVoiceFlag &&
+                !EasyVoiceTtsService.hasUsageAccess(context)) {
+                LangStore.persistPerAppFlag(context, false)
+                accessOff++
+                Toast.makeText(context, resources.getString(R.string.per_app_usage_access_off), Toast.LENGTH_LONG).show()
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     var changed by remember { mutableIntStateOf(0) }
     val setups = remember(modeRefresh, changed) { EasyVoiceTtsService.perAppSetups.values.toList() }
     val labels = remember(setups) { setups.map { appLabel(context.packageManager, it.pkg) } }
@@ -191,7 +231,6 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
             else setup.langs.joinToString(", ") { appLanguageLabel(it.iso3).substringBefore(" (") }
         }
     }
-    val usageAccess = stringResource(R.string.per_app_usage_access)
     ConfigurationScreen(
         labels = labels,
         engines = List(setups.size) { "" },
@@ -222,14 +261,16 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
             SettingSwitch(
                 label = stringResource(R.string.per_app_voice),
                 checked = on
-            ) { picked -> on = picked; LangStore.persistPerAppFlag(context, picked) }
-            SettingDescription(stringResource(R.string.per_app_voice_description))
-            if (on && !hasAccess) {
-                SettingDescription(stringResource(R.string.per_app_usage_access_description))
-                EvButton(usageAccess, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    openUsageAccess(context, usageAccess)
+            ) { picked ->
+                on = picked
+                LangStore.persistPerAppFlag(context, picked)
+                if (picked && !EasyVoiceTtsService.hasUsageAccess(context) && !openUsageAccess(context)) {
+                    on = false
+                    LangStore.persistPerAppFlag(context, false)
+                    Toast.makeText(context, resources.getString(R.string.per_app_usage_access_unavailable), Toast.LENGTH_LONG).show()
                 }
             }
+            SettingDescription(stringResource(R.string.per_app_voice_description))
         }
     )
 }

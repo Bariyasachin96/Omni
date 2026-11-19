@@ -216,9 +216,12 @@
     <string name="per_app_voice_header">App configuration</string>
     <!-- Switch that turns the app configurations on. -->
     <string name="per_app_voice">Use app configuration</string>
-    <string name="per_app_voice_description">When this is on, an app on the list below reads with the languages and voices set up for it.</string>
-    <string name="per_app_usage_access">Grant usage access</string>
-    <string name="per_app_usage_access_description">To know which app is in front, <xliff:g id="app_name">Easy Voice</xliff:g> needs usage access. Turn it on for <xliff:g id="app_name">Easy Voice</xliff:g> in Settings. It is read on your phone only and nothing leaves the device.</string>
+    <!-- Under the switch. Turning it on opens Android's usage access page for the app; there is no pop-up for this permission. -->
+    <string name="per_app_voice_description">When this is on, an app on the list below reads with the languages and voices set up for it. Turning it on asks for usage access, so <xliff:g id="app_name">Easy Voice</xliff:g> can tell which app is open; this stays on your phone.</string>
+    <!-- Toast when the switch was turned back off because usage access is not given. -->
+    <string name="per_app_usage_access_off">Usage access is off, so App configuration is turned off.</string>
+    <!-- Toast when this phone has no usage access page to open. -->
+    <string name="per_app_usage_access_unavailable">This phone has no usage access page, so App configuration cannot be turned on.</string>
     <!-- Heading above the list of apps chosen for their own configuration. -->
     <string name="per_app_apps_header">Apps</string>
     <string name="per_app_no_apps">No apps yet. Use Add app to choose the apps that should have their own configuration.</string>

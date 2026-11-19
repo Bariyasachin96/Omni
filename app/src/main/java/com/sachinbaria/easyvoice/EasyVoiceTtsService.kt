@@ -646,9 +646,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         // The two event sources restoreEngine waits on besides the keep-alive
-        // bindings: an engine's package being installed or updated, and the
-        // settings scan reaching an engine. Its own step, like the five above.
+        // bindings: an engine's package being installed or updated, and Easy
+        // Voice being chosen in the system's TTS settings. Each its own step, like
+        // the five above.
         try { registerPackageReceiver() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "registerPackageReceiver failed: " + ex.toString()) }
+        try { watchDefaultEngine() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the preferred engine failed: " + ex.toString()) }
         // Tells the background scan when the app's screens close. onCreate runs on
         // the main thread, which is where a Lifecycle may be observed.
         try {
@@ -838,7 +840,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //   restoring     a restore of THIS engine is in flight
         //   restoreSpent  this episode's one restore has been used; only an
         //                 event clears it (the engine spoke, its process came
-        //                 back, its package was updated, the scan reached it)
+        //                 back, its package was updated, Easy Voice was chosen
+        //                 in the system's TTS settings)
         //   processGone   our keep-alive binding saw the process die and has
         //                 not seen it come back; a restore now would only wait
         //                 for the same restart, so it waits for the event
@@ -1351,8 +1354,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // answers every call with its error value -- AOSP TextToSpeech.Connection.
     // runAction: `if (mService == null) return errorResult`, no reconnect -- so
     // speak() failed on every utterance, the wrapper stayed at 2, and nothing
-    // looked at it again: the scan's engineAnswered hands a restore back only
-    // to a -1 wrapper. Only this process dying cleared it. Now the refusal is
+    // looked at it again: every event that hands a restore back acts only on
+    // a -1 wrapper. Only this process dying cleared it. Now the refusal is
     // checked the way setVoiceFailed checks a refused voice: a client that
     // still answers getVoices() through its own engine is kept (the engine
     // refused this request); one that does not is dead, and its engine's
@@ -1373,9 +1376,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE SCAN FOUND OUR READY CLIENT NOT ANSWERING (EngineFinder, through the
     // companion). It read getVoices() on the client liveClient handed it and got
     // nothing back, which a connected client never answers (an engine with no
-    // voices answers an empty set). Same evidence as a refused speak; the scan's
-    // own retry then reads the engine with a fresh client, and its answer
-    // (engineAnswered) gives the restore back.
+    // voices answers an empty set). Same evidence as a refused speak, and the
+    // same handling: clientIsDead takes the client out of use and asks for the
+    // engine's restore, which runs now if our binding sees the engine's process
+    // up and otherwise when that process comes back. The scan's own answer
+    // restores nothing (owner, 2026-11-19; see easyVoiceChosen).
     private fun onLiveClientFailed(rawPkg: String, client: TextToSpeech) {
         onMainThread {
             try {
@@ -2045,9 +2050,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //    * when a TTS engine is installed, updated, turned on or off, or removed
     //      (packageReceiver);
     //  quietly (no screen, nothing shown). A finished
-    //  scan saves the engine, voice and language lists, hands every engine that
-    //  answered its restore back (engineAnswered), and onScanFinished binds any
-    //  engine the pool did not have.
+    //  scan saves the engine, voice and language lists, and onScanFinished adds
+    //  any engine the pool did not have (its keep-alive binding starts it, and
+    //  its process coming back restores it). The scan itself restores nothing
+    //  (owner, 2026-11-19): restores come from events, and from Easy Voice being
+    //  chosen in the system's TTS settings (easyVoiceChosen).
     //
     //  NEVER while the app's own screens are showing (ProcessLifecycleOwner): the
     //  main screen scans on every open anyway, and a background scan that rebuilt
@@ -2126,12 +2133,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (initializingIndex >= walkList.size) {
                     for (rawPkg in ArrayList(engineList)) {
                         if (rawPkg == packageName || EngineFinder.isSelfEngine(rawPkg) || wrapperFor(rawPkg) != null) continue
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan found " + rawPkg + ", which the engine pool did not have -- adding it")
+                        // NO RESTORE THROUGH THE SYSTEM HERE (owner, 2026-11-19:
+                        // "system se jo ... scanning ke time per vah Nahin Rakhna
+                        // hai"). The keep-alive binding starts the engine's
+                        // process, and its onServiceConnected (the process is
+                        // back) restores it, as for any engine; Easy Voice being
+                        // chosen in the settings, and a language that needs it,
+                        // do too.
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan found " + rawPkg + ", which the engine pool did not have -- adding it; its binding starts it")
                         val added = EngineWrapper(rawPkg)
                         added.state = -1
                         enginePool.add(added)
                         bindEngineKeepAlive(rawPkg)
-                        restoreEngine(added.pkg, "the scan found it", viaSystem = true)
                     }
                 }
                 tryOwedScan("a change arrived during the last scan")
@@ -2146,6 +2159,70 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     @Volatile private var screensObserved = false
+
+    // ==========================================================================
+    //  EASY VOICE CHOSEN IN THE SYSTEM'S TTS SETTINGS MAKES EVERY ENGINE READY
+    //  (owner, 2026-11-19: "system ka jo Text tu speech output Mein jakar Ham Jab
+    //  yah iji voice ko chalu karte hain use time per hi yah sari prakriya Ho
+    //  Jaani chahie")
+    //
+    //  Read in AOSP's Settings, main, not assumed. TtsEnginePreferenceFragment:
+    //  picking an engine runs updateDefaultEngine(), which builds
+    //  `new TextToSpeech(mContext, mUpdateListener, engine)` -- that binds this
+    //  service, so this process is running -- and only on that client's SUCCESS
+    //  does onUpdateEngine() write Settings.Secure.TTS_DEFAULT_SYNTH. And
+    //  SettingsProvider notifies observers only when a value really changes
+    //  (SettingsState.Setting.update: "Is something gonna change?" -> false, no
+    //  notify). So TTS_DEFAULT_SYNTH turning INTO this package is exactly "the
+    //  user has just chosen Easy Voice", and it reaches this observer while
+    //  Settings' own client still holds the service. No clock.
+    //
+    //  At that moment everything is made ready: every engine's restore is handed
+    //  back, every engine without a client is restored through the system at
+    //  once, and the engines are scanned again. When the choice itself started
+    //  this process, the startup walk is building every engine's client and
+    //  startupScan runs when it ends, so the scan waits for that instead of
+    //  competing with it (the change is counted first, so that scan covers it).
+    //
+    //  A notifyChange that leaves the value as it was -- recallScreenReader's own,
+    //  or Settings writing the same engine again -- is not a choice and does
+    //  nothing. Choosing another engine does nothing either.
+    // ==========================================================================
+    @Volatile private var defaultEngineSeen: String? = null
+    @Volatile private var defaultEngineWatched = false
+    private val defaultEngineObserver = object : android.database.ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean) {
+            try { onDefaultEngineChanged() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "preferred engine observer: " + ex.toString()) }
+        }
+    }
+    private fun readDefaultEngine(): String? = try {
+        android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
+    } catch (_: Throwable) { null }
+    private fun watchDefaultEngine() {
+        defaultEngineSeen = readDefaultEngine()
+        contentResolver.registerContentObserver(
+            android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.TTS_DEFAULT_SYNTH), false, defaultEngineObserver)
+        defaultEngineWatched = true
+    }
+    private fun onDefaultEngineChanged() {
+        if (destroyed) return
+        val now = readDefaultEngine()
+        val was = defaultEngineSeen
+        defaultEngineSeen = now
+        if (now != packageName || was == packageName) return
+        easyVoiceChosen()
+    }
+    private fun easyVoiceChosen() {
+        val why = "Easy Voice was chosen in the system's TTS settings"
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, why + " -- making every engine ready")
+        // rearmRestore hands each engine's restore back, restores one without a
+        // client (-1) now, and marks one being restored (1) for one more try if
+        // that restore fails. An engine whose first start is still running (0)
+        // or that is ready (2) is left as it is.
+        for (wrapper in ArrayList(enginePool)) rearmRestore(wrapper, why, viaSystem = true)
+        EngineFinder.changeSeq.incrementAndGet()
+        if (startupScanDone) tryOwedScan(why)
+    }
     // onInit IS NOT ALWAYS ON THE MAIN THREAD, and both listeners below assume
     // it is (2026-09-23, read from AOSP main). The public
     // TextToSpeech(Context, OnInitListener, String) constructor passes
@@ -2290,7 +2367,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //         the engine spoke (onStart)
     //         its process came back (keep-alive onServiceConnected)
     //         its package was installed, updated or changed (packageReceiver)
-    //         the settings scan reached it with its voices (engineAnswered)
+    //         Easy Voice was chosen in the system's TTS settings (easyVoiceChosen)
     //   * a known-dead process is waited for: `processGone` is set by the
     //     keep-alive binding's death callbacks, and the restore runs from
     //     onServiceConnected instead of racing the system's restart;
@@ -2448,17 +2525,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //     missing): the failure is the process, not the engine, so it waits for
     //     the binding to report the process back (processGone), which restores.
     // Otherwise the process is up and refused a client: the next event -- the
-    // engine speaks, its package changes, a scan reads it -- gives
-    // the restore back.
+    // engine speaks, its package changes, a language asks for it, Easy Voice is
+    // chosen in the settings -- gives the restore back.
     private fun restoreFailed(wrapper: EngineWrapper, why: String) {
         if (destroyed) return
         if (wrapper.restoreWanted) {
             wrapper.restoreWanted = false
             wrapper.restoreSpent = false
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + "); an event came in meanwhile -- restoring it again")
-            // Every event that sets restoreWanted says the engine can be reached
-            // (its process back, its package installed, the scan read it), so the
-            // repeat goes through the system rather than waiting on our binding.
+            // Every event that sets restoreWanted says the engine is wanted now
+            // (its process back, its package installed, Easy Voice chosen), so
+            // the repeat goes through the system rather than waiting on our
+            // binding.
             restoreEngine(wrapper.pkg, "an event arrived during the last restore", viaSystem = true)
             return
         }
@@ -2472,10 +2550,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight
     // the event is remembered (restoreFailed answers it) instead of dropped.
-    // `viaSystem`: the event itself shows the engine can be reached -- its package
-    // was installed, replaced or changed, or the scan just read it through a
-    // fresh client -- so the restore does not wait for our keep-alive binding to
-    // see the process (see restoreEngine).
+    // `viaSystem`: the event says the engine should be started now rather than
+    // after our keep-alive binding sees its process -- its package was
+    // installed, replaced or changed, or Easy Voice was just chosen in the
+    // system's TTS settings (see restoreEngine).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.restoreSpent = false
         wrapper.needRetryUsed = false
@@ -2495,15 +2573,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val wrapper = wrapperFor(pkg) ?: return
         wrapper.processGone = false
         rearmRestore(wrapper, "its process is back")
-    }
-    // An EVENT that proves the engine can be reached right now, from outside the
-    // service: the settings scan just built a fresh client for it and read its
-    // voices (EngineFinder, through the companion's engineAnswered).
-    private fun onEngineAnswered(rawPkg: String) {
-        onMainThread {
-            val wrapper = wrapperFor(rawPkg) ?: return@onMainThread
-            rearmRestore(wrapper, "the scan reached it", viaSystem = true)
-        }
     }
     // THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED. An update kills
     // the engine's process and the keep-alive's re-bind in onBindingDied can
@@ -5658,6 +5727,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { for (index in 0 until enginePool.size) enginePool[index].shutdown() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine shutdown: " + ex.toString()) }
         try { unbindAllEngineKeepAlive() } catch (_: Throwable) {}
         try { if (packageReceiverRegistered) { packageReceiverRegistered = false; unregisterReceiver(packageReceiver) } } catch (_: Throwable) {}
+        try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
         try { if (screensObserved) { screensObserved = false; androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(screensClosedObserver) } } catch (_: Throwable) {}
         try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Throwable) {}
         try { speakHandler.removeCallbacksAndMessages(null); speakThread.quitSafely() } catch (_: Throwable) {}
@@ -5673,10 +5743,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  per-utterance one. INVARIANTS #1 and #2.
     // ==========================================================================
     companion object {
-        // THE RUNNING SERVICE, WEAKLY, for one purpose: the settings scan
-        // (EngineFinder, same process) reports an engine that just answered a
-        // fresh client with its voices -- proof that it can be reached now, one
-        // of the events restoreEngine waits on. Weak and cleared in onDestroy, so
+        // THE RUNNING SERVICE, WEAKLY, for the settings scan (EngineFinder, same
+        // process): it reads engines through our live clients, hands their voices
+        // over, reports a live client that does not answer, and says when it has
+        // finished. Weak and cleared in onDestroy, so
         // it never keeps the service alive (the 2026-09-10 appCtx leak was a
         // STRONG static reference to it).
         @Volatile private var running: java.lang.ref.WeakReference<EasyVoiceTtsService>? = null
@@ -5699,9 +5769,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         @JvmStatic fun offerScannedVoices(client: TextToSpeech, voices: MutableSet<android.speech.tts.Voice>) {
             try { running?.get()?.offerVoices(client, voices) } catch (_: Throwable) {}
-        }
-        @JvmStatic fun engineAnswered(rawPkg: String) {
-            try { running?.get()?.onEngineAnswered(rawPkg) } catch (_: Throwable) {}
         }
         @JvmStatic fun liveClientFailed(rawPkg: String, client: TextToSpeech) {
             try { running?.get()?.onLiveClientFailed(rawPkg, client) } catch (_: Throwable) {}
