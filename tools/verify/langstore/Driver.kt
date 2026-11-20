@@ -4,6 +4,8 @@ object Lists {
     val languages = ArrayList<LangEntry>()
     val listVersion = java.util.concurrent.atomic.AtomicLong()
     fun availableLanguagesFor(pkg: String?, iso3Only: Boolean) = OldLS.availableLanguagesFor(pkg, iso3Only)
+    // availableLanguagesFor(null, true) under its name since 2026-11-20 (every caller passed those)
+    fun availableLanguages() = OldLS.availableLanguagesFor(null, true)
 }
 object EngineFinder { var builtInEngine = "com.google.android.tts" }
 object EasyVoiceLogger {

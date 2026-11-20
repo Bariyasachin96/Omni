@@ -111,6 +111,10 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/isocache/run.sh         # IsoCodes' Locale ISO3 cache vs Locale's own getters, values and throws, 4 threads
                                          #   (EV_NEG=nothrow|langkey FAIL)
     tools/verify/knownvoice/run.sh [ref] # a named voice from a per-engine map vs the ref's walk; one Voice object per voice
+    tools/verify/namesearch/run.sh       # the lists' search (NameSearch: the phone language's Collator, letter by
+                                         # letter) vs lowercase+contains, 48 phone languages, ICU4J 79.1
+    tools/verify/langnames/run.sh        # language/country names (LocaleDisplayNames, list/menu capitals) vs libcore's
+                                         # getDisplayLanguage/Country, every ICU locale; ListFormatter
                                          #   (EV_NEG=exact|lastwins|stale FAIL)
     tools/verify/evdirect.h              # for the native harnesses: processDirect as it was called before 2026-11-20
                                          #   (setReadingSettings, then processDirect(text))

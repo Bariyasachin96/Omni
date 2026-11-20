@@ -127,9 +127,17 @@
     <string name="state_collapsed">Collapsed</string>
     <!-- Value of a slider, spoken by screen readers and shown in a toast. -->
     <string name="slider_state"><xliff:g id="value" example="100">%1$d</xliff:g> of <xliff:g id="maximum" example="500">%2$d</xliff:g></string>
-    <!-- Spoken name of the minus button next to a slider; the slider's name is in lower case. -->
-    <string name="slider_decrease">Decrease <xliff:g id="slider" example="speed">%1$s</xliff:g></string>
-    <string name="slider_increase">Increase <xliff:g id="slider" example="speed">%1$s</xliff:g></string>
+    <!-- A name and what goes with it, as one label or one spoken name: a voice ("Google" and its country "India"),
+         a language row and its engine, a dropdown and the option chosen in it. Written by the app since 2026-11-20
+         as name + ", " + detail; here so a translation can use its own comma. -->
+    <string name="name_and_detail"><xliff:g id="name" example="Google">%1$s</xliff:g>, <xliff:g id="detail" example="India">%2$s</xliff:g></string>
+    <!-- Spoken names of the minus and plus buttons next to the Speed, Volume and Pitch sliders. -->
+    <string name="slider_decrease_speed">Decrease speed</string>
+    <string name="slider_increase_speed">Increase speed</string>
+    <string name="slider_decrease_volume">Decrease volume</string>
+    <string name="slider_increase_volume">Increase volume</string>
+    <string name="slider_decrease_pitch">Decrease pitch</string>
+    <string name="slider_increase_pitch">Increase pitch</string>
 
     <!-- Voice setup screen -->
     <string name="voices_header">Voices</string>

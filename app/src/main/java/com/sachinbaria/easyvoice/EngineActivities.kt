@@ -24,7 +24,7 @@ class CheckVoiceData : ComponentActivity() {
         // activity for it to launch.
         val data = Intent()
         val available = try {
-            LangStore.availableLanguagesFor(null, true)
+            LangStore.availableLanguages()
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CheckVoiceData failed: " + ex.toString())
             ArrayList<String>()

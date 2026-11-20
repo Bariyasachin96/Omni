@@ -584,10 +584,13 @@ object EngineFinder {
     // A named voice by its name, from a map (owner, 2026-11-20: "jo bhi item mili
     // hai sabhi fix kar do"): every switch to a named voice compared the name
     // with every voice of the engine (Google's ~470), ignoring case, and built a
-    // new Voice. Each engine's voices are now keyed once per scan result by
-    // caseKey (String.equalsIgnoreCase's key; the first voice of a key wins, as
-    // the walk's first match did) and each Voice is built once -- setVoice reads
-    // only its name and Locale, so one object serves every switch.
+    // new Voice. Each engine's voices are now kept once per scan result in a map
+    // ordered by String.CASE_INSENSITIVE_ORDER -- Java's own comparator, equal
+    // exactly where String.equalsIgnoreCase is (read in libcore: both compare
+    // char by char, equal, or equal upper case, or equal lower case of the upper
+    // case) -- the first voice of a name winning, as the walk's first match did;
+    // each Voice is built once -- setVoice reads only its name and Locale, so one
+    // object serves every switch.
     @Volatile private var voiceByName: Pair<Map<String, List<ScanMemory.SavedVoice>>,
         java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>>? = null
     @JvmStatic fun knownVoice(pkg: String, name: String): android.speech.tts.Voice? {
@@ -595,15 +598,14 @@ object EngineFinder {
         val held = voiceByName?.takeIf { it.first === known }
             ?: Pair(known, java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>()).also { voiceByName = it }
         val byName = held.second.getOrPut(pkg) {
-            val map = HashMap<String, android.speech.tts.Voice>()
+            val map = java.util.TreeMap<String, android.speech.tts.Voice>(String.CASE_INSENSITIVE_ORDER)
             known[pkg]?.forEach { saved ->
-                val key = caseKey(saved.name)
-                if (!map.containsKey(key)) map[key] =
+                if (!map.containsKey(saved.name)) map[saved.name] =
                     android.speech.tts.Voice(saved.name, saved.locale, saved.quality, saved.latency, saved.network, HashSet())
             }
             map
         }
-        return byName[caseKey(name)]
+        return byName[name]
     }
     // THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19).
     // LangStore.preload reads the settings file off the main thread the moment
@@ -664,8 +666,8 @@ object EngineFinder {
     // "jo bhi item mili hai sabhi fix kar do"). A row is an engine's voices of
     // one language and country. The voice joins the row of its engine whose
     // ISO3 language and country equal its own, compared as String.equalsIgnoreCase
-    // compares them (caseKey), else it starts a new row with "*Default" first;
-    // its name is added once.
+    // compares them (the map's order, rowKeyOrder), else it starts a new row with
+    // "*Default" first; its name is added once.
     //
     // It used to walk every row of the list for every voice, rebuilding each
     // row's Locale from its ISO3 codes (normalizeLocale) and asking ICU for the
@@ -676,31 +678,26 @@ object EngineFinder {
     // built 15,798 Locales in one scan; now 150 and none. The
     // copy's codes are the row's own codes (a code is three letters or empty,
     // and Locale answers a three-letter code itself), equalsIgnoreCase is an
-    // equivalence (caseKey is its key), and a row is only ever added where none
+    // equivalence (String.CASE_INSENSITIVE_ORDER is equal exactly where it is),
+    // and a row is only ever added where none
     // matched, so the first matching row the walk found is the one row of its
     // key: the map gives the same rows, in the same order, with the same names
     // (tools/verify/scanmerge). Each voice now asks for its own two codes once,
     // and those come from the Locale cache (IsoCodes.cachedIso3Language).
-    @JvmStatic fun mergeVoice(rows: ArrayList<ScanVoice>, byKey: HashMap<Triple<String, String, String>, ScanVoice>,
+    @JvmStatic fun mergeVoice(rows: ArrayList<ScanVoice>, byKey: MutableMap<Triple<String, String, String>, ScanVoice>,
                               pkg: String, engineName: String, loc: Locale, iso3: String, voiceName: String) {
-        val row = byKey.getOrPut(Triple(pkg, caseKey(iso3), caseKey(iso3CountryOf(loc)))) {
+        val row = byKey.getOrPut(Triple(pkg, iso3, iso3CountryOf(loc))) {
             ScanVoice(pkg, engineName, loc, arrayListOf("*Default")).also { rows.add(it) }
         }
         if (!row.variants.contains(voiceName)) row.variants.add(voiceName)
     }
-    // String.equalsIgnoreCase compares char by char: equal, or equal upper
-    // case, or equal lower case of the upper case (libcore String.regionMatches).
-    // Lower of upper is therefore a key: two strings are equal ignoring case
-    // exactly when their keys are equal. A string already its own key (every
-    // ISO code ICU gives, most voice names) is returned as it is.
-    private fun caseKey(text: String): String {
-        var at = 0
-        while (at < text.length && Character.toLowerCase(Character.toUpperCase(text[at])) == text[at]) at++
-        if (at == text.length) return text
-        val out = text.toCharArray()
-        while (at < out.size) { out[at] = Character.toLowerCase(Character.toUpperCase(out[at])); at++ }
-        return String(out)
-    }
+    // The scan's row keys: the engine as it is, the ISO3 language and country
+    // ignoring case as String.equalsIgnoreCase does (String.CASE_INSENSITIVE_ORDER,
+    // Java's own comparator; it replaced a hand-written case key, 2026-11-20).
+    @JvmStatic val rowKeyOrder: Comparator<Triple<String, String, String>> =
+        compareBy<Triple<String, String, String>> { it.first }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.second }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.third }
     // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs).
     private fun repointUninstalled(ctx: Context, prefs: androidx.datastore.preferences.core.Preferences, voices: List<ScanVoice>) {
         if (EasyVoiceTtsService.backupLangs.isEmpty()) return
@@ -770,7 +767,7 @@ object EngineFinder {
         val langs = LinkedHashSet<String>()
         val displayNames = HashMap<String, String>()
         val voiceEntries = ArrayList<ScanVoice>()
-        val rowByKey = HashMap<Triple<String, String, String>, ScanVoice>()
+        val rowByKey = java.util.TreeMap<Triple<String, String, String>, ScanVoice>(rowKeyOrder)
         val readVoices = HashMap<String, List<ScanMemory.SavedVoice>>()
         val failed = HashSet<Int>()
         val retried = HashSet<Int>()

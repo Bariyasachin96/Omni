@@ -8,7 +8,47 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE; persistAll READS NOTHING (owner, 2026-11-20, latest)
+## PLATFORM CLASSES WHERE OUR CODE STOOD: SEARCH, NAMES, LISTS, CASE, TIES, JOINED TEXT (owner, 2026-11-20, latest)
+*"Collator se aapane kuchh fix kiya tha ... aur bhi aise import classes Honge ... pahle Mujhe Batao"*, then *"Sabhi item
+kar do completely ... aur bhi kuchh hoga vah bhi"*. docs/INVARIANTS.md **#42**, invariants.sh **#35**. Every item
+measured on ICU4J 79.1 (the library behind android.icu) against what it replaced; nothing old kept beside it.
+- **Search = `NameSearch`** (NEW file; Languages screen + Add app list, `rememberNameMatch`): each LETTER's primary
+  collation weights from the phone language's `android.icu` RuleBasedCollator, query weights looked for in the
+  label's. **ICU's StringSearch was tried and measured OUT**: grapheme-cluster matching hid a Hindi/Tamil/Thai/Burmese
+  name while its first joined letter was typed ("फ़" did not find "फ़्रेंच"): 2,302 of 379,874 typed word starts not
+  found. Whole-text weights lost 1,684 (contractions). Letter by letter: 0 not found, 0 of 14,256,000 old matches
+  lost, 4,868 new (accents etc.). `tools/verify/namesearch` (NEW; `EV_NEG=tertiary|whole|stringsearch|old` FAIL).
+- **Names = `LangStore.languageName/countryName`**: `LocaleDisplayNames` + `CAPITALIZATION_FOR_UI_LIST_OR_MENU`, kept in
+  the names table per phone language, after libcore's own non-name answers (libcore read: getDisplayLanguage ->
+  LocaleNative -> ICU on BCP 47 tags; "" / the code itself for what BCP 47 cannot hold). 906 phone languages x 305
+  codes: 239,084 identical, 37,246 capitals only (fr "anglais" -> "Anglais"; cs da es fi fr hr it kgp pt ru sk sv
+  uk yrl), 0 otherwise; countries 231,030 identical. The language subtag alone is named (`no_NO_NY` = "Norwegian",
+  row "nor" -- rebuild found it). VoiceRows' country and the region heading use countryName. `tools/verify/langnames`
+  (NEW; `EV_NEG=nocontext|nocheck` FAIL).
+- **ListFormatter** (Android 8+, `@RequiresApi` method, commas below; minsdk allowlist): an app's languages in App
+  voice configuration, names from `appLanguageName` (the label's " (" no longer parsed off).
+- **`String.CASE_INSENSITIVE_ORDER`** (TreeMap, `EngineFinder.rowKeyOrder`) replaced yesterday's hand-written
+  `caseKey` in the scan merge and `knownVoice` (libcore read: equal exactly where equalsIgnoreCase is). scanmerge
+  5,026 scans / knownvoice 600,000 asks IDENTICAL vs **6f96d7c** (their default ref now: HEAD had moved past the
+  walk), with libcore's comparator transcribed in the harness; negatives updated and FAIL.
+- **Voice rows of one weight**: `java.text.Collator` keys on the whole engine name; `abbreviateEngineName` deleted.
+  uilists checks the order against the rule written out (45,000 cases; 1,672 tie orders moved vs f62feee) and the
+  search as a superset of the old (163 more found); `--negative` FAILS.
+- **Joined text**: six whole slider-button strings (`slider_decrease_speed` ...; the lowered-label format strings
+  gone) and `name_and_detail` ("%1$s, %2$s": a voice's country, a Configuration row's engine, a dropdown's choice).
+  `availableLanguagesFor(pkg, iso3Only)` -> `availableLanguages()` (every caller passed null, true).
+- **Harnesses moved with it**: rebuild/langview/uilists take ICU4J; rebuild names both sides with the JDK (it tests
+  rows; its ISO3 is the JDK's, and ICU names "jw" Javanese where the JDK's ISO3 of jw throws); langview names both
+  sides with the tree's naming; their negatives (nolocale, noview) still FAIL.
+- **Checked and kept** (reasons in INVARIANTS #42): BreakIterator, generated Unicode tables, ISO tables, speaking-path
+  threads, log rotation, the stored `Locale.toString()` form, the dropdown label's colon trim.
+- **Proof, the rest:** persist 12,000 IDENTICAL; langstore 9,200,000 IDENTICAL; enginefinder 256,966 IDENTICAL;
+  voicerows, scansched, scanmemory, restore, enginetest, sortkeys pass; voicenow 3x400,000 0 differ vs HEAD (its gen
+  now drops the OLD placeholder too when the ref carries ParsedVoices). `ktimports.py` strips char literals (it read
+  `'A'..'Z'` as the names A and Z; a real unimported name still reported). check-all ALL PASS (Gradle 9.9.2 compile
+  0/0, lint No issues, minSdk 17 symbols all allowlisted incl. ListFormatter/O); selftest EVERY CHECK FIRES (55).
+
+## VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE; persistAll READS NOTHING (owner, 2026-11-20)
 *"prasist all yah Baki Kyon Rakha"* -- why persistAll's read was left after the eleven fixes. docs/INVARIANTS.md
 **#41**, invariants.sh **#34** (and **#17** now covers Voice setup's save).
 - **The answer:** persistAll's ONLY read was `putVoiceRows`'s question (is the language open on Voice setup already

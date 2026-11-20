@@ -9,10 +9,13 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 REF=${1:-87e2aa8}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+# The names come from android.icu's LocaleDisplayNames since 2026-11-20: ICU4J.
+ICU=$ROOT/tools/.cache/icu4j-79.1.jar
+[ -s "$ICU" ] || curl -sfL -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-rebuild
 rm -rf "$WORK"; mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt" > "$WORK/Old.kt"
 python3 "$HERE/gen.py" "$WORK/Old.kt" "${EV_NEW:-$ROOT/app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt}" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+"$KOTLINC" -nowarn -cp "$ICU" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
-java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL
+java -cp "$WORK/check.jar:$ICU" CheckKt 2>&1 | grep -v JAVA_TOOL

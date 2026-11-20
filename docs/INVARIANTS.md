@@ -1579,3 +1579,43 @@ against eb83158; a new history -- leave Voice setup, change the language's key e
 or rewritten), leave another screen -- 2,000 histories, the change undone: **old 1,486, new 0**;
 `persistAll`'s reads of the stored copy: 0. Negatives: `persistAll` writing the rows again (231 of
 300 undone, 267 cases differ) and `persistAll` reading again (600 reads) both FAIL.
+
+## 42. What a platform class does, the app does through that class -- measured before it went in
+
+*(owner, 2026-11-20: "Collator se aapane kuchh fix kiya tha ... aur bhi aise classes honge ... Sabhi item kar do
+completely")* Each of these replaced code of ours with an Android/ICU/Java class, and each was measured with the
+library behind Android's own (ICU4J 79.1) against what it replaced:
+
+- **Search** (Languages screen, Add app list): `NameSearch` -- every letter replaced by its primary collation
+  weights from the phone language's `android.icu.text.RuleBasedCollator`, the query's weights looked for in the
+  label's. ICU's `StringSearch` was the first choice and was measured out: it matches whole grapheme clusters only,
+  so a Hindi/Tamil/Thai/Burmese name vanished while its first joined letter was typed ("फ़" did not find
+  "फ़्रेंच"; 2,302 of 379,874 typed word starts not found). Letter by letter: 0 not found, 0 of 14,256,000 pairs
+  the old `lowercase().contains()` found lost, 4,868 found that it missed. `tools/verify/namesearch`
+  (`EV_NEG=tertiary|whole|stringsearch|old` FAIL).
+- **Language and country names**: `LangStore.languageName` / `countryName` -- `android.icu.text.LocaleDisplayNames`
+  with `DisplayContext.CAPITALIZATION_FOR_UI_LIST_OR_MENU`, one per phone language, after libcore's own answers for
+  what is not a name (read in libcore: `Locale.getDisplayLanguage` -> `LocaleNative` -> ICU on the BCP 47 tags). 906
+  phone languages x 305 codes: 239,084 identical, 37,246 capitals only (French "anglais" -> "Anglais"; cs da es fi
+  fr hr it kgp pt ru sk sv uk yrl), 0 otherwise; countries 231,030 identical. The language subtag alone is named
+  (`no_NO_NY` is "Norwegian" in the row "nor"). `tools/verify/langnames` (`EV_NEG=nocontext|nocheck` FAIL).
+- **An app's languages as a list**: `android.icu.text.ListFormatter` ("Hindi, Marathi and Nepali"; Hindi
+  "हिन्दी, मराठी और नेपाली"), Android 8+ in its own `@RequiresApi` method; commas below.
+- **Case-insensitive keys**: `String.CASE_INSENSITIVE_ORDER` (a `TreeMap`) for the scan's rows and the named-voice
+  lookup, replacing a hand-written case key; equal exactly where `equalsIgnoreCase` is (read in libcore: both compare
+  char by char -- equal, equal upper case, equal lower case of the upper case). scanmerge and knownvoice IDENTICAL
+  against the walks (6f96d7c), the harness using libcore's comparator as written.
+- **Voice rows of one weight**: `java.text.Collator` keys on the whole engine name (AutoTTS's abbreviation, kept
+  only for this tie-break, is gone). `tools/verify/uilists` checks the order against the rule written out alone.
+- **Text joined in code**: the slider buttons' names are six whole strings (a lowered translated word cannot go
+  into a sentence: German nouns keep their capital); "name, detail" (a voice's country, a row's engine, a
+  dropdown's choice) is the string `name_and_detail`, so a translation uses its own comma.
+
+Enforced: invariants.sh **#35** -- no app file asks `Locale` for a display name (`getDisplayLanguage`,
+`getDisplayCountry`, `.displayLanguage`, `.displayCountry`), and both lists search through `rememberNameMatch`
+(two selftest negatives).
+
+Kept as they are, with the reason: ICU's `BreakIterator` (changes which voice reads, measured 2026-11-19), the
+generated Unicode tables (Unicode 18, newer than Android's ICU), the ISO code tables (ICU answers differently on
+Android 7 and new Androids), the speaking path's threads, the rotating log file, the stored `Locale.toString()`
+form (Java has no parser for it; changing it means migrating stored settings).

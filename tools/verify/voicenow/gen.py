@@ -79,6 +79,9 @@ if neg and new_body == lift(new_svc): sys.exit("EV_NEG=" + neg + " changed nothi
 d = open(driver, encoding="utf-8").read()
 if "class ParsedVoices(" in new_body:
     d = d.replace("    var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null\n//NEW//", "//NEW//", 1)
+# A ref from 2026-11-20 on (HEAD since eb83158) carries ParsedVoices too.
+if "class ParsedVoices(" in old_body:
+    d = d.replace("    var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null\n//OLD//", "//OLD//", 1)
 d = d.replace("//OLD//", old_body).replace("//NEW//", new_body)
 iso = open(os.path.join(os.path.dirname(new_svc), "IsoCodes.kt"), encoding="utf-8").read()
 if "private const val NO_CODE" in iso: d += "\n" + iso[iso.index("private const val NO_CODE"):]

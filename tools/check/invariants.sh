@@ -698,6 +698,25 @@ done
   && ok "#34 Voice setup's rows are written by Voice setup alone; persistAll reads nothing" \
   || bad "#34$f34"
 
+# --- 35. names and searches go through the platform's classes --------------
+# (owner, 2026-11-20: "aur bhi aise classes ... sab kar do"). A language's or a
+# country's name is LangStore.languageName / countryName (LocaleDisplayNames,
+# list/menu capitals) -- nothing else asks Locale for a display name -- and the
+# two lists' searches are rememberNameMatch (NameSearch, the phone language's
+# Collator letter by letter), not a lowercase + contains of their own.
+# Comments are stripped.
+f35=""
+for f in $KT/*.kt; do
+  n=$(sed 's://.*::' "$f" | grep -cE 'getDisplayLanguage\(|getDisplayCountry\(|\.displayLanguage\b|\.displayCountry\b' || true)
+  [ "$n" = 0 ] || f35="$f35 $(basename "$f") asks Locale for a display name;"
+done
+for f in LanguagesActivity.kt PerAppScreens.kt; do
+  [ "$(sed 's://.*::' "$KT/$f" | grep -c 'val nameMatch = rememberNameMatch(labels, query)')" = 1 ] || f35="$f35 $f searches without NameSearch;"
+done
+[ -z "$f35" ] \
+  && ok "#35 names come from LocaleDisplayNames, searches from NameSearch" \
+  || bad "#35$f35"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

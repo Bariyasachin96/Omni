@@ -11,9 +11,8 @@ object VoiceRows {
     // hand-made one). This used to be abbreviateEngineName's "Speech ...
     // Google" -- AutoTTS cut the name by hand because its Spinner row was one
     // line wide. Compose's Text wraps a long label by itself, so the name is
-    // shown and read whole, with no "..." for a screen reader to speak.
-    // abbreviateEngineName still breaks ties in the ORDER below, so the rows
-    // come out in exactly the order they always did.
+    // shown and read whole, with no "..." for a screen reader to speak. Rows of
+    // one weight are in the alphabetical order of that whole name (sortedRows).
     // The null row is "*Disabled" on every voice screen, an app's included
     // (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie
     // Jaise configuration Mein"). In an app it means no voice of the app's own:
@@ -21,7 +20,7 @@ object VoiceRows {
     fun label(context: Context, row: EngineFinder.ScanVoice?): String {
         if (row == null) return context.getString(R.string.voice_disabled)
         val name = row.engineName
-        val base = if (row.locale.country.isNotEmpty()) name + ", " + row.locale.getDisplayCountry() else name
+        val base = if (row.locale.country.isNotEmpty()) context.getString(R.string.name_and_detail, name, LangStore.countryName(row.locale.country)) else name
         return if (row.notFound) context.getString(R.string.voice_not_found, base) else base
     }
     fun load(context: Context, readingMode: String, selectedIso: String): List<EngineFinder.ScanVoice?> {
@@ -102,18 +101,23 @@ object VoiceRows {
             EngineFinder.voiceWeights[key] = storedWeight
             return storedWeight
         }
-        fun tieBreakLabel(row: EngineFinder.ScanVoice?): String = if (row == null) "*Disabled" else abbreviateEngineName(row.engineName)
-        // Each row's weight and tie-break label are worked out ONCE (owner,
-        // 2026-10-01); the comparator used to rebuild both keys, look both
-        // weights up and abbreviate both engine names on every comparison. Same
-        // stable sort, same two keys, so the same order
-        // (tools/verify/voicerows/run.sh). A single row is never compared, so
-        // it is not looked up either -- as before.
+        // ROWS OF ONE WEIGHT IN THE PHONE LANGUAGE'S ALPHABETICAL ORDER OF THE
+        // ENGINE NAME THEY SHOW (owner, 2026-11-20: "jo Collator jaisi aur bhi
+        // classes ... sab kar do"): java.text.Collator's own keys, as the
+        // language list (LangStore.sortedByName) and the Add app list are sorted.
+        // It compared AutoTTS's abbreviation of the name -- cut for a one-line
+        // Spinner, "Speech ... Google" -- letter by letter, ignoring only case.
+        fun tieBreakLabel(row: EngineFinder.ScanVoice?): String = if (row == null) "*Disabled" else row.engineName
+        // Each row's weight and tie-break key are worked out ONCE (owner,
+        // 2026-10-01); the comparator used to rebuild both keys and look both
+        // weights up on every comparison. A stable sort, so rows of one weight
+        // and one name keep the scan's order (tools/verify/uilists). A single row
+        // is never compared, so it is not looked up either -- as before.
         val sorted = if (rows.size < 2) ArrayList(rows) else {
-            val keyed = rows.map { row -> Triple(voiceOrder(voiceKey(row, selectedIso)), tieBreakLabel(row), row) }
-            keyed.sortedWith(Comparator { a, b ->
-                if (a.first != b.first) a.first - b.first else a.second.compareTo(b.second, ignoreCase = true)
-            }).map { it.third }
+            val collator = java.text.Collator.getInstance()
+            val keyed = rows.map { row -> Triple(voiceOrder(voiceKey(row, selectedIso)), collator.getCollationKey(tieBreakLabel(row)), row) }
+            keyed.sortedWith(compareBy<Triple<Int, java.text.CollationKey, EngineFinder.ScanVoice?>> { it.first }.thenBy { it.second })
+                .map { it.third }
         }
         return sorted
     }
@@ -389,24 +393,6 @@ object EngineSample {
     }
 }
 
-fun abbreviateEngineName(name: String): String {
-    val parts = name.split(" ").dropLastWhile { it.isEmpty() }
-    if (parts.size < 2) return name
-    val headBuf = StringBuilder(parts[0])
-    val tailBuf = StringBuilder(parts[parts.size - 1])
-    var headIdx = 1
-    var tailIdx = parts.size - 2
-    var best = "$headBuf ... $tailBuf"
-    while (headIdx < tailIdx) {
-        if (best.length > 15) return best
-        val candidate = "$headBuf ... $tailBuf"
-        if (candidate.length > 15) return if (candidate.length >= 20) best else candidate
-        if (parts[headIdx].length < parts[tailIdx].length) { headBuf.append(" ").append(parts[headIdx]); headIdx++ }
-        else { tailBuf.insert(0, parts[tailIdx] + " "); tailIdx-- }
-        best = candidate
-    }
-    return if (name.length >= 15) best else name
-}
 fun voiceLanguageLabels(context: Context, modeInt: Int): List<String> {
     LangStore.ensureList(context, modeInt)
     return LangStore.voiceView(modeInt).map { it.displayName + " (" + it.iso3 + ")" }

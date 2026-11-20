@@ -180,6 +180,10 @@ run "#34 persistAll writes Voice setup's rows again" "#34" \
     "sed -i 's/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }/' $K/LangStore.kt"
 run "#34 another screen saves Voice setup's rows" "#34" \
     "sed -i 's/LangStore.persistAll(this)/LangStore.persistVoiceSetup(this)/' $K/MainActivity.kt"
+run "#35 a voice row names its country through Locale" "#35" \
+    "sed -i 's/LangStore.countryName(row.locale.country)/row.locale.getDisplayCountry()/' $K/VoiceRows.kt"
+run "#35 the Languages search lowers and contains again" "#35" \
+    "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

@@ -116,6 +116,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                            else EngineFinder.engineLabel(context, enginePkg)
                     val setUpLabel = clickLabel ?: stringResource(R.string.config_click_label)
                     val moreActions = stringResource(R.string.config_more_actions, labels[index])
+                    val spokenRow = stringResource(R.string.name_and_detail, labels[index], status)
                     // Replaces the long press. A hidden gesture is a poor way to
                     // reach anything destructive; a named button is discoverable
                     // by everyone and gets its own focus stop.
@@ -156,7 +157,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                 .weight(1f)
                                 .clickable(onClickLabel = setUpLabel) { onLanguage(index) }
                                 .clearAndSetSemantics {
-                                    contentDescription = labels[index] + ", " + status
+                                    contentDescription = spokenRow
                                     collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
                                 }
                         ) { Text(labels[index]) }

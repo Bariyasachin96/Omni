@@ -73,8 +73,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -170,15 +170,25 @@ private fun queryActivities33(pm: PackageManager, intent: Intent): List<android.
 private fun applicationInfo33(pm: PackageManager, pkg: String): android.content.pm.ApplicationInfo =
     pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
 
+// A language's name: the row's (the language index), else the language's own
+// (kept per phone language), both from memory (2026-11-19); its code at worst.
+fun appLanguageName(iso3: String): String = (LangStore.nameOf(iso3) ?: "").ifEmpty {
+    try { LangStore.languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }
+}.ifEmpty { iso3 }
+
 // "Hindi (hin)": the name the Configuration tab gives a language.
-fun appLanguageLabel(iso3: String): String {
-    // The row's name (the language index), else the language's own (kept per
-    // phone language): both from memory (2026-11-19).
-    val name = (LangStore.nameOf(iso3) ?: "").ifEmpty {
-        try { LangStore.languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }
-    }.ifEmpty { iso3 }
-    return "$name ($iso3)"
-}
+fun appLanguageLabel(iso3: String): String = "${appLanguageName(iso3)} ($iso3)"
+
+// NAMES AS A LIST, IN THE PHONE LANGUAGE'S OWN WAY (owner, 2026-11-20): "Hindi,
+// Marathi and Nepali"; in Hindi "हिन्दी, मराठी और नेपाली" -- android.icu's
+// ListFormatter, which is what a screen reader then says. It is Android 8's (API
+// 26); below it the names are joined with commas, as before.
+fun namesAsList(names: List<String>, locale: Locale): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) listFormat26(names, locale) else names.joinToString(", ")
+
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+private fun listFormat26(names: List<String>, locale: Locale): String =
+    android.icu.text.ListFormatter.getInstance(locale).format(names)
 
 // ---------------------------------------------------------------------------
 //  THE TAB
@@ -249,10 +259,11 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
     val setups = remember(modeRefresh, changed) { EasyVoiceTtsService.perAppSetups.values.toList() }
     val labels = remember(setups) { setups.map { appLabel(context.packageManager, it.pkg) } }
     val noLanguages = stringResource(R.string.per_app_no_languages)
-    val statuses = remember(setups, noLanguages) {
+    val locale = LocalLocale.current.platformLocale
+    val statuses = remember(setups, noLanguages, locale) {
         setups.map { setup ->
             if (setup.langs.isEmpty()) noLanguages
-            else setup.langs.joinToString(", ") { appLanguageLabel(it.iso3).substringBefore(" (") }
+            else namesAsList(setup.langs.map { appLanguageName(it.iso3) }, locale)
         }
     }
     ConfigurationScreen(
@@ -323,11 +334,10 @@ fun CheckListScreen(
     val haptic = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
     var showSelectedOnly by rememberSaveable { mutableStateOf(false) }
-    val locale = LocalLocale.current.platformLocale
-    val lowerLabels = remember(labels, locale) { labels.map { it.lowercase(locale) } }
-    val lowerQuery = query.lowercase(locale)
+    // The same search as the Languages screen's (NameSearch, owner 2026-11-20).
+    val nameMatch = rememberNameMatch(labels, query)
     val visibleIdx = labels.indices.filter { index ->
-        (query.isEmpty() || lowerLabels[index].contains(lowerQuery)) &&
+        nameMatch(index) &&
             (!showSelectedOnly || (index < checked.size && checked[index]))
     }
     ResponsiveContent {

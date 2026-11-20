@@ -26,12 +26,16 @@ def clean(s, store):
     s = s.replace("@JvmStatic\n", "").replace("@JvmStatic ", "").replace("private fun ", "fun ").replace("private val ", "val ")
     return s.replace("LangStore.", store + ".")
 o = open(old_ls).read(); n = open(new_ls).read(); ov = open(old_vr).read(); nv = open(new_vr).read()
+# The names, for BOTH sides: the tree's (android.icu LocaleDisplayNames since
+# 2026-11-20, ICU4J here). What is compared is the list's keeping, not how a
+# language is named -- that is tools/verify/langnames.
 def naming(t):
     k = t.index("    class LanguageNames("); cls = t[k:t.index("\n", k)]
     k = t.index("    @Volatile private var namesTable"); tab = t[k:t.index("\n", t.index("\n", k) + 1)]
     return "\n".join([block(t, "private val twoLetterOf"), block(t, "fun languageListName("), cls, tab.replace("private var", "var"),
-                      block(t, "fun languageNames("), block(t, "fun <T> sortedByName(")])
-COMMON = ["fun rebuildFromScan(", "fun requiredLangs(", "fun availableLanguagesFor(", "fun languageLabelsFor(", "fun languageCodesFor("]
+                      block(t, "private fun namesTable()"), block(t, "fun languageName("), block(t, "fun countryName("),
+                      block(t, "fun languageNames("), block(t, "fun <T> sortedByName(")]).replace("android.icu.", "com.ibm.icu.")
+COMMON = ["fun rebuildFromScan(", "fun requiredLangs(", "fun languageLabelsFor(", "fun languageCodesFor("]
 ens = block(n, "fun ensureList(")
 if NEG == "norequired": ens = ens.replace("built != inputs", "built.copy(required = inputs.required) != inputs")
 if NEG == "nolocale":   ens = ens.replace("built != inputs", "built.copy(displayLocale = inputs.displayLocale, defaultLocale = inputs.defaultLocale) != inputs")
@@ -50,10 +54,10 @@ with open(out, "w") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\nimport java.util.Locale\n')
     k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v") + "\n")
     f.write("object Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
-    for tag, t, extra in (("OldLS", o, [block(o, "fun dualLangList("), block(o, "fun dualLanguageLabels(")]),
+    for tag, t, extra in (("OldLS", o, [block(o, "fun dualLangList("), block(o, "fun dualLanguageLabels("), block(o, "fun availableLanguagesFor(")]),
                           ("NewLS", n, [inputs_cls.replace("private data class", "data class"), "    @Volatile var listBuiltFrom: ListInputs? = null",
                                         ens, view, line(n, "fun voiceEntryAt(")])):
-        body = "\n".join([naming(t)] + [block(t, h) for h in COMMON] + extra)
+        body = "\n".join([naming(n)] + [block(t, h) for h in COMMON] + extra)
         f.write("object " + tag + " {\n val languages = java.util.ArrayList<LangEntry>()\n var rebuilds = 0\n"
                 " val store = HashMap<String, Any>()\n fun prefs(c: Context) = Prefs(store)\n"
                 " fun write(c: Context, block: (Editor) -> Unit) { block(Editor(store)) }\n"

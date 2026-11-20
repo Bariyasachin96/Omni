@@ -35,7 +35,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -102,6 +101,7 @@ fun LabeledDropdown(
     // "Select language for reading numbers:" -> "Select language for reading numbers"
     // so the name does not read as "... numbers colon, comma, Auto language".
     val labelName = label.trimEnd(' ', ':')
+    val spokenName = stringResource(R.string.name_and_detail, labelName, selectedText)
     val expandedWord = stringResource(R.string.state_expanded)
     val collapsedWord = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -185,7 +185,7 @@ fun LabeledDropdown(
                 // anchor's measured width.
                 modifier = Modifier
                     .semantics {
-                        contentDescription = labelName + ", " + selectedText
+                        contentDescription = spokenName
                         stateDescription = if (expanded) expandedWord else collapsedWord
                     }
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
@@ -374,16 +374,16 @@ fun LabeledDropdown(
 private const val SLIDER_MIN = 10          // AutoTTS's own floor (c3.k.P1())
 private const val SLIDER_BUTTON_STEP = 5   // AutoTTS's I1/J1/K1/L1/M1/N1
 
+// THE MINUS AND PLUS BUTTONS' NAMES ARE WHOLE STRINGS (owner, 2026-11-20): they
+// were "Decrease " + the slider's name lowered in the phone's language. A
+// translation then had to take a lowered word into its sentence -- German writes
+// its nouns with a capital ("Geschwindigkeit"), and other languages change the
+// word's form or order -- so each button has its own string in strings.xml.
 @Composable
-fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit) {
+fun ValueSlider(label: String, decrease: String, increase: String, value: Int, maxValue: Int, onValue: (Int) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    // LocalLocale, not Locale.getDefault(): composition state, so a change of
-    // the phone's language re-lowers "Decrease speed" (lint NonObservableLocale).
-    val lowered = label.lowercase(LocalLocale.current.platformLocale)
     val stateText = stringResource(R.string.slider_state, value, maxValue)
-    val decrease = stringResource(R.string.slider_decrease, lowered)
-    val increase = stringResource(R.string.slider_increase, lowered)
     val clamp = { picked: Int ->
         if (picked < SLIDER_MIN) SLIDER_MIN else if (picked > maxValue) maxValue else picked
     }
@@ -617,9 +617,12 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // Written to the object the service reads, so Test hears them at
                 // once; saved to the file when the screen is left or the language
                 // changes (VoiceSetupActivity.persistCurrent).
-                ValueSlider(stringResource(R.string.speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }
-                ValueSlider(stringResource(R.string.volume), volume, 100) { picked -> volume = picked; if (entry != null) entry.volume = picked else appVoice()?.volume = picked }
-                ValueSlider(stringResource(R.string.pitch), pitch, 200) { picked -> pitch = picked; if (entry != null) entry.pitch = picked else appVoice()?.pitch = picked }
+                ValueSlider(stringResource(R.string.speed), stringResource(R.string.slider_decrease_speed),
+                    stringResource(R.string.slider_increase_speed), speed, 500) { picked -> speed = picked; if (entry != null) entry.speed = picked else appVoice()?.speed = picked }
+                ValueSlider(stringResource(R.string.volume), stringResource(R.string.slider_decrease_volume),
+                    stringResource(R.string.slider_increase_volume), volume, 100) { picked -> volume = picked; if (entry != null) entry.volume = picked else appVoice()?.volume = picked }
+                ValueSlider(stringResource(R.string.pitch), stringResource(R.string.slider_decrease_pitch),
+                    stringResource(R.string.slider_increase_pitch), pitch, 200) { picked -> pitch = picked; if (entry != null) entry.pitch = picked else appVoice()?.pitch = picked }
                 EvButton(
                     stringResource(R.string.default_voice_settings),
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

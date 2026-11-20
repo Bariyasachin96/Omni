@@ -39,7 +39,7 @@ fun oldRead(rows: ArrayList<ScanVoice>, pkg: String, engine: String, voices: Voi
     }
 }
 // The tree's applyRead loop.
-fun newRead(rows: ArrayList<ScanVoice>, byKey: HashMap<Triple<String, String, String>, ScanVoice>,
+fun newRead(rows: ArrayList<ScanVoice>, byKey: MutableMap<Triple<String, String, String>, ScanVoice>,
             pkg: String, engine: String, voices: Voices) {
     for ((voiceName, loc) in voices) {
         if (voiceName.isEmpty()) continue
@@ -97,7 +97,7 @@ fun main(args: Array<String>) {
     val pkgs = listOf("com.google.android.tts", "com.vocalizer", "com.eloquence")
     var scans = 0; var voicesSeen = 0L; var rowsSeen = 0L; var bad = 0
     fun check(what: String, reads: List<Triple<String, String, Voices>>) {
-        val oldRows = ArrayList<ScanVoice>(); val newRows = ArrayList<ScanVoice>(); val byKey = HashMap<Triple<String, String, String>, ScanVoice>()
+        val oldRows = ArrayList<ScanVoice>(); val newRows = ArrayList<ScanVoice>(); val byKey = java.util.TreeMap<Triple<String, String, String>, ScanVoice>(New.rowKeyOrder)
         for ((pkg, engine, voices) in reads) { oldRead(oldRows, pkg, engine, voices); newRead(newRows, byKey, pkg, engine, voices) }
         scans++; voicesSeen += reads.sumOf { it.third.size }; rowsSeen += oldRows.size
         if (!same(oldRows, newRows)) {

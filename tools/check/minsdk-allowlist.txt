@@ -37,3 +37,6 @@ PerAppScreens.kt:ResolveInfoFlags                    # API 33, only in queryActi
 PerAppScreens.kt:ApplicationInfoFlags                # API 33, only in applicationInfo33 (@RequiresApi),
                                                      # called behind SDK_INT >= TIRAMISU
 PerAppScreens.kt:TIRAMISU                            # API 33's VERSION_CODES name, a compile-time constant
+PerAppScreens.kt:ListFormatter                       # API 26, only in listFormat26 (@RequiresApi),
+                                                     # called behind SDK_INT >= O in namesAsList
+PerAppScreens.kt:O                                   # API 26's VERSION_CODES name, a compile-time constant

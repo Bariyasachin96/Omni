@@ -5,7 +5,7 @@
 # or none, and the same object again until the scan result is replaced.
 # EV_NEG=exact|lastwins|stale break the new lookup and must FAIL.
 set -euo pipefail
-REF=${1:-HEAD}; N=${2:-20000}
+REF=${1:-6f96d7c}; N=${2:-20000}   # 6f96d7c: the last commit with the walk
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
@@ -31,15 +31,35 @@ o = open(old_src, encoding="utf-8").read(); n = open(new_src, encoding="utf-8").
 old_part = line(o, "@Volatile @JvmStatic var knownVoices") + "\n" + block(o, "@JvmStatic fun knownVoice(")
 i = n.index("@Volatile private var voiceByName")
 new_part = line(n, "@Volatile @JvmStatic var knownVoices") + "\n" + n[i:n.index("\n", n.index("@JvmStatic fun knownVoice(", i))] + "\n"
-new_part = line(n, "@Volatile @JvmStatic var knownVoices") + "\n" + n[i:n.index("@JvmStatic fun knownVoice(", i)] + block(n, "@JvmStatic fun knownVoice(") + "\n" + block(n, "private fun caseKey(")
+new_part = line(n, "@Volatile @JvmStatic var knownVoices") + "\n" + n[i:n.index("@JvmStatic fun knownVoice(", i)] + block(n, "@JvmStatic fun knownVoice(") + "\n"
 orig = new_part
-if neg == "exact": new_part = new_part.replace("val key = caseKey(saved.name)", "val key = saved.name").replace("return byName[caseKey(name)]", "return byName[name]")
-elif neg == "lastwins": new_part = new_part.replace("if (!map.containsKey(key)) map[key] =", "map[key] =")
+if neg == "exact": new_part = new_part.replace("java.util.TreeMap<String, android.speech.tts.Voice>(String.CASE_INSENSITIVE_ORDER)", "java.util.TreeMap<String, android.speech.tts.Voice>()")
+elif neg == "lastwins": new_part = new_part.replace("if (!map.containsKey(saved.name)) map[saved.name] =", "map[saved.name] =")
 elif neg == "stale": new_part = new_part.replace("voiceByName?.takeIf { it.first === known }", "voiceByName")
 elif neg: sys.exit("unknown EV_NEG " + neg)
 if neg and new_part == orig: sys.exit("EV_NEG=" + neg + " changed nothing")
+# String.CASE_INSENSITIVE_ORDER as Android's libcore writes it (see scanmerge/run.sh).
+new_part = new_part.replace("String.CASE_INSENSITIVE_ORDER", "AndroidCaseInsensitiveOrder")
+ANDROID_ORDER = """
+val AndroidCaseInsensitiveOrder: Comparator<String> = Comparator { s1, s2 ->
+    val n1 = s1.length; val n2 = s2.length; val min = Math.min(n1, n2)
+    var i = 0; var out = 0
+    while (i < min) {
+        var c1 = s1[i]; var c2 = s2[i]
+        if (c1 != c2) {
+            c1 = Character.toUpperCase(c1); c2 = Character.toUpperCase(c2)
+            if (c1 != c2) {
+                c1 = Character.toLowerCase(c1); c2 = Character.toLowerCase(c2)
+                if (c1 != c2) { out = c1 - c2; break }
+            }
+        }
+        i++
+    }
+    if (i < min) out else n1 - n2
+}
+"""
 with open(work + "/Lifted.kt", "w", encoding="utf-8") as f:
-    f.write("object Old {\n" + old_part + "\n}\nobject New {\n" + new_part + "\n}\n")
+    f.write(ANDROID_ORDER + "object Old {\n" + old_part + "\n}\nobject New {\n" + new_part + "\n}\n")
 PY
 cat > "$WORK/Voice.kt" <<'K'
 package android.speech.tts

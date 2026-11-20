@@ -245,7 +245,7 @@ object LangStore {
     // screens on the main thread, the synthesis thread inside
     // reloadLanguagesIfMissing, and Android's BINDER threads inside onGetVoices
     // / onIsValidVoiceName / onIsLanguageAvailable all reach it. Those three
-    // engine-facing overrides go through availableLanguagesFor, which walks by
+    // engine-facing overrides go through availableLanguages, which walks by
     // index under synchronized(languages) precisely so a rebuild cannot tear the
     // walk -- but `clear()` followed by `addAll()` was written bare at all five
     // sites, so the writer never took the lock the readers were waiting on. A
@@ -572,10 +572,47 @@ object LangStore {
     fun languageListName(locale: java.util.Locale, iso3: String): String {
         val iso2 = twoLetterOf[iso3]
         if (iso2 != null && !iso2.equals(locale.language, true)) {
-            val name = try { localeOf(iso2).getDisplayLanguage() } catch (_: Exception) { "" }
+            val name = try { languageName(localeOf(iso2)) } catch (_: Exception) { "" }
             if (name.isNotEmpty() && !name.equals(iso2, true)) return name
         }
-        return locale.getDisplayLanguage()
+        return languageName(locale)
+    }
+    // A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU
+    // SHOWS IT (owner, 2026-11-20: "aur bhi aise classes ... sab kuchh kar do").
+    // Locale.getDisplayLanguage() is ICU's display name with no context -- read in
+    // libcore: Locale.getDisplayLanguage -> com.android.icu.util.LocaleNative ->
+    // ICU getDisplayLanguage on the two BCP 47 tags, after answering the code
+    // itself for "" and for a code BCP 47 cannot hold. Where the phone's language
+    // writes language names in lower case inside a sentence, that is the name it
+    // gave -- French "anglais", Spanish "inglés", Russian "английский" -- at the head
+    // of every row. ICU's LocaleDisplayNames, told the name is an item of a list or
+    // a menu (DisplayContext.CAPITALIZATION_FOR_UI_LIST_OR_MENU), applies the
+    // language's own CLDR rule for that place: "Anglais", "Inglés", "Английский".
+    // Measured with ICU4J 79.1 over 305 codes in 906 phone languages
+    // (tools/verify/langnames): 239,084 names identical, 37,246 differ in their
+    // capitals only (cs da es fi fr hr it kgp pt ru sk sv uk yrl), none otherwise;
+    // country names identical everywhere (231,030). One LocaleDisplayNames per phone
+    // language, kept with the names table below.
+    // The same answers as libcore's for what is not a name: "" for no code, and the
+    // code itself for one BCP 47 cannot hold (a language of other than two or
+    // three letters, "und"; a region of other than two letters or three digits).
+    // The language subtag alone is named, as the row it names is keyed by it: the
+    // JDK's old spelling of Nynorsk, Locale("no", "NO", "NY"), is BCP 47 "nn-NO",
+    // and getDisplayLanguage() called it Norwegian Nynorsk in the row "nor"
+    // (tools/verify/rebuild found it; the table above is per language subtag).
+    @JvmStatic
+    fun languageName(locale: java.util.Locale): String {
+        val code = locale.language
+        if (code.isEmpty()) return ""
+        val language = android.icu.util.ULocale.forLanguageTag(localeOf(code).toLanguageTag()).language
+        if (code.length !in 2..3 || !code.all { it in 'a'..'z' || it in 'A'..'Z' } || language.isEmpty() || language == "und") return code
+        return namesTable().third.languageDisplayName(language)
+    }
+    @JvmStatic
+    fun countryName(country: String): String = when {
+        country.isEmpty() -> ""
+        !(country.length == 2 && country.all { it in 'a'..'z' || it in 'A'..'Z' }) && !(country.length == 3 && country.all { it in '0'..'9' }) -> country
+        else -> namesTable().third.regionDisplayName(country.uppercase(java.util.Locale.ROOT))
     }
     // A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19:
     // "Ram mein le jaane layak ... application ko aur fast"). What a list needs
@@ -590,18 +627,25 @@ object LangStore {
     // getDisplayLanguage() names in the DISPLAY category's default locale, so
     // that is the key (tools/verify/rebuild runs under four default locales).
     class LanguageNames(@JvmField val shown: String, @JvmField val iso3: String, @JvmField val listName: String)
-    @Volatile private var namesTable: Pair<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>> =
-        Pair("", java.util.concurrent.ConcurrentHashMap())
-    @JvmStatic
-    fun languageNames(locale: java.util.Locale): LanguageNames {
+    // The phone's language, its names so far, and its LocaleDisplayNames.
+    @Volatile private var namesTable: Triple<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>,
+        android.icu.text.LocaleDisplayNames>? = null
+    private fun namesTable(): Triple<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>, android.icu.text.LocaleDisplayNames> {
         val phone = java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag()
         var table = namesTable
-        if (table.first != phone) { table = Pair(phone, java.util.concurrent.ConcurrentHashMap()); namesTable = table }
-        return table.second.getOrPut(locale.language) {
-            val code = EngineFinder.iso3Of(locale)
-            LanguageNames(locale.getDisplayLanguage(), code, languageListName(locale, code))
+        if (table == null || table.first != phone) {
+            table = Triple(phone, java.util.concurrent.ConcurrentHashMap(), android.icu.text.LocaleDisplayNames.getInstance(
+                android.icu.util.ULocale.forLanguageTag(phone), android.icu.text.DisplayContext.CAPITALIZATION_FOR_UI_LIST_OR_MENU))
+            namesTable = table
         }
+        return table
     }
+    @JvmStatic
+    fun languageNames(locale: java.util.Locale): LanguageNames =
+        namesTable().second.getOrPut(locale.language) {
+            val code = EngineFinder.iso3Of(locale)
+            LanguageNames(languageName(locale), code, languageListName(locale, code))
+        }
     @JvmStatic
     @Synchronized
     fun rebuildFromScan(ctx: Context, onlyEnabled: Boolean, modeInt: Int, required: List<String>,
@@ -754,16 +798,19 @@ object LangStore {
             return out
         }
     }
+    // The three-letter codes of every language whose row is not disabled, in list
+    // order: what this engine offers Android (onGetVoices, CheckVoiceData). It
+    // took an engine filter and could build "Name (code)" labels; every caller
+    // passed neither (owner, 2026-11-20: nothing unused kept).
     @JvmStatic
-    fun availableLanguagesFor(pkg: String?, iso3Only: Boolean): ArrayList<String> {
+    fun availableLanguages(): ArrayList<String> {
         synchronized(languages) {
             val out = ArrayList<String>()
             var index = 0
             while (index < languages.size) {
                 val entry = languages[index]
                 index++
-                if (pkg != null && !entry.enginePkgs.contains(pkg) || entry.disabled) continue
-                if (!iso3Only) out.add(entry.displayName + " (" + entry.iso3 + ")") else out.add(entry.iso3)
+                if (!entry.disabled) out.add(entry.iso3)
             }
             return out
         }

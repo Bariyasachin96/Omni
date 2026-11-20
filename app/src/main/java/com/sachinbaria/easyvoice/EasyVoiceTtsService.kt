@@ -2770,7 +2770,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val version = LangStore.listVersion.get()
         val cached = serviceVoices
         if (cached != null && cached.first == version) return ArrayList(cached.second)
-        val names = LangStore.availableLanguagesFor(null, true)
+        val names = LangStore.availableLanguages()
         val list = mutableListOf<Voice>()
         for (nameIdx in names.indices) {
             list.add(Voice(names[nameIdx], localeOf(names[nameIdx]), Voice.QUALITY_HIGH, Voice.LATENCY_VERY_LOW, false, HashSet<String>()))

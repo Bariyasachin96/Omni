@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
@@ -273,7 +272,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     // de-duplicates on getDisplayLanguage(), so en_US and en_IN are one row.
     val deviceCountry = remember { Locale.getDefault().country }
     val regionName = remember(deviceCountry) {
-        if (deviceCountry.isEmpty()) "" else localeOf("", deviceCountry).displayCountry
+        LangStore.countryName(deviceCountry)
     }
     val regionLangs = remember(deviceCountry) {
         val out = HashSet<String>()
@@ -325,19 +324,11 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
         }
         if (hit) LangStore.persistDisabled(context, later = true)
     }
-    // Lowered ONCE (owner, 2026-10-01): this filter runs on every recomposition
-    // -- every keystroke and every tick -- and lowered all ~137 labels AND the
-    // query again for each row. Same Locale, same strings, same answer.
-    // The locale is Compose's LocalLocale (lint NonObservableLocale, 2026-10-08):
-    // Locale.getDefault() is not composition state, so after the user changed
-    // the phone's language this screen kept lowering with the old one until it
-    // happened to recompose for another reason; LocalLocale is read from the
-    // configuration, so a locale change recomposes and re-lowers.
-    val locale = LocalLocale.current.platformLocale
-    val lowerLabels = remember(labels, locale) { labels.map { it.lowercase(locale) } }
-    val lowerQuery = query.lowercase(locale)
+    // The search ignores case and accents as the phone's language does
+    // (NameSearch, owner 2026-11-20); the labels are read once per list.
+    val nameMatch = rememberNameMatch(labels, query)
     val visibleIdx = labels.indices.filter { index ->
-        val matches = query.isEmpty() || lowerLabels[index].contains(lowerQuery)
+        val matches = nameMatch(index)
         val selected = if (showSelectedOnly) (index < checked.size && checked[index]) else true
         matches && selected
     }

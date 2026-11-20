@@ -55,6 +55,9 @@ def code_only(text):
     """Strip comments and string literals so only real code is scanned."""
     text = re.sub(r'"""(?:.|\n)*?"""', '""', text)
     text = re.sub(r'(?<!\\)"(?:[^"\\\n]|\\.)*"', '""', text)
+    # Char literals ('A', '\n', '\u0041'): a capital letter in one is not a name
+    # (2026-11-20: `it in 'A'..'Z'` read as the types A and Z).
+    text = re.sub(r"'(?:[^'\\\n]|\\u[0-9a-fA-F]{4}|\\.)'", "' '", text)
     text = re.sub(r'//[^\n]*', '', text)
     text = re.sub(r'/\*(?:.|\n)*?\*/', '', text)
     return text
