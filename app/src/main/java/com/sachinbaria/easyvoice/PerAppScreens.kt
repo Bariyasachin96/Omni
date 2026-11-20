@@ -94,7 +94,42 @@ import kotlinx.coroutines.withContext
 // It reads every app's label, i.e. every app's resources: on a slow phone that
 // takes seconds, so AppsScreen runs it OFF the main thread (2026-11-11; it ran
 // in composition, and the screen stood still until it was done).
-fun launcherApps(ctx: Context): List<Pair<String, String>> {
+//
+// KEPT IN MEMORY (owner, 2026-11-19: "Ram mein le jaane layak"): the list and
+// every app's name are read once per process, for the phone language they
+// were read in, and forgotten when any app is installed, updated or removed
+// (AppNames.forget, from EngineFinder's package receiver, which lives as long
+// as the process). Add app showed "Reading the apps on this phone" on every
+// open, and the App configuration tab read each configured app's name again
+// on every refresh.
+object AppNames {
+    @Volatile private var apps: Pair<String, List<Pair<String, String>>>? = null
+    private val labels = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private fun language(): String = Locale.getDefault().toLanguageTag()
+    // The list if memory holds it for the phone's language now, else null.
+    fun cachedLauncherApps(): List<Pair<String, String>>? = apps?.takeIf { it.first == language() }?.second
+    fun launcherApps(ctx: Context): List<Pair<String, String>> {
+        cachedLauncherApps()?.let { return it }
+        val tag = language()
+        val list = readLauncherApps(ctx)
+        apps = tag to list
+        return list
+    }
+    fun label(pm: PackageManager, pkg: String): String {
+        val tag = language()
+        labels[pkg]?.let { if (it.first == tag) return it.second }
+        val label = readAppLabel(pm, pkg)
+        labels[pkg] = tag to label
+        return label
+    }
+    // Any app installed, updated or removed: the list goes, and that app's name.
+    fun forget(pkg: String) {
+        apps = null
+        labels.remove(pkg)
+    }
+}
+fun launcherApps(ctx: Context): List<Pair<String, String>> = AppNames.launcherApps(ctx)
+private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val found = try {
@@ -114,8 +149,10 @@ fun launcherApps(ctx: Context): List<Pair<String, String>> {
         .toList()
 }
 
-// An app's name, or its package when it is not installed any more.
-fun appLabel(pm: PackageManager, pkg: String): String =
+// An app's name, or its package when it is not installed any more (kept in
+// memory, see AppNames).
+fun appLabel(pm: PackageManager, pkg: String): String = AppNames.label(pm, pkg)
+private fun readAppLabel(pm: PackageManager, pkg: String): String =
     try {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) applicationInfo33(pm, pkg)
             else @Suppress("DEPRECATION") pm.getApplicationInfo(pkg, 0)
@@ -135,16 +172,10 @@ private fun applicationInfo33(pm: PackageManager, pkg: String): android.content.
 
 // "Hindi (hin)": the name the Configuration tab gives a language.
 fun appLanguageLabel(iso3: String): String {
-    val known = synchronized(LangStore.languages) {
-        var name = ""
-        for (index in 0 until LangStore.languages.size) {
-            val entry = LangStore.languages[index]
-            if (entry.iso3 == iso3) { name = entry.displayName; break }
-        }
-        name
-    }
-    val name = known.ifEmpty {
-        try { LangStore.languageListName(localeOf(iso3), iso3) } catch (_: Exception) { "" }
+    // The row's name (the language index), else the language's own (kept per
+    // phone language): both from memory (2026-11-19).
+    val name = (LangStore.nameOf(iso3) ?: "").ifEmpty {
+        try { LangStore.languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }
     }.ifEmpty { iso3 }
     return "$name ($iso3)"
 }
@@ -414,8 +445,9 @@ fun AppsScreen() {
     val context = LocalContext.current
     // Read on Dispatchers.IO (see launcherApps); null until it is done, and the
     // list's own empty-state line says so meanwhile.
-    val loaded by produceState<List<Pair<String, String>>?>(initialValue = null, context) {
-        value = withContext(Dispatchers.IO) { launcherApps(context) }
+    // A list memory already holds is shown at once, with no reading line.
+    val loaded by produceState(initialValue = AppNames.cachedLauncherApps(), context) {
+        if (value == null) value = withContext(Dispatchers.IO) { launcherApps(context) }
     }
     val apps = loaded ?: emptyList()
     val listed = remember(apps) { apps.map { it.first }.toHashSet() }

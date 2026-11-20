@@ -89,7 +89,13 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   nothing lost, no emoji cut in two, valid UTF-8
     tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte (ICU4J for android.icu;
                                          #   6 zones incl. two DST changes, with and without rotation; HEAD = java.time)
-    tools/verify/langstore/run.sh [ref]  # one-walk LangStore answers + detect-set push logic + onGetVoices cache
+    tools/verify/langstore/run.sh [ref]  # LangStore answers + detect-set push logic + onGetVoices cache; every lookup through
+                                         #   the language index vs the walk it replaced (EV_PREV, 98d44dd) after every kind of
+                                         #   edit (EV_NEG=noinvalidate|noversion FAIL)
+    tools/verify/scanmemory/run.sh       # the saved scan (ScanMemory) round-trips with AOSP's org.json: every JVM locale,
+                                         #   engine shapes, random scans; junk decodes to null (EV_NEG=noscript|noctor|nocatch FAIL)
+    tools/verify/usageaccess/run.sh      # usage access answered from memory, its AppOps watch: right once a change is
+                                         #   reported, nothing kept without the watch (EV_NEG=nogen|noclear|refused|nowatch FAIL)
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
                                          #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)
@@ -98,18 +104,24 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
                                          #   nogone|nostandin|noagain|noappguard|nocache|nodrop FAIL)
     tools/verify/toiso3/run.sh           # cached toIso3 == uncached, 4 threads
-    # (toiso3, voicelist and logger run the app's library calls -- androidx.collection's LruCache, Okio's
+    # (toiso3, voicelist, runlang, chunkiso3, prefetch, voicenow and logger run the app's library calls --
+    #  androidx.collection's LruCache, Okio's
     #  utf8Size -- with the JVM jar tools/verify/libjar.sh fetches at the version gradle/libs.versions.toml names)
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
     tools/verify/sortkeys/run.sh         # sortedByName (Collator keys) == Collator.compare order, 20 locales; --negative = the old hand fold
     tools/verify/uilists/run.sh          # Voice setup row order + Languages filter == before
     tools/verify/enginefinder/run.sh     # built-in engine asked once, no labels; scan label map
     tools/verify/voicelist/run.sh        # voice list split once; findEngineForLocale == before
-    tools/verify/rebuild/run.sh          # rebuildFromScan with HashSet/maps == before
+    tools/verify/rebuild/run.sh          # rebuildFromScan == before, under four default locales (EV_NEG=nolocale: the names
+                                         #   kept per phone language never start afresh -- FAILS)
     tools/verify/runlang/run.sh          # a detected run's iso3 memoised per utterance == before
     tools/verify/runjoin/run.sh          # neighbouring detected runs of one language -> one speak(); EV_NEG=nolang|noreset|never|joinsep FAIL
     tools/verify/readers/run.sh [ref]    # processDirect answer readers of <ref> (HEAD) == working tree, + cost per answer
     tools/verify/prefetch/run.sh         # loading the next language (or an app's voice, exact) while the SAME engine speaks == loading it after
+    tools/verify/voicenow/run.sh [ref]   # the voice loads of <ref> (HEAD) vs the tree: the same voice on every chunk, never more
+                                         #   binder calls; named voices from the scan's memory (EV_NEG=...|nomemory FAIL)
+    tools/verify/scanyield/run.sh        # the scan yields to speech only once memory holds a result
+                                         #   (EV_NEG=nogate|noresume|nopause|once FAIL)
     tools/verify/speakpipe/run.sh        # the whole speak loop, last commit vs working tree, on a simulated AOSP engine (half the scenarios with an app's voices)
     tools/verify/scansched/run.sh        # the ONE scan's scheduling (INVARIANTS #36): nothing left unscanned, no needless,
                                          #   overlapping or mid-walk scan, nothing applied under another screen

@@ -10,6 +10,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-chunkiso3
+. "$HERE/../libjar.sh"; COLL=$(lib_collection)  # iso3OfCode's LruCache
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 - "$SRC" "$WORK/Check.kt" "$HERE/Driver.kt" "${EV_NEG:-}" <<'PY'
 import sys
@@ -29,6 +30,6 @@ n = iso.index("fun localeOf(")
 open(out, "w", encoding="utf-8").write("import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n" + chunk +
     iso[n:] + "\n" + open(drv, encoding="utf-8").read())
 PY
-"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
-java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL
+java -cp "$WORK/check.jar:$COLL" CheckKt 2>&1 | grep -v JAVA_TOOL

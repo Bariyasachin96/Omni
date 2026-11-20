@@ -8,7 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ONE SCAN, IN THE BACKGROUND, ITS RESULT IN MEMORY; "TICK" IS "SELECT"; THE LANGUAGE LIST SORTS BY COLLATION KEYS (owner, 2026-11-19, latest)
+## NINE ANSWERS KEPT IN MEMORY, AND NOTHING OLD KEPT BESIDE THEM (owner, 2026-11-19, latest)
+*"Ram mein le jaane layak ... application ko aur fast"*, *"han Sabhi kar do"*, and then the rule for all nine: *"alternative
+mein purana wala kuchh nahin rakhna hai, jo bhi hoga vah bilkul naya wala hi hoga ... sirf item number 7 ki baat nahin hai,
+yah sabhi ki baat hai"*. docs/INVARIANTS.md **#37**, invariants.sh **#32**. Filling an EMPTY memory once (first run, first
+open of a list) is how memory starts, not an old path; there is no "if memory does not know, ask the old way" anywhere.
+- **1 The last scan survives the process.** `ScanMemory` (org.json, Android's own) saves the scan whole under
+  `scan_memory`: engines, voice rows, and every voice of every engine (name, locale parts, quality, latency, network).
+  `LangStore.preload` (process start, off the main thread) -> `EngineFinder.restoreFromMemory`: parsed, uninstalled
+  engines dropped, applied on the main thread only if no scan was applied yet. After a RAM clear the main screen shows
+  the languages at once instead of the scanning page; the process-start scan still runs, in the background, and yields
+  to speech now that memory holds a result (ScanYield's question is `applied > 0`; `ScanYield.wake` is gone).
+- **2 Launcher apps and their names** (`AppNames`, per phone language): Add app opens from memory; any package
+  broadcast forgets that app's name and the list.
+- **3 Settings read once per process** (`loadAllSettings` -> `ensureLoaded`; the language list only when empty).
+  DataStore already answered from memory; the real gain is that the service starting (the Test button starts it) no
+  longer put the file's older copy back over an edit still queued for the disk.
+- **4 Usage access from memory:** `AppOpsManager.startWatchingMode` (own uid, public) forgets the answer on a change; an
+  answer read while a change arrived is not kept; nothing is kept if the watch is refused. `foregroundAnswerFresh` is
+  gone (it only avoided the binder call). Known: an adb `pm grant` of PACKAGE_USAGE_STATS (no op change) is seen by the
+  next process.
+- **5 The language index** (`LangStore.indexed`: code -> entries in list order, first position, engine -> entries):
+  rebuilt only when `replaceAll` drops it or `listVersion` moves; sliders/locale/variant read live from the entry.
+  `localeFor`/`variantFor` gone; ONE path logging on or off (`loadLanguage` always `loadPlan`; the prefetch always
+  `needEngine`; onDone's logging-only `engineFor` gone); `engineFor` logs its question and answer, not every language.
+- **6 Language names per phone language** (`LangStore.languageNames`, keyed by the DISPLAY locale): rebuildFromScan,
+  dualLangList, the scan and `appLanguageLabel` (now `LangStore.nameOf` from the index) no longer ask ICU per rebuild.
+- **7 A named voice from memory:** `EngineFinder.knownVoice` (the scan's own read) feeds `setVoice`; `voicesCache`,
+  `offerVoices`/`offerScannedVoices` and every voice-list fetch on the load path are gone. A voice the engine refuses
+  (gone since the scan) now falls to `setLanguage` (the stale list used to leave the language unloaded); `setVoiceFailed`
+  returns whether the client was kept. Only liveness probes still call getVoices (setLanguageFailed, setVoiceFailed,
+  speakRefused) -- invariants **#32**.
+- **8** the built-in engine is not re-asked per scan (the package receiver refreshes it); **9** the main screen's bar
+  icon is drawn once per density.
+- **Proof:** voicenow vs HEAD 80,000 cases 0 differ, binder calls 895,748 -> 807,333, voice-set marshals 300,001 ->
+  211,586 (`nomemory` FAILS); voice uninstalled since the scan: chunks left in another language 106,443 -> 106,297.
+  langstore 6,300,000 index lookups vs the walks (98d44dd) 0 differ, 9,200,000 IDENTICAL (`noinvalidate`/`noversion`
+  FAIL). rebuild 16,002 ALL PASS (`nolocale` FAILS). NEW scanmemory: 1,069 JVM locales + 25 engine shapes + 20,000 random
+  scans round-trip 0 wrong, 2,148 junk texts never throw (`noscript|noctor|nocatch` FAIL). NEW usageaccess: 50,000
+  histories, 0 wrong after a change's report, AppOps asked 363,716 times for 1,310,582 answers
+  (`nogen|noclear|refused|nowatch` FAIL). scanyield 100,000 PASS (`once` and the old three FAIL). prefetch 40,000 0
+  differ; speakpipe 40,000 0 differ 0 hangs, silences identical; scansched, enginefinder, restore, coldstart, invert,
+  persist, settingsread, uilists, sortkeys, voicelist, toiso3, runlang, chunkiso3 pass; fgquery 20,000 old == new.
+  Harness repairs on the way: prefetch, voicenow, runlang and chunkiso3 had not compiled since `lruCache` (c74ee18) --
+  they take libjar's collection jar now; fgquery's old arm never reset two fields (a generated `resetFields()` now).
+
+## ONE SCAN, IN THE BACKGROUND, ITS RESULT IN MEMORY; "TICK" IS "SELECT"; THE LANGUAGE LIST SORTS BY COLLATION KEYS (owner, 2026-11-19)
 *"aur bhi koi manual code bacha ho to vah bhi hata do ... library ke hisab se aur module ke hisab se complete karo"*,
 *"scanning Ram Mein honi chahie ... jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab Hata Dena sirf ek
 hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"*, and *"tik wala Jo Shabd Hai vah Sahi Nahin Hai"*.
@@ -28,8 +73,8 @@ every onCreate (2026-09-30 "rotation ... as AutoTTS does", 2026-10-07 "the scan 
   `appOnScreen`, `screensClosedObserver`, `startupScanDone` and the scan generation are gone.
 - **The result lives in memory** (`lastScanVoices`, `lastScanEngines`, `EngineFinder.scanState` StateFlow). MainActivity
   collects it (`collectAsStateWithLifecycle`), shows it at once and scans nothing; only a process with no applied
-  result shows the scanning page, which waits for the same scan (it stops yielding to speech then: the `ScanYield`
-  question is asked per step, `ScanYield.wake()` re-runs a parked step). A result is applied only while the main screen
+  result shows the scanning page, which waits for the same scan (the `ScanYield` question is asked per step; since the
+  section above it is "does memory hold a result", and `ScanYield.wake()` is gone). A result is applied only while the main screen
   is in front or no screen of ours shows (`applyOrHold`; held until the main screen resumes -- `EngineFinder.mainScreen`
   observer -- or the app closes -- ProcessLifecycleOwner ON_STOP). The voice-order cache is cleared at apply, not at
   scan start (a scan can now start while Voice setup is open).

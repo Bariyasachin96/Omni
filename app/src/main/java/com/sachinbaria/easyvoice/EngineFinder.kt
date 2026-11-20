@@ -38,9 +38,10 @@ object EngineFinder {
     // each one re-asked the package manager three times for every engine AND
     // loaded every engine's label -- another app's resources, on the main
     // thread -- although nothing about the engines had changed. The answer can
-    // only change when a package changes (the service's receiver refreshes it)
-    // or a scan runs (runScan refreshes it), so attach asks only the
-    // first time in this process.
+    // only change when a package changes, and this object's own package
+    // receiver refreshes it then for as long as the process lives (2026-11-19:
+    // a scan no longer asks again), so attach asks only the first time in this
+    // process.
     @Volatile private var builtInKnown = false
     @JvmStatic fun attach(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext
@@ -308,6 +309,9 @@ object EngineFinder {
         override fun onReceive(context: Context?, intent: Intent?) {
             try {
                 val changed = intent?.data?.schemeSpecificPart ?: return
+                // Any app at all: the phone's app list and that app's name, which
+                // the App configuration screens keep in memory, are read again.
+                AppNames.forget(changed)
                 val ctx = appContext ?: return
                 // Its name and whether it is ours are asked again, not remembered.
                 forget(changed)
@@ -404,12 +408,10 @@ object EngineFinder {
     @Volatile private var rescanOnReturn = false
     @JvmStatic fun rescanWhenBack() { rescanOnReturn = true }
     // THE MAIN SCREEN'S LIFECYCLE (it adds this observer in onCreate). In front:
-    // a return from installing voices is counted, a held result is applied, an
-    // owed scan starts (a process with no finished scan at all -- the scanning
-    // page is showing -- or that return), and a step the scan parked for speech
-    // is asked again: with nothing in memory the scan no longer yields, because
-    // this screen is waiting for it. Nothing is owed on an ordinary open, so it
-    // reads nothing.
+    // a return from installing voices is counted, a held result is applied, and
+    // an owed scan starts (a process with no scan in memory at all -- the
+    // scanning page is showing -- or that return). Nothing is owed on an
+    // ordinary open, so it reads nothing.
     @JvmStatic val mainScreen: DefaultLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onResume(owner: LifecycleOwner) {
             mainScreenInFront = true
@@ -424,7 +426,6 @@ object EngineFinder {
                 scanFlow.value.applied == 0 -> "the app is open and no scan has finished in this process"
                 else -> "the app is open and a change is still owed"
             })
-            ScanYield.wake()
         }
         override fun onPause(owner: LifecycleOwner) { mainScreenInFront = false }
     }
@@ -562,6 +563,49 @@ object EngineFinder {
     }
     @Volatile @JvmStatic var lastScanVoices: List<ScanVoice> = emptyList()
     @Volatile @JvmStatic var lastScanEngines: List<String> = emptyList()
+    // EVERY ENGINE'S VOICES AS THE LAST SCAN READ THEM (owner, 2026-11-19: "Ram mein
+    // le jaane layak"), by package: what TextToSpeech.setVoice uses of a voice --
+    // read in AOSP, it sends the NAME to the engine and puts the ISO3 parts of the
+    // LOCALE in the client's params -- with quality, latency and the network flag
+    // as the engine gave them. The speaking path sets a named voice from here and
+    // never asks an engine for its voice list (Google's is hundreds of voices); the
+    // scan is the one place engines' voices are read, and it is run again whenever
+    // they can have changed. Saved with the scan (ScanMemory), so a new process has
+    // them before its own scan.
+    @Volatile @JvmStatic var knownVoices: Map<String, List<ScanMemory.SavedVoice>> = emptyMap()
+    @JvmStatic fun knownVoice(pkg: String, name: String): android.speech.tts.Voice? {
+        val saved = knownVoices[pkg]?.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return null
+        return android.speech.tts.Voice(saved.name, saved.locale, saved.quality, saved.latency, saved.network, HashSet())
+    }
+    // THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19).
+    // LangStore.preload reads the settings file off the main thread the moment
+    // the process starts and hands the saved scan here, still off it: it is
+    // parsed, and engines no longer installed are left out (the package manager
+    // knows; a removal while the process was dead sent nobody a broadcast). It
+    // goes into memory on the main thread, where a scan's result is applied too,
+    // and only if no scan has been applied in this process by then -- a fresh
+    // result always wins. The screens then show it at once (scanState), the
+    // speaking path sets named voices from it, and the process-start scan still
+    // runs once, in the background, to bring it up to date.
+    @JvmStatic fun restoreFromMemory(app: Context, text: String) {
+        val saved = ScanMemory.decode(text) ?: return
+        val installed = saved.engines.filter { isInstalled(app, it) }.toHashSet()
+        val engines = saved.engines.filter { it in installed }
+        val groups = saved.groups.filter { it.pkg in installed }
+            .map { ScanVoice(it.pkg, it.engineName, it.locale, ArrayList(it.variants)) }
+        val voices = saved.voices.filterKeys { it in installed }
+        globalTimeoutHandler.post {
+            if (scanFlow.value.applied > 0) return@post
+            lastScanVoices = groups
+            lastScanEngines = engines
+            knownVoices = voices
+            lastSavedMemory = text
+            scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan from memory: " + engines.size + " engines, " + groups.size + " voice rows" }
+        }
+    }
+    // What the file holds now, so an unchanged result is not written again.
+    @Volatile private var lastSavedMemory: String? = null
     @JvmStatic val voiceWeights: HashMap<String, Int> = HashMap()
     private val globalTimeoutHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
     // The scan's 180 s watchdog, and scanIfOwed's hand-off to the main thread.
@@ -637,8 +681,11 @@ object EngineFinder {
     // scanIfOwed starts it, and only when none is running.
     private fun runScan(ctx: Context) {
         attach(ctx)
-        // A scan is one of the two moments the built-in engine is asked again.
-        if (builtInKnown) refreshBuiltInEngine()
+        // The built-in engine is NOT asked again here (owner, 2026-11-19: "Ram mein
+        // le jaane layak"): it changes only with a package, and the package
+        // receiver -- registered by the attach above, alive with the process --
+        // asks again on every one. A scan used to cost three more package-manager
+        // queries for an answer memory already held.
         val engines = ArrayList<EngineInfo>()
         val seen = HashMap<String, EngineInfo>()
         val startSeq = changeSeq.get()
@@ -647,15 +694,18 @@ object EngineFinder {
         // A cell rather than a val because finalizeScan is declared above it.
         val myTimeout = arrayOfNulls<Runnable>(1)
         // The walk's pacing: the scan reads an engine only while nothing is being
-        // spoken (ScanYield) -- unless the app is showing its scanning page, which
-        // waits for exactly this scan. Its watchdog counts walking time only.
+        // spoken (ScanYield) -- once memory holds a scan result. With nothing in
+        // memory, the scanning page and the voices set from memory are waiting for
+        // exactly this scan, so it does not wait for speech. Its watchdog counts
+        // walking time only.
         scanFlow.update { it.copy(progress = "") }
-        val walk = ScanYield({ !(appOnScreen() && scanFlow.value.applied == 0) }, 180000L, { android.os.SystemClock.uptimeMillis() },
+        val walk = ScanYield({ scanFlow.value.applied > 0 }, 180000L, { android.os.SystemClock.uptimeMillis() },
             { ms -> myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it); globalTimeoutHandler.postDelayed(it, ms) } },
             { myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it) } })
         val langs = LinkedHashSet<String>()
         val displayNames = HashMap<String, String>()
         val voiceEntries = ArrayList<ScanVoice>()
+        val readVoices = HashMap<String, List<ScanMemory.SavedVoice>>()
         val failed = HashSet<Int>()
         val retried = HashSet<Int>()
         val succeeded = HashSet<Int>()
@@ -749,7 +799,7 @@ object EngineFinder {
             }
             for (kept in keptVoices) {
                 val code = iso3Of(kept.locale)
-                if (code.isNotEmpty() && langs.add(code)) displayNames[code] = try { kept.locale.displayLanguage } catch (_: Exception) { code }
+                if (code.isNotEmpty() && langs.add(code)) displayNames[code] = LangStore.languageNames(kept.locale).shown
             }
             val surviving = engines.map { it.pkg }.filter { !isSelfEngine(it) && it !in gone }.distinct()
             // Each name is folded once (LangStore.sortedByName), not twice per comparison.
@@ -757,6 +807,11 @@ object EngineFinder {
             val orderedLangs: Set<String> = LinkedHashSet(sorted)
             lastScanVoices = voiceEntries.filter { !notRead.contains(it.pkg) && it.pkg !in gone } + keptVoices
             lastScanEngines = surviving
+            // An engine read now gives its voices; one not read keeps those it had.
+            val previousVoices = knownVoices
+            knownVoices = LinkedHashMap<String, List<ScanMemory.SavedVoice>>().also { map ->
+                for (pkg in surviving) (readVoices[pkg] ?: previousVoices[pkg])?.let { map[pkg] = it }
+            }
             // A LANGUAGE WHOSE ENGINE IS NO LONGER INSTALLED MOVES TO THE FIRST ONE
             // THIS SCAN FOUND FOR IT (owner, 2026-09-23: "system mein jo TTS
             // available ho usko scan karke ... jo pahle mil jaaye scanning mein vah
@@ -775,6 +830,10 @@ object EngineFinder {
                 EasyVoiceTtsService.mixNonLatinLang)
             LangStore.replaceAll(LangStore.rebuildFromScan(ctx, false, modeInt, required, lastScanVoices))
             LangStore.persistAll(ctx)
+            // The result is saved whole, so the next process starts with it in memory.
+            val memory = ScanMemory.encode(ScanMemory.Saved(lastScanEngines,
+                lastScanVoices.map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants) }, knownVoices))
+            if (memory != lastSavedMemory) { lastSavedMemory = memory; LangStore.saveScanMemory(ctx, memory) }
             // s0(). AutoTTS rebuilds the list after its own scan and pushes in
             // the same block (NewSettingsActivity:483); without this the
             // detector keeps hinting at whatever the list held before the scan,
@@ -923,13 +982,15 @@ object EngineFinder {
                 // voices yet" for both.
                 val noVoicesWhy = if (engineVoices == null) "no voices yet: getVoices gave null, connection lost"
                                   else "no voices yet: the engine listed 0 voices"
+                val saved = ArrayList<ScanMemory.SavedVoice>()
                 try {
                     if (engineVoices != null) for (voice in engineVoices) {
                         val scannedVoiceName = voice.name ?: ""
                         if (scannedVoiceName.isEmpty()) continue
                         val loc = voice.locale ?: continue
+                        saved.add(ScanMemory.SavedVoice(scannedVoiceName, loc, voice.quality, voice.latency, voice.isNetworkConnectionRequired))
                         val code = iso3Of(loc)
-                        if (code.isNotEmpty() && langs.add(code)) displayNames[code] = try { loc.displayLanguage } catch (_: Exception) { code }
+                        if (code.isNotEmpty() && langs.add(code)) displayNames[code] = LangStore.languageNames(loc).shown
                         added++
                         if (addVoiceToMatchingEntry(voiceEntries, loc, expectedPkg, scannedVoiceName)) continue
                         voiceEntries.add(ScanVoice(expectedPkg, engines[myIndex].name, loc, arrayListOf("*Default")))
@@ -937,7 +998,7 @@ object EngineFinder {
                     }
                 } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
                 if (added == 0 && retryOrFail(noVoicesWhy)) return
-                if (added == 0) failed.add(myIndex) else succeeded.add(myIndex)
+                if (added == 0) failed.add(myIndex) else { succeeded.add(myIndex); readVoices[expectedPkg] = saved }
                 release()
                 scanNextEngine()
             }
@@ -1008,8 +1069,7 @@ object EngineFinder {
                             // dead (see EasyVoiceTtsService.onLiveClientFailed); told
                             // before this read retries with a fresh client, so that
                             // client's answer gives the engine's restore back.
-                            if (voices != null) EasyVoiceTtsService.offerScannedVoices(live, voices)
-                            else EasyVoiceTtsService.liveClientFailed(pkg, live)
+                            if (voices == null) EasyVoiceTtsService.liveClientFailed(pkg, live)
                             applyRead(voices)
                         }
                     }

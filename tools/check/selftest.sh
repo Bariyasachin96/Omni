@@ -124,8 +124,8 @@ run "#28 stop clearing localeSet on a client swap" "#28" \
     "perl -0pi -e 's/            currentVoiceKnown = true\\n            localeSet = false\\n/            currentVoiceKnown = true\\n/' $K/EasyVoiceTtsService.kt"
 run "#28 replace a client without forgetting its state" "#28" \
     "perl -0pi -e 's/wrapper\\.tts = initializingTts; wrapper\\.forgetClientState\\(\\)/wrapper.tts = initializingTts/' $K/EasyVoiceTtsService.kt"
-run "#28 stop clearing the voice cache" "#28" \
-    "perl -0pi -e 's/            voicesCache = null\\n            currentVoice = null/            currentVoice = null/' $K/EasyVoiceTtsService.kt"
+run "#28 stop clearing the current voice" "#28" \
+    "perl -0pi -e 's/        fun forgetClientState\\(\\) \\{\\n            currentVoice = null\\n/        fun forgetClientState() {\\n/' $K/EasyVoiceTtsService.kt"
 run "#29 leave a failed construction at state 0" "#29" \
     "perl -0pi -e 's/if \\(myIndex < enginePool\\.size\\) enginePool\\[myIndex\\]\\.state = -1\\n                if \\(myIndex < enginePool\\.size\\) afterStartupFailure\\(enginePool\\[myIndex\\], \"its client could not be built\"\\)\\n                initFinished\\(\\)/initFinished()/' $K/EasyVoiceTtsService.kt"
 run "#29 remove the init walk timeout" "#29" \
@@ -158,6 +158,10 @@ run "#31 scan from the main screen again" "#31" \
     "perl -0pi -e 's/(lifecycle\\.addObserver\\(EngineFinder\\.mainScreen\\))/\\1\\n        EngineFinder.scanIfOwed(this, javaClass.name)/' $K/MainActivity.kt"
 run "#31 scan with nothing owed" "#31" \
     "perl -0pi -e 's/        if \\(!scanOwed\\(\\)\\) return\\n//' $K/EngineFinder.kt"
+run "#32 find a named voice in the engine's list again" "#32" \
+    "perl -0pi -e 's/val voiceObj = EngineFinder\\.knownVoice\\(wrapper\\.rawPkg, effectiveVariant\\)/val voiceObj = wrapper.tts?.voices?.firstOrNull { it.name.equals(effectiveVariant, ignoreCase = true) }/' $K/EasyVoiceTtsService.kt"
+run "#32 keep a voice list per client again" "#32" \
+    "perl -0pi -e 's/(\\n        \\@Volatile var refusedLasting: Boolean = false\\n)/\$1        \\@Volatile var voicesCache: MutableSet<android.speech.tts.Voice>? = null\\n/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

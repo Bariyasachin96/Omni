@@ -22,14 +22,16 @@ package com.sachinbaria.easyvoice
 //  time only: it is taken down while a step is parked and put back with what
 //  was left when the step runs.
 //
-//  A scan a screen is waiting for does not yield: that screen is what the user
-//  is waiting for. Since 2026-11-19 there is ONE scan (EngineFinder.runScan)
-//  and no "user's scan" any more, so whether to yield is asked at every step
-//  (yieldToSpeech is a question, not a fixed answer): the app showing its
-//  scanning page -- no finished scan in memory yet -- stops the yielding, and
-//  wake() runs a step parked before that. The overlap left is at most ONE
-//  engine read -- one that started in a gap between two utterances; a read in
-//  flight cannot be taken back.
+//  Since 2026-11-19 there is ONE scan (EngineFinder.runScan) and no "user's
+//  scan", and whether it yields is asked at every step (yieldToSpeech is a
+//  question, not a fixed answer): it yields only while memory already holds a
+//  scan result. With nothing in memory -- a first run -- the scanning page and
+//  the voices the speaking path sets from memory are both waiting for exactly
+//  this scan, so it does not yield; once a result is in memory (applied, or
+//  the saved one restored) it does. The answer only ever goes from "no" to
+//  "yes", so a parked step never has to be called back. The overlap left is at
+//  most ONE engine read -- one that started in a gap between two utterances; a
+//  read in flight cannot be taken back.
 //
 //  Pure Kotlin on purpose: tools/verify/scanyield/run.sh compiles this very
 //  file against a virtual clock.
@@ -86,16 +88,6 @@ class ScanYield(
         /** An utterance ended: the parked steps run, unless another began. Main thread. */
         @JvmStatic fun speechEnded() {
             if (speechInFlight()) return
-            wake()
-        }
-
-        /**
-         * The parked steps are asked again (main thread): each runs now unless its
-         * scan still yields and speech is still in flight, in which case step()
-         * parks it again. An utterance ending calls this, and so does a screen
-         * that starts waiting for the scan (the yield question's answer changed).
-         */
-        @JvmStatic fun wake() {
             val steps = synchronized(parked) { val list = parked.map { it.key to it.value }; parked.clear(); list }
             for ((scan, run) in steps) {
                 try { scan.step(run) } catch (ex: Throwable) {

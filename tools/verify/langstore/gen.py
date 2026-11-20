@@ -1,7 +1,21 @@
 # Lifts the REAL functions out of LangStore.kt / EasyVoiceTtsService.kt (old
 # commit and working tree) into Check.kt, with the Android/JNI parts stubbed.
 import re, sys
-old_ls, new_ls, new_svc, driver, out = sys.argv[1:6]
+old_ls, new_ls, new_svc, driver, out, prev_ls = sys.argv[1:7]
+import os
+NEG = os.environ.get("EV_NEG", "")
+new_text = open(new_ls, encoding="utf-8").read()
+if NEG == "noinvalidate":   # replaceAll keeps the index of the entries it replaced
+    assert "            index = null\n" in new_text
+    new_text = new_text.replace("            index = null\n", "", 1)
+elif NEG == "noversion":    # the index ignores a written code, engine or disabled flag
+    assert "index?.let { if (it.version == version) return it }" in new_text
+    new_text = new_text.replace("index?.let { if (it.version == version) return it }", "index?.let { return it }", 1)
+elif NEG:
+    sys.exit("unknown EV_NEG " + NEG)
+new_ls_path = out + ".newls.kt"
+open(new_ls_path, "w", encoding="utf-8").write(new_text)
+new_ls = new_ls_path
 def lift(path, name, kind="fun"):
     text = open(path, encoding="utf-8").read()
     m = re.search(r"^[ \t]*(?:@JvmStatic[ \t]*)?(?:private |internal |override )?fun " + name + r"\(", text, re.M)
@@ -14,6 +28,8 @@ def lift(path, name, kind="fun"):
     eol = text.index("\n", text.index("(", i))
     head = text[i:eol]
     if "{" not in head and "=" in head:
+        if head.rstrip().endswith("="):   # the body on the next line
+            eol = text.index("\n", eol + 1); head = text[i:eol]
         return head.strip().replace("private ", "")
     j = text.index("{", i); depth = 0
     while True:
@@ -35,7 +51,11 @@ def cls(path, name):
     j = text.index("\n}\n", i)
     return text[i:j+2]
 OLD = ["engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFor", "availableLanguagesFor"]
-NEW = ["isAvailable", "voiceParamsFor", "voiceTargetFor", "replaceAll", "sameDerivedContent", "engineFor", "loadPlan"]
+NEW = ["isAvailable", "voiceParamsFor", "voiceTargetFor", "replaceAll", "sameDerivedContent", "engineFor", "loadPlan",
+       "indexed", "usable", "indexOf", "variantForEngineLocale", "speedFor", "volumeFor", "pitchFor"]
+# the walks the language index replaced (2026-11-19), from the commit before it
+PREV = ["indexOf", "variantForEngineLocale", "engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFor",
+        "isAvailable", "voiceParamsFor", "loadPlan", "voiceTargetFor"]
 SVC = ["refillEnabledIso2", "detectOkIso3", "pushDetectSetsOnly", "pushLanguageSets", "sendDetectSets", "onGetVoices", "applyAppLanguages"]
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\n')
@@ -43,8 +63,14 @@ with open(out, "w", encoding="utf-8") as f:
     f.write("object OldLS {\n val languages get() = Lists.languages\n" +
             "\n".join(lift(old_ls, n) for n in OLD) + "\n}\n")
     f.write("object NewLS {\n val languages get() = Lists.languages\n val listVersion get() = Lists.listVersion\n" +
-            re.search(r"    class LoadPlan\(.*?\)\n", open(new_ls, encoding="utf-8").read(), re.S).group(0) +
+            re.search(r"    class LoadPlan\(.*?\)\n", new_text, re.S).group(0) +
+            re.search(r"    private class Index\(.*?\)\n", new_text).group(0).replace("private class", "class") +
+            re.search(r"    private var index: Index\? = null\n", new_text).group(0) +
             "\n".join(lift(new_ls, n) for n in NEW) + "\n}\n")
+    prev_text = open(prev_ls, encoding="utf-8").read()
+    f.write("object PrevLS {\n val languages get() = Lists.languages\n" +
+            re.search(r"    class LoadPlan\(.*?\)\n", prev_text, re.S).group(0) +
+            "\n".join(lift(prev_ls, n) for n in PREV) + "\n}\n")
     svc = "\n".join(lift(new_svc, n) for n in SVC).replace("LangStore.", "Lists.")
     f.write("object Svc {\n" + svc + "\n" + '''
  val enabledIso2: HashSet<String> = HashSet()

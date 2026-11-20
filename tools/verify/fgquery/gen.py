@@ -43,6 +43,13 @@ def lift(path):
         parts.append(m.group(0).strip())
     for n in ["foregroundAppPackage", "lastResumedPackage", "queryResumed35", "lastResumedIn"]:
         parts.append(fun(text, n))
+    # every field back to its declared value, so each history starts fresh in
+    # both arms whatever fields a version has (2026-11-19: the old arm's
+    # fgQueriedTo and resumedQueryAnswered were never reset)
+    resets = []
+    for m in re.finditer(r"@Volatile private var (\w+)(?::[^=]*)?= *(.+)$", "\n".join(parts), re.M):
+        resets.append(m.group(1) + " = " + m.group(2).strip())
+    parts.append("fun resetFields() { " + "; ".join(resets) + " }")
     body = "\n".join(parts)
     for a, b in [("@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM)", ""),
                  ("ctx.getSystemService<android.app.usage.UsageStatsManager>()", "Fake.usm"),

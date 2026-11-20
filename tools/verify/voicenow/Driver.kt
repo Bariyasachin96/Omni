@@ -104,6 +104,11 @@ class TextToSpeech(val engine: FakeEngine) {
 
 object EngineFinder {
     fun boundEngineOf(c: TextToSpeech?, expected: String): String = c?.engine?.boundTo ?: expected
+    // The scan's memory of every engine's voices (2026-11-19): what each engine
+    // listed when the arm was set up, by package -- a voice uninstalled later
+    // stays in it, as it does in memory until the next scan.
+    var known: Map<String, List<Voice>> = emptyMap()
+    fun knownVoice(pkg: String, name: String): Voice? = known[pkg]?.firstOrNull { it.name.equals(name, ignoreCase = true) }
 }
 class LangEntry(val enginePkg: String, val localeTag: String, val variant: String)
 object LangStore {
@@ -143,6 +148,7 @@ class SvcOld : Base(), Arm {
 //OLD//
     override fun setUp(engines: List<FakeEngine>, mode: Int, voiceList: List<String>) {
         modeInt = mode; this.voiceList = ArrayList(voiceList)
+        EngineFinder.known = engines.associate { it.pkg to it.voices.toList() }
         for (e in engines) { val w = EngineWrapper(e.pkg); w.state = 2; w.tts = TextToSpeech(e); w.listenerSet = true; enginePool.add(w) }
     }
     override fun load(pkg: String, l: Locale, v: String, d: Boolean) = loadVoice(pkg, l, v, d)
@@ -158,6 +164,7 @@ class SvcNew : Base(), Arm {
 //NEW//
     override fun setUp(engines: List<FakeEngine>, mode: Int, voiceList: List<String>) {
         modeInt = mode; this.voiceList = ArrayList(voiceList)
+        EngineFinder.known = engines.associate { it.pkg to it.voices.toList() }
         for (e in engines) { val w = EngineWrapper(e.pkg); w.state = 2; w.tts = TextToSpeech(e); w.listenerSet = true; enginePool.add(w) }
     }
     override fun load(pkg: String, l: Locale, v: String, d: Boolean) = loadVoice(pkg, l, v, d)
@@ -340,21 +347,39 @@ fun main() {
                                               Triple("a voice is uninstalled mid-run", true, false))) {
         var cases = 0; var differ = 0; var first: String? = null
         var cOld = 0L; var cNew = 0L; var mOld = 0L; var mNew = 0L
+        // chunks whose client is left in another language than the one asked for
+        // (2026-11-19: a voice gone from the engine since the scan is refused and
+        // the language is loaded, where a stale voice list left it as it was)
+        var wrongLangOld = 0L; var wrongLangNew = 0L
+        fun wrongLang(sc: Scenario, lines: List<String>): Int {
+            var n = 0
+            for (line in lines) {
+                val m = Regex("^chunk (\\d+) on \\S+ voice=\\S* params=([a-z]*)_").find(line) ?: continue
+                val want = try { sc.targets[m.groupValues[1].toInt()].locale.isO3Language } catch (_: Exception) { "" }
+                if (m.groupValues[2] != want) n++
+            }
+            return n
+        }
         for (seed in s0 until s0 + n) {
             val sc = Scenario(seed.toLong(), uninstall, deaths)
             for (logging in listOf(false, true)) {
                 EasyVoiceLogger.loggingOn = logging
                 val a = run(sc, SvcOld()); val b = run(sc, SvcNew())
                 cases++
-                if (!logging) { cOld += a.calls; cNew += b.calls; mOld += a.marshals; mNew += b.marshals }
-                else if (a.calls != b.calls || a.marshals != b.marshals) { differ++; if (first == null) first = "seed $seed logging on: calls ${a.calls}/${b.calls}" }
+                // Since 2026-11-19 a named voice comes from the scan's memory, not
+                // from the engine's voice list: the working tree may ask the engine
+                // less, never more.
+                if (!logging) { cOld += a.calls; cNew += b.calls; mOld += a.marshals; mNew += b.marshals
+                    wrongLangOld += wrongLang(sc, a.lines); wrongLangNew += wrongLang(sc, b.lines) }
+                if (b.calls > a.calls || b.marshals > a.marshals) { differ++; if (first == null) first = "seed $seed logging=$logging: calls ${a.calls}/${b.calls}, marshals ${a.marshals}/${b.marshals}" }
                 if (a.lines != b.lines) {
                     differ++
                     if (first == null) first = "seed $seed logging=$logging\nOLD\n" + a.lines.joinToString("\n") + "\nNEW\n" + b.lines.joinToString("\n")
                 }
             }
         }
-        println("$label: cases $cases, differ $differ; logging off: binder calls $cOld -> $cNew, voice-set marshals $mOld -> $mNew")
+        println("$label: cases $cases, differ $differ; logging off: binder calls $cOld -> $cNew, voice-set marshals $mOld -> $mNew" +
+            ", chunks left in another language $wrongLangOld -> $wrongLangNew")
         if (!uninstall && !deaths) { if (differ != 0) { failed = true; println(first) } }
         else if (System.getenv("EV_TRACE") != null && first != null) println(first)
     }

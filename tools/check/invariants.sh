@@ -325,10 +325,12 @@ badtags=$(sed 's://.*::' $KT/*.kt |
   || bad "#14 log call with a stray tag literal: $badtags"
 
 # --- 28. a client-describing flag must not outlive the client --------------
-# EngineWrapper carries five fields that describe THE TextToSpeech OBJECT in
-# `tts` rather than the engine package: voicesCache, currentVoice,
-# currentVoiceKnown, audioAttrSet and localeSet. Replace `tts` and every one of
-# them becomes a statement about a client that no longer exists.
+# EngineWrapper carries fields that describe THE TextToSpeech OBJECT in `tts`
+# rather than the engine package: currentVoice, currentVoiceKnown, audioAttrSet
+# and localeSet (voicesCache was the fifth until 2026-11-19, when named voices
+# began coming from the scan's memory and the per-client voice list went).
+# Replace `tts` and every one of them becomes a statement about a client that
+# no longer exists.
 #
 # Each of the three that were missed cost a real bug. audioAttrSet stale-true
 # made "Force accessibility stream" dead on that engine for the life of the
@@ -347,7 +349,7 @@ assigns=$(printf '%s\n' "$body" | grep -cE '\.tts = ' || true)
 paired=$(printf '%s\n' "$body" | grep -E '\.tts = ' | grep -c 'forgetClientState()' || true)
 cleared=$(printf '%s\n' "$body" |
           sed -n '/fun forgetClientState()/,/^        }/p' |
-          grep -cE 'voicesCache = null|currentVoice = null|currentVoiceKnown = true|localeSet = false' || true)
+          grep -cE 'currentVoice = null|currentVoiceKnown = true|localeSet = false' || true)
 # A PROCESS DEATH IS ALSO THE CLIENT GOING AWAY, even though `tts` still holds the
 # same (now dead) object. Without this the cached currentVoice survived the death and
 # loadVoice's "Do nothing!" short-circuit answered from it and never touched the
@@ -355,7 +357,7 @@ cleared=$(printf '%s\n' "$body" |
 # be a LIVE tts.voice read that answers null on a dead connection.
 gone=$(printf '%s\n' "$body" | sed -n '/fun onEngineProcessGone/,/^    }/p' | grep -c 'forgetClientState()' || true)
 [ "$gone" -ge 1 ] || paired="$paired(onEngineProcessGone-does-not-forget)"
-if [ "$assigns" -gt 0 ] && [ "$assigns" = "$paired" ] && [ "$cleared" = 4 ]; then
+if [ "$assigns" -gt 0 ] && [ "$assigns" = "$paired" ] && [ "$cleared" = 3 ]; then
   ok "#28 every replacement of a wrapper's TextToSpeech forgets the old client's state"
 else
   bad "#28 a wrapper's TextToSpeech is replaced without forgetClientState(), or that function stopped clearing all four fields ($paired/$assigns paired, $cleared/4 cleared)"
@@ -529,6 +531,49 @@ EOF
 [ -z "$fail31" ] \
   && ok "#31 one scan, started only by EngineFinder.scanIfOwed when a change is owed; no screen scans" \
   || bad "#31 a second way into the scan: $fail31"
+
+# --- 32. a named voice comes from the scan's memory (owner, 2026-11-19) -----
+# "Ram mein le jaane layak ... purana wala kuchh nahin rakhna hai": an engine's
+# whole voice list (TextToSpeech.getVoices(), hundreds of voices on Google TTS,
+# marshalled across a binder) is no longer fetched to find one voice by name.
+# The voice loads take it from EngineFinder.knownVoice -- the scan's own read,
+# kept in memory and saved with the scan -- and there is no per-client copy of
+# the list. The only getVoices() left in the service are the liveness probes of
+# three failure handlers. docs/INVARIANTS.md #37.
+fail32=$(python3 - <<'EOF'
+import re
+def code(path):
+    return "\n".join(re.sub(r"//.*", "", l) for l in open(path, encoding="utf-8").read().split("\n"))
+svc = code("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt")
+def body(name):
+    m = re.search(r"^[ \t]*(?:private )?fun " + name + r"\(", svc, re.M)
+    if not m: return None
+    j = svc.index("{", m.start()); d = 0
+    while True:
+        c = svc[j]
+        if c == "{": d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0: return svc[m.start():j+1]
+        j += 1
+fails = []
+for n in ("loadVoiceImpl", "loadVoiceOriginal", "loadVoiceDedicated"):
+    b = body(n)
+    if b is None: fails.append(n + " not found"); continue
+    if re.search(r"\.voices\b", b): fails.append(n + " reads an engine's voice list")
+    if n != "loadVoiceOriginal" and "EngineFinder.knownVoice(" not in b:
+        fails.append(n + " does not take a named voice from memory")
+for m in re.finditer(r"\.voices\b", svc):
+    owner = re.findall(r"\bfun (\w+)\(", svc[:m.start()])
+    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused"):
+        fails.append("an engine's voice list is read in " + (owner[-1] if owner else "?"))
+if re.search(r"\bvoicesCache\b", svc): fails.append("a per-client voice list is back (voicesCache)")
+print("; ".join(sorted(set(fails))))
+EOF
+)
+[ -z "$fail32" ] \
+  && ok "#32 a named voice comes from the scan's memory; voice lists are read only to see a failed engine is alive" \
+  || bad "#32 a voice list read on the speaking path: $fail32"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

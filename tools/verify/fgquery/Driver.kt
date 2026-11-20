@@ -111,7 +111,7 @@ fun main(args: Array<String>) {
         fun truthAt(w: Long): String? { var a: String? = null; for (r in resumes) if (r.first <= w) a = r.second; return a }
         // Both versions start fresh and are asked at the same moments.
         for (side in 0..1) {
-            if (side == 0) { OldFg.fgPkgCache = null; OldFg.fgPkgCacheAt = 0L } else { NewFg.fgPkgCache = null; NewFg.fgPkgCacheAt = 0L; NewFg.fgQueriedTo = 0L; NewFg.resumedQueryAnswered = false }
+            if (side == 0) OldFg.resetFields() else NewFg.resetFields()
         }
         val usmOld = FUsm(evs, filterMode, h.toLong()); val usmNew = FUsm(evs, filterMode, h.toLong())
         var w = startT + 500

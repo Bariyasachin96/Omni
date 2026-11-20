@@ -2,11 +2,13 @@
 # A background scan reads an engine only while nothing is being spoken
 # (owner, 2026-10-07). Compiles the REAL ScanYield.kt with a virtual clock:
 # random utterance histories (back to back, short gaps, two-minute ones) against
-# a scan walk of 1-5 engines (some stuck for the 30 s per-engine timeout), a
-# background scan or the user's. Checks: no background read starts during an
-# utterance; every scan finishes; the user's scan never waits; the 180 s
-# watchdog counts walking time only (never fires inside it, always past it).
-#   run.sh [scans]     EV_NEG=nogate|noresume|nopause|nowake breaks it on purpose (must FAIL)
+# a scan walk of 1-5 engines (some stuck for the 30 s per-engine timeout), with
+# a scan result in memory from the start, from some moment of the walk, or
+# never (2026-11-19: it yields only then). Checks: no read starts during an
+# utterance while memory holds a result; every scan finishes; a scan with
+# nothing in memory never waits; the 180 s watchdog counts walking time only
+# (never fires inside it, always past it).
+#   run.sh [scans]     EV_NEG=nogate|noresume|nopause|once breaks it on purpose (must FAIL)
 set -euo pipefail
 N=${1:-100000}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,7 +19,7 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 grep -v '^package ' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/ScanYield.kt" > "$WORK/Y.kt"
 case "${EV_NEG:-}" in
   nogate)   sed -i 's/if (yieldToSpeech() \&\& speechInFlight())/if (false)/' "$WORK/Y.kt" ;;
-  nowake)   sed -i '/@JvmStatic fun wake() {/a\            if (true) return' "$WORK/Y.kt" ;;
+  once)     sed -i 's/if (yieldToSpeech() \&\& speechInFlight())/if (yieldAtStart \&\& speechInFlight())/; s/^    private var done = false$/    private var done = false\n    private val yieldAtStart = yieldToSpeech()/' "$WORK/Y.kt" ;;
   noresume) sed -i 's/if (speechInFlight()) return$/return/' "$WORK/Y.kt" ;;
   nopause)  sed -i '0,/            disarmWatchdog()/s//            \/\/ disarm removed/' "$WORK/Y.kt" ;;
 esac

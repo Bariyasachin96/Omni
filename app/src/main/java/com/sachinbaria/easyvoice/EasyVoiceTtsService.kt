@@ -858,10 +858,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the engine lists voices and none installed for that language. False
         // while it has no voices at all yet (still loading them) or one for it.
         @Volatile var refusedLasting: Boolean = false
-        // The engine's own voice set, cached. See loadVoice for why. Cleared
-        // wherever `tts` is replaced, because a new TextToSpeech is a new
-        // connection to the engine and the old objects belong to the old one.
-        @Volatile var voicesCache: MutableSet<android.speech.tts.Voice>? = null
         // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11).
         //
         // getVoice() is NOT a local read. AOSP:
@@ -948,7 +944,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // reasoning and at the same site: a flag that describes a client must not
         // outlive the client it describes.
         fun forgetClientState() {
-            voicesCache = null
             currentVoice = null
             currentVoiceKnown = true
             localeSet = false
@@ -1307,7 +1302,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // since the scan). The same test as setLanguageFailed tells them apart:
     // a client that still answers getVoices() through its own engine is kept,
     // because a restore cannot give an engine a voice it does not have.
-    private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?) {
+    // True when the client is connected and answering -- kept, the voice merely
+    // refused -- and false when it was found dead (its restore is asked for).
+    private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?): Boolean {
         try {
             val client = wrapper.tts
             val voices = try { client?.voices } catch (_: Exception) { null }
@@ -1316,10 +1313,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (client != null && voices != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored")
-                return
+                return true
             }
         } catch (_: Throwable) {}
         clientIsDead(wrapper, "setVoice failed and the engine does not answer")
+        return false
     }
     // THE CLIENT IN THIS WRAPPER CAN NO LONGER BE USED. It stops being selectable
     // at once -- state -1, so no loader hands it another chunk and nothing speaks
@@ -1494,9 +1492,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // no lock is held across the body and the logging inside the
                     // sibling loop cannot nest the logger's monitor inside this one
                     // (INVARIANTS #3).
-                    // One walk under one lock, the locale written once (owner,
-                    // 2026-10-01): this was a lock per entry and a toString()
-                    // per entry on every language switch.
+                    // One lookup under one lock, the locale written once (owner,
+                    // 2026-10-01; the language index since 2026-11-19): this was a
+                    // lock per entry and a toString() per entry on every switch.
                     val found = LangStore.variantForEngineLocale(normPkg, localeTag)
                     if (found != null) effectiveVariant = found
                     break
@@ -1537,52 +1535,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // the engine to the right LANGUAGE, and we left it wherever it
                 // happened to be.
                 var matchedAVoice = false
-                // TextToSpeech.getVoices() is a BINDER CALL that marshals the
-                // engine's ENTIRE voice set -- for Google TTS that is hundreds of
-                // Voice objects, each with a name, a Locale, quality, latency and a
-                // feature Set. AutoTTS's f0 asks for it on every voice change and we
-                // copied that, so switching Hindi -> Gujarati on one engine paid the
-                // whole marshal, ON THE MAIN THREAD: onDone posts to the main looper,
-                // and onLoadLanguage -> loadVoice runs inside that post. That is the
-                // "halka sa delay" the owner hears between languages even when both
-                // sit on the same engine (owner request, 2026-09-02).
-                //
-                // DELIBERATE DEPARTURE FROM AutoTTS: the list is cached per wrapper.
-                // It is safe because the set only changes when the engine itself
-                // changes -- an update, or newly downloaded voice data -- and both
-                // replace `tts`, which clears the cache. A variant that is NOT in the
-                // cached list re-queries once and rescans, so a voice installed while
-                // the service is alive is still found; that path costs exactly what
-                // every call used to cost, and it is the rare one.
-                var voices = wrapper.voicesCache
-                // THE RE-QUERY BELOW USED TO RUN BACK TO BACK WITH THIS ONE
-                // (2026-09-11). On the first switch the cache is null, so we fetch
-                // the whole set here, the scan fails to find the variant, and the
-                // `!matchedAVoice` branch immediately fetched THE SAME SET AGAIN --
-                // two full voice-set marshals, one behind the other, for identical
-                // data. The re-query only makes sense against a cache that is OLD
-                // enough to have gone stale, which is exactly what it was written
-                // for ("a voice installed while the service is alive").
-                val cacheWasFresh = voices == null
-                if (voices == null) {
-                    voices = try { wrapper.tts?.voices } catch (_: Exception) { null }
-                    wrapper.voicesCache = voices
-                }
-                fun scanFor(list: MutableSet<android.speech.tts.Voice>?): Boolean {
-                    if (list == null) return false
-                    for (voiceObj in list) {
-                        if (voiceObj.name.equals(effectiveVariant, ignoreCase = true)) {
-                            val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
-                            if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) { wrapper.localeSet = true; wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult } } else setVoiceFailed(wrapper, voiceObj, setVoiceResult)
-                            return true
-                        }
-                    }
-                    return false
-                }
-                matchedAVoice = scanFor(voices)
-                if (!matchedAVoice && voices != null && !cacheWasFresh) {
-                    val fresh = try { wrapper.tts?.voices } catch (_: Exception) { null }
-                    if (fresh != null) { wrapper.voicesCache = fresh; matchedAVoice = scanFor(fresh) }
+                // THE NAMED VOICE COMES FROM MEMORY (owner, 2026-11-19: "Ram mein le
+                // jaane layak ... purana wala kuchh nahin rakhna hai"). The engine was
+                // asked for its WHOLE voice list -- TextToSpeech.getVoices(), a binder
+                // call marshalling every Voice, hundreds on Google TTS -- to find one
+                // voice by name: at least once per client, and again for a variant
+                // that copy lacked. The scan is the one place engines' voices are read;
+                // it keeps them in memory (EngineFinder.knownVoices, saved with the
+                // scan, so a new process has them at once), and setVoice needs only
+                // what is kept -- read in AOSP: it sends the NAME to the engine and
+                // puts the ISO3 parts of the LOCALE in the client's params. A voice the
+                // engine refuses (gone since the scan, or not loadable now) leaves the
+                // language to the setLanguage below; a dead client does not (its
+                // restore is asked for in setVoiceFailed).
+                val voiceObj = EngineFinder.knownVoice(wrapper.rawPkg, effectiveVariant)
+                if (voiceObj != null) {
+                    val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
+                    if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
+                        matchedAVoice = true
+                        wrapper.localeSet = true; wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
+                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult }
+                    } else matchedAVoice = !setVoiceFailed(wrapper, voiceObj, setVoiceResult)
                 }
                 if (!matchedAVoice && (otherNamedVoice || !(if (nameOwed) localeMatchesParams(locale, paramsLocale!!) else localeMatches(locale, curLocale)))) {
                     val setLangResult = wrapper.tts?.setLanguage(locale)
@@ -1798,29 +1771,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *2.1 Do nothing" }; wrapper.appLoaded = false; return
             }
         }
-        // CACHED, as loadVoice's scan already is (2026-09-11). This read was left
-        // uncached when the 2026-09-02 pass cached the other one, so with "Use
-        // dedicated engines" on, EVERY language change marshalled the engine's
-        // whole voice set -- the same cost that pass was written to remove, on the
-        // path it was written for.
-        var voices = wrapper.voicesCache
-        if (voices == null) {
-            voices = try { wrapper.tts?.voices } catch (_: Exception) { null }
-            wrapper.voicesCache = voices
-        }
-        if (voices != null) {
-            for (voiceObj in voices) {
-                if (!voiceObj.name.equals(effectiveVariant, ignoreCase = true)) continue
-                val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
-                if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
-                    wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
-                    wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true
-                    return
-                }
-                setVoiceFailed(wrapper, voiceObj, setVoiceResult)
-                break
+        // FROM MEMORY, as in loadVoiceImpl (owner, 2026-11-19): the engine's voice
+        // list is not asked for; the voice is the scan's own, kept in memory.
+        val voiceObj = EngineFinder.knownVoice(wrapper.rawPkg, effectiveVariant)
+        if (voiceObj != null) {
+            val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
+            if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
+                wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
+                wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true
+                return
             }
+            setVoiceFailed(wrapper, voiceObj, setVoiceResult)
         }
         if (wrapper.namedBy == 2 || !localeMatches(locale, engineLocale)) {
             val setLangResult = wrapper.tts?.setLanguage(locale)
@@ -1990,25 +1952,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return client
         }
         return null
-    }
-    // THE SCAN'S READ OF A LIVE CLIENT FILLS THAT CLIENT'S VOICE CACHE (owner,
-    // 2026-10-06: "pahla aur dusra karna hai"). The scan asks the service's own
-    // client for getVoices() -- the full voice-set marshal -- and used to keep
-    // the answer only for its lists, so the first switch to a language with a
-    // NAMED voice asked the same client for the same set again. Handed over
-    // here it is the object loadVoiceImpl would have fetched, from the same
-    // connection, only earlier; a voice installed since is found by the
-    // re-query on a miss, exactly as for any cached set. Runs on the main
-    // looper, where every replacement of `tts` (and its forgetClientState)
-    // also runs, so a client replaced meanwhile is seen and nothing is kept.
-    private fun offerVoices(client: TextToSpeech, voices: MutableSet<android.speech.tts.Voice>) {
-        if (destroyed) return
-        for (index in 0 until enginePool.size) {
-            val wrapper = enginePool[index]
-            if (wrapper.tts !== client) continue
-            if (wrapper.voicesCache == null) wrapper.voicesCache = voices
-            return
-        }
     }
     private fun afterStartupFailure(wrapper: EngineWrapper, why: String) {
         try {
@@ -2727,12 +2670,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onLoadLanguage(langCode: String?, countryCode: String?, variantName: String?): Int =
         loadLanguage(langCode, countryCode, variantName, false) ?: TextToSpeech.LANG_NOT_SUPPORTED
-    // onLoadLanguage's body. With logging OFF the list is walked ONCE for all it
-    // needs (LangStore.loadPlan, owner 2026-10-06): availability, the target
-    // voice, and -- for the prefetch (`needEngine`) -- whether the raw code has
-    // an engine; null then means "no engine", decided before anything is loaded.
-    // With logging on it is the old code, call for call, so the log lines and
-    // their order stay what they were. tools/verify/langstore proves loadPlan.
+    // onLoadLanguage's body. Everything it needs comes from ONE lookup in the
+    // language index (LangStore.loadPlan, owner 2026-10-06; an index, not a
+    // walk, since 2026-11-19): availability, the target voice, and -- for the
+    // prefetch (`needEngine`) -- whether the raw code has an engine; null then
+    // means "no engine", decided before anything is loaded. Logging on or off,
+    // the same path: the log records what the plan says.
+    // tools/verify/langstore proves loadPlan.
     //
     // `stale` (owner, 2026-10-06): the prefetch passes "my utterance has ended".
     // It is asked AFTER the monitor is taken, because that is where a stale
@@ -2750,12 +2694,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (stale != null && stale()) return@synchronized null
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onLoadLanguage: " + langCode + " " + countryCode + " " + variantName }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguage " + langCode + " " + countryCode + " " + variantName }
-            val logging = EasyVoiceLogger.isLoggingEnabled()
-            val plan = if (logging) null else LangStore.loadPlan(langCode ?: "",
+            val plan = LangStore.loadPlan(langCode ?: "",
                 if (langCode.isNullOrEmpty()) "" else iso3OfCode(langCode.lowercase()), modeInt)
-            if (needEngine && plan != null && plan.rawEngine.isEmpty()) return@synchronized null
-            val result = if (plan == null) onIsLanguageAvailable(langCode, countryCode, variantName)
-                else if (calledFromOwnClient("onIsLanguageAvailable")) TextToSpeech.LANG_NOT_SUPPORTED
+            if (needEngine && plan.rawEngine.isEmpty()) return@synchronized null
+            val result = if (calledFromOwnClient("onIsLanguageAvailable")) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " isLanguageAvailable = " + result }
             // No "is the service set up yet" guard here, and there must not be one:
@@ -2771,29 +2713,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val lang = iso3OfCode(langCode.lowercase())
                 val variantOrEmpty = variantName ?: ""
                 val autoIso3 = iso3OfCode(autoLang)
-                var voiceLoc: String
-                var enginePkg: String
-                val variantOut: String
-                if (plan == null) {
-                    // The three walks that write AutoTTS's log lines, in their order.
-                    voiceLoc = LangStore.localeFor(lang, modeInt)
-                    enginePkg = LangStore.engineFor(lang, modeInt)
-                    variantOut = if (variantOrEmpty.isEmpty()) LangStore.variantFor(lang, modeInt) else variantOrEmpty
-                    if (enginePkg.isEmpty()) {
-                        voiceLoc = LangStore.localeFor(autoIso3, modeInt)
-                        enginePkg = LangStore.engineFor(autoIso3, modeInt)
-                    }
-                } else {
-                    // Logging off: the same three answers, already in the plan
-                    // (owner, 2026-10-01 / 2026-10-06). tools/verify/langstore proves it.
-                    voiceLoc = plan.locale
-                    enginePkg = plan.engine
-                    variantOut = if (variantOrEmpty.isEmpty()) plan.variant else variantOrEmpty
-                    if (enginePkg.isEmpty()) {
-                        val auto = LangStore.voiceTargetFor(autoIso3, modeInt)
-                        voiceLoc = auto[0]
-                        enginePkg = auto[1]
-                    }
+                // The language's own voice, from the plan; with no engine set up
+                // for it, the auto-mode language's locale and engine.
+                var voiceLoc = plan.locale
+                var enginePkg = plan.engine
+                val variantOut = if (variantOrEmpty.isEmpty()) plan.variant else variantOrEmpty
+                if (enginePkg.isEmpty()) {
+                    val auto = LangStore.voiceTargetFor(autoIso3, modeInt)
+                    voiceLoc = auto[0]
+                    enginePkg = auto[1]
                 }
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "engine: " + enginePkg + " voice " + voiceLoc + " variant " + variantOut }
                 try {
@@ -3630,20 +3558,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  statics hold what the user has just chosen.
     // ==========================================================================
     // ONE SNAPSHOT PER LOADER (2026-10-08): LangStore's loaders -- the same
-    // functions the screens load with (ensureLoaded), same keys, same defaults,
-    // read from one snapshot each. The mode languages keep their "only if this
-    // process has not loaded them" guard (autoLang), so a screen's live, not yet
-    // persisted choice is never reloaded over; the mode and the flags are
-    // reloaded, as they always were here.
+    // functions the screens load with (ensureLoaded), same keys, same defaults.
+    //
+    // ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak"). The mode
+    // and the flags were read again here even when the app had loaded them, and
+    // the language list was replaced by the file's: a change the app had made
+    // but not yet saved (writeLater) went back to the older copy the moment the
+    // service started -- the Test button starts it. What memory already holds
+    // is kept: ensureLoaded reads only in a process that has read nothing, and
+    // the language list is read only when there is none. The engine order is
+    // still built here (the device language's engine first), and the voice list
+    // has always been read only when empty.
     private fun loadAllSettings() {
         buildEngineList()
         loadVoiceList()
-        synchronized(this) { LangStore.loadLanguages(applicationContext) }
+        synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(applicationContext) }
         languagesLoaded = true
-        if (autoLang.isEmpty()) LangStore.loadModeLangs(applicationContext)
-        LangStore.loadMode(applicationContext)
-        // The Backup TTS set is inside it.
-        LangStore.loadFlags(applicationContext)
+        // The Backup TTS set is inside it (loadFlags).
+        LangStore.ensureLoaded(applicationContext)
     }
     // c3.n.e and c3.n.d, which both accept null: "zxx" and "" respectively.
     private fun nullableIso3(locale: java.util.Locale?): String =
@@ -3707,7 +3639,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // OUTSIDE it, which is deliberate. Holding the list monitor across
     // loadLanguages would take `this` while holding `languages`, and
     // onLoadLanguage takes them the other way round -- `this` first, then
-    // `languages` inside LangStore.localeFor / engineFor / variantFor. Android
+    // `languages` inside LangStore.loadPlan / engineFor. Android
     // calls onLoadLanguage on binder threads, so the two orders can meet and
     // deadlock, and speech would stop with no error at all. AutoTTS has no such
     // hazard: its P() holds only the list monitor and e0() re-enters the same
@@ -3978,7 +3910,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // nothing set up leave it null, and then nothing below differs from the
         // path without the feature -- no query runs either.
         val appSetup: LangStore.AppSetup? =
-            if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && (foregroundAnswerFresh() || hasUsageAccess(this)))
+            if (!bypassPrefix && perAppVoiceFlag && perAppSetups.isNotEmpty() && hasUsageAccess(this))
                 foregroundAppPackage(this)?.let { perAppSetups[it] }?.takeIf { it.langs.isNotEmpty() }
             else null
         // ONE decision per language for the whole utterance, so a first-chunk
@@ -4572,18 +4504,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 else -> ""
             } else next.iso3()
             if (lang.isEmpty()) return
-            // Logging on: engineFor, then onLoadLanguage -- the old pair, log
-            // lines included. Logging off: loadLanguage(needEngine = true) finds
-            // "no engine" in the same walk the load uses and answers null
-            // (owner, 2026-10-06: one walk, not two).
-            val nextPkg = if (EasyVoiceLogger.isLoggingEnabled()) LangStore.engineFor(lang, modeInt) else null
-            if (nextPkg != null && nextPkg.isEmpty()) return
+            // loadLanguage(needEngine = true) finds "no engine" in the same lookup
+            // the load uses and answers null (owner, 2026-10-06: one, not two).
             try {
                 val stale = { myGeneration != synthesisGeneration || isStopped || isFlushed }
-                prefetchedResult = (if (nextPkg != null) loadLanguage(lang, "", "", false, stale) else loadLanguage(lang, "", "", true, stale)) ?: return
+                prefetchedResult = loadLanguage(lang, "", "", true, stale) ?: return
                 prefetchedReady = engineIndex >= 0
                 prefetchedLang = lang
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch " + lang + " on " + nextPkg + " = " + prefetchedResult }
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch " + lang + " on " + enginePool.getOrNull(engineIndex)?.rawPkg + " = " + prefetchedResult }
             } catch (ex: Throwable) {
                 prefetchedLang = ""
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "prefetch failed for " + lang + ": " + ex.toString())
@@ -4961,26 +4889,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             }
                         } else if (modeInt == 4 || modeInt == 5) {
                             val nextLang = next.iso3()
-                            // Mirrors AutoTTS's Q(lang) at this exact point. Its
-                            // result is deliberately discarded, and that is NOT an
-                            // oversight: AutoTTS only uses it to fall back by
-                            // segment type, and that fallback cannot fire.
-                            //
-                            // c3.e0 has two constructors and only one sets a type:
-                            //     e0(String s, int n)    { b = n;  c = ""; }
-                            //     e0(String s, String t) { b = -1; c = t;  }
-                            // every chunk AutoTTS puts in R for mix and
-                            // multilingual uses the SECOND -- the locale-span
-                            // objects from e0.g, new e0(text, K/M/O), and
-                            // new e0(run.c, lang) alike -- so R.get(0).a() is
-                            // always -1 there, none of its cases 1..5 match, and
-                            // the language is used unchanged. The same -1 kills the
-                            // re-detect above it, because .b() is never empty and
-                            // never "unknown" for those chunks.
-                            // Its one effect is its log lines (the answer feeds only the
-                            // dead fallback above), so the walk runs only while logging
-                            // is on (owner, 2026-10-01).
-                            if (EasyVoiceLogger.isLoggingEnabled()) LangStore.engineFor(nextLang, modeInt)
+                            // (AutoTTS asks Q(lang) here and discards the answer: it
+                            // feeds only a fallback by segment type that cannot fire,
+                            // every chunk of these modes carrying a language and a type
+                            // of -1. Its log lines were the one effect; with the
+                            // language index, 2026-11-19, the lookup is not made.)
                             val loadRes = loadOrPrefetched(nextLang)
                             if (loadRes == TextToSpeech.LANG_NOT_SUPPORTED || loadRes == TextToSpeech.LANG_MISSING_DATA) {
                                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Language " + nextLang + " is not supported.\n Text: " + next.text)
@@ -5677,9 +5590,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val svc = running?.get() ?: return null
             return try { svc.liveClient(rawPkg) } catch (_: Throwable) { null }
         }
-        @JvmStatic fun offerScannedVoices(client: TextToSpeech, voices: MutableSet<android.speech.tts.Voice>) {
-            try { running?.get()?.offerVoices(client, voices) } catch (_: Throwable) {}
-        }
         @JvmStatic fun liveClientFailed(rawPkg: String, client: TextToSpeech) {
             try { running?.get()?.onLiveClientFailed(rawPkg, client) } catch (_: Throwable) {}
         }
@@ -6092,17 +6002,59 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // checkOpNoThrow(String, int, String) on every Android: deprecated at
         // API 29 for unsafeCheckOpNoThrow and current again -- in the SDK 37 jar
         // unsafeCheckOpNoThrow is the deprecated one (read with javap).
-        fun hasUsageAccess(ctx: Context): Boolean = try {
-            val ops = ctx.getSystemService<android.app.AppOpsManager>()
-            if (ops == null) false else {
-                val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
-                    android.os.Process.myUid(), ctx.packageName)
-                if (mode == android.app.AppOpsManager.MODE_DEFAULT)
-                    ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.PACKAGE_USAGE_STATS) ==
-                        android.content.pm.PackageManager.PERMISSION_GRANTED
-                else mode == android.app.AppOpsManager.MODE_ALLOWED
+        //
+        // ANSWERED FROM MEMORY ON THE SPEAKING PATH (owner, 2026-11-19: "Ram mein le
+        // jaane layak ... application ko aur fast"). With App configuration on, the
+        // question went across a binder to AppOps before the first word every time
+        // the 800 ms foreground answer had aged. The answer changes only when usage
+        // access is switched for this app, and AppOpsManager.startWatchingMode
+        // reports exactly that -- read in AOSP main: public, "you can watch op
+        // changes only for your UID", the callback arriving on a binder thread.
+        // So the answer lives in memory -- the screens read the same one -- and is
+        // forgotten on that callback; the generation stops an answer read just
+        // before a change from being kept after it. The callback lands long before
+        // a user switching access in Settings can come back to the app.
+        //
+        // The watch is registered once, before the first read, under a lock (two
+        // threads ask: the synthesis thread and the screens). An answer is kept
+        // only once the watch is in place and only if no change arrived while it
+        // was being read; were Android ever to refuse the watch (it does not for
+        // our own uid), nothing would be kept, rather than an answer that could
+        // go stale. The PACKAGE_USAGE_STATS permission itself changes only with
+        // a reinstall or an adb grant, which starts or follows a new process.
+        @Volatile private var usageAccessKnown: Boolean? = null
+        @Volatile private var usageAccessWatched = false
+        private val usageAccessChanges = java.util.concurrent.atomic.AtomicInteger()
+        private val usageAccessWatcher = android.app.AppOpsManager.OnOpChangedListener { _, _ ->
+            usageAccessChanges.incrementAndGet()
+            usageAccessKnown = null
+        }
+        private fun watchUsageAccess(ops: android.app.AppOpsManager, pkg: String) = synchronized(usageAccessWatcher) {
+            if (!usageAccessWatched) try {
+                ops.startWatchingMode(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, pkg, usageAccessWatcher)
+                usageAccessWatched = true
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "usage access cannot be watched: " + ex.toString())
             }
-        } catch (_: Throwable) { false }
+        }
+        fun hasUsageAccess(ctx: Context): Boolean {
+            usageAccessKnown?.let { return it }
+            return try {
+                val ops = ctx.getSystemService<android.app.AppOpsManager>()
+                if (ops == null) false else {
+                    watchUsageAccess(ops, ctx.packageName)
+                    val before = usageAccessChanges.get()
+                    val mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        android.os.Process.myUid(), ctx.packageName)
+                    val answer = if (mode == android.app.AppOpsManager.MODE_DEFAULT)
+                        ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                    else mode == android.app.AppOpsManager.MODE_ALLOWED
+                    if (usageAccessWatched && usageAccessChanges.get() == before) usageAccessKnown = answer
+                    answer
+                }
+            } catch (_: Throwable) { false }
+        }
 
         // THE LAST APP BROUGHT TO THE FRONT in [begin, end). ACTIVITY_RESUMED is
         // the current name of MOVE_TO_FOREGROUND (the same value, 1; a constant
@@ -6153,16 +6105,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return found
         }
 
-        // THE USAGE ACCESS CHECK ONLY WHEN THERE IS SOMETHING TO ASK (owner,
-        // 2026-11-19: per-app swipes "thoda time lagata hai"). hasUsageAccess is
-        // a binder call into the system's AppOpsService (cached on the client
-        // only from AOSP main's appop_mode_caching flag on), and it ran before
-        // EVERY utterance with the feature on -- also inside the 800 ms in which
-        // foregroundAppPackage answers from its cache without asking anything. An
-        // answer that fresh came from a query the access check let through
-        // moments before; the check is made again whenever a query is due.
-        fun foregroundAnswerFresh(): Boolean =
-            fgPkgCache != null && android.os.SystemClock.uptimeMillis() - fgPkgCacheAt < FG_CACHE_MS
         fun foregroundAppPackage(ctx: Context): String? {
             val tick = android.os.SystemClock.uptimeMillis()
             val cached = fgPkgCache

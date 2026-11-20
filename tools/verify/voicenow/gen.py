@@ -66,6 +66,9 @@ elif neg == "noexact":     # an app's voice gets the main setup's variant again 
     new_body = new_body.replace("if (!exact) run {", "run {", 1)
 elif neg == "nonamed":     # *Default leaves another's named voice of the same language on
     new_body = new_body.replace("val otherNamedVoice = wrapper.namedBy == 2 || (exact && wrapper.namedBy != 0)", "val otherNamedVoice = false", 1)
+elif neg == "nomemory":    # the scan's memory of voices is not used (2026-11-19): a
+    # named voice is then never set, and its language falls to setLanguage
+    new_body = new_body.replace("val voiceObj = EngineFinder.knownVoice(wrapper.rawPkg, effectiveVariant)", "val voiceObj: Voice? = null")
 elif neg == "pin":         # dedicated engines keep an app's voice for the main setup
     new_body = new_body.replace("if (dedicated && wrapper.localeSet && !wrapper.appLoaded)", "if (dedicated && wrapper.localeSet)", 1)
 if neg and new_body == lift(new_svc): sys.exit("EV_NEG=" + neg + " changed nothing")

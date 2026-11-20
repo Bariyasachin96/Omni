@@ -3,6 +3,7 @@
 # tree against <ref>'s, over random scans under four default locales: the same
 # list for two-letter voices; for any voices no code twice, nothing lost, every
 # voice in its row; and the ticked flags written exactly where they changed.
+# EV_NEG=nolocale (the names kept per phone language never start afresh) must FAIL.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

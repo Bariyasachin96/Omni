@@ -112,10 +112,9 @@ class MainActivity : EvActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(EngineFinder.mainScreen)
-        LangStore.loadModeLangs(this)
-        LangStore.loadMode(this)
-        LangStore.loadFlags(this)
-        EasyVoiceLogger.setLoggingEnabled(LangStore.loggingEnabled(this))
+        // Read from the file once per process, by whoever comes first; an open
+        // after that -- a rotation, every return -- uses what memory holds.
+        LangStore.ensureLoaded(this)
         // If a kill moved the screen reader to another engine, opening Easy Voice
         // brings it back (a no-op when it is already here; see the function).
         if (savedInstanceState == null) EasyVoiceTtsService.recallScreenReader(this, "app opened")
@@ -143,14 +142,7 @@ class MainActivity : EvActivity() {
                     // drawable that reports no intrinsic size; they are also
                     // toBitmap's own defaults, so passing them changes nothing
                     // when the icon is well behaved.
-                    appIcon = remember {
-                        try {
-                            val drawable = applicationInfo.loadIcon(packageManager)
-                            val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
-                            val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
-                            drawable.toBitmap(width, height).asImageBitmap()
-                        } catch (_: Exception) { null }
-                    },
+                    appIcon = remember { launcherIcon() },
                     onOpenModeSettings = { mode ->
                         startActivity(Intent(this, ModeSettingsActivity::class.java).putExtra("mode", mode))
                     },
@@ -224,9 +216,28 @@ class MainActivity : EvActivity() {
             }
         }
     }
+    // THE LAUNCHER ICON IS DRAWN ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le
+    // jaane layak"). Loading the adaptive icon and drawing it into a bitmap ran on
+    // every open of this screen, a rotation included; it depends only on the
+    // screen's density, so the bitmap is kept for it.
+    private fun launcherIcon(): androidx.compose.ui.graphics.ImageBitmap? {
+        val density = resources.displayMetrics.density
+        drawnIcon?.let { if (it.first == density) return it.second }
+        val icon = try {
+            val drawable = applicationInfo.loadIcon(packageManager)
+            val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
+            val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
+            drawable.toBitmap(width, height).asImageBitmap()
+        } catch (_: Exception) { null }
+        drawnIcon = density to icon
+        return icon
+    }
     override fun onPause() {
         LangStore.persistAll(this)
         super.onPause()
+    }
+    companion object {
+        @Volatile private var drawnIcon: Pair<Float, androidx.compose.ui.graphics.ImageBitmap?>? = null
     }
     override fun onResume() {
         super.onResume()

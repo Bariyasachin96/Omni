@@ -104,6 +104,10 @@ class TextToSpeech(val engine: FakeEngine) {
 
 object EngineFinder {
     fun boundEngineOf(c: TextToSpeech?, expected: String): String = c?.engine?.boundTo ?: expected
+    // The scan's memory of every engine's voices (2026-11-19): what each engine
+    // listed when the scenario began, by package. A named voice is set from it.
+    var known: Map<String, List<Voice>> = emptyMap()
+    fun knownVoice(pkg: String, name: String): Voice? = known[pkg]?.firstOrNull { it.name.equals(name, ignoreCase = true) }
 }
 class LangEntry(val enginePkg: String, val localeTag: String, val variant: String)
 object LangStore {
@@ -195,6 +199,7 @@ class Outcome(val lines: List<String>, val moved: Int)
 fun run(sc: Scenario, newOrder: Boolean): Outcome {
     val engines = sc.specs.map { s -> FakeEngine(s.pkg).apply {
         for ((n, l) in s.voices) voices.add(Voice(n, l)); missingData.addAll(s.missing) } }
+    EngineFinder.known = engines.associate { it.pkg to it.voices.toList() }
     val svc = Svc(engines)
     svc.modeInt = sc.mode
     svc.voiceList = ArrayList(sc.voiceListRaw)
@@ -252,7 +257,7 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
     }
     for (w in svc.enginePool) out.add("wrapper " + w.pkg + " state=" + w.state + " tts=" + (w.tts != null) +
         " locale=" + w.locale + " voice=" + w.voiceName + " localeSet=" + w.localeSet + " refused=" + w.refusedLocale +
-        " known=" + w.currentVoiceKnown + " cur=" + w.currentVoice?.name + " cache=" + (w.voicesCache?.size))
+        " known=" + w.currentVoiceKnown + " cur=" + w.currentVoice?.name)
     out.addAll(svc.events)
     return Outcome(out, moved)
 }

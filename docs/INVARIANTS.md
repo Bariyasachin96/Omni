@@ -1312,8 +1312,9 @@ at every chunk, where the same text with the main voices ran on (the language pr
 * `promote` starts the next chunk's load and queueing the moment the chunk queued ahead becomes
   the current one (nothing can take it back after that); the onStart post stays for the other
   order and returns when a chunk is already queued ahead.
-* Before the first word: `hasUsageAccess` (an AppOps binder call) runs only when the 800 ms
-  foreground answer has aged (`foregroundAnswerFresh`), and on Android 15+ one query, not two,
+* Before the first word: `hasUsageAccess` was an AppOps binder call and ran only when the 800 ms
+  foreground answer had aged (`foregroundAnswerFresh`) -- superseded by #37: the answer is in
+  memory and that shortcut went with the cost it avoided; and on Android 15+ one query, not two,
   once the filtered query has found a resume on that phone (`resumedQueryAnswered`) -- read in
   AOSP main, `queryEvents` and `queryEventsWithFilter` reach the same
   `UserUsageStatsService.queryEvents` with the same flags; the filter only skips other types.
@@ -1342,7 +1343,7 @@ twice, the first walk thrown away); and the service put its own scans off while 
 | the package receiver that numbers engine changes is EngineFinder's own, registered once per process with the application context -- it lives as long as the memory it guards; the service's receiver only makes the pool's engine ready again | `EngineFinder.watchPackages`, the service's `packageReceiver` |
 | the result lives in memory (`lastScanVoices`, `lastScanEngines`, `scanState`); the main screen shows it and starts NO scan -- only a process with no applied result shows the scanning page, and that page waits for the same scan | `MainActivity` (`collectAsStateWithLifecycle`), `EngineFinder.mainScreen` |
 | a result is applied only while the main screen is in front or none of the app's screens shows (a screen opened from the main screen holds entries of the old list); otherwise it is held until the main screen resumes or the app closes | `applyOrHold`, `applyHeld`, `mainScreen`, `appScreens` |
-| the scan yields to speech unless the scanning page waits for it (no result yet, the app on screen); a step parked before the page appeared is asked again by `ScanYield.wake()` | `runScan`'s ScanYield question, `ScanYield.wake` |
+| the scan yields to speech only once memory holds a result (applied, or the saved scan restored -- #37); with nothing in memory the scanning page and the voices set from memory wait for exactly this scan. The answer only goes from "no" to "yes", so nothing has to call a parked step back (`ScanYield.wake` is gone, 2026-11-19 later) | `runScan`'s ScanYield question (`scanFlow.value.applied > 0`) |
 | the voice-order cache is cleared when a result is applied, not when a scan starts -- a scan may start while Voice setup is open | `publishScan` |
 
 Proof `tools/verify/scansched` (the real `scanIfOwed`, `engineChanged`, `applyOrHold`,
@@ -1352,5 +1353,54 @@ screen opening and closing, screens opened from it, the app left and trips to in
 0 changes left unscanned, 0 needless scans, 0 overlapping, 0 started during the startup walk,
 0 results applied under another screen, 0 scanning pages left waiting; `EV_NEG=nobump|noreask|
 nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|applyalways|openscans|noreturn` each
-FAIL. `tools/verify/scanyield` covers the waiting page (`EV_NEG=nowake` FAILS).
+FAIL. `tools/verify/scanyield` covers the yield question: memory from the start, from midway, or
+never (`EV_NEG=nogate|noresume|nopause|once` FAIL; `once` asks the question only when the walk
+starts).
 
+## 37. What the app already knows is answered from memory, and nothing old is kept beside it
+*(owner, 2026-11-19: "Ram mein le jaane layak ... application ko aur fast", then "alternative
+mein purana wala kuchh nahin rakhna hai, jo bhi hoga vah bilkul naya wala hi hoga ... yah sabhi
+ki baat hai")*
+
+Nine answers the app asked the system, the disk or an engine for again and again, although
+nothing about them had changed, are kept in memory and answered from it. Each is filled once
+(an empty memory is filled, which is not an old path) and forgotten exactly on the event that can
+change it. Where a design kept the old way "for when memory does not know", it was not built:
+there is one way to each answer.
+
+| answer | kept as | filled | forgotten / refreshed |
+|---|---|---|---|
+| the last scan (engines, voice rows, every voice of every engine) | `EngineFinder.lastScanEngines`, `lastScanVoices`, `knownVoices`; saved whole as `scan_memory` (`ScanMemory`, org.json, which Android carries) | by every applied scan; at process start from the saved scan (`LangStore.preload` -> `restoreFromMemory`, parsed off the main thread, applied on it only if no scan was applied yet; uninstalled engines left out) | the next applied scan |
+| a named voice for `setVoice` | `EngineFinder.knownVoice(pkg, name)` | from the scan's own read of the engine | with the scan. A voice the engine refuses (gone since the scan) falls to `setLanguage`; a dead client is found by `setVoiceFailed` |
+| the phone's launcher apps and their names | `AppNames` (per phone language) | the first open of Add app; a label when first shown | any package broadcast (`EngineFinder`'s receiver) |
+| the settings | the statics | once per process (`ensureLoaded`; the language list only when empty) | never re-read over memory: a re-read put back the file's older copy of an edit still queued for the disk |
+| usage access | `usageAccessKnown` | on the first question, after `startWatchingMode` is in place | the AppOps watcher (`OnOpChangedListener`); an answer read while a change arrived is not kept; nothing is kept if the watch is refused |
+| a language's engine, locale, variant, sliders, availability, row position | the language index (`LangStore.indexed`) | built under the list monitor on the first lookup | `replaceAll` drops it; a written code, engine or disabled flag moves `listVersion`; every other field is read from the entry |
+| a language's names (voice name, three-letter code, row name) | `LangStore.languageNames` | once per language subtag | a change of the phone's (DISPLAY) language starts the table afresh |
+| the built-in (Google mode) engine | `EngineFinder.builtInEngine` | once per process | the package receiver; a scan no longer asks again |
+| the launcher icon of the main screen's bar | `MainActivity`'s companion, per density | the first draw | a density change |
+
+Rules that must hold:
+* The engine's whole voice list (`TextToSpeech.getVoices()`) is never fetched to find a voice by
+  name: the voice loads read `EngineFinder.knownVoice`, there is no per-client copy of the list
+  (`voicesCache` is gone), and the only `getVoices()` left in the service are the liveness probes
+  of `setLanguageFailed`, `setVoiceFailed` and `speakRefused`. **invariants.sh #32** (two selftest
+  negatives).
+* There is one path for each answer whether logging is on or off: `loadLanguage` always takes
+  `LangStore.loadPlan`, the prefetch always asks it for "no engine", and the lookup onDone made
+  only for its log lines is gone. `engineFor` logs its question and its answer, no longer every
+  language it walked past (there is no walk).
+* The scan yields to speech only once memory holds a result (#36).
+
+Proof: `tools/verify/scanmemory` (the real `ScanMemory` with AOSP's org.json: every JVM locale,
+engine shapes such as hin_IND and hi_IN_x-hia-local, 20,000 random scans round-trip equal and
+encode to the same text again; 2,148 texts it did not write decode to null, never a throw;
+`EV_NEG=noscript|noctor|nocatch` FAIL). `tools/verify/usageaccess` (the real answer and watch
+against a fake AppOps that changes at random, reports late and sometimes mid-read: 0 wrong once a
+change was reported, nothing kept while the watch is refused, AppOps asked once per change;
+`EV_NEG=nogen|noclear|refused|nowatch` FAIL). `tools/verify/langstore` (every lookup through the
+index against the walk it replaced, after every kind of edit, incl. a list replaced by fresh
+objects with the same content and then edited: 0 differ; `EV_NEG=noinvalidate|noversion` FAIL).
+`tools/verify/rebuild` under four default locales (`EV_NEG=nolocale` FAILS).
+`tools/verify/voicenow` (the voice loads vs the last commit: same voice on every chunk, never more
+binder calls; `EV_NEG=nomemory` FAILS). `tools/verify/scanyield` (#36).

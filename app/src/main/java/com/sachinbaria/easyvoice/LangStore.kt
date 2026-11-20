@@ -125,12 +125,27 @@ object LangStore {
     // with the rest of the start instead of waiting on the main thread. A
     // failure here is ignored: the synchronous read that follows meets it again
     // and handles it as above.
+    //
+    // THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19: "Ram mein le jaane
+    // layak"): the last scan's result -- engines, voice rows and every engine's
+    // voices -- is read from the same file here, off the main thread, and handed
+    // to EngineFinder.restoreFromMemory, so the screens and the speaking path
+    // have it before anything reads an engine. See ScanMemory.
     private val preloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @JvmStatic
     fun preload(ctx: Context) {
         val app = ctx.applicationContext
-        preloads.launch { try { app.settingsStore.data.first() } catch (_: Throwable) {} }
+        preloads.launch {
+            try {
+                val settings = app.settingsStore.data.first()
+                settings[stringPreferencesKey(SCAN_MEMORY_KEY)]?.let { EngineFinder.restoreFromMemory(app, it) }
+            } catch (_: Throwable) {}
+        }
     }
+    private const val SCAN_MEMORY_KEY = "scan_memory"
+    // The scan's result as ScanMemory wrote it; queued like every write.
+    @JvmStatic
+    fun saveScanMemory(ctx: Context, text: String) = writeLater(ctx) { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
     // EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the
     // app made them (DataStore's edit {} is atomic per call; the queue orders the
     // calls). write() waits for its edit to reach the disk -- the screens' onPause
@@ -245,6 +260,8 @@ object LangStore {
             languages.clear()
             languages.addAll(fresh)
             for (entry in fresh) entry.attached = true
+            // The index describes the entries it was built from; these are new.
+            index = null
             differs
         }
         // ONLY WHEN WHAT THE VERSION GUARDS ACTUALLY CHANGED (owner, 2026-10-01).
@@ -273,16 +290,46 @@ object LangStore {
     // throw rather than answer null. Under the monitor it cannot.
     @JvmStatic
     fun entryAt(index: Int): LangEntry? = synchronized(languages) { languages.getOrNull(index) }
+    // THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane
+    // layak ... application ko aur fast"). Every lookup -- a language's engine,
+    // locale, variant and sliders, whether a language is available, the voice a
+    // load wants -- walked the whole list under its monitor, several times per
+    // utterance and two or three times per screen-reader language change. Now
+    // each is a map read: the entries of every language code in list order, the
+    // first position of every code, and the entries set up on every engine.
+    // Built under the same monitor the first time a lookup needs it after the
+    // list was replaced (replaceAll drops it) or a code, engine or disabled flag
+    // was written (listVersion moves; the version is read BEFORE building, so a
+    // write during the build only costs one more build). Every other field --
+    // sliders, locale, variant -- is read from the entry itself, as the walks
+    // read it, so an edit is seen at once. Each lookup keeps its own rule (the
+    // first entry of the code, or the first with a usable engine);
+    // tools/verify/langstore checks every one against the walks it replaced.
+    private class Index(@JvmField val version: Long, @JvmField val byIso3: HashMap<String, ArrayList<LangEntry>>, @JvmField val firstAt: HashMap<String, Int>, @JvmField val byEngine: HashMap<String, ArrayList<LangEntry>>)
+    // Guarded by `languages`, like the list it describes.
+    private var index: Index? = null
+    private fun indexed(): Index {
+        val version = listVersion.get()
+        index?.let { if (it.version == version) return it }
+        val byIso3 = HashMap<String, ArrayList<LangEntry>>()
+        val firstAt = HashMap<String, Int>()
+        val byEngine = HashMap<String, ArrayList<LangEntry>>()
+        for (position in 0 until languages.size) {
+            val entry = languages[position]
+            byIso3.getOrPut(entry.iso3) { ArrayList(1) }.add(entry)
+            if (!firstAt.containsKey(entry.iso3)) firstAt[entry.iso3] = position
+            byEngine.getOrPut(entry.enginePkg) { ArrayList() }.add(entry)
+        }
+        return Index(version, byIso3, firstAt, byEngine).also { index = it }
+    }
+    // An entry a voice can be loaded from: an engine set, not "Disable", not disabled.
+    private fun usable(entry: LangEntry): Boolean =
+        !(entry.enginePkg.isEmpty() || entry.enginePkg.equals("disable", true) || entry.disabled)
     // The first entry set up on this engine (normalised package) with exactly
-    // this locale tag: its variant, or null. One walk under the monitor, which
-    // stays the leaf lock -- nothing else is taken inside it.
+    // this locale tag: its variant, or null.
     @JvmStatic
     fun variantForEngineLocale(enginePkg: String, localeTag: String): String? = synchronized(languages) {
-        for (index in 0 until languages.size) {
-            val entry = languages[index]
-            if (entry.enginePkg == enginePkg && entry.localeTag == localeTag) return@synchronized entry.variant
-        }
-        null
+        indexed().byEngine[enginePkg]?.firstOrNull { it.localeTag == localeTag }?.variant
     }
     // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01).
     // `languages` is the leaf lock the service's binder and synthesis threads
@@ -417,6 +464,31 @@ object LangStore {
         }
         return locale.getDisplayLanguage()
     }
+    // A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19:
+    // "Ram mein le jaane layak ... application ko aur fast"). What a list needs
+    // of a voice's language -- the voice's own display name, its three-letter
+    // code, and the name the language's row shows -- depends only on the
+    // locale's language subtag and on the phone's language. Every rebuild (each
+    // open of the Configuration tab, the Languages screen and Voice setup) and
+    // every scan asked the locale data for them again: two display names and a
+    // code per language, some 150 languages. Now each subtag is worked out once
+    // for the phone's language and kept for the process; when the phone's
+    // language changes (it changes every name), the table starts afresh.
+    // getDisplayLanguage() names in the DISPLAY category's default locale, so
+    // that is the key (tools/verify/rebuild runs under four default locales).
+    class LanguageNames(@JvmField val shown: String, @JvmField val iso3: String, @JvmField val listName: String)
+    @Volatile private var namesTable: Pair<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>> =
+        Pair("", java.util.concurrent.ConcurrentHashMap())
+    @JvmStatic
+    fun languageNames(locale: java.util.Locale): LanguageNames {
+        val phone = java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag()
+        var table = namesTable
+        if (table.first != phone) { table = Pair(phone, java.util.concurrent.ConcurrentHashMap()); namesTable = table }
+        return table.second.getOrPut(locale.language) {
+            val code = EngineFinder.iso3Of(locale)
+            LanguageNames(locale.getDisplayLanguage(), code, languageListName(locale, code))
+        }
+    }
     @JvmStatic
     @Synchronized
     fun rebuildFromScan(ctx: Context, onlyEnabled: Boolean, modeInt: Int, required: List<String>,
@@ -430,7 +502,8 @@ object LangStore {
         // the locale's language subtag. A HashSet answers the same "seen?", a
         // map remembers the first entry of each iso3 as it is added (the walk's
         // answer: the FIRST entry with that iso3, compared ignoring case), and
-        // the two lookups are made once per language. Same entries, same order
+        // the names come from languageNames, worked out once per language for
+        // the phone's language (2026-11-19). Same entries, same order
         // (tools/verify/rebuild/run.sh).
         //
         // ONE ROW PER LANGUAGE (owner, 2026-11-04: "Chinese language select Nahin
@@ -455,26 +528,22 @@ object LangStore {
         val seenNames = HashSet<String>()
         val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
-        val namesOf = HashMap<String, Triple<String, String, String>>()
         val out = ArrayList<LangEntry>()
         // The "_disabled" flag of every language built here whose stored flag is
         // missing or was just changed, written below (see the end of this function).
         val flagsToWrite = LinkedHashMap<String, Boolean>()
         val settings = prefs(ctx)
         for (scanVoice in voices) {
-            val named = namesOf.getOrPut(scanVoice.locale.language) {
-                val code = EngineFinder.iso3Of(scanVoice.locale)
-                Triple(scanVoice.locale.getDisplayLanguage(), code, languageListName(scanVoice.locale, code))
-            }
-            val name = named.first
-            val iso3 = named.second
+            val named = languageNames(scanVoice.locale)
+            val name = named.shown
+            val iso3 = named.iso3
             val iso3Key = iso3.lowercase(java.util.Locale.ROOT)
             val pkg = scanVoice.pkg
             if (modeInt == 3 && !pkg.equals(EngineFinder.builtInEngine, true)) continue
             if (!builtIso3.contains(iso3Key) && !seenNames.contains(name)) {
                 seenNames.add(name)
                 builtIso3.add(iso3Key)
-                val entry = LangEntry(named.third, iso3, 100, 100, 100, "", "", "*Default")
+                val entry = LangEntry(named.listName, iso3, 100, 100, 100, "", "", "*Default")
                 entry.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
                 entry.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
                 entry.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100
@@ -540,12 +609,13 @@ object LangStore {
         val out = ArrayList<LangEntry>()
         val settings = prefs(ctx)
         for (scanVoice in voices) {
-            val name = scanVoice.locale.getDisplayLanguage()
-            val iso3 = EngineFinder.iso3Of(scanVoice.locale)
+            val named = languageNames(scanVoice.locale)
+            val name = named.shown
+            val iso3 = named.iso3
             if (!iso3.equals("eng", true) && !iso3.equals(dualLang, true) || seenNames.contains(name)) continue
             if (!builtIso3.add(iso3.lowercase(java.util.Locale.ROOT))) continue
             seenNames.add(name)
-            val entry = LangEntry(languageListName(scanVoice.locale, iso3), iso3, 100, 100, 100, "", "", "*Default")
+            val entry = LangEntry(named.listName, iso3, 100, 100, 100, "", "", "*Default")
             entry.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
             entry.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
             entry.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100
@@ -708,6 +778,15 @@ object LangStore {
     // LIVE edit is its own bug, the one that made the service route to the
     // previously stored language while the UI showed the new one, and this
     // cannot do that: if anything is loaded, this returns immediately.
+    //
+    // THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19: "Ram mein le jaane layak").
+    // The main screen read the mode, the flags and the logging switch from the
+    // file on EVERY open -- a rotation included -- and the service read the mode
+    // and the flags again when it started, though this process already held
+    // them. DataStore keeps the file in memory after its first read, so that
+    // cost little; what it could do is worse: a change still on its way to the
+    // file (writeLater) was overwritten in memory by the older copy. Every
+    // screen and the service come through here, and only the first one reads.
     @JvmStatic
     fun ensureLoaded(ctx: Context) {
         // Every screen reaches here, so every screen knows which engines are
@@ -718,6 +797,7 @@ object LangStore {
         loadModeLangs(ctx)
         loadMode(ctx)
         loadFlags(ctx)
+        EasyVoiceLogger.setLoggingEnabled(loggingEnabled(ctx))
     }
     // "Disable advanced language detection" arrives OFF (owner, 2026-09-02:
     // "already by default off hona chahie, hamare mein on rahata hai") -- the
@@ -1217,167 +1297,76 @@ object LangStore {
         if (voices != EasyVoiceTtsService.voiceList) EasyVoiceTtsService.voiceList = voices
     }
     @JvmStatic
-    fun indexOf(iso3: String): Int {
-        synchronized(languages) {
-            for (index in languages.indices) if (iso3 == languages[index].iso3) return index
-            return -1
-        }
-    }
+    fun indexOf(iso3: String): Int = synchronized(languages) { indexed().firstAt[iso3] ?: -1 }
+    // The name a language's row shows (its first entry's), or null with no row.
+    @JvmStatic
+    fun nameOf(iso3: String): String? = synchronized(languages) { indexed().byIso3[iso3]?.get(0)?.displayName }
+    // The engine of a language: the FIRST entry with that code -- "Disable" when
+    // it is disabled -- or "" when there is none; the built-in engine in Google
+    // mode. The header and the answer are logged; the walk that also logged
+    // every language before the match is gone with the walk.
     @JvmStatic
     fun engineFor(lang: String, modeInt: Int): String {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "getEngine4Language " + lang }
         if (modeInt == 3) return EngineFinder.builtInEngine
-        // The per-entry test below decides only whether to LOG the entry, so it
-        // is not evaluated at all while logging is off (owner, 2026-10-01): it
-        // was a case-insensitive compare per language per call, for nothing.
-        val logging = EasyVoiceLogger.isLoggingEnabled()
-        synchronized(languages) {
-            var index = 0
-            while (index < languages.size) {
-                val entry = languages[index]
-                index++
-                if (logging && entry.enginePkg.isNotEmpty() && !entry.enginePkg.equals("disable", true) && !entry.disabled) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "- " + entry.iso3 + " " + entry.enginePkg }
-                if (lang == entry.iso3) {
-                    if (entry.disabled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res1 Disable" }; return "Disable" }
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res " + entry.enginePkg }
-                    return entry.enginePkg
-                }
-            }
-        }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res ''" }
-        return ""
+        var found = false; var disabled = false; var pkg = ""
+        synchronized(languages) { indexed().byIso3[lang]?.get(0)?.let { found = true; disabled = it.disabled; pkg = it.enginePkg } }
+        if (!found) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res ''" }; return "" }
+        if (disabled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res1 Disable" }; return "Disable" }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res " + pkg }
+        return pkg
     }
-    @JvmStatic
-    fun localeFor(lang: String, modeInt: Int): String {
-        synchronized(languages) {
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "getVoice4Language " + lang }
-            if (modeInt == 3) return lang
-            var index = 0
-            while (index < languages.size) {
-                val entry = languages[index]
-                index++
-                if (entry.enginePkg.isEmpty() || entry.enginePkg.equals("disable", true) || entry.disabled) continue
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + entry.iso3 + " -> " + entry.localeTag }
-                if (lang != entry.iso3) continue
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Found " + entry.localeTag }
-                return entry.localeTag
-            }
-            return ""
-        }
-    }
-    @JvmStatic
-    fun variantFor(lang: String, modeInt: Int): String {
-        synchronized(languages) {
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "getVariant4Language " + lang }
-            if (modeInt == 3) return lang
-            var index = 0
-            while (index < languages.size) {
-                val entry = languages[index]
-                index++
-                if (entry.enginePkg.isEmpty() || entry.enginePkg.equals("disable", true) || entry.disabled) continue
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + entry.iso3 + " -> " + entry.variant }
-                if (lang != entry.iso3) continue
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Found " + entry.variant }
-                return entry.variant
-            }
-            return ""
-        }
-    }
-    @JvmStatic fun speedFor(lang: String): Int = synchronized(languages) { var index = 0; while (index < languages.size) { val entry = languages[index]; index++; if (lang == entry.iso3) return@synchronized entry.speed }; return@synchronized 100 }
-    @JvmStatic fun volumeFor(lang: String): Int = synchronized(languages) { var index = 0; while (index < languages.size) { val entry = languages[index]; index++; if (lang == entry.iso3) return@synchronized entry.volume }; return@synchronized 100 }
-    @JvmStatic fun pitchFor(lang: String): Int = synchronized(languages) { var index = 0; while (index < languages.size) { val entry = languages[index]; index++; if (lang == entry.iso3) return@synchronized entry.pitch }; return@synchronized 100 }
-    // onIsLanguageAvailable / onIsValidVoiceName's question, answered without
-    // building the list: availableLanguagesFor(null, true).contains(name) made
-    // a fresh ArrayList of every enabled iso3 on each call, and a screen
-    // reader's one language change asks it two or three times (owner,
-    // 2026-10-01). Same test: an entry that is not disabled, iso3 equal.
+    // The sliders of a language: its first entry's, else 100.
+    @JvmStatic fun speedFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.speed ?: 100 }
+    @JvmStatic fun volumeFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.volume ?: 100 }
+    @JvmStatic fun pitchFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.pitch ?: 100 }
+    // onIsLanguageAvailable / onIsValidVoiceName's question: an entry with that
+    // code that is not disabled.
     @JvmStatic
     fun isAvailable(name: String?): Boolean = synchronized(languages) {
-        var index = 0
-        while (index < languages.size) {
-            val entry = languages[index]
-            index++
-            if (!entry.disabled && entry.iso3 == name) return@synchronized true
-        }
-        return@synchronized false
+        if (name == null) false else indexed().byIso3[name]?.any { !it.disabled } ?: false
     }
-    // speedFor, pitchFor and volumeFor in one walk: the first entry whose iso3
-    // is `lang`, else 100 each -- exactly what the three separate walks give.
-    // Order: speed, pitch, volume.
+    // speedFor, pitchFor and volumeFor at once: the first entry whose iso3 is
+    // `lang`, else 100 each. Order: speed, pitch, volume.
     @JvmStatic
     fun voiceParamsFor(lang: String): IntArray = synchronized(languages) {
-        var index = 0
-        while (index < languages.size) {
-            val entry = languages[index]
-            index++
-            if (lang == entry.iso3) return@synchronized intArrayOf(entry.speed, entry.pitch, entry.volume)
-        }
-        return@synchronized intArrayOf(100, 100, 100)
+        val entry = indexed().byIso3[lang]?.get(0)
+        if (entry == null) intArrayOf(100, 100, 100) else intArrayOf(entry.speed, entry.pitch, entry.volume)
     }
-    // What one language load needs, in ONE walk under ONE lock (owner,
-    // 2026-10-06: "double double ... ek hi bar mein"). onLoadLanguage used to
-    // walk the list for isAvailable(raw), again for voiceTargetFor(lang), and
-    // the prefetch a third time for engineFor(raw) before calling it. Each
-    // field keeps the rule of the function it replaces:
+    // What one language load needs, under ONE lock (owner, 2026-10-06: "double
+    // double ... ek hi bar mein"):
     //   available  = isAvailable(raw)
-    //   rawEngine  = engineFor(raw, modeInt) with logging off
+    //   rawEngine  = engineFor(raw, modeInt)
     //   locale / engine / variant = voiceTargetFor(lang, modeInt)
     // `raw` is the code as the caller passed it, `lang` its iso3; they are
-    // usually the same string and the walk serves both.
+    // usually the same string.
     class LoadPlan(@JvmField val available: Boolean, @JvmField val rawEngine: String,
                    @JvmField val locale: String, @JvmField val engine: String, @JvmField val variant: String)
     @JvmStatic
     fun loadPlan(raw: String, lang: String, modeInt: Int): LoadPlan = synchronized(languages) {
-        val google = modeInt == 3
-        var available = false
-        var rawEngine: String? = if (google) EngineFinder.builtInEngine else null
-        var engine: String? = if (google) EngineFinder.builtInEngine else null
-        var locale: String? = if (google) lang else null
-        var variant: String? = if (google) lang else null
-        var index = 0
-        while (index < languages.size && (!available || rawEngine == null || engine == null || locale == null)) {
-            val entry = languages[index]
-            index++
-            val iso3 = entry.iso3
-            if (iso3 == raw) {
-                if (!available && !entry.disabled) available = true
-                if (rawEngine == null) rawEngine = if (entry.disabled) "Disable" else entry.enginePkg
-            }
-            if (iso3 == lang) {
-                if (engine == null) engine = if (entry.disabled) "Disable" else entry.enginePkg
-                if (locale == null && !(entry.enginePkg.isEmpty() || entry.enginePkg.equals("disable", true) || entry.disabled)) {
-                    locale = entry.localeTag
-                    variant = entry.variant
-                }
-            }
-        }
-        LoadPlan(available, rawEngine ?: "", locale ?: "", engine ?: "", variant ?: "")
+        val found = indexed()
+        val rawEntries = found.byIso3[raw]
+        val available = rawEntries?.any { !it.disabled } ?: false
+        if (modeInt == 3) return@synchronized LoadPlan(available, EngineFinder.builtInEngine, lang, EngineFinder.builtInEngine, lang)
+        val rawFirst = rawEntries?.get(0)
+        val entries = found.byIso3[lang]
+        val first = entries?.get(0)
+        val target = entries?.firstOrNull { usable(it) }
+        LoadPlan(available, if (rawFirst == null) "" else if (rawFirst.disabled) "Disable" else rawFirst.enginePkg,
+            target?.localeTag ?: "", if (first == null) "" else if (first.disabled) "Disable" else first.enginePkg, target?.variant ?: "")
     }
-    // localeFor, engineFor and variantFor in one walk, without their log lines
-    // (onLoadLanguage calls the three logging ones while logging is on, so the
-    // log stays what it was). Each keeps its own rule: the engine is the FIRST
-    // entry with that iso3 ("Disable" if it is disabled), while locale and
-    // variant come from the first entry that also has a usable engine.
-    // Order: locale, engine, variant.
+    // The voice a language loads with. Each part keeps its own rule: the engine
+    // is the FIRST entry with that iso3 ("Disable" if it is disabled), while
+    // locale and variant come from the first entry that also has a usable
+    // engine. Order: locale, engine, variant.
     @JvmStatic
     fun voiceTargetFor(lang: String, modeInt: Int): Array<String> {
         if (modeInt == 3) return arrayOf(lang, EngineFinder.builtInEngine, lang)
         synchronized(languages) {
-            var engine: String? = null
-            var locale: String? = null
-            var variant: String? = null
-            var index = 0
-            while (index < languages.size && (engine == null || locale == null)) {
-                val entry = languages[index]
-                index++
-                if (lang != entry.iso3) continue
-                if (engine == null) engine = if (entry.disabled) "Disable" else entry.enginePkg
-                if (locale == null && !(entry.enginePkg.isEmpty() || entry.enginePkg.equals("disable", true) || entry.disabled)) {
-                    locale = entry.localeTag
-                    variant = entry.variant
-                }
-            }
-            return arrayOf(locale ?: "", engine ?: "", variant ?: "")
+            val entries = indexed().byIso3[lang] ?: return arrayOf("", "", "")
+            val first = entries[0]
+            val target = entries.firstOrNull { usable(it) }
+            return arrayOf(target?.localeTag ?: "", if (first.disabled) "Disable" else first.enginePkg, target?.variant ?: "")
         }
     }
 }

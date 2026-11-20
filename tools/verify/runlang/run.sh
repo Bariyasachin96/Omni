@@ -9,9 +9,10 @@ REF=${1:-9800ce1}
 SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-runlang
+. "$HERE/../libjar.sh"; COLL=$(lib_collection)  # iso3OfCode's LruCache
 rm -rf "$WORK"; mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" > "$WORK/Old.kt"
 python3 "$HERE/gen.py" "$WORK/Old.kt" "${EV_NEW:-$SRC/EasyVoiceTtsService.kt}" "$SRC/IsoCodes.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+"$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
-java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL
+java -cp "$WORK/check.jar:$COLL" CheckKt 2>&1 | grep -v JAVA_TOOL

@@ -12,7 +12,7 @@ class Clock {
 fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 100000
     var readsDuringSpeech = 0; var notFinished = 0; var watchdogWrong = 0; var watchdogMissed = 0
-    var parkedSteps = 0; var userScanParked = 0; var scans = 0; var stillParked = 0; var screenWaits = 0
+    var parkedSteps = 0; var scans = 0; var emptyScans = 0; var emptyScanParked = 0
     var speechMs = 0L; var pastBudget = 0
     for (seed in 1..n) {
         val r = java.util.Random(seed.toLong())
@@ -31,11 +31,14 @@ fun main(args: Array<String>) {
             c.at(s) { speaking = true }
             c.at(e) { speaking = false; if (ScanYield.hasParked()) c.at(c.now + 1) { ScanYield.speechEnded() } }
         }
-        // one scan: a background one (yields) or one a screen waits for from the
-        // start (does not); and, since 2026-11-19, a background scan the app's
-        // scanning page starts waiting for midway (it stops yielding then)
-        val yieldy = r.nextInt(4) != 0
-        var waiting = false
+        // one scan (since 2026-11-19 there is only one): it yields to speech only
+        // while memory holds a scan result -- from the start (the saved scan was
+        // restored, or one was applied), from some moment of the walk (the saved
+        // scan is restored while it runs), or never (a first run: the scanning
+        // page and the voices set from memory wait for this very scan)
+        val memoryFrom = when (r.nextInt(4)) { 0 -> -1L; 1 -> r.nextInt(8000).toLong(); else -> 0L }
+        var memory = memoryFrom == 0L
+        if (memoryFrom > 0) c.at(memoryFrom) { memory = true }
         val engines = 1 + r.nextInt(5)
         // each engine read takes this long; a stuck one takes forever (30 s per-engine timeout cuts it)
         val reads = (0 until engines).map { when (r.nextInt(15)) { 0 -> 30000L; 1 -> 100000L; else -> 5L + r.nextInt(400) } }
@@ -43,15 +46,17 @@ fun main(args: Array<String>) {
         var watchdogAt = -1L; var watchdogToken = 0
         var finished = false; var firedWatchdog = false
         var walkTime = 0L
+        val parkedBefore = parkedSteps
+        var emptyParked = false
         lateinit var walk: ScanYield
-        walk = ScanYield({ yieldy && !waiting }, budget, { c.now },
+        walk = ScanYield({ memory }, budget, { c.now },
             { ms -> val tok = ++watchdogToken; watchdogAt = c.now + ms; c.at(c.now + ms) { if (tok == watchdogToken && !finished) { firedWatchdog = true; finished = true; walk.finish() } } },
             { watchdogToken++; watchdogAt = -1L })
         scans++
         var index = 0
         lateinit var readEngine: () -> Unit
         readEngine = {
-            if (yieldy && !waiting && speaking) readsDuringSpeech++
+            if (memory && speaking) readsDuringSpeech++
             val i = index; val d = reads[i]
             val start = c.now
             walkTime += d
@@ -59,7 +64,10 @@ fun main(args: Array<String>) {
                 if (!finished) {
                     index++
                     if (index >= engines) { finished = true; walk.finish() }
-                    else walk.step { if (!finished) readEngine() }
+                    else {
+                        walk.step { if (!finished) readEngine() }
+                        if (memoryFrom < 0 && ScanYield.hasParked()) emptyParked = true
+                    }
                 }
             }
         }
@@ -67,20 +75,12 @@ fun main(args: Array<String>) {
             walk.start()
             val before = ScanYield.hasParked()
             walk.step { if (!finished) readEngine() }
-            if (!before && ScanYield.hasParked()) { parkedSteps++; if (!yieldy) userScanParked++ }
-        }
-        // the screen starts waiting: wake() must run a step parked before that
-        if (yieldy && r.nextInt(3) == 0) c.at(r.nextInt(8000).toLong()) {
-            if (!finished) {
-                screenWaits++
-                waiting = true
-                ScanYield.wake()
-                if (ScanYield.hasParked()) stillParked++
-            }
+            if (!before && ScanYield.hasParked()) parkedSteps++
         }
         c.loop()
         speechMs += utts.sumOf { it.second - it.first }
         if (!finished) notFinished++
+        if (memoryFrom < 0) { emptyScans++; if (parkedSteps > parkedBefore || emptyParked) emptyScanParked++ }
         if (firedWatchdog && walkTime <= budget) watchdogWrong++
         if (walkTime > budget + 1000) pastBudget++
         if (!firedWatchdog && walkTime > budget + 1000) watchdogMissed++
@@ -88,10 +88,10 @@ fun main(args: Array<String>) {
     }
     println("$scans scans, $speechMs ms of speech")
     println("  engine reads started while an utterance was in flight (background scans): $readsDuringSpeech")
-    println("  scans that never finished: $notFinished; user scans that waited for speech: $userScanParked")
+    println("  scans that never finished: $notFinished; scans with nothing in memory that waited for speech: $emptyScanParked of $emptyScans")
     println("  watchdog fired with walking time inside the budget: $watchdogWrong; not fired past it: $watchdogMissed (of $pastBudget walks past it)")
-    println("  a screen began waiting $screenWaits times; a step still parked after it: $stillParked")
-    val ok = readsDuringSpeech == 0 && notFinished == 0 && userScanParked == 0 && watchdogWrong == 0 && watchdogMissed == 0 && stillParked == 0
+    println("  steps parked for speech: $parkedSteps")
+    val ok = readsDuringSpeech == 0 && notFinished == 0 && emptyScanParked == 0 && emptyScans > 0 && parkedSteps > 0 && watchdogWrong == 0 && watchdogMissed == 0
     println(if (ok) "PASS" else "FAIL")
     if (!ok) kotlin.system.exitProcess(1)
 }

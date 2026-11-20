@@ -47,11 +47,13 @@ fun main() {
             val p = NewLS.voiceParamsFor(lang)
             val q = intArrayOf(OldLS.speedFor(lang), OldLS.pitchFor(lang), OldLS.volumeFor(lang))
             if (!p.contentEquals(q)) { bad++; if (bad < 5) println("DIFF params $lang") }
-            // #5: engineFor answers and logs exactly what the old one did, with
-            // logging on and off.
+            // #5: engineFor answers what the old one did, with logging on and off,
+            // and logs its header and its answer as the old one did. (The old
+            // walk also logged every language it passed -- the "- " lines; the
+            // language index makes no walk, 2026-11-19.)
             for (on in listOf(false, true)) {
                 EasyVoiceLogger.on = on
-                EasyVoiceLogger.lines.clear(); val oe = OldLS.engineFor(lang, mode); val ol = ArrayList(EasyVoiceLogger.lines)
+                EasyVoiceLogger.lines.clear(); val oe = OldLS.engineFor(lang, mode); val ol = EasyVoiceLogger.lines.filter { !it.startsWith("- ") }
                 EasyVoiceLogger.lines.clear(); val ne = NewLS.engineFor(lang, mode); val nl = ArrayList(EasyVoiceLogger.lines)
                 if (oe != ne || ol != nl) { bad++; if (bad < 5) println("DIFF engineFor $lang/$mode log=$on: $oe/$ne $ol vs $nl") }
             }
@@ -126,6 +128,57 @@ fun main() {
         if (Svc.pushedListVersion == -1L) return@repeat   // a push threw: retried next utterance
         if (Svc.coreOk != truthOk() || Svc.coreEnabled != truthEn()) { bad++; if (bad < 10) println("DIFF sets after step $it") }
     }
+    // THE LANGUAGE INDEX (2026-11-19): every lookup against the walk it replaced
+    // (the commit before it), after every kind of edit -- a code, engine or
+    // disabled flag written (the version moves), a slider, locale or variant
+    // written (it does not), the list replaced by FRESH objects with the same
+    // content (it does not move either, and the index must follow the new
+    // objects, which the screens then edit), a list replaced outright.
+    var idxChecks = 0L; var idxBad = 0
+    val tags = listOf("l0", "l1", "l2", "l3", "l4", "lx")
+    NewLS.replaceAll(ArrayList<LangEntry>().also { l -> repeat(8) { l.add(entry()) } })
+    repeat(100000) { step ->
+        when (rnd.nextInt(10)) {
+            0 -> { val l = ArrayList<LangEntry>(); repeat(rnd.nextInt(14)) { l.add(entry()) }; NewLS.replaceAll(l) }
+            1 -> Lists.languages.randomOrNull()?.let { it.disabled = !it.disabled }
+            2 -> Lists.languages.randomOrNull()?.let { it.enginePkg = engines[rnd.nextInt(engines.size)] }
+            3 -> Lists.languages.randomOrNull()?.let { it.iso3 = isos[rnd.nextInt(isos.size)] }
+            4 -> Lists.languages.randomOrNull()?.let { it.speed = 10 + rnd.nextInt(490); it.pitch = 10 + rnd.nextInt(190); it.volume = 10 + rnd.nextInt(90) }
+            5 -> Lists.languages.randomOrNull()?.let { it.localeTag = tags[rnd.nextInt(tags.size)]; it.variant = "v" + rnd.nextInt(5) }
+            6, 7 -> {
+                val copy = ArrayList<LangEntry>()
+                for (o in Lists.languages) {
+                    val e = LangEntry(o.displayName, o.iso3, o.speed, o.volume, o.pitch, "", o.localeTag, o.variant)
+                    e.enginePkg = o.enginePkg; e.disabled = o.disabled; e.enginePkgs.addAll(o.enginePkgs)
+                    copy.add(e)
+                }
+                NewLS.replaceAll(copy)
+                // the screens now edit the NEW objects
+                Lists.languages.randomOrNull()?.let { it.variant = "w" + rnd.nextInt(5); it.localeTag = tags[rnd.nextInt(tags.size)]; it.speed = 11 + rnd.nextInt(400) }
+            }
+        }
+        for (mode in listOf(0, 3, 4)) for (lang in isos + listOf("")) {
+            idxChecks++
+            fun bad(what: String) { idxBad++; if (idxBad < 8) println("DIFF index step $step $what lang=$lang mode=$mode") }
+            if (NewLS.indexOf(lang) != PrevLS.indexOf(lang)) bad("indexOf")
+            if (NewLS.engineFor(lang, mode) != PrevLS.engineFor(lang, mode)) bad("engineFor")
+            if (!NewLS.voiceTargetFor(lang, mode).contentEquals(PrevLS.voiceTargetFor(lang, mode))) bad("voiceTargetFor")
+            if (!NewLS.voiceTargetFor(lang, mode).contentEquals(arrayOf(PrevLS.localeFor(lang, mode), PrevLS.engineFor(lang, mode), PrevLS.variantFor(lang, mode)))) bad("voiceTargetFor vs the three walks")
+            if (NewLS.speedFor(lang) != PrevLS.speedFor(lang) || NewLS.volumeFor(lang) != PrevLS.volumeFor(lang) || NewLS.pitchFor(lang) != PrevLS.pitchFor(lang)) bad("sliders")
+            if (!NewLS.voiceParamsFor(lang).contentEquals(PrevLS.voiceParamsFor(lang))) bad("voiceParamsFor")
+            if (NewLS.isAvailable(lang) != PrevLS.isAvailable(lang)) bad("isAvailable")
+            for (raw in listOf(lang, isos[rnd.nextInt(isos.size)], "")) {
+                val a = NewLS.loadPlan(raw, lang, mode); val b = PrevLS.loadPlan(raw, lang, mode)
+                if (listOf(a.available.toString(), a.rawEngine, a.locale, a.engine, a.variant) != listOf(b.available.toString(), b.rawEngine, b.locale, b.engine, b.variant)) bad("loadPlan raw=$raw")
+            }
+        }
+        for (pkg in engines) for (tag in tags) { idxChecks++
+            if (NewLS.variantForEngineLocale(pkg, tag) != PrevLS.variantForEngineLocale(pkg, tag)) { idxBad++; if (idxBad < 8) println("DIFF index step $step variantForEngineLocale $pkg $tag") } }
+        val none: String? = null
+        if (NewLS.isAvailable(none) != PrevLS.isAvailable(none)) idxBad++
+    }
+    println("language index: $idxChecks lookups against the walks they replaced, $idxBad differ")
+    if (idxBad != 0) bad++
     // PER-APP VOICE (2026-11-10, second pass): an app's own languages join the
     // detector's sets while the app is in front. After every utterance -- the
     // per-utterance push, then applyAppLanguages with what the app in front
