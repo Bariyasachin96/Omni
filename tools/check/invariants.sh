@@ -332,9 +332,11 @@ print(bad)
 # line above each call says "see LangStore.ensureLoaded", so deleting the call
 # left the comment matching and the check still reported ok. Same trap as #6.
 missing=""
-for f in $(grep -rln "LangStore.persistAll" $KT); do
+for f in $(grep -rlnE "LangStore\.persist(All|VoiceSetup)" $KT); do
   case "$f" in */LangStore.kt|*/EngineFinder.kt) continue ;;   # not activities
   esac
+  # named only in a comment (VoiceRows.kt describes Voice setup's save): no caller
+  [ "$(sed 's://.*::' "$f" | grep -cE 'LangStore\.persist(All|VoiceSetup)\(')" = 0 ] && continue
   n=$(sed 's://.*::' "$f" | grep -c "LangStore\.ensureLoaded\|LangStore\.loadMode(")
   [ "$n" = 0 ] && missing="$missing $(basename $f)"
 done
@@ -668,6 +670,33 @@ EOF
 [ -z "$fail33" ] \
   && ok "#33 Locale ISO3 codes come from the cache; the core's reading settings are told only when they change" \
   || bad "#33 $fail33"
+
+# --- 34. Voice setup's rows are written by Voice setup alone ---------------
+# (owner, 2026-11-20: "prasist all yah Baki Kyon Rakha"). currentVoiceRows holds
+# the language last open on Voice setup and stays in memory after that screen is
+# gone; while persistAll wrote it, every later save -- leaving the main screen,
+# Languages, Mode settings, the scan's publish -- wrote that language's voice
+# again over a Delete configuration, an Invert TTS move or the scan's move made
+# since, and read the stored copy each time only for those rows. So: persistAll
+# passes withVoiceRows = false, putVoiceRows has its one call behind that flag,
+# and persistVoiceSetup is called from VoiceSetupActivity alone. Comments are
+# stripped, as everywhere here.
+f34=""
+ls34=$(sed 's://.*::' $KT/LangStore.kt)
+[ "$(printf '%s\n' "$ls34" | grep -c 'fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }')" = 1 ] \
+  || f34="$f34 persistAll no longer leaves Voice setup's rows out;"
+[ "$(printf '%s\n' "$ls34" | grep -c 'putVoiceRows(ctx, editor)')" = 1 ] \
+  && [ "$(printf '%s\n' "$ls34" | grep -c 'if (withVoiceRows) putVoiceRows(ctx, editor)')" = 1 ] \
+  || f34="$f34 putVoiceRows is called outside Voice setup's save;"
+callers34=""
+for f in $KT/*.kt; do
+  case "$f" in */LangStore.kt) continue ;; esac
+  [ "$(sed 's://.*::' "$f" | grep -c 'persistVoiceSetup(')" = 0 ] || callers34="$callers34 $(basename "$f")"
+done
+[ "$callers34" = " VoiceSetupActivity.kt" ] || f34="$f34 persistVoiceSetup is called from:${callers34:- nowhere};"
+[ -z "$f34" ] \
+  && ok "#34 Voice setup's rows are written by Voice setup alone; persistAll reads nothing" \
+  || bad "#34$f34"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

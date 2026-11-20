@@ -126,6 +126,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     #  androidx.collection's LruCache, Okio's
     #  utf8Size -- with the JVM jar tools/verify/libjar.sh fetches at the version gradle/libs.versions.toml names)
     tools/verify/persist/run.sh          # persist* write the same prefs, never under the list lock
+                                         # (+ 2026-11-20: Voice setup's rows written by its own
+                                         #  save alone; a later change survives another screen's
+                                         #  save; persistAll reads nothing)
     tools/verify/sortkeys/run.sh         # sortedByName (Collator keys) == Collator.compare order, 20 locales; --negative = the old hand fold
     tools/verify/uilists/run.sh          # Voice setup row order + Languages filter == before
     tools/verify/enginefinder/run.sh     # built-in engine asked once, no labels; scan label map

@@ -801,10 +801,11 @@ object EngineFinder {
             // voices it had exactly as a failed read does. Only a package that is
             // really gone -- the package manager has no such app -- is dropped.
             val listed = engines.map { it.pkg }.toHashSet()
-            // ONE settings snapshot for every read before this publish writes
-            // (repointUninstalled's write; persistAll reads afresh after it):
-            // it took one here, two per engine that could not be read, and one
-            // more in repointUninstalled (owner, 2026-11-20).
+            // ONE settings snapshot for every read this publish makes: it took
+            // one here, two per engine that could not be read, one more in
+            // repointUninstalled, and persistAll one after that (owner,
+            // 2026-11-20). persistAll reads nothing now -- its only read was
+            // Voice setup's rows, which it no longer writes.
             val stored = LangStore.prefs(ctx)
             for (pkg in previousEngines(stored)) {
                 if (pkg in listed || isSelfEngine(pkg) || !isInstalled(ctx, pkg)) continue

@@ -23,8 +23,10 @@ def lift(path, name):
                 j += 1
         j += 1
     return text[i:j+1]
+# A side lifts the names its file has: persistVoiceRows went on 2026-11-20 (Voice
+# setup's rows are written by persistVoiceSetup alone, through persistEverything).
 FUNS = ["persistLanguages", "persistDisabled", "persistEngines", "persistVoiceList", "persistVoiceRows", "voiceRowKey",
-        "persistAll", "persistModeLangs", "persistMode", "persistFlags"]
+        "persistAll", "persistVoiceSetup", "persistEverything", "persistModeLangs", "persistMode", "persistFlags"]
 HELPERS = ["putLanguages", "putEngines", "putVoiceList", "putModeLangs", "putMode", "putFlags", "putVoiceRows", "publishEngines", "publishVoices",
            "enginesToWrite", "voicesToWrite"]
 def body(path):
@@ -35,7 +37,8 @@ def body(path):
     if m: parts.append(m.group(0).strip().replace("private ", ""))
     m = re.search(r"^[ \t]*private class Persisted\(.*$", text, re.M)
     if m: parts.append(m.group(0).strip().replace("private ", ""))
-    names = FUNS + (["snapshot"] if "fun snapshot(" in text else []) + [h for h in HELPERS if ("fun " + h + "(") in text]
+    names = [n for n in FUNS if n == "voiceRowKey" or ("fun " + n + "(") in text] \
+        + (["snapshot"] if "fun snapshot(" in text else []) + [h for h in HELPERS if ("fun " + h + "(") in text]
     for n in names:
         if n == "voiceRowKey":
             m = re.search(r"fun voiceRowKey\(.*\n.*\n", text)

@@ -174,6 +174,12 @@ run "#33 call processDirect without telling the core its settings" "#33" \
     "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\", requestedLang, detect = false, singleStops = false\\)//' $K/EasyVoiceTtsService.kt"
 run "#33 hand the core its settings from somewhere else" "#33" \
     "perl -0pi -e 's/(        try \\{ loadAllSettings\\(settings\\) \\})/        setReadingSettings(arrayOf(), intArrayOf())\\n\\1/' $K/EasyVoiceTtsService.kt"
+run "#17 Voice setup saves without loading" "#17" \
+    "sed -i '/LangStore.ensureLoaded(this)/d' $K/VoiceSetupActivity.kt"
+run "#34 persistAll writes Voice setup's rows again" "#34" \
+    "sed -i 's/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }/fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }/' $K/LangStore.kt"
+run "#34 another screen saves Voice setup's rows" "#34" \
+    "sed -i 's/LangStore.persistAll(this)/LangStore.persistVoiceSetup(this)/' $K/MainActivity.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

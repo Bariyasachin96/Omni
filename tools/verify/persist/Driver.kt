@@ -86,7 +86,8 @@ fun freshStore(seed: Map<String, Any>) {
     dsStore = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
     runBlocking { dsStore.edit { p -> for ((k, v) in seed) p[stringPreferencesKey(k)] = v as String } }
 }
-fun dsPrefs(ctx: Context): Preferences = runBlocking { dsStore.data.first() }
+var dsReads = 0
+fun dsPrefs(ctx: Context): Preferences { dsReads++; return runBlocking { dsStore.data.first() } }
 fun dsWrite(ctx: Context, block: (MutablePreferences) -> Unit) {
     dsCommits++; if (Thread.holdsLock(Lists.languages)) dsCommitsUnderLock++
     runBlocking { dsStore.edit { block(it) } }
@@ -103,6 +104,7 @@ fun main() {
     val pkgs = listOf("com.google.android.tts", "com.eloq", "com.voc", BuildConfig.APPLICATION_ID)
     val locs = listOf(java.util.Locale("en", "US"), java.util.Locale("hi", "IN"), java.util.Locale("gu"), java.util.Locale("ar"))
     var bad = 0; var cases = 0; var oldUnder = 0; var newUnder = 0; var oldCommits = 0; var newCommits = 0; var replacedSame = 0
+    var allReads = 0
     val ctx = Context()
     repeat((System.getenv("EV_STEPS") ?: "2000").toInt()) { step ->
         Lists.languages.clear()
@@ -125,8 +127,12 @@ fun main() {
             { o -> if (o === OldP) OldP.persistDisabled(ctx) else NewP.persistDisabled(ctx) },
             { o -> if (o === OldP) OldP.persistEngines(ctx) else NewP.persistEngines(ctx) },
             { o -> if (o === OldP) OldP.persistVoiceList(ctx) else NewP.persistVoiceList(ctx) },
-            { o -> if (o === OldP) OldP.persistVoiceRows(ctx) else NewP.persistVoiceRows(ctx) },
-            { o -> if (o === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx) })
+            // persistAll writes everything but Voice setup's rows (2026-11-20), and
+            // reads nothing: the old one with no rows on screen is what it must equal.
+            { o -> if (o === OldP) { val keep = currentVoiceRows; currentVoiceRows = emptyList(); OldP.persistAll(ctx); currentVoiceRows = keep }
+                   else { val before = dsReads; NewP.persistAll(ctx); allReads += dsReads - before } },
+            // Voice setup's own save is everything the old persistAll wrote, rows included.
+            { o -> if (o === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx) })
         for ((i, r) in runs.withIndex()) {
             cases++
             EasyVoiceTtsService.engineList = emptyList(); EasyVoiceTtsService.voiceList = emptyList()
@@ -157,6 +163,33 @@ fun main() {
             }
         }
     }
+    // AFTER A VISIT (owner, 2026-11-20): Voice setup is left, the language's own
+    // key is then changed somewhere else -- Delete configuration (removed), or
+    // Invert TTS / the scan's move off an uninstalled engine (rewritten) -- and
+    // another screen is left. That change must stand. The old persistAll wrote
+    // the rows of the language last opened on Voice setup on every call.
+    var oldUndone = 0; var newUndone = 0; var histories = 0
+    repeat((System.getenv("EV_STEPS") ?: "2000").toInt()) {
+        val loc = locs[rnd.nextInt(locs.size)]; val iso = loc.isO3Language
+        currentVoiceIso = iso
+        currentVoiceRows = List(1 + rnd.nextInt(4)) { if (rnd.nextInt(4) == 0) null else EngineFinder.ScanVoice(pkgs[rnd.nextInt(pkgs.size)], loc) }
+        currentVoiceChosen = rnd.nextBoolean()
+        val seed = LinkedHashMap<String, Any>(); if (rnd.nextBoolean()) seed[iso] = "com.before#" + loc
+        val delete = rnd.nextBoolean(); val moved = "com.moved#" + loc
+        for (side in listOf<Any>(OldP, NewP)) {
+            if (side === OldP && !OLD_DS) continue
+            freshStore(seed)
+            if (side === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx)   // Voice setup left
+            dsWrite(ctx) { if (delete) it.remove(stringPreferencesKey(iso)) else it[stringPreferencesKey(iso)] = moved }
+            if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx)          // another screen left
+            val now = dsMap()[iso]
+            if (if (delete) now != null else now != moved) { if (side === OldP) oldUndone++ else newUndone++ }
+        }
+        histories++
+    }
+    println("after a visit: $histories histories, the later change undone: old $oldUndone, new $newUndone")
+    println("persistAll's reads of the stored copy (new): $allReads")
+    if (newUndone != 0 || allReads != 0) bad++
     println("cases $cases  differ $bad  content-equal lists replaced on a repeat persist: $replacedSame")
     if (replacedSame != 0) bad++
     println("commits: old $oldCommits ($oldUnder under the list lock)  new $newCommits ($newUnder under the list lock)")

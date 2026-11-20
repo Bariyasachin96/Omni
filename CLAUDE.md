@@ -8,7 +8,24 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ELEVEN DOUBLE WORKS REMOVED: THE SCAN MERGES THROUGH A MAP, ISO3 FROM A CACHE, THE CORE KEEPS ITS SETTINGS (owner, 2026-11-20, latest)
+## VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE; persistAll READS NOTHING (owner, 2026-11-20, latest)
+*"prasist all yah Baki Kyon Rakha"* -- why persistAll's read was left after the eleven fixes. docs/INVARIANTS.md
+**#41**, invariants.sh **#34** (and **#17** now covers Voice setup's save).
+- **The answer:** persistAll's ONLY read was `putVoiceRows`'s question (is the language open on Voice setup already
+  configured on disk -> the first-use default). Looking at it found an older bug: `currentVoiceRows` (that
+  language's rows) stays in memory after Voice setup is gone and persistAll wrote them on EVERY call -- leaving the
+  main screen, Languages, Mode settings, the scan's publish. So a **Delete configuration** made after visiting the
+  language came back at the next start, and after a pick an **Invert TTS** or **scan** move was put back.
+- **Now:** `persistAll` = everything but those rows, no read; `persistVoiceSetup` (Voice setup's onPause and
+  Previous/Next only) = the same write + the rows, reading the stored copy only when no voice was picked;
+  VoiceSetupActivity drops rows of an earlier visit before its first frame. `persistVoiceRows` (no app caller) gone.
+- **Proof:** persist harness (gen.py lifts the names each side has): `persistAll` vs the old one with no rows and
+  `persistVoiceSetup` vs the old `persistAll` -- 12,000 cases IDENTICAL against 7d8649e and eb83158; NEW history
+  "after a visit" (leave Voice setup, change the key elsewhere, leave another screen): 2,000 histories, change
+  undone old **1,486**, new **0**; persistAll's reads 0. Negatives (rows written again / read again) FAIL.
+  check-all ALL PASS (Gradle 9.9.2 compile 0/0, lint No issues); selftest EVERY CHECK FIRES (53).
+
+## ELEVEN DOUBLE WORKS REMOVED: THE SCAN MERGES THROUGH A MAP, ISO3 FROM A CACHE, THE CORE KEEPS ITS SETTINGS (owner, 2026-11-20)
 *"Puri application ke andar Har hisson Mein ... double triple ... directly bahut fast ho sakti hai ... raim mein a sakti
 hai ... Puri list"*, then *"Sabhi item kar do ... completely"*. docs/INVARIANTS.md **#40**, invariants.sh **#33**.
 - **1 The scan's voice merge** (`EngineFinder.mergeVoice`, main thread): a map keyed `(pkg, caseKey(iso3), caseKey(country))`

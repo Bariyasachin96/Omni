@@ -56,7 +56,7 @@ object VoiceRows {
     // chosen voice is pinned first exactly as a language's is (pinConfigured);
     // with none chosen the "*Disabled" row is. Nothing here touches
     // currentVoiceRows, currentVoiceChosen or the weights: those describe the
-    // language's MAIN setup, and persistVoiceRows writes them back as such.
+    // language's MAIN setup, and persistVoiceSetup writes them back as such.
     fun loadForApp(context: Context, readingMode: String, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) return emptyList()
         val settings = LangStore.prefs(context)
@@ -122,9 +122,9 @@ object VoiceRows {
     // na").
     //
     // The first row IS the selection: the screen shows it as the chosen voice,
-    // and LangStore.persistVoiceRows writes it back as "<iso3> = <pkg>#<locale>"
-    // on every persist -- every onPause, and before EVERY Previous/Next on Voice
-    // setup. The rows were built only from what the last scan could read and
+    // and LangStore.persistVoiceSetup writes it back as "<iso3> = <pkg>#<locale>"
+    // on every save of Voice setup -- its onPause, and before EVERY
+    // Previous/Next. The rows were built only from what the last scan could read and
     // ordered only by the stored weights, so whenever the configured engine was
     // not read (Google failing a scan, a process restored straight onto this
     // screen with no scan in it) or its weight was missing, some other row came

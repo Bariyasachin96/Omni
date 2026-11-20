@@ -46,6 +46,11 @@ class VoiceSetupActivity : EvActivity() {
         // statics: Android can restore it alone into a fresh process. No-op
         // whenever anything is already loaded -- see LangStore.ensureLoaded.
         LangStore.ensureLoaded(this)
+        // This screen writes only rows it loaded itself (owner, 2026-11-20). Rows
+        // an earlier visit left in memory are dropped before the first frame, so
+        // a pause before it -- when VoiceRows.load has not run yet -- writes none
+        // of them over a configuration changed since.
+        LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, null, BuildConfig.APPLICATION_ID)
         sampleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val key = pendingSampleKey; pendingSampleKey = null
@@ -89,14 +94,13 @@ class VoiceSetupActivity : EvActivity() {
             EasyVoiceTheme {
                 val goTo: (Int) -> Unit = { target ->
                     if (target >= 0 && target < total) {
-                        // MUST persist before switching. persistVoiceRows is
-                        // the only writer of a language's engine assignment
-                        // (the language's own key, written with row 0) and
-                        // it reads LangStore.currentVoiceRows, which holds
-                        // one language at a time -- VoiceRows.load replaces
-                        // it for the language we are about to move to. Skip
-                        // this and everything configured before the last
-                        // Next is silently thrown away.
+                        // MUST persist before switching. persistVoiceSetup
+                        // writes this screen's rows -- the language's own
+                        // key with row 0 -- and reads LangStore.currentVoiceRows,
+                        // which holds one language at a time: VoiceRows.load
+                        // replaces it for the language we are about to move
+                        // to. Skip this and everything configured before the
+                        // last Next is silently thrown away.
                         persistCurrent()
                         langIndex = target
                         applyTitle()
@@ -195,7 +199,7 @@ class VoiceSetupActivity : EvActivity() {
     // for the language on screen (its sliders are saved here).
     private fun persistCurrent() {
         val forApp = appPkg
-        if (forApp == null) { LangStore.persistAll(this); return }
+        if (forApp == null) { LangStore.persistVoiceSetup(this); return }
         val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
         LangStore.persistAppLangVoice(this, forApp, iso3)
     }

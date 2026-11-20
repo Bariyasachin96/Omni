@@ -1295,18 +1295,18 @@ object LangStore {
     @JvmStatic
     fun voiceRowKey(row: EngineFinder.ScanVoice?): String =
         if (row == null) "Disable#" + localeOf(currentVoiceIso).toString() else row.pkg + "#" + row.locale.toString()
-    @JvmStatic
-    fun persistVoiceRows(ctx: Context) {
-        val delta = mutablePreferencesOf()
-        if (putVoiceRows(prefs(ctx), delta)) write(ctx) { it += delta }
-    }
-    // True when there was a row to write.
-    private fun putVoiceRows(settings: Preferences, editor: MutablePreferences): Boolean {
+    // Voice setup's rows: every row's order weight (its key -> its index) and,
+    // with row 0, the language's own key. Only persistVoiceSetup writes them.
+    private fun putVoiceRows(ctx: Context, editor: MutablePreferences) {
         // ONE COMMIT FOR ALL ROWS (owner, 2026-10-01). This was one synchronous
         // disk write PER ROW -- dozens on a language with many voices, on the
         // main thread, on every Previous/Next. The only read below (the
         // language's own key) happens at index 0, before any write, so
         // collecting the puts and committing once leaves the same file.
+        //
+        // THE STORED COPY IS READ ONLY FOR THAT QUESTION, AND ONLY WHEN NO VOICE
+        // WAS PICKED (owner, 2026-11-20): a pick writes the key whatever is
+        // stored, so the read is skipped then.
         val rows = currentVoiceRows
         var index = 0
         while (index < rows.size) {
@@ -1323,26 +1323,43 @@ object LangStore {
             // row's key -> its index) is still written every time; it only sorts
             // the list.
             val ownKey = if (row == null) currentVoiceIso else EngineFinder.iso3Of(row.locale)
-            val writeOwn = index == 0 && (currentVoiceChosen || (settings[stringPreferencesKey(ownKey)] ?: "").isEmpty())
+            val writeOwn = index == 0 && (currentVoiceChosen || (prefs(ctx)[stringPreferencesKey(ownKey)] ?: "").isEmpty())
             editor[stringPreferencesKey(key)] = index.toString()
             if (writeOwn) editor[stringPreferencesKey(ownKey)] = key
             index++
         }
-        return rows.isNotEmpty()
     }
+    // What the screens hold, to the file, in one write -- WITHOUT Voice setup's
+    // rows, and so with no read of the stored copy.
+    //
+    // VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE (owner, 2026-11-20:
+    // "prasist all yah Baki Kyon Rakha"). currentVoiceRows describes the language
+    // last open on that screen and stays in memory after the screen is gone, and
+    // this function used to write them on every call -- leaving the main screen,
+    // Languages and Mode settings, and the scan's publish. So that language's
+    // voice was written again over any change made since: a "Delete
+    // configuration" made after visiting the language came back at the next
+    // start (nothing stored -> the first-use default wrote row 0 again), and,
+    // after a pick, a move by Invert TTS or by the scan (an uninstalled engine)
+    // was put back. The stored copy was read on every call only for that
+    // rows' question. tools/verify/persist/run.sh, "after a visit".
     @JvmStatic
+    fun persistAll(ctx: Context) { persistEverything(ctx, withVoiceRows = false) }
+    // Voice setup's own save -- its onPause and every Previous/Next: persistAll's
+    // write plus that screen's rows. Called from Voice setup only (invariants #34).
+    @JvmStatic
+    fun persistVoiceSetup(ctx: Context) { persistEverything(ctx, withVoiceRows = true) }
     // ONE COMMIT, NOT SEVEN (owner, 2026-10-01). Every onPause, and every
     // Previous/Next on Voice setup, made seven synchronous disk writes on the
     // main thread, one per part. The parts write disjoint keys in the same
     // order into one editor, and the one read among them (putVoiceRows's own
     // key) is of a key none of the parts before it writes -- so the file is the
     // one the seven commits left (tools/verify/persist/run.sh).
-    fun persistAll(ctx: Context) {
-        val settings = prefs(ctx)
+    private fun persistEverything(ctx: Context, withVoiceRows: Boolean) {
         val editor = mutablePreferencesOf()
         val engines = enginesToWrite()?.also { putEngines(editor, it) }
         val voices = voicesToWrite()?.also { putVoiceList(editor, it, EasyVoiceTtsService.dedicatedEnginesFlag) }
-        putVoiceRows(settings, editor)
+        if (withVoiceRows) putVoiceRows(ctx, editor)
         putModeLangs(editor)
         putLanguages(editor, snapshot())
         putMode(editor)

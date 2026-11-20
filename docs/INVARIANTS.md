@@ -1550,3 +1550,32 @@ incl. the two lookups against the walks; `EV_NEG=lastwins` FAILS). `tools/verify
 0 differ; `EV_NEG=reading` FAILS). `tools/verify/enginefinder` (its fake package manager now
 answers as AOSP does: 256,966 cases IDENTICAL).
 
+
+## 41. Voice setup's rows are written by Voice setup alone, and persistAll reads nothing
+
+*(owner, 2026-11-20: "prasist all yah Baki Kyon Rakha")* `LangStore.currentVoiceRows` holds the
+rows of the language last open on Voice setup -- each row's order weight and, with row 0, the
+language's own key `<iso3> = <pkg>#<locale>` -- and it stays in memory after that screen is gone.
+`persistAll` wrote those rows on every call: leaving the main screen, Languages and Mode settings,
+and the scan's publish. So that language's voice was written again over any change made after the
+visit: a **Delete configuration** came back at the next start (nothing stored, so the first-use
+default wrote row 0 again), and after a pick, a move by **Invert TTS** or by the **scan** (off an
+uninstalled engine) was put back. And `persistAll` read the stored copy on every call, only for
+that rows' question -- the read the owner asked about.
+
+Now `persistAll` writes everything but those rows and reads nothing; `persistVoiceSetup` (Voice
+setup's onPause and every Previous/Next) is the same write plus the rows, and reads the stored
+copy only when no voice was picked (a pick writes the key whatever is stored). Voice setup drops
+rows an earlier visit left before its first frame, so a pause before `VoiceRows.load` writes none
+of them. The standalone `persistVoiceRows` (no caller in the app) is gone.
+
+Enforced: invariants.sh **#34** (`persistAll` passes `withVoiceRows = false`, `putVoiceRows` has one
+call behind that flag, `persistVoiceSetup` is called from VoiceSetupActivity alone; two selftest
+negatives) and **#17** now covers Voice setup's save too (one more negative).
+
+Proof: `tools/verify/persist/run.sh` -- `persistAll` against the old one with no rows on screen and
+`persistVoiceSetup` against the old `persistAll`: 12,000 cases IDENTICAL against 7d8649e and
+against eb83158; a new history -- leave Voice setup, change the language's key elsewhere (removed
+or rewritten), leave another screen -- 2,000 histories, the change undone: **old 1,486, new 0**;
+`persistAll`'s reads of the stored copy: 0. Negatives: `persistAll` writing the rows again (231 of
+300 undone, 267 cases differ) and `persistAll` reading again (600 reads) both FAIL.
