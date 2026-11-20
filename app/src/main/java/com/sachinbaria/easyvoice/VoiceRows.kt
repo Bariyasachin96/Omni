@@ -29,7 +29,7 @@ object VoiceRows {
         LangStore.currentVoiceIso = selectedIso
         LangStore.currentVoiceChosen = false
         val settings = LangStore.prefs(context)
-        val allVoices = EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso }
+        val allVoices = EngineFinder.rowsFor(selectedIso)
         val filtered = if (readingMode == "google") allVoices.filter { it.pkg.equals(EngineFinder.builtInEngine, true) } else allVoices
         val rows = ArrayList<EngineFinder.ScanVoice?>(filtered)
         val autoModeC = EasyVoiceTtsService.autoLang
@@ -60,7 +60,7 @@ object VoiceRows {
     fun loadForApp(context: Context, readingMode: String, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) return emptyList()
         val settings = LangStore.prefs(context)
-        val allVoices = EngineFinder.lastScanVoices.filter { EngineFinder.iso3Of(it.locale) == selectedIso }
+        val allVoices = EngineFinder.rowsFor(selectedIso)
         val filtered = if (readingMode == "google") allVoices.filter { it.pkg.equals(EngineFinder.builtInEngine, true) } else allVoices
         val rows = ArrayList<EngineFinder.ScanVoice?>(filtered)
         rows.add(null)
@@ -203,19 +203,21 @@ object VoiceRows {
         if (slotCount > 1) java.util.Arrays.sort(ordered, 1, slotCount - 1)
         return ordered.toList()
     }
-    // THE SAMPLE COMES FROM THE ENGINE FIRST NOW (owner, 2026-09-16). See
-    // EngineSample for why it is an activity round trip and why the table below
-    // still has to exist.
+    // THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20:
+    // "auto TTS wala ... test ke liye alag se ... text ... uski koi jarurat hi nahin
+    // hai ... jo engine hai vahan se hi directly ... direct uthao"). The table of
+    // sentences of our own (AutoTTS's c3.f0, SampleTexts.kt) is gone. See
+    // EngineSample for why asking is an activity round trip.
     //
     // `sampleProvider` answers three ways, and the middle one is what makes the
     // window change happen at most once per language:
     //     a non-empty string -> the engine's own sentence, speak it
-    //     ""                 -> asked already, the engine had none, use the table
+    //     ""                 -> asked already, the engine gave none (or one in
+    //                           another language's script): nothing is spoken,
+    //                           and onNoSample says so
     //     null               -> it has gone to ASK; do not speak, it will call
     //                           `retry` when the answer lands
-    // Passing no provider at all -- which every test and every caller that is not
-    // VoiceSetupActivity does -- is byte for byte the behaviour of this method
-    // before that date.
+    // With no provider there is nothing to ask, so nothing is spoken either.
     //
     // `retry` is this same call with this same arguments, so the second pass
     // finds the cache populated and speaks. It cannot loop: the provider always
@@ -229,21 +231,19 @@ object VoiceRows {
         selectedIso: String,
         testClient: TextToSpeech?,
         sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
-        appPkg: String = ""
+        appPkg: String = "",
+        onNoSample: () -> Unit = {}
     ) {
         val row = rows.firstOrNull()
         if (testClient == null || row == null) return
         val voiceLocale = row.locale
         val qualityTag = variant
         val fromEngine = if (sampleProvider == null) "" else {
-            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg) }
+            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample) }
             sampleProvider(row.pkg, voiceLocale, retry) ?: return
         }
-        val sample = if (fromEngine.isNotEmpty()) fromEngine
-                     else SampleTexts.get(EngineFinder.iso3Of(voiceLocale))
-        val spoken = if (sample.isEmpty())
-            "Sorry. Sample text for language " + (try { voiceLocale.getDisplayName(localeOf("eng")) } catch (_: Exception) { selectedIso }) + " is missing."
-        else "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + (if (appPkg.isNotEmpty()) ":" + appPkg else "") + "]" + sample
+        if (fromEngine.isEmpty()) { onNoSample(); return }
+        val spoken = "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + (if (appPkg.isNotEmpty()) ":" + appPkg else "") + "]" + fromEngine
         testClient.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test")
     }
 }
@@ -265,9 +265,9 @@ object VoiceRows {
 //     background API and no method on TextToSpeech -- checked, not assumed.
 //  2. THE ANSWER IS OPTIONAL. The Javadoc says the result *may* contain
 //     EXTRA_SAMPLE_TEXT, and Settings catches ActivityNotFoundException, because
-//     an engine need not declare the activity at all. So `SampleTexts` STAYS as
-//     the fallback -- asking the engine cannot delete it, and Settings keeps its
-//     own canned table for the same reason.
+//     an engine need not declare the activity at all. Since 2026-11-20 nothing of
+//     ours stands in: an engine that gives no sentence gets none read for it
+//     (speakTest's onNoSample says so), on the owner's word.
 //  3. AOSP hedges on the request side: "This is currently a hidden private API.
 //     The intent extras and the intent action should be made public if we intend
 //     to make this a public API. We fall back to using a canned set of strings if
@@ -289,7 +289,7 @@ object EngineSample {
     private val cache = HashMap<String, String>()
     @JvmStatic fun key(pkg: String, locale: Locale): String = pkg + "|" + locale.toString()
     // null  = never asked, ask now
-    // ""    = asked, engine gave nothing -> use SampleTexts
+    // ""    = asked, engine gave nothing -> nothing is read
     // other = the engine's own sentence
     @JvmStatic @Synchronized fun cached(key: String): String? = cache[key]
     @JvmStatic @Synchronized fun put(key: String, text: String) { cache[key] = text }
@@ -317,25 +317,61 @@ object EngineSample {
     }
     private fun countryIso2(country: String): String {
         if (country.length != 3) return country
-        return try {
-            Locale.getISOCountries().firstOrNull { localeOf("", it).isO3Country.equals(country, true) } ?: country
-        } catch (_: Exception) { country }
+        val found = countryCodes.first[country.uppercase(Locale.ROOT)] ?: return country
+        // A country whose three-letter form could not be read, ahead of this one
+        // in the system's list, ended the old walk early (its try answered the code
+        // unchanged); the map keeps that answer exactly.
+        return if (found.first < countryCodes.second) found.second else country
+    }
+    // Every country's three-letter code -> (its position in the system's list,
+    // its two-letter code), the first one for each, and the position of the first
+    // country with no three-letter code. Built once, when Test first asks
+    // (owner, 2026-11-20: "Ram mein ..."); the walk asked ICU about every country
+    // on every Test press.
+    private val countryCodes: Pair<Map<String, Pair<Int, String>>, Int> by lazy {
+        val out = HashMap<String, Pair<Int, String>>()
+        var firstBad = Int.MAX_VALUE
+        val all = Locale.getISOCountries()
+        for (position in all.indices) {
+            val iso3 = try { localeOf("", all[position]).isO3Country } catch (_: Exception) { firstBad = minOf(firstBad, position); continue }
+            out.putIfAbsent(iso3.uppercase(Locale.ROOT), position to all[position])
+        }
+        out to firstBad
     }
     // THE ENGINE'S SENTENCE IS USED ONLY WHEN IT IS WRITTEN IN THE LANGUAGE'S OWN
     // SCRIPT. An engine that does not know the language it was asked for can still
     // answer LANG_AVAILABLE with its default sentence, and the owner then heard
-    // the Hindi voice read English. The table's own sample for the language says
-    // which script to expect (Devanagari for Hindi, Latin for French); the
-    // engine's text must be mostly in that script, counted with the app's own
-    // Unicode 18 table (UnicodeTables.scriptOf). The Han, kana and Hangul scripts count as one, since
-    // Japanese mixes them and either can lead. With no table sample there is
-    // nothing to compare against, and the engine's sentence is taken as it is.
-    // Not caught: an English sentence for another Latin-script language -- the
-    // script cannot tell those apart.
+    // the Hindi voice read English. Which script to expect comes from the SYSTEM
+    // (2026-11-20, the table of our own sentences being gone): ICU's
+    // UScript.getCode for the language (Android's CLDR data: Devanagari for Hindi,
+    // Latin for French; Katakana, Hiragana and Han for Japanese; the voice's own
+    // script when its locale names one, as sr-Latn does), each script
+    // turned into the app's own Unicode 18 script (UnicodeTables.scriptOf) through
+    // the first letter the system lists for it (UnicodeSet of that script). The
+    // engine's text must be mostly in one of them, counted with the same table,
+    // whose Han, kana and Hangul are one script. A language the system knows no
+    // script for gives nothing to compare against, and the engine's sentence is
+    // taken as it is. Not caught: an English sentence for another Latin-script
+    // language -- the script cannot tell those apart.
     @JvmStatic fun fitsLanguage(text: String, locale: Locale): Boolean {
-        val expected = dominantScript(SampleTexts.get(EngineFinder.iso3Of(locale))) ?: return true
-        return dominantScript(text) == expected
+        val expected = expectedScripts(locale) ?: return true
+        return dominantScript(text) in expected
     }
+    private fun expectedScripts(locale: Locale): Set<Int>? = try {
+        val iso2 = IsoCodes.toIso2(EngineFinder.iso3Of(locale)) ?: locale.language
+        // A voice whose locale names its script (sr-Latn) is that script; else the
+        // language's own, as the system's likely-subtags data gives it.
+        val codes = if (locale.script.isNotEmpty()) intArrayOf(android.icu.lang.UScript.getCodeFromName(locale.script))
+            else android.icu.lang.UScript.getCode(android.icu.util.ULocale(iso2))
+        val ids = HashSet<Int>()
+        if (codes != null) for (code in codes) {
+            val letters = android.icu.text.UnicodeSet().applyIntPropertyValue(android.icu.lang.UProperty.SCRIPT, code)
+            if (letters.size() == 0) continue
+            val id = UnicodeTables.scriptOf(letters.charAt(0))
+            if (id >= 0) ids.add(id)
+        }
+        ids.ifEmpty { null }
+    } catch (_: Throwable) { null }
     // The app's own Unicode 18 Script table (UnicodeTables.scriptOf), not the
     // phone's: Han, kana, Hangul and Bopomofo are one id there already, and
     // Common, Inherited and Unknown answer -1 (owner, 2026-10-07).
@@ -372,51 +408,8 @@ fun abbreviateEngineName(name: String): String {
     return if (name.length >= 15) best else name
 }
 fun voiceLanguageLabels(context: Context, modeInt: Int): List<String> {
-    val autoIso3 = EasyVoiceTtsService.autoLang
-    val dualIso3 = EasyVoiceTtsService.dualLang
-    val mixLatinIso3 = EasyVoiceTtsService.mixLatinLang
-    val mixNonLatinIso3 = EasyVoiceTtsService.mixNonLatinLang
-    val required = LangStore.requiredLangs(modeInt, autoIso3, dualIso3, mixLatinIso3, mixNonLatinIso3)
-    LangStore.persistLanguages(context)
-    LangStore.replaceAll(
-        if (modeInt == 1) LangStore.dualLangList(context, dualIso3, EngineFinder.lastScanVoices)
-        else LangStore.rebuildFromScan(context, true, modeInt, required, EngineFinder.lastScanVoices)
-    )
-    // c3.k.Y2 rebuilds the list the same way and finishes with s0().
-    EasyVoiceTtsService.pushLanguageSets()
-    return when (modeInt) {
-        2, 4, 5 -> LangStore.availableLanguagesFor(null, false)
-        3 -> LangStore.availableLanguagesFor(EngineFinder.builtInEngine, false)
-        else -> LangStore.dualLanguageLabels(dualIso3)
-    }
+    LangStore.ensureList(context, modeInt)
+    return LangStore.voiceView(modeInt).map { it.displayName + " (" + it.iso3 + ")" }
 }
-// Parallel to voiceLanguageLabels: same order, same filters, one entry per
-// label -- the chosen engine's package, or "" when none was chosen.
-// LangEntry.enginePkg is written ONLY by VoiceRows.moveToFront, i.e. only when
-// the user actually picks a voice, so it is exactly the "did I set this
-// language up" signal. The two branches mirror availableLanguagesFor and
-// dualLanguageLabels line for line, so the lists cannot drift out of step.
-fun voiceLanguageEngines(modeInt: Int): List<String> {
-    val out = ArrayList<String>()
-    val dualIso3 = EasyVoiceTtsService.dualLang
-    val pkgFilter = if (modeInt == 3) EngineFinder.builtInEngine else null
-    // Under the list's own monitor, like every walk inside LangStore. This one
-    // is on the main thread and the writer it races is the SYNTHESIS thread
-    // inside reloadLanguagesIfMissing, so an indexed walk here could read a size
-    // that a replaceAll had already shrunk. See LangStore.replaceAll.
-    synchronized(LangStore.languages) {
-        var index = 0
-        while (index < LangStore.languages.size) {
-            val entry = LangStore.languages[index]
-            index++
-            if (modeInt == 2 || modeInt == 3 || modeInt == 4 || modeInt == 5) {
-                if (pkgFilter != null && !entry.enginePkgs.contains(pkgFilter) || entry.disabled) continue
-            } else {
-                if (!entry.iso3.equals("eng", true) && !entry.iso3.equals(dualIso3, true)) continue
-            }
-            val pkg = entry.enginePkg
-            out.add(if (pkg.isNotEmpty() && !pkg.equals("disable", true)) pkg else "")
-        }
-    }
-    return out
-}
+fun voiceLanguageEngines(modeInt: Int): List<String> =
+    LangStore.voiceView(modeInt).map { val pkg = it.enginePkg; if (pkg.isNotEmpty() && !pkg.equals("disable", true)) pkg else "" }

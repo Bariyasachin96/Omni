@@ -146,6 +146,7 @@ object LangStore {
     // The scan's result as ScanMemory wrote it; queued like every write.
     @JvmStatic
     fun saveScanMemory(ctx: Context, text: String) = writeLater(ctx) { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
+
     // EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the
     // app made them (DataStore's edit {} is atomic per call; the queue orders the
     // calls). write() waits for its edit to reach the disk -- the screens' onPause
@@ -254,6 +255,7 @@ object LangStore {
     // lock every order already recorded in this project depends on.
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
+        listBuiltFrom = null
         val changed = synchronized(languages) {
             val differs = !sameDerivedContent(languages, fresh)
             for (entry in languages) entry.attached = false
@@ -290,6 +292,100 @@ object LangStore {
     // throw rather than answer null. Under the monitor it cannot.
     @JvmStatic
     fun entryAt(index: Int): LangEntry? = synchronized(languages) { languages.getOrNull(index) }
+
+    // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN
+    // (owner, 2026-11-20: "Ram mein ... vah Charon chijon kar do"). Every return to
+    // the main screen, every visit to the System voice configuration tab, every
+    // Voice setup, Languages and Mode settings screen rebuilt the whole list from
+    // the scan and the stored settings -- after a save the screen waited for --
+    // and threw the language index away, although the list in memory already was
+    // that list. It is ONE list now, every language of the scan for the mode, kept
+    // in memory; the screens that show only the selected languages filter it
+    // (voiceView), where the list used to be rebuilt as a second, shorter list.
+    //
+    // It is rebuilt only when one of its inputs changed: the scan applied (a new
+    // list object, so compared by identity), the reading mode, the languages the
+    // mode needs (requiredLangs), Google mode's built-in engine, and the phone's
+    // language -- the names (languageNames, by the DISPLAY locale) and their order
+    // (the Collator, by the default locale) come from it. Any other way the list
+    // is replaced (the service's loadLanguages) forgets this, so the next screen
+    // builds it again.
+    //
+    // A rebuild reads every language's settings from the stored copy, so the list
+    // in memory is saved first, WAITING: the write queue is one at a time and in
+    // order, so this also lands every save still queued (taps, a screen's leave)
+    // before the read. That wait is on this rare path only.
+    private data class ListInputs(
+        val voices: List<EngineFinder.ScanVoice>,
+        val modeInt: Int,
+        val required: List<String>,
+        val builtIn: String,
+        val displayLocale: String,
+        val defaultLocale: String
+    )
+    @Volatile private var listBuiltFrom: ListInputs? = null
+    @JvmStatic
+    fun ensureList(ctx: Context, modeInt: Int) {
+        val inputs = ListInputs(
+            EngineFinder.lastScanVoices,
+            modeInt,
+            requiredLangs(modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
+                EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang),
+            if (modeInt == 3) EngineFinder.builtInEngine else "",
+            java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag(),
+            java.util.Locale.getDefault().toLanguageTag()
+        )
+        // Nothing to build from yet: no scan has been applied or restored in this
+        // process (a screen brought back straight after the process was ended,
+        // before the saved scan is read). The list loaded from the stored copy
+        // stays, and nothing is written -- a rebuild here would be an empty list
+        // saved over the stored one.
+        val nothingKnown = inputs.voices.isEmpty() && EngineFinder.scanState.value.applied == 0
+        val built = listBuiltFrom
+        if (!nothingKnown && (built == null || built.voices !== inputs.voices || built != inputs)) {
+            persistLanguages(ctx)
+            replaceAll(rebuildFromScan(ctx, false, modeInt, inputs.required, inputs.voices))
+            listBuiltFrom = inputs
+            persistLanguages(ctx, later = true)
+        }
+        // Told every time, as every rebuild told it: a language selected or
+        // disabled since (Languages screen, the configuration menu) changes the
+        // detector's hints, and they reach the native core only here (s0(), see
+        // pushLanguageSets). An unchanged set of hints costs no call. The scan's
+        // own rebuild is told here too, which is AutoTTS's shape (it pushes in
+        // the same block as its post-scan rebuild, NewSettingsActivity:483); the
+        // scan therefore no longer pushes a second time after calling this.
+        EasyVoiceTtsService.pushLanguageSets()
+    }
+    // What the System voice configuration tab and Voice setup show, in list order:
+    // the selected languages (Google mode: those the built-in engine speaks); in
+    // Dual languages mode the two it reads, English and the dual language. The
+    // index a row has here is the `lang_index` Voice setup is opened with. One
+    // definition for the labels, the engines and the entries, where three walks
+    // used to repeat it. Mode 0 ("none") is not reachable from the screens; it
+    // keeps what its enabled-only list gave.
+    @JvmStatic
+    fun voiceView(modeInt: Int): List<LangEntry> = synchronized(languages) {
+        val builtIn = EngineFinder.builtInEngine
+        val dual = EasyVoiceTtsService.dualLang
+        val out = ArrayList<LangEntry>()
+        var position = 0
+        while (position < languages.size) {
+            val entry = languages[position]
+            position++
+            val dualPair = entry.iso3.equals("eng", true) || entry.iso3.equals(dual, true)
+            val shown = when (modeInt) {
+                2, 4, 5 -> !entry.disabled
+                3 -> !entry.disabled && entry.enginePkgs.contains(builtIn)
+                1 -> dualPair
+                else -> dualPair && !entry.disabled
+            }
+            if (shown) out.add(entry)
+        }
+        out
+    }
+    @JvmStatic
+    fun voiceEntryAt(modeInt: Int, position: Int): LangEntry? = voiceView(modeInt).getOrNull(position)
     // THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane
     // layak ... application ko aur fast"). Every lookup -- a language's engine,
     // locale, variant and sliders, whether a language is available, the voice a
@@ -600,58 +696,10 @@ object LangStore {
         }
         return out
     }
-    @JvmStatic
-    fun dualLangList(ctx: Context, dualLang: String, voices: List<EngineFinder.ScanVoice>): ArrayList<LangEntry> {
-        // One row per language here too (see rebuildFromScan): English listed as
-        // en_US by one engine and eng_USA by another is ONE row, named "English".
-        val seenNames = ArrayList<String>()
-        val builtIso3 = HashSet<String>()
-        val out = ArrayList<LangEntry>()
-        val settings = prefs(ctx)
-        for (scanVoice in voices) {
-            val named = languageNames(scanVoice.locale)
-            val name = named.shown
-            val iso3 = named.iso3
-            if (!iso3.equals("eng", true) && !iso3.equals(dualLang, true) || seenNames.contains(name)) continue
-            if (!builtIso3.add(iso3.lowercase(java.util.Locale.ROOT))) continue
-            seenNames.add(name)
-            val entry = LangEntry(named.listName, iso3, 100, 100, 100, "", "", "*Default")
-            entry.volume = settings[intPreferencesKey(iso3 + "_volume")] ?: 100
-            entry.pitch = settings[intPreferencesKey(iso3 + "_pitch")] ?: 100
-            entry.speed = settings[intPreferencesKey(iso3 + "_speed")] ?: 100
-            entry.variant = settings[stringPreferencesKey(iso3 + "_variant")] ?: "*Default"
-            entry.enginePkg = ""
-            entry.localeTag = ""
-            entry.disabled = settings[booleanPreferencesKey(iso3 + "_disabled")] ?: false
-            val stored = settings[stringPreferencesKey(iso3)] ?: ""
-            if (stored != "") {
-                val parts = stored.split("#")
-                if (parts.size >= 2) { entry.enginePkg = parts[0]; entry.localeTag = parts[1] }
-            }
-            out.add(entry)
-        }
-        val sorted = sortedByName(out) { it.displayName }
-        out.clear(); out.addAll(sorted)
-        return out
-    }
-    @JvmStatic
     // 5.7.7.26 wraps every c3.n accessor that walks the language list in
     // synchronized (c) -- eleven methods, all reads and persists. The writes
     // live outside c3.n and stay unguarded there, so they stay unguarded here
     // too. Kotlin monitors are reentrant, so nesting these costs nothing.
-    fun dualLanguageLabels(dualLang: String): ArrayList<String> {
-        synchronized(languages) {
-            val out = ArrayList<String>()
-            var index = 0
-            while (index < languages.size) {
-                val entry = languages[index]
-                index++
-                if (!entry.iso3.equals("eng", true) && !entry.iso3.equals(dualLang, true)) continue
-                out.add(entry.displayName + " (" + entry.iso3 + ")")
-            }
-            return out
-        }
-    }
     @JvmStatic
     fun languageLabelsFor(pkg: String?): ArrayList<String> {
         synchronized(languages) {
@@ -1282,7 +1330,17 @@ object LangStore {
         putLanguages(editor, snapshot())
         putMode(editor)
         putFlags(editor)
-        write(ctx) { it += editor }
+        // QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the
+        // settings are read once per process; this is its copy on disk. Every
+        // leave of four screens and every Previous/Next on Voice setup used to
+        // stand the main thread still until the file was written (measured with
+        // DataStore 1.3.0: 1.0-1.5 ms with nothing changed, ~2.4 ms with one value).
+        // The queue is one write at a time and in order, so nothing that reads the
+        // stored copy afterwards (ensureList's rebuild, the scan's) reads it before
+        // this has landed. Stated: a process killed within milliseconds of leaving
+        // a screen can lose that last change; the file itself is never torn
+        // (DataStore writes a temporary file and renames it).
+        writeLater(ctx) { it += editor }
         if (engines != null) publishEngines(engines)
         if (voices != null) publishVoices(voices)
     }

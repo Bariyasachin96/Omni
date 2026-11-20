@@ -62,7 +62,10 @@ with open(out, "w", encoding="utf-8") as f:
     f.write(cls(new_ls, "LangEntry").replace("LangStore.listVersion", "Lists.listVersion") + "\n")
     f.write("object OldLS {\n val languages get() = Lists.languages\n" +
             "\n".join(lift(old_ls, n) for n in OLD) + "\n}\n")
+    # replaceAll forgets what ensureList built the list from (2026-11-20); the
+    # field is all this harness needs of ensureList.
     f.write("object NewLS {\n val languages get() = Lists.languages\n val listVersion get() = Lists.listVersion\n" +
+            " @Volatile var listBuiltFrom: Any? = null\n" +
             re.search(r"    class LoadPlan\(.*?\)\n", new_text, re.S).group(0) +
             re.search(r"    private class Index\(.*?\)\n", new_text).group(0).replace("private class", "class") +
             re.search(r"    private var index: Index\? = null\n", new_text).group(0) +

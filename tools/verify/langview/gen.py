@@ -1,0 +1,67 @@
+# Lifts the language list's builders and the screens' views, old (a ref: every
+# screen rebuilt its own list) and new (the tree: one kept list, rebuilt only when
+# its inputs change, filtered for each screen), into one Kotlin file.
+import re, sys, os
+old_ls, new_ls, old_vr, new_vr, driver, out = sys.argv[1:7]
+NEG = os.environ.get("EV_NEG", "")
+def match(t, j, o="{", c="}"):
+    d = 0
+    while True:
+        ch = t[j]
+        if ch == o: d += 1
+        elif ch == c:
+            d -= 1
+            if d == 0: return j
+        elif ch == '"':
+            j += 1
+            while t[j] != '"':
+                if t[j] == "\\": j += 1
+                j += 1
+        j += 1
+def block(t, head):
+    i = t.index(head); j = t.index("{", i); return t[i:match(t, j) + 1]
+def line(t, head):
+    i = t.index(head); return t[i:t.index("\n", i)]
+def clean(s, store):
+    s = s.replace("@JvmStatic\n", "").replace("@JvmStatic ", "").replace("private fun ", "fun ").replace("private val ", "val ")
+    return s.replace("LangStore.", store + ".")
+o = open(old_ls).read(); n = open(new_ls).read(); ov = open(old_vr).read(); nv = open(new_vr).read()
+def naming(t):
+    k = t.index("    class LanguageNames("); cls = t[k:t.index("\n", k)]
+    k = t.index("    @Volatile private var namesTable"); tab = t[k:t.index("\n", t.index("\n", k) + 1)]
+    return "\n".join([block(t, "private val twoLetterOf"), block(t, "fun languageListName("), cls, tab.replace("private var", "var"),
+                      block(t, "fun languageNames("), block(t, "fun <T> sortedByName(")])
+COMMON = ["fun rebuildFromScan(", "fun requiredLangs(", "fun availableLanguagesFor(", "fun languageLabelsFor(", "fun languageCodesFor("]
+ens = block(n, "fun ensureList(")
+if NEG == "norequired": ens = ens.replace("built != inputs", "built.copy(required = inputs.required) != inputs")
+if NEG == "nolocale":   ens = ens.replace("built != inputs", "built.copy(displayLocale = inputs.displayLocale, defaultLocale = inputs.defaultLocale) != inputs")
+if NEG == "noscan":     ens = ens.replace("built.voices !== inputs.voices || built != inputs", "built.copy(voices = inputs.voices) != inputs")
+if NEG == "noflush":    ens = ens.replace("            persistLanguages(ctx)\n", "", 1)
+if NEG == "nopush":     ens = ens.replace("        EasyVoiceTtsService.pushLanguageSets()\n", "")
+if NEG in ("norequired", "nolocale", "noscan", "noflush", "nopush") and ens == block(n, "fun ensureList("):
+    sys.exit("negative " + NEG + " did not apply")
+k = n.index("    private data class ListInputs("); inputs_cls = n[k:match(n, n.index("(", k), "(", ")") + 1]
+view = block(n, "fun voiceView(")
+if NEG == "noview":     # the selected-only view shows every language
+    assert "2, 4, 5 -> !entry.disabled" in view
+    view = view.replace("2, 4, 5 -> !entry.disabled", "2, 4, 5 -> true")
+new_vr_eng = line(nv, "fun voiceLanguageEngines(") + "\n" + nv[nv.index("\n", nv.index("fun voiceLanguageEngines(")) + 1:].split("\n", 1)[0]
+with open(out, "w") as f:
+    f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\nimport java.util.Locale\n')
+    k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v") + "\n")
+    f.write("object Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
+    for tag, t, extra in (("OldLS", o, [block(o, "fun dualLangList("), block(o, "fun dualLanguageLabels(")]),
+                          ("NewLS", n, [inputs_cls.replace("private data class", "data class"), "    @Volatile var listBuiltFrom: ListInputs? = null",
+                                        ens, view, line(n, "fun voiceEntryAt(")])):
+        body = "\n".join([naming(t)] + [block(t, h) for h in COMMON] + extra)
+        f.write("object " + tag + " {\n val languages = java.util.ArrayList<LangEntry>()\n var rebuilds = 0\n"
+                " val store = HashMap<String, Any>()\n fun prefs(c: Context) = Prefs(store)\n"
+                " fun write(c: Context, block: (Editor) -> Unit) { block(Editor(store)) }\n"
+                " fun writeLater(c: Context, block: (Editor) -> Unit) { block(Editor(store)) }\n"
+                + (" fun persistLanguages(c: Context, later: Boolean = false) { }\n" if tag == "OldLS" else
+                   " fun persistLanguages(c: Context, later: Boolean = false) { Harness.flush(this.languages, store) }\n")
+                + " fun replaceAll(fresh: List<LangEntry>) { " + ("" if tag == "OldLS" else "listBuiltFrom = null; ") + "rebuilds++; languages.clear(); languages.addAll(fresh) }\n"
+                + clean(body, tag) + "\n}\n")
+    f.write("object OldScreens {\n" + clean(block(ov, "fun voiceLanguageLabels("), "OldLS") + "\n" + clean(block(ov, "fun voiceLanguageEngines("), "OldLS") + "\n}\n")
+    f.write("object NewScreens {\n" + clean(block(nv, "fun voiceLanguageLabels("), "NewLS") + "\n" + clean(new_vr_eng, "NewLS") + "\n}\n")
+    f.write(open(driver).read())

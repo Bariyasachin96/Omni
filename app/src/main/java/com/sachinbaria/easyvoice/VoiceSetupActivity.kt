@@ -188,7 +188,7 @@ class VoiceSetupActivity : EvActivity() {
             setTitle(appLanguageLabel(iso3))
             return
         }
-        val entry = LangStore.entryAt(langIndex)
+        val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), langIndex)
         if (entry != null) setTitle(entry.displayName + " (" + entry.iso3 + ")")
     }
     // What this screen changed, to the file: the main setup, or the app's voice

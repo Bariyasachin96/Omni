@@ -78,8 +78,14 @@ fi
 
 echo
 echo "then each rule, broken on purpose:"
-run "#1  drop a push from a rebuild site" "#1" \
-    "sed -i '/EasyVoiceTtsService.pushLanguageSets()/d' $K/ModesScreen.kt"
+run "#1  drop the push from ensureList" "#1" \
+    "sed -i '/EasyVoiceTtsService.pushLanguageSets()/d' $K/LangStore.kt"
+run "#1  drop the push after reloading a missing list" "#1" \
+    "perl -0pi -e 's{(this is that\.\n\s+)pushLanguageSets\(\)\n}{\$1\n}' $K/EasyVoiceTtsService.kt"
+run "#1  drop the push after the service loads its list" "#1" \
+    "sed -i '/try { pushLanguageSets() } catch/d' $K/EasyVoiceTtsService.kt"
+run "#1  load the stored list from a screen" "#1" \
+    "perl -0pi -e 's/(LangStore\.ensureList\(context, modeIntOf\(mode\)\))/LangStore.loadLanguages(context); \$1/' $K/ModesScreen.kt"
 run "#2  push hints from the synthesis path" "#2" \
     "perl -0pi -e 's/\n(\s+)refreshEnabledLangs\(\)\n/\n\$1pushLanguageSets()\n/' $K/EasyVoiceTtsService.kt"
 run "#3  nest a lock in the list monitor" "#3" \

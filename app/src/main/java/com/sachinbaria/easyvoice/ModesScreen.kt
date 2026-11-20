@@ -49,18 +49,6 @@ fun modeIntOf(mode: String): Int =
 // ours to make. Do not reintroduce it: the mode is hidden, not converted.
 private fun shownMode(stored: String): String =
     if (stored == "none") "auto" else stored
-private fun rebuildLanguagesFor(context: android.content.Context, modeInt: Int) {
-    val required = LangStore.requiredLangs(modeInt,
-        EasyVoiceTtsService.autoLang,
-        EasyVoiceTtsService.dualLang,
-        EasyVoiceTtsService.mixLatinLang,
-        EasyVoiceTtsService.mixNonLatinLang)
-    LangStore.persistLanguages(context)
-    LangStore.replaceAll(LangStore.rebuildFromScan(context, false, modeInt, required, EngineFinder.lastScanVoices))
-    // Every AutoTTS radio ends with n.x(ctx); c.clear(); c.addAll(n.g(a,false));
-    // AutoTtsService.s0(). The first three are the lines above; this is s0.
-    EasyVoiceTtsService.pushLanguageSets()
-}
 // THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW
 // (owner, 2026-09-09): *"har ek mode ka jo settings button aata hai ... thoda
 // upar ki taraf hai ... jahan per FAB button aata hai, bottom right corner per,
@@ -91,7 +79,7 @@ fun ModesScreen(
         val mode = shownMode(LangStore.readingMode())
         selectedMode = mode
         LangStore.setReadingMode(mode)
-        rebuildLanguagesFor(context, modeIntOf(mode))
+        LangStore.ensureList(context, modeIntOf(mode))
         onModeChanged(mode)
     }
     ResponsiveContent {
@@ -125,7 +113,7 @@ fun ModesScreen(
                     if (mode != selectedMode) haptic.toggled(true)
                     selectedMode = mode
                     LangStore.setReadingMode(mode)
-                    rebuildLanguagesFor(context, modeIntOf(mode))
+                    LangStore.ensureList(context, modeIntOf(mode))
                     onModeChanged(mode)
                 }
                 // ONE Row, not two. There used to be an outer Row holding this
@@ -322,7 +310,7 @@ fun ModeSettingsScreen(mode: String) {
         // Exactly what onModeSelected(settingsOnlyForMode) did in the View version:
         // write the reading mode, then rebuild the language list for it.
         LangStore.setReadingMode(mode)
-        rebuildLanguagesFor(context, modeInt)
+        LangStore.ensureList(context, modeInt)
         val loadedCodes = ArrayList<String>()
         // Under the list monitor -- see LangStore.replaceAll.
         synchronized(LangStore.languages) {

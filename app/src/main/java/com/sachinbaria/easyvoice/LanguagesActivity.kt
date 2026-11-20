@@ -175,21 +175,23 @@ fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (
         // treatment every other selectable option in the app carries
         // (owner, 2026-09-17). bodyMedium is Material's 14sp Normal role and
         // `primary` is PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the black
-        // page. Through ListItemDefaults' own headlineColor hook rather than a
+        // page. Through ListItemDefaults' own contentColor hook rather than a
         // colour on the Text, so the disabled treatment stays Material's.
-        headlineContent = {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-        },
         leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
-            headlineColor = MaterialTheme.colorScheme.primary
+            contentColor = MaterialTheme.colorScheme.primary
         ),
         modifier = Modifier
+            // MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is
+            // deprecated, and the new one puts its own semantics(mergeDescendants = true)
+            // AFTER the caller's modifier -- read in 1.5.0's InteractiveListItem -- where
+            // the clearing node below resets it (Compose UI 1.13.0's
+            // LayoutNode.calculateSemanticsConfiguration walks tail to head and a clearing
+            // node starts the config afresh). The old ListItem's Surface carried the same
+            // merge node AHEAD of the caller's modifier, so it stays here, first: the row
+            // is the one merging, cleared node it always was.
+            .semantics(mergeDescendants = true) {}
             // `toggleable` is the control: the touch, the Checkbox role, the
             // checked state and the click (owner, 2026-09-29: components, not
             // states written by hand). Added: the NAME (INVARIANTS #7) and the
@@ -209,7 +211,13 @@ fun LanguageCheckRow(label: String, checked: Boolean, position: Int, onToggle: (
                 contentDescription = label
                 collectionItemInfo = CollectionItemInfo(position, 1, 0, 1)
             }
-    )
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
 }
 @Composable
 fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
@@ -233,27 +241,22 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
     }
     val modeInt = when (readingMode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
     val loaded = remember {
-        val required = LangStore.requiredLangs(modeInt, EasyVoiceTtsService.autoLang,
-            EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
-        LangStore.persistLanguages(context)
-        LangStore.replaceAll(
-            if (modeInt == 1) LangStore.dualLangList(context, EasyVoiceTtsService.dualLang, EngineFinder.lastScanVoices)
-            else LangStore.rebuildFromScan(context, false, modeInt, required, EngineFinder.lastScanVoices)
-        )
-        // s0(), as c3/k.java:1299 does after rebuilding for this same screen.
-        EasyVoiceTtsService.pushLanguageSets()
+        // The list kept in memory (LangStore.ensureList builds it only when the
+        // scan, the mode, the languages the mode needs or the phone's language
+        // changed). An app in Dual languages mode is offered the two languages
+        // that mode reads, the Dual view of the same list -- not a second list
+        // put in its place.
+        LangStore.ensureList(context, modeInt)
         val pkgFilter = if (readingMode == "google") EngineFinder.builtInEngine else null
-        val loadedLabels = LangStore.languageLabelsFor(pkgFilter)
-        val loadedCodes = LangStore.languageCodesFor(pkgFilter)
+        val dualPair = if (modeInt == 1) LangStore.voiceView(1) else null
+        val loadedLabels = dualPair?.map { it.displayName + " (" + it.iso3 + ")" } ?: LangStore.languageLabelsFor(pkgFilter)
+        val loadedCodes = dualPair?.map { it.iso3 } ?: LangStore.languageCodesFor(pkgFilter)
         val loadedChecked = if (appPkg != null) {
             // The app's own ticks; the main list's flags are not touched.
             val mine = EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.map { it.iso3 }?.toHashSet() ?: HashSet()
             ArrayList(loadedCodes.map { mine.contains(it) })
         } else LangStore.checkedStatesFor(pkgFilter, modeInt, EasyVoiceTtsService.autoLang,
             EasyVoiceTtsService.dualLang, EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang)
-        // Not waited for: the screen is drawing. The first persist above waits,
-        // because the rebuild reads those keys back.
-        LangStore.persistLanguages(context, later = true)
         Triple(loadedLabels, loadedCodes, loadedChecked)
     }
     val labels = loaded.first

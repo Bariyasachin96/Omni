@@ -96,6 +96,15 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   engine shapes, random scans; junk decodes to null (EV_NEG=noscript|noctor|nocatch FAIL)
     tools/verify/usageaccess/run.sh      # usage access answered from memory, its AppOps watch: right once a change is
                                          #   reported, nothing kept without the watch (EV_NEG=nogen|noclear|refused|nowatch FAIL)
+    tools/verify/langview/run.sh [ref]   # one language list kept per mode, every screen a view (INVARIANTS #38) vs the ref's
+                                         #   per-screen rebuilds: same screens, no stale list, the native sets always told
+                                         #   (EV_NEG=norequired|nolocale|noscan|noflush|nopush|noview FAIL)
+    tools/verify/writequeue/run.sh       # LangStore's write queue on the real DataStore: a waiting write lands after every
+                                         #   queued one; the main thread's cost of a save, waited vs queued (EV_NEG=parallel FAILS)
+    tools/verify/voicerows/run.sh [ref]  # a language's voice rows from an index + Test's country map vs the ref's walks
+                                         #   (EV_NEG=noinvalidate|nocase FAIL)
+    tools/verify/enginetest/run.sh [ref] # Test's script check, the ref's sample table vs the system's (ICU UScript)
+                                         #   (EV_NEG=noscript|nosubtag FAIL; fetches ICU4J 79.1, Android's ICU, once)
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
                                          #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)

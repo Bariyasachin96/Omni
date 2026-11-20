@@ -1404,3 +1404,81 @@ objects with the same content and then edited: 0 differ; `EV_NEG=noinvalidate|no
 `tools/verify/rebuild` under four default locales (`EV_NEG=nolocale` FAILS).
 `tools/verify/voicenow` (the voice loads vs the last commit: same voice on every chunk, never more
 binder calls; `EV_NEG=nomemory` FAILS). `tools/verify/scanyield` (#36).
+
+## 38. One language list per mode is kept in memory; every screen is a view of it, and no screen waits for the disk
+*(owner, 2026-11-20: "Baki vah Charon chijon kar do" -- the RAM items of the audit -- with the
+2026-11-19 rule "alternative mein purana wala kuchh nahin rakhna hai")*
+
+Before, every screen rebuilt the language list from the scan when it opened: the System voice
+configuration tab, Voice setup, the Languages screen, the Modes tab (its own
+`rebuildLanguagesFor`), the scan's own publish -- each a `rebuildFromScan` over every scanned
+voice, a `replaceAll` and two writes of the whole list. Voice setup's rebuild kept only the
+selected languages (`onlyEnabled = true`), and dual mode built a two-entry list (`dualLangList`),
+each written over the same static the other screens and the service read.
+
+Now:
+* **`LangStore.ensureList(ctx, modeInt)` is the one rebuild.** It rebuilds only when what the
+  list is built from changed: the scan's voice list (by identity), the mode, the mode's required
+  languages, the built-in engine (Google mode) and the phone's display and default locale
+  (`ListInputs`). Before rebuilding it WAITS for its own `persistLanguages` -- the FIFO write
+  queue lands every queued edit first, so the rebuild reads no stale flag -- and saves the result
+  queued. With no scan applied or restored in this process it keeps the stored list and writes
+  nothing (a rebuild there would be an empty list saved over the stored one). `replaceAll` forgets
+  what the list was built from (`listBuiltFrom = null`), so a list loaded from the disk is built
+  again on the next screen. **It pushes at its own end, always** (s0; an unchanged set of hints
+  costs no call), and the scan no longer pushes a second time after calling it.
+* **Screens read views of the one list** (`LangStore.voiceView(modeInt)`, `voiceEntryAt`): modes
+  2, 4, 5 the selected languages; 3 those the built-in engine speaks; 1 English and the dual
+  language; 0 those two when selected. `dualLangList`, `dualLanguageLabels` and
+  `ModesScreen.rebuildLanguagesFor` are gone.
+* **`persistAll` is queued** (`writeLater`), not waited for: leaving four screens and every
+  Previous/Next on Voice setup no longer blocks the main thread on DataStore. The order is what
+  keeps it safe: one write at a time, first in first out, so a waiting write made later returns
+  only once every queued one has landed. Stated risk: an edit queued in the last moment before
+  the process is killed can be lost, as with any queued write.
+* A language's voice rows come from an index (`EngineFinder.rowsFor`, rebuilt only when the scan's
+  voice list is a new object), its row labels are made once per row list, and the country-code
+  map for Test is built once per process.
+
+**invariants.sh #1** checks the push INSIDE the functions now (`ensureList`: `replaceAll` then the
+push; `reloadLanguagesIfMissing`: `loadLanguages` then the push; `onCreate`: `loadAllSettings()`
+then the push; `loadLanguages` called from nowhere else; any other rebuild pushes in its own
+file). Its old loop skipped LangStore.kt, so once the rebuild moved there it checked nothing --
+the selftest reported "#1 NOT CAUGHT". Four negatives now.
+
+Proof: `tools/verify/langview` (the ref's per-screen rebuilds against the kept list, screen by
+screen, over random histories of scans, mode changes, selections, Voice setup Previous/Next and
+locale changes: e.g. 69,316 visits, rebuilds 69,316 -> 29,430, 0 screens shown a stale list, 0
+visits that did not tell the native sets; `EV_NEG=norequired|nolocale|noscan|noflush|nopush|noview`
+FAIL -- the counts move by a few hundred between runs because queued writes land on another
+thread). `tools/verify/writequeue` (the real `write`/`writeLater` on DataStore 1.3.0: 2,301
+queued writes checked after a waiting write, 0 not landed; a 1,000-key save costs the main thread
+1.97 ms median waited, 0.001 ms queued; `EV_NEG=parallel` FAILS, 260 not landed).
+`tools/verify/voicerows` (3,000 scans, 263,679 row lookups and 1,008 country codes against the
+old walks: IDENTICAL; `EV_NEG=noinvalidate|nocase` FAIL).
+
+## 39. Test speaks the engine's own sample sentence, or nothing; nothing of it is saved
+*(owner, 2026-11-20: "Vakya sev karne ki jarurat kya hai ... directly system Sahi test jo hai na
+Lo ... jo engine Hai vahan Se Hi directly")*
+
+The Test button asks the voice's engine for its sample sentence (`ACTION_GET_SAMPLE_TEXT`, the
+call Android Settings makes) and speaks it. If the engine has none for that language, or answers
+in another script, nothing is spoken and a toast says the engine has no sample sentence for it.
+**There is no table of our own** (`SampleTexts.kt`, AutoTTS's c3.f0, is deleted) and **nothing is
+written to storage**: the engine's answer is kept for the process only (`EngineSample`), so a
+second Test of the same voice does not open the engine's activity again.
+
+The script check (`VoiceRows.fitsLanguage`) asks the system, not a table: the locale's script
+subtag (`sr-Latn`), else ICU's `UScript.getCode` for the language, mapped to our script ids
+through one letter of each script (`UnicodeSet.applyIntPropertyValue(UProperty.SCRIPT, ...)`). A
+language the system knows no script for accepts the engine's sentence.
+
+Our own engine's `GetSampleText` (what Android Settings asks Easy Voice) answers
+`LANG_NOT_SUPPORTED`, so Settings speaks its own default sentence -- AOSP's
+`onSampleTextReceived` uses the engine's text only for `LANG_AVAILABLE` with `EXTRA_SAMPLE_TEXT`.
+
+Proof: `tools/verify/enginetest` (184 languages, 33,856 language-sentence pairs, the old
+table-based check against the system's: the same decisions except the two the system explains --
+AutoTTS's table keyed Pashto as `pas`, another language ICU knows no script for, and the system
+gives Santali Ol Chiki; English for Hindi refused, Latin Serbian for an sr-Latn voice accepted;
+`EV_NEG=noscript|nosubtag` FAIL).

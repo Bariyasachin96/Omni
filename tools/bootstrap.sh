@@ -139,6 +139,10 @@ fi
 # because it is cheap and a stale one is exactly the defect it replaced.
 if (cd "$ROOT" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q --no-configuration-cache \
       -I tools/check/classpath.init.gradle.kts -PevOut="$CACHE/androidx-classpath.txt" :app:evClasspath) >/dev/null 2>&1; then
+  # the fingerprint tools/check/minsdk-api.sh compares to tell a classpath made
+  # for other library versions (its cp_key, the same three files)
+  cat "$ROOT/gradle/libs.versions.toml" "$ROOT/gradle/wrapper/gradle-wrapper.properties" "$ROOT/app/build.gradle.kts" |
+    sha256sum | cut -c1-64 > "$CACHE/androidx-classpath.key"
   echo "androidx cp    ok ($(wc -l < "$CACHE/androidx-classpath.txt") jars, from Gradle)"
 else
   rm -f "$CACHE/androidx-classpath.txt"

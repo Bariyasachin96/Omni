@@ -131,7 +131,6 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                     // stays its own focus stop beside it, as before.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ListItem(
-                            headlineContent = { Text(labels[index]) },
                             supportingContent = { Text(status) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             // A LIST ITEM, not a button: `clickable(onClickLabel)`
@@ -145,13 +144,22 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                             // subtree, which is how builds 832 and 833 lost the
                             // three-dot menu. That is why the button is a sibling.
                             modifier = Modifier
+                                // MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is
+                                // deprecated, and the new one puts its own semantics(mergeDescendants = true)
+                                // AFTER the caller's modifier -- read in 1.5.0's InteractiveListItem -- where
+                                // the clearing node below resets it (Compose UI 1.13.0's
+                                // LayoutNode.calculateSemanticsConfiguration walks tail to head and a clearing
+                                // node starts the config afresh). The old ListItem's Surface carried the same
+                                // merge node AHEAD of the caller's modifier, so it stays here, first: the row
+                                // is the one merging, cleared node it always was.
+                                .semantics(mergeDescendants = true) {}
                                 .weight(1f)
                                 .clickable(onClickLabel = setUpLabel) { onLanguage(index) }
                                 .clearAndSetSemantics {
                                     contentDescription = labels[index] + ", " + status
                                     collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
                                 }
-                        )
+                        ) { Text(labels[index]) }
                         Box(modifier = Modifier.padding(end = 8.dp)) {
                             IconButton(
                                 onClick = { menuOpen = true },

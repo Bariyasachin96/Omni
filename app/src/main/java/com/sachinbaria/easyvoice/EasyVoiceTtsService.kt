@@ -3370,10 +3370,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // Per utterance. Detect sets only -- pushing the hints from here was a
     // regression: LangStore.languages is a shared static that the settings
-    // screens rebuild, and not always whole (dualLangList is two entries,
-    // voiceLanguageLabels uses onlyEnabled = true), so re-deriving the hints on
-    // every utterance let a visit to the Configuration tab leave CLD2 hinting at
-    // two languages for the rest of the process. AutoTTS rebuilds its hint set
+    // screens rebuilt then, and not always whole (a two-entry Dual list, an
+    // enabled-only list), so re-deriving the hints on every utterance let a visit
+    // to the Configuration tab leave CLD2 hinting at two languages for the rest of
+    // the process. Since 2026-11-20 it is one list, built only when its inputs
+    // change (LangStore.ensureList), and the rule stands. AutoTTS rebuilds its hint set
     // (c3.n.f) only inside s0(), which it never calls from onSynthesizeText.
     private fun refreshEnabledLangs() {
         pushDetectSetsOnly()

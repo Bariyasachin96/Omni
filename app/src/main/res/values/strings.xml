@@ -8,10 +8,8 @@
   <xliff:g>, as developer.android.com's localization guide says.
 
   NOT here, on purpose (not the app's screens): the persistent notification,
-  the sentence spoken when a voice has no sample, the sample text returned to
-  Android's settings, the log's share subject, log lines, the per-language
-  sample sentences (SampleTexts.kt, each in its own language), language and
-  engine names (from the system and the engines), and the About page's own words
+  the log's share subject, log lines, language and engine names (from the system
+  and the engines), and the About page's own words
   about its developer (owner, 2026-11-04: never translated): the team, the
   developer and maintainer, the thanks and the helpers' names, the Telegram
   channel and the copyright, kept in AboutActivity.kt. The user guide is
@@ -30,8 +28,8 @@
     <string name="toast_language_disabled"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> disabled</string>
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_main_settings">Main Settings</string>
-    <string name="tab_configuration">Configuration</string>
-    <string name="tab_per_app">App configuration</string>
+    <string name="tab_configuration">System voice configuration</string>
+    <string name="tab_per_app">App voice configuration</string>
     <string name="tab_advanced">Advanced</string>
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
@@ -143,6 +141,8 @@
     <!-- Button: speaks a sample sentence with the chosen voice. -->
     <string name="test_voice">Test</string>
     <string name="toast_test_error">Test unknown error</string>
+    <!-- Toast after Test when the voice's engine gave no sample sentence of its own for this language (or one in another language's script). Nothing is read then. -->
+    <string name="toast_test_no_sample">This voice engine has no sample sentence for this language</string>
     <!-- Slider names. -->
     <string name="speed">Speed</string>
     <string name="volume">Volume</string>
@@ -164,7 +164,7 @@
     <!-- Dropdown option: the voice engine's own default variant. The asterisk marks it as special. -->
     <string name="variant_default">*Default</string>
 
-    <!-- Configuration tab -->
+    <!-- System voice configuration tab (named so on 2026-11-20; it was "Configuration") -->
     <string name="config_header">Set up voices</string>
     <string name="config_intro">Choose a language to set up its voice.</string>
     <string name="config_empty">No languages are set up yet. Use Add language to pick some.</string>
@@ -212,16 +212,16 @@
          "Per-app voice"): an app chosen here reads with the languages, TTS and
          voices set up for it, as the Configuration tab sets them up for every
          app. -->
-    <!-- Heading of the App configuration tab. -->
-    <string name="per_app_voice_header">App configuration</string>
+    <!-- Heading of the App voice configuration tab (named so on 2026-11-20; it was "App configuration"). -->
+    <string name="per_app_voice_header">App voice configuration</string>
     <!-- Switch that turns the app configurations on. -->
-    <string name="per_app_voice">Use app configuration</string>
+    <string name="per_app_voice">Use app voice configuration</string>
     <!-- Under the switch. Turning it on opens Android's usage access page for the app; there is no pop-up for this permission. -->
     <string name="per_app_voice_description">When this is on, an app on the list below reads with the languages and voices set up for it. Turning it on asks for usage access, so <xliff:g id="app_name">Easy Voice</xliff:g> can tell which app is open; this stays on your phone.</string>
     <!-- Toast when the switch was turned back off because usage access is not given. -->
-    <string name="per_app_usage_access_off">Usage access is off, so App configuration is turned off.</string>
+    <string name="per_app_usage_access_off">Usage access is off, so App voice configuration is turned off.</string>
     <!-- Toast when this phone has no usage access page to open. -->
-    <string name="per_app_usage_access_unavailable">This phone has no usage access page, so App configuration cannot be turned on.</string>
+    <string name="per_app_usage_access_unavailable">This phone has no usage access page, so App voice configuration cannot be turned on.</string>
     <!-- Heading above the list of apps chosen for their own configuration. -->
     <string name="per_app_apps_header">Apps</string>
     <string name="per_app_no_apps">No apps yet. Use Add app to choose the apps that should have their own configuration.</string>
@@ -231,13 +231,13 @@
     <string name="per_app_open">Set up this app</string>
     <!-- Menu item: take the app off the list but keep its setup. -->
     <string name="per_app_remove_app">Remove app</string>
-    <string name="per_app_removed">Removed <xliff:g id="item" example="WhatsApp">%1$s</xliff:g></string>
+    <string name="per_app_removed">Removed <xliff:g id="app" example="WhatsApp">%1$s</xliff:g></string>
     <!-- Shown under an app that has no languages set up yet. -->
     <string name="per_app_no_languages">No languages yet</string>
     <!-- Title of the screen that lists every app on the phone. -->
     <string name="apps_title">Apps</string>
     <string name="apps_header">Choose apps</string>
-    <string name="apps_intro">Select the apps that should have their own configuration. Then open an app on the App configuration tab to pick its languages and voices.</string>
+    <string name="apps_intro">Select the apps that should have their own configuration.</string>
     <string name="search_apps">Search apps</string>
     <!-- Filter that shows only the selected apps. -->
     <string name="my_apps">My apps</string>
@@ -247,11 +247,11 @@
     <!-- Shown for the moment the Add app list is being read. -->
     <string name="loading_apps">Reading the apps on this phone.</string>
     <!-- Title of the screen that lists the languages set up for one app. -->
-    <string name="app_config_title">App configuration</string>
-    <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> configuration</string>
+    <string name="app_config_title">App voice configuration</string>
+    <string name="app_voices_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> voice configuration</string>
     <string name="app_voices_list_intro">Choose a language to set up its voice in this app.</string>
     <string name="app_languages_empty">No languages yet. Use Add language to pick the languages this app should read with its own voices.</string>
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
-    <string name="app_languages_intro">Select the languages to set up for this app. While the app is in front, a language selected here is recognised and read with the voice you set for it.</string>
+    <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
 </resources>

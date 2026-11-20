@@ -645,7 +645,7 @@ class AccessibilityChecksTest {
         // The tab's name is the title ALONE since 2026-09-09 -- the ", 2 of 3"
         // it used to carry doubled the position the delegate already derives
         // from PrimaryTabRow's selectableGroup.
-        rule.onNodeWithContentDescription("Configuration").performClick()
+        rule.onNodeWithContentDescription("System voice configuration").performClick()
         // Acting on the button is what puts the page that CONTAINS it through
         // them.
         rule.onNodeWithContentDescription("Add language").performClick()
@@ -879,7 +879,7 @@ class AccessibilityChecksTest {
     fun mainScreenAddAppButton() {
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
-        rule.onNodeWithContentDescription("App configuration").performClick()
+        rule.onNodeWithContentDescription("App voice configuration").performClick()
         rule.onNodeWithContentDescription("Add app").performClick()
         sweepSchemes()
     }

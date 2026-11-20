@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
@@ -83,25 +84,10 @@ fun SettingSwitch(
         if (checked) androidx.compose.ui.R.string.state_on else androidx.compose.ui.R.string.state_off
     )
     ListItem(
-        headlineContent = {
-            // "a small, regular-weight light purple font for option labels"
-            // (owner, 2026-09-17). bodyMedium is Material's 14sp Normal role --
-            // the label was bodyLarge, 16sp -- and the colour is the scheme's
-            // own `primary`, which in this theme is PaletteTokens.Primary80
-            // #D0BCFF at 12.32:1 on the black page. Set through
-            // ListItemDefaults.colors(headlineColor = ...) below rather than on
-            // the Text, because that is the slot's own hook and it keeps the
-            // disabled colour Material's.
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-        },
         trailingContent = { Switch(checked = checked, enabled = enabled, onCheckedChange = null) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
-            headlineColor = MaterialTheme.colorScheme.primary
+            contentColor = MaterialTheme.colorScheme.primary
         ),
         // `toggleable` is the whole control: the touch anywhere on the row,
         // Material's minimum target, the Switch role, the on/off state, the
@@ -120,6 +106,15 @@ fun SettingSwitch(
         // The system's own toggle tick, from the same onValueChange a finger
         // and a double tap both reach -- see HapticFeedback.toggled.
         modifier = Modifier
+            // MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is
+            // deprecated, and the new one puts its own semantics(mergeDescendants = true)
+            // AFTER the caller's modifier -- read in 1.5.0's InteractiveListItem -- where
+            // the clearing node below resets it (Compose UI 1.13.0's
+            // LayoutNode.calculateSemanticsConfiguration walks tail to head and a clearing
+            // node starts the config afresh). The old ListItem's Surface carried the same
+            // merge node AHEAD of the caller's modifier, so it stays here, first: the row
+            // is the one merging, cleared node it always was.
+            .semantics(mergeDescendants = true) {}
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -130,7 +125,21 @@ fun SettingSwitch(
                 contentDescription = label
                 stateDescription = stateWord
             }
-    )
+    ) {
+        // "a small, regular-weight light purple font for option labels"
+        // (owner, 2026-09-17). bodyMedium is Material's 14sp Normal role --
+        // the label was bodyLarge, 16sp -- and the colour is the scheme's
+        // own `primary`, which in this theme is PaletteTokens.Primary80
+        // #D0BCFF at 12.32:1 on the black page. Set through
+        // ListItemDefaults.colors(contentColor = ...) above rather than on
+        // the Text, because that is the slot's own hook and it keeps the
+        // disabled colour Material's.
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
 }
 
 // A description is read on its own swipe, after the control it explains.

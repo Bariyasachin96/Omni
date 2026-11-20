@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -421,14 +423,26 @@ fun ValueSlider(label: String, value: Int, maxValue: Int, onValue: (Int) -> Unit
             onClick = { step(value - SLIDER_BUTTON_STEP) },
             modifier = Modifier.semantics { contentDescription = decrease }
         ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = null) }
+        // MATERIAL3 1.5.0's SLIDER TAKES A SliderState (BOM 2026.11.01, 2026-11-20):
+        // the value-and-callback overload is deprecated, and allWarningsAsErrors
+        // stops the build on it. Read in 1.5.0's Slider.kt: with an onValueChange
+        // the state is NOT written by a drag or a screen reader's setProgress
+        // (dispatchRawDeltaInternal and sliderSemantics call onValueChange
+        // instead), so the value stays the caller's -- the -/+ buttons, Default
+        // and the next language all move it -- and the state is told it on every
+        // composition. That is the deprecated overload's own body, word for word:
+        // `remember(steps, valueRange) { SliderState(value, steps, valueRange) }`
+        // then `state.value = value`. sliderSemantics, the swipe increment and our
+        // state description are unchanged (read in the same file).
+        // 0, not SLIDER_MIN -- AutoTTS never calls setMin, and starting at zero
+        // is what makes AOSP's range/20 increment a whole 25 / 5 / 10.
+        val sliderState = remember(maxValue) { SliderState(value.toFloat(), 0, 0f..maxValue.toFloat()) }
+        sliderState.value = value.toFloat()
         Slider(
-            value = value.toFloat(),
+            state = sliderState,
             // roundToInt, not toInt, and then the same clamp P1() applies: the
             // bar runs from 0 like AutoTTS's, and 10 is enforced here instead.
             onValueChange = { picked -> onValue(clamp(picked.roundToInt())) },
-            // 0, not SLIDER_MIN -- AutoTTS never calls setMin, and starting at
-            // zero is what makes AOSP's range/20 increment a whole 25 / 5 / 10.
-            valueRange = 0f..maxValue.toFloat(),
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                 contentDescription = label
                 // Ours REPLACES the library's percentage, which would be wrong
@@ -470,7 +484,8 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     val appIso3 = remember(appPkg, langIndex) {
         if (appPkg == null) null else EasyVoiceTtsService.perAppSetups[appPkg]?.langs?.getOrNull(langIndex)?.iso3
     }
-    val entry = if (appPkg == null) LangStore.entryAt(langIndex) else null
+    // A position in the view the System voice configuration tab shows (LangStore.voiceView).
+    val entry = remember(langIndex) { if (appPkg == null) LangStore.voiceEntryAt(modeIntOf(readingMode), langIndex) else null }
     if ((appPkg == null && entry == null) || (appPkg != null && appIso3 == null)) {
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -502,7 +517,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     var pitch by remember { mutableIntStateOf(if (appPkg != null) startApp?.pitch ?: 100 else entry?.pitch ?: 100) }
     var dedicated by remember { mutableStateOf(EasyVoiceTtsService.dedicatedEnginesFlag) }
     var backup by remember { mutableStateOf(if (appPkg != null) startApp?.backup ?: false else EasyVoiceTtsService.backupFor(selectedIso)) }
-    val voiceLabels = voiceRows.map { VoiceRows.label(context, it) }
+    // Once per row list (a pick makes a new one), not on every redraw: a slider
+    // step redraws this screen, and each name asks ICU for a country's name.
+    val voiceLabels = remember(voiceRows) { voiceRows.map { VoiceRows.label(context, it) } }
     // Name the heading after the language you opened. It used to read the
     // generic "Voices", so the only thing saying which language these voices
     // belong to was the window title -- announced once on entry and easy to
@@ -589,7 +606,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // settings screen went down with it.
                     onClick = {
                         try {
-                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "")
+                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "") {
+                                Toast.makeText(context, resources.getString(R.string.toast_test_no_sample), Toast.LENGTH_SHORT).show()
+                            }
                         } catch (_: Exception) {
                             Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }

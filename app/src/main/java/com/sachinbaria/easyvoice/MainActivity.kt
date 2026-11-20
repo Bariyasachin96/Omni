@@ -159,7 +159,7 @@ class MainActivity : EvActivity() {
                     // guard onRowToggled has -- but its settings can still go, so
                     // do that much and say why it stays.
                     onDeleteConfiguration = { index ->
-                        val entry = LangStore.entryAt(index)
+                        val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), index)
                         if (entry != null) {
                             // Not waited for (LangStore.persistLanguages): the
                             // list this tab rebuilds next is read after its own
@@ -178,7 +178,7 @@ class MainActivity : EvActivity() {
                     // Drop the language but keep everything configured for it, so
                     // adding it back later restores the voice and the sliders.
                     onDisableLanguage = { index ->
-                        val entry = LangStore.entryAt(index)
+                        val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), index)
                         if (entry != null) {
                             if (isRequiredLanguage(entry.iso3)) {
                                 Toast.makeText(this, getString(R.string.toast_language_required, entry.displayName), Toast.LENGTH_LONG).show()

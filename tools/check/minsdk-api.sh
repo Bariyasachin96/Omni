@@ -65,12 +65,24 @@ CP="$JAR"
 # (9.5.0 -> 9.5.1) or Gradle's cache cleanup moves them, and every androidx
 # symbol then reads as "above API $MIN". When any jar it names is gone it is
 # written again, by the same Gradle task tools/bootstrap.sh runs.
-cp_stale() { while read -r f; do [ -f "$f" ] || return 0; done < "$1"; return 1; }
+# THE JARS CAN ALL STILL BE THERE AND STILL BE THE WRONG ONES (2026-11-20). A
+# version bump (Compose BOM 2026.09.00 -> 2026.11.01, Gradle 9.9.1 -> 9.9.2)
+# leaves the old transformed jars on disk, so "every jar exists" held while the
+# file named material3 1.4.0 -- where ExposedDropdownMenu is a scope member, not
+# the top-level function 1.5.0 has -- and the new import read as "above API 24".
+# So the file is also stale when the inputs that decide the graph changed: the
+# version catalog, the wrapper and the app's build file, fingerprinted in
+# androidx-classpath.key (bootstrap.sh writes the same fingerprint).
+cp_key() { cat "$ROOT/gradle/libs.versions.toml" "$ROOT/gradle/wrapper/gradle-wrapper.properties" \
+               "$ROOT/app/build.gradle.kts" | sha256sum | cut -c1-64; }
+cp_stale() { [ "$(cat "$CACHE/androidx-classpath.key" 2>/dev/null)" = "$(cp_key)" ] || return 0
+             while read -r f; do [ -f "$f" ] || return 0; done < "$1"; return 1; }
 if [ -s "$CACHE/androidx-classpath.txt" ] && cp_stale "$CACHE/androidx-classpath.txt"; then
   echo "minsdk-api  androidx classpath is stale -- asking Gradle again"
   (cd "$ROOT" && ANDROID_HOME="$CACHE/android-sdk" ./gradlew --no-daemon -q --no-configuration-cache \
       -I tools/check/classpath.init.gradle.kts -PevOut="$CACHE/androidx-classpath.txt" :app:evClasspath) >/dev/null 2>&1 ||
     { echo "minsdk-api  FAILED -- the classpath could not be rebuilt; run tools/bootstrap.sh"; exit 1; }
+  cp_key > "$CACHE/androidx-classpath.key"
   cp_stale "$CACHE/androidx-classpath.txt" && { echo "minsdk-api  FAILED -- the rebuilt classpath still names missing jars"; exit 1; }
 fi
 [ -s "$CACHE/androidx-classpath.txt" ] &&

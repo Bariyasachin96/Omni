@@ -27,15 +27,15 @@ FUN_RE = re.compile(r'\bfun\s+(?:<[^>]*>\s*)?([A-Z]\w*)\s*\(')
 TOP_VAL_RE = re.compile(r'^(?:const\s+)?(?:val|var)\s+([A-Z]\w*)\b', re.M)
 
 # Receiver-scope members: called on a scope, never imported. Verified against the
-# material3 API file for the version we build against, not assumed --
+# material3 sources for the version we build against, not assumed --
 #   1.4.0 : class ExposedDropdownMenuBoxScope { ... public final void
 #           ExposedDropdownMenu(...) }        -> MEMBER, must NOT be imported
-#   main  : class ExposedDropdownMenuKt { public static void
-#           ExposedDropdownMenu(scope, ...) } -> extension, needs an import
-# Revisit this line whenever the Compose BOM moves.
-COMPOSE_SCOPE_MEMBERS = set("""
-ExposedDropdownMenu
-""".split())
+#   1.5.0 : `public fun ExposedDropdownMenuBoxScope.ExposedDropdownMenu(...)` at
+#           top level, the member left HIDDEN-deprecated -> extension, needs an
+#           import (BOM 2026.11.01, 2026-11-20: without it, "Unresolved
+#           reference 'ExposedDropdownMenu'").
+# None is left. Revisit this whenever the Compose BOM moves.
+COMPOSE_SCOPE_MEMBERS = set()
 
 ANDROID_INHERITED = set('''
 AUDIO_SERVICE START_STICKY START_NOT_STICKY START_REDELIVER_INTENT NOTIFICATION_SERVICE

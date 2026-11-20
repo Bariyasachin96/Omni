@@ -37,17 +37,63 @@ echo "invariants (docs/INVARIANTS.md)"
 # replaceAll itself, in LangStore.kt, which the loop below skips -- and
 # selftest.sh caught it as "#1 NOT CAUGHT". A refactor can blind a checker
 # without touching it; that is what the selftest is for.
-rebuilds=$(grep -rln "languages\.addAll\|LangStore\.replaceAll(" $KT | sort)
-missing=""
-for f in $rebuilds; do
-  case "$f" in
-    */LangStore.kt) continue ;;   # loadLanguages; both its callers push
-  esac
-  grep -q "pushLanguageSets()" "$f" || missing="$missing $f"
-done
-grep -q "pushLanguageSets()" $SERVICE || missing="$missing $SERVICE"
+# SINCE 2026-11-20 THE REBUILD LIVES IN LangStore.kt. ensureList is the one
+# place a screen or the scan rebuilds the list (from the scan, for a mode), and
+# it pushes at its own end; loadLanguages (the stored list) is called at two
+# places in the service, each followed by a push. The old loop skipped
+# LangStore.kt, so it scanned nothing again -- selftest's #1 negative still
+# deleted a push from ModesScreen, which no longer has one, and reported "#1 NOT
+# CAUGHT". A file-wide grep for the service is no test either: the service
+# DEFINES pushLanguageSets(), so "the file mentions it" is always true. So the
+# order is checked inside the functions themselves:
+#   ensureList                 replaceAll(...) then pushLanguageSets()
+#   reloadLanguagesIfMissing   loadLanguages(...) then pushLanguageSets()
+#   onCreate                   loadAllSettings() then pushLanguageSets()
+# loadLanguages may be called only from loadAllSettings and
+# reloadLanguagesIfMissing, and a rebuild written anywhere else outside
+# LangStore.kt must push in its own file (a call, not the definition).
+missing=$(python3 - "$KT" <<'PY'
+import os, re, sys
+kt = sys.argv[1]
+def body(path, head):
+    t = open(path, encoding="utf-8").read()
+    i = t.find(head)
+    if i < 0: return None
+    j = t.index("{", i); d = 0
+    while True:
+        c = t[j]
+        if c == "{": d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0: break
+        j += 1
+    return "\n".join(l for l in t[i:j].split("\n") if not l.strip().startswith("//"))
+def after(b, first, then):
+    if b is None: return False
+    r = b.find(first)
+    return r >= 0 and b.find(then, r + len(first)) >= 0
+svc = os.path.join(kt, "EasyVoiceTtsService.kt"); ls = os.path.join(kt, "LangStore.kt")
+miss = []
+if not after(body(ls, "fun ensureList("), "replaceAll(", "pushLanguageSets()"): miss.append("ensureList")
+if not after(body(svc, "fun reloadLanguagesIfMissing("), "loadLanguages(", "pushLanguageSets()"): miss.append("reloadLanguagesIfMissing")
+if not after(body(svc, "override fun onCreate("), "loadAllSettings()", "pushLanguageSets()"): miss.append("onCreate")
+for name in sorted(os.listdir(kt)):
+    if not name.endswith(".kt"): continue
+    path = os.path.join(kt, name); text = open(path, encoding="utf-8").read()
+    lines = [l for l in text.split("\n") if not l.strip().startswith("//")]
+    code = "\n".join(lines)
+    if "LangStore.loadLanguages(" in code:
+        allowed = (body(svc, "fun loadAllSettings(") or "") + (body(svc, "fun reloadLanguagesIfMissing(") or "")
+        if name != "EasyVoiceTtsService.kt" or code.count("LangStore.loadLanguages(") != allowed.count("LangStore.loadLanguages("):
+            miss.append(name + ":loadLanguages")
+    if name != "LangStore.kt" and re.search(r"languages\.addAll|LangStore\.replaceAll\(", code):
+        if not any("pushLanguageSets()" in l and "fun pushLanguageSets" not in l for l in lines):
+            miss.append(name)
+print(" ".join(miss))
+PY
+)
 [ -z "$missing" ] && ok "#1  every rebuild site pushes the language sets" \
-                  || bad "#1  rebuild without pushLanguageSets():$missing"
+                  || bad "#1  rebuild without pushLanguageSets(): $missing"
 
 # --- 2. hints only on a rebuild, never per utterance -----------------------
 n=$(awk '/\/\/  SYNTHESIS /,/\/\/  SHUTDOWN/' $SERVICE | grep -c "pushLanguageSets")

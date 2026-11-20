@@ -8,7 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## NINE ANSWERS KEPT IN MEMORY, AND NOTHING OLD KEPT BESIDE THEM (owner, 2026-11-19, latest)
+## THE TABS ARE "SYSTEM VOICE CONFIGURATION" / "APP VOICE CONFIGURATION"; ONE LANGUAGE LIST IN MEMORY; TEST SPEAKS ONLY THE ENGINE'S SENTENCE (owner, 2026-11-20, latest)
+*"tab ka naam change karna hai system voice configuration ... app voice configuration"*, *"Baki vah Charon chijon
+kar do"* (the RAM audit), *"build Mein Kuchh error aaya tha"*, *"XML mein jo naam hai ... mis match Nahin Hona
+chahie"*, and *"Vakya sev karne ki jarurat kya hai ... jo engine Hai vahan Se Hi directly"*. docs/INVARIANTS.md
+**#38, #39**; invariants.sh **#1** rewritten.
+- **The red build:** lint (warningsAsErrors) in the accessibility job found newer versions -- Gradle **9.9.1 -> 9.9.2**
+  (sha256 971fcd71...c76b), lifecycle **2.11.0 -> 2.11.1**, Compose BOM **2026.09.00 -> 2026.11.01** (Compose UI 1.13.0,
+  **Material3 1.4.0 -> 1.5.0**). Material3 1.5.0 needed: `ExposedDropdownMenu` IMPORTED (now a top-level extension;
+  `ktimports.py`'s scope-member list emptied); the stateless `Slider` is deprecated -> `Slider(state = SliderState, ...)`
+  (with `onValueChange` given the state is not written, so `ValueSlider` sets `state.value` from the value each
+  recomposition); `ListItem(headlineContent = ...)` deprecated -> the `content` trailing lambda, with
+  `.semantics(mergeDescendants = true) {}` FIRST in the modifier (the new item merges after the caller's modifier, so
+  the clearing node must still be head-most -- 2026-11-19's one-node rule). Compile 0/0, lint No issues.
+- **Names:** tab, heading, switch, toasts and the app screen titles say **"System voice configuration"** (was
+  "Configuration") and **"App voice configuration"** (was "App configuration"). The two description sentences the
+  owner called extra are gone. **XML vs code:** every `R.string` the code uses exists and every string is used;
+  the one mismatch was `per_app_removed`'s xliff id (`item` -> `app`). Resource KEYS are unchanged.
+- **One language list per mode, kept (INVARIANTS #38):** `LangStore.ensureList` is the only rebuild (screens and the
+  scan), only when its inputs changed (scan voices by identity, mode, required languages, built-in engine, display and
+  default locale); it waits for its own save first (the FIFO queue lands queued edits), saves queued, and PUSHES at its
+  end -- the scan's second push after it is gone. Screens read `LangStore.voiceView(modeInt)` / `voiceEntryAt`.
+  `dualLangList`, `dualLanguageLabels`, `ModesScreen.rebuildLanguagesFor` gone. **`persistAll` is queued**
+  (`writeLater`): leaving a screen or Previous/Next no longer waits for DataStore (stated risk: a kill in that instant
+  can lose the last edit). Voice rows per language from `EngineFinder.rowsFor` (index rebuilt per scan list), row
+  labels once, Test's country map once per process.
+- **Test (INVARIANTS #39):** the engine's own `ACTION_GET_SAMPLE_TEXT` sentence, or nothing plus the toast "This voice
+  engine has no sample sentence for this language". **`SampleTexts.kt` is deleted** (no table of ours); the engine's
+  answer is kept for the process only, never saved. Script check from the system: locale script subtag, else ICU
+  `UScript.getCode` (+ `UnicodeSet` SCRIPT -> our ids). Our `GetSampleText` answers `LANG_NOT_SUPPORTED`, so Android
+  Settings speaks its own default sentence (AOSP `onSampleTextReceived`).
+- **Checkers fixed on the way:** `minsdk-api.sh` compiled against a STALE androidx classpath -- Gradle 9.9.1's
+  transformed jars were still on disk, so "every jar exists" passed while the file named material3 1.4.0 and the new
+  import read as "above API 24"; it now also fingerprints the version catalog, the wrapper and the app's build file
+  (`androidx-classpath.key`, written by bootstrap too). invariants.sh **#1** had gone to sleep (its loop skipped
+  LangStore.kt, where the rebuild now is): it checks the push inside `ensureList`, `reloadLanguagesIfMissing` and
+  `onCreate` now, four selftest negatives.
+- **Proof:** NEW `langview` (old per-screen rebuilds vs the kept list: ~69,300 visits, rebuilds 69,316 -> 29,430, 0
+  stale, 0 untold; `norequired|nolocale|noscan|noflush|nopush|noview` FAIL), NEW `writequeue` (real DataStore 1.3.0:
+  2,301 queued writes after a waiting write, 0 not landed; a 1,000-key save 1.97 ms waited vs 0.001 ms queued on the
+  main thread; `parallel` FAILS), NEW `voicerows` (263,679 row lookups + 1,008 country codes IDENTICAL;
+  `noinvalidate|nocase` FAIL), NEW `enginetest` (33,856 pairs, same decisions but the two the system explains: Pashto
+  keyed `pas` in AutoTTS's table, Santali = Ol Chiki; `noscript|nosubtag` FAIL). persist, rebuild, settingsread,
+  uilists, enginefinder, scansched, restore, voicelist, langstore pass; check-all ALL PASS (Gradle 9.9.2 compile
+  0/0, lint No issues, minSdk 15 all allowlisted); selftest EVERY CHECK FIRES (47).
+
+## NINE ANSWERS KEPT IN MEMORY, AND NOTHING OLD KEPT BESIDE THEM (owner, 2026-11-19)
 *"Ram mein le jaane layak ... application ko aur fast"*, *"han Sabhi kar do"*, and then the rule for all nine: *"alternative
 mein purana wala kuchh nahin rakhna hai, jo bhi hoga vah bilkul naya wala hi hoga ... sirf item number 7 ki baat nahin hai,
 yah sabhi ki baat hai"*. docs/INVARIANTS.md **#37**, invariants.sh **#32**. Filling an EMPTY memory once (first run, first

@@ -606,6 +606,24 @@ object EngineFinder {
     }
     // What the file holds now, so an unchanged result is not written again.
     @Volatile private var lastSavedMemory: String? = null
+    // A LANGUAGE'S VOICE ROWS FROM AN INDEX (owner, 2026-11-20: "Ram mein ...").
+    // Voice setup asked every scan row for its three-letter code on every
+    // language it showed -- each open, each Previous/Next, each swipe; the index
+    // is built once per applied scan (lastScanVoices is a new list each time, so
+    // it is compared by identity) and keeps the rows in scan order, as the walk
+    // found them. The lists it hands out are never changed by their readers.
+    @Volatile private var rowsByIso3: Pair<List<ScanVoice>, Map<String, List<ScanVoice>>>? = null
+    @JvmStatic fun rowsFor(iso3: String): List<ScanVoice> {
+        val voices = lastScanVoices
+        val held = rowsByIso3
+        val index = if (held != null && held.first === voices) held.second else {
+            val built = LinkedHashMap<String, ArrayList<ScanVoice>>()
+            for (voice in voices) built.getOrPut(iso3Of(voice.locale)) { ArrayList(4) }.add(voice)
+            rowsByIso3 = voices to built
+            built
+        }
+        return index[iso3] ?: emptyList()
+    }
     @JvmStatic val voiceWeights: HashMap<String, Int> = HashMap()
     private val globalTimeoutHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
     // The scan's 180 s watchdog, and scanIfOwed's hand-off to the main thread.
@@ -822,23 +840,15 @@ object EngineFinder {
             // is how Google's configuration used to vanish. The service does the
             // same at speaking time for an engine that dies while it runs.
             repointUninstalled(ctx, lastScanVoices)
-            val modeInt = EasyVoiceTtsService.modeInt
-            val required = LangStore.requiredLangs(modeInt,
-                EasyVoiceTtsService.autoLang,
-                EasyVoiceTtsService.dualLang,
-                EasyVoiceTtsService.mixLatinLang,
-                EasyVoiceTtsService.mixNonLatinLang)
-            LangStore.replaceAll(LangStore.rebuildFromScan(ctx, false, modeInt, required, lastScanVoices))
+            // The one way the language list is built (LangStore.ensureList): this
+            // scan is a new list object, so the list is rebuilt, and the screens
+            // opened after it find it built.
+            LangStore.ensureList(ctx, EasyVoiceTtsService.modeInt)
             LangStore.persistAll(ctx)
             // The result is saved whole, so the next process starts with it in memory.
             val memory = ScanMemory.encode(ScanMemory.Saved(lastScanEngines,
                 lastScanVoices.map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants) }, knownVoices))
             if (memory != lastSavedMemory) { lastSavedMemory = memory; LangStore.saveScanMemory(ctx, memory) }
-            // s0(). AutoTTS rebuilds the list after its own scan and pushes in
-            // the same block (NewSettingsActivity:483); without this the
-            // detector keeps hinting at whatever the list held before the scan,
-            // which on a first run is nothing at all.
-            EasyVoiceTtsService.pushLanguageSets()
             resultApplied(ctx, orderedLangs.size)
         }
         fun finalizeScan() {
