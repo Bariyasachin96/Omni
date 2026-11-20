@@ -143,9 +143,21 @@ object LangStore {
         }
     }
     private const val SCAN_MEMORY_KEY = "scan_memory"
-    // The scan's result as ScanMemory wrote it; queued like every write.
+    // The scan's result as ScanMemory writes it; queued like every write, and
+    // WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
+    // kar do"): the whole scan as JSON -- every voice of every engine, ~49 KB
+    // for 550 voices -- and its comparison with the last text saved were built on
+    // the main thread at every scan. `build` runs on the queue's own thread and
+    // answers the text to save, or null for "nothing changed".
     @JvmStatic
-    fun saveScanMemory(ctx: Context, text: String) = writeLater(ctx) { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
+    fun saveScanMemory(ctx: Context, build: () -> String?) {
+        if (refusedAfterFailedRead()) return
+        val app = ctx.applicationContext
+        writes.launch {
+            val text = build() ?: return@launch
+            app.settingsStore.edit { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
+        }
+    }
 
     // EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the
     // app made them (DataStore's edit {} is atomic per call; the queue orders the
@@ -180,10 +192,9 @@ object LangStore {
     // screen (VoiceRows.moveToFront). VoiceRows.load clears it.
     @JvmStatic var currentVoiceChosen: Boolean = false
     @JvmStatic
-    fun loadLanguages(ctx: Context) {
+    fun loadLanguages(settings: Preferences) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguages" }
         val parsed = ArrayList<LangEntry>()
-        val settings = prefs(ctx)
         // e0() reads language_0 upward and stops at the FIRST empty key. There
         // is no cap and no tolerance for a gap, and three things that were here
         // instead are gone, because none of them is AutoTTS's and two were
@@ -426,6 +437,12 @@ object LangStore {
     @JvmStatic
     fun variantForEngineLocale(enginePkg: String, localeTag: String): String? = synchronized(languages) {
         indexed().byEngine[enginePkg]?.firstOrNull { it.localeTag == localeTag }?.variant
+    }
+    // The languages set up on one engine, in list order (a copy, read outside
+    // the lock): loadVoiceDedicated's search for a variant (owner, 2026-11-20).
+    @JvmStatic
+    fun entriesOnEngine(enginePkg: String): List<LangEntry> = synchronized(languages) {
+        indexed().byEngine[enginePkg]?.toList() ?: emptyList()
     }
     // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01).
     // `languages` is the leaf lock the service's binder and synthesis threads
@@ -752,10 +769,9 @@ object LangStore {
         }
     }
     @JvmStatic
-    fun loadModeLangs(ctx: Context) {
-        val settings = prefs(ctx)
+    fun loadModeLangs(settings: Preferences) {
         val deviceIso3 = try {
-            val index = java.util.Locale.getDefault().isO3Language
+            val index = java.util.Locale.getDefault().cachedIso3Language()
             if (index == "cmn" || index == "lzh" || index == "gan" || index == "hak") "zho" else index
         } catch (_: Exception) { "zxx" }
         EasyVoiceTtsService.autoLang = (settings[stringPreferencesKey("auto_mode_language")] ?: "").ifEmpty { deviceIso3 }
@@ -770,8 +786,7 @@ object LangStore {
         EasyVoiceTtsService.emojiSpecificLang = (settings[stringPreferencesKey("emoji_specific_language")] ?: "").ifEmpty { deviceIso3 }
     }
     @JvmStatic
-    fun loadMode(ctx: Context) {
-        val settings = prefs(ctx)
+    fun loadMode(ctx: Context, settings: Preferences) {
         var index = (settings[intPreferencesKey("auto_mode")] ?: 3)
         if (index == 3) {
             EngineFinder.attach(ctx)
@@ -797,7 +812,7 @@ object LangStore {
     // AutoTTS's logger (c3.p) does, and read before anything else -- first in
     // the service's onCreate and in MainActivity's -- to seed EasyVoiceLogger.
     @JvmStatic
-    fun loggingEnabled(ctx: Context): Boolean = (prefs(ctx)[booleanPreferencesKey("logging_enabled")] ?: false)
+    fun loggingEnabled(settings: Preferences): Boolean = (settings[booleanPreferencesKey("logging_enabled")] ?: false)
     @JvmStatic
     fun persistLogging(ctx: Context, on: Boolean) = writeLater(ctx) { it[booleanPreferencesKey("logging_enabled")] = on }
     // The newest process-exit record the service has already written to the log
@@ -836,16 +851,19 @@ object LangStore {
     // file (writeLater) was overwritten in memory by the older copy. Every
     // screen and the service come through here, and only the first one reads.
     @JvmStatic
-    fun ensureLoaded(ctx: Context) {
+    fun ensureLoaded(ctx: Context, given: Preferences? = null) {
         // Every screen reaches here, so every screen knows which engines are
         // the phone's built-in one and ours, even when the statics were loaded
         // earlier by another path.
         EngineFinder.attach(ctx)
         if (EasyVoiceTtsService.autoLang.isNotEmpty()) return
-        loadModeLangs(ctx)
-        loadMode(ctx)
-        loadFlags(ctx)
-        EasyVoiceLogger.setLoggingEnabled(loggingEnabled(ctx))
+        // ONE settings snapshot for all four (owner, 2026-11-20): each took its
+        // own. The service hands in the one it read at its start.
+        val settings = given ?: prefs(ctx)
+        loadModeLangs(settings)
+        loadMode(ctx, settings)
+        loadFlags(ctx, settings)
+        EasyVoiceLogger.setLoggingEnabled(loggingEnabled(settings))
     }
     // "Disable advanced language detection" arrives OFF (owner, 2026-09-02:
     // "already by default off hona chahie, hamare mein on rahata hai") -- the
@@ -879,8 +897,7 @@ object LangStore {
         writeLater(ctx) { it[stringPreferencesKey(BACKUP_KEY)] = joined }
     }
     @JvmStatic
-    fun loadFlags(ctx: Context) {
-        val settings = prefs(ctx)
+    fun loadFlags(ctx: Context, settings: Preferences) {
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
         EasyVoiceTtsService.forceAccessibilityFlag = (settings[booleanPreferencesKey("force_accessibility_stream")] ?: false)
         EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)

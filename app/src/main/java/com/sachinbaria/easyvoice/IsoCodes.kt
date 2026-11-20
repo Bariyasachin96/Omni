@@ -133,3 +133,35 @@ fun iso3OfCodeUncached(lang: String): String {
     val iso3 = if (lang.length != 2) lang else try { localeOf(lang).isO3Language.ifEmpty { lang } } catch (_: Exception) { lang }
     return when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
 }
+
+// A LOCALE'S ISO 639-2 LANGUAGE AND ISO 3166 ALPHA-3 COUNTRY, asked of ICU once
+// per Locale value (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do").
+// On Android both getters are NATIVE ICU calls for a two-letter code: libcore's
+// Locale.java answers getISO3Language with ICU.getISO3Language(lang) and
+// getISO3Country with ICU.getISO3Country("en-" + region), and both are `native`
+// in libcore/icu/ICU.java (read in AOSP main, 2026-11-20); a three-letter code
+// is returned without them. One language switch asked them three to nine times
+// for the same two Locales, every mix/multilingual/dual utterance asked them for
+// the phone's own Locale, and the scan asked them twice for every entry it
+// compared a voice with. A Locale value's answer never changes (it depends only
+// on the language or the region), so it is kept: the first call asks ICU, every
+// later one reads memory. NO_CODE remembers "the getter threw"
+// (MissingResourceException for a code ICU does not know), and the two
+// functions throw again then, so every caller keeps the answer its own catch
+// gave -- same value or same failure as calling the getter itself
+// (tools/verify/isocache). Bounded like iso3OfCode, with androidx.collection's
+// LruCache. The one-time tables built from Locale.getISOLanguages/Countries
+// (IsoCodes' own maps, LangStore.twoLetterOf, VoiceRows' country map) and
+// iso3OfCodeUncached, the code cache's own compute, still ask the getters:
+// each asks once per code and keeps the result itself.
+private const val NO_CODE = "\u0000"
+private val iso3LanguageCache = androidx.collection.lruCache<Locale, String>(1024,
+    create = { try { it.isO3Language } catch (_: Exception) { NO_CODE } })
+private val iso3CountryCache = androidx.collection.lruCache<Locale, String>(1024,
+    create = { try { it.isO3Country } catch (_: Exception) { NO_CODE } })
+/** [Locale.getISO3Language], asked of ICU once per Locale value. */
+fun Locale.cachedIso3Language(): String = (iso3LanguageCache[this] ?: NO_CODE).takeIf { it != NO_CODE }
+    ?: throw java.util.MissingResourceException("no 3-letter language code for " + language, "Locale", language)
+/** [Locale.getISO3Country], asked of ICU once per Locale value. */
+fun Locale.cachedIso3Country(): String = (iso3CountryCache[this] ?: NO_CODE).takeIf { it != NO_CODE }
+    ?: throw java.util.MissingResourceException("no 3-letter country code for " + country, "Locale", country)

@@ -106,10 +106,20 @@ object EngineFinder {
     //  that service's label; it is a system engine when its app is in the system
     //  image; and the intent filter's priority ranks it.
     //
-    //  The query is the union AutoTTS's B0() makes -- PackageManager.MATCH_ALL,
-    //  GET_META_DATA and no flags, in that order -- so no engine one of them
-    //  would return is missed, and the order is the system's own resolution
-    //  order (the scan walks engines in it, so it is NOT re-sorted here).
+    //  ONE query, MATCH_ALL (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
+    //  kar do"). It was the union of three AutoTTS's B0() makes -- MATCH_ALL,
+    //  GET_META_DATA and no flags -- three binder calls to the package manager
+    //  each time. Read in AOSP (android-7.0.0_r1, android-10.0.0_r1 and main)
+    //  before dropping two: a service query is filtered by updateFlagsForResolve
+    //  and the service resolver's isEnabledAndMatches / PackageUserState.isMatch,
+    //  which read the direct-boot, system-only, disabled, uninstalled, any-user,
+    //  known-packages and instant-app flags and nothing else -- MATCH_ALL is read
+    //  only for activities' browser candidates, and GET_META_DATA only fills
+    //  ServiceInfo.metaData, which nothing here reads. The three answered the same
+    //  services in the same order, and the first pass gave every label, system
+    //  flag and priority (the later two only repeated packages already seen).
+    //  The order is the system's own resolution order (the scan walks engines in
+    //  it, so it is NOT re-sorted here).
     //  The manifest's <queries> TTS_SERVICE intent makes every engine visible,
     //  in the background as well as the foreground (QUERY_ALL_PACKAGES went on
     //  2026-10-08: AOSP's AppsFilter matches that intent against each app's own
@@ -119,7 +129,7 @@ object EngineFinder {
     @JvmStatic
     fun installedEngines(ctx: Context, onlyPkg: String? = null, withLabels: Boolean = true): List<EngineService> =
         queryEngines(ctx, onlyPkg, withLabels) ?: emptyList()
-    // Null only when the package manager could not be asked at all (every query
+    // Null only when the package manager could not be asked at all (the query
     // threw), which callers that would otherwise MOVE a configuration read as
     // "unknown", never as "not installed".
     // withLabels = false leaves `label` empty: loadLabel opens the ENGINE's own
@@ -132,22 +142,20 @@ object EngineFinder {
         val pm = ctx.packageManager
         val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
         if (onlyPkg != null) intent.setPackage(onlyPkg)
-        for (flags in intArrayOf(android.content.pm.PackageManager.MATCH_ALL, android.content.pm.PackageManager.GET_META_DATA, 0)) {
-            try {
-                for (resolveInfo in pm.queryIntentServices(intent, flags)) {
-                    val service = resolveInfo.serviceInfo ?: continue
-                    if (!seen.add(service.packageName)) continue
-                    val appFlags = service.applicationInfo?.flags ?: 0
-                    out.add(EngineService(
-                        service.packageName,
-                        if (!withLabels) "" else try { resolveInfo.loadLabel(pm).toString() } catch (_: Exception) { "" },
-                        appFlags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
-                        resolveInfo.priority))
-                }
-                answered = true
-            } catch (ex: Exception) {
-                EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
+        try {
+            for (resolveInfo in pm.queryIntentServices(intent, android.content.pm.PackageManager.MATCH_ALL)) {
+                val service = resolveInfo.serviceInfo ?: continue
+                if (!seen.add(service.packageName)) continue
+                val appFlags = service.applicationInfo?.flags ?: 0
+                out.add(EngineService(
+                    service.packageName,
+                    if (!withLabels) "" else try { resolveInfo.loadLabel(pm).toString() } catch (_: Exception) { "" },
+                    appFlags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+                    resolveInfo.priority))
             }
+            answered = true
+        } catch (ex: Exception) {
+            EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
         }
         return if (answered) out else null
     }
@@ -573,9 +581,29 @@ object EngineFinder {
     // they can have changed. Saved with the scan (ScanMemory), so a new process has
     // them before its own scan.
     @Volatile @JvmStatic var knownVoices: Map<String, List<ScanMemory.SavedVoice>> = emptyMap()
+    // A named voice by its name, from a map (owner, 2026-11-20: "jo bhi item mili
+    // hai sabhi fix kar do"): every switch to a named voice compared the name
+    // with every voice of the engine (Google's ~470), ignoring case, and built a
+    // new Voice. Each engine's voices are now keyed once per scan result by
+    // caseKey (String.equalsIgnoreCase's key; the first voice of a key wins, as
+    // the walk's first match did) and each Voice is built once -- setVoice reads
+    // only its name and Locale, so one object serves every switch.
+    @Volatile private var voiceByName: Pair<Map<String, List<ScanMemory.SavedVoice>>,
+        java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>>? = null
     @JvmStatic fun knownVoice(pkg: String, name: String): android.speech.tts.Voice? {
-        val saved = knownVoices[pkg]?.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return null
-        return android.speech.tts.Voice(saved.name, saved.locale, saved.quality, saved.latency, saved.network, HashSet())
+        val known = knownVoices
+        val held = voiceByName?.takeIf { it.first === known }
+            ?: Pair(known, java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>()).also { voiceByName = it }
+        val byName = held.second.getOrPut(pkg) {
+            val map = HashMap<String, android.speech.tts.Voice>()
+            known[pkg]?.forEach { saved ->
+                val key = caseKey(saved.name)
+                if (!map.containsKey(key)) map[key] =
+                    android.speech.tts.Voice(saved.name, saved.locale, saved.quality, saved.latency, saved.network, HashSet())
+            }
+            map
+        }
+        return byName[caseKey(name)]
     }
     // THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19).
     // LangStore.preload reads the settings file off the main thread the moment
@@ -628,35 +656,55 @@ object EngineFinder {
     private val globalTimeoutHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
     // The scan's 180 s watchdog, and scanIfOwed's hand-off to the main thread.
     @JvmStatic fun iso3Of(loc: Locale?): String = if (loc == null) "zxx" else try {
-        val code = loc.isO3Language
+        val code = loc.cachedIso3Language()
         if (code == "cmn" || code == "lzh" || code == "gan" || code == "hak") "zho" else code
     } catch (_: Exception) { "zxx" }
-    @JvmStatic fun iso3CountryOf(loc: Locale?): String = if (loc == null) "" else try { loc.isO3Country } catch (_: Exception) { "" }
-    @JvmStatic fun normalizeLocale(loc: Locale?): Locale? {
-        if (loc == null) return null
-        val wantLangIso3 = iso3Of(loc); val wantCountryIso3 = iso3CountryOf(loc); val voice = loc.variant
-        if (voice.isNotEmpty()) return localeOf(wantLangIso3, wantCountryIso3, voice)
-        if (wantCountryIso3.isNotEmpty()) return localeOf(wantLangIso3, wantCountryIso3)
-        return localeOf(wantLangIso3)
-    }
-    @JvmStatic fun addVoiceToMatchingEntry(list: ArrayList<ScanVoice>, loc: Locale, pkg: String, voiceName: String): Boolean {
-        val wantLang = iso3Of(loc)
-        val wantCountry = iso3CountryOf(loc)
-        for (stored in list) {
-            if (stored.pkg != pkg) continue
-            val norm = normalizeLocale(stored.locale)
-            if (!iso3Of(norm).equals(wantLang, true)) continue
-            if (!iso3CountryOf(norm).equals(wantCountry, true)) continue
-            if (!stored.variants.contains(voiceName)) stored.variants.add(voiceName)
-            return true
+    @JvmStatic fun iso3CountryOf(loc: Locale?): String = if (loc == null) "" else try { loc.cachedIso3Country() } catch (_: Exception) { "" }
+    // ONE VOICE INTO THE SCAN'S ROWS, found through a map (owner, 2026-11-20:
+    // "jo bhi item mili hai sabhi fix kar do"). A row is an engine's voices of
+    // one language and country. The voice joins the row of its engine whose
+    // ISO3 language and country equal its own, compared as String.equalsIgnoreCase
+    // compares them (caseKey), else it starts a new row with "*Default" first;
+    // its name is added once.
+    //
+    // It used to walk every row of the list for every voice, rebuilding each
+    // row's Locale from its ISO3 codes (normalizeLocale) and asking ICU for the
+    // codes of that copy -- two native calls and a new Locale per row per voice,
+    // on the main thread -- and after adding a row it walked the whole list
+    // again to put the name in it. Measured on the lifted code: an engine
+    // shaped like Google's (431 voices, 75 languages) asked ICU 33,039 times and
+    // built 15,798 Locales in one scan; now 150 and none. The
+    // copy's codes are the row's own codes (a code is three letters or empty,
+    // and Locale answers a three-letter code itself), equalsIgnoreCase is an
+    // equivalence (caseKey is its key), and a row is only ever added where none
+    // matched, so the first matching row the walk found is the one row of its
+    // key: the map gives the same rows, in the same order, with the same names
+    // (tools/verify/scanmerge). Each voice now asks for its own two codes once,
+    // and those come from the Locale cache (IsoCodes.cachedIso3Language).
+    @JvmStatic fun mergeVoice(rows: ArrayList<ScanVoice>, byKey: HashMap<Triple<String, String, String>, ScanVoice>,
+                              pkg: String, engineName: String, loc: Locale, iso3: String, voiceName: String) {
+        val row = byKey.getOrPut(Triple(pkg, caseKey(iso3), caseKey(iso3CountryOf(loc)))) {
+            ScanVoice(pkg, engineName, loc, arrayListOf("*Default")).also { rows.add(it) }
         }
-        return false
+        if (!row.variants.contains(voiceName)) row.variants.add(voiceName)
+    }
+    // String.equalsIgnoreCase compares char by char: equal, or equal upper
+    // case, or equal lower case of the upper case (libcore String.regionMatches).
+    // Lower of upper is therefore a key: two strings are equal ignoring case
+    // exactly when their keys are equal. A string already its own key (every
+    // ISO code ICU gives, most voice names) is returned as it is.
+    private fun caseKey(text: String): String {
+        var at = 0
+        while (at < text.length && Character.toLowerCase(Character.toUpperCase(text[at])) == text[at]) at++
+        if (at == text.length) return text
+        val out = text.toCharArray()
+        while (at < out.size) { out[at] = Character.toLowerCase(Character.toUpperCase(out[at])); at++ }
+        return String(out)
     }
     // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs).
-    private fun repointUninstalled(ctx: Context, voices: List<ScanVoice>) {
+    private fun repointUninstalled(ctx: Context, prefs: androidx.datastore.preferences.core.Preferences, voices: List<ScanVoice>) {
         if (EasyVoiceTtsService.backupLangs.isEmpty()) return
         try {
-            val prefs = LangStore.prefs(ctx)
             val editor = mutablePreferencesOf()
             var changed = false
             for ((prefKey, value) in prefs.asMap()) {
@@ -678,11 +726,10 @@ object EngineFinder {
         }
     }
     // The engines the last saved scan found, from every place they are kept.
-    private fun previousEngines(ctx: Context): LinkedHashSet<String> {
+    private fun previousEngines(prefs: androidx.datastore.preferences.core.Preferences): LinkedHashSet<String> {
         val out = LinkedHashSet<String>(lastScanEngines)
         out.addAll(EasyVoiceTtsService.engineList)
         try {
-            val prefs = LangStore.prefs(ctx)
             var engineIdx = 0
             while (true) {
                 val pkg = prefs[stringPreferencesKey("engine_$engineIdx")] ?: ""
@@ -723,6 +770,7 @@ object EngineFinder {
         val langs = LinkedHashSet<String>()
         val displayNames = HashMap<String, String>()
         val voiceEntries = ArrayList<ScanVoice>()
+        val rowByKey = HashMap<Triple<String, String, String>, ScanVoice>()
         val readVoices = HashMap<String, List<ScanMemory.SavedVoice>>()
         val failed = HashSet<Int>()
         val retried = HashSet<Int>()
@@ -753,7 +801,12 @@ object EngineFinder {
             // voices it had exactly as a failed read does. Only a package that is
             // really gone -- the package manager has no such app -- is dropped.
             val listed = engines.map { it.pkg }.toHashSet()
-            for (pkg in previousEngines(ctx)) {
+            // ONE settings snapshot for every read before this publish writes
+            // (repointUninstalled's write; persistAll reads afresh after it):
+            // it took one here, two per engine that could not be read, and one
+            // more in repointUninstalled (owner, 2026-11-20).
+            val stored = LangStore.prefs(ctx)
+            for (pkg in previousEngines(stored)) {
                 if (pkg in listed || isSelfEngine(pkg) || !isInstalled(ctx, pkg)) continue
                 listed.add(pkg)
                 engines.add(EngineInfo(pkg, engineLabel(ctx, pkg)))
@@ -785,7 +838,6 @@ object EngineFinder {
                 val previous = lastScanVoices.filter { it.pkg == failedPkg }
                 if (previous.isNotEmpty()) { keptVoices.addAll(previous) }
                 else {
-                    val stored = LangStore.prefs(ctx)
                     var voiceIdx = 0
                     while (true) {
                         val key = stored[stringPreferencesKey("voice_$voiceIdx")] ?: ""
@@ -803,8 +855,7 @@ object EngineFinder {
                 // voice, and the owner heard Google "go away" for every language
                 // configured on it. Each language's own "<pkg>#<locale>" key names
                 // the voice it was set up with, so that voice is kept as well.
-                val prefs = LangStore.prefs(ctx)
-                for ((prefKey, value) in prefs.asMap()) {
+                for ((prefKey, value) in stored.asMap()) {
                     if (prefKey.name.length != 3 || value !is String) continue
                     val parts = value.split("#")
                     if (parts.size < 2 || parts[0] != failedPkg || parts[1].isEmpty()) continue
@@ -839,16 +890,21 @@ object EngineFinder {
             // (above), because moving languages off an engine that merely hiccuped
             // is how Google's configuration used to vanish. The service does the
             // same at speaking time for an engine that dies while it runs.
-            repointUninstalled(ctx, lastScanVoices)
+            repointUninstalled(ctx, stored, lastScanVoices)
             // The one way the language list is built (LangStore.ensureList): this
             // scan is a new list object, so the list is rebuilt, and the screens
             // opened after it find it built.
             LangStore.ensureList(ctx, EasyVoiceTtsService.modeInt)
             LangStore.persistAll(ctx)
-            // The result is saved whole, so the next process starts with it in memory.
-            val memory = ScanMemory.encode(ScanMemory.Saved(lastScanEngines,
-                lastScanVoices.map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants) }, knownVoices))
-            if (memory != lastSavedMemory) { lastSavedMemory = memory; LangStore.saveScanMemory(ctx, memory) }
+            // The result is saved whole, so the next process starts with it in
+            // memory. Only the snapshot is taken here (each row's names copied);
+            // the JSON is built, compared and written on the write queue.
+            val saved = ScanMemory.Saved(lastScanEngines,
+                lastScanVoices.map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants.toList()) }, knownVoices)
+            LangStore.saveScanMemory(ctx) {
+                val memory = ScanMemory.encode(saved)
+                if (memory == lastSavedMemory) null else { lastSavedMemory = memory; memory }
+            }
             resultApplied(ctx, orderedLangs.size)
         }
         fun finalizeScan() {
@@ -1002,9 +1058,7 @@ object EngineFinder {
                         val code = iso3Of(loc)
                         if (code.isNotEmpty() && langs.add(code)) displayNames[code] = LangStore.languageNames(loc).shown
                         added++
-                        if (addVoiceToMatchingEntry(voiceEntries, loc, expectedPkg, scannedVoiceName)) continue
-                        voiceEntries.add(ScanVoice(expectedPkg, engines[myIndex].name, loc, arrayListOf("*Default")))
-                        addVoiceToMatchingEntry(voiceEntries, loc, expectedPkg, scannedVoiceName)
+                        mergeVoice(voiceEntries, rowByKey, expectedPkg, engines[myIndex].name, loc, code, scannedVoiceName)
                     }
                 } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
                 if (added == 0 && retryOrFail(noVoicesWhy)) return

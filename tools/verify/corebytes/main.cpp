@@ -18,14 +18,19 @@ extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
+// processDirect has two shapes (2026-11-20): a core from before takes the
+// settings with every call; the tree's takes the text and reads the settings
+// setReadingSettings left -- a weak symbol, null when the core has none.
+JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(JNIEnv*, jclass, jstring);
+JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(JNIEnv*, jclass, jobjectArray, jintArray) __attribute__((weak));
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(
     JNIEnv*, jclass, jstring, jstring, jstring, jboolean, jboolean, jboolean);
 }
 
 static JNIEnv* env = nullptr;
+typedef jobjectArray (JNICALL *DirectWithSettings)(JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
+    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
+typedef jobjectArray (JNICALL *DirectText)(JNIEnv*, jclass, jstring);
 static jstring U(const std::u16string& u){ return env->NewString((const jchar*)u.data(), (jsize)u.size()); }
 static std::u16string A(const char* s){ std::u16string u; while (*s) u += char16_t((unsigned char)*s++); return u; }
 static jstring J(const char* s){ return U(A(s)); }
@@ -159,11 +164,27 @@ int main(int argc, char** argv){
                 if (dual && quick) continue;
                 env->PushLocalFrame(64);
                 // sm: 0 = smart numbers off, 1..3 = on with that group size
-                jobjectArray r = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-                    env, nullptr, text, J("eng"), J("hin"), J(dual ? "dual" : "mix"),
-                    m[0], J("eng"), m[1], J("hin"), m[2], J("guj"), flow ? JNI_TRUE : JNI_FALSE,
-                    sm ? JNI_TRUE : JNI_FALSE, sm ? sm : 1, J(nt == 1 ? "eng" : "hin"), nt, JNI_FALSE,
-                    dual ? JNI_FALSE : JNI_TRUE, quick ? JNI_TRUE : JNI_FALSE);
+                jobjectArray r;
+                if (Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings) {
+                    // told only when they change, as the service tells it
+                    static std::vector<int> told;
+                    std::vector<int> now = {dual, m[0], m[1], m[2], quick, sm, flow, nt};
+                    if (now != told) {
+                        told = now;
+                        jint v[10] = {m[0], m[1], m[2], flow ? 1 : 0, sm ? 1 : 0, sm ? sm : 1, nt, 0, dual ? 0 : 1, quick ? 1 : 0};
+                        jintArray values = env->NewIntArray(10);
+                        env->SetIntArrayRegion(values, 0, 10, v);
+                        Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(env, nullptr,
+                            arr({"eng", "hin", dual ? "dual" : "mix", "eng", "hin", "guj", nt == 1 ? "eng" : "hin"}), values);
+                    }
+                    r = reinterpret_cast<DirectText>(&Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect)(env, nullptr, text);
+                } else {
+                    r = reinterpret_cast<DirectWithSettings>(&Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect)(
+                        env, nullptr, text, J("eng"), J("hin"), J(dual ? "dual" : "mix"),
+                        m[0], J("eng"), m[1], J("hin"), m[2], J("guj"), flow ? JNI_TRUE : JNI_FALSE,
+                        sm ? JNI_TRUE : JNI_FALSE, sm ? sm : 1, J(nt == 1 ? "eng" : "hin"), nt, JNI_FALSE,
+                        dual ? JNI_FALSE : JNI_TRUE, quick ? JNI_TRUE : JNI_FALSE);
+                }
                 printf("%s\t%ld\t%s\n", dual ? "Q" : "P", id, EA(r).c_str());
                 id++;
                 env->PopLocalFrame(nullptr);

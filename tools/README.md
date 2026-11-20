@@ -105,6 +105,15 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   (EV_NEG=noinvalidate|nocase FAIL)
     tools/verify/enginetest/run.sh [ref] # Test's script check, the ref's sample table vs the system's (ICU UScript)
                                          #   (EV_NEG=noscript|nosubtag FAIL; fetches ICU4J 79.1, Android's ICU, once)
+    tools/verify/scanmerge/run.sh [ref]  # the scan's voice merge through a map vs the ref's list walk, Locale's ISO3 getters
+                                         #   emulated as Android answers them; ICU questions counted (INVARIANTS #40;
+                                         #   EV_NEG=nocountry|nofold|newrow|noname FAIL)
+    tools/verify/isocache/run.sh         # IsoCodes' Locale ISO3 cache vs Locale's own getters, values and throws, 4 threads
+                                         #   (EV_NEG=nothrow|langkey FAIL)
+    tools/verify/knownvoice/run.sh [ref] # a named voice from a per-engine map vs the ref's walk; one Voice object per voice
+                                         #   (EV_NEG=exact|lastwins|stale FAIL)
+    tools/verify/evdirect.h              # for the native harnesses: processDirect as it was called before 2026-11-20
+                                         #   (setReadingSettings, then processDirect(text))
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
                                          #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)
@@ -138,6 +147,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   applyalways|openscans|noreturn FAIL)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
+                                         #   (either processDirect shape; EV_NEG=reading FAILS; EV_LINES=n cuts the corpus)
     tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:
                                          #   each script in use today must reach its CLDR language (EV_NEG=nofixed|noiso|truncate fail)
     tools/verify/oldnew/run.sh [ref]     # ~1 min, the core AND Kotlin of commit <ref>

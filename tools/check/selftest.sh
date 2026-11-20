@@ -168,6 +168,12 @@ run "#32 find a named voice in the engine's list again" "#32" \
     "perl -0pi -e 's/val voiceObj = EngineFinder\\.knownVoice\\(wrapper\\.rawPkg, effectiveVariant\\)/val voiceObj = wrapper.tts?.voices?.firstOrNull { it.name.equals(effectiveVariant, ignoreCase = true) }/' $K/EasyVoiceTtsService.kt"
 run "#32 keep a voice list per client again" "#32" \
     "perl -0pi -e 's/(\\n        \\@Volatile var refusedLasting: Boolean = false\\n)/\$1        \\@Volatile var voicesCache: MutableSet<android.speech.tts.Voice>? = null\\n/' $K/EasyVoiceTtsService.kt"
+run "#33 ask Locale's ISO3 getter on the speaking path again" "#33" \
+    "perl -0pi -e 's/val code = loc\\.cachedIso3Language\\(\\)/val code = loc.isO3Language/' $K/EngineFinder.kt"
+run "#33 call processDirect without telling the core its settings" "#33" \
+    "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\", requestedLang, detect = false, singleStops = false\\)//' $K/EasyVoiceTtsService.kt"
+run "#33 hand the core its settings from somewhere else" "#33" \
+    "perl -0pi -e 's/(        try \\{ loadAllSettings\\(settings\\) \\})/        setReadingSettings(arrayOf(), intArrayOf())\\n\\1/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

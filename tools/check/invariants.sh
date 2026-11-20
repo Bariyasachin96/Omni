@@ -48,7 +48,7 @@ echo "invariants (docs/INVARIANTS.md)"
 # order is checked inside the functions themselves:
 #   ensureList                 replaceAll(...) then pushLanguageSets()
 #   reloadLanguagesIfMissing   loadLanguages(...) then pushLanguageSets()
-#   onCreate                   loadAllSettings() then pushLanguageSets()
+#   onCreate                   loadAllSettings(...) then pushLanguageSets()
 # loadLanguages may be called only from loadAllSettings and
 # reloadLanguagesIfMissing, and a rebuild written anywhere else outside
 # LangStore.kt must push in its own file (a call, not the definition).
@@ -76,7 +76,7 @@ svc = os.path.join(kt, "EasyVoiceTtsService.kt"); ls = os.path.join(kt, "LangSto
 miss = []
 if not after(body(ls, "fun ensureList("), "replaceAll(", "pushLanguageSets()"): miss.append("ensureList")
 if not after(body(svc, "fun reloadLanguagesIfMissing("), "loadLanguages(", "pushLanguageSets()"): miss.append("reloadLanguagesIfMissing")
-if not after(body(svc, "override fun onCreate("), "loadAllSettings()", "pushLanguageSets()"): miss.append("onCreate")
+if not after(body(svc, "override fun onCreate("), "loadAllSettings(", "pushLanguageSets()"): miss.append("onCreate")
 for name in sorted(os.listdir(kt)):
     if not name.endswith(".kt"): continue
     path = os.path.join(kt, name); text = open(path, encoding="utf-8").read()
@@ -620,6 +620,54 @@ EOF
 [ -z "$fail32" ] \
   && ok "#32 a named voice comes from the scan's memory; voice lists are read only to see a failed engine is alive" \
   || bad "#32 a voice list read on the speaking path: $fail32"
+
+# --- 33. a Locale's ISO3 codes come from the cache; the core keeps its settings ---
+# (owner, 2026-11-20). Locale.getISO3Language / getISO3Country are native ICU
+# calls on Android for a two-letter code; the app asks them through IsoCodes'
+# Locale cache (cachedIso3Language / cachedIso3Country). Only the cache itself
+# and the three one-time tables built from Locale.getISOLanguages/Countries
+# (IsoCodes' maps and iso3OfCodeUncached, LangStore.twoLetterOf, VoiceRows'
+# country map) call the getters. And processDirect takes the text alone: the
+# segmenter's settings reach the core only through tellCoreReading, when they
+# changed. docs/INVARIANTS.md #40.
+fail33=$(python3 - <<'EOF'
+import re, glob
+fails = []
+allowed = {
+    "IsoCodes.kt": None,   # the cache and the code tables
+    "LangStore.kt": "localeOf(iso2).isO3Language",
+    "VoiceRows.kt": 'localeOf("", all[position]).isO3Country',
+}
+for path in sorted(glob.glob("app/src/main/java/com/sachinbaria/easyvoice/*.kt")):
+    name = path.rsplit("/", 1)[1]
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        code = re.sub(r"//.*", "", line)
+        if not re.search(r"\.isO3(Language|Country)\b", code): continue
+        if name in allowed and (allowed[name] is None or allowed[name] in code): continue
+        fails.append("%s:%d asks Locale's ISO3 getter itself" % (name, n))
+svc = "\n".join(re.sub(r"//.*", "", l) for l in open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read().split("\n"))
+if not re.search(r"external fun processDirect\(text: String\): Array<String>", svc):
+    fails.append("processDirect takes more than the text")
+for m in re.finditer(r"\bsetReadingSettings\(", svc):
+    if svc[max(0, m.start() - 30):m.start()].rstrip().endswith("external fun"): continue
+    owner = re.findall(r"\bfun (\w+)\(", svc[:m.start()])
+    if not owner or owner[-1] != "tellCoreReading":
+        fails.append("setReadingSettings called from " + (owner[-1] if owner else "?"))
+# each processDirect call has a tellCoreReading after the call before it (the
+# branch's own): mix, multilingual and dual each tell the core their settings
+prev = svc.find("fun onSynthesizeTextImpl(")
+for m in re.finditer(r"\bprocessDirect\(", svc):
+    if svc[max(0, m.start() - 30):m.start()].rstrip().endswith("external fun"): continue
+    if prev < 0 or m.start() < prev: fails.append("a processDirect call outside onSynthesizeTextImpl"); continue
+    if "tellCoreReading(" not in svc[prev:m.start()]:
+        fails.append("a processDirect call with no tellCoreReading of its own before it")
+    prev = m.start()
+print("; ".join(sorted(set(fails))))
+EOF
+)
+[ -z "$fail33" ] \
+  && ok "#33 Locale ISO3 codes come from the cache; the core's reading settings are told only when they change" \
+  || bad "#33 $fail33"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

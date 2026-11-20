@@ -114,6 +114,8 @@ class LangEntry(val enginePkg: String, val localeTag: String, val variant: Strin
 object LangStore {
     var entries = ArrayList<LangEntry>()
     fun entryAt(i: Int): LangEntry? = entries.getOrNull(i)
+    // the working tree's index of one engine's languages, in list order (2026-11-20)
+    fun entriesOnEngine(enginePkg: String): List<LangEntry> = entries.filter { it.enginePkg == enginePkg }
     fun variantForEngineLocale(enginePkg: String, localeTag: String): String? {
         for (e in entries) if (e.enginePkg == enginePkg && e.localeTag == localeTag) return e.variant
         return null

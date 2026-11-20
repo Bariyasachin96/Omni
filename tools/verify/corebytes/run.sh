@@ -42,6 +42,14 @@ for f in $(python3 "$ROOT/tools/verify/latency/sources.py" "$CPP"); do
 done
 # the old core is always rebuilt: the same path holds whatever ref was asked for
 rm -f "$WORK/obj/$(echo "$WORK/old/tts_engine_core.cpp" | md5sum | cut -c1-16).o"
+# EV_NEG=reading (2026-11-20): the tree's core forgets the neutral type it is
+# handed with the reading settings, which must FAIL.
+if [ "${EV_NEG:-}" = reading ]; then
+  mkdir -p "$WORK/neg"; cp "$core" "$WORK/neg/tts_engine_core.cpp"
+  sed -i 's/    next->neutralType = (int)values\[6\];/    next->neutralType = 1;/' "$WORK/neg/tts_engine_core.cpp"
+  cmp -s "$core" "$WORK/neg/tts_engine_core.cpp" && { echo "EV_NEG=reading changed nothing"; exit 1; }
+  core="$WORK/neg/tts_engine_core.cpp"
+elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
 newcore=$(compile "$core"); oldcore=$(compile "$WORK/old/tts_engine_core.cpp")
 g++ -c -O2 -std=c++17 -w $INC -o "$WORK/obj/probe.o" "$HERE/main.cpp" || exit 1
 LINK="-L$JH/lib/server -ljvm -lpthread -Wl,-rpath,$JH/lib/server"
@@ -60,6 +68,8 @@ for t in g["TEXTS"]:
 PY
   grep -v '^# ' "$ROOT/tools/verify/oldnew/extra.txt" | grep -v '^$'
   grep -v '^# ' "$HERE/extra.txt" | grep -v '^$'; } > "$CORPUS"
+# EV_LINES=n: the first n texts only (a quick negative run)
+[ -n "${EV_LINES:-}" ] && { head -n "$EV_LINES" "$CORPUS" > "$CORPUS.cut"; mv "$CORPUS.cut" "$CORPUS"; }
 
 "$WORK/probe-old" "$CORPUS" > "$WORK/old.txt"
 "$WORK/probe-new" "$CORPUS" > "$WORK/new.txt"

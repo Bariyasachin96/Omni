@@ -73,12 +73,16 @@ rest = [l for l in text.split("\n") if not l.startswith("import ")]
 open(out, "w", encoding="utf-8").write("\n".join(sorted(set(imports)) + rest))
 PY
 rm -f "$WORK/check.jar"
-"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+# IsoCodes' caches are androidx.collection's LruCache (iso3OfCode since
+# 2026-11-19, the Locale ISO3 cache since 2026-11-20): its JVM jar, at JVM 17
+# because lruCache is inline and built for 11.
+. "$ROOT/tools/verify/libjar.sh"; COLL=$(lib_collection)
+"$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "Check.kt did not compile"; exit 1; }
 
 python3 -I "$HERE/texts.py" "$ROOT/tools/unicode/ucd" > "$WORK/scripts.tsv"
 python3 -I "$HERE/langs.py" "$ROOT/tools/unicode/ucd" "$ROOT/tools/unicode/cldr" > "$WORK/langs.tsv"
-java -jar "$WORK/check.jar" prep "$WORK/langs.tsv" > "$WORK/own.tsv"
+java -cp "$WORK/check.jar:$COLL" CheckKt prep "$WORK/langs.tsv" > "$WORK/own.tsv"
 "$WORK/probe" "$WORK/scripts.tsv" "$WORK/own.tsv" > "$WORK/probe.txt"
 [ -n "${EV_VERBOSE:-}" ] && cat "$WORK/probe.txt"
-EV_NEG="$NEG" java -jar "$WORK/check.jar" check "$WORK/langs.tsv" "$WORK/probe.txt"
+EV_NEG="$NEG" java -cp "$WORK/check.jar:$COLL" CheckKt check "$WORK/langs.tsv" "$WORK/probe.txt"

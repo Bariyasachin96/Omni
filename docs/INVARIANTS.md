@@ -1482,3 +1482,71 @@ table-based check against the system's: the same decisions except the two the sy
 AutoTTS's table keyed Pashto as `pas`, another language ICU knows no script for, and the system
 gives Santali Ol Chiki; English for Hindi refused, Latin Serbian for an sr-Latn voice accepted;
 `EV_NEG=noscript|nosubtag` FAIL).
+
+## 40. What is asked once is not asked again: the scan, a Locale's codes, the core's settings
+*(owner, 2026-11-20: "Puri application ke andar Har hisson Mein ... double triple ... directly
+bahut fast ho sakti hai ... raim mein a sakti hai", then "Sabhi item kar do ... completely")*
+
+**The scan merges a voice into its row through a map** (`EngineFinder.mergeVoice`, the key
+`(pkg, caseKey(iso3), caseKey(country))`). It walked every row for every voice on the main
+thread, rebuilding each row's Locale and asking ICU twice for it, and walked the whole list again
+after adding a row. The rebuilt Locale's codes are the row's own (a code is three letters or empty,
+and Locale answers a three-letter code itself), `String.equalsIgnoreCase` is an equivalence whose
+key is lower-of-upper per char (libcore `regionMatches`), and a row is added only where none
+matched -- so the map's row is the walk's first match. Same rows, same order, same names.
+
+**A Locale's ISO3 language and country come from one cache** (`IsoCodes.cachedIso3Language` /
+`cachedIso3Country`, androidx `LruCache` keyed by the Locale value; a throw is remembered and thrown
+again). On Android both getters are native ICU calls for a two-letter code (libcore `Locale.java`:
+`ICU.getISO3Language(lang)`, `ICU.getISO3Country("en-" + region)`; both `native` in
+`libcore/icu/ICU.java`, read in AOSP main). Only the cache and the one-time code tables
+(IsoCodes' maps and `iso3OfCodeUncached`, `LangStore.twoLetterOf`, VoiceRows' country map) call the
+getters -- `invariants.sh` #33.
+
+**The core keeps the segmenter's settings** (`setReadingSettings`, one immutable snapshot swapped
+whole like `HintState`); `processDirect` takes the text alone. The service tells the core
+(`tellCoreReading`) only when the settings it would send differ from the last ones (a data-class
+key: the two fallbacks, the mode, the three specific languages as set, the neutral default, the
+number/punctuation/emoji modes, flow, smart numbers and group, advanced detection, detect, single
+stops and the phone's Locale), and works the fallbacks out only when the settings they come from
+change (`fallbacksFor`). Every mix/multilingual/dual utterance normalized five codes, looked up two,
+asked the phone's ISO3 and handed seven strings across JNI.
+`invariants.sh` #33: `processDirect(text: String)`, `setReadingSettings` called only from
+`tellCoreReading`, every `processDirect` call after a `tellCoreReading`.
+
+**Lookups instead of walks**: the stored voice list keeps its first entry per engine+locale and per
+engine (`ParsedVoices`), so a load no longer walks the list -- every utterance of a *Default
+language did; `loadVoiceDedicated` reads one engine's languages from the language index
+(`LangStore.entriesOnEngine`); a named voice comes from a per-engine name map built once per scan
+result (`EngineFinder.knownVoice`, first voice of a `caseKey` wins), one `Voice` object per voice.
+
+**Nothing changed, nothing redone**: `applyAppLanguages` returns at once for the same app-language
+set (the caller keeps an equal set as the same object) over the same main sets with the core still
+holding what it sent; each app language is still decided per utterance, because an engine can go
+away at any moment and that decision is how it is noticed. The settings are read ONCE per load:
+the service's start (eight blocking reads became one), `ensureLoaded` (four became one), Voice
+setup's rows (two became one), the scan's publish (one plus two per unread engine became one).
+The scan's saved memory (~49 KB of JSON for 550 voices) is built, compared and written on the
+write queue, not the main thread.
+
+**Engine discovery asks the package manager once** (MATCH_ALL). Read in AOSP android-7.0.0_r1,
+android-10.0.0_r1 and main: a service query is filtered by `updateFlagsForResolve` and the
+resolver's `isEnabledAndMatches` / `PackageUserState.isMatch`, which read the direct-boot,
+system-only, disabled, uninstalled, any-user, known-packages and instant-app flags and never
+MATCH_ALL or GET_META_DATA (MATCH_ALL is read only for activities' browser candidates;
+GET_META_DATA only fills `ServiceInfo.metaData`) -- the three passes AutoTTS made answered the same
+services.
+
+Proof: `tools/verify/scanmerge` (the ref's walk vs the map with Android's ISO3 semantics emulated:
+5,026 scans, 568,189 voices, 103,842 rows IDENTICAL; an engine shaped like Google's, 431 voices in
+75 languages: ICU asked 33,039 -> 150 times, Locales built 15,798 -> 0;
+`EV_NEG=nocountry|nofold|newrow|noname` FAIL). `tools/verify/isocache` (1,927 locales, 506 of
+whose getter answers are throws, 400,000 cached answers from 4 threads IDENTICAL;
+`EV_NEG=nothrow|langkey` FAIL). `tools/verify/knownvoice` (600,000 asks IDENTICAL, one Voice per
+voice; `EV_NEG=exact|lastwins|stale` FAIL). `tools/verify/voicelist` (14,484,980 cases IDENTICAL
+incl. the two lookups against the walks; `EV_NEG=lastwins` FAILS). `tools/verify/langstore`
+(per-app: 200,000 utterances 0 wrong, 16,573 rebuilds skipped; `EV_NEG=appmemo` FAILS).
+`tools/verify/corebytes` (HEAD's core, settings with every call, vs the tree's: 1,035,840 cases
+0 differ; `EV_NEG=reading` FAILS). `tools/verify/enginefinder` (its fake package manager now
+answers as AOSP does: 256,966 cases IDENTICAL).
+

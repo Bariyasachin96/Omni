@@ -25,14 +25,12 @@
 #include <vector>
 #include "cld2_src/public/compact_lang_det.h"
 #include "cld2_src/public/encodings.h"
+#include "../evdirect.h"   // processDirect = setReadingSettings + processDirect(text), 2026-11-20
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
 }
 
 static JNIEnv* env = nullptr;
@@ -103,7 +101,7 @@ static std::string cldDetail(const std::string& text, CLD2::Language scriptHint)
 static void mixChunks(const std::string& text, const char* latin, const char* nonLatin,
                       std::vector<std::string>& out){
     out.clear();
-    jobjectArray js = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
+    jobjectArray js = evDirect(
         env, nullptr, env->NewStringUTF(text.c_str()),
         env->NewStringUTF(latin), env->NewStringUTF(nonLatin), env->NewStringUTF("mix"),
         0, env->NewStringUTF(""), 0, env->NewStringUTF(""), 0, env->NewStringUTF(""),

@@ -30,13 +30,17 @@ def lift(path):
             return text[i:k]
         if "{" in head and head.rstrip().endswith("}"): return head
         return block(i)
+    parsed = "private class ParsedVoices(" in text   # 2026-11-20: the list's lookups, lifted as one piece
     FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "loadVoiceImpl",
-            "loadVoiceOriginal", "loadVoiceDedicated", "voiceEntries", "parseVoiceNameAsLocale",
+            "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if parsed else ["voiceEntries"]) + ["parseVoiceNameAsLocale",
             "parseVoiceNameAsLocaleUncached", "isSameEnginePkg", "normPkg", "nullableIso3",
             "nullableIso3Country", "localeIso3", "localeMatches"]
     body = "\n".join(fun(n) for n in FUNS) + "\n" + fun("localeMatchesParams", False) + "\n" + fun("languageDiffersFromParams", False)
     for c in ("VoiceEntry", "EngineWrapper"):
         body += "\n" + block(text.index("inner class " + c + "("))
+    if parsed:
+        tail = "private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries"
+        body += "\n    " + text[text.index("private class ParsedVoices("):text.index(tail) + len(tail)].replace("private class ParsedVoices", "class ParsedVoices")
     for decl in ("    private val parsedLocales", "    private val NO_LOCALE"):
         k = text.index(decl); body += "\n" + text[k:text.index("\n", k)]
     body = body.replace("private fun", "fun").replace("private inner class", "inner class")
@@ -72,6 +76,11 @@ elif neg == "nomemory":    # the scan's memory of voices is not used (2026-11-19
 elif neg == "pin":         # dedicated engines keep an app's voice for the main setup
     new_body = new_body.replace("if (dedicated && wrapper.localeSet && !wrapper.appLoaded)", "if (dedicated && wrapper.localeSet)", 1)
 if neg and new_body == lift(new_svc): sys.exit("EV_NEG=" + neg + " changed nothing")
-d = open(driver, encoding="utf-8").read().replace("//OLD//", old_body).replace("//NEW//", new_body)
+d = open(driver, encoding="utf-8").read()
+if "class ParsedVoices(" in new_body:
+    d = d.replace("    var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null\n//NEW//", "//NEW//", 1)
+d = d.replace("//OLD//", old_body).replace("//NEW//", new_body)
+iso = open(os.path.join(os.path.dirname(new_svc), "IsoCodes.kt"), encoding="utf-8").read()
+if "private const val NO_CODE" in iso: d += "\n" + iso[iso.index("private const val NO_CODE"):]
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST", "DEPRECATION")\n' + d)

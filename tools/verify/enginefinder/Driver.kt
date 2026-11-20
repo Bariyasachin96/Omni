@@ -34,9 +34,15 @@ fun main() {
     repeat(3000) { round ->
         val pmO = PackageManager(); val pmN = PackageManager()
         val ctxO = Context(pmO); val ctxN = Context(pmN)
+        // An engine is listed by all three flag sets or by none (2026-11-20): read
+        // in AOSP (android-7.0.0_r1, android-10.0.0_r1, main), a service query is
+        // filtered by updateFlagsForResolve and PackageUserState.isMatch, which
+        // never read MATCH_ALL or GET_META_DATA -- the three passes AutoTTS made
+        // answer the same services. (This fake used to list them independently.)
         fun randomEngines(): List<Engine> = pkgs.filter { rnd.nextInt(3) != 0 }.map {
+            val listed = rnd.nextInt(4) != 0
             Engine(it, if (rnd.nextInt(5) == 0) "" else it.substringAfterLast('.') + " TTS", if (rnd.nextBoolean()) 1 else 0,
-                rnd.nextInt(3) * 50, rnd.nextInt(4) != 0, rnd.nextBoolean(), rnd.nextInt(3) != 0) }.shuffled(rnd)
+                rnd.nextInt(3) * 50, listed, listed, listed) }.shuffled(rnd)
         val first = randomEngines(); pmO.engines = first; pmN.engines = first
         Shared.lastScanVoices = emptyList()
         repeat(60) {

@@ -11,6 +11,8 @@ if NEG == "noinvalidate":   # replaceAll keeps the index of the entries it repla
 elif NEG == "noversion":    # the index ignores a written code, engine or disabled flag
     assert "index?.let { if (it.version == version) return it }" in new_text
     new_text = new_text.replace("index?.let { if (it.version == version) return it }", "index?.let { return it }", 1)
+elif NEG == "appmemo":      # applyAppLanguages' skip ignores a new main set
+    pass
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
 new_ls_path = out + ".newls.kt"
@@ -75,6 +77,12 @@ with open(out, "w", encoding="utf-8") as f:
             re.search(r"    class LoadPlan\(.*?\)\n", prev_text, re.S).group(0) +
             "\n".join(lift(prev_ls, n) for n in PREV) + "\n}\n")
     svc = "\n".join(lift(new_svc, n) for n in SVC).replace("LangStore.", "Lists.")
+    # 2026-11-20: count the calls that found nothing changed and skipped the rebuild
+    skip = "hintsMain === appAppliedHints && sentDetectOk != null && sentHints != null) return"
+    assert svc.count(skip) == 1
+    svc = svc.replace(skip, "hintsMain === appAppliedHints && sentDetectOk != null && sentHints != null) { appSkips++; return }")
+    if NEG == "appmemo":
+        svc = svc.replace("okMain === appAppliedOk && enabledMain === appAppliedEnabled &&", "")
     f.write("object Svc {\n" + svc + "\n" + '''
  val enabledIso2: HashSet<String> = HashSet()
  val sentDetectLock = Any()
@@ -86,6 +94,11 @@ with open(out, "w", encoding="utf-8") as f:
  var mainEnabled: Set<String>? = null
  var mainHints: Array<String>? = null
  var appSetsActive = false
+ var appSkips = 0
+ var appAppliedFor: Collection<String>? = null
+ var appAppliedOk: Set<String>? = null
+ var appAppliedEnabled: Set<String>? = null
+ var appAppliedHints: Array<String>? = null
  var coreHints: Array<String>? = null
  var hintSends = 0
  var serviceVoices: Pair<Long, List<Voice>>? = null

@@ -1486,9 +1486,10 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
 //  check (setLanguageHints, normalizeFancy, detectWindowOrSpans' two
 //  fallbacks), so this was our own inconsistency rather than a decision.
 //
-//  It matters most where it is hottest: processDirect reads SEVEN strings and
-//  runs once per utterance in mix and multilingual mode, and setDetectSets
-//  reads the whole enabled-language array once per utterance too.
+//  It matters most where it is hottest: setReadingSettings reads seven strings
+//  (processDirect read them once per utterance until 2026-11-20; now they come
+//  when a setting changes), and setDetectSets reads the whole enabled-language
+//  array whenever the language list changes.
 //
 //  AND THE KOTLIN SIDE WAS ALREADY WRITTEN FOR THIS. Every call into the core
 //  is wrapped in `try { ... } catch (_: Throwable) {}` or falls back to
@@ -1569,24 +1570,88 @@ static std::string javaUtf8Bytes(const jchar* units, int len){
     return out;
 }
 // ==========================================================================
+//  JNI: setReadingSettings  (owner, 2026-11-20: "jo bhi item mili hai sabhi
+//  fix kar do")
+//  The settings processDirect reads with, set when they change. processDirect
+//  took them on every call -- seven strings (the Latin and non-Latin fallback,
+//  the mode, the number / punctuation / emoji specific languages, the neutral
+//  default), each read across JNI twice (length, then bytes), once per
+//  utterance, per locale span -- for values that change only when the user
+//  changes a setting. The service now hands them over when they differ from
+//  what the core holds (EasyVoiceTtsService.readingFor), and processDirect
+//  reads ONE immutable snapshot, swapped whole like HintState: a reader takes
+//  the mutex once and keeps a refcounted pointer.
+//    codes:  latinFallback, nonLatinFallback, mode, numberSpecific,
+//            punctuationSpecific, emojiSpecific, neutralDefault
+//    values: numberMode, punctuationMode, emojiMode, punctuationInFlow,
+//            smartNumber, smartNumberGroupSize, neutralType,
+//            disableAdvancedDetection, detect, singleStops   (booleans 0/1)
+// ==========================================================================
+struct ReadingSettings {
+    std::string latinFallback, nonLatinFallback, mode, neutralDefault;
+    ReadingModes modes;
+    int neutralType = 1;
+    bool disableAdvancedDetection = false;
+    bool detect = false;
+    bool singleStops = false;
+};
+static std::mutex g_readingMutex;
+static std::shared_ptr<const ReadingSettings> g_reading = std::make_shared<const ReadingSettings>();
+static std::shared_ptr<const ReadingSettings> currentReading(){
+    std::lock_guard<std::mutex> lock(g_readingMutex);
+    return g_reading;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(JNIEnv* env, jclass, jobjectArray jCodes, jintArray jValues){
+    if(!jCodes || !jValues || env->GetArrayLength(jCodes) != 7 || env->GetArrayLength(jValues) != 10){
+        jclass bad = env->FindClass("java/lang/IllegalArgumentException");
+        if(bad) env->ThrowNew(bad, "setReadingSettings takes 7 codes and 10 values");
+        return;
+    }
+    std::string codes[7];
+    for(jsize i=0;i<7;i++){
+        jstring one = (jstring)env->GetObjectArrayElement(jCodes, i);
+        if(env->ExceptionCheck()) return;
+        bool ok = jstringToStd(env, one, codes[i]);
+        if(one) env->DeleteLocalRef(one);
+        if(!ok) return;                           // exception pending
+    }
+    jint values[10];
+    env->GetIntArrayRegion(jValues, 0, 10, values);
+    if(env->ExceptionCheck()) return;
+    std::shared_ptr<ReadingSettings> next = std::make_shared<ReadingSettings>();
+    next->latinFallback = codes[0];
+    next->nonLatinFallback = codes[1];
+    next->mode = codes[2];
+    next->modes.numberSpecific = codes[3];
+    next->modes.punctuationSpecific = codes[4];
+    next->modes.emojiSpecific = codes[5];
+    next->neutralDefault = codes[6];
+    next->modes.numberMode = (int)values[0];
+    next->modes.punctuationMode = (int)values[1];
+    next->modes.emojiMode = (int)values[2];
+    next->modes.punctuationInFlow = (values[3] != 0);
+    next->modes.smartNumber = (values[4] != 0);
+    next->modes.smartNumberGroupSize = (int)values[5];
+    next->neutralType = (int)values[6];
+    next->disableAdvancedDetection = (values[7] != 0);
+    next->detect = (values[8] != 0);
+    next->singleStops = (values[9] != 0);
+    std::lock_guard<std::mutex> lock(g_readingMutex);
+    g_reading = std::move(next);
+}
+// ==========================================================================
 //  JNI: processDirect
 //  Answers the chunk list as a String array (owner, 2026-10-01): for each
 //  chunk, the number of fields that follow, then type, kind, lang, text and,
 //  for a detected chunk, its fold and spans. Each field is its own element,
 //  so nothing has to be escaped or split: the old packed string needed
 //  U+001D/U+001E/U+001F escaped inside the text, and an unescaped U+001E once
-//  cost the rest of the utterance.
+//  cost the rest of the utterance. It reads the settings setReadingSettings
+//  last set (2026-11-20).
 // ==========================================================================
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv* env, jclass, jstring jText,
-    jstring jLat, jstring jNonLat, jstring jMode,
-    jint jNumberMode, jstring jNumberSpecific,
-    jint jPunctuationMode, jstring jPunctuationSpecific,
-    jint jEmojiMode, jstring jEmojiSpecific, jboolean jPunctuationInFlow, jboolean jSmartNumber,
-    jint jSmartNumberGroupSize,
-    jstring jNeutralDefault, jint jNeutralType, jboolean jDisableAdvancedDetection,
-    jboolean jDetect, jboolean jSingleStops)
+Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(JNIEnv* env, jclass, jstring jText)
 {
     jclass stringClass = stringClassRef(env);
     if(!stringClass) return nullptr;
@@ -1597,24 +1662,14 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
     env->GetStringRegion(jText, 0, textLen, units.data());
     if(env->ExceptionCheck()) return nullptr;
     std::string rawInput = javaUtf8Bytes(units.data(), textLen);
-    std::string latinFallback, nonLatinFallback, mode;
-    if(!jstringToStd(env,jLat,latinFallback)) return nullptr;
-    if(!jstringToStd(env,jNonLat,nonLatinFallback)) return nullptr;
-    if(!jstringToStd(env,jMode,mode)) return nullptr;
-    ReadingModes modes;
-    modes.numberMode = (int)jNumberMode;
-    modes.punctuationMode = (int)jPunctuationMode;
-    modes.emojiMode = (int)jEmojiMode;
-    modes.punctuationInFlow = (jPunctuationInFlow == JNI_TRUE);
-    modes.smartNumber = (jSmartNumber == JNI_TRUE);
-    modes.smartNumberGroupSize = (int)jSmartNumberGroupSize;
-    if(!jstringToStd(env,jNumberSpecific,modes.numberSpecific)) return nullptr;
-    if(!jstringToStd(env,jPunctuationSpecific,modes.punctuationSpecific)) return nullptr;
-    if(!jstringToStd(env,jEmojiSpecific,modes.emojiSpecific)) return nullptr;
-    std::string neutralDefault;
-    if(!jstringToStd(env,jNeutralDefault,neutralDefault)) return nullptr;
-    int neutralType = (int)jNeutralType;
-    bool disableAdvancedDetection = (jDisableAdvancedDetection == JNI_TRUE);
+    const std::shared_ptr<const ReadingSettings> reading = currentReading();
+    const std::string& latinFallback = reading->latinFallback;
+    const std::string& nonLatinFallback = reading->nonLatinFallback;
+    const std::string& mode = reading->mode;
+    const ReadingModes& modes = reading->modes;
+    const std::string& neutralDefault = reading->neutralDefault;
+    int neutralType = reading->neutralType;
+    bool disableAdvancedDetection = reading->disableAdvancedDetection;
     // ONE sentence, the whole buffer (2026-10-01). It used to be split on 0x00,
     // a vestige: the Kotlin side fills this buffer with ONE span's real UTF-8 and
     // never puts a separator in it, so the only 0x00 that can arrive is a U+0000
@@ -1625,8 +1680,8 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
     // Moved, not copied: rawInput is not read again (owner, 2026-10-06).
     std::vector<std::string> processed;
     processed.push_back(std::move(rawInput));
-    bool detect = (jDetect == JNI_TRUE);
-    bool singleStops = (jSingleStops == JNI_TRUE);
+    bool detect = reading->detect;
+    bool singleStops = reading->singleStops;
     // Every piece is MOVED into the answer (owner, 2026-10-06): the chunk and
     // its spans are not read again once the record is written.
     auto addRecord = [&flat](ChunkResult& chunk, std::vector<std::string>* extra){
@@ -3563,8 +3618,9 @@ static void registerNatives(JNIEnv* env){
     jclass cls = env->FindClass("com/sachinbaria/easyvoice/EasyVoiceTtsService");
     if (!cls) { env->ExceptionClear(); return; }
     static const JNINativeMethod methods[] = {
-        {const_cast<char*>("processDirect"),
-         const_cast<char*>("(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;ILjava/lang/String;ZZILjava/lang/String;IZZZ)[Ljava/lang/String;"),
+        {const_cast<char*>("setReadingSettings"), const_cast<char*>("([Ljava/lang/String;[I)V"),
+         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings)},
+        {const_cast<char*>("processDirect"), const_cast<char*>("(Ljava/lang/String;)[Ljava/lang/String;"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect)},
         {const_cast<char*>("nativeFoldAndDetect"), const_cast<char*>("(Ljava/lang/String;Z)[Ljava/lang/String;"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect)},

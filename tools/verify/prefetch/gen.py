@@ -37,11 +37,17 @@ def fun(name):
 def cls(name):
     i = text.index("inner class " + name + "(")
     return block(i)
+# 2026-11-20: the split voice list carries its lookups (ParsedVoices,
+# parsedVoiceList; voiceEntries is one line of it), lifted as one piece.
+PARSED = "private class ParsedVoices(" in text
 FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "loadVoiceImpl",
-        "loadVoiceOriginal", "loadVoiceDedicated", "voiceEntries", "parseVoiceNameAsLocale", "parseVoiceNameAsLocaleUncached",
+        "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if PARSED else ["voiceEntries"]) + ["parseVoiceNameAsLocale", "parseVoiceNameAsLocaleUncached",
         "isSameEnginePkg", "normPkg", "nullableIso3", "nullableIso3Country", "localeIso3", "localeMatches", "localeMatchesParams",
         "languageDiffersFromParams"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("VoiceEntry") + "\n" + cls("EngineWrapper")
+if PARSED:
+    tail = "private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries"
+    body += "\n    " + text[text.index("private class ParsedVoices("):text.index(tail) + len(tail)].replace("private class ParsedVoices", "class ParsedVoices")
 # the parser's cache (2026-10-06): its two fields, as they are in the file
 for decl in ("    private val parsedLocales", "    private val NO_LOCALE"):
     k = text.index(decl); body += "\n" + text[k:text.index("\n", k)]
@@ -57,6 +63,10 @@ if neg == "alwaysdead":
                         'clientIsDead(wrapper, "NEG")', 1)
     body = body.replace("isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {\n                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + \" is connected and answering -- kept, not restored\")\n                wrapper.refusedLocale",
                         "false) {\n                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + \" is connected and answering -- kept, not restored\")\n                wrapper.refusedLocale", 1)
+d = open(driver, encoding="utf-8").read()
+if PARSED: d = d.replace("    var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null\n", "", 1)
+iso = open(os.path.join(os.path.dirname(svc), "IsoCodes.kt"), encoding="utf-8").read()
+cache = iso[iso.index("private const val NO_CODE"):] if "private const val NO_CODE" in iso else ""
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST")\n')
-    f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body))
+    f.write(d.replace("//LIFTED//", body) + "\n" + cache)

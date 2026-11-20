@@ -93,8 +93,8 @@ NEGS = {
     # an engine with no voices yet counts as refusing for good
     "noempty": [("val lasting = voices.isNotEmpty() && installedForLang == 0", "val lasting = installedForLang == 0")],
     # a voice listed as not installed counts as one it can speak
-    "nofeature": [("v.locale.isO3Language == locale.isO3Language &&\n                          v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true",
-                   "v.locale.isO3Language == locale.isO3Language")],
+    "nofeature": [("v.locale.cachedIso3Language() == locale.cachedIso3Language() &&\n                          v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true",
+                   "v.locale.cachedIso3Language() == locale.cachedIso3Language()")],
     # an uninstalled engine is not noticed
     "nogone": [("rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)", "false")],
     # a stand-in that fails moves the language off its own engine
@@ -106,12 +106,15 @@ NEGS = {
     # an app's stand-in is searched for again on every utterance
     "nocache": [("if (kept != null && appEngineUsable(kept.first))", "if (kept != null && appEngineUsable(kept.first) && System.nanoTime() < 0)")],
     # an app's stand-in outlives the outage: kept after its own engine is back
-    "nodrop": [("else if (appEngineUsable(voice.enginePkg)) { appStandInCache.remove(standInKey); voice }",
-                "else if (appStandInCache[standInKey] == null && appEngineUsable(voice.enginePkg)) voice")],
+    "nodrop": [("else if (appEngineUsable(voice.enginePkg)) {\n                    if (appStandInCache.isNotEmpty()) appStandInCache.remove(appSetup.pkg + \"|\" + iso3)\n                    voice\n                }",
+                "else if (appStandInCache[appSetup.pkg + \"|\" + iso3] == null && appEngineUsable(voice.enginePkg)) voice")],
 }
 if NEG:
     for a, b in NEGS[NEG]:
         if a not in body: sys.exit("negative " + NEG + ": text not found")
         body = body.replace(a, b, 1)
 d = open(driver, encoding="utf-8").read()
-open(out, "w", encoding="utf-8").write(d.replace("    //LIFTED//", body))
+# 2026-11-20: a Locale's ISO3 codes come from IsoCodes' cache, lifted whole
+iso = open(os.path.join(os.path.dirname(svc), "IsoCodes.kt"), encoding="utf-8").read()
+cache = iso[iso.index("private const val NO_CODE"):]
+open(out, "w", encoding="utf-8").write(d.replace("    //LIFTED//", body) + "\n" + cache)

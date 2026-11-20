@@ -21,7 +21,7 @@
 
 namespace fakejni {
 
-struct Obj { bool global = false; bool isArray = false; std::u16string s; std::vector<Obj*> a; };
+struct Obj { bool global = false; bool isArray = false; std::u16string s; std::vector<Obj*> a; std::vector<jint> ints; };
 static std::vector<Obj*> locals;
 
 static Obj* make() { Obj* o = new Obj(); locals.push_back(o); return o; }
@@ -72,7 +72,11 @@ static void JNICALL GetStringUTFRegion(JNIEnv*, jstring s, jsize st, jsize len, 
 static jobjectArray JNICALL NewObjectArray(JNIEnv*, jsize n, jclass, jobject init) { Obj* o = make(); o->isArray = true; o->a.assign((size_t)n, O(init)); return (jobjectArray)o; }
 static void JNICALL SetObjectArrayElement(JNIEnv*, jobjectArray a, jsize i, jobject v) { O(a)->a[(size_t)i] = O(v); }
 static jobject JNICALL GetObjectArrayElement(JNIEnv*, jobjectArray a, jsize i) { return (jobject)O(a)->a[(size_t)i]; }
-static jsize JNICALL GetArrayLength(JNIEnv*, jarray a) { return (jsize)O(a)->a.size(); }
+static jsize JNICALL GetArrayLength(JNIEnv*, jarray a) { return (jsize)(O(a)->isArray ? O(a)->a.size() : O(a)->ints.size()); }
+// int arrays (setReadingSettings' values, 2026-11-20): isArray stays false.
+static jintArray JNICALL NewIntArray(JNIEnv*, jsize n) { Obj* o = make(); o->ints.assign((size_t)n, 0); return (jintArray)o; }
+static void JNICALL SetIntArrayRegion(JNIEnv*, jintArray a, jsize st, jsize len, const jint* buf) { std::copy(buf, buf + len, O(a)->ints.begin() + st); }
+static void JNICALL GetIntArrayRegion(JNIEnv*, jintArray a, jsize st, jsize len, jint* buf) { std::copy(O(a)->ints.begin() + st, O(a)->ints.begin() + st + len, buf); }
 static void JNICALL DeleteLocalRef(JNIEnv*, jobject) {}
 static jobject JNICALL NewGlobalRef(JNIEnv*, jobject o) { if (o) O(o)->global = true; return o; }
 static void JNICALL DeleteGlobalRef(JNIEnv*, jobject) {}
@@ -98,6 +102,7 @@ static JNIEnv* env() {
         fns.GetStringUTFLength = GetStringUTFLength; fns.GetStringUTFRegion = GetStringUTFRegion;
         fns.NewObjectArray = NewObjectArray; fns.SetObjectArrayElement = SetObjectArrayElement;
         fns.GetObjectArrayElement = GetObjectArrayElement; fns.GetArrayLength = GetArrayLength;
+        fns.NewIntArray = NewIntArray; fns.SetIntArrayRegion = SetIntArrayRegion; fns.GetIntArrayRegion = GetIntArrayRegion;
         fns.DeleteLocalRef = DeleteLocalRef; fns.NewGlobalRef = NewGlobalRef; fns.DeleteGlobalRef = DeleteGlobalRef;
         fns.FindClass = FindClass; fns.ExceptionCheck = ExceptionCheck; fns.ExceptionClear = ExceptionClear;
         envObj.functions = &fns;

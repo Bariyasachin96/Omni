@@ -186,13 +186,16 @@ fun main() {
     // and the hints s0 last sent plus theirs; with no app, exactly the main
     // ones. And an utterance with no app, after none had any, sends NOTHING
     // (the switch-off path costs no push).
-    fun hintsWanted(extra: List<String>): List<String> {
+    fun hintsWanted(extra: Collection<String>): List<String> {
         val out = ArrayList(Svc.mainHints?.toList() ?: emptyList())
         for (iso3 in extra) { val iso2 = IsoCodes.toIso2(iso3) ?: continue; if (!out.contains(iso2)) out.add(iso2) }
         return out
     }
     var appUtterances = 0; var appBad = 0; var offSends = 0
     var active = false
+    // 2026-11-20: like the service, an app set equal to the last one is passed
+    // as the SAME object (that is how applyAppLanguages knows nothing changed).
+    var lastExtra: Set<String> = emptySet(); var unchangedApp = 0
     repeat(200000) { step ->
         when (rnd.nextInt(12)) {
             0 -> { val l = ArrayList<LangEntry>(); repeat(rnd.nextInt(10)) { l.add(entry()) }; NewLS.replaceAll(l) }
@@ -202,7 +205,11 @@ fun main() {
             4 -> Svc.failNext = true
         }
         // no app (half the time), or an app with 0..3 languages of its own
-        val extra = if (rnd.nextBoolean()) emptyList() else (0 until rnd.nextInt(4)).map { isos[rnd.nextInt(isos.size)] }.distinct()
+        val candidate: Set<String> = if (rnd.nextInt(3) == 0) emptySet() else if (rnd.nextInt(3) != 0) lastExtra
+            else (0 until rnd.nextInt(4)).map { isos[rnd.nextInt(isos.size)] }.toHashSet()
+        val extra = if (candidate == lastExtra) lastExtra else candidate
+        if (extra === lastExtra && extra.isNotEmpty()) unchangedApp++
+        lastExtra = extra
         val sendsBefore = Svc.sends; val hintsBefore = Svc.hintSends
         try { Svc.pushDetectSetsOnly() } catch (_: Throwable) {}
         val afterMain = Svc.sends
@@ -218,6 +225,8 @@ fun main() {
         if (sendsBefore < 0) appBad++
     }
     println("per-app: $appUtterances utterances, wrong sets/hints $appBad, sends on an app-less utterance after an app-less one $offSends")
+    println("per-app: $unchangedApp utterances with the same app languages as the last one; rebuilds skipped ${Svc.appSkips}")
+    if (Svc.appSkips == 0) bad++
     if (appBad != 0 || offSends != 0) bad++
     println("hints sent " + Svc.hintSends + " times; identical rebuilds " + sameRebuilds + ", of them bumping the version: " + needlessBumps)
     if (needlessBumps != 0) bad++

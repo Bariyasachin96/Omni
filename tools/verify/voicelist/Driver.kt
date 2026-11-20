@@ -45,6 +45,20 @@ fun main() {
                 cases++
                 if (e.storedLocale != newS.parse(e.parts[1])) { bad++; if (bad < 5) println("DIFF locale ${e.raw}") }
             }
+            // 2026-11-20: the two lookups answer what loadVoice's and
+            // loadVoiceDedicated's walks found -- the first entry, in list order.
+            for (pkg in pkgs + listOf("com.none")) {
+                var firstOfPkg: Any? = null
+                for (e in es) { if (e.parts.size < 2 || e.parts[0] != pkg) continue; firstOfPkg = e; break }
+                cases++
+                if (newS.firstOfPkg(pkg) !== firstOfPkg) { bad++; if (bad < 5) println("DIFF first of $pkg in $list") }
+                for (t in tags) {
+                    var first: Any? = null
+                    for (e in es) { if (e.parts.size < 2 || e.parts[0] != pkg || e.parts[1] != t) continue; first = e; break }
+                    cases++
+                    if (newS.firstOfPkgLocale(pkg, t) !== first) { bad++; if (bad < 5) println("DIFF first of $pkg#$t in $list") }
+                }
+            }
         }
     }
     println("cases $cases  differ $bad")

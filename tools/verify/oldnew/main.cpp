@@ -26,14 +26,14 @@ JNIEXPORT jstring JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_pro
 JNIEXPORT jstring JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectLanguageFull(
     JNIEnv*, jclass, jstring, jstring, jstring, jboolean, jboolean);
 #else
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(
     JNIEnv*, jclass, jstring, jstring, jstring, jboolean, jboolean, jboolean);
 #endif
 }
 
+#ifndef OLD
+#include "../evdirect.h"   // processDirect = setReadingSettings + processDirect(text), 2026-11-20
+#endif
 static JNIEnv* env = nullptr;
 static jstring U(const std::u16string& u){ return env->NewString((const jchar*)u.data(), (jsize)u.size()); }
 static std::u16string A(const char* s){ std::u16string u; while (*s) u += char16_t((unsigned char)*s++); return u; }
@@ -191,7 +191,7 @@ int main(int argc, char** argv){
                     dual ? JNI_FALSE : JNI_TRUE, quick ? JNI_TRUE : JNI_FALSE));
                 printf("%s\t%ld\t%d\t%s\n", dual ? "Q" : "P", id, quick, E(r).c_str());
 #else
-                jobjectArray r = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
+                jobjectArray r = evDirect(
                     env, nullptr, text, J("eng"), J("hin"), J(dual ? "dual" : "mix"),
                     m[0], J("eng"), m[1], J("hin"), m[2], J("guj"), JNI_TRUE, sm ? JNI_TRUE : JNI_FALSE, 2, J("eng"), 1, JNI_FALSE,
                     dual ? JNI_FALSE : JNI_TRUE, quick ? JNI_TRUE : JNI_FALSE);

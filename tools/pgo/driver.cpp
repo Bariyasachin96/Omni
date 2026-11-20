@@ -17,9 +17,8 @@ extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
+JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(JNIEnv*, jclass, jobjectArray, jintArray);
+JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(JNIEnv*, jclass, jstring);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(
     JNIEnv*, jclass, jstring, jstring, jstring, jboolean, jboolean, jboolean);
 }
@@ -64,12 +63,22 @@ static void useSet(const std::vector<std::string>& set) {
     Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(env, nullptr, arr(iso3), arr(set));
     Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(env, nullptr, arr(set));
 }
+// The settings go to the core only when they differ from the last ones, as
+// the service hands them over (EasyVoiceTtsService.tellCoreReading, 2026-11-20).
+static void reading(bool dual, const int* m, bool quick, int sm, bool flow, int nt) {
+    static std::vector<int> told;
+    std::vector<int> now = {dual, m[0], m[1], m[2], quick, sm, flow, nt};
+    if (now == told) return;
+    told = now;
+    jobjectArray codes = arr({"eng", "hin", dual ? "dual" : "mix", "eng", "hin", "guj", nt == 1 ? "eng" : "hin"});
+    jint v[10] = {m[0], m[1], m[2], flow ? 1 : 0, sm ? 1 : 0, sm ? sm : 1, nt, 0, dual ? 0 : 1, quick ? 1 : 0};
+    jintArray values = env->NewIntArray(10);
+    env->SetIntArrayRegion(values, 0, 10, v);
+    Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(env, nullptr, codes, values);
+}
 static jobjectArray direct(jstring text, bool dual, const int* m, bool quick, int sm, bool flow, int nt) {
-    return Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-        env, nullptr, text, J("eng"), J("hin"), J(dual ? "dual" : "mix"),
-        m[0], J("eng"), m[1], J("hin"), m[2], J("guj"), flow ? JNI_TRUE : JNI_FALSE,
-        sm ? JNI_TRUE : JNI_FALSE, sm ? sm : 1, J(nt == 1 ? "eng" : "hin"), nt, JNI_FALSE,
-        dual ? JNI_FALSE : JNI_TRUE, quick ? JNI_TRUE : JNI_FALSE);
+    reading(dual, m, quick, sm, flow, nt);
+    return Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(env, nullptr, text);
 }
 static jobjectArray autoMode(jstring text, bool dis, bool quick) {
     return Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(

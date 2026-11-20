@@ -8,7 +8,56 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE TABS ARE "SYSTEM VOICE CONFIGURATION" / "APP VOICE CONFIGURATION"; ONE LANGUAGE LIST IN MEMORY; TEST SPEAKS ONLY THE ENGINE'S SENTENCE (owner, 2026-11-20, latest)
+## ELEVEN DOUBLE WORKS REMOVED: THE SCAN MERGES THROUGH A MAP, ISO3 FROM A CACHE, THE CORE KEEPS ITS SETTINGS (owner, 2026-11-20, latest)
+*"Puri application ke andar Har hisson Mein ... double triple ... directly bahut fast ho sakti hai ... raim mein a sakti
+hai ... Puri list"*, then *"Sabhi item kar do ... completely"*. docs/INVARIANTS.md **#40**, invariants.sh **#33**.
+- **1 The scan's voice merge** (`EngineFinder.mergeVoice`, main thread): a map keyed `(pkg, caseKey(iso3), caseKey(country))`
+  instead of walking every row per voice (normalizeLocale = 2 ICU calls + a Locale per row) and walking again after adding.
+  `addVoiceToMatchingEntry`/`normalizeLocale` gone. Google-sized engine (431 voices, 75 languages): ICU 33,039 -> 150,
+  Locales 15,798 -> 0. `caseKey` = lower-of-upper per char, String.equalsIgnoreCase's own key.
+- **2** the saved scan's JSON (~49 KB / 550 voices, 0.32 ms warm desktop) is built, compared and written on LangStore's
+  write queue (`saveScanMemory(ctx) { build }`); main takes only the snapshot.
+- **3+4 `IsoCodes.cachedIso3Language/cachedIso3Country`** (LruCache 1024 by Locale value; a throw is remembered and thrown
+  again): every `isO3Language/isO3Country` on the speaking path and in the scan goes through it. AOSP read: libcore
+  Locale.java 2071/2106 call `ICU.getISO3Language/Country`, both `native` (ICU.java 692/694); a three-letter code is
+  returned without them. The one-time tables (IsoCodes' maps, iso3OfCodeUncached, LangStore.twoLetterOf, VoiceRows'
+  country map) still call the getters -- invariants #33 allowlists exactly those.
+- **5+6 The core keeps the segmenter's settings**: NEW JNI `setReadingSettings(String[7], int[10])` (an immutable snapshot
+  like HintState), `processDirect(text)` only. `tellCoreReading` (data-class key incl. the phone's Locale; neutralType worked
+  out there) tells the core only on change; `fallbacksFor` normalizes the mix fallbacks and `iso3OfCode(autoLang)` only on
+  change. RegisterNatives table updated. Harnesses: NEW `tools/verify/evdirect.h` (old-style call = set + process) used by
+  allscripts/autottslog/devanagari/oldnew; corebytes calls either shape (weak `setReadingSettings`), gains `EV_NEG=reading`
+  and `EV_LINES`; latency times the settings apart; pgo driver + fakejni (int arrays) tell the core on change; the
+  registernatives stand-in has the new signatures. **PGO profile regenerated.**
+- **7** `ParsedVoices`: the stored voice list keeps its first entry per engine+locale and per engine (loadVoiceImpl walked
+  it on every non-"Do nothing!" load = every *Default utterance); loadVoiceDedicated reads `LangStore.entriesOnEngine`.
+- **8** `knownVoice`: a per-engine `caseKey(name) -> Voice` map per scan result, one Voice object per voice (was a walk
+  of ~470 + a new Voice per switch).
+- **9** `applyAppLanguages` returns at once for the same app set (kept as the same object) over the same main sets;
+  the stand-in key is built only where used. Each app language is still decided per utterance (engine state has no event).
+- **10 One settings snapshot per load**: service start 8 runBlocking reads -> 1 (`loadAllSettings(settings)`,
+  `buildEngineList/loadVoiceList/loadLanguages(settings)`, `ensureLoaded(ctx, given)`), ensureLoaded 4 -> 1, VoiceRows 2 -> 1,
+  scan publish 1 + 2 per unread engine -> 1 (persistAll still reads after repoint's write).
+- **11 Engine discovery: one query (MATCH_ALL)**, after reading AOSP 7.0/10/main: the service filter never reads MATCH_ALL or
+  GET_META_DATA. enginefinder's fake made AOSP-faithful (it listed engines per flag independently).
+- **Proof:** NEW scanmerge (5,026 scans / 568,189 voices / 103,842 rows IDENTICAL; `nocountry|nofold|newrow|noname` FAIL),
+  NEW isocache (400,000 answers / 4 threads IDENTICAL; `nothrow|langkey` FAIL), NEW knownvoice (600,000 asks IDENTICAL;
+  `exact|lastwins|stale` FAIL); voicelist 14,484,980 IDENTICAL (`lastwins` FAILS); langstore 9,200,000 IDENTICAL + per-app
+  16,573 rebuilds skipped (`appmemo` FAILS); corebytes HEAD vs tree 1,035,840 cases 0 differ (`reading` FAILS);
+  enginefinder 256,966 IDENTICAL (queries 622,404 -> 159,005 vs 9800ce1); registernatives 8/8; devanagari 64/64;
+  allscripts 62/0; onecall 0 differ (+24 by design); stress 0 wrong; segmenter IDENTICAL (known £); oldnew 3,270 differ vs
+  ae274b9 = the same 3,270 at HEAD (baseline); latency 165 chars 0.04 ms, 10,620 chars 1.28 ms one call; prefetch 400,000
+  0 differ; voicenow 3x400,000 0 differ (binder calls identical); invert ALL PASS; speakpipe, restore, coldstart, scansched,
+  scanmemory, voicerows, enginetest, langview, persist, rebuild, writequeue, usageaccess, fgquery, localespans, runjoin,
+  toiso3, chunkiso3, runlang, langcodes, settingsread pass. PGO --update ALL PASS (1,061,438 answers plain == PGO, both ABIs,
+  ASan+UBSan clean); check-all ALL PASS (Gradle 9.9.2 compile 0/0, lint No issues); selftest EVERY CHECK FIRES (50) -- its
+  first #33 negative (a branch's tellCoreReading removed) was NOT caught by a 4,000-char look-back; #33 now requires each
+  processDirect call's own tellCoreReading after the call before it.
+- **Harness repairs on the way:** allscripts had not compiled since iso3OfCode's LruCache (2026-11-19) -- it takes the
+  collection jar now; invert/prefetch/voicenow learned the Locale cache and ParsedVoices; invariants #1 matches
+  `loadAllSettings(...)`.
+
+## THE TABS ARE "SYSTEM VOICE CONFIGURATION" / "APP VOICE CONFIGURATION"; ONE LANGUAGE LIST IN MEMORY; TEST SPEAKS ONLY THE ENGINE'S SENTENCE (owner, 2026-11-20)
 *"tab ka naam change karna hai system voice configuration ... app voice configuration"*, *"Baki vah Charon chijon
 kar do"* (the RAM audit), *"build Mein Kuchh error aaya tha"*, *"XML mein jo naam hai ... mis match Nahin Hona
 chahie"*, and *"Vakya sev karne ki jarurat kya hai ... jo engine Hai vahan Se Hi directly"*. docs/INVARIANTS.md

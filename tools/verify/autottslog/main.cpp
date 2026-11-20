@@ -21,14 +21,12 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include "../evdirect.h"   // processDirect = setReadingSettings + processDirect(text), 2026-11-20
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
 }
 
 static JNIEnv* env = nullptr;
@@ -125,7 +123,7 @@ static std::string resolve(const std::string& lang, bool latin){
 static bool smart = true; static int group = 2;   // what the log shows: "83201" -> "83 20 1"
 static std::vector<Chunk> ours(const std::string& text){
     std::vector<Chunk> out;
-    auto recs = records(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
+    auto recs = records(evDirect(
         env, nullptr, J(text), J("eng"), J("guj"), J("mix"),
         0, J(""), 0, J(""), 0, J(""), JNI_TRUE, smart ? JNI_TRUE : JNI_FALSE, group, J("eng"), 1, JNI_FALSE, JNI_FALSE, JNI_FALSE));
     for (auto& one : recs) {
@@ -245,7 +243,7 @@ static int stress(const char* path){
 // (with one, both calls see the same text and the same context, so they must
 // agree). Any other difference fails as before.
 static std::vector<std::vector<std::string>> recsOf(const std::string& text, int nm, int pm, int em, bool smartOn, bool quick, bool detect){
-    return records(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
+    return records(evDirect(
         env, nullptr, J(text), J("eng"), J("hin"), J("mix"),
         nm, J("eng"), pm, J("hin"), em, J("guj"), JNI_TRUE, smartOn ? JNI_TRUE : JNI_FALSE, 2, J("eng"), 1, JNI_FALSE,
         detect ? JNI_TRUE : JNI_FALSE, quick ? JNI_TRUE : JNI_FALSE));

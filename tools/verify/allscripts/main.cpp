@@ -17,13 +17,11 @@
 #include <fstream>
 #include <map>
 #include <sstream>
+#include "../evdirect.h"   // processDirect = setReadingSettings + processDirect(text), 2026-11-20
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans(
     JNIEnv*, jclass, jstring, jstring, jstring, jboolean, jboolean, jboolean);
 }
@@ -44,7 +42,7 @@ static void useSet(const std::vector<std::pair<std::string, std::string>>& set) 
     Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(env, nullptr, arr(iso2));
 }
 static jobjectArray direct(const std::string& text, bool dual) {
-    return Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
+    return evDirect(
         env, nullptr, J(text), J("eng"), J("hin"), J(dual ? "dual" : "mix"),
         0, J("eng"), 0, J("hin"), 0, J("guj"), JNI_TRUE, JNI_FALSE, 1, J("hin"), 2, JNI_FALSE,
         dual ? JNI_FALSE : JNI_TRUE, JNI_FALSE);

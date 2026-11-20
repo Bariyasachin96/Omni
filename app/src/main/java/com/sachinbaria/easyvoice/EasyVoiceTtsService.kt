@@ -576,8 +576,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         ScanYield.speechInFlight = { synthesizingNow }
         // Guarded like every step below (2026-10-08): this is the process's first
         // settings read, and before DataStore that read could not throw.
-        try { EasyVoiceLogger.setLoggingEnabled(LangStore.loggingEnabled(this)) }
-        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the logging flag failed: " + ex.toString()) }
+        // ONE settings snapshot for the whole start (owner, 2026-11-20): the
+        // logging flag, the engine order, the voice list, the language list and
+        // ensureLoaded's four loaders each took their own -- eight blocking reads.
+        val settings = try { LangStore.prefs(this) }
+            catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the settings failed: " + ex.toString()); null }
+        if (settings != null) {
+            try { EasyVoiceLogger.setLoggingEnabled(LangStore.loggingEnabled(settings)) }
+            catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the logging flag failed: " + ex.toString()) }
+        }
         // AutoTtsService.onCreate opens with c3.a0.c/c3.a0.b, so every log a
         // user shares names the build it came from -- "Unknown" and -1 are the
         // values a0 answers with when PackageManager cannot find the package.
@@ -633,7 +640,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // From Android 15 the request was refused in the background anyway.
         // DELIBERATE DEPARTURE.
         try { initIsoMaps() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initIsoMaps failed: " + ex.toString()) }
-        try { loadAllSettings() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
+        try { loadAllSettings(settings) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
         // AFTER loadAllSettings, not before it (owner, 2026-10-01). The flag is a
         // static that loadAllSettings fills, so in a fresh process -- boot, Clear
         // all, a memory kill: exactly when it matters -- it was still false
@@ -1265,7 +1272,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val client = wrapper.tts
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }
             val voices = try { client?.voices } catch (_: Exception) { null }
-            val forLang = voices?.count { v -> try { v.locale.isO3Language == locale.isO3Language } catch (_: Exception) { false } }
+            val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result +
                 "; engine says isLanguageAvailable = " + available +
                 ", voices = " + (voices?.size?.toString() ?: "null (no connection)") +
@@ -1283,7 +1290,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // TextToSpeech.Engine: "may need to download additional data to
                 // be fully functional") is not one it can speak.
                 val installedForLang = voices.count { v ->
-                    try { v.locale.isO3Language == locale.isO3Language &&
+                    try { v.locale.cachedIso3Language() == locale.cachedIso3Language() &&
                           v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
                 }
                 val lasting = voices.isNotEmpty() && installedForLang == 0
@@ -1447,8 +1454,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     curLocale = curVoice.locale
                     curVoiceName = curVoice.name
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " last " + curLocale + " " + curVoiceName }
-                    val curCountry = try { curLocale.isO3Country } catch (_: Exception) { "" }
-                    val reqCountry = try { locale.isO3Country } catch (_: Exception) { "" }
+                    val curCountry = try { curLocale.cachedIso3Country() } catch (_: Exception) { "" }
+                    val reqCountry = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
                     if (localeIso3(curLocale) == localeIso3(locale) &&
                         (curCountry == reqCountry || reqCountry == "") &&
                         curVoiceName == variant) {
@@ -1466,12 +1473,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // spoke whatever the Configuration tab had for that language (and the
             // app's Test button too). An exact load keeps what it asked for.
             if (!exact) run {
-                val voices = voiceEntries()
                 val localeTag = locale.toString()
-                for (index in voices.indices) {
-                    val parts = voices[index].parts
-                    if (parts.size < 2 || parts[0] != normPkg || parts[1] != localeTag) continue
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "voice: " + voices[index].raw }
+                val stored = parsedVoiceList().firstOfPkgLocale[Pair(normPkg, localeTag)]
+                if (stored != null) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "voice: " + stored.raw }
                     // THE LAST TWO UNSYNCHRONIZED WALKS OF LangStore.languages WERE
                     // HERE AND IN loadVoiceDedicated (2026-09-11), and they were the
                     // two on the SPEAKING path -- the one place this hole costs a
@@ -1497,7 +1502,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // lock per entry and a toString() per entry on every switch.
                     val found = LangStore.variantForEngineLocale(normPkg, localeTag)
                     if (found != null) effectiveVariant = found
-                    break
                 }
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " variant " + effectiveVariant }
@@ -1735,22 +1739,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var effectiveVariant = variant
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Searching " + normPkg + " " + locale }
         run {
-            val voices = voiceEntries()
-            for (index in voices.indices) {
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *" + voices[index].raw }
-                val parts = voices[index].parts
-                if (parts.size < 2 || parts[0] != normPkg) continue
-                // Same fix as loadVoice's walk above, and the same reason.
-                var langIdx = 0
-                while (true) {
-                    val entry = LangStore.entryAt(langIdx) ?: break
-                    langIdx++
+            val stored = parsedVoiceList().firstOfPkg[normPkg]
+            if (stored != null) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *" + stored.raw }
+                // The languages set up on this engine, in list order, from the
+                // language index (owner, 2026-11-20): this walked every language
+                // with a lock per entry to find them.
+                for (entry in LangStore.entriesOnEngine(normPkg)) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "  -" + entry.enginePkg + " " + entry.localeTag + " " + entry.variant }
-                    if (entry.enginePkg != normPkg || !localeMatches(locale, parseVoiceNameAsLocale(entry.localeTag)) || entry.variant.isEmpty()) continue
+                    if (!localeMatches(locale, parseVoiceNameAsLocale(entry.localeTag)) || entry.variant.isEmpty()) continue
                     effectiveVariant = entry.variant
                     break
                 }
-                break
             }
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " Variant " + effectiveVariant }
@@ -2801,18 +2801,35 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val parts: List<String> = raw.split("#")
         val storedLocale: java.util.Locale? by lazy { parseVoiceNameAsLocale(parts[1]) }
         val storedIso3: String by lazy { storedLocale?.let { localeIso3(it) } ?: "" }
-        val storedCountry: String by lazy { storedLocale?.let { try { it.isO3Country } catch (_: Exception) { "" } } ?: "" }
+        val storedCountry: String by lazy { storedLocale?.let { try { it.cachedIso3Country() } catch (_: Exception) { "" } } ?: "" }
     }
-    @Volatile private var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null
-    private fun voiceEntries(): List<VoiceEntry> {
+    // With the split list, two lookups made when it is parsed (owner, 2026-11-20:
+    // "jo bhi item mili hai sabhi fix kar do"): the first entry of an engine and
+    // locale, and the first entry of an engine. A load walked the whole list for
+    // them -- loadVoice for every load that was not "Do nothing!", which is every
+    // utterance of a *Default language, and loadVoiceDedicated likewise -- and the
+    // walk's answer is exactly the first entry in list order (tools/verify/voicelist).
+    private class ParsedVoices(val source: ArrayList<String>, val entries: List<VoiceEntry>,
+                               val firstOfPkgLocale: Map<Pair<String, String>, VoiceEntry>,
+                               val firstOfPkg: Map<String, VoiceEntry>)
+    @Volatile private var parsedVoices: ParsedVoices? = null
+    private fun parsedVoiceList(): ParsedVoices {
         val list = voiceList
         val cached = parsedVoices
-        if (cached != null && cached.first === list && cached.second.size == list.size) return cached.second
+        if (cached != null && cached.source === list && cached.entries.size == list.size) return cached
         val parsed = ArrayList<VoiceEntry>(list.size)
-        for (index in 0 until list.size) parsed.add(VoiceEntry(list[index]))
-        parsedVoices = Pair(list, parsed)
-        return parsed
+        val byPkgLocale = HashMap<Pair<String, String>, VoiceEntry>()
+        val byPkg = HashMap<String, VoiceEntry>()
+        for (index in 0 until list.size) {
+            val entry = VoiceEntry(list[index])
+            parsed.add(entry)
+            if (entry.parts.size < 2) continue
+            byPkgLocale.putIfAbsent(Pair(entry.parts[0], entry.parts[1]), entry)
+            byPkg.putIfAbsent(entry.parts[0], entry)
+        }
+        return ParsedVoices(list, parsed, byPkgLocale, byPkg).also { parsedVoices = it }
     }
+    private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries
     // Answers cached by the string (owner, 2026-10-06): every language switch
     // parsed the same few stored locale tags again -- a split and a new Locale
     // each -- and loadVoiceDedicated parsed one per list entry. A Locale is
@@ -3095,7 +3112,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // what this was and is why it did not hold up.
     private fun findEngineForLocale(locale: java.util.Locale): String {
         val requestedIso3 = localeIso3(locale)
-        val requestedCountry = try { locale.isO3Country } catch (_: Exception) { "" }
+        val requestedCountry = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
         val requestedVariant = locale.variant
         val voices = voiceEntries()
         for (voice in voices) {
@@ -3124,7 +3141,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val locale = parseVoiceNameAsLocale(name)
         if (locale == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -error" }; return TextToSpeech.ERROR }
         val iso3Lang = localeIso3(locale)
-        val iso3Country = try { locale.isO3Country } catch (_: Exception) { "" }
+        val iso3Country = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
         val loadRes = onLoadLanguage(iso3Lang, iso3Country, locale.variant)
         if (loadRes != TextToSpeech.LANG_AVAILABLE &&
             loadRes != TextToSpeech.LANG_COUNTRY_AVAILABLE &&
@@ -3327,13 +3344,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val engine = LangStore.engineFor(lang, modeInt)
         return engine.isNotEmpty() && engine != "Disable"
     }
-    private fun buildEngineList() {
+    private fun buildEngineList(stored: androidx.datastore.preferences.core.Preferences) {
         synchronized(this) {
             val rebuiltEngineList = ArrayList<String>()
             val isGoogleMode = modeInt == 3
             val defaultEngine = LangStore.engineFor(localeIso3(), if (isGoogleMode) 3 else 0)
-            // One snapshot for the whole list, not a blocking read per engine.
-            val stored = LangStore.prefs(this@EasyVoiceTtsService)
             var index = 0
             while (true) {
                 val pkg = stored[stringPreferencesKey("engine_$index")] ?: ""
@@ -3350,11 +3365,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             engineList = rebuiltEngineList
         }
     }
-    private fun loadVoiceList() {
+    private fun loadVoiceList(stored: androidx.datastore.preferences.core.Preferences) {
         synchronized(this) {
             if (!voiceList.isEmpty()) return
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoices" }
-            val stored = LangStore.prefs(this)
             var index = 0
             while (true) {
                 val voice = stored[stringPreferencesKey("voice_$index")] ?: ""
@@ -3570,22 +3584,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // the language list is read only when there is none. The engine order is
     // still built here (the device language's engine first), and the voice list
     // has always been read only when empty.
-    private fun loadAllSettings() {
-        buildEngineList()
-        loadVoiceList()
-        synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(applicationContext) }
+    private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
+        val settings = given ?: LangStore.prefs(this)
+        buildEngineList(settings)
+        loadVoiceList(settings)
+        synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(settings) }
         languagesLoaded = true
         // The Backup TTS set is inside it (loadFlags).
-        LangStore.ensureLoaded(applicationContext)
+        LangStore.ensureLoaded(applicationContext, settings)
     }
     // c3.n.e and c3.n.d, which both accept null: "zxx" and "" respectively.
     private fun nullableIso3(locale: java.util.Locale?): String =
         if (locale == null) "zxx" else localeIso3(locale)
     private fun nullableIso3Country(locale: java.util.Locale?): String =
-        if (locale == null) "" else try { locale.isO3Country } catch (_: Exception) { "" }
+        if (locale == null) "" else try { locale.cachedIso3Country() } catch (_: Exception) { "" }
     private fun localeIso3(locale: java.util.Locale = java.util.Locale.getDefault()): String {
         return try {
-            val iso3 = locale.isO3Language
+            val iso3 = locale.cachedIso3Language()
             when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
         } catch (_: Exception) { "zxx" }
     }
@@ -3598,11 +3613,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // params' (which getLanguage() gives as ISO3); a locale that cannot answer
     // counts as "not provably different", so the caller keeps the old read.
     private fun languageDiffersFromParams(requested: java.util.Locale, p: Array<String>): Boolean =
-        try { requested.isO3Language != p[0] } catch (_: Exception) { false }
+        try { requested.cachedIso3Language() != p[0] } catch (_: Exception) { false }
     private fun localeMatchesParams(requested: java.util.Locale, p: Array<String>): Boolean {
         return try {
-            if (requested.isO3Language != p[0]) return false
-            val matchCountry = requested.isO3Country
+            if (requested.cachedIso3Language() != p[0]) return false
+            val matchCountry = requested.cachedIso3Country()
             if (matchCountry.isEmpty()) return true
             if (matchCountry != p[1]) return false
             val matchVariant = requested.variant
@@ -3613,16 +3628,69 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun localeMatches(requested: java.util.Locale?, candidate: java.util.Locale?): Boolean {
         if (requested == null || candidate == null) return false
         return try {
-            if (requested.isO3Language != candidate.isO3Language) return false
-            val matchCountry = requested.isO3Country
+            if (requested.cachedIso3Language() != candidate.cachedIso3Language()) return false
+            val matchCountry = requested.cachedIso3Country()
             if (matchCountry.isEmpty()) return true
-            if (matchCountry != candidate.isO3Country) return false
+            if (matchCountry != candidate.cachedIso3Country()) return false
             val matchVariant = requested.variant
             if (matchVariant.isEmpty()) return true
             matchVariant == candidate.variant
         } catch (_: Exception) { false }
     }
     private fun normalizeLangCode(code: String): String = IsoCodes.toIso2(code) ?: code
+    // THE READING SETTINGS, WORKED OUT WHEN THEY CHANGE (owner, 2026-11-20: "jo
+    // bhi item mili hai sabhi fix kar do"). Every mix, multilingual and dual
+    // utterance normalized the two fallback languages and the three specific
+    // ones, looked up the auto language's code and the phone's own, and handed
+    // seven strings to processDirect -- each read across JNI twice -- though they
+    // change only when the user changes a setting. The fallbacks are now kept
+    // with the settings they come from (one comparison per utterance), and the
+    // segmenter's settings are handed to the core only when they differ from
+    // what it was last told (setReadingSettings); processDirect takes the text.
+    private class Fallbacks(val readingMode: String, val mixLatinRaw: String, val mixNonLatinRaw: String,
+                            val dualRaw: String, val autoRaw: String,
+                            val latin: String, val nonLatin: String, val autoIso3: String)
+    // What fallbacksFor worked out last, and what the core's segmenter was last
+    // told (tellCoreReading); both used on the synthesis thread. A new service
+    // instance starts without them and tells the core once.
+    @Volatile private var readingFallbacks: Fallbacks? = null
+    @Volatile private var coreReading: CoreReadingKey? = null
+    private fun fallbacksFor(readingMode: String): Fallbacks {
+        val mixLatin = mixLatinLang; val mixNonLatin = mixNonLatinLang; val dual = dualLang; val auto = autoLang
+        val held = readingFallbacks
+        if (held != null && held.readingMode == readingMode && held.mixLatinRaw == mixLatin &&
+            held.mixNonLatinRaw == mixNonLatin && held.dualRaw == dual && held.autoRaw == auto) return held
+        val latin = when (readingMode) { "mix", "multilingual" -> normalizeLangCode(mixLatin); "dual" -> "en"; else -> auto }
+        val nonLatin = when (readingMode) { "mix", "multilingual" -> normalizeLangCode(mixNonLatin); "dual" -> dual; else -> auto }
+        return Fallbacks(readingMode, mixLatin, mixNonLatin, dual, auto, latin, nonLatin, iso3OfCode(auto)).also { readingFallbacks = it }
+    }
+    // Everything the core's segmenter reads, as the service has it: raw, so
+    // the comparison costs no conversion. Equal to the last key = the core
+    // holds exactly these settings already.
+    private data class CoreReadingKey(
+        val latin: String, val nonLatin: String, val mode: String,
+        val numberSpecific: String, val puncSpecific: String, val emojiSpecific: String, val neutralDefault: String,
+        val numberMode: Int, val puncMode: Int, val emojiMode: Int, val punctuationInFlow: Boolean,
+        val smartNumber: Boolean, val smartNumberGroupSize: Int, val disableAdvanced: Boolean,
+        val detect: Boolean, val singleStops: Boolean, val deviceLocale: java.util.Locale)
+    private fun tellCoreReading(latin: String, nonLatin: String, mode: String, requestedLang: String,
+                                detect: Boolean, singleStops: Boolean) {
+        val key = CoreReadingKey(latin, nonLatin, mode, numberSpecificLang, puncSpecificLang, emojiSpecificLang,
+            requestedLang.ifEmpty { latin }, numberModeInt, punctuationModeInt, emojiModeInt, punctuationInFlowFlag,
+            smartNumberFlag, smartNumberGroupSize, disableAdvancedFlag, detect, singleStops, java.util.Locale.getDefault())
+        if (key == coreReading) return
+        coreReading = null
+        // The phone's own language against the non-Latin fallback, as AutoTTS's
+        // d0.t sets its neutral type (2 when they match, else 1).
+        val neutralType = if (localeIso3(key.deviceLocale) == iso3OfCode(nonLatin)) 2 else 1
+        setReadingSettings(
+            arrayOf(latin, nonLatin, mode, normalizeLangCode(key.numberSpecific), normalizeLangCode(key.puncSpecific),
+                normalizeLangCode(key.emojiSpecific), key.neutralDefault),
+            intArrayOf(key.numberMode, key.puncMode, key.emojiMode, if (key.punctuationInFlow) 1 else 0,
+                if (key.smartNumber) 1 else 0, key.smartNumberGroupSize, neutralType, if (key.disableAdvanced) 1 else 0,
+                if (detect) 1 else 0, if (singleStops) 1 else 0))
+        coreReading = key
+    }
     // AutoTtsService.P(), new in 5.7.7.26 and called from exactly here -- after
     // the opening log line and before anything else:
     //
@@ -3651,7 +3719,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (!missing) return
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "languages missing at point of use - reloading" }
-        synchronized(this) { LangStore.loadLanguages(applicationContext) }
+        synchronized(this) { LangStore.loadLanguages(LangStore.prefs(applicationContext)) }
         // e0() ends with s0(); this is that.
         pushLanguageSets()
         languagesLoaded = true
@@ -3889,16 +3957,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // track. The switch still forces ours for a reader that sends none or
         // another usage, and with strip on (the reader's are removed then).
         val isForceAccessibility  = forceAccessibilityFlag && (isStripAudioAttr || !readerAsksAccessibility(requestParams))
-        val latinFallback = when (readingMode) {
-            "mix", "multilingual"  -> normalizeLangCode(mixLatinLang)
-            "dual" -> "en"
-            else   -> autoLang
-        }
-        val nonLatinFallback = when (readingMode) {
-            "mix", "multilingual"  -> normalizeLangCode(mixNonLatinLang)
-            "dual" -> dualLang
-            else   -> autoLang
-        }
+        val fallbacks = fallbacksFor(readingMode)
+        val latinFallback = fallbacks.latin
+        val nonLatinFallback = fallbacks.nonLatin
         initIsoMaps()
         refreshEnabledLangs()
         val chunks = mutableListOf<TextChunk>()
@@ -3929,9 +3990,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (appSetup == null) return null
             if (appVoiceMemo.containsKey(iso3)) return appVoiceMemo[iso3]
             val voice = appSetup.voiceFor(iso3)
-            val standInKey = appSetup.pkg + "|" + iso3
+            // The stand-in key is built only where a stand-in can be involved:
+            // every utterance of an app built it for every language just to
+            // remove nothing from an empty cache (owner, 2026-11-20).
             val usable = if (voice == null || !voice.configured()) null
-                else if (appEngineUsable(voice.enginePkg)) { appStandInCache.remove(standInKey); voice }
+                else if (appEngineUsable(voice.enginePkg)) {
+                    if (appStandInCache.isNotEmpty()) appStandInCache.remove(appSetup.pkg + "|" + iso3)
+                    voice
+                }
                 // The app's Invert TTS: its engine is not one we can speak with
                 // now (not one we hold, or dead), so another engine that speaks
                 // the language takes over. The app's voice is moved to it only
@@ -3939,6 +4005,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // that engine stands in until the app's own is usable again. Not
                 // while the startup walk has simply not reached the engine.
                 else if (voice.backup && !walkPending(voice.enginePkg)) {
+                    val standInKey = appSetup.pkg + "|" + iso3
                     val kept = appStandInCache[standInKey]
                     if (kept != null && appEngineUsable(kept.first)) { appStandIns[iso3] = kept; voice }
                     else {
@@ -3967,8 +4034,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // app's and handed to the detector for this utterance. Nothing at all
         // when there is no app setup: applyAppLanguages returns at once unless an
         // earlier utterance left an app's languages in the detector.
-        appRoutedLangs = if (appSetup == null) emptySet()
+        // The same set as the last utterance's is kept AS THE SAME OBJECT, which
+        // is how applyAppLanguages knows nothing changed (owner, 2026-11-20).
+        // Each language is still decided afresh above: an engine can go away at
+        // any moment, and that decision is the only way to notice it.
+        val routedNow = if (appSetup == null) emptySet()
             else appSetup.langs.mapNotNullTo(HashSet()) { voice -> if (appVoiceForLang(voice.iso3) != null) voice.iso3 else null }
+        if (routedNow != appRoutedLangs) appRoutedLangs = routedNow
         applyAppLanguages(appRoutedLangs)
         // The chunks spoken with an app's voice, and that voice: its rate,
         // volume and pitch are read from it live, as a language's are read from
@@ -4052,17 +4124,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             "mix" -> {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Mixed mode" }
                 val localeChunks = splitByLocaleSpans(rawCharSeq, rawText)
-                val neutralType = if (localeIso3() == iso3OfCode(nonLatinFallback)) 2 else 1
-                val neutralDefault = requestedLang.ifEmpty { latinFallback }
-                val disableAdvancedDetection = disableAdvancedFlag
                 val quick = quickCharacterFlag
-                val autoModeF = iso3OfCode(autoLang)
+                val autoModeF = fallbacks.autoIso3
                 val runLangMemo = if (EasyVoiceLogger.isLoggingEnabled()) null else RunLangMemo()
-                // The three specific languages are the same for every span of
-                // this utterance; converted once, not once per span.
-                val numberSpecific = normalizeLangCode(numberSpecificLang)
-                val puncSpecific = normalizeLangCode(puncSpecificLang)
-                val emojiSpecific = normalizeLangCode(emojiSpecificLang)
+                // The segmenter's settings, handed to the core only when they
+                // changed (tellCoreReading).
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
@@ -4078,15 +4145,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val resolved = if (hasEngineForLang(spanLang)) spanLang else autoModeF
                         joiner.separate(TextChunk(spanChunk.text, resolved))
                     } else {
-                        val chunkOutput = processDirect(
-                            spanChunk.text,
-                            latinFallback, nonLatinFallback, "mix",
-                            numberModeInt, numberSpecific,
-                            punctuationModeInt, puncSpecific,
-                            emojiModeInt, emojiSpecific, punctuationInFlowFlag, smartNumberFlag,
-                            smartNumberGroupSize,
-                            neutralDefault, neutralType, disableAdvancedDetection, true, quick
-                        )
+                        val chunkOutput = processDirect(spanChunk.text)
                         forEachRecord(chunkOutput) { at, n ->
                             if (n >= 4) {
                                 // AutoTTS branches on the type d0.t RESOLVED, never on what
@@ -4132,14 +4191,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             "multilingual" -> {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Multilingual mode" }
                 val localeChunks = splitByLocaleSpans(rawCharSeq, rawText)
-                val neutralType = if (localeIso3() == iso3OfCode(nonLatinFallback)) 2 else 1
-                val neutralDefault = requestedLang.ifEmpty { latinFallback }
-                val disableAdvancedDetection = disableAdvancedFlag
                 val quick = quickCharacterFlag
                 val runLangMemo = if (EasyVoiceLogger.isLoggingEnabled()) null else RunLangMemo()
-                val numberSpecific = normalizeLangCode(numberSpecificLang)
-                val puncSpecific = normalizeLangCode(puncSpecificLang)
-                val emojiSpecific = normalizeLangCode(emojiSpecificLang)
+                tellCoreReading(latinFallback, nonLatinFallback, "mix", requestedLang, detect = true, singleStops = quick)
                 val joiner = ChunkJoiner(chunks)
                 for (spanChunk in localeChunks) {
                     if (isFlushed) break
@@ -4148,15 +4202,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (spanLang.isNotEmpty() && hasEngineForLang(spanLang)) {
                         joiner.separate(TextChunk(spanChunk.text, spanLang))
                     } else {
-                        val chunkOutput = processDirect(
-                            spanChunk.text,
-                            latinFallback, nonLatinFallback, "mix",
-                            numberModeInt, numberSpecific,
-                            punctuationModeInt, puncSpecific,
-                            emojiModeInt, emojiSpecific, punctuationInFlowFlag, smartNumberFlag,
-                            smartNumberGroupSize,
-                            neutralDefault, neutralType, disableAdvancedDetection, true, quick
-                        )
+                        val chunkOutput = processDirect(spanChunk.text)
                         forEachRecord(chunkOutput) { at, n ->
                             if (n < 4) return@forEachRecord
                             // Same branch as mixed above, and for the same reason.
@@ -4190,18 +4236,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             "dual" -> {
                 run {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Dual mode" }
-                    val neutralType = if (localeIso3() == iso3OfCode(dualLang)) 2 else 1
-                    val neutralDefault = requestedLang.ifEmpty { latinFallback }
-                    val disableAdvancedDetection = disableAdvancedFlag
-                    val chunkOutput = processDirect(
-                        trimmedText,
-                        latinFallback, nonLatinFallback, "dual",
-                        numberModeInt, normalizeLangCode(numberSpecificLang),
-                        punctuationModeInt, normalizeLangCode(puncSpecificLang),
-                        emojiModeInt, normalizeLangCode(emojiSpecificLang), punctuationInFlowFlag, smartNumberFlag,
-                        smartNumberGroupSize,
-                        neutralDefault, neutralType, disableAdvancedDetection, false, false
-                    )
+                    tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false)
+                    val chunkOutput = processDirect(trimmedText)
                     forEachRecord(chunkOutput) { at, n ->
                         if (n == 4) {
                             val resolved = normalizeLangCode(chunkOutput[at + 2])
@@ -5711,17 +5747,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // touched separately.
         init { System.loadLibrary("easyvoice") }
 
-        @JvmStatic external fun processDirect(
-            text: String,
-            latinFallback: String, nonLatinFallback: String,
-            mode: String,
-            numberMode: Int, numberSpecific: String,
-            punctuationMode: Int, punctuationSpecific: String,
-            emojiMode: Int, emojiSpecific: String, punctuationInFlow: Boolean, smartNumber: Boolean,
-            smartNumberGroupSize: Int,
-            neutralDefault: String, neutralType: Int,
-            disableAdvancedDetection: Boolean, detect: Boolean, singleStops: Boolean
-        ): Array<String>
+        // The segmenter's settings, held by the core until the next call (owner,
+        // 2026-11-20): codes = latinFallback, nonLatinFallback, mode,
+        // numberSpecific, punctuationSpecific, emojiSpecific, neutralDefault;
+        // values = numberMode, punctuationMode, emojiMode, punctuationInFlow,
+        // smartNumber, smartNumberGroupSize, neutralType,
+        // disableAdvancedDetection, detect, singleStops (booleans 0/1).
+        @JvmStatic external fun setReadingSettings(codes: Array<String>, values: IntArray)
+        @JvmStatic external fun processDirect(text: String): Array<String>
         // clsCLD2.b's fold, then the span detector, in one call.
         @JvmStatic external fun nativeFoldAndDetect(text: String, singleStops: Boolean): Array<String>
         @JvmStatic external fun setIsoMap(iso2: Array<String>, iso3: Array<String>)
@@ -5857,6 +5890,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val okMain = mainDetectOk ?: return
                 val enabledMain = mainEnabled ?: return
                 val hintsMain = mainHints ?: return
+                // NOTHING CHANGED SINCE THE LAST CALL (owner, 2026-11-20): the same
+                // app languages (the caller keeps an equal set as the same object)
+                // over the same main sets (every push replaces them) with the core
+                // still holding what that call sent. Every utterance with an app in
+                // front copied the main sets, compared them and built the hints again.
+                if (appIso3 === appAppliedFor && okMain === appAppliedOk && enabledMain === appAppliedEnabled &&
+                    hintsMain === appAppliedHints && sentDetectOk != null && sentHints != null) return
                 val ok = HashSet(okMain)
                 val enabled = HashSet(enabledMain)
                 val hints = ArrayList(hintsMain.asList())
@@ -5885,8 +5925,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     } catch (_: Throwable) { sentHints = null }
                 }
                 appSetsActive = appIso3.isNotEmpty()
+                if (sentDetectOk != null && sentHints != null) {
+                    appAppliedFor = appIso3; appAppliedOk = okMain; appAppliedEnabled = enabledMain; appAppliedHints = hintsMain
+                } else appAppliedFor = null
             }
         }
+        private var appAppliedFor: Collection<String>? = null
+        private var appAppliedOk: Set<String>? = null
+        private var appAppliedEnabled: Set<String>? = null
+        private var appAppliedHints: Array<String>? = null
         // WHAT THE CORE HOLDS NOW (owner, 2026-10-01: "jab badle tabhi bhejo").
         // The per-utterance push marshalled both arrays across JNI and rebuilt
         // two unordered_sets in C++ every time, though the language list changes

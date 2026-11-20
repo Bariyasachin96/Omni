@@ -15,14 +15,12 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include "../evdirect.h"   // the reading settings go to the core first (2026-11-20)
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
-JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-    JNIEnv*, jclass, jstring, jstring, jstring, jstring, jint, jstring, jint, jstring,
-    jint, jstring, jboolean, jboolean, jint, jstring, jint, jboolean, jboolean, jboolean);
 }
 
 static JNIEnv* env = nullptr;
@@ -82,12 +80,14 @@ int main(){
 
         // 1. segmentation, exactly as the mix branch calls it
         jstring buf = env->NewStringUTF(text.c_str());
-        const double s0 = nowMs();
-        jobjectArray packed = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-            env, nullptr, buf,
-            env->NewStringUTF("eng"), env->NewStringUTF("guj"), env->NewStringUTF("mix"),
+        // The settings are handed over when they change, not timed: the
+        // service tells the core once (tellCoreReading), every utterance after
+        // reads them where they are.
+        evReading(env, env->NewStringUTF("eng"), env->NewStringUTF("guj"), env->NewStringUTF("mix"),
             0, env->NewStringUTF("eng"), 0, env->NewStringUTF("eng"), 0, env->NewStringUTF("eng"),
             JNI_TRUE, JNI_FALSE, 1, env->NewStringUTF("eng"), 1, JNI_TRUE, JNI_FALSE, JNI_FALSE);
+        const double s0 = nowMs();
+        jobjectArray packed = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(env, nullptr, buf);
         const double segMs = nowMs() - s0;
 
         // records: a field count, then type / kind / lang / text [...]
@@ -128,12 +128,11 @@ int main(){
 
         // 3. the same work in ONE crossing (2026-10-01): processDirect with
         // detect on carries each chunk's fold and spans in its own record.
-        const double o0 = nowMs();
-        jobjectArray one = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(
-            env, nullptr, buf,
-            env->NewStringUTF("eng"), env->NewStringUTF("guj"), env->NewStringUTF("mix"),
+        evReading(env, env->NewStringUTF("eng"), env->NewStringUTF("guj"), env->NewStringUTF("mix"),
             0, env->NewStringUTF("eng"), 0, env->NewStringUTF("eng"), 0, env->NewStringUTF("eng"),
             JNI_TRUE, JNI_FALSE, 1, env->NewStringUTF("eng"), 1, JNI_TRUE, JNI_TRUE, JNI_FALSE);
+        const double o0 = nowMs();
+        jobjectArray one = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(env, nullptr, buf);
         const double oneMs = nowMs() - o0;
         (void)one;
 

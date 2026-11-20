@@ -40,7 +40,7 @@ object VoiceRows {
         val sorted = sortedRows(settings, rows, selectedIso)
         val stored = try { settings[stringPreferencesKey(selectedIso)] ?: "" } catch (_: Exception) { "" }
         val pinned = pinConfigured(context, sorted, stored, selectedIso, readingMode) {
-            try { LangStore.prefs(context)[stringPreferencesKey(selectedIso + "_variant")] ?: "*Default" }
+            try { settings[stringPreferencesKey(selectedIso + "_variant")] ?: "*Default" }
             catch (_: Exception) { "*Default" }
         }
         LangStore.currentVoiceRows = pinned
