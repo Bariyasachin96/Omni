@@ -166,11 +166,32 @@ private fun LanguageChoice(
     initialIso3: String,
     onPick: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var index by remember { mutableIntStateOf(LangStore.indexOf(initialIso3)) }
     LabeledDropdown(label, labels, index) { picked ->
         index = picked
-        if (picked >= 0 && picked < codes.size) onPick(codes[picked])
+        if (picked >= 0 && picked < codes.size) { onPick(codes[picked]); tickPicked(context, codes[picked]) }
     }
+}
+// A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE
+// (2026-11-21). Every picker on this screen chooses a language the mode needs
+// (LangStore.requiredLangs: the preferred, Dual, Latin / non-Latin and specific
+// languages), and the list ticks those -- but only when it is built again, on
+// the next screen. Until then a language that was unticked stayed off: its text
+// went to another voice, and with the Home button pressed here it stayed that
+// way. Ticked now, saved like a tap on the Languages screen.
+private fun tickPicked(context: android.content.Context, iso3: String) {
+    val changed = synchronized(LangStore.languages) {
+        var hit = false
+        var index = 0
+        while (index < LangStore.languages.size) {
+            val entry = LangStore.languages[index]
+            index++
+            if (entry.disabled && entry.iso3.equals(iso3, true)) { entry.disabled = false; hit = true }
+        }
+        hit
+    }
+    if (changed) LangStore.persistDisabled(context, later = true)
 }
 // One of the three choices under "Numbers, punctuation and emojis", as a radio
 // group rather than a dropdown (owner request, 2026-08-27). Four options is
@@ -408,6 +429,14 @@ class ModeSettingsActivity : EvActivity() {
     }
     override fun onPause() {
         LangStore.persistAll(this)
+        // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
+        // unticked here, a voice set to *Disabled, a language picked for the mode:
+        // each changes which languages the detector is hinted with, and those
+        // hints reached the native core only from ensureList -- the next screen
+        // that builds the list. Until then Marathi just ticked beside Hindi was
+        // still read as Hindi, and with the Home button pressed it stayed so.
+        // An unchanged set of hints costs no call.
+        try { EasyVoiceTtsService.pushLanguageSets() } catch (_: Throwable) { }
         super.onPause()
     }
 }

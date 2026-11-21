@@ -172,7 +172,13 @@ object VoiceRows {
         LangStore.currentVoiceChosen = true
         var weightIdx = 0
         while (weightIdx < reordered.size) { EngineFinder.voiceWeights[voiceKey(reordered[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
+        // "*DISABLED" IS A CHOICE TOO (2026-11-21). The stored key gets
+        // "Disable#<locale>" (voiceRowKey), but the entry in memory kept the voice
+        // it had, so the language went on speaking with it -- and the Configuration
+        // tab showed it -- until the process started again and read the file.
+        // Now memory says what the file says.
         if (picked != null) { entry.enginePkg = picked.pkg; entry.localeTag = picked.locale.toString() }
+        else { entry.enginePkg = "Disable"; entry.localeTag = localeOf(selectedIso).toString() }
         return reordered
     }
     // A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11). Picking another voice
@@ -187,25 +193,19 @@ object VoiceRows {
         val picked = rows.firstOrNull() ?: return true
         return picked.variants.any { it.equals(variant, ignoreCase = true) }
     }
+    // The saved variant first, then every other one in order (2026-11-21). The
+    // sort used to stop one short (Arrays.sort(ordered, 1, slotCount - 1): its end
+    // is exclusive, AutoTTS's b3() off-by-one), so the last name stayed unsorted at
+    // the bottom; and a saved variant the voice no longer offers took a slot of
+    // its own, so the voice's LAST variant was left out and could not be picked.
     fun variantsFor(rows: List<EngineFinder.ScanVoice?>, savedVariant: String): List<String> {
         if (rows.isEmpty()) return emptyList()
-        val picked = rows[0]
-        if (picked == null) return emptyList()
+        val picked = rows[0] ?: return emptyList()
         val base = picked.variants.toList()
-        val slotCount = base.size
-        if (slotCount == 0) return emptyList()
-        val ordered = Array(slotCount) { "" }
-        if (savedVariant.isNotEmpty()) {
-            ordered[0] = savedVariant
-            var nextSlot = 1
-            for (index in base.indices) {
-                if (base[index] != savedVariant && nextSlot < slotCount) { ordered[nextSlot] = base[index]; nextSlot++ }
-            }
-        } else {
-            for (slotIdx in base.indices) ordered[slotIdx] = base[slotIdx]
-        }
-        if (slotCount > 1) java.util.Arrays.sort(ordered, 1, slotCount - 1)
-        return ordered.toList()
+        if (base.isEmpty()) return emptyList()
+        val head = if (savedVariant.isNotEmpty()) savedVariant else base[0]
+        val rest = if (savedVariant.isNotEmpty()) base.filter { it != savedVariant } else base.drop(1)
+        return listOf(head) + rest.sorted()
     }
     // THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20:
     // "auto TTS wala ... test ke liye alag se ... text ... uski koi jarurat hi nahin

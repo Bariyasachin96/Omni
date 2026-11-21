@@ -22,6 +22,7 @@ fun main(args: Array<String>) {
         "onLoadLanguage: hin IND", "speak 1: नमस्ते आप कैसे हैं", "કેમ છો મજામાં",
         "emoji 😀👍🏽 🇮🇳 family 👨‍👩‍👧", "lone high \uD800 end", "lone low \uDC00 x",
         "trailing high \uD83D", "", "a".repeat(250), "मराठी ".repeat(40), "tab\tnl\nmid")
+    var shares = 0; var shareBad = 0; var joinedShares = 0
     val rnd = java.util.Random(args[2].toLong())
     val plan = ArrayList<Int>()
     repeat(ops) { plan.add(rnd.nextInt(1000)) }
@@ -35,7 +36,26 @@ fun main(args: Array<String>) {
         for (p in plan) {
             val msg = pool[r.nextInt(pool.size)] + " " + p
             when {
-                p < 3 -> if (FakeClock.keepAll) {} else if (which == "old") old.EasyVoiceLogger.clear() else new.EasyVoiceLogger.clear()
+                // Since 2026-11-21 "Clear logs" removes the rotated files too: the
+                // old logger is given that one rule here, so the rest compares.
+                p < 3 -> if (FakeClock.keepAll) {} else if (which == "old") {
+                    old.EasyVoiceLogger.clear()
+                    for (idx in 1..3) File(dir, "logs/easy_voice.log.$idx").delete()
+                } else new.EasyVoiceLogger.clear()
+                // Share (new only): the rotated files and the current one, oldest
+                // first, joined; just the current file when nothing rotated.
+                p in 8..11 -> if (which == "new") {
+                    val want = java.io.ByteArrayOutputStream()
+                    val parts = (3 downTo 1).map { File(dir, "logs/easy_voice.log.$it") } + File(dir, "logs/easy_voice.log")
+                    for (f in parts) if (f.exists() && f.length() > 0L) want.write(f.readBytes())
+                    if (parts.count { it.exists() && it.length() > 0L } > 1) joinedShares++
+                    val got = new.EasyVoiceLogger.shareFileOrNull()
+                    shares++
+                    if (want.size() == 0) { if (got != null) { shareBad++; if (shareBad <= 3) println("DIFF: share gave a file with no log") } }
+                    else if (got == null || !got.readBytes().contentEquals(want.toByteArray())) {
+                        shareBad++; if (shareBad <= 3) println("DIFF: shared ${got?.length()} bytes, the log is ${want.size()}")
+                    }
+                }
                 p < 8 -> { val on = p % 2 == 0; if (which == "old") old.EasyVoiceLogger.setLoggingEnabled(on) else new.EasyVoiceLogger.setLoggingEnabled(on) }
                 p < 500 -> if (which == "old") old.EasyVoiceLogger.debug("EasyVoice", msg) else new.EasyVoiceLogger.debug("EasyVoice") { msg }
                 else -> if (which == "old") old.EasyVoiceLogger.error("EasyVoice", msg) else new.EasyVoiceLogger.error("EasyVoice", msg)
@@ -61,6 +81,7 @@ fun main(args: Array<String>) {
     new.EasyVoiceLogger.debug("EasyVoice") { built++; "x" }
     new.EasyVoiceLogger.setLoggingEnabled(false)
     if (built != 1) { println("DIFF: message built $built times, want 1 (only while logging is on)"); bad++ }
-    println("$ops operations, $files files, $bytes bytes: " + (if (bad == 0) "IDENTICAL" else "$bad DIFFER"))
+    bad += shareBad
+    println("$ops operations, $files files, $bytes bytes, $shares shares checked ($joinedShares of them joined files): " + (if (bad == 0) "IDENTICAL" else "$bad DIFFER"))
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
 }

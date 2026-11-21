@@ -8,7 +8,48 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## PLATFORM CLASSES WHERE OUR CODE STOOD: SEARCH, NAMES, LISTS, CASE, TIES, JOINED TEXT (owner, 2026-11-20, latest)
+## THE BUG HUNT'S SURE BUGS FIXED; BUG 6 IS EXPECTED, NOT A BUG (owner, 2026-11-21, latest)
+*"application update hone ke time per Kuchh TTS fail ho Jaate Hain ... pahle Puri list nikaalo"* (the list given
+to the owner, 33 items), then *"Jo completely aapko pata hai ki yah bag hai usko hi fix karo"*, and
+*"yah bag six Nahin Hai yah To Matlab expected behaviour hai"*: **a failed chunk with Invert TTS off ending the rest
+of the utterance (handOver / retryOnDeath) is EXPECTED. Do not "fix" it.** docs/INVARIANTS.md **#43**.
+- **1 Easy Voice updated -> TalkBack comes back.** Read in AOSP main: the install freezes the package
+  (PackageFreezer -> killApplication -> forceStopPackageLocked; no restart), TalkBack's FailoverTextToSpeech moves to
+  Google after 3 failed speaks and stays. NEW `AppUpdatedReceiver` (manifest, not exported,
+  `ACTION_MY_PACKAGE_REPLACED`, which BroadcastHelper sends to this package alone with a temporary allowlist) ->
+  `EasyVoiceTtsService.afterAppUpdated`: when Easy Voice is the default engine, `recallScreenReader` + start the
+  service (ACTION_KEEP_STARTED). The startup walk's end recalls too ("its engines are ready"). No new permission.
+- **2 A refusal ends with a success** (`EngineWrapper.loadSucceeded`, `refusedIso3`): every setLanguage/setVoice
+  success of the refused language (any spelling, by ISO3) clears refusedLocale/refusedLasting; another language's
+  success leaves it (the marshal stays off mixed text). Stale, it skipped the probe (a dead client "kept") and
+  reused "lasting" (Invert TTS moved the language for good).
+- **5 Every chunk reads with its own language's sliders**: `firstChunkParamLang` gone (Dual took the request's
+  language, Auto with spans the LAST chunk's); the Test chunk (bypassed) is its own language in every mode.
+- **18** Voice setup's "*Disabled" sets the entry to `Disable` + localeOf(iso3) in memory (as the file says).
+  **19** Select all / Clear all change only the rows on screen. **9** a language picked in Mode settings is ticked at
+  once (`tickPicked`). **10** Languages, Voice setup and Mode settings push the detector's sets on onPause.
+  **20** "Logs cleared" Toast. **21** Share logs joins .3/.2/.1/current (oldest first, under the logger's monitor,
+  off the main thread); Clear logs removes the rotated files and the joined copy. **22** a second Test while the
+  engine's sample is on its way waits for it. **23** `variantsFor`: the saved variant, then ALL the others sorted (the
+  sort stopped one short; a saved variant the voice lacks hid its last one). **25** CheckVoiceData answers from the
+  file when nothing is loaded (`LangStore.parseLanguages`, `availableLanguagesOrStored`; loadLanguages = replaceAll
+  of it).
+- **27/28** `EngineWrapper.release()` (client shutdown, then stopExec.shutdown(): its prestarted CORE thread never
+  ended) in onDestroy and initAllEngines; stop() skips / shutdown() runs inline after it. `pendingClients`: a client
+  whose init has not come is shut down in onDestroy; a late init on a destroyed service releases its client and
+  starts nothing (startEngineClient, initFinished, both listeners guarded). **30** loadAllSettings loads the
+  languages, mode and built-in engine BEFORE buildEngineList (the phone language's engine first was dead in a fresh
+  process).
+- **Left on purpose** (not sure, or design): 3, 4, 6 (expected), 7, 8, 11-17, 24, 26 (the owner's guide is out of
+  date: tabs, "checkbox", Dual, App voice configuration, Invert TTS -- the owner's file), 29, 31-33.
+- **Proof:** speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical (old side handed its own first-chunk
+  language; `EV_NEG=firstparam` FAILS); restore S17/S18 new (pending, late init on a dead service, walk-end recall),
+  `lateinit|nopending|norecall` FAIL; invert S27-S30 new, `nosucceed|anysucceed|noiso3` FAIL; logger 60/60 IDENTICAL
+  with 334 joined shares checked, `onlycurrent|keeprotated` FAIL; prefetch 400,000 / voicenow 3x400,000 0 differ;
+  coldstart, scansched, settingsread, langstore, persist, voicerows, uilists, langview, rebuild, enginetest pass;
+  check-all ALL PASS (compile 0/0, lint No issues); selftest EVERY CHECK FIRES.
+
+## PLATFORM CLASSES WHERE OUR CODE STOOD: SEARCH, NAMES, LISTS, CASE, TIES, JOINED TEXT (owner, 2026-11-20)
 *"Collator se aapane kuchh fix kiya tha ... aur bhi aise import classes Honge ... pahle Mujhe Batao"*, then *"Sabhi item
 kar do completely ... aur bhi kuchh hoga vah bhi"*. docs/INVARIANTS.md **#42**, invariants.sh **#35**. Every item
 measured on ICU4J 79.1 (the library behind android.icu) against what it replaced; nothing old kept beside it.

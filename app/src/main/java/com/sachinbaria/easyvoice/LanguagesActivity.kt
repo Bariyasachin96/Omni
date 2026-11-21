@@ -69,6 +69,14 @@ class LanguagesActivity : EvActivity() {
     }
     override fun onPause() {
         LangStore.persistAll(this)
+        // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
+        // unticked here, a voice set to *Disabled, a language picked for the mode:
+        // each changes which languages the detector is hinted with, and those
+        // hints reached the native core only from ensureList -- the next screen
+        // that builds the list. Until then Marathi just ticked beside Hindi was
+        // still read as Hindi, and with the Home button pressed it stayed so.
+        // An unchanged set of hints costs no call.
+        try { EasyVoiceTtsService.pushLanguageSets() } catch (_: Throwable) { }
         super.onPause()
     }
 }
@@ -372,11 +380,22 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     stringResource(R.string.select_all),
                     Modifier.weight(1f),
                     onClick = {
+                        // ONLY THE ROWS ON SCREEN (2026-11-21). With a search or "My
+                        // languages" in force this ticked the rows shown and enabled
+                        // EVERY language in the store, the hidden ones too: the list
+                        // said one thing and the reading did another, which showed
+                        // only once the filter was taken off. Without a filter every
+                        // row is shown, so it is all of them, as before.
+                        val shownCodes = visibleIdx.filter { it < codes.size }.map { codes[it] }.toHashSet()
                         for (index in visibleIdx) if (index < checked.size) checked[index] = true
                         if (appPkg != null) { saveAppLanguages(); return@EvButton }
                         synchronized(LangStore.languages) {
                             var enableIdx = 0
-                            while (enableIdx < LangStore.languages.size) { LangStore.languages[enableIdx].disabled = false; enableIdx++ }
+                            while (enableIdx < LangStore.languages.size) {
+                                val entry = LangStore.languages[enableIdx]
+                                enableIdx++
+                                if (shownCodes.contains(entry.iso3)) entry.disabled = false
+                            }
                         }
                         LangStore.persistDisabled(context, later = true)
                     }
@@ -385,12 +404,19 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                     stringResource(R.string.clear_all),
                     Modifier.weight(1f),
                     onClick = {
+                        // Only the rows on screen, as Select all (2026-11-21). The
+                        // languages the mode needs stay ticked wherever they are.
+                        val shownCodes = visibleIdx.filter { it < codes.size }.map { codes[it] }.toHashSet()
                         for (index in visibleIdx) if (index < checked.size) checked[index] = false
                         if (appPkg != null) { saveAppLanguages(); return@EvButton }
                         val requiredForClear = requiredNow()
                         synchronized(LangStore.languages) {
                             var disableIdx = 0
-                            while (disableIdx < LangStore.languages.size) { LangStore.languages[disableIdx].disabled = true; disableIdx++ }
+                            while (disableIdx < LangStore.languages.size) {
+                                val entry = LangStore.languages[disableIdx]
+                                disableIdx++
+                                if (shownCodes.contains(entry.iso3)) entry.disabled = true
+                            }
                             var keepIdx = 0
                             while (keepIdx < LangStore.languages.size) {
                                 val entry = LangStore.languages[keepIdx]

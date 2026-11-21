@@ -114,6 +114,9 @@ data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, 
 class FakePrefs { fun toIso3(s: String) = s }
 // the code since 2026-10-08 calls IsoCodes.kt's iso3OfCode; the same identity
 fun iso3OfCode(s: String) = s
+// EngineWrapper.loadSucceeded (2026-11-21) asks IsoCodes' Locale cache; the
+// platform's own answer is the value that cache keeps
+fun java.util.Locale.cachedIso3Language(): String = isO3Language
 object LangStore {
     lateinit var run: Run
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
@@ -163,7 +166,13 @@ class Scenario(val seed: Int) {
         }
         val c0 = list[0]
         val firstLoad = if (mode == 1) when (c0.type) { 1 -> "eng"; 2 -> dualLang; 3 -> numberLang; 4, 5 -> "eng"; else -> "" } else c0.lang
-        val firstParam = when (mode) { 1 -> "eng"; 2 -> list[list.size - 1].lang; else -> "" }
+        // The old code read the FIRST chunk at another language's rate, pitch and
+        // volume (dual: the request's, English; auto: the last chunk's). Since
+        // 2026-11-21 every chunk reads with its own language's. The old side is
+        // handed its own language here, so old against new compares everything
+        // else; the change itself is proven by EV_NEG=firstparam, which puts the
+        // old rule back into the new code and must differ.
+        val firstParam = when (mode) { 1, 2 -> c0.lang; else -> "" }
         return UttSpec(list, firstLoad, firstParam)
     }
     val dualLang = "hin"
@@ -295,7 +304,10 @@ class SimHandler(val sq: SerialQueue) {
 }
 class SimExec(val owner: Any, val pkg: String) {
     lateinit var sq: SerialQueue
-    fun execute(r: Runnable) { if (sq.run.stopFirst) r.run() else sq.post { r.run() } }
+    // EngineWrapper.release (2026-11-21) ends the thread; nothing here releases
+    var isShutdown = false
+    fun shutdown() { isShutdown = true }
+    fun execute(r: Runnable) { if (isShutdown) throw java.util.concurrent.RejectedExecutionException(); if (sq.run.stopFirst) r.run() else sq.post { r.run() } }
 }
 
 class Item(val client: TextToSpeech, val text: String, val id: String?, val rate: Float, val pitch: Float,

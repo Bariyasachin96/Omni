@@ -80,6 +80,14 @@
             </intent-filter>
             <meta-data android:name="android.speech.tts" android:resource="@xml/tts_engine" />
         </service>
+        <!-- Easy Voice updated (2026-11-21): the update force-stops the app, and a
+             screen reader that failed over to another engine meanwhile stays
+             there. AppUpdatedReceiver brings it back and starts the service. -->
+        <receiver android:exported="false" android:name=".AppUpdatedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <activity android:exported="true" android:name=".CheckVoiceData" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />

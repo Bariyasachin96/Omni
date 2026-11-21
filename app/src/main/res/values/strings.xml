@@ -106,6 +106,7 @@
     <string name="share_logs">Share logs</string>
     <string name="toast_no_log">No log file to share</string>
     <string name="clear_logs">Clear logs</string>
+    <string name="toast_logs_cleared">Logs cleared</string>
 
     <!-- Languages screen -->
     <string name="languages_header">Languages</string>

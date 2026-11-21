@@ -194,6 +194,11 @@ object LangStore {
     @JvmStatic
     fun loadLanguages(settings: Preferences) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguages" }
+        replaceAll(parseLanguages(settings))
+    }
+    // The stored list, parsed and nothing else: loadLanguages puts it in memory,
+    // CheckVoiceData only reads it (2026-11-21).
+    fun parseLanguages(settings: Preferences): ArrayList<LangEntry> {
         val parsed = ArrayList<LangEntry>()
         // e0() reads language_0 upward and stops at the FIRST empty key. There
         // is no cap and no tolerance for a gap, and three things that were here
@@ -236,7 +241,7 @@ object LangStore {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " - " + iso + " " + engine + " " + locale + " " + variant }
             index++
         }
-        replaceAll(parsed)
+        return parsed
     }
     // THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10), and it exists because
     // every writer skipped the monitor that every reader takes.
@@ -803,6 +808,18 @@ object LangStore {
     // took an engine filter and could build "Name (code)" labels; every caller
     // passed neither (owner, 2026-11-20: nothing unused kept).
     @JvmStatic
+    // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for
+    // CheckVoiceData). Android's TTS settings, or any app, may ask which
+    // languages Easy Voice speaks in a process where neither the service nor a
+    // screen has loaded the list -- and it was told "none". The file is read, not
+    // loaded: the list in memory is the service's and the screens' to fill.
+    fun availableLanguagesOrStored(ctx: Context): ArrayList<String> {
+        val loadedNow = synchronized(languages) { languages.isNotEmpty() }
+        if (loadedNow) return availableLanguages()
+        val out = ArrayList<String>()
+        for (entry in parseLanguages(prefs(ctx))) if (!entry.disabled) out.add(entry.iso3)
+        return out
+    }
     fun availableLanguages(): ArrayList<String> {
         synchronized(languages) {
             val out = ArrayList<String>()

@@ -1619,3 +1619,29 @@ Kept as they are, with the reason: ICU's `BreakIterator` (changes which voice re
 generated Unicode tables (Unicode 18, newer than Android's ICU), the ISO code tables (ICU answers differently on
 Android 7 and new Androids), the speaking path's threads, the rotating log file, the stored `Locale.toString()`
 form (Java has no parser for it; changing it means migrating stored settings).
+
+## 43. The sure bugs of the 2026-11-21 hunt stay fixed; a failed chunk without Invert TTS still ends the utterance
+
+Owner, 2026-11-21: *"Jo completely aapko pata hai ki yah bag hai usko hi fix karo"*, and of item 6: *"expected
+behaviour hai"*.
+
+- **After Easy Voice is updated the screen reader is called back.** The update force-stops the app (AOSP
+  PackageFreezer -> killApplication -> forceStopPackageLocked) and TalkBack fails over to the next engine after
+  three failed speaks. `AppUpdatedReceiver` (ACTION_MY_PACKAGE_REPLACED, not exported) runs
+  `afterAppUpdated`: recall + start the service, only when Easy Voice is the default engine. The startup walk's end
+  recalls as well.
+- **A cached refusal lives only until that language loads** on the same client (`loadSucceeded`, ISO3-matched).
+- **A chunk's rate, pitch and volume are its own language's**, the first chunk's too; the Test chunk's are its own.
+- **A wrapper dropped from the pool releases its stop thread** (`release`), and nothing of a destroyed service
+  starts again: pending clients are shut down in onDestroy, and a late init releases its client.
+- **loadAllSettings loads what buildEngineList reads first** (languages, mode, built-in engine).
+- **Screens:** "*Disabled" changes memory as it changes the file; Select all / Clear all touch only the rows shown;
+  a language picked in Mode settings is ticked at once; the three settings screens push the detector's sets on
+  leaving; Share logs sends every log file; Clear logs clears every one; a pending sample makes Test wait;
+  every variant is listed and sorted; CheckVoiceData reads the file when nothing is loaded.
+- **NOT a bug, do not change:** with Invert TTS off, an engine error or death on a chunk ends the utterance
+  (handOver, retryOnDeath) -- the owner's expected behaviour.
+
+Proof: tools/verify/speakpipe (`EV_NEG=firstparam`), restore S17-S18 (`lateinit`, `nopending`, `norecall`), invert
+S27-S30 (`nosucceed`, `anysucceed`, `noiso3`), logger (`EV_NEG=onlycurrent|keeprotated`); every negative FAILS.
+

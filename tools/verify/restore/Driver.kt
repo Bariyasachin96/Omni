@@ -75,6 +75,11 @@ class Svc {
     fun usedEnginePkgs(): Set<String> = usedPkgs ?: walkList.map { normPkg(it) }.toSet()
     var secondWave: List<Int> = emptyList()
     var firstWaveSize = 0
+    // clients whose init has not arrived (2026-11-21), and the screen reader
+    // being asked back (recallScreenReader, a companion function in the app)
+    val pendingClients = HashSet<TextToSpeech>()
+    val recalls = ArrayList<String>()
+    fun recallScreenReader(ctx: Any?, why: String) { recalls.add(why) }
     inner class EngineWrapper(pkgName: String) {
         val pkg: String = normPkg(pkgName)
         val rawPkg: String = pkgName
@@ -323,6 +328,42 @@ fun main() {
             "scans=${EngineFinder.scanAsks}")
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
         check("S16 the walk's own scan runs when it ends", s.scanned == 1 && s.enginePool[0].state == 2)
+    }
+    // S17 (2026-11-21): a client is pending until its init arrives; the walk's
+    // end asks the screen reader back; and a service destroyed while an engine
+    // was still starting releases that client when its init comes, touches no
+    // wrapper and starts nothing -- no second wave, no scan, no recall.
+    scenario {
+        val o = "com.other.tts"
+        val s = fresh(); s.walkList = arrayListOf(G, o); s.usedPkgs = setOf(s.normPkg(G)); s.startNextInitEngine()
+        check("S17 the first wave's client is pending", TextToSpeech.built.size == 1 && s.pendingClients.contains(TextToSpeech.built[0]))
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
+        check("S17 its init ends it pending; the second wave starts", !s.pendingClients.contains(TextToSpeech.built[0]) && TextToSpeech.built.size == 2 &&
+            s.pendingClients.contains(TextToSpeech.built[1]), "clients=${TextToSpeech.built.size} pending=${s.pendingClients.size}")
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S17 the walk's end scans and asks the screen reader back", s.scanned == 1 && s.recalls.size == 1 && s.pendingClients.isEmpty(),
+            "scans=${s.scanned} recalls=${s.recalls}")
+        val d = fresh(); d.walkList = arrayListOf(G, o); d.usedPkgs = setOf(d.normPkg(G)); d.startNextInitEngine()
+        val late = TextToSpeech.built[0]
+        d.destroyed = true
+        late.listener.onInit(TextToSpeech.SUCCESS)
+        check("S17 destroyed: the late init's client is released", late.shut && d.pendingClients.isEmpty())
+        check("S17 destroyed: no wrapper takes it", d.enginePool[0].tts == null && d.enginePool[0].state == 0)
+        check("S17 destroyed: nothing starts -- no second wave, no scan, no recall",
+            TextToSpeech.built.size == 1 && d.scanned == 0 && d.recalls.isEmpty(), "clients=${TextToSpeech.built.size}")
+    }
+    // S18: a restore's client is pending too; destroyed before its init, the init
+    // releases it and the wrapper is no longer restoring.
+    scenario {
+        val s = fresh(); val w = readyWithKeepAlive(s)
+        s.engineServiceBinders.remove(G); s.onEngineProcessGone(G)
+        s.enginePackageChanged(w, "replaced")
+        val restoring = TextToSpeech.built.last()
+        check("S18 the restore's client is pending", TextToSpeech.built.size == 2 && s.pendingClients.contains(restoring),
+            "clients=${TextToSpeech.built.size}")
+        s.destroyed = true
+        restoring.listener.onInit(TextToSpeech.SUCCESS)
+        check("S18 destroyed: its init releases it", restoring.shut && !w.restoring && s.pendingClients.isEmpty() && w.tts !== restoring)
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

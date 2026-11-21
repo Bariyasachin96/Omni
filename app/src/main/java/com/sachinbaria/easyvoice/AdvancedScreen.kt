@@ -20,6 +20,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ShareCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Material's list row owns the heights, padding and colours.
 //
@@ -224,6 +228,7 @@ fun AdvancedScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val logScope = rememberCoroutineScope()
     // AutoTTS holds this checkbox (c3.k.D0) and re-runs setEnabled(K != 3) when
     // the punctuation mode changes; mirror that instead of deciding once at
     // composition, which left the switch stale after a trip to Mode settings.
@@ -409,8 +414,10 @@ fun AdvancedScreen(
                     stringResource(R.string.share_logs),
                     Modifier.weight(1f),
                     R.drawable.ic_share,
-                    onClick = {
-                        val logFile = EasyVoiceLogger.shareFileOrNull()
+                    onClick = { logScope.launch {
+                        // Joining up to four 2 MB files is disk work: off the main
+                        // thread (EasyVoiceLogger.shareFileOrNull).
+                        val logFile = withContext(Dispatchers.IO) { EasyVoiceLogger.shareFileOrNull() }
                         if (logFile == null) {
                             Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
                         } else {
@@ -429,9 +436,14 @@ fun AdvancedScreen(
                             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(chooser)
                         }
-                    }
+                    } }
                 )
-                EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) { EasyVoiceLogger.clear() }
+                // A Toast says it was done (2026-11-21): the button changed
+                // nothing on screen, so a screen reader user heard nothing.
+                EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) {
+                    EasyVoiceLogger.clear()
+                    Toast.makeText(context, resources.getString(R.string.toast_logs_cleared), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

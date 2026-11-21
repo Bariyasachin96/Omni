@@ -159,10 +159,31 @@ object EasyVoiceLogger {
     inline fun debug(tag: String, msg: () -> String) { if (loggingOn) writeLine("D", tag, msg()) }
     fun error(tag: String, msg: String) = writeLine("E", tag, msg)
     fun errorWithStack(tag: String, msg: String, throwable: Throwable) = writeLine("E", tag, msg + "\n" + Log.getStackTraceString(throwable))
-    fun shareFileOrNull(): File? {
+    // THE WHOLE LOG, OLDEST FIRST (2026-11-21). The file rotates at 2 MB into
+    // .1, .2 and .3, and Share sent only the current one: once it had rotated,
+    // the part that held the problem stayed behind. Now the rotated files and
+    // the current one are joined, oldest first, into one file beside them (the
+    // folder FileProvider serves), under the writer's own monitor so no rotation
+    // moves a file in the middle of the copy. With nothing rotated it is the
+    // current file itself, as before. The screen calls this off the main thread.
+    private const val SHARE_FILE = "easy_voice_share.log"
+    @Synchronized fun shareFileOrNull(): File? {
         val file = logFile ?: return null
-        if (!file.exists() || file.length() == 0L) return null
-        return file
+        val parent = file.parentFile ?: return null
+        val parts = ArrayList<File>()
+        for (idx in 3 downTo 1) { val part = File(parent, "easy_voice.log.$idx"); if (part.exists() && part.length() > 0L) parts.add(part) }
+        val current = file.exists() && file.length() > 0L
+        if (current) parts.add(file)
+        if (parts.isEmpty()) return null
+        if (parts.size == 1 && current) return file
+        val joined = File(parent, SHARE_FILE)
+        return try {
+            java.io.FileOutputStream(joined, false).use { sink -> for (part in parts) java.io.FileInputStream(part).use { it.copyTo(sink) } }
+            joined
+        } catch (ex: Throwable) {
+            Log.e("TtsLogger", "Failed to join the log files", ex)
+            if (current) file else null
+        }
     }
     @Synchronized fun clear() {
         val file = logFile ?: return
@@ -170,6 +191,12 @@ object EasyVoiceLogger {
         // through it after the file is emptied would leave a hole of NUL bytes
         // where the old content was.
         closeWriter()
+        // The rotated files and the joined copy go too (2026-11-21): Share
+        // sends them, and "Clear logs" left them behind.
+        file.parentFile?.let { parent ->
+            for (idx in 1..3) try { File(parent, "easy_voice.log.$idx").delete() } catch (_: Throwable) {}
+            try { File(parent, SHARE_FILE).delete() } catch (_: Throwable) {}
+        }
         if (!file.exists()) return
         try { FileWriter(file, false).close() } catch (ex: IOException) { Log.e("TtsLogger", "Failed to clear log", ex) }
     }

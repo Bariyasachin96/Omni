@@ -66,6 +66,13 @@ NEG = {
     "anychange": [("if (now != packageName || was == packageName) return", "if (now != packageName) return")],
     # the choice asks for no scan
     "noscanask": [("EngineFinder.scanIfOwed(applicationContext, why)", "")],
+    # a late init on a destroyed service is handled as a live one (2026-11-21)
+    "lateinit": [("            if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; return }\n", ""),
+                 ("        if (destroyed) return\n        engineSettled()\n        initializingIndex++", "        engineSettled()\n        initializingIndex++")],
+    # a client still connecting is not remembered
+    "nopending": [("if (!done.get()) cell[0]?.let { pendingClients.add(it) }", "")],
+    # the walk's end does not ask the screen reader back
+    "norecall": [("; recallScreenReader(this, \"its engines are ready\")", "")],
 }
 neg = os.environ.get("EV_NEG", "")
 if neg:

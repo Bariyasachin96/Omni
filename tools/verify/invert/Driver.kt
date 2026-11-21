@@ -80,9 +80,11 @@ class Svc {
         var processGone = false
         var refusedLocale: String? = null
         var refusedLasting = false
+        var refusedIso3: String? = null
         fun stop() {}
         fun shutdown() {}
-        fun forgetClientState() { refusedLocale = null; refusedLasting = false }
+        fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null }
+        //LOADSUCCEEDED//
     }
     fun backupFor(lang: String) = backupOn && lang.isNotEmpty()
     // the real search loads only on an engine that is live now (state 2)
@@ -269,6 +271,24 @@ fun main() {
         val hv6 = AppVoice("hin", A, backup = false); s6.newUtterance()
         expect("S26 app, switch off: no voice of its own now (the main voice reads it)",
             s6.appVoiceAt(AppSetup("com.whatsapp", listOf(hv6)), "hin") == null && s6.searches == 0)
+    }
+
+    // S27-S30 (2026-11-21): a refusal is the engine's answer only until it loads
+    // that language. Hindi refused for good (voices listed, none for Hindi); the
+    // engine then gets its Hindi voice and loads it -- the next failure asks the
+    // engine again instead of reusing "for good".
+    run {
+        val s = fresh(); s.backupOn = false
+        val w = s.wrap(A, voices = mutableSetOf(v("en", "US")))
+        s.refused(w, -2)
+        expect("S27 refused with no Hindi voice: lasting, remembered", s.voiceLoadLasting && w.refusedLocale == HIN.toString())
+        w.tts!!.voices = mutableSetOf(v("hi", "IN"))
+        w.loadSucceeded(Locale("gu", "IN"))
+        expect("S28 another language loading leaves the refusal", w.refusedLocale == HIN.toString() && w.refusedLasting)
+        w.loadSucceeded(Locale("hin", "IND"))
+        expect("S29 Hindi loading, in another spelling, ends it", w.refusedLocale == null && !w.refusedLasting && w.refusedIso3 == null)
+        s.refused(w, -2)
+        expect("S30 the next refusal asks the engine: it has a Hindi voice now, not lasting", !s.voiceLoadLasting && !w.refusedLasting)
     }
 
     // ---- every combination, against the rule written out independently ----

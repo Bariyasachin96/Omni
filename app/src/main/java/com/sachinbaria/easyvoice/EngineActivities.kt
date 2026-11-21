@@ -16,15 +16,17 @@ class CheckVoiceData : ComponentActivity() {
         // never arrives; setResult must too, or the caller is told nothing.
         //
         // The RESULT stays CHECK_VOICE_DATA_PASS on every path, and that is
-        // deliberate rather than lazy: this app answers with an empty list in a
-        // cold process already -- AutoTTS's n.i(null, true) loads nothing either,
-        // and that is recorded parity -- so an empty list is a state callers
-        // already handle. Answering FAIL would be a NEW outcome: it tells the
-        // caller to install voice data, and we declare no INSTALL_TTS_DATA
-        // activity for it to launch.
+        // deliberate rather than lazy: an empty list is a state callers already
+        // handle (no language set up yet). Answering FAIL would be a NEW outcome:
+        // it tells the caller to install voice data, and we declare no
+        // INSTALL_TTS_DATA activity for it to launch.
+        //
+        // In a process where nothing has loaded the list yet it is read from the
+        // file (2026-11-21): it answered an empty list there, AutoTTS's n.i(null,
+        // true) too.
         val data = Intent()
         val available = try {
-            LangStore.availableLanguages()
+            LangStore.availableLanguagesOrStored(this)
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CheckVoiceData failed: " + ex.toString())
             ArrayList<String>()

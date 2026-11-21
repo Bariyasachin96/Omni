@@ -35,6 +35,16 @@ check() {  # $1 = log size cap in bytes
   prep < "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceLogger.kt" new > "$W/src/New.kt"
   grep -q "FakeClock.now" "$W/src/Old.kt" && grep -q "FakeClock.now" "$W/src/New.kt" || { echo "clock substitution did not apply"; exit 1; }
   grep -q "MAX_LOG_BYTES = ${CAP}L" "$W/src/Old.kt" && grep -q "MAX_LOG_BYTES = ${CAP}L" "$W/src/New.kt" || { echo "cap substitution did not apply"; exit 1; }
+  # EV_NEG (2026-11-21): onlycurrent -- Share sends the current file alone;
+  # keeprotated -- Clear logs leaves the rotated files. Each must DIFFER.
+  case "${EV_NEG:-}" in
+    onlycurrent) sed -i 's/        if (parts.size == 1 \&\& current) return file/        if (current) return file/' "$W/src/New.kt"
+                 grep -q "        if (current) return file" "$W/src/New.kt" || { echo "negative did not apply"; exit 1; } ;;
+    keeprotated) sed -i 's/            for (idx in 1..3) try { File(parent, "easy_voice.log.$idx").delete() } catch (_: Throwable) {}//' "$W/src/New.kt"
+                 grep -q 'File(parent, "easy_voice.log.$idx").delete()' "$W/src/New.kt" && { echo "negative did not apply"; exit 1; } ;;
+    "") ;;
+    *) echo "unknown EV_NEG"; exit 1 ;;
+  esac
   cp "$HERE"/Driver.kt "$HERE"/Stubs.kt "$HERE"/Context.kt "$W/src/"
   # A ref from 2026-10-01 on has debug(tag) { msg }, like the new logger.
   if grep -q "inline fun debug(" "$W/src/Old.kt"; then

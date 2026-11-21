@@ -109,11 +109,18 @@ NEGS = {
     "nodrop": [("else if (appEngineUsable(voice.enginePkg)) {\n                    if (appStandInCache.isNotEmpty()) appStandInCache.remove(appSetup.pkg + \"|\" + iso3)\n                    voice\n                }",
                 "else if (appStandInCache[appSetup.pkg + \"|\" + iso3] == null && appEngineUsable(voice.enginePkg)) voice")],
 }
+# EngineWrapper.loadSucceeded (2026-11-21), into the fake wrapper
+ls = fun("loadSucceeded")
+NEGS["nosucceed"] = [("if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null }", "")]
+NEGS["anysucceed"] = [("val same = loc != null && (refused == loc.toString() ||", "val same = loc != null && (true || refused == loc.toString() ||")]
+NEGS["noiso3"] = [("wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Exception) { null }", "")]
 if NEG:
     for a, b in NEGS[NEG]:
-        if a not in body: sys.exit("negative " + NEG + ": text not found")
-        body = body.replace(a, b, 1)
+        if a in body: body = body.replace(a, b, 1)
+        elif a in ls: ls = ls.replace(a, b, 1)
+        else: sys.exit("negative " + NEG + ": text not found")
 d = open(driver, encoding="utf-8").read()
+d = d.replace("        //LOADSUCCEEDED//", ls)
 # 2026-11-20: a Locale's ISO3 codes come from IsoCodes' cache, lifted whole
 iso = open(os.path.join(os.path.dirname(svc), "IsoCodes.kt"), encoding="utf-8").read()
 cache = iso[iso.index("private const val NO_CODE"):]

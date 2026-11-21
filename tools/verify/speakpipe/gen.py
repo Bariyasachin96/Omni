@@ -162,6 +162,11 @@ elif NEG == "appexactfalse":
 elif NEG == "nogenguard":
     # a late error of an older utterance's chunk ends the current one
     nb = nb.replace("if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)", "endSynthesis(callback, n)", 1)
+elif NEG == "firstparam":
+    # the old rule: a dual-mode utterance's first chunk reads at the request's
+    # language's (English's) rate, pitch and volume
+    nb = nb.replace("val paramLang = if (bypassed) chunk.iso3() else effectiveLang",
+                    "val paramLang = if (bypassed) chunk.iso3() else if (first && modeInt == 1) \"eng\" else effectiveLang", 1)
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
 if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")

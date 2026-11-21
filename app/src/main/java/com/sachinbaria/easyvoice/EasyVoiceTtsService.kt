@@ -865,6 +865,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the engine lists voices and none installed for that language. False
         // while it has no voices at all yet (still loading them) or one for it.
         @Volatile var refusedLasting: Boolean = false
+        // The refused locale's ISO3 language, so a success of the same language
+        // in another spelling (a voice's hi_IN against a refused hin_IND) is
+        // recognised by loadSucceeded.
+        @Volatile var refusedIso3: String? = null
+        // A LOAD OF THAT LANGUAGE SUCCEEDED ON THIS CLIENT (2026-11-21). The
+        // refusal above is cached so a language the engine refuses does not pay
+        // a getVoices marshal per chunk -- "the same answer from the same client
+        // until that client is replaced or its process dies". It was not: an
+        // engine that refused while it was still loading its voices (a cold
+        // start), or before its voice data was downloaded, later loads that
+        // language, and the refusal stayed. The next failure of that language on
+        // this client then skipped the probe -- a dead client was "kept" instead
+        // of restored -- and reused the old "lasting", with which Invert TTS
+        // moves the language off this engine for good. A success is the engine's
+        // own answer that the refusal is over. Another language's success leaves
+        // it alone (that is what keeps the marshal off mixed text).
+        fun loadSucceeded(loc: java.util.Locale?) {
+            val refused = refusedLocale ?: return
+            val same = loc != null && (refused == loc.toString() ||
+                (refusedIso3 != null && try { loc.cachedIso3Language() == refusedIso3 } catch (_: Exception) { false }))
+            if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null }
+        }
         // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11).
         //
         // getVoice() is NOT a local read. AOSP:
@@ -957,6 +979,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             paramLocale = null
             refusedLocale = null
             refusedLasting = false
+            refusedIso3 = null
             namedBy = 0
             appLoaded = false
         }
@@ -1072,7 +1095,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val speakLock = Any()
         fun stop(forGeneration: Int = -1) {
             val client = tts ?: return
-            stopExec.execute {
+            // A released wrapper (release) takes no more work: its client is being
+            // shut down already, so there is nothing to stop.
+            if (stopExec.isShutdown) return
+            try { stopExec.execute {
                 // A stop ordered for an older utterance runs only if no newer
                 // utterance has flushed this engine since (owner, 2026-10-01).
                 // If one has, that flush already ended the old audio, and the stop
@@ -1093,14 +1119,33 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     try { client.stop() }
                     catch (ex: Exception) { android.util.Log.w("EasyVoice", "Stop failed for " + pkg, ex) }
                 }
-            }
+            } } catch (_: java.util.concurrent.RejectedExecutionException) {}
         }
         fun shutdown() {
             val client = tts ?: return
-            stopExec.execute {
+            val work = Runnable {
                 try { client.shutdown() }
                 catch (ex: Exception) { android.util.Log.w("EasyVoice", "Shutdown failed for " + pkg, ex) }
             }
+            // After release the stop thread is gone, and a client must still be
+            // shut down: here, on the caller's thread.
+            try { stopExec.execute(work) } catch (_: java.util.concurrent.RejectedExecutionException) { work.run() }
+        }
+        // THIS WRAPPER LEAVES THE POOL (2026-11-21: the owner's bug list, "har
+        // engine ka ek thread kabhi band nahi hota"). stopExec's one thread is a
+        // CORE thread, prestarted, and a ThreadPoolExecutor never ends a core
+        // thread by itself (keepAliveTime applies to core threads only with
+        // allowCoreThreadTimeOut). The service is destroyed and created again
+        // inside one process -- a screen reader unbinding and binding, an
+        // engine's update -- and each new instance builds a new pool, so every
+        // engine wrapper ever made kept its "TtsStop" thread for the life of the
+        // process. release() queues the client's shutdown behind whatever is
+        // still queued (a stop ordered a moment ago runs first) and then lets
+        // the thread end: ThreadPoolExecutor.shutdown() runs what was queued and
+        // takes nothing new.
+        fun release() {
+            shutdown()
+            try { stopExec.shutdown() } catch (_: Throwable) {}
         }
     }
 
@@ -1298,6 +1343,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     (if (lasting) "; it cannot speak this language" else "; it may speak it once it is ready"))
                 wrapper.refusedLocale = locale.toString()
                 wrapper.refusedLasting = lasting
+                wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Exception) { null }
                 voiceLoadLasting = lasting
                 return
             }
@@ -1525,7 +1571,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (otherNamedVoice || (if (nameOwed) !localeMatchesParams(locale, paramsLocale!!) else !localeMatches(locale, curLocale))) {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + curLocale.toString() + (if (otherNamedVoice) " (" + curVoiceName + " is not this voice)" else "") }
                     val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.loadSucceeded(locale); wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             } else if (effectiveVariant != curVoiceName) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Check voice 1" }
@@ -1557,13 +1603,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
                     if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
                         matchedAVoice = true
-                        wrapper.localeSet = true; wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
+                        wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale); wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult }
                     } else matchedAVoice = !setVoiceFailed(wrapper, voiceObj, setVoiceResult)
                 }
                 if (!matchedAVoice && (otherNamedVoice || !(if (nameOwed) localeMatchesParams(locale, paramsLocale!!) else localeMatches(locale, curLocale)))) {
                     val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3: " + locale + " res = " + setLangResult + " " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.loadSucceeded(locale); wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = exact; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3: " + locale + " res = " + setLangResult + " " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             }
             wrapper.locale = locale; wrapper.voiceName = effectiveVariant
@@ -1664,7 +1710,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (nullableIso3(wrapperLocale) == nullableIso3(locale) &&
                 (nullableIso3Country(wrapperLocale) == reqCountry || reqCountry.isEmpty())) return
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = "" } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.loadSucceeded(locale); wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = "" } else setLanguageFailed(wrapper, locale, setLangResult)
         } else { engineIndex = -1; voiceLoadFailed = true; recoverEngineNotReady(if (pkg.isEmpty()) lastEnginePkg else pkg) }
     }
     private fun loadVoiceDedicated(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean) {
@@ -1759,7 +1805,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *1" }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + engineLocale }
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.localeSet = true; wrapper.loadSucceeded(locale); wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant } else setLanguageFailed(wrapper, locale, setLangResult)
             return
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " *2" }
@@ -1779,14 +1825,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
                 wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
-                wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true
+                wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale)
                 return
             }
             setVoiceFailed(wrapper, voiceObj, setVoiceResult)
         }
         if (wrapper.namedBy == 2 || !localeMatches(locale, engineLocale)) {
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant; wrapper.localeSet = true; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3" } } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { wrapper.currentVoiceKnown = false; wrapper.namedBy = 0; wrapper.appLoaded = false; wrapper.locale = locale; wrapper.voiceName = locale.variant; wrapper.localeSet = true; wrapper.loadSucceeded(locale); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3" } } else setLanguageFailed(wrapper, locale, setLangResult)
         }
     }
 
@@ -1800,7 +1846,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             while (index < enginePool.size) {
                 try {
                     enginePool[index].stop()
-                    enginePool[index].shutdown()
+                    enginePool[index].release()
                 } catch (_: Exception) {}
                 index++
             }
@@ -1885,7 +1931,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         secondWave = (0 until count).filter { it !in first }
         firstWaveSize = first.size
         for (myIndex in first) startEngineClient(myIndex)
-        if (count == 0) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan() }
+        if (count == 0) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan(); recallScreenReader(this, "its engines are ready") }
     }
     // Indices of walk to start first: every engine a language is set up on,
     // in walk order. None of them installed -> all of them, the old behaviour.
@@ -1917,15 +1963,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     @Volatile private var secondWave: List<Int> = emptyList()
     @Volatile private var firstWaveSize = 0
+    // CLIENTS WHOSE INIT HAS NOT ARRIVED (2026-11-21). Built by the startup walk
+    // and by a restore, held by their cell until their init hands them to a
+    // wrapper. onDestroy shut down only what the wrappers hold, so a client
+    // still connecting then was never released, and its late init -- on a dead
+    // service -- put it into the pool and started the walk's second wave: new
+    // clients and keep-alive bindings after onDestroy, none of them ever
+    // released. Main looper only.
+    private val pendingClients = HashSet<TextToSpeech>()
     private fun startEngineClient(myIndex: Int) {
+        if (destroyed) return
         val enginePkg = walkList[myIndex]
         bindEngineKeepAlive(enginePkg)
         val cell = arrayOfNulls<TextToSpeech>(1)
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             cell[0] = TextToSpeech(applicationContext, EngineInitListener(cell, myIndex, done), enginePkg)
+            // An ERROR dispatched inside the constructor has already been handled.
+            if (!done.get()) cell[0]?.let { pendingClients.add(it) }
             mainHandler.postDelayed({
                 if (!done.compareAndSet(false, true)) return@postDelayed
+                cell[0]?.let { pendingClients.remove(it) }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "init never arrived for " + enginePkg + " -- marking it not ready")
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 if (myIndex < enginePool.size) { enginePool[myIndex].tts = null; enginePool[myIndex].forgetClientState(); enginePool[myIndex].state = -1; afterStartupFailure(enginePool[myIndex], "its first start never answered") }
@@ -1961,6 +2019,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "afterStartupFailure: " + ex.toString()) }
     }
     private fun initFinished() {
+        // A destroyed service starts nothing: not the second wave, not the scan.
+        if (destroyed) return
         engineSettled()
         initializingIndex++
         if (initializingIndex == firstWaveSize && secondWave.isNotEmpty()) {
@@ -1969,7 +2029,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "first engines answered -- starting the other " + rest.size }
             for (myIndex in rest) startEngineClient(myIndex)
         }
-        if (initializingIndex == walkList.size) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan() }
+        if (initializingIndex == walkList.size) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan(); recallScreenReader(this, "its engines are ready") }
     }
 
     // ==========================================================================
@@ -2155,6 +2215,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 return
             }
+            cell[0]?.let { pendingClients.remove(it) }
+            // A service destroyed meanwhile releases the client and touches no
+            // wrapper, as RestoreInitListener does.
+            if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; return }
             var finished = false
             try {
             val initializingTts = cell[0]
@@ -2353,6 +2417,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val done = java.util.concurrent.atomic.AtomicBoolean(false)
             val watchdog = Runnable {
                 if (!done.compareAndSet(false, true)) return@Runnable
+                cell[0]?.let { pendingClients.remove(it) }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore init never arrived for " + wrapper.pkg + " -- giving that client up")
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 wrapper.tts = null; wrapper.forgetClientState()
@@ -2363,6 +2428,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             try {
                 cell[0] = TextToSpeech(applicationContext, RestoreInitListener(cell, wrapper, done, watchdog), wrapper.rawPkg)
+                if (!done.get()) cell[0]?.let { pendingClients.add(it) }
                 mainHandler.postDelayed(watchdog, 30000L)
             } catch (ex: Throwable) {
                 // The constructor reads Settings.Secure, resolves the engine and
@@ -2521,6 +2587,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 return
             }
             mainHandler.removeCallbacks(watchdog)
+            cell[0]?.let { pendingClients.remove(it) }
             if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; wrapper.restoring = false; return }
             var failure: String? = null
             try {
@@ -3586,12 +3653,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // has always been read only when empty.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
         val settings = given ?: LangStore.prefs(this)
-        buildEngineList(settings)
-        loadVoiceList(settings)
         synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(settings) }
         languagesLoaded = true
         // The Backup TTS set is inside it (loadFlags).
         LangStore.ensureLoaded(applicationContext, settings)
+        // AFTER the languages, the mode and the built-in engine (2026-11-21).
+        // buildEngineList puts the phone language's engine first (engineFor(
+        // the device language, the mode)) and falls back to the built-in engine
+        // when nothing is stored; it ran first, so in a fresh process the
+        // language list was still empty, modeInt was 0 and EngineFinder.attach
+        // had not run: no engine was put first, and engine_0 -- whatever the
+        // scan stored first, used or not -- was started in the first wave as
+        // "the phone language's engine" (usedEnginePkgs).
+        buildEngineList(settings)
+        loadVoiceList(settings)
     }
     // c3.n.e and c3.n.d, which both accept null: "zxx" and "" respectively.
     private fun nullableIso3(locale: java.util.Locale?): String =
@@ -4341,11 +4416,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             chunk.forcedVariant = if (standIn != null) "*Default" else voice.variant
             appChunkVoices[chunk] = voice
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "app " + appSetup.pkg + ": " + appLang + " -> " + voice.enginePkg + " " + voice.localeTag + " " + voice.variant }
-        }
-        val firstChunkParamLang = when (readingMode) {
-            "dual" -> iso3OfCode(requestedLang.ifEmpty { latinFallback })
-            "auto", "google" -> if (chunks.isNotEmpty()) iso3OfCode(chunks[chunks.size - 1].lang) else ""
-            else -> ""
         }
         var firstChunkForced = false
         if (chunks.isNotEmpty()) {
@@ -5397,7 +5467,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // line per enabled language, and the result) in the log for every
             // chunk, which AutoTTS never emits at this point.
             val pkg = wrapper.pkg
-            val paramLang = if (first && firstChunkParamLang.isNotEmpty()) firstChunkParamLang else effectiveLang
+            // EVERY CHUNK READS WITH ITS OWN LANGUAGE'S SLIDERS (2026-11-21). The
+            // first chunk used to take another language's: in Dual mode the
+            // request's language (the screen reader's, English), so a Hindi label
+            // was read at English's speed, pitch and volume and Hindi's sliders did
+            // nothing for it; in Auto mode with locale spans the LAST chunk's.
+            // AutoTTS's, and wrong. The Test button's chunk (bypassed) is its own
+            // language whatever the mode: in Dual mode effectiveLang would read
+            // its type, which a Test chunk does not have, as English.
+            val paramLang = if (bypassed) chunk.iso3() else effectiveLang
             // One walk for all three (owner, 2026-10-01): speed, pitch, volume.
             val voiceParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(paramLang)
             val appRate   = voiceParams[0] / 100.0f
@@ -5585,7 +5663,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { synthesizingNow = false; ScanYield.speechInFlight = { false }; ScanYield.speechEnded() } catch (_: Throwable) {}
         try { (hintSession as? java.io.Closeable)?.close() } catch (_: Throwable) {}
         hintSession = null
-        try { for (index in 0 until enginePool.size) enginePool[index].shutdown() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine shutdown: " + ex.toString()) }
+        try { for (index in 0 until enginePool.size) enginePool[index].release() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine shutdown: " + ex.toString()) }
+        // A client still connecting is in no wrapper yet: its init has not
+        // arrived. Its init callback, posted or not yet sent, is dropped with the
+        // main handler's messages below, and nothing else would ever release it.
+        try { for (client in pendingClients) try { client.shutdown() } catch (_: Throwable) {} } catch (_: Throwable) {}
+        pendingClients.clear()
         try { unbindAllEngineKeepAlive() } catch (_: Throwable) {}
         try { if (packageReceiverRegistered) { packageReceiverRegistered = false; unregisterReceiver(packageReceiver) } } catch (_: Throwable) {}
         try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
@@ -5666,8 +5749,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // if a kill moved it away, and changes nothing if it did not. Allowed for
         // any app (AOSP ContentService.notifyChange -> checkContentProviderAccess:
         // the "settings" provider is exported and asks no permission). Nothing is
-        // written. Sent only at the two moments a screen reader may have moved
-        // away: Android restarting us after a kill, and the app being opened.
+        // written. Sent at the moments a screen reader may have moved away:
+        // Android restarting us after a kill, the app being opened, Easy Voice
+        // being updated (afterAppUpdated), and this process's engines becoming
+        // ready (the startup walk's end, 2026-11-21: a reader that failed over
+        // while we were starting cold comes back once we can answer).
         @JvmStatic fun recallScreenReader(ctx: android.content.Context, why: String) {
             try {
                 val resolver = ctx.contentResolver
@@ -5703,6 +5789,46 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // startService() -> onStartCommand -> startForeground() is allowed. It
         // also makes the service STARTED, which is what START_STICKY restarts.
         // Nothing is sent when the service already runs in the foreground.
+        // EASY VOICE WAS UPDATED (owner, 2026-11-21: "application update hone ke
+        // time per Kuchh TTS fail ho Jaate Hain"). Read in AOSP main, not assumed:
+        //   * InstallPackageHelper.commitInstallPackages freezes the package
+        //     (freezePackageForInstall, REASON_PACKAGE_UPDATED); PackageFreezer
+        //     calls killApplication, whose KILL_APPLICATION_MSG is
+        //     forceStopPackageLocked. Our process dies, our started service is
+        //     brought down WITHOUT a restart, so keepStarted cannot help, and
+        //     nothing of ours runs until something binds us again.
+        //   * TalkBack's FailoverTextToSpeech (master): every speak on the dead
+        //     client is ERROR -> attemptTtsFailover; the first two re-create the
+        //     client to us (setTtsEngine shuts the one still connecting down),
+        //     the third moves to the next engine (Google) with the failures
+        //     reset, and it stays there until TTS_DEFAULT_SYNTH changes
+        //     (updateDefaultEngine) or TalkBack restarts. A package installer's
+        //     own screens are read out during the install, so three failures
+        //     come at once: after the update every language was read by Google
+        //     until Easy Voice was opened.
+        //   * BroadcastHelper sends ACTION_MY_PACKAGE_REPLACED to this package
+        //     alone (targetPackage) once the install is done, with a temporary
+        //     allowlist (getTemporaryAppAllowlistBroadcastOptions(
+        //     REASON_PACKAGE_REPLACED)), so a manifest receiver gets it and may
+        //     start the service.
+        // So the update itself is the event (AppUpdatedReceiver): the reader is
+        // recalled (a reader that already failed over comes back), and the
+        // service is started, so the reader's next connection finds this process
+        // and its engines already running instead of a cold start it can fail
+        // over during. Only when Easy Voice is the default engine.
+        @JvmStatic fun afterAppUpdated(ctx: android.content.Context) {
+            val app = ctx.applicationContext
+            val default = try {
+                android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
+            } catch (_: Throwable) { null }
+            if (default != app.packageName) return
+            recallScreenReader(app, "Easy Voice was updated")
+            try {
+                app.startService(android.content.Intent(app, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED))
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "starting after the update: " + ex.toString())
+            }
+        }
         @JvmStatic fun restoreForegroundFromScreen(ctx: android.content.Context) {
             if (!showNotificationFlag) return
             val service = running?.get()

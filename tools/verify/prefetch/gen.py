@@ -55,7 +55,7 @@ body = body.replace("private fun", "fun").replace("private inner class", "inner 
 body = body.replace("android.speech.tts.Voice", "Voice").replace("android.util.Log.w", "FakeLog.w")
 body = re.sub(r"val stopExec:.*?prestartCoreThread\(\) \}\n", "", body, flags=re.S)
 if "stopExec:" in body: sys.exit("stopExec not removed")
-body = body.replace("stopExec.execute {", "run {").replace("return@execute", "return@run")
+body = body.replace("stopExec.execute {", "run {").replace("return@execute", "return@run").replace("if (stopExec.isShutdown) return\n", "").replace("stopExec.execute(work)", "work.run()").replace("try { stopExec.shutdown() } catch (_: Throwable) {}", "")  # release() (2026-11-21)
 import os
 neg = os.environ.get("EV_NEG", "")
 if neg == "alwaysdead":

@@ -161,9 +161,13 @@ class VoiceSetupActivity : EvActivity() {
         val hit = EngineSample.cached(key)
         if (hit != null) return hit
         val launcher = sampleLauncher ?: return ""
-        // A launch already in flight: answer from the table rather than stacking
-        // a second one, which would lose the first key.
-        if (pendingSampleKey != null) return ""
+        // A LAUNCH ALREADY IN FLIGHT (2026-11-21): this press waits for it. It
+        // answered "" -- "the engine has none" -- so a second press of Test
+        // while the engine's sentence was on its way said "This voice engine has
+        // no sample sentence". Its replay takes the place of the first one's, so
+        // the latest press is the one spoken; for another language, the replay
+        // asks again once the first answer is in.
+        if (pendingSampleKey != null) { pendingSampleRetry = retry; return null }
         return try {
             pendingSampleKey = key
             pendingSampleRetry = retry
@@ -205,6 +209,14 @@ class VoiceSetupActivity : EvActivity() {
     }
     override fun onPause() {
         persistCurrent()
+        // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
+        // unticked here, a voice set to *Disabled, a language picked for the mode:
+        // each changes which languages the detector is hinted with, and those
+        // hints reached the native core only from ensureList -- the next screen
+        // that builds the list. Until then Marathi just ticked beside Hindi was
+        // still read as Hindi, and with the Home button pressed it stayed so.
+        // An unchanged set of hints costs no call.
+        try { EasyVoiceTtsService.pushLanguageSets() } catch (_: Throwable) { }
         super.onPause()
     }
     // THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT.
