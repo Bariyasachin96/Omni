@@ -8,7 +8,34 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE BUG HUNT'S SURE BUGS FIXED; BUG 6 IS EXPECTED, NOT A BUG (owner, 2026-11-21, latest)
+## "SCREEN READER VOICE ON THE PHONE": MEDIA ON BLUETOOTH, SPEECH FROM THE PHONE (owner, 2026-11-21, latest)
+*"phone per apna screen reader ki awaaz aana aur media volume jo hai vah bluetooth speaker per aana bus Yahi kam hai"*,
+*"yah ek alag feature hai ... aur kisi ke sath yah link Mat Karna"*. The owner's idea was setSpeakerphoneOn.
+docs/INVARIANTS.md **#44**.
+- **Read in AOSP first** (Engine.cpp, AudioPolicyManager.cpp, AudioDeviceBroker.java at main and the 12-16 tags,
+  AudioAttributes.java, TextToSpeechService.java): accessibility audio takes the media device (same case in
+  Engine.cpp); a strategy's device is a system API (MODIFY_AUDIO_ROUTING); the TTS "beacon" stream
+  (setLegacyStreamType(STREAM_TTS) gives FLAG_BEACON, routed to the speaker only) CANNOT START while any other
+  output plays and is muted meanwhile; sonification plays on both; a TTS request names no device. **The one route
+  an app has:** from Android 13 `updateCommunicationRoute` sets the communication device (setCommunicationDevice;
+  setSpeakerphoneOn calls it from 12) as the preferred device of the ACCESSIBILITY strategy too. With no call it
+  counts on 13 as asked; from 14 only while this app's own uid plays or records (CommunicationRouteClient.isActive),
+  and 6 s after (CHECK_CLIENT_STATE_DELAY_MS). No permission (setCommunicationDevice checks none).
+- **`PhoneSpeakerRoute`** (new file), its own switch on the Advanced tab (`phone_speaker`, key
+  `speech_on_phone_speaker`, static `phoneSpeakerFlag`, default OFF, drawn only from Android 13), tied to no other
+  setting: while ON and a Bluetooth media output (A2DP, LE audio) is connected (AudioDeviceCallback), the built-in
+  speaker is asked for; otherwise cleared (wired headphones, a hearing aid, no Bluetooth: Android as always). From
+  Android 14 its own 100 ms looped silent track (USAGE_ASSISTANCE_ACCESSIBILITY, MODE_STATIC) plays from the start
+  of each spoken text to its end (`speechStarted` after the empty check, `speechEnded` in onSynthesizeText's
+  finally). Service onCreate asks again (Android drops the request with the process).
+- **Stated, for the owner's test:** only accessibility-type audio moves (TalkBack sends that type); on Android 14+
+  the first words after a pause of over 6 s can start on Bluetooth until the route moves; a maker's own audio
+  system may differ.
+- **Proof:** persist 12,000 IDENTICAL with the key written exactly where the other flags are (a wrong value: 4
+  DIFF, caught); settingsread pass; speakpipe 20,000 0 differ; check-all ALL PASS (compile 0/0, lint No issues,
+  minSdk all allowlisted); selftest EVERY CHECK FIRES. The route itself is Android's: only a phone shows it.
+
+## THE BUG HUNT'S SURE BUGS FIXED; BUG 6 IS EXPECTED, NOT A BUG (owner, 2026-11-21)
 *"application update hone ke time per Kuchh TTS fail ho Jaate Hain ... pahle Puri list nikaalo"* (the list given
 to the owner, 33 items), then *"Jo completely aapko pata hai ki yah bag hai usko hi fix karo"*, and
 *"yah bag six Nahin Hai yah To Matlab expected behaviour hai"*: **a failed chunk with Invert TTS off ending the rest

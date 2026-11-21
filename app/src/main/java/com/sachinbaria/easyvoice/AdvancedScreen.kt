@@ -1,5 +1,6 @@
 package com.sachinbaria.easyvoice
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
@@ -239,6 +240,7 @@ fun AdvancedScreen(
     var stripAudioAttr by remember { mutableStateOf(EasyVoiceTtsService.stripAudioAttrFlag) }
     var forceAccessibility by remember { mutableStateOf(EasyVoiceTtsService.forceAccessibilityFlag) }
     var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
+    var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
     var disableAdvanced by remember { mutableStateOf(EasyVoiceTtsService.disableAdvancedFlag) }
     var quickCharacter by remember { mutableStateOf(EasyVoiceTtsService.quickCharacterFlag) }
@@ -293,6 +295,16 @@ fun AdvancedScreen(
                 stringResource(R.string.keep_alive_description),
                 keepAlive
             ) { picked -> keepAlive = picked; EasyVoiceTtsService.keepAliveFlag = picked }
+            // Its own feature (PhoneSpeakerRoute), and only where Android can do
+            // it: from Android 13 the accessibility audio follows the device asked
+            // for communication; below that nothing can move it.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                SettingOption(
+                    stringResource(R.string.phone_speaker),
+                    stringResource(R.string.phone_speaker_description),
+                    phoneSpeaker
+                ) { picked -> phoneSpeaker = picked; EasyVoiceTtsService.phoneSpeakerFlag = picked; PhoneSpeakerRoute.sync(context) }
+            }
             SettingOption(
                 stringResource(R.string.disable_advanced_detection),
                 stringResource(R.string.disable_advanced_detection_description),

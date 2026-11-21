@@ -27,6 +27,7 @@ object EasyVoiceTtsService {
     var numberSpecificLang = "eng"; var puncSpecificLang = "hin"; var emojiSpecificLang = "guj"
     var modeInt = 4; var localeSpansFlag = false
     var stripAudioAttrFlag = false; var forceAccessibilityFlag = true; var keepAliveFlag = false; var engineFallbackFlag = true
+    var phoneSpeakerFlag = true
     var backupLangs: Set<String> = setOf("hin", "eng")
     var showNotificationFlag = false; var disableAdvancedFlag = false; var quickCharacterFlag = true; var punctuationInFlowFlag = true
     var smartNumberFlag = false; var smartNumberGroupSize = 2
@@ -69,8 +70,11 @@ var current = Prefs()
 // from before that, those two keys are the intended change and are left out of
 // the comparison; every other key must still match. Against a DataStore ref
 // every key is compared.
+// The screen-reader-on-the-phone switch (2026-11-21) is a key no ref has; it is
+// left out here and checked on its own below.
+const val PHONE_SPEAKER_KEY = "speech_on_phone_speaker"
 fun comparable(m: Map<String, Any>): HashMap<String, Any> =
-    HashMap(m).also { if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
+    HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
 fun prefs(ctx: Context) = current
 // The NEW side (2026-10-07) reads and writes the REAL Jetpack DataStore, one
 // fresh store file per case, through the library's own PreferenceDataStoreFactory.
@@ -160,6 +164,11 @@ fun main() {
             // compared as maps: name -> value, what the settings file holds
             if (comparable(oldMap) != comparable(newMap) || oldE != EasyVoiceTtsService.engineList || oldV != EasyVoiceTtsService.voiceList) {
                 bad++; if (bad < 5) println("DIFF fn#$i step $step\n old $oldMap\n new $newMap")
+            }
+            // written exactly where the other flags are, with the switch's value
+            if (newMap.containsKey(PHONE_SPEAKER_KEY) != oldMap.containsKey("keep_alive_mode") ||
+                (newMap.containsKey(PHONE_SPEAKER_KEY) && newMap[PHONE_SPEAKER_KEY] != EasyVoiceTtsService.phoneSpeakerFlag)) {
+                bad++; if (bad < 5) println("DIFF fn#$i step $step: $PHONE_SPEAKER_KEY")
             }
         }
     }

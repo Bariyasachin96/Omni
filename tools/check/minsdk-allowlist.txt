@@ -40,3 +40,19 @@ PerAppScreens.kt:TIRAMISU                            # API 33's VERSION_CODES na
 PerAppScreens.kt:ListFormatter                       # API 26, only in listFormat26 (@RequiresApi),
                                                      # called behind SDK_INT >= O in namesAsList
 PerAppScreens.kt:O                                   # API 26's VERSION_CODES name, a compile-time constant
+# The screen reader's voice on the phone (2026-11-21, PhoneSpeakerRoute):
+# VERSION_CODES.TIRAMISU / UPSIDE_DOWN_CAKE are inlined ints; the switch is drawn
+# only behind SDK_INT >= TIRAMISU, sync() returns below it, and sync33 (the
+# communication-device calls, API 31, and the `it` of their lambda) is a
+# @RequiresApi(TIRAMISU) method entered only from there, as are the TYPE_BLE_*
+# ints (inlined by the compiler).
+AdvancedScreen.kt:TIRAMISU
+PhoneSpeakerRoute.kt:TIRAMISU
+PhoneSpeakerRoute.kt:UPSIDE_DOWN_CAKE
+PhoneSpeakerRoute.kt:TYPE_BLE_BROADCAST
+PhoneSpeakerRoute.kt:TYPE_BLE_HEADSET
+PhoneSpeakerRoute.kt:TYPE_BLE_SPEAKER
+PhoneSpeakerRoute.kt:availableCommunicationDevices
+PhoneSpeakerRoute.kt:clearCommunicationDevice
+PhoneSpeakerRoute.kt:setCommunicationDevice
+PhoneSpeakerRoute.kt:it

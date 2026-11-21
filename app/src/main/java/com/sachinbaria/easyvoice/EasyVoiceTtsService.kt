@@ -648,6 +648,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // at the first utterance. AutoTTS has the same order (onCreate tests a0
         // before n.q() loads it); a DELIBERATE DEPARTURE.
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
+        // The screen reader's voice on the phone while Bluetooth carries the media
+        // (PhoneSpeakerRoute): asked again in every process, since Android drops
+        // the request with the process that made it.
+        try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
         // e0() ends with s0(): the list has just been loaded, so hints go too.
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
         initDone = true
@@ -3861,6 +3865,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
+            PhoneSpeakerRoute.speechEnded()
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }
         }
     }
@@ -4020,6 +4025,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The CLD2 tables are re-warmed only for text that will be detected; the
         // empty interrupt above has none (it used to signal the worker too).
         try { nativeRewarmTables() } catch (_: Throwable) {}
+        // A text will be spoken: from Android 14 the phone-speaker route counts
+        // only while this app plays something (PhoneSpeakerRoute). Nothing when
+        // that feature is not in use.
+        PhoneSpeakerRoute.speechStarted()
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // "Force to use audio accessibility stream" forces OUR attributes only
@@ -6345,6 +6354,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var mixLatinLang = ""
         @Volatile @JvmField var mixNonLatinLang = ""
         @Volatile @JvmField var keepAliveFlag = false
+        // "Screen reader voice on the phone" (2026-11-21, PhoneSpeakerRoute): a
+        // separate feature, tied to no other setting.
+        @Volatile @JvmField var phoneSpeakerFlag = false
         // "Backup TTS", PER LANGUAGE (owner, 2026-10-06; it was one global
         // switch on the Advanced tab from 2026-09-23). Shown as "Invert TTS"
         // since 2026-11-12 (the owner's name; the key and these names stay, so

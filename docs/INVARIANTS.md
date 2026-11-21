@@ -1645,3 +1645,17 @@ behaviour hai"*.
 Proof: tools/verify/speakpipe (`EV_NEG=firstparam`), restore S17-S18 (`lateinit`, `nopending`, `norecall`), invert
 S27-S30 (`nosucceed`, `anysucceed`, `noiso3`), logger (`EV_NEG=onlycurrent|keeprotated`); every negative FAILS.
 
+## 44. "Screen reader voice on the phone" is its own feature, and asks Android only for the speaker
+
+Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat Karna"*.
+
+- `PhoneSpeakerRoute` alone decides: switch on, Android 13+, and a Bluetooth media output connected -> the built-in
+  speaker is the communication device (Android then routes accessibility audio there); anything else -> cleared.
+  It reads and changes no other setting (not Keep alive, not the accessibility stream).
+- From Android 14 its own silent track plays only while a text is spoken, so the request counts
+  (AudioDeviceBroker.topCommunicationRouteClient: a client counts with no call only while active); it never plays
+  speech, and nothing of it runs while the switch is off (one volatile read per utterance).
+- The key `speech_on_phone_speaker` is named in LangStore.kt only (#4b) and written with the other flags.
+
+Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
+

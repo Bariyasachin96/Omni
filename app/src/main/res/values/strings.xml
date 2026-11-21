@@ -84,6 +84,8 @@
     <string name="force_accessibility_stream_description">Sends the speech out on the accessibility audio stream.</string>
     <string name="keep_alive">Keep alive</string>
     <string name="keep_alive_description">Feeds a little silence between phrases, so the system does not cut the speech off mid-sentence.</string>
+    <string name="phone_speaker">Screen reader voice on the phone</string>
+    <string name="phone_speaker_description">While Bluetooth audio is connected, music and videos stay on Bluetooth and the screen reader\'s voice comes from the phone\'s speaker.</string>
     <string name="disable_advanced_detection">Disable advanced language detection</string>
     <string name="disable_advanced_detection_description">Falls back to the simpler detection, which is faster.</string>
     <string name="quick_character_read">Quick character read</string>
