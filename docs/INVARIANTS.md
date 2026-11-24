@@ -1652,9 +1652,12 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
 - `PhoneSpeakerRoute` alone decides: switch on, Android 13+, and a Bluetooth media output connected -> the built-in
   speaker is the communication device (Android then routes accessibility audio there); anything else -> cleared.
   It reads and changes no other setting (not Keep alive, not the accessibility stream).
-- From Android 14 its own silent track plays for exactly as long as the request stands, so the request counts
-  (AudioDeviceBroker.topCommunicationRouteClient: a client counts with no call only while active, and 6 s after);
-  it never plays speech. Owner, 2026-11-24 (*"Kahin per bhi call mat karo"*): nothing on the speaking path calls
+- From Android 14 its own EMPTY player is started for exactly as long as the request stands, so the request counts
+  (AudioDeviceBroker.topCommunicationRouteClient: a client counts with no call only while active, and 6 s after;
+  AudioPlaybackConfiguration.isActive: STARTED and not muted by its own volume). It is a MODE_STREAM track that is
+  started and NEVER written to and never given a volume (owner, 2026-11-24: no silent sound): the mixer drops it
+  within a second (Threads.cpp, BUFFER TIMEOUT) while Android still counts it as playing. It starts before
+  setCommunicationDevice, so the request counts at once. invariants.sh #36. Owner, 2026-11-24 (*"Kahin per bhi call mat karo"*): nothing on the speaking path calls
   the feature -- played only while a text was spoken, the request lapsed after 6 s of quiet and the next text
   began on Bluetooth. Only the switch and the service's onCreate call `PhoneSpeakerRoute.sync`.
 - The key `speech_on_phone_speaker` is named in LangStore.kt only (#4b) and written with the other flags.

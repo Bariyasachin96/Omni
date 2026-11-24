@@ -717,6 +717,29 @@ done
   && ok "#35 names come from LocaleDisplayNames, searches from NameSearch" \
   || bad "#35$f35"
 
+# --- 36. the phone speaker route's empty player stays empty -----------------
+# Owner, 2026-11-24: no silent sound ("lagatar awaaz bahane na pade") and no
+# calls from the speaking path ("Kahin per bhi call mat karo"). From Android 14
+# the request holds only while this app "plays", and a STARTED player counts
+# whether or not a sample flows (AudioPlaybackConfiguration.isActive). So the
+# player is started and never written to; a write is sound, a volume of 0 is
+# MUTED_BY_CLIENT_VOLUME (no longer counted), a loop is the rejected silent
+# track. It starts before the request so the request counts at once. Only the
+# switch (AdvancedScreen) and the service's onCreate call the feature.
+f36=""
+psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
+echo "$psr" | grep -qE '\.write\(|setVolume\(|setLoopPoints\(|MODE_STATIC' && f36="$f36 the empty player gets audio, a volume or a loop;"
+echo "$psr" | grep -q 'MODE_STREAM' || f36="$f36 the empty player is not a stream track;"
+keep=$(echo "$psr" | grep -n 'startKeeper(speaker)' | head -1 | cut -d: -f1)
+ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut -d: -f1)
+{ [ -n "$keep" ] && [ -n "$ask" ] && [ "$keep" -lt "$ask" ]; } || f36="$f36 the empty player does not start before the request;"
+callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
+[ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
+[ "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')" = 1 ] || f36="$f36 the service calls it more than once (only onCreate may);"
+[ -z "$f36" ] \
+  && ok "#36 the phone speaker route's player stays empty; only the switch and onCreate call it" \
+  || bad "#36$f36"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

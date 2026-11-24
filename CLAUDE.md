@@ -25,15 +25,28 @@ docs/INVARIANTS.md **#44**.
   `speech_on_phone_speaker`, static `phoneSpeakerFlag`, default OFF, drawn only from Android 13), tied to no other
   setting: while ON and a Bluetooth media output (A2DP, LE audio) is connected (AudioDeviceCallback), the built-in
   speaker is asked for; otherwise cleared (wired headphones, a hearing aid, no Bluetooth: Android as always). From
-  Android 14 its own 100 ms looped silent track (USAGE_ASSISTANCE_ACCESSIBILITY, MODE_STATIC) plays for as long as
-  the request stands and is released with it. Service onCreate asks again (Android drops the request with the
-  process).
+  Android 14 an EMPTY player (see the next bullet) is started for as long as the request stands and released with
+  it. Service onCreate asks again (Android drops the request with the process).
+- **2026-11-24, later, owner: no silent sound at all, and no delay** (*"lagatar awaaz bahane na pade aur yah kam
+  bhi karne Lag Jaaye ... Kuchh To Tod Hoga"*, then *"Thodi Si latency bhi nahin"*). The looped silent track is GONE.
+  Read in AOSP main: "plays" is only Android's bookkeeping -- `AudioPlaybackConfiguration.isActive()` = state
+  STARTED and not muted by client volume / volume shaper / PLAY_AUDIO op; the state comes from the app's `play()`
+  (AudioTrack.startImpl -> baseStart), nobody checks a sample flows. Threads.cpp prepareTracks_l: a started stream
+  track given no data is dropped from the mixer after kMaxTrackRetries (50) cycles ("BUFFER TIMEOUT"), stopOutput,
+  output standby; the app's player stays STARTED. So `startKeeper` starts a MODE_STREAM accessibility AudioTrack
+  (preferred device = the built-in speaker, so it never wakes Bluetooth) and NEVER writes to it or sets its volume
+  (volume 0 = MUTED_BY_CLIENT_VOLUME = not counted). It starts BEFORE setCommunicationDevice, so the request counts
+  the moment it arrives; our code waits for nothing. Backtalk (open source TalkBack fork, read 2026-11-24) does the
+  same route with a looped zero-sample track; this is the no-sample form. Stated: it rests on a gap in Android's
+  bookkeeping (a later Android or a maker's audio code may close it) -- only the owner's phone proves it. invariants
+  **#36** (no write / volume / loop, stream mode, player before request, only the switch and onCreate call it; four
+  selftest negatives).
 - **2026-11-24, owner:** *"yah 6 second wala ... problem ... Kahin per bhi call mat karo ... bahut Sare simple
   Rakho"*. The track first played only while a text was spoken (`speechStarted`/`speechEnded` in onSynthesizeText),
   so after 6 s of quiet the request lapsed and the next text began on Bluetooth until the route came back -- the
   delay heard after a pause and after turning Bluetooth off and on. Both calls are GONE: nothing on the speaking
-  path calls the feature; only the switch and the service's onCreate do. Cost, stated: on Android 14+, while the
-  switch is on and Bluetooth media is connected, the audio path stays awake (a little battery).
+  path calls the feature; only the switch and the service's onCreate do. (The cost stated then -- the audio path
+  awake while the switch is on -- went with the silent track: the empty player leaves the mixer within a second.)
   AudioService.getActiveStreamType (android14-release) has no accessibility branch, so the volume keys stay on media.
   Same day: AGP 9.5.1 -> 9.5.2 (lint's AndroidGradlePluginVersion is an error under warningsAsErrors). check-all
   ALL PASS (Gradle 9.9.2 compile 0/0, lint No issues, minSdk allowlisted).

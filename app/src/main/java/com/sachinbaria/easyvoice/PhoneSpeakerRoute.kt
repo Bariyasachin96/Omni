@@ -26,18 +26,28 @@ import androidx.annotation.RequiresApi
 //     the ACCESSIBILITY strategy too, and of nothing else -- media keeps its own.
 //     setCommunicationDevice asks for no permission.
 //   * topCommunicationRouteClient: with no call going on, the request counts on
-//     Android 13 as it is; from Android 14 only while this app's own uid plays or
-//     records something (CommunicationRouteClient.isActive), and for 6 s after it
-//     stops (CHECK_CLIENT_STATE_DELAY_MS). Played only while a text was spoken
-//     (2026-11-21), the request lapsed after 6 s of quiet and the next text began
-//     on Bluetooth until the route came back -- the delay the owner heard after a
-//     pause and after turning Bluetooth off and on. So from Android 14 a silent
-//     track of ours plays for exactly as long as the request stands, and is
-//     released with it. It carries no sound. Cost, stated: the audio path (and
-//     its wakelock) stays awake while the switch is on and Bluetooth is connected.
+//     Android 13 as it is; from Android 14 only while the client is active
+//     (CommunicationRouteClient.isActive: this app's uid plays or records), and
+//     for 6 s after (CHECK_CLIENT_STATE_DELAY_MS).
+//   * "Plays" is Android's own bookkeeping, nothing more: a player counts while
+//     its state is STARTED and it is not muted by its own volume, a volume shaper
+//     or the PLAY_AUDIO op (AudioPlaybackConfiguration.isActive). That state comes
+//     from the app's play() (AudioTrack.startImpl -> PlayerBase.baseStart); no one
+//     checks that a sample ever flows.
+//   * Threads.cpp (PlaybackThread::prepareTracks_l): a started stream track that is
+//     given no data is retried kMaxTrackRetries (50) mixer cycles, then removed from
+//     the mixer ("BUFFER TIMEOUT ... due to underrun") with AudioSystem::stopOutput,
+//     and the output goes to standby. The app's player stays STARTED.
+// So from Android 14 an empty player of ours is started and never given a single
+// sample -- not even silence (owner, 2026-11-24: "lagatar awaaz bahane na pade").
+// Nothing plays, the audio hardware sleeps, and Android keeps counting this app as
+// playing, so the request holds with no 6-second lapse. It is started BEFORE the
+// request, so the request counts the moment it arrives: no wait of ours anywhere.
+// Never write to it and never set its volume: a sample would be sound, and volume 0
+// (MUTED_BY_CLIENT_VOLUME) would stop Android counting it.
 //   * AudioService.getActiveStreamType (android14-release) has no branch for the
-//     accessibility stream, so the silent track does not take the volume keys
-//     off media.
+//     accessibility stream, and the empty player leaves the mixer anyway, so the
+//     volume keys stay on media.
 //   * During a call the calling app's route is the one used; this request is not.
 // So: while the switch is on and a Bluetooth audio output is connected, the
 // built-in speaker is asked for; otherwise nothing is asked and Android routes as
@@ -48,7 +58,7 @@ object PhoneSpeakerRoute {
     private var requested = false
     private var watching = false
     private var appContext: Context? = null
-    private var silence: AudioTrack? = null
+    private var keeper: AudioTrack? = null
 
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) { appContext?.let { sync(it) } }
@@ -81,34 +91,39 @@ object PhoneSpeakerRoute {
             val bluetoothMedia = intArrayOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET,
                 AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_BLE_BROADCAST)
             val want = on && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in bluetoothMedia }
+            val speaker = if (want) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else null
             if (want && !requested) {
-                val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-                requested = speaker != null && am.setCommunicationDevice(speaker)
+                if (speaker != null) {
+                    // From Android 14 the request counts only while this app plays: the
+                    // empty player starts first, so it counts the moment it arrives.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        try { startKeeper(speaker) }
+                        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the empty player did not start: " + ex.toString()) }
+                    }
+                    requested = am.setCommunicationDevice(speaker)
+                }
+                if (!requested) stopKeeper()
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
             } else if (!want && requested) {
                 am.clearCommunicationDevice()
                 requested = false
+                stopKeeper()
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" }
-            }
-            // From Android 14 the request counts only while this app plays: the
-            // silent track runs exactly as long as the request stands.
-            if (requested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val track = silence ?: buildSilence().also { silence = it }
-                if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                    try { track.play() } catch (ex: Throwable) { track.release(); silence = null; throw ex }
-                }
-            } else {
-                silence?.let { try { it.release() } catch (_: Throwable) {} }
-                silence = null
+            } else if (requested && speaker != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // The request stands: the empty player must still be started (the audio
+                // server restarting kills it).
+                startKeeper(speaker)
             }
         }
     }
 
-    // 100 ms of zeros, looped by the track itself: no thread writes to it.
-    private fun buildSilence(): AudioTrack {
+    // Starts the empty player if it is not started already. It is never written to.
+    private fun startKeeper(speaker: AudioDeviceInfo) {
+        val old = keeper
+        if (old != null && old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING) return
+        stopKeeper()
         val rate = 16000
-        val frames = rate / 10
-        val bytes = frames * 2
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -117,11 +132,22 @@ object PhoneSpeakerRoute {
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(rate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(bytes)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(min, 2048))
             .build()
-        track.write(ByteArray(bytes), 0, bytes)
-        track.setLoopPoints(0, frames, -1)
-        return track
+        try {
+            // On the phone speaker from the start: the empty player never wakes Bluetooth.
+            track.setPreferredDevice(speaker)
+            track.play()
+        } catch (ex: Throwable) {
+            track.release()
+            throw ex
+        }
+        keeper = track
+    }
+
+    private fun stopKeeper() {
+        keeper?.let { try { it.release() } catch (_: Throwable) {} }
+        keeper = null
     }
 }

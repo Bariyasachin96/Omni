@@ -184,6 +184,14 @@ run "#35 a voice row names its country through Locale" "#35" \
     "sed -i 's/LangStore.countryName(row.locale.country)/row.locale.getDisplayCountry()/' $K/VoiceRows.kt"
 run "#35 the Languages search lowers and contains again" "#35" \
     "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
+run "#36 the empty player is given audio" "#36" \
+    "sed -i 's/^            track.play()$/            track.write(ByteArray(2048), 0, 2048); track.play()/' $K/PhoneSpeakerRoute.kt"
+run "#36 the empty player is set to volume 0" "#36" \
+    "sed -i 's/^            track.play()$/            track.setVolume(0f); track.play()/' $K/PhoneSpeakerRoute.kt"
+run "#36 the request goes out before the empty player starts" "#36" \
+    "sed -i '/try { startKeeper(speaker) }/d' $K/PhoneSpeakerRoute.kt"
+run "#36 the speaking path calls the feature" "#36" \
+    "sed -i 's/^        try { nativeRewarmTables() } catch (_: Throwable) {}$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \
