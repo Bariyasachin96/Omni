@@ -11,7 +11,10 @@ import androidx.annotation.RequiresApi
 // THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21:
 // "phone per apna screen reader ki awaaz aana aur media volume jo hai vah
 // bluetooth speaker per aana bus Yahi kam hai"). A separate feature: its own
-// switch on the Advanced tab, tied to no other setting.
+// switch on the Advanced tab, tied to no other setting, and called by nothing
+// that speaks (owner, 2026-11-24: "Kahin per bhi call mat karo ... simple
+// Rakho"). Two places start it: the switch, and the service starting (Android
+// drops the request with the process that made it).
 //
 // Read in AOSP (main, and the android-13/14/15/16 tags), not assumed:
 //   * Engine.cpp: the accessibility strategy picks its device in the same case
@@ -25,9 +28,16 @@ import androidx.annotation.RequiresApi
 //   * topCommunicationRouteClient: with no call going on, the request counts on
 //     Android 13 as it is; from Android 14 only while this app's own uid plays or
 //     records something (CommunicationRouteClient.isActive), and for 6 s after it
-//     stops (CHECK_CLIENT_STATE_DELAY_MS). Easy Voice plays no audio of its own
-//     -- the engine does, in its process -- so from Android 14 a silent track of
-//     ours plays while a text is spoken. It carries no speech.
+//     stops (CHECK_CLIENT_STATE_DELAY_MS). Played only while a text was spoken
+//     (2026-11-21), the request lapsed after 6 s of quiet and the next text began
+//     on Bluetooth until the route came back -- the delay the owner heard after a
+//     pause and after turning Bluetooth off and on. So from Android 14 a silent
+//     track of ours plays for exactly as long as the request stands, and is
+//     released with it. It carries no sound. Cost, stated: the audio path (and
+//     its wakelock) stays awake while the switch is on and Bluetooth is connected.
+//   * AudioService.getActiveStreamType (android14-release) has no branch for the
+//     accessibility stream, so the silent track does not take the volume keys
+//     off media.
 //   * During a call the calling app's route is the one used; this request is not.
 // So: while the switch is on and a Bluetooth audio output is connected, the
 // built-in speaker is asked for; otherwise nothing is asked and Android routes as
@@ -35,7 +45,7 @@ import androidx.annotation.RequiresApi
 // Below Android 13 nothing can do this and the switch is not shown.
 object PhoneSpeakerRoute {
     private val lock = Any()
-    @Volatile private var requested = false
+    private var requested = false
     private var watching = false
     private var appContext: Context? = null
     private var silence: AudioTrack? = null
@@ -78,33 +88,20 @@ object PhoneSpeakerRoute {
             } else if (!want && requested) {
                 am.clearCommunicationDevice()
                 requested = false
-                silence?.let { try { it.pause() } catch (_: Throwable) {} }
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" }
             }
-            if (!on) { silence?.let { try { it.release() } catch (_: Throwable) {} }; silence = null }
-        }
-    }
-
-    // A text is about to be spoken / has ended (onSynthesizeText). One volatile
-    // read when the feature is not in use.
-    @JvmStatic fun speechStarted() {
-        if (!requested || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        try {
-            synchronized(lock) {
-                if (!requested) return
+            // From Android 14 the request counts only while this app plays: the
+            // silent track runs exactly as long as the request stands.
+            if (requested && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val track = silence ?: buildSilence().also { silence = it }
-                if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+                if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    try { track.play() } catch (ex: Throwable) { track.release(); silence = null; throw ex }
+                }
+            } else {
+                silence?.let { try { it.release() } catch (_: Throwable) {} }
+                silence = null
             }
-        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker silence: " + ex.toString()) }
-    }
-    @JvmStatic fun speechEnded() {
-        if (silence == null) return
-        try {
-            synchronized(lock) {
-                val track = silence ?: return
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
-            }
-        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker silence: " + ex.toString()) }
+        }
     }
 
     // 100 ms of zeros, looped by the track itself: no thread writes to it.

@@ -25,12 +25,20 @@ docs/INVARIANTS.md **#44**.
   `speech_on_phone_speaker`, static `phoneSpeakerFlag`, default OFF, drawn only from Android 13), tied to no other
   setting: while ON and a Bluetooth media output (A2DP, LE audio) is connected (AudioDeviceCallback), the built-in
   speaker is asked for; otherwise cleared (wired headphones, a hearing aid, no Bluetooth: Android as always). From
-  Android 14 its own 100 ms looped silent track (USAGE_ASSISTANCE_ACCESSIBILITY, MODE_STATIC) plays from the start
-  of each spoken text to its end (`speechStarted` after the empty check, `speechEnded` in onSynthesizeText's
-  finally). Service onCreate asks again (Android drops the request with the process).
-- **Stated, for the owner's test:** only accessibility-type audio moves (TalkBack sends that type); on Android 14+
-  the first words after a pause of over 6 s can start on Bluetooth until the route moves; a maker's own audio
-  system may differ.
+  Android 14 its own 100 ms looped silent track (USAGE_ASSISTANCE_ACCESSIBILITY, MODE_STATIC) plays for as long as
+  the request stands and is released with it. Service onCreate asks again (Android drops the request with the
+  process).
+- **2026-11-24, owner:** *"yah 6 second wala ... problem ... Kahin per bhi call mat karo ... bahut Sare simple
+  Rakho"*. The track first played only while a text was spoken (`speechStarted`/`speechEnded` in onSynthesizeText),
+  so after 6 s of quiet the request lapsed and the next text began on Bluetooth until the route came back -- the
+  delay heard after a pause and after turning Bluetooth off and on. Both calls are GONE: nothing on the speaking
+  path calls the feature; only the switch and the service's onCreate do. Cost, stated: on Android 14+, while the
+  switch is on and Bluetooth media is connected, the audio path stays awake (a little battery).
+  AudioService.getActiveStreamType (android14-release) has no accessibility branch, so the volume keys stay on media.
+  Same day: AGP 9.5.1 -> 9.5.2 (lint's AndroidGradlePluginVersion is an error under warningsAsErrors). check-all
+  ALL PASS (Gradle 9.9.2 compile 0/0, lint No issues, minSdk allowlisted).
+- **Stated, for the owner's test:** only accessibility-type audio moves (TalkBack sends that type); during a call
+  Android uses the calling app's route, not this one; a maker's own audio system may differ.
 - **Proof:** persist 12,000 IDENTICAL with the key written exactly where the other flags are (a wrong value: 4
   DIFF, caught); settingsread pass; speakpipe 20,000 0 differ; check-all ALL PASS (compile 0/0, lint No issues,
   minSdk all allowlisted); selftest EVERY CHECK FIRES. The route itself is Android's: only a phone shows it.

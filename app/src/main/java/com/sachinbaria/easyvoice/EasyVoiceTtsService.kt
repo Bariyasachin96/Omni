@@ -3865,7 +3865,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
-            PhoneSpeakerRoute.speechEnded()
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }
         }
     }
@@ -4025,10 +4024,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The CLD2 tables are re-warmed only for text that will be detected; the
         // empty interrupt above has none (it used to signal the worker too).
         try { nativeRewarmTables() } catch (_: Throwable) {}
-        // A text will be spoken: from Android 14 the phone-speaker route counts
-        // only while this app plays something (PhoneSpeakerRoute). Nothing when
-        // that feature is not in use.
-        PhoneSpeakerRoute.speechStarted()
         val readingMode = when (modeInt) { 1 -> "dual"; 2 -> "auto"; 3 -> "google"; 4 -> "mix"; 5 -> "multilingual"; else -> "none" }
         val isStripAudioAttr      = stripAudioAttrFlag
         // "Force to use audio accessibility stream" forces OUR attributes only
