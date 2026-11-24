@@ -81,9 +81,10 @@ class Svc {
         var refusedLocale: String? = null
         var refusedLasting = false
         var refusedIso3: String? = null
+        var refusedWhy: String? = null
         fun stop() {}
         fun shutdown() {}
-        fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null }
+        fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
         //LOADSUCCEEDED//
     }
     fun backupFor(lang: String) = backupOn && lang.isNotEmpty()

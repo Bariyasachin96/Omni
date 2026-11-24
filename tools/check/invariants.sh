@@ -740,6 +740,30 @@ callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '
   && ok "#36 the phone speaker route's player stays empty; only the switch and onCreate call it" \
   || bad "#36$f36"
 
+# --- 37. the screen reader is recalled only once Easy Voice holds its engines --
+# Owner's log, 2026-11-25: after an update Google TTS refused Hindi and never
+# answered until its process was killed. The recall made TalkBack shut its
+# failed-over Google client at once (FailoverTextToSpeech.setTtsEngine ->
+# attemptTtsShutdown) while nothing of ours was bound to Google yet, so Google's
+# service was destroyed mid-sentence and re-created by our bind. Every recall
+# is made by the service itself (`this`), which runs only after onCreate has
+# bound the engines: onStartCommand (the start's EXTRA_RECALL, or Android's
+# restart) and the end of the startup walk. Screens and the update receiver go
+# through recallWhenBound, which starts the service. Comments are stripped.
+f37=""
+for f in $KT/*.kt; do
+  [ "$(basename "$f")" = EasyVoiceTtsService.kt ] && continue
+  sed 's://.*::' "$f" | grep -q 'recallScreenReader(' && f37="$f37 $(basename "$f") recalls the reader itself;"
+done
+svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
+other=$(echo "$svc" | grep 'recallScreenReader(' | grep -v 'fun recallScreenReader(' | grep -v 'recallScreenReader(this, ' || true)
+[ -z "$other" ] || f37="$f37 a recall from outside the running service: $(echo "$other" | head -1 | sed 's/^ *//');"
+echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }' \
+  || f37="$f37 onStartCommand does not make the recall it is asked for;"
+[ -z "$f37" ] \
+  && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
+  || bad "#37$f37"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

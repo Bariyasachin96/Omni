@@ -1664,3 +1664,36 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
 
 Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
 
+
+## 45. The screen reader is recalled only after Easy Voice holds its engines
+
+Owner's log, 2026-11-25 (*"jaise hi application ko update kiya ... us TTS se koi language read nahin kari"*):
+after an update Google TTS answered `setLanguage(hi_IN) = -2` on every Hindi chunk, accepted every speak and never
+called back -- not onStart, onDone, onError, nor onStop when it was stopped -- until its process was killed. The
+same as 2026-09-23 (*"force stop karta hun to Google mar jata hai"*) and 2026-11-11 (*"ram ko clear karke ... fir
+chalna shuru ho jata hai"*).
+
+The order of our own steps made it, read in the three sources involved:
+- **AOSP `ActiveServices`:** a service that is neither started nor bound is brought down. While Easy Voice's process
+  is dead (the install force-stops it) nothing of ours is bound to any engine.
+- **TalkBack `FailoverTextToSpeech`:** three failed speaks during the install move it to the next engine (Google),
+  and it reads the installer's own screens with it. A change notice on TTS_DEFAULT_SYNTH (our recall) reaches
+  `updateDefaultEngine -> setTtsEngine`, whose first act is `TextToSpeechUtils.attemptTtsShutdown(tts)`: its Google
+  client is shut down at once, mid-sentence if it is speaking.
+- **Ours:** `afterAppUpdated` recalled TalkBack BEFORE it started the service, and `MainActivity` recalled it on
+  every open whether or not our service held anything. So Google's service lost its only client mid-sentence, was
+  destroyed, and was re-created a moment later in the same process by our own bind. Google came out of that
+  refusing the language and dropping every request (what is wrong inside Google is not visible to us; the sequence
+  that triggers it is).
+
+**The rule:** `recallScreenReader` is called only by the running service on itself -- onStartCommand (the
+`EXTRA_RECALL` a start carries, or Android's restart after a kill) and the end of the startup walk -- because
+onStartCommand always runs after onCreate, and onCreate's `initAllEngines` has made our keep-alive `bindService`
+to every engine a language uses before it returns (a binding counts in AMS from that call). TalkBack leaving Google
+then takes away one binding of two; the service stays and TalkBack's request is only stopped. Screens and the
+update receiver call `recallWhenBound`, which starts the service with `EXTRA_RECALL`. invariants.sh #37 (three
+selftest negatives: a screen recalling directly, the update recalling before the start, the extra ignored).
+
+Logs (same day): when logging is switched on, the first lines are the build, the Android version and every
+engine's state with any refusal and the engine's own answers at that refusal (`refusedWhy`, printed again with
+every "again -- kept"); the prefetch line says when the engine refused the language.

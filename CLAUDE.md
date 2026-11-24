@@ -8,7 +8,28 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## "SCREEN READER VOICE ON THE PHONE": MEDIA ON BLUETOOTH, SPEECH FROM THE PHONE (owner, 2026-11-21, latest)
+## AFTER AN UPDATE GOOGLE TTS READ NOTHING: THE RECALL CAME BEFORE OUR OWN BINDING (owner, 2026-11-25, latest)
+*"jaise hi application ko update kiya ... us TTS se koi language read nahin kari"* (and NOT "skip the refused part,
+speak the next" -- the owner rejected that as the bug: *"yah bag nahin hai"*). docs/INVARIANTS.md **#45**.
+- **The log:** Google `setLanguage(hi_IN) = -2 again -- kept` on every Hindi chunk; every speak accepted; NO callback
+  from Google ever (no onStart/onDone/onError, no onStop after our stop); one utterance waited 11 s. The same pattern
+  as 2026-09-23 (force stop) and 2026-11-11 (RAM clear fixes it): Google itself stuck until its process dies.
+- **Read in the sources:** TalkBack fails over to Google during the install and reads the installer with it; our
+  recall (notifyChange TTS_DEFAULT_SYNTH) -> `FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine`, whose first
+  act is `attemptTtsShutdown(tts)` -- Google's client shut at once; AOSP ActiveServices brings an unbound, unstarted
+  service down. `afterAppUpdated` recalled BEFORE starting our service and `MainActivity` recalled on every open, so
+  Google's service lost its only client mid-sentence, was destroyed, and our bind re-created it in the same process.
+- **Fix:** `recallWhenBound(ctx, why)` starts the service with `EXTRA_RECALL`; `onStartCommand` (always after onCreate,
+  whose `initAllEngines` has already called `bindService` on every used engine) makes the recall. Only the service
+  recalls, on itself (`recallScreenReader(this, ...)`). invariants **#37** + three selftest negatives.
+- **Logs:** switching logging on writes "Logging on: Easy Voice <name> build <code>, Android <r> (API <n>)" and one line
+  per engine (state, refusal, `refusedWhy` = the engine's own answers when it first refused); every "again -- kept"
+  carries `refusedWhy`; the prefetch line says "-- but the engine refused this language".
+- **What only a device shows:** that Google stays healthy now; and if it ever refuses again, the new log lines name why.
+  The workaround meanwhile: force-stop "Speech Services by Google" (or clear Recents). killBackgroundProcesses cannot
+  do it for us: since Android 14 it affects only the caller's own processes (all apps).
+
+## "SCREEN READER VOICE ON THE PHONE": MEDIA ON BLUETOOTH, SPEECH FROM THE PHONE (owner, 2026-11-21)
 *"phone per apna screen reader ki awaaz aana aur media volume jo hai vah bluetooth speaker per aana bus Yahi kam hai"*,
 *"yah ek alag feature hai ... aur kisi ke sath yah link Mat Karna"*. The owner's idea was setSpeakerphoneOn.
 docs/INVARIANTS.md **#44**.

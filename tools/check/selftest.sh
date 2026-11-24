@@ -192,6 +192,12 @@ run "#36 the request goes out before the empty player starts" "#36" \
     "sed -i '/try { startKeeper(speaker) }/d' $K/PhoneSpeakerRoute.kt"
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        try { nativeRewarmTables() } catch (_: Throwable) {}$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
+run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
+    "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
+run "#37 the update recalls the reader before the service starts" "#37" \
+    "sed -i 's/^            recallWhenBound(app, \"Easy Voice was updated\")$/            recallScreenReader(app, \"Easy Voice was updated\")\\n&/' $K/EasyVoiceTtsService.kt"
+run "#37 the asked-for recall is never made" "#37" \
+    "sed -i 's/intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }/intent?.getStringExtra(EXTRA_RECALL)/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

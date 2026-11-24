@@ -111,7 +111,7 @@ NEGS = {
 }
 # EngineWrapper.loadSucceeded (2026-11-21), into the fake wrapper
 ls = fun("loadSucceeded")
-NEGS["nosucceed"] = [("if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null }", "")]
+NEGS["nosucceed"] = [("if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }", "")]
 NEGS["anysucceed"] = [("val same = loc != null && (refused == loc.toString() ||", "val same = loc != null && (true || refused == loc.toString() ||")]
 NEGS["noiso3"] = [("wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Exception) { null }", "")]
 if NEG:

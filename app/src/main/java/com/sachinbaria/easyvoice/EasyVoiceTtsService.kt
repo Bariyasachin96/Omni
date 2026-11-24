@@ -800,6 +800,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Android restarted Easy Voice after its process was killed")
                 recallScreenReader(this, "restarted after a kill")
             }
+            // After onCreate, so our keep-alive bindings to the engines are in
+            // place before the reader lets go of the one it failed over to
+            // (recallWhenBound).
+            intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStartCommand: " + ex.toString())
         }
@@ -873,6 +877,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // in another spelling (a voice's hi_IN against a refused hin_IND) is
         // recognised by loadSucceeded.
         @Volatile var refusedIso3: String? = null
+        // WHAT THE ENGINE ITSELF SAID WHEN IT FIRST REFUSED (owner's log,
+        // 2026-11-25). The refusal above is asked about once, so every later
+        // failure of that language logged only "again -- kept" -- and a log
+        // switched on after the first refusal (the owner's, after an update)
+        // never showed the engine's own answers at all. Kept with the refusal,
+        // printed with every repeat and in the "Logging on" summary.
+        @Volatile var refusedWhy: String? = null
         // A LOAD OF THAT LANGUAGE SUCCEEDED ON THIS CLIENT (2026-11-21). The
         // refusal above is cached so a language the engine refuses does not pay
         // a getVoices marshal per chunk -- "the same answer from the same client
@@ -889,7 +900,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val refused = refusedLocale ?: return
             val same = loc != null && (refused == loc.toString() ||
                 (refusedIso3 != null && try { loc.cachedIso3Language() == refusedIso3 } catch (_: Exception) { false }))
-            if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null }
+            if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
         }
         // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11).
         //
@@ -984,6 +995,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             refusedLocale = null
             refusedLasting = false
             refusedIso3 = null
+            refusedWhy = null
             namedBy = 0
             appLoaded = false
         }
@@ -1288,7 +1300,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         if (wrapper.tts != null && wrapper.refusedLocale == locale.toString()) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result + " again -- kept")
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result + " again -- kept" +
+                (wrapper.refusedWhy?.let { "; when it first refused: $it" } ?: ""))
             voiceLoadLasting = wrapper.refusedLasting
             return
         }
@@ -1322,10 +1335,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }
             val voices = try { client?.voices } catch (_: Exception) { null }
             val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result +
-                "; engine says isLanguageAvailable = " + available +
+            val engineSays = "isLanguageAvailable = " + available +
                 ", voices = " + (voices?.size?.toString() ?: "null (no connection)") +
-                (if (forLang != null) ", for this language = " + forLang else ""))
+                (if (forLang != null) ", for this language = " + forLang else "")
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result +
+                "; engine says " + engineSays)
             if (client != null && voices != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 // LASTING OR FOR NOW (Invert TTS, 2026-11-12; see
@@ -1348,6 +1362,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 wrapper.refusedLocale = locale.toString()
                 wrapper.refusedLasting = lasting
                 wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Exception) { null }
+                wrapper.refusedWhy = "setLanguage = " + result + ", " + engineSays + ", installed for this language = " + installedForLang +
+                    (if (lasting) " (it cannot speak this language)" else " (it may speak it once it is ready)")
                 voiceLoadLasting = lasting
                 return
             }
@@ -2014,6 +2030,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return client
         }
         return null
+    }
+    // One line per engine of the pool, for logStateNow: its state, and the
+    // language it refused with the engine's own answers at the time.
+    private fun logEngines() {
+        for (wrapper in enginePool.toList()) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                val state = when (wrapper.state) { 2 -> "ready"; 1 -> "restoring"; 0 -> "starting"; else -> "not ready" }
+                "engine " + wrapper.rawPkg + ": " + state +
+                    (if (wrapper.restoring) ", a restore is running" else "") +
+                    (if (wrapper.processGone) ", its process is gone" else "") +
+                    (wrapper.refusedLocale?.let { refused -> ", refused " + refused + (wrapper.refusedWhy?.let { why -> " (" + why + ")" } ?: "") } ?: "")
+            }
+        }
     }
     private fun afterStartupFailure(wrapper: EngineWrapper, why: String) {
         try {
@@ -4622,7 +4651,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 prefetchedResult = loadLanguage(lang, "", "", true, stale) ?: return
                 prefetchedReady = engineIndex >= 0
                 prefetchedLang = lang
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch " + lang + " on " + enginePool.getOrNull(engineIndex)?.rawPkg + " = " + prefetchedResult }
+                // The number is the language's availability in Easy Voice's own
+                // list, not the engine's answer: a load the engine refused still
+                // reads 0 (owner's log, 2026-11-25), so the refusal is named here.
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                    val w = enginePool.getOrNull(engineIndex)
+                    "prefetch " + lang + " on " + w?.rawPkg + " = " + prefetchedResult +
+                        (if (w != null && w.refusedIso3 != null && w.refusedIso3 == iso3OfCode(lang)) " -- but the engine refused this language" else "")
+                }
             } catch (ex: Throwable) {
                 prefetchedLang = ""
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "prefetch failed for " + lang + ": " + ex.toString())
@@ -5740,6 +5776,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
 
         // OUR OWN START (keepStarted); onStartCommand tells it from a screen's.
         private const val ACTION_KEEP_STARTED = "com.sachinbaria.easyvoice.action.KEEP_STARTED"
+        // Carried by that start when the screen reader is to be recalled once the
+        // service holds its engines (recallWhenBound); the value says why.
+        private const val EXTRA_RECALL = "com.sachinbaria.easyvoice.extra.RECALL"
 
         // TALKBACK COMES BACK TO EASY VOICE BY ITSELF (2026-11-11). Read in
         // TalkBack's source (FailoverTextToSpeech): after three failed speaks it
@@ -5826,11 +5865,67 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
             } catch (_: Throwable) { null }
             if (default != app.packageName) return
-            recallScreenReader(app, "Easy Voice was updated")
+            recallWhenBound(app, "Easy Voice was updated")
+        }
+        // THE SCREEN READER IS RECALLED ONLY ONCE EASY VOICE HOLDS ITS ENGINES
+        // (owner's log, 2026-11-25: "jaise hi application ko update kiya ... us
+        // TTS se koi language read nahin kari" -- Google TTS refused Hindi,
+        // setLanguage = -2, and never answered a speak, not even with onStop,
+        // until its process was killed; the same as "force stop karta hun to
+        // Google mar jata hai", 2026-09-23, and "ram ko clear karke ... fir
+        // chalna shuru ho jata hai", 2026-11-11).
+        //
+        // The order was the fault, and it is read in the sources, not assumed:
+        //   * during the install our process is dead, so TalkBack fails over to
+        //     the next engine -- Google -- and reads the installer's own screens
+        //     with it (see afterAppUpdated above);
+        //   * the recall (notifyChange of TTS_DEFAULT_SYNTH) reaches TalkBack's
+        //     FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine, whose
+        //     first act is TextToSpeechUtils.attemptTtsShutdown(tts): its
+        //     Google client is shut down AT ONCE, while it may still be speaking;
+        //   * that client was the only binding Google's TTS service had (ours
+        //     died with our process), and AOSP's ActiveServices brings a service
+        //     that is neither started nor bound down -- Google's service was
+        //     destroyed mid-sentence, and re-created a moment later in the same
+        //     process by our own bind. Google came out of that refusing Hindi.
+        // Recalling AFTER our own keep-alive binding to every engine a language
+        // uses is in place (onCreate's initAllEngines binds the first wave
+        // before it returns; onStartCommand always runs after onCreate) means
+        // TalkBack leaving Google takes away one binding of two: the service
+        // stays, TalkBack's request is only stopped (stopForApp). So the recall
+        // goes through the service's own start: onStartCommand does it.
+        // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
+        // That log was switched on after the problem began, so it named neither
+        // the build nor what any engine had answered: the one line that said why
+        // Google was refusing Hindi had been written before logging was on.
+        // Called by the Advanced tab's switch; a process that starts with
+        // logging on writes its version in onCreate instead.
+        @JvmStatic fun logStateNow() {
             try {
-                app.startService(android.content.Intent(app, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED))
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                    "Logging on: Easy Voice " + BuildConfig.VERSION_NAME + " build " + BuildConfig.VERSION_CODE +
+                        ", Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")"
+                }
+                val service = running?.get()
+                if (service == null || service.destroyed) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "the TTS service is not running" }
+                    return
+                }
+                service.onMainThread { service.logEngines() }
             } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "starting after the update: " + ex.toString())
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "logStateNow: " + ex.toString())
+            }
+        }
+        @JvmStatic fun recallWhenBound(ctx: android.content.Context, why: String) {
+            try {
+                val app = ctx.applicationContext
+                val default = android.provider.Settings.Secure.getString(
+                    app.contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
+                if (default != app.packageName) return
+                app.startService(android.content.Intent(app, EasyVoiceTtsService::class.java)
+                    .setAction(ACTION_KEEP_STARTED).putExtra(EXTRA_RECALL, why))
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallWhenBound: " + ex.toString())
             }
         }
         @JvmStatic fun restoreForegroundFromScreen(ctx: android.content.Context) {

@@ -417,6 +417,9 @@ fun AdvancedScreen(
                 loggingEnabled = picked
                 LangStore.persistLogging(context, picked)
                 EasyVoiceLogger.setLoggingEnabled(picked)
+                // The log starts with the build and every engine's state, so a
+                // log switched on after a problem began still says what it was.
+                if (picked) EasyVoiceTtsService.logStateNow()
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),

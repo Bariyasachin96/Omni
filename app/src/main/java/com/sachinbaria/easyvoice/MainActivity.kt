@@ -116,8 +116,11 @@ class MainActivity : EvActivity() {
         // after that -- a rotation, every return -- uses what memory holds.
         LangStore.ensureLoaded(this)
         // If a kill moved the screen reader to another engine, opening Easy Voice
-        // brings it back (a no-op when it is already here; see the function).
-        if (savedInstanceState == null) EasyVoiceTtsService.recallScreenReader(this, "app opened")
+        // brings it back (a no-op when it is already here). Through the service's
+        // own start, so the reader lets go of that engine only once Easy Voice
+        // holds it too (see recallWhenBound: recalling first is how a force stop
+        // left Google TTS refusing every language).
+        if (savedInstanceState == null) EasyVoiceTtsService.recallWhenBound(this, "app opened")
         setContent {
             // The scan's state, held in memory and collected only while this
             // screen is started (lifecycle-runtime-compose).
