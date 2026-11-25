@@ -81,3 +81,10 @@ fun main() {
     println(if (bad == 0) "IDENTICAL" else "FAILED")
     if (bad != 0) kotlin.system.exitProcess(1)
 }
+
+// The inbuilt Piper voices (2026-11-25): their engine name, which no engine of
+// this harness has.
+object PiperVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    const val ENGINE_NAME = "Piper"
+}

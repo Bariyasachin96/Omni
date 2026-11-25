@@ -82,6 +82,14 @@ jobs:
         timeout-minutes: 12
         run: bash tools/ci/clone-cld2.sh
 
+      # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
+      # the commit Piper's own build pins, and its data compiled here into
+      # app/espeak/assets, which the APK carries. Without it the native build
+      # stops with "eSpeak NG is missing" and the assets check fails.
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -469,6 +477,14 @@ jobs:
         timeout-minutes: 12
         run: bash tools/ci/clone-cld2.sh
 
+      # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
+      # the commit Piper's own build pins, and its data compiled here into
+      # app/espeak/assets, which the APK carries. Without it the native build
+      # stops with "eSpeak NG is missing" and the assets check fails.
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -700,6 +716,14 @@ jobs:
       - name: Clone the CLD2 Native Library
         timeout-minutes: 12
         run: bash tools/ci/clone-cld2.sh
+
+      # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
+      # the commit Piper's own build pins, and its data compiled here into
+      # app/espeak/assets, which the APK carries. Without it the native build
+      # stops with "eSpeak NG is missing" and the assets check fails.
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6

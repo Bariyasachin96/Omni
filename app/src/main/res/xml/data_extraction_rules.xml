@@ -20,14 +20,22 @@
     have is repaired rather than left broken. cacheDir is never backed up by the
     platform.
 
+    THE PIPER VOICES (owner, 2026-11-25). filesDir/piper/espeak is the eSpeak NG
+    data the app unpacks from its own APK, so it is excluded: the new phone
+    unpacks its own. The downloaded voices in filesDir/piper/voices are NOT
+    excluded: a language set up on a Piper voice then speaks on the new phone
+    without the user finding and downloading the same voice again.
+
     (Note for anyone editing this file: an XML comment may not contain two
     consecutive hyphens, which is what tools/check/xmlcheck.py caught here.)
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="logs" />
+        <exclude domain="file" path="piper/espeak" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="logs" />
+        <exclude domain="file" path="piper/espeak" />
     </device-transfer>
 </data-extraction-rules>

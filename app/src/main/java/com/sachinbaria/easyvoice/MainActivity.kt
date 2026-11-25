@@ -485,6 +485,7 @@ fun MainScreen(
                     val moreOptions = stringResource(R.string.more_options)
                     val ttsSettings = stringResource(R.string.menu_tts_settings)
                     val aboutHelp = stringResource(R.string.menu_about_help)
+                    val piperVoices = stringResource(R.string.menu_piper_voices)
                     val noTtsSettings = stringResource(R.string.toast_no_tts_settings)
                     Box {
                         IconButton(
@@ -513,6 +514,14 @@ fun MainScreen(
                                 text = { SilentText(ttsSettings) },
                                 onClick = openTtsSettings,
                                 modifier = Modifier.semantics { contentDescription = ttsSettings }
+                            )
+                            DropdownMenuItem(
+                                text = { SilentText(piperVoices) },
+                                onClick = {
+                                    menuOpen = false
+                                    context.startActivity(Intent(context, PiperVoicesActivity::class.java))
+                                },
+                                modifier = Modifier.semantics { contentDescription = piperVoices }
                             )
                             DropdownMenuItem(
                                 text = { SilentText(aboutHelp) },

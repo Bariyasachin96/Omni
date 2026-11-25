@@ -156,7 +156,17 @@ class VoiceSetupActivity : EvActivity() {
     // ActivityNotFoundException is caught because an engine need not declare the
     // activity at all -- AOSP's own Settings catches exactly this -- and the
     // empty string it then caches means that engine is never asked again.
-    private fun engineSample(pkg: String, locale: java.util.Locale, retry: () -> Unit): String? {
+    private fun engineSample(asked: String, locale: java.util.Locale, retry: () -> Unit): String? {
+        // A Piper voice: Piper's own test sentence for the language, shipped with
+        // the app (PiperVoices.sample); there is no engine app to ask. For a
+        // language Piper has none for (Marathi, Urdu ...), the phone's built-in
+        // engine's sentence for it, asked the usual way.
+        var pkg = asked
+        if (pkg == PiperVoices.ENGINE) {
+            val own = PiperVoices.sample(this, locale)
+            if (own.isNotEmpty() || EngineFinder.builtInEngine.isEmpty()) return own
+            pkg = EngineFinder.builtInEngine
+        }
         val key = EngineSample.key(pkg, locale)
         val hit = EngineSample.cached(key)
         if (hit != null) return hit

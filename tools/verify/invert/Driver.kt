@@ -362,3 +362,10 @@ fun main() {
     if (failures > 0) kotlin.system.exitProcess(1)
 }
 fun normPkgOf(p: String) = p.replace("-", "").replace("_", "")
+
+// The inbuilt Piper voices (2026-11-25): the service's checks for its engine
+// name, with no voice on the phone.
+object PiperVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    fun installed(ctx: Any?): List<Any> = emptyList()
+}

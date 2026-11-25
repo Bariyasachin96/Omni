@@ -467,6 +467,12 @@ class XSvc(val run: Run) : Svc {
     val forceAccessibilityFlag = false
     val stripAudioAttrFlag = false
     val accessibilitySpeech = AudioAttributes()
+    // The inbuilt Piper voices (2026-11-25): no chunk of these scenarios is
+    // Piper's, so the Piper branch of speakChunk is never taken.
+    @Volatile var piperChoice: PiperVoices.Voice? = null
+    val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE) }
+    fun orderOf(generation: Int): Long = generation.toLong()
+    fun piperAttributes(force: Boolean, strip: Boolean): AudioAttributes = accessibilitySpeech
     val prefs = FakePrefs()
     val stopQ = SerialQueue(run, run.sc.dStop)
     var pendingTail: (() -> Unit)? = null
@@ -944,4 +950,16 @@ fun main(args: Array<String>) {
     println("  interrupt tied to a chunk the new code queued ahead, so it came sooner (utterance 0 heard a prefix of the old): $raceSooner, the chunk it cut: $raceSoonerCuts, later utterances that went otherwise after it: $afterSooner")
     println("  a chunk queued ahead already playing when the interrupt came (the old run had not started it), cut by its stop: $cutWhilePlaying")
     if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 || cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0) kotlin.system.exitProcess(1)
+}
+
+// The inbuilt Piper voices (2026-11-25): their names, for the lifted code.
+object PiperVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    class Voice(val key: String)
+}
+object PiperEngine {
+    class Request(val key: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,
+                  val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener)
+    fun speak(ctx: Any?, request: Request) { error("no Piper chunk in these scenarios") }
+    fun stop(order: Long) {}
 }

@@ -8,7 +8,67 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## EVERY LIBRARY THE CODE CALLS IS DECLARED; THE EMPTY -ktx SHELLS ARE GONE; JNI AND NNAPI ANSWERED (owner, 2026-11-25, latest)
+## THE INBUILT PIPER VOICES ARE BUILT: DOWNLOADED IN THE APP, SPOKEN BY THE APP (owner, 2026-11-25, latest)
+*"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... language ... voice ... quality ...
+preview button aur download button ... Koi compiler app Kuchh Bhi Nahin ... internet ki permission ... jo kuchh
+jaruri ho vah sari chijen kar dena"*. Option A (inside Easy Voice), on the owner's word; the companion app was NOT
+built. docs/INVARIANTS.md **#46**, invariants.sh **#38**.
+- **Screen:** More options -> "Download Piper voices" (`PiperVoicesActivity`): Language, Voice and Quality dropdowns
+  (LabeledDropdown; a quality shows its size), Preview (MediaPlayer streams rhasspy's `samples/speaker_0.mp3`,
+  USAGE_MEDIA) and Download / Cancel download / Delete; the status line is a polite live region in 10 % steps
+  (NumberFormat percent). Every voice the catalog has is listed, non-commercial ones included (the owner has not
+  said otherwise). Not offered: he, ja, lt x2, th, zh_CN chaowen/xiao_ya (other phonemizers); a download checks the
+  config's phoneme_type first. **No Gujarati voice exists in Piper.**
+- **Files:** `PiperVoices.kt` (catalog `voices.json`, cached in files/piper; downloads in a process-wide scope with
+  size + MD5 checked, `voice.json` written LAST as the installed marker; URL paths percent-encoded -- "tugão";
+  `rows()` = one ScanVoice per language+country, `ENGINE = "com.sachinbaria.easyvoice.piper"`, engine name "Piper",
+  Norwegian voices as nb), `PiperEngine.kt` (PiperNative JNI; eSpeak data unpacked from the asset once per
+  version; ONNX Runtime 1.32.0, telemetry off, no arena/memory pattern, <= 4 intra-op threads, two voices kept;
+  threads "EasyVoicePiper" synthesis and "EasyVoicePiperPlay" playback), `piper_bridge.c` + the CMake section
+  (libeasyvoicepiper.so, eSpeak NG at Piper's own pinned commit, built from an explicit source list),
+  `tools/ci/espeak.sh` (CI's three jobs and bootstrap: sources + the reproducible data zip, 9.6 MB, gitignored),
+  `assets/piper/test_sentences.tsv` (Piper's own first test sentence per language; Test falls back to the built-in
+  engine's sample for a language Piper has none for, e.g. Marathi).
+- **Routing:** a downloaded voice is a voice row; a language set up on it loads through `loadVoice` -> `loadPiper`
+  (`piperChoice`, `engineIndex = -1`, the model preloaded), `speakChunk` hands it to PiperEngine with the same id,
+  listener, commit, rate (length_scale / rate), pitch (PlaybackParams) and volume; the next chunk's language loads
+  meanwhile; `onStop` stops it by ORDER (instance serial + generation); a failure goes through the listener's
+  handOver like an engine's. Piper counts in Invert TTS (a backup when a voice is on the phone; "gone for good" =
+  no voice left; a synthesis failure is not lasting), App voice configuration, the saved scan's restore and every
+  scan. **Never a TextToSpeech client for it** (buildEngineList, recover, scan memory): see #46 for why.
+- **Its own player, and why:** Piper is no other app, so its sound plays on our AudioTrack (the request's
+  attributes as AOSP builds them; our two audio switches applied), and the chunk's end is the track's marker at its
+  last frame -- an event, no clock. A chunk shorter than the buffer is padded with silence (AudioFlinger's start
+  threshold). This is NOT the 2026-10-14 player the owner rejected: that one played every engine's audio; this
+  plays only Piper's, which nothing else can play.
+- **Permissions now:** INTERNET (only the download screen: the list, previews, voice files; the speaking path never
+  touches the network). ONNX Runtime's ACCESS_NETWORK_STATE and its TelemetryInitializer provider are removed.
+- **Costs, stated:** GPL-3.0 (eSpeak NG) now covers Easy Voice, while About still says proprietary -- the owner's
+  call; no licence UI (owner, 2026-09-23). ONNX Runtime's .so is ~36 MB arm64 / ~26 MB v7a, stored uncompressed.
+  A loaded voice is ~90 MB of RAM (up to ~210 MB while synthesizing a long paragraph) in the process TalkBack
+  depends on; released at TRIM_MEMORY_RUNNING_CRITICAL / COMPLETE. Arabic reads without Piper's diacritizer;
+  `[[ phonemes ]]` blocks are not taken (a screen reader's text is text).
+- **Proof:** `tools/verify/piper/run.sh`: the app's own phonemize/ids/infer (lifted) on the app's bridge and data vs
+  piper-tts 1.8.0 itself -- 13,205 sentences over all 176 offered voices IDENTICAL, the sound of hi rohan medium and
+  en kathleen low (noise 0) IDENTICAL to the sample (7,315,712 samples); `EV_NEG=noflag|nonfd|nopad|nocluster`
+  FAIL (6,583 / 199 / 13,198 / 1,585). speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical; prefetch,
+  voicenow, restore, invert, coldstart, scansched, enginefinder, scanmerge, scanmemory, voicerows, voicelist,
+  uilists, enginetest, langview, rebuild, persist, settingsread pass (Piper stand-ins added where they lift code);
+  check-all ALL PASS (Gradle compile 0/0, lint No issues), selftest EVERY CHECK FIRES. On a phone only: real
+  latency, memory and the marker on the owner's device.
+
+## `googleEngineIndex` STAYS; IT IS NOT THE AFTER-UPDATE CAUSE (owner, 2026-11-25)
+*"Google engine index hatana Nahin Hai ... index ka Kuchh aapko karna padega matlab working Mod per"*. **Do NOT
+remove it.** Written once (`EasyVoiceTtsService.kt`, the init listener: `wantedPkg == EngineFinder.builtInEngine`),
+read nowhere. **AutoTTS never reads its own either**, proven in the dex (dexdump -d of both APKs):
+`AutoTtsService.e:I` has 2 `iput` (the `= -1` and the synthetic setter after `"com.google.android.tts"` comes up)
+and **0 `iget`** in 5.7.7.18 AND 5.7.7.26. So it never helped Google after an update in AutoTTS; giving it a job now
+would be a guess. The after-update fix is the 2026-11-25 recall order (section below); re-checked in code: the
+first wave's `startEngineClient` calls `bindEngineKeepAlive` (a synchronous `bindService`) inside onCreate, before
+onStartCommand's `EXTRA_RECALL` recall. If Google is still silent after updating to a build with that fix, the next
+step is the owner's log (logging on, update, read Hindi), not a change on theory.
+
+## EVERY LIBRARY THE CODE CALLS IS DECLARED; THE EMPTY -ktx SHELLS ARE GONE; JNI AND NNAPI ANSWERED (owner, 2026-11-25)
 *"Aur Bhi Kuchh dependency Agar Rah Gai ho ... background ke liye ground ke liye ... Hath se likh diya Ho Jo ki
 dependency ke through ho sakta ho"*. Before it, two research questions, both answered NO (nothing to adopt):
 - **JNI glue:** Android has no replacement for JNI -- Java's FFM (`java.lang.foreign`) has 0 classes in the 37.2

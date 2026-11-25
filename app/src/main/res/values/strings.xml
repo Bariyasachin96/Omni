@@ -265,4 +265,34 @@
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
+    <!-- The Download Piper voices screen (More options). Piper is the name of the voice software; keep it. -->
+    <string name="menu_piper_voices">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="piper_title">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="piper_header"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="piper_intro">These voices are spoken by Easy Voice itself, without another voice engine. Choose a language, a voice and a quality, listen with Preview, then download. A downloaded voice appears for its language in System voice configuration.</string>
+    <string name="piper_loading">Loading the list of voices.</string>
+    <string name="piper_list_failed">The list of voices could not be loaded. Check the internet connection and try again.</string>
+    <string name="piper_try_again">Try again</string>
+    <string name="piper_language">Language</string>
+    <!-- Label of the dropdown that lists the voices of the chosen language. -->
+    <string name="piper_voice">Voice</string>
+    <!-- Label of the dropdown that lists a voice's sound qualities; higher quality is a bigger download. -->
+    <string name="piper_quality">Quality</string>
+    <string name="piper_quality_x_low">Extra low</string>
+    <string name="piper_quality_low">Low</string>
+    <string name="piper_quality_medium">Medium</string>
+    <string name="piper_quality_high">High</string>
+    <!-- Added after a voice or quality that is already on the phone. -->
+    <string name="piper_downloaded_short">downloaded</string>
+    <string name="piper_preview">Preview</string>
+    <string name="piper_stop_preview">Stop preview</string>
+    <string name="piper_preview_failed">The preview could not be played.</string>
+    <string name="piper_download">Download</string>
+    <string name="piper_cancel">Cancel download</string>
+    <string name="piper_delete">Delete</string>
+    <string name="piper_downloading">Downloading: <xliff:g id="percent" example="40%">%1$s</xliff:g></string>
+    <string name="piper_downloaded">Downloaded. Choose it for its language in System voice configuration.</string>
+    <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
+    <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
+    <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
 </resources>

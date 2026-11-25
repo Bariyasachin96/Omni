@@ -192,6 +192,10 @@ run "#36 the request goes out before the empty player starts" "#36" \
     "sed -i '/try { startKeeper(speaker) }/d' $K/PhoneSpeakerRoute.kt"
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        try { nativeRewarmTables() } catch (_: Throwable) {}$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
+run "#38 the phone language's Piper voice becomes the first engine" "#38" \
+    "sed -i 's/defaultEngine != \"Disable\" \&\& defaultEngine != PiperVoices.ENGINE)/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
+run "#38 a restore may take Piper into the pool" "#38" \
+    "sed -i '/^            if (rawPkg == PiperVoices.ENGINE) return$/d' $K/EasyVoiceTtsService.kt"
 run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \

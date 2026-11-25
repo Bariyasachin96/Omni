@@ -943,4 +943,53 @@ class AccessibilityChecksTest {
         seedApps()
         check { VoiceScreen(1, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
     }
+
+    // THE DOWNLOAD PIPER VOICES SCREEN (owner, 2026-11-25), in each of its
+    // states: the list loading, the list failed (its Try again button), the
+    // chooser with a voice on the phone (Delete and the "Downloaded" line), and
+    // a download running (Cancel and the progress line). A catalog of two
+    // voices in rhasspy's own voices.json shape stands in for the network.
+    private val piperCatalog: List<PiperVoices.Voice> by lazy {
+        fun entry(key: String, name: String, quality: String, code: String, family: String, english: String, country: String) = """
+            "$key": {"key": "$key", "name": "$name", "quality": "$quality", "num_speakers": 1,
+              "language": {"code": "$code", "family": "$family", "region": "${code.substringAfter('_')}",
+                "name_native": "$english", "name_english": "$english", "country_english": "$country"},
+              "files": {"$family/$code/$name/$quality/$key.onnx": {"size_bytes": 63000000, "md5_digest": ""},
+                        "$family/$code/$name/$quality/$key.onnx.json": {"size_bytes": 5000, "md5_digest": ""}}}"""
+        PiperVoices.parseCatalog("{" +
+            entry("en_US-kathleen-low", "kathleen", "low", "en_US", "en", "English", "United States") + "," +
+            entry("hi_IN-rohan-medium", "rohan", "medium", "hi_IN", "hi", "Hindi", "India") + "}")
+    }
+    private fun piperScreen(catalog: List<PiperVoices.Voice>?, failed: Boolean = false, installed: Set<String> = emptySet(),
+                            downloads: Map<String, PiperVoices.Progress> = emptyMap()) {
+        check {
+            PiperVoicesScreen(catalog, failed, installed, downloads, emptyMap(), null,
+                onRetry = { }, onPreview = { }, onDownload = { }, onCancel = { }, onDelete = { })
+        }
+    }
+
+    @Test
+    fun piperVoicesLoading() {
+        piperScreen(null)
+    }
+
+    @Test
+    fun piperVoicesListFailed() {
+        piperScreen(null, failed = true)
+        rule.onNodeWithContentDescription("Try again").assertExists()
+    }
+
+    @Test
+    fun piperVoicesDownloaded() {
+        piperScreen(piperCatalog, installed = setOf("en_US-kathleen-low"))
+        rule.onNodeWithContentDescription("Preview").assertExists()
+        rule.onNodeWithContentDescription("Delete").assertExists()
+    }
+
+    @Test
+    fun piperVoicesDownloading() {
+        piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(50, 100)))
+        rule.onNodeWithContentDescription("Cancel download").assertExists()
+        rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
+    }
 }

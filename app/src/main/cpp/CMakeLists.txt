@@ -184,3 +184,107 @@ target_link_options(easyvoice PRIVATE
     "-Wl,--exclude-libs,ALL" "-Wl,--pack-dyn-relocs=android")
 set_target_properties(easyvoice PROPERTIES
     LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+
+# ---------------------------------------------------------------------------
+# THE INBUILT PIPER VOICES: eSpeak NG + its JNI bridge (owner, 2026-11-25).
+#
+# A SEPARATE library, libeasyvoicepiper.so. The detector core above is
+# untouched: its PGO profile, its export list and every harness that links it
+# stay exactly as they were, and this library is loaded only the first time a
+# Piper voice speaks, not at every process start.
+#
+# eSpeak NG is fetched by tools/ci/espeak.sh at the commit Piper's own build
+# pins, and built here from an explicit source list -- the one its
+# src/libespeak-ng/CMakeLists.txt and src/ucd-tools/CMakeLists.txt give, with
+# the optional parts off exactly as piper1-gpl builds it (no async, MBROLA,
+# Klatt, speech-player, sonic or pcaudio: Piper takes only phonemes from it, no
+# audio). Not add_subdirectory(): eSpeak's own CMake FetchContent()s libsonic
+# from GitHub at configure time whenever it finds none, and adds a CLI, docs and
+# packaging this app has no use for.
+set(ESPEAK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/espeak_src)
+if(NOT EXISTS ${ESPEAK_DIR}/src/libespeak-ng/speech.c)
+    message(FATAL_ERROR "eSpeak NG is missing from ${ESPEAK_DIR}: run tools/ci/espeak.sh")
+endif()
+set(ESPEAK_LIB_DIR ${ESPEAK_DIR}/src/libespeak-ng)
+set(ESPEAK_UCD_DIR ${ESPEAK_DIR}/src/ucd-tools/src)
+# config.h as eSpeak's config.h.in makes it, for bionic: mkstemp, <sys/endian.h>
+# and iswblank exist; no NetBSD tool config; optreset is only used by the CLI.
+# file(CONFIGURE) writes it only when it changes, so a re-configure does not
+# rebuild eSpeak.
+set(ESPEAK_CONFIG_DIR ${CMAKE_CURRENT_BINARY_DIR}/espeak_config)
+file(CONFIGURE OUTPUT ${ESPEAK_CONFIG_DIR}/config.h CONTENT
+"#define HAVE_MKSTEMP 1
+#define HAVE_NBTOOL_CONFIG_H 0
+#define HAVE_DECL_OPTRESET 0
+#define HAVE_SYS_ENDIAN_H 1
+#define HAVE_ISWBLANK 1
+#define USE_ASYNC 0
+#define USE_KLATT 0
+#define USE_LIBPCAUDIO 0
+#define USE_LIBSONIC 0
+#define USE_MBROLA 0
+#define USE_SPEECHPLAYER 0
+#define PACKAGE_VERSION \"1.52.0.1\"
+")
+add_library(espeakng STATIC
+    ${ESPEAK_LIB_DIR}/common.c
+    ${ESPEAK_LIB_DIR}/mnemonics.c
+    ${ESPEAK_LIB_DIR}/error.c
+    ${ESPEAK_LIB_DIR}/ieee80.c
+    ${ESPEAK_LIB_DIR}/compiledata.c
+    ${ESPEAK_LIB_DIR}/compiledict.c
+    ${ESPEAK_LIB_DIR}/dictionary.c
+    ${ESPEAK_LIB_DIR}/encoding.c
+    ${ESPEAK_LIB_DIR}/intonation.c
+    ${ESPEAK_LIB_DIR}/langopts.c
+    ${ESPEAK_LIB_DIR}/numbers.c
+    ${ESPEAK_LIB_DIR}/phoneme.c
+    ${ESPEAK_LIB_DIR}/phonemelist.c
+    ${ESPEAK_LIB_DIR}/readclause.c
+    ${ESPEAK_LIB_DIR}/setlengths.c
+    ${ESPEAK_LIB_DIR}/soundicon.c
+    ${ESPEAK_LIB_DIR}/spect.c
+    ${ESPEAK_LIB_DIR}/ssml.c
+    ${ESPEAK_LIB_DIR}/synthdata.c
+    ${ESPEAK_LIB_DIR}/synthesize.c
+    ${ESPEAK_LIB_DIR}/tr_languages.c
+    ${ESPEAK_LIB_DIR}/translate.c
+    ${ESPEAK_LIB_DIR}/translateword.c
+    ${ESPEAK_LIB_DIR}/voices.c
+    ${ESPEAK_LIB_DIR}/wavegen.c
+    ${ESPEAK_LIB_DIR}/speech.c
+    ${ESPEAK_LIB_DIR}/espeak_api.c
+    ${ESPEAK_UCD_DIR}/case.c
+    ${ESPEAK_UCD_DIR}/categories.c
+    ${ESPEAK_UCD_DIR}/ctype.c
+    ${ESPEAK_UCD_DIR}/proplist.c
+    ${ESPEAK_UCD_DIR}/scripts.c
+    ${ESPEAK_UCD_DIR}/tostring.c
+)
+set_target_properties(espeakng PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(espeakng PRIVATE
+    ${ESPEAK_CONFIG_DIR} ${ESPEAK_DIR}/src/include ${ESPEAK_DIR}/src/include/compat ${ESPEAK_UCD_DIR}/include)
+# The app's C flags carry no -O (build.gradle.kts sets the RelWithDebInfo/Release
+# C flags to -DNDEBUG alone, for the core's sake), so eSpeak states its own.
+# -fwrapv is eSpeak's own flag; N_PATH_HOME sizes its data-path buffer (as
+# piper1-gpl passes it), and PATH_ESPEAK_DATA is never read: the bridge always
+# names the directory. -w: third-party warnings are not ours to fix.
+target_compile_definitions(espeakng PRIVATE
+    LIBESPEAK_NG_EXPORT=1 N_PATH_HOME=512 "PATH_ESPEAK_DATA=\"/nonexistent\"")
+target_compile_options(espeakng PRIVATE
+    -O2 -g0 -fwrapv -fvisibility=hidden -ffunction-sections -fdata-sections -w)
+
+add_library(easyvoicepiper SHARED piper_bridge.c)
+target_include_directories(easyvoicepiper PRIVATE ${ESPEAK_DIR}/src/include)
+target_compile_definitions(easyvoicepiper PRIVATE LIBESPEAK_NG_EXPORT=1)
+target_compile_options(easyvoicepiper PRIVATE -O2 -g0 -fvisibility=hidden -ffunction-sections -fdata-sections)
+target_link_libraries(easyvoicepiper espeakng ${log-lib} m)
+# The core's link rules, for the same reasons (see the long note above): only
+# the JNI names exported, the static eSpeak kept local, 16 KB pages stated.
+target_link_options(easyvoicepiper PRIVATE
+    "-Wl,--gc-sections" "-Wl,--strip-all" "-Wl,-O2"
+    "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384"
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/piper_exports.map"
+    "-Wl,--exclude-libs,ALL" "-Wl,--pack-dyn-relocs=android")
+set_target_properties(easyvoicepiper PROPERTIES
+    LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/piper_exports.map")

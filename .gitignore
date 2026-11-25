@@ -29,3 +29,8 @@ __pycache__/
 
 # A JVM crash report (one was committed by accident on 2026-10-06).
 hs_err_pid*.log
+
+# eSpeak NG for the inbuilt Piper voices: fetched and its data built by
+# tools/ci/espeak.sh (CI and tools/bootstrap.sh), never checked in.
+/app/src/main/cpp/espeak_src
+/app/espeak/

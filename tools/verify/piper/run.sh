@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# THE INBUILT PIPER VOICES, PROVEN AGAINST PIPER ITSELF (2026-11-25).
+#
+#  1. PHONEMES AND IDS: the app's own code (PiperEngine's phonemize and ids,
+#     lifted by gen.py, on the app's piper_bridge.c and eSpeak NG built from the
+#     same sources and data the APK carries) against piper-tts 1.8.0's own
+#     EspeakPhonemizer + phonemes_to_ids (its own eSpeak NG and data), for every
+#     voice the app offers (all the eSpeak and text voices of rhasspy's
+#     voices.json) and every text in texts.py. Must be IDENTICAL.
+#  2. SOUND: the app's infer (lifted) against PiperVoice.synthesize, noise 0 so
+#     both are deterministic, two voices (Hindi rohan medium, English kathleen
+#     low): the int16 samples compared.
+#
+#   PIPER_PY=<python with piper-tts 1.8.0>   else a venv in tools/.cache
+#   PIPER_CONFIGS=<dir of .onnx.json>        else fetched into tools/.cache
+#   PIPER_MODELS=<dir with the two models>   else fetched (about 130 MB)
+#   EV_NEG=noflag|nonfd|nopad|nocluster      breaks the lifted code; must FAIL
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+CACHE="$ROOT/tools/.cache"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
+CPP="$ROOT/app/src/main/cpp"
+BASE=https://huggingface.co/rhasspy/piper-voices/resolve/main
+
+bash "$ROOT/tools/ci/espeak.sh" > /dev/null
+ESRC="$CPP/espeak_src"
+
+# --- the bridge and eSpeak NG for this machine, from CMakeLists.txt's own list
+HOSTLIB="$CACHE/piper-host/libpiperhost.so"
+STAMP="$(git -C "$ESRC" rev-parse HEAD) $(sha256sum "$CPP/piper_bridge.c" "$CPP/CMakeLists.txt" | sha256sum | cut -c1-16)"
+if [ ! -s "$HOSTLIB" ] || [ "$(cat "$CACHE/piper-host/stamp" 2>/dev/null)" != "$STAMP" ]; then
+  mkdir -p "$CACHE/piper-host/obj" "$CACHE/piper-host/cfg"
+  # glibc: <endian.h>, not bionic's <sys/endian.h>.
+  printf '#define HAVE_MKSTEMP 1\n#define HAVE_NBTOOL_CONFIG_H 0\n#define HAVE_DECL_OPTRESET 0\n#define HAVE_SYS_ENDIAN_H 0\n#define HAVE_ISWBLANK 1\n#define USE_ASYNC 0\n#define USE_KLATT 0\n#define USE_LIBPCAUDIO 0\n#define USE_LIBSONIC 0\n#define USE_MBROLA 0\n#define USE_SPEECHPLAYER 0\n#define PACKAGE_VERSION "1.52.0.1"\n' > "$CACHE/piper-host/cfg/config.h"
+  sed -n '/add_library(espeakng STATIC/,/^)/p' "$CPP/CMakeLists.txt" | grep '\.c$' |
+    sed -e "s|\${ESPEAK_LIB_DIR}|$ESRC/src/libespeak-ng|" -e "s|\${ESPEAK_UCD_DIR}|$ESRC/src/ucd-tools/src|" -e 's/^ *//' > "$WORK/sources"
+  [ "$(wc -l < "$WORK/sources")" -ge 30 ] || { echo "run.sh: could not read eSpeak's source list from CMakeLists.txt"; exit 1; }
+  JINC="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/include"
+  xargs -P "$(nproc)" -I{} sh -c 'gcc -c -O2 -fPIC -fwrapv -w -DLIBESPEAK_NG_EXPORT=1 -DN_PATH_HOME=512 -DPATH_ESPEAK_DATA="\"/nonexistent\"" \
+      -I"$0/cfg" -I"$1/src/include" -I"$1/src/include/compat" -I"$1/src/ucd-tools/src/include" "{}" -o "$0/obj/$(basename "{}" .c).o"' \
+      "$CACHE/piper-host" "$ESRC" < "$WORK/sources"
+  gcc -shared -fPIC -O2 -DLIBESPEAK_NG_EXPORT=1 -I"$JINC" -I"$JINC/linux" -I"$ESRC/src/include" \
+      "$CPP/piper_bridge.c" "$CACHE"/piper-host/obj/*.o -o "$HOSTLIB" -lm -lpthread
+  echo "$STAMP" > "$CACHE/piper-host/stamp"
+fi
+mkdir -p "$WORK/espeak"
+unzip -q "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip" -d "$WORK/espeak"
+
+# --- Piper itself
+PY=${PIPER_PY:-$CACHE/piper-venv/bin/python}
+if [ ! -x "$PY" ]; then
+  python3 -m venv "$CACHE/piper-venv"
+  "$CACHE/piper-venv/bin/pip" install -q "piper-tts==1.8.0"
+fi
+
+# --- every voice the app offers: its config
+CONFIGS=${PIPER_CONFIGS:-$CACHE/piper-configs}
+if [ -z "${PIPER_CONFIGS:-}" ]; then
+  mkdir -p "$CONFIGS"
+  [ -s "$CACHE/piper-voices.json" ] || curl -sfL -m 120 -o "$CACHE/piper-voices.json" "$BASE/voices.json"
+  python3 -I - "$CACHE/piper-voices.json" "$CONFIGS" "$BASE" <<'PYEOF'
+import json, os, subprocess, sys
+voices, dest, base = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
+for key, v in voices.items():
+    path = next(p for p in v["files"] if p.endswith(".onnx.json"))
+    out = os.path.join(dest, key + ".onnx.json")
+    if not os.path.exists(out):
+        subprocess.run(["curl", "-sfL", "-m", "60", "-o", out, base + "/" + path], check=True)
+PYEOF
+fi
+python3 -I - "$CONFIGS" "$WORK/configs" <<'PYEOF'
+import glob, json, sys
+keep = []
+for p in sorted(glob.glob(sys.argv[1] + "/*.json")):
+    t = json.load(open(p)).get("phoneme_type", "espeak") or "espeak"
+    if t in ("espeak", "text"):
+        keep.append(p)
+open(sys.argv[2], "w").write("\n".join(keep) + "\n")
+print(len(keep), "voices the app offers")
+PYEOF
+python3 -I "$HERE/texts.py" "$ROOT/app/src/main/assets/piper/test_sentences.tsv" "$WORK/texts.jsonl"
+
+# --- the app's code, lifted, on the desktop
+python3 -I "$HERE/gen.py" "$APP" "$WORK/Harness.kt"
+case "${EV_NEG:-}" in
+  "") ;;
+  noflag) sed -i 's/languageFlag.replace(fields\[0\], "")/fields[0]/' "$WORK/Harness.kt" ;;
+  nonfd) sed -i 's/Normalizer.normalize(phonemes, Normalizer.Form.NFD)/phonemes/' "$WORK/Harness.kt" ;;
+  nopad) sed -i 's/put(phoneme); put("_")/put(phoneme)/' "$WORK/Harness.kt" ;;
+  nocluster) sed -i 's/all.add(mergeClusters(sentence, config))/all.add(sentence)/' "$WORK/Harness.kt" ;;
+  *) echo "unknown EV_NEG"; exit 2 ;;
+esac
+source "$ROOT/tools/verify/libjar.sh"
+ORT=$(lib_ort)
+JSON="$CACHE/android-json-0.0.20131108.vaadin1.jar"
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+  { cat "$WORK/kotlinc.log"; exit 1; }
+KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
+run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
+
+# --- 1. phonemes and ids
+run_app ids "$WORK/espeak" "$WORK/configs" "$WORK/texts.jsonl" "$WORK/app.tsv"
+"$PY" -I "$HERE/ref.py" ids "$WORK/configs" "$WORK/texts.jsonl" "$WORK/piper.tsv"
+python3 -I - "$WORK/app.tsv" "$WORK/piper.tsv" <<'PYEOF'
+import sys
+a = open(sys.argv[1], encoding="utf-8").read().splitlines()
+b = open(sys.argv[2], encoding="utf-8").read().splitlines()
+voices = len({l.split("\t")[0] for l in b})
+diff = sum(1 for x, y in zip(a, b) if x != y) + abs(len(a) - len(b))
+print(f"ids: {len(b)} sentences over {voices} voices; app {len(a)}, differ {diff}")
+if diff:
+    for x, y in zip(a, b):
+        if x != y:
+            print("  app  ", x[:160]); print("  piper", y[:160]); break
+    sys.exit(1)
+PYEOF
+echo "ids IDENTICAL"
+[ -n "${EV_NEG:-}" ] && { echo "EV_NEG=$EV_NEG was NOT caught"; exit 1; }
+
+# --- 2. sound, noise 0
+MODELS=${PIPER_MODELS:-$CACHE/piper-models}
+for key in hi_IN-rohan-medium en_US-kathleen-low; do
+  if [ ! -s "$MODELS/$key.onnx" ]; then
+    mkdir -p "$MODELS"
+    dir=$(echo "$key" | sed -E 's|^(([a-z]+)_[A-Z]+)-([^-]+)-(.+)$|\2/\1/\3/\4|')
+    curl -sfL -m 900 -o "$MODELS/$key.onnx" "$BASE/$dir/$key.onnx"
+    curl -sfL -m 60 -o "$MODELS/$key.onnx.json" "$BASE/$dir/$key.onnx.json"
+  fi
+  python3 -I - "$MODELS/$key.onnx.json" "$WORK/$key.json" <<'PYEOF'
+import json, sys
+c = json.load(open(sys.argv[1]))
+c.setdefault("inference", {})
+c["inference"]["noise_scale"] = 0.0
+c["inference"]["noise_w"] = 0.0
+json.dump(c, open(sys.argv[2], "w"))
+PYEOF
+  sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"
+  run_app audio "$WORK/espeak" "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/app-$key.bin"
+  "$PY" -I "$HERE/ref.py" audio "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/piper-$key.bin"
+  "$PY" -I - "$WORK/app-$key.bin" "$WORK/piper-$key.bin" "$key" <<'PYEOF'
+import struct, sys
+import numpy as np
+def read(p):
+    data, out, i = open(p, "rb").read(), [], 0
+    while i < len(data):
+        (n,) = struct.unpack_from(">i", data, i); i += 4
+        text = []
+        for _ in range(n):
+            (m,) = struct.unpack_from(">i", data, i); i += 4
+            text.append(np.frombuffer(data, ">i2", m, i).astype(np.int32)); i += 2 * m
+        out.append(text)
+    return out
+a, b = read(sys.argv[1]), read(sys.argv[2])
+samples = same = 0; worst = 0; shape = True
+for ta, tb in zip(a, b):
+    if len(ta) != len(tb): shape = False; continue
+    for x, y in zip(ta, tb):
+        if len(x) != len(y): shape = False; continue
+        samples += len(x); same += int((x == y).sum()); worst = max(worst, int(np.abs(x - y).max(initial=0)))
+print(f"sound {sys.argv[3]}: {len(b)} texts, {samples} samples, identical {same}, largest difference {worst} of 32767")
+if not shape or len(a) != len(b) or worst > 64:
+    print("sound DIFFERS"); sys.exit(1)
+PYEOF
+done
+echo "ALL PASS"

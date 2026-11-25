@@ -25,11 +25,20 @@ textAppearanceBody1 textAppearanceBody2 textAppearanceHeadline6
 
 import evpaths
 RES = evpaths.main_dir()
+# Third-party sources cloned into app/src/main/cpp at build time are not our
+# resources: eSpeak NG's clone carries its own Android app's res/ (2026-11-25).
+CLONED = {'cld2_src', 'espeak_src'}
+
+
+def walk(top):
+    for root, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if d not in CLONED]
+        yield root, dirs, files
 
 
 def main():
     problems = 0
-    for root, _, files in os.walk(RES):
+    for root, _, files in walk(RES):
         for name in files:
             if not name.endswith('.xml'):
                 continue
@@ -59,7 +68,7 @@ def main():
             have['drawable'].add(name.rsplit('.', 1)[0])
 
     missing = set()
-    for root, _, files in os.walk(RES):
+    for root, _, files in walk(RES):
         for name in files:
             if not name.endswith('.xml'):
                 continue

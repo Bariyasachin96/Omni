@@ -764,6 +764,29 @@ echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenR
   && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
   || bad "#37$f37"
 
+# --- 38. a Piper voice is never an engine client -----------------------------
+# 2026-11-25: the inbuilt Piper voices are spoken in this process (PiperEngine),
+# under the engine name PiperVoices.ENGINE, which is no installed package. A
+# TextToSpeech client built for it would bind the DEFAULT engine -- Easy Voice
+# itself (AOSP initTts) -- so it must never reach the engine list (the one
+# source of clients: buildEngineList, both the stored engines and the phone
+# language's engine), a restore or bind (recoverEngineNotReadyMain), or the
+# saved scan. docs/INVARIANTS.md #46. Comments are stripped.
+svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
+ef=$(sed 's://.*::' "$KT/EngineFinder.kt")
+f38=""
+echo "$svc" | grep -q 'if (pkg != defaultEngine && pkg != PiperVoices.ENGINE) rebuiltEngineList.add(pkg)' \
+  || f38="$f38 a stored Piper engine can reach the engine list;"
+echo "$svc" | grep -q 'defaultEngine != "Disable" && defaultEngine != PiperVoices.ENGINE)' \
+  || f38="$f38 the phone language's Piper voice can become the first engine;"
+echo "$svc" | grep -q 'if (rawPkg == PiperVoices.ENGINE) return$' \
+  || f38="$f38 recoverEngineNotReadyMain can add or restore Piper;"
+echo "$ef" | grep -q 'lastScanVoices.filter { it.pkg != PiperVoices.ENGINE }' \
+  || f38="$f38 the saved scan can carry Piper's rows;"
+[ -z "$f38" ] \
+  && ok "#38 a Piper voice never becomes a TextToSpeech client" \
+  || bad "#38$f38"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

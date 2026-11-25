@@ -149,5 +149,14 @@ else
   echo "androidx cp    Gradle could not resolve it -- rerun (Maven Central rate-limits)."
 fi
 
+# eSpeak NG's sources and the data the inbuilt Piper voices need (2026-11-25):
+# CMake will not configure without the sources, and an APK is not assembled
+# without the data (app/build.gradle.kts checks it).
+if bash "$ROOT/tools/ci/espeak.sh" >/dev/null 2>&1; then
+  echo "espeak-ng      ok (sources and data)"
+else
+  echo "espeak-ng      could not fetch or build it -- rerun tools/ci/espeak.sh"
+fi
+
 echo
 echo "Ready. Run tools/check-all.sh"

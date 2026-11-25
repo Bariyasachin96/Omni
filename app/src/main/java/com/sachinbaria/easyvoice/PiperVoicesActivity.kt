@@ -1,0 +1,261 @@
+package com.sachinbaria.easyvoice
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.os.Bundle
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// ==========================================================================
+//  DOWNLOAD PIPER VOICES (owner, 2026-11-25: "more option ke andar Jo
+//  download Piper voices ... language iska drop down voice iska drop downlis
+//  aur quality ke top down list aur vah preview button aur download button").
+//
+//  Three dropdowns, chosen in order -- a language, then one of its voices, then
+//  one of that voice's qualities (each quality is its own download, its size
+//  shown with it) -- and two buttons: Preview plays the recording rhasspy
+//  publishes of the voice (streamed, nothing kept), Download fetches the voice
+//  (Cancel while it runs, Delete once it is on the phone). A downloaded voice
+//  appears for its language in System voice configuration, beside the other
+//  engines' voices, the next time the main screen shows (EngineFinder.
+//  piperVoicesChanged).
+//
+//  The progress line is a polite live region and moves in steps of ten per
+//  cent, so a screen reader hears the download go on without being talked over.
+// ==========================================================================
+class PiperVoicesActivity : EvActivity() {
+    private var player: MediaPlayer? = null
+    private val previewing = mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        PiperVoices.loadCatalog(this)
+        setContent {
+            EasyVoiceTheme {
+                val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
+                val failed by PiperVoices.catalogFailed.collectAsStateWithLifecycle()
+                val installed by PiperVoices.installedVoices.collectAsStateWithLifecycle()
+                val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
+                val failures by PiperVoices.failures.collectAsStateWithLifecycle()
+                val context = LocalContext.current
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PiperVoices.installed(context) } }
+                PiperVoicesScreen(
+                    catalog = catalog,
+                    listFailed = failed,
+                    installedKeys = installed?.map { it.key }?.toSet() ?: emptySet(),
+                    downloads = downloads,
+                    failures = failures,
+                    previewing = previewing.value,
+                    onRetry = { PiperVoices.loadCatalog(context) },
+                    onPreview = { voice -> togglePreview(voice) },
+                    onDownload = { voice -> PiperVoices.download(context, voice) },
+                    onCancel = { voice -> PiperVoices.cancel(voice.key) },
+                    onDelete = { voice -> PiperVoices.delete(context, voice.key) }
+                )
+            }
+        }
+    }
+
+    private fun togglePreview(voice: PiperVoices.Voice) {
+        if (previewing.value == voice.key) { stopPreview(); return }
+        stopPreview()
+        val url = voice.previewUrl ?: return
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(url)
+            mp.setOnPreparedListener { if (player === it) it.start() }
+            mp.setOnCompletionListener { if (player === it) stopPreview() }
+            mp.setOnErrorListener { which, _, _ ->
+                if (player === which) {
+                    stopPreview()
+                    Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
+            player = mp
+            previewing.value = voice.key
+            mp.prepareAsync()
+        } catch (ex: Exception) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preview: " + ex.toString())
+            try { mp.release() } catch (_: Exception) {}
+            if (player === mp) { player = null; previewing.value = null }
+            Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopPreview() {
+        val mp = player ?: return
+        player = null
+        previewing.value = null
+        try { mp.stop() } catch (_: Exception) {}
+        try { mp.release() } catch (_: Exception) {}
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopPreview()
+    }
+}
+
+// The order the qualities are offered in, smallest first.
+private val QUALITY_ORDER = listOf("x_low", "low", "medium", "high")
+
+@Composable
+fun PiperVoicesScreen(
+    catalog: List<PiperVoices.Voice>?,
+    listFailed: Boolean,
+    installedKeys: Set<String>,
+    downloads: Map<String, PiperVoices.Progress>,
+    failures: Map<String, Int>,
+    previewing: String?,
+    onRetry: () -> Unit,
+    onPreview: (PiperVoices.Voice) -> Unit,
+    onDownload: (PiperVoices.Voice) -> Unit,
+    onCancel: (PiperVoices.Voice) -> Unit,
+    onDelete: (PiperVoices.Voice) -> Unit
+) {
+    val context = LocalContext.current
+    ResponsiveContent {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            SectionHeader(stringResource(R.string.piper_header))
+            SettingDescription(stringResource(R.string.piper_intro))
+            when {
+                catalog == null && listFailed -> {
+                    SettingDescription(stringResource(R.string.piper_list_failed))
+                    ActionButton(stringResource(R.string.piper_try_again), 0, onRetry)
+                }
+                catalog == null -> Text(
+                    text = stringResource(R.string.piper_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+                else -> PiperChooser(context, catalog, installedKeys, downloads, failures, previewing,
+                    onPreview, onDownload, onCancel, onDelete)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PiperChooser(
+    context: Context,
+    catalog: List<PiperVoices.Voice>,
+    installedKeys: Set<String>,
+    downloads: Map<String, PiperVoices.Progress>,
+    failures: Map<String, Int>,
+    previewing: String?,
+    onPreview: (PiperVoices.Voice) -> Unit,
+    onDownload: (PiperVoices.Voice) -> Unit,
+    onCancel: (PiperVoices.Voice) -> Unit,
+    onDelete: (PiperVoices.Voice) -> Unit
+) {
+    // The languages, by their names in the phone's language ("Hindi, India"),
+    // sorted as the Languages screen sorts.
+    val languages = remember(catalog) {
+        val byCode = catalog.groupBy { it.code }
+        val labels = byCode.mapValues { (_, voices) ->
+            val voice = voices.first()
+            val name = LangStore.languageName(voice.locale).ifEmpty { voice.nameEnglish }
+            val country = LangStore.countryName(voice.locale.country).ifEmpty { voice.countryEnglish }
+            if (country.isEmpty()) name else context.getString(R.string.name_and_detail, name, country)
+        }
+        val collator = java.text.Collator.getInstance()
+        byCode.keys.sortedWith { a, b -> collator.compare(labels[a] ?: a, labels[b] ?: b) }.map { it to (labels[it] ?: it) }
+    }
+    if (languages.isEmpty()) return
+    var languageIndex by rememberSaveable { mutableIntStateOf(0) }
+    var voiceIndex by rememberSaveable { mutableIntStateOf(0) }
+    var qualityIndex by rememberSaveable { mutableIntStateOf(0) }
+    val code = languages[languageIndex.coerceIn(0, languages.size - 1)].first
+    val ofLanguage = catalog.filter { it.code == code }
+    val names = ofLanguage.map { it.name }.distinct().sorted()
+    val name = names[voiceIndex.coerceIn(0, names.size - 1)]
+    val qualities = ofLanguage.filter { it.name == name }.sortedBy { QUALITY_ORDER.indexOf(it.quality).let { i -> if (i < 0) 99 else i } }
+    val voice = qualities[qualityIndex.coerceIn(0, qualities.size - 1)]
+    val downloaded = stringResource(R.string.piper_downloaded_short)
+
+    LabeledDropdown(stringResource(R.string.piper_language), languages.map { it.second }, languageIndex.coerceIn(0, languages.size - 1)) {
+        languageIndex = it; voiceIndex = 0; qualityIndex = 0
+    }
+    LabeledDropdown(stringResource(R.string.piper_voice), names.map { n ->
+        if (ofLanguage.any { it.name == n && it.key in installedKeys }) context.getString(R.string.name_and_detail, n, downloaded) else n
+    }, voiceIndex.coerceIn(0, names.size - 1)) {
+        voiceIndex = it; qualityIndex = 0
+    }
+    LabeledDropdown(stringResource(R.string.piper_quality), qualities.map { q ->
+        val label = context.getString(R.string.name_and_detail, PiperVoices.qualityLabel(context, q.quality),
+            Formatter.formatShortFileSize(context, q.downloadSize))
+        if (q.key in installedKeys) context.getString(R.string.name_and_detail, label, downloaded) else label
+    }, qualityIndex.coerceIn(0, qualities.size - 1)) {
+        qualityIndex = it
+    }
+
+    val progress = downloads[voice.key]
+    val isInstalled = voice.key in installedKeys
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        EvButton(
+            label = stringResource(if (previewing == voice.key) R.string.piper_stop_preview else R.string.piper_preview),
+            modifier = Modifier.weight(1f),
+            outlined = true,
+            enabled = voice.previewUrl != null
+        ) { onPreview(voice) }
+        when {
+            progress != null -> EvButton(stringResource(R.string.piper_cancel), Modifier.weight(1f)) { onCancel(voice) }
+            isInstalled -> EvButton(stringResource(R.string.piper_delete), Modifier.weight(1f), outlined = true) { onDelete(voice) }
+            else -> EvButton(stringResource(R.string.piper_download), Modifier.weight(1f)) { onDownload(voice) }
+        }
+    }
+    // What is happening to this voice, said once per change.
+    val status = when {
+        progress != null -> {
+            val percent = if (progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
+            // The phone's own way of writing a percentage ("40%", "٤٠٪").
+            stringResource(R.string.piper_downloading, java.text.NumberFormat.getPercentInstance().format((percent / 10) * 10 / 100.0))
+        }
+        isInstalled -> stringResource(R.string.piper_downloaded)
+        failures[voice.key] != null -> stringResource(failures[voice.key] ?: R.string.piper_failed_network)
+        else -> ""
+    }
+    if (status.isNotEmpty()) {
+        Text(
+            text = status,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
+}

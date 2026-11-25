@@ -52,6 +52,9 @@ object EngineFinder {
     val scanPending: java.util.ArrayDeque<String> get() = w.cur?.pending ?: java.util.ArrayDeque()
     var mainScreenInFront = false
     var heldApply: (() -> Unit)? = null
+    // The inbuilt Piper voices (2026-11-25): none change in these histories.
+    var piperOwed = false
+    fun applyPiperVoices() { piperOwed = false }
     var rescanOnReturn = false
     data class ScanState(val applied: Int = 0, val progress: String = "")
     val scanFlow = MutableStateFlow(ScanState())

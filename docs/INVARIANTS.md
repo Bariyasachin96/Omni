@@ -1697,3 +1697,34 @@ selftest negatives: a screen recalling directly, the update recalling before the
 Logs (same day): when logging is switched on, the first lines are the build, the Android version and every
 engine's state with any refusal and the engine's own answers at that refusal (`refusedWhy`, printed again with
 every "again -- kept"); the prefetch line says when the engine refused the language.
+
+## 46. A Piper voice is spoken in this process and is never an engine client
+
+Owner, 2026-11-25 (*"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... Koi compiler app
+Kuchh Bhi Nahin ... ek hi app Mein Sab Kuchh"*). The inbuilt Piper voices (rhasspy's piper-voices, downloaded on
+the phone) are kept under the engine name `PiperVoices.ENGINE`, which is **no installed package**. They are voice
+rows like any engine's (EngineFinder adds them to every scan result and to the saved scan's restore), a language is
+set up on one in Voice setup, and the service speaks it itself (`loadVoice` -> `loadPiper` sets `piperChoice`;
+`speakChunk` hands the chunk to `PiperEngine` with the same id, listener, commit, rate, pitch and volume an engine's
+chunk gets; `onStop` stops `PiperEngine` by the utterance's order).
+
+**The rule:** no `TextToSpeech` client is ever built for `PiperVoices.ENGINE`. AOSP's `TextToSpeech.initTts` binds
+the DEFAULT engine -- Easy Voice itself -- when the one asked for is not installed, so a client for Piper would be
+the self-binding CLAUDE.md records for 2026-09-22 (the engine pool holding a client bound to us: a loop through our
+own SynthHandler, the phone mute until a force stop). The engine list is the one source of clients:
+`buildEngineList` leaves Piper out of both the stored engines and the phone language's engine (the phone language set
+up on Piper made it "the default engine" before this rule); `recoverEngineNotReadyMain` returns for it; the saved scan
+(`ScanMemory`) does not carry its rows (they are read from the phone's files at every apply). invariants.sh #38, two
+selftest negatives.
+
+**Why it plays its own audio, and why it cannot be anything else.** Every other engine plays its own sound and tells
+us when it is done. Piper is no other app, and the utterance's SynthesisCallback cannot carry a Piper chunk in order
+between other engines' chunks (one `start()` per utterance, one sample rate, no "played" signal). So a Piper chunk
+plays on `PiperEngine`'s own AudioTrack, and its end is an event: the track's marker at its last frame. A chunk
+shorter than the track's buffer is filled out with silence, because a stream track does not start until its buffer is
+full once (AudioFlinger's start threshold; AOSP's BlockingAudioTrack stops short utterances for the same reason).
+
+**Proof:** `tools/verify/piper/run.sh` -- the app's phonemize, ids and infer, lifted, on the app's own bridge and
+eSpeak NG data, against piper-tts 1.8.0 itself: 13,205 sentences over all 176 voices the app offers IDENTICAL; the
+sound of two voices (Hindi rohan medium, English kathleen low, noise 0) IDENTICAL to the sample (7,315,712 samples);
+`EV_NEG=noflag|nonfd|nopad|nocluster` all FAIL. speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical.

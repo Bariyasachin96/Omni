@@ -368,3 +368,10 @@ fun main() {
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
 }
+
+// The inbuilt Piper voices (2026-11-25): the service's checks for its engine
+// name, with no voice on the phone.
+object PiperVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    fun installed(ctx: Any?): List<Any> = emptyList()
+}

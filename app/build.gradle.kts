@@ -181,6 +181,11 @@ android {
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = libs.versions.cmake.get() } }
+    // THE eSPEAK NG DATA THE INBUILT PIPER VOICES NEED (owner, 2026-11-25):
+    // espeak/assets/piper/espeak-ng-data.zip, written by tools/ci/espeak.sh (CI
+    // runs it in all three jobs, before Gradle) and gitignored. The app unpacks it
+    // into its own files the first time a Piper voice speaks.
+    sourceSets.getByName("main").assets.srcDir("espeak/assets")
     signingConfigs {
         // The owner's release key (2026-10-14), restored from build.yml into
         // easyvoice-release.keystore (gitignored): a JKS file, which AGP's
@@ -351,6 +356,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.collection)
     implementation(libs.squareup.okio)
+    // The inbuilt Piper voices' inference (owner, 2026-11-25). Its aar also brings
+    // a telemetry ContentProvider and ACCESS_NETWORK_STATE; the manifest removes
+    // both (tools:node="remove") -- see the comment there.
+    implementation(libs.onnxruntime.android)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
     // USED DIRECTLY, DECLARED DIRECTLY (owner, 2026-11-25: "missing dependency ...
@@ -534,4 +543,15 @@ dependencies {
     // Supplies the empty activity createAndroidComposeRule<ComponentActivity>()
     // launches; debug-only, so it never reaches the release APK.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// An APK without the eSpeak NG data would install and then never speak a Piper
+// voice, so assembling one fails instead. Only the asset-merging tasks check it:
+// compiling Kotlin (tools/check/gradle-compile.sh) does not need the data.
+val espeakDataZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip")
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    val zip = espeakDataZip
+    doFirst {
+        check(zip.asFile.isFile) { "eSpeak NG data is missing (" + zip.asFile + "): run tools/ci/espeak.sh" }
+    }
 }

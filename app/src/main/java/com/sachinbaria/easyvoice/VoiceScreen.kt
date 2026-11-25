@@ -571,7 +571,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 // reader, so this stays a separate check.
                 if (variantOptions.isNotEmpty()) {
                     val variantDefault = stringResource(R.string.variant_default)
-                    LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else it }, variantIndex) { picked ->
+                    LabeledDropdown(stringResource(R.string.choose_variant), variantOptions.map { if (it == "*Default") variantDefault else PiperVoices.variantLabel(context, it) }, variantIndex) { picked ->
                         variantIndex = picked
                         if (picked < variantOptions.size) {
                             if (entry != null) {

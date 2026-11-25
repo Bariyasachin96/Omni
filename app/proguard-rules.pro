@@ -79,3 +79,14 @@
 # with tag and message). The 6 that pass a Throwable stay: LogMethodOptimizer
 # matches only the (tag, msg) overload of each level.
 -maximumremovedandroidloglevel 4
+
+# THE INBUILT PIPER VOICES (owner, 2026-11-25).
+# libeasyvoicepiper.so's JNI names are resolved by name, like the core's.
+-keepclassmembers class com.sachinbaria.easyvoice.PiperNative {
+    native <methods>;
+}
+# ONNX Runtime's Java API is driven from its own native code: libonnxruntime4j_jni
+# looks its classes, constructors and fields up by name (FindClass/GetMethodID),
+# and the aar's consumer rules keep only its telemetry classes. Without this R8
+# full mode renames them and the first inference throws NoSuchMethodError.
+-keep class ai.onnxruntime.** { *; }

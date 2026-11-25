@@ -1,0 +1,9 @@
+/* libeasyvoicepiper.so exports only the JNI entry points the VM resolves by
+   name (Java_com_sachinbaria_easyvoice_PiperNative_*). eSpeak NG, linked in
+   statically, stays local -- the same rule exports.map gives the core. */
+{
+  global:
+    Java_*;
+  local:
+    *;
+};

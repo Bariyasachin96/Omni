@@ -132,6 +132,9 @@ class Svc(val engines: List<FakeEngine>) {
     var voiceLoadFailed = false
     // the kind of that failure (Invert TTS, 2026-11-12); nothing here reads it
     var voiceLoadLasting = false
+    // The inbuilt Piper voices (2026-11-25): no engine here is Piper.
+    var piperChoice: Any? = null
+    fun loadPiper(locale: java.util.Locale, variant: String) { error("no Piper engine in this harness") }
     val insideLoadVoice = ThreadLocal<Boolean>()
     var synthesisGeneration = 0
     val events = ArrayList<String>()
@@ -291,4 +294,11 @@ fun main() {
             ", binder calls moved into playing time " + moved)
     if (firstDiff != null) println(firstDiff)
     if (differ != 0) System.exit(1)
+}
+
+// The inbuilt Piper voices (2026-11-25): their engine name, which no engine of
+// this harness has.
+object PiperVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    const val ENGINE_NAME = "Piper"
 }
