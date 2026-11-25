@@ -318,15 +318,19 @@ baselineProfile {
 }
 dependencies {
     baselineProfile(project(":baselineprofile"))
-    // core-ktx is what NotificationCompat, ServiceCompat and FileProvider come
-    // from, so it is the one that actually earns its place.
-    implementation(libs.androidx.core.ktx)
-    // lifecycle and coroutines are declared but not imported directly anywhere:
-    // Compose and activity-compose pull both in, and Gradle resolves to the
-    // highest, so the old 2.7.0 / 1.7.3 pins were already inert. Declared at
-    // current stable rather than removed, so the resolved versions are stated
-    // in one place instead of being whatever the transitive graph settles on.
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    // androidx.core: NotificationCompat, ServiceCompat, ShareCompat, ContextCompat,
+    // FileProvider, BundleCompat, HandlerCompat, and the Kotlin extensions
+    // (getSystemService<T>(), toUri, toBitmap, toSpannable, getSpans). Those
+    // extensions live in `core` itself now: core-ktx 1.19.1, declared here until
+    // 2026-11-25, is an EMPTY jar (0 classes) whose only dependency is core
+    // 1.19.1, so `core` is the library the code actually calls.
+    implementation(libs.androidx.core)
+    // lifecycle-common: Lifecycle, LifecycleOwner, DefaultLifecycleObserver
+    // (EngineFinder, the App voice configuration tab). It replaces
+    // lifecycle-runtime-ktx (2026-11-25), which is empty since lifecycle moved
+    // its Kotlin extensions into lifecycle-runtime, and nothing here calls
+    // lifecycle-runtime itself (activity and Compose still bring it in).
+    implementation(libs.androidx.lifecycle.common)
     // ProcessLifecycleOwner: "is any of the app's screens showing?" for the whole
     // process. The service's background engine scan waits for the screens to
     // close (the Languages screen's rows must not move under it). It was already
@@ -349,6 +353,30 @@ dependencies {
     implementation(libs.squareup.okio)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
+    // USED DIRECTLY, DECLARED DIRECTLY (owner, 2026-11-25: "missing dependency ...
+    // complete kar dijiye"). Each of these is called by name in the app's own
+    // sources but reached the build only through another library (found by
+    // mapping every class the compiled app references, and every name the
+    // sources import, to the artifact that holds it). Same versions the graph
+    // already resolved -- the Compose ones through the BOM -- except
+    // annotation, raised 1.10.0 -> 1.11.0, its latest stable:
+    //  * activity: ComponentActivity, enableEdgeToEdge, the Activity Result API;
+    //  * annotation: @RequiresApi;
+    //  * datastore-core / datastore-preferences-core: DataStore,
+    //    ReplaceFileCorruptionHandler, Preferences and its keys and edit();
+    //  * window-core: WindowSizeClass (a constraint only until now);
+    //  * kotlinx-coroutines-core: Dispatchers.IO, flows, launch, withContext
+    //    (coroutines-android stays: it supplies the Dispatchers.Main that
+    //    lifecycle and Compose run their coroutines on);
+    //  * Compose runtime, runtime-saveable, foundation-layout, ui-text, ui-unit:
+    //    remember / mutableStateOf, rememberSaveable, Row / Column / padding,
+    //    TextStyle / drawText, dp / sp.
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.annotation)
+    implementation(libs.androidx.datastore.core)
+    implementation(libs.androidx.datastore.preferences.core)
+    implementation(libs.androidx.window.core)
+    implementation(libs.kotlinx.coroutines.core)
     // The app-opening splash. From API 31 the platform shows one for every app
     // whether we ask or not, built from the launcher icon and windowBackground;
     // this library backports the same thing to API 23 and gives one theme that
@@ -394,9 +422,14 @@ dependencies {
     // nothing the app does not already carry.
     implementation(libs.androidx.concurrent.futures)
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.androidx.compose.runtime.saveable)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.text)
+    implementation(libs.androidx.compose.ui.unit)
     implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.material3)
     // Window size classes. This is the library the adaptive guidance is written
     // against -- currentWindowAdaptiveInfoV2() and the WindowSizeClass
@@ -443,6 +476,13 @@ dependencies {
     // window, vectordrawable), the library's own constraints bring the rest of
     // the family to the same version.
     constraints {
+        // core-ktx is no longer a dependency (see androidx.core above), but
+        // activity and activity-compose 1.13.0 still ask for core-ktx 1.18.0 --
+        // the last version WITH code: 135 classes, the same Kotlin extensions
+        // core 1.19.1 now carries. Without this the compile classpath took that
+        // 1.18.0 (the runtime one stayed on the empty 1.19.1), i.e. two copies
+        // of the extensions at compile time. Measured 2026-11-25.
+        implementation(libs.androidx.core.ktx)
         implementation(libs.androidx.annotation.experimental)
         implementation(libs.androidx.appcompat.resources)
         implementation(libs.androidx.autofill)
@@ -459,7 +499,6 @@ dependencies {
         implementation(libs.androidx.vectordrawable.animated)
         implementation(libs.androidx.versionedparcelable)
         implementation(libs.androidx.window)
-        implementation(libs.androidx.window.core)
         implementation(libs.kotlinx.serialization.core)
         implementation(libs.jspecify)
     }

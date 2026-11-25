@@ -8,7 +8,9 @@
 #
 # THE RULE: the latest STABLE release of everything (no alpha, beta or rc),
 # checked against each artifact's maven-metadata.xml on 2026-11-05 (AGP again on
-# 2026-11-06: 9.5.1 came out and lint's AndroidGradlePluginVersion fails on 9.5.0).
+# 2026-11-06: 9.5.1 came out and lint's AndroidGradlePluginVersion fails on 9.5.0),
+# and every entry again on 2026-11-25 (all current; Gradle 9.9.2, NDK 30.0.16248370,
+# CMake 4.1.2, build-tools 37.0.0 and platform 37.2 too).
 
 [versions]
 # --- toolchain -------------------------------------------------------------
@@ -28,10 +30,16 @@ cmake = "4.1.2"
 buildTools = "37.0.0"
 baselineprofile = "1.5.0"
 # --- libraries -------------------------------------------------------------
-coreKtx = "1.19.1"
+# androidx.core: the Kotlin extensions live in `core` itself now; core-ktx
+# 1.19.1 is an empty jar whose only dependency is core 1.19.1 (2026-11-25).
+core = "1.19.1"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
-activityCompose = "1.13.0"
+# activity and activity-compose are one release train.
+activity = "1.13.0"
+# androidx.annotation (@RequiresApi): declared since 2026-11-25; 1.10.0 came
+# through core before, 1.11.0 is the latest stable.
+annotation = "1.11.0"
 coreSplashscreen = "1.2.0"
 datastore = "1.3.0"
 startup = "1.2.0"
@@ -68,22 +76,32 @@ benchmarkMacro = "1.5.0"
 
 [libraries]
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-core = { group = "androidx.core", name = "core", version.ref = "core" }
+androidx-lifecycle-common = { group = "androidx.lifecycle", name = "lifecycle-common", version.ref = "lifecycle" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 squareup-okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
-androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+androidx-datastore-preferences-core = { group = "androidx.datastore", name = "datastore-preferences-core", version.ref = "datastore" }
+androidx-datastore-core = { group = "androidx.datastore", name = "datastore-core", version.ref = "datastore" }
 androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime", version.ref = "startup" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 androidx-concurrent-futures = { group = "androidx.concurrent", name = "concurrent-futures", version.ref = "concurrentFutures" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
+androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text" }
+androidx-compose-ui-unit = { group = "androidx.compose.ui", name = "ui-unit" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive", version.ref = "material3Adaptive" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
@@ -94,6 +112,9 @@ androidx-test-runner = { group = "androidx.test", name = "runner", version.ref =
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacro" }
 # constraints only (app/build.gradle.kts): each raises a module already in the graph
+# core-ktx: empty since 1.19.0 (its code is in `core`); activity 1.13.0 still asks
+# for core-ktx 1.18.0, which is NOT empty, so this constraint keeps it at 1.19.1.
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
 androidx-annotation-experimental = { group = "androidx.annotation", name = "annotation-experimental", version.ref = "annotationExperimental" }
 androidx-appcompat-resources = { group = "androidx.appcompat", name = "appcompat-resources", version.ref = "appcompatResources" }
 androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "autofill" }

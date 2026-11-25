@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.core.content.getSystemService
 // THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21:
 // "phone per apna screen reader ki awaaz aana aur media volume jo hai vah
 // bluetooth speaker per aana bus Yahi kam hai"). A separate feature: its own
@@ -74,7 +75,7 @@ object PhoneSpeakerRoute {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun sync33(app: Context) {
-        val am = app.getSystemService(AudioManager::class.java) ?: return
+        val am = app.getSystemService<AudioManager>() ?: return
         synchronized(lock) {
             val on = EasyVoiceTtsService.phoneSpeakerFlag
             if (on && !watching) {

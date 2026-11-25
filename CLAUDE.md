@@ -8,7 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## AFTER AN UPDATE GOOGLE TTS READ NOTHING: THE RECALL CAME BEFORE OUR OWN BINDING (owner, 2026-11-25, latest)
+## EVERY LIBRARY THE CODE CALLS IS DECLARED; THE EMPTY -ktx SHELLS ARE GONE; JNI AND NNAPI ANSWERED (owner, 2026-11-25, latest)
+*"Aur Bhi Kuchh dependency Agar Rah Gai ho ... background ke liye ground ke liye ... Hath se likh diya Ho Jo ki
+dependency ke through ho sakta ho"*. Before it, two research questions, both answered NO (nothing to adopt):
+- **JNI glue:** Android has no replacement for JNI -- Java's FFM (`java.lang.foreign`) has 0 classes in the 37.2
+  SDK jar. NDK 30's libnativehelper.so exports only JNI_CreateJavaVM/JNI_GetCreatedJavaVMs/JNI_GetDefaultJavaVMInitArgs
+  and AFileDescriptor_*; AOSP's header-only helpers are Soong-only (Android.bp), not NDK/Maven, and worse for us
+  (`toStringArray` = NewStringUTF, cuts at U+0000; `jniRegisterNativeMethods` ABORTS the process on one failure;
+  `ScopedUtfChars` throws NPE on null and allocates). fbjni 0.8.1 (the only Gradle/Prefab one): prefab
+  "stl": "c++_shared", 26 `throw` + 2 typeid/dynamic_cast in its headers, libfbjni.so 179,104 + libc++_shared.so
+  1,253,544 bytes arm64, + soloader nativeloader. jni-bind: C++->Java direction, C++20, NewStringUTF. JNA: libffi
+  per call, 176,520/126,496-byte .so + 223 KB classes. ART's @FastNative/@CriticalNative (public since API 34,
+  api-versions.xml): Critical takes primitives only; Fast blocks GC and its own javadoc forbids "usually-fast, but
+  generally unbounded" methods; gain ~80 ns/call (115 -> 35 ns, Google's table). Our glue: 9 helpers, 168 lines.
+- **NNAPI:** not needed. It runs neural-network models and the app has none (CLD2 is "a Naive Bayesian classifier"
+  over quadgram tables, its README); deprecated in Android 15 (69 functions `__NNAPI_DEPRECATED_IN(35)` in NDK 30's
+  NeuralNetworks.h, "Users should migrate to TFlite"; developer.android.com: "NNAPI is deprecated").
+- **Versions, all re-checked against maven-metadata / services.gradle.org / repository2-3.xml: every one current**
+  (AGP 9.5.2, Kotlin 2.4.21, Gradle 9.9.2, NDK 30.0.16248370, CMake 4.1.2, build-tools 37.0.0, platform 37.2,
+  cmdline-tools 23.0, BOM 2026.11.01, every library and constraint).
+- **Used but undeclared, found by measurement:** every class the compiled release app references (constant pools)
+  AND every name its sources import, mapped to the artifact holding it on the resolved classpath (a local init
+  script dumped coordinates; not committed). Declared now: `activity` (ComponentActivity, enableEdgeToEdge, result
+  API), `annotation` (@RequiresApi; 1.10.0 -> **1.11.0**, latest), `datastore-core` + `datastore-preferences-core`,
+  `window-core` (was a constraint), `kotlinx-coroutines-core`, and through the BOM Compose `runtime`,
+  `runtime-saveable`, `foundation-layout`, `ui-text`, `ui-unit`. Not declared, on purpose: ui-geometry (bytecode
+  only, from inlined bodies), runtime-annotation and ui-util (package-level false matches: the `androidx.compose.ui.R`
+  resource class), org.jetbrains:annotations (compiler-emitted), jspecify (a type annotation copied into metadata).
+- **core-ktx and lifecycle-runtime-ktx were EMPTY shells**: core-ktx 1.19.1 = 0 classes, its POM depends only on
+  core 1.19.1; lifecycle-runtime-ktx-android 2.11.1 = 0 classes. Now `androidx.core:core` and
+  `androidx.lifecycle:lifecycle-common` (Lifecycle, LifecycleOwner, DefaultLifecycleObserver; nothing calls
+  lifecycle-runtime itself). **Trap found and closed:** activity/activity-compose 1.13.0 ask for core-ktx **1.18.0,
+  which still HAS code (135 classes)**, so without our declaration the debug COMPILE classpath took 1.18.0 (runtime
+  stayed 1.19.1) = two copies of the extensions at compile time. `core-ktx` is now a CONSTRAINT (1.19.1).
+- **Proof:** resolved releaseRuntimeClasspath (78) and debugCompileClasspath (62) before vs after: identical except
+  annotation-jvm 1.10.0 -> 1.11.0. Gradle compile app + androidTest + baselineprofile 0/0, lint No issues, check-all
+  ALL PASS (minSdk classpath regenerated, 27 symbols all allowlisted). androidTest and baselineprofile dependencies
+  were NOT touched (the test graph is the one that took four red builds once).
+- **Code:** PhoneSpeakerRoute (new since 2026-11-21) was the one place calling `getSystemService(X::class.java)`;
+  it is `getSystemService<AudioManager>()` (androidx.core) like every other service lookup. Nothing else new since
+  2026-11-20 does by hand what a library does (logger join = stdlib copyTo; device-type list and the empty player
+  have no library form; earlier sweeps' "checked and left" lists stand).
+- **Background/foreground: nothing missing.** Foreground service = ServiceCompat + NotificationCompat(+Channel/
+  Manager)Compat, process state = lifecycle-process, receivers = ContextCompat.registerReceiver, work =
+  coroutines; WorkManager has no job here (event-driven by design) and lifecycle-service stays rejected (2026-11-19).
+
+## AFTER AN UPDATE GOOGLE TTS READ NOTHING: THE RECALL CAME BEFORE OUR OWN BINDING (owner, 2026-11-25)
 *"jaise hi application ko update kiya ... us TTS se koi language read nahin kari"* (and NOT "skip the refused part,
 speak the next" -- the owner rejected that as the bug: *"yah bag nahin hai"*). docs/INVARIANTS.md **#45**.
 - **The log:** Google `setLanguage(hi_IN) = -2 again -- kept` on every Hindi chunk; every speak accepted; NO callback
