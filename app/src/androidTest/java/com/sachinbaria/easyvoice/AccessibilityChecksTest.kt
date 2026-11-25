@@ -964,7 +964,7 @@ class AccessibilityChecksTest {
                             downloads: Map<String, PiperVoices.Progress> = emptyMap()) {
         check {
             PiperVoicesScreen(catalog, failed, installed, downloads, emptyMap(), null,
-                onRetry = { }, onPreview = { }, onDownload = { }, onCancel = { }, onDelete = { })
+                onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { })
         }
     }
 

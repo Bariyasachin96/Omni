@@ -1734,3 +1734,29 @@ and eSpeak NG data, against piper-tts 1.8.0 itself: 20,747 pieces over all 176 v
 sound of two voices (Hindi rohan medium, English kathleen low, noise 0) IDENTICAL to the sample (7,545,344 samples);
 `EV_NEG=noflag|nonfd|nopad|nocluster|nojoin` all FAIL. speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences
 identical.
+
+**Streamed, as Piper's own libpiper streams (owner, same day, later: *"swiping ke time per ... latency a raha
+hai"*).** A whole-model voice makes a chunk's entire sound before its first sample plays. Every downloaded voice is
+now SPLIT once (`PiperSplit`: the cut piper1-gpl's `split_voice_for_streaming.py` makes -- the encoder up to the
+tensor dec.conv_pre reads, renamed `z`, and the decoder from it -- done on the model file's own protobuf bytes, the
+latent found by the weight `dec.conv_pre.weight`, which also finds older exports whose node has no "conv_pre" name)
+and spoken chunk by chunk with libpiper's own rule (`streamPiece`: first chunk 32 frames, later chunks sized so
+making one takes at most half the sound not yet played), except the context: 16 frames each side, not libpiper's 12,
+because a "high" voice's decoder reaches further (en_US-lessac-high: 12 -> 1.6e-4 from decoding at once, 16 -> 4.0e-6). Rules that must hold:
+- **a split is used only after its check on the phone** (`splitVoice`, noise 0: the whole model, the split decoded at
+  once and the split decoded in chunks agree within 1e-3 of the peak); only then is the whole model deleted. A
+  failed split is remembered (`split.failed`, by split version) and the voice reads whole;
+- **the streamed level never clips**: Piper's per-sentence peak scaling cannot run ahead of a stream, so a streamed
+  voice is scaled by the loudest raw sample it has made (starting from the check's) -- a louder chunk raises it
+  before it is scaled (`level`);
+- **no spinning**: both sessions of a split voice set `session.intra_op.allow_spinning` 0 (with spinning the
+  decoder's first chunk waited for the encoder's threads: 43 ms against 15).
+
+**Every voice, each once (same day):** the catalog is rhasspy's, then the voices only the fp16 collection has, then
+four single voices pinned to a commit (Gujarati Nita and Arjun, Odia Ananya, Filipino); a key is taken from the
+first source that has it. A voice with several speakers is one variant per speaker (`<key>#<id>`, the sid given).
+
+**Proof (streaming):** `tools/verify/piper/run.sh` section 3 -- `PiperSplit` on seven voices of every shape (medium
+with If nodes and an old export's names, low, x_low and medium with sid, high, a float16 voice, a single Gujarati
+voice) against Piper's own `split_model` at the same latent, and the app's `streamPiece` against the whole model,
+noise 0; `level`'s four checks.

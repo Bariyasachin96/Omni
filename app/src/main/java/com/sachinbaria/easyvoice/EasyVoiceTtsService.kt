@@ -1277,6 +1277,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // sets to -1), and speakChunk speaks the chunk through PiperEngine. Like
     // engineIndex it is "the last load": the prefetch of the next chunk sets it.
     @Volatile private var piperChoice: PiperVoices.Voice? = null
+    // The speaker of piperChoice the last load asked for (a variant can name
+    // one: PiperVoices.speakerOf), -1 for the voice's own default.
+    @Volatile private var piperSpeaker: Long = -1L
     // The order PiperEngine stops by: this instance's serial above every earlier
     // instance's, then the utterance's generation (a new instance starts its
     // generations at 0 again).
@@ -1311,6 +1314,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         engineIndex = -1
         val voice = try { PiperVoices.resolve(this, locale, variant) } catch (_: Throwable) { null }
         piperChoice = voice
+        piperSpeaker = if (voice != null && PiperVoices.keyOf(variant) == voice.key) PiperVoices.speakerOf(variant) else -1L
         if (voice == null) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "No Piper voice on the phone for " + locale + " " + variant)
             voiceLoadFailed = true
@@ -5514,6 +5518,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // (onDone at the last frame), and a failure is handed over like an
             // engine's (onError -> handOver -> another engine for this chunk).
             val piperVoice = piperChoice
+            val piperVoiceSpeaker = piperSpeaker
             if (piperVoice != null) {
                 val piperLang = if (bypassed) chunk.iso3() else effectiveLang
                 val piperParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(piperLang)
@@ -5543,7 +5548,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
                         sysRate * (piperParams[0] / 100.0f), sysPitch * (piperParams[1] / 100.0f),
                         requestVolume * (piperParams[2] / 100.0f), piperAttributes(isForceAccessibility, isStripAudioAttr),
-                        orderOf(myGeneration), piperId, piperListener))
+                        orderOf(myGeneration), piperId, piperListener, piperVoiceSpeaker))
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper speak: " + ex.toString())
                     if (retryChunkElsewhere(PiperVoices.ENGINE, "Piper could not take the chunk", FAIL_SPEAK)) return
@@ -5817,9 +5822,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     // THE PIPER VOICES THE LANGUAGE LIST USES, LOADED AS THE SERVICE STARTS
     // (owner, 2026-11-25): a model takes a second or two to load, and the first
-    // utterance after a reboot or a kill should not wait for it. At most two
-    // (PiperEngine keeps two), the order the list has them in, on Piper's own
-    // thread; the list is read here, the voices on the phone off this thread.
+    // utterance after a reboot or a kill should not wait for it. At most three
+    // (PiperEngine keeps three split voices, two whole), the order the list has
+    // them in, on Piper's own thread; the list is read here, the voices on the
+    // phone off this thread.
     private fun preloadPiperVoices() {
         val wanted = ArrayList<Pair<java.util.Locale, String>>()
         synchronized(LangStore.languages) {
@@ -5830,11 +5836,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 wanted.add(loc to entry.variant)
             }
         }
-        if (wanted.isEmpty()) return
         backgroundWork.launch {
             val keys = LinkedHashSet<String>()
             for ((loc, variant) in wanted) PiperVoices.resolve(this@EasyVoiceTtsService, loc, variant)?.let { keys.add(it.key) }
-            for (key in keys.take(2)) PiperEngine.preload(this@EasyVoiceTtsService, key)
+            for (key in keys.take(3)) PiperEngine.preload(this@EasyVoiceTtsService, key)
+            // A voice downloaded before streaming (or whose split did not finish)
+            // is split now, in the background (PiperEngine.prepare).
+            for (voice in PiperVoices.installed(this@EasyVoiceTtsService)) {
+                if (PiperVoices.splitInfo(this@EasyVoiceTtsService, voice.key) == null) PiperEngine.prepare(this@EasyVoiceTtsService, voice.key)
+            }
         }
     }
     // MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is

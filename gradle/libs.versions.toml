@@ -14,10 +14,10 @@
 
 [versions]
 # --- toolchain -------------------------------------------------------------
-# AGP 9.5.1 needs Gradle 9.6.0 or newer (its VersionCheckPlugin.GRADLE_MIN_VERSION,
-# read in the 9.5.1 jar;
+# AGP 9.5.3 needs Gradle 9.6.0 or newer (its VersionCheckPlugin.GRADLE_MIN_VERSION,
+# read in the 9.5.3 jar;
 # gradle/wrapper says which Gradle).
-agp = "9.5.2"
+agp = "9.5.3"
 # Kotlin: AGP 9 compiles Kotlin itself (built-in Kotlin) and depends on KGP
 # 2.2.10; a newer KGP goes on the buildscript classpath, the documented way
 # (AGP 9.0 release notes, "Use a higher KGP or KSP version"). The Compose

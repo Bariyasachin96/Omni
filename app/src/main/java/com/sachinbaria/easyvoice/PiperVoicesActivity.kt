@@ -75,7 +75,7 @@ class PiperVoicesActivity : EvActivity() {
                     failures = failures,
                     previewing = previewing.value,
                     onRetry = { PiperVoices.loadCatalog(context) },
-                    onPreview = { voice -> togglePreview(voice) },
+                    onPreview = { voice, speaker -> togglePreview(voice, speaker) },
                     onDownload = { voice -> PiperVoices.download(context, voice) },
                     onCancel = { voice -> PiperVoices.cancel(voice.key) },
                     onDelete = { voice -> PiperVoices.delete(context, voice.key) }
@@ -84,10 +84,11 @@ class PiperVoicesActivity : EvActivity() {
         }
     }
 
-    private fun togglePreview(voice: PiperVoices.Voice) {
-        if (previewing.value == voice.key) { stopPreview(); return }
+    private fun togglePreview(voice: PiperVoices.Voice, speaker: Long) {
+        val key = previewKey(voice, speaker)
+        if (previewing.value == key) { stopPreview(); return }
         stopPreview()
-        val url = voice.previewUrl ?: return
+        val url = PiperVoices.previewUrlFor(voice, speaker) ?: return
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -103,7 +104,7 @@ class PiperVoicesActivity : EvActivity() {
                 true
             }
             player = mp
-            previewing.value = voice.key
+            previewing.value = key
             mp.prepareAsync()
         } catch (ex: Exception) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preview: " + ex.toString())
@@ -130,6 +131,9 @@ class PiperVoicesActivity : EvActivity() {
 // The order the qualities are offered in, smallest first.
 private val QUALITY_ORDER = listOf("x_low", "low", "medium", "high")
 
+// What is being previewed: a voice, and the speaker of one with several.
+private fun previewKey(voice: PiperVoices.Voice, speaker: Long): String = if (voice.speakers.isEmpty()) voice.key else voice.key + "#" + speaker
+
 @Composable
 fun PiperVoicesScreen(
     catalog: List<PiperVoices.Voice>?,
@@ -139,7 +143,7 @@ fun PiperVoicesScreen(
     failures: Map<String, Int>,
     previewing: String?,
     onRetry: () -> Unit,
-    onPreview: (PiperVoices.Voice) -> Unit,
+    onPreview: (PiperVoices.Voice, Long) -> Unit,
     onDownload: (PiperVoices.Voice) -> Unit,
     onCancel: (PiperVoices.Voice) -> Unit,
     onDelete: (PiperVoices.Voice) -> Unit
@@ -175,7 +179,7 @@ private fun PiperChooser(
     downloads: Map<String, PiperVoices.Progress>,
     failures: Map<String, Int>,
     previewing: String?,
-    onPreview: (PiperVoices.Voice) -> Unit,
+    onPreview: (PiperVoices.Voice, Long) -> Unit,
     onDownload: (PiperVoices.Voice) -> Unit,
     onCancel: (PiperVoices.Voice) -> Unit,
     onDelete: (PiperVoices.Voice) -> Unit
@@ -197,6 +201,7 @@ private fun PiperChooser(
     var languageIndex by rememberSaveable { mutableIntStateOf(0) }
     var voiceIndex by rememberSaveable { mutableIntStateOf(0) }
     var qualityIndex by rememberSaveable { mutableIntStateOf(0) }
+    var speakerIndex by rememberSaveable { mutableIntStateOf(0) }
     val code = languages[languageIndex.coerceIn(0, languages.size - 1)].first
     val ofLanguage = catalog.filter { it.code == code }
     val names = ofLanguage.map { it.name }.distinct().sorted()
@@ -206,19 +211,30 @@ private fun PiperChooser(
     val downloaded = stringResource(R.string.piper_downloaded_short)
 
     LabeledDropdown(stringResource(R.string.piper_language), languages.map { it.second }, languageIndex.coerceIn(0, languages.size - 1)) {
-        languageIndex = it; voiceIndex = 0; qualityIndex = 0
+        languageIndex = it; voiceIndex = 0; qualityIndex = 0; speakerIndex = 0
     }
     LabeledDropdown(stringResource(R.string.piper_voice), names.map { n ->
         if (ofLanguage.any { it.name == n && it.key in installedKeys }) context.getString(R.string.name_and_detail, n, downloaded) else n
     }, voiceIndex.coerceIn(0, names.size - 1)) {
-        voiceIndex = it; qualityIndex = 0
+        voiceIndex = it; qualityIndex = 0; speakerIndex = 0
     }
     LabeledDropdown(stringResource(R.string.piper_quality), qualities.map { q ->
         val label = context.getString(R.string.name_and_detail, PiperVoices.qualityLabel(context, q.quality),
             Formatter.formatShortFileSize(context, q.downloadSize))
         if (q.key in installedKeys) context.getString(R.string.name_and_detail, label, downloaded) else label
     }, qualityIndex.coerceIn(0, qualities.size - 1)) {
-        qualityIndex = it
+        qualityIndex = it; speakerIndex = 0
+    }
+    // A voice of several speakers: which one Preview plays (the download holds
+    // them all; each is its own choice in System voice configuration).
+    val speakers = voice.speakers
+    val speaker = if (speakers.isEmpty()) -1L else speakers[speakerIndex.coerceIn(0, speakers.size - 1)].second
+    if (speakers.size > 1) {
+        LabeledDropdown(stringResource(R.string.piper_speaker), speakers.mapIndexed { i, (speakerName, _) ->
+            context.getString(R.string.name_and_detail, (i + 1).toString(), speakerName)
+        }, speakerIndex.coerceIn(0, speakers.size - 1)) {
+            speakerIndex = it
+        }
     }
 
     val progress = downloads[voice.key]
@@ -228,11 +244,11 @@ private fun PiperChooser(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         EvButton(
-            label = stringResource(if (previewing == voice.key) R.string.piper_stop_preview else R.string.piper_preview),
+            label = stringResource(if (previewing == previewKey(voice, speaker)) R.string.piper_stop_preview else R.string.piper_preview),
             modifier = Modifier.weight(1f),
             outlined = true,
-            enabled = voice.previewUrl != null
-        ) { onPreview(voice) }
+            enabled = PiperVoices.previewUrlFor(voice, speaker) != null
+        ) { onPreview(voice, speaker) }
         when {
             progress != null -> EvButton(stringResource(R.string.piper_cancel), Modifier.weight(1f)) { onCancel(voice) }
             isInstalled -> EvButton(stringResource(R.string.piper_delete), Modifier.weight(1f), outlined = true) { onDelete(voice) }

@@ -470,6 +470,7 @@ class XSvc(val run: Run) : Svc {
     // The inbuilt Piper voices (2026-11-25): no chunk of these scenarios is
     // Piper's, so the Piper branch of speakChunk is never taken.
     @Volatile var piperChoice: PiperVoices.Voice? = null
+    @Volatile var piperSpeaker: Long = -1L
     val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE) }
     fun orderOf(generation: Int): Long = generation.toLong()
     fun piperAttributes(force: Boolean, strip: Boolean): AudioAttributes = accessibilitySpeech
@@ -959,7 +960,8 @@ object PiperVoices {
 }
 object PiperEngine {
     class Request(val key: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,
-                  val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener)
+                  val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener,
+                  val speaker: Long = -1L)
     fun speak(ctx: Any?, request: Request) { error("no Piper chunk in these scenarios") }
     fun stop(order: Long) {}
 }

@@ -12,11 +12,20 @@
 #  2. SOUND: the app's infer (lifted) against PiperVoice.synthesize, noise 0 so
 #     both are deterministic, two voices (Hindi rohan medium, English kathleen
 #     low): the int16 samples compared.
+#  3. STREAMING (2026-11-25, later): the app's PiperSplit on seven voices of every
+#     shape against Piper's own split_voice_for_streaming at the same latent
+#     (latent and decoder sound), and the app's streamPiece -- chunk by chunk, as
+#     it is spoken -- against the whole model, noise 0; and level's checks.
 #
-#   PIPER_PY=<python with piper-tts 1.8.0>   else a venv in tools/.cache
+#   PIPER_PY=<python with piper-tts 1.8.0>   else a venv in tools/.cache (onnx is
+#                                            added for section 3)
 #   PIPER_CONFIGS=<dir of .onnx.json>        else fetched into tools/.cache
-#   PIPER_MODELS=<dir with the two models>   else fetched (about 130 MB)
-#   EV_NEG=noflag|nonfd|nopad|nocluster|nojoin  breaks the lifted code; must FAIL
+#   PIPER_MODELS=<dir with the models>       else fetched (about 130 MB, and about
+#                                            400 MB more for section 3's voices)
+#   PIPER_SPLIT_VOICES="<rhasspy keys>"      section 3 on these alone (default: seven
+#                                            voices, two of them from other sources)
+#   EV_NEG=noflag|nonfd|nopad|nocluster|nojoin  breaks the lifted code; sections 1-2 must FAIL
+#   EV_NEG=nocontext|nolevel                    breaks streaming; section 3 must FAIL
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -97,16 +106,22 @@ case "${EV_NEG:-}" in
   nopad) sed -i 's/put(phoneme); put("_")/put(phoneme)/' "$WORK/Harness.kt" ;;
   nocluster) sed -i 's/all.add(mergeClusters(sentence, config))/all.add(sentence)/' "$WORK/Harness.kt" ;;
   nojoin) sed -i 's/if (joined.isNotEmpty() \&\& joined.size + partIds.size > MAX_IDS)/if (joined.isNotEmpty())/' "$WORK/Harness.kt" ;;
+  # The streaming negatives skip straight to section 3 (and the level check).
+  nocontext) sed -i 's/private const val STREAM_CONTEXT_FRAMES = [0-9]*/private const val STREAM_CONTEXT_FRAMES = 0/' "$WORK/Harness.kt"; STREAM_NEG=1 ;;
+  nolevel) sed -i 's/for (x in sound) { val a = kotlin.math.abs(x); if (a > peak) peak = a }/for (x in sound) { val a = kotlin.math.abs(x); if (a > peak \&\& peak == 0f) peak = a }/' "$WORK/Harness.kt"; STREAM_NEG=1 ;;
   *) echo "unknown EV_NEG"; exit 2 ;;
 esac
 source "$ROOT/tools/verify/libjar.sh"
 ORT=$(lib_ort)
 JSON="$CACHE/android-json-0.0.20131108.vaadin1.jar"
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
 
+MODELS=${PIPER_MODELS:-$CACHE/piper-models}
+sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"
+if [ -z "${STREAM_NEG:-}" ]; then
 # --- 1. phonemes and ids
 run_app ids "$WORK/espeak" "$WORK/configs" "$WORK/texts.jsonl" "$WORK/app.tsv"
 "$PY" -I "$HERE/ref.py" ids "$WORK/configs" "$WORK/texts.jsonl" "$WORK/piper.tsv" "$MAXIDS" "$MAXSENT"
@@ -127,7 +142,6 @@ echo "ids IDENTICAL"
 [ -n "${EV_NEG:-}" ] && { echo "EV_NEG=$EV_NEG was NOT caught"; exit 1; }
 
 # --- 2. sound, noise 0
-MODELS=${PIPER_MODELS:-$CACHE/piper-models}
 for key in hi_IN-rohan-medium en_US-kathleen-low; do
   if [ ! -s "$MODELS/$key.onnx" ]; then
     mkdir -p "$MODELS"
@@ -143,7 +157,6 @@ c["inference"]["noise_scale"] = 0.0
 c["inference"]["noise_w"] = 0.0
 json.dump(c, open(sys.argv[2], "w"))
 PYEOF
-  sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"
   run_app audio "$WORK/espeak" "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/app-$key.bin"
   "$PY" -I "$HERE/ref.py" audio "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/piper-$key.bin" "$MAXIDS" "$MAXSENT"
   "$PY" -I - "$WORK/app-$key.bin" "$WORK/piper-$key.bin" "$key" <<'PYEOF'
@@ -171,4 +184,50 @@ if not shape or len(a) != len(b) or worst > 64:
     print("sound DIFFERS"); sys.exit(1)
 PYEOF
 done
+fi
+
+# --- 3. a voice split for streaming (PiperSplit) and streamed chunk by chunk
+#     (PiperEngine.streamPiece), noise 0: the split against Piper's own
+#     split_voice_for_streaming at the same latent, and the streamed sound
+#     against the whole model. Voices of every shape the catalog has: medium
+#     with an If (rohan, an older export whose decoder node has no "conv_pre"
+#     name), low, x_low and medium with several speakers (sid), high, a float16
+#     voice of the collection, and a single Gujarati voice.
+run_app level
+SPLITPY="$WORK/split_voice_for_streaming.py"
+PIPER1=6aacdbc98eda4b1cb81d960bef7c7fae710b13fd
+[ -s "$CACHE/split_voice_for_streaming-$PIPER1.py" ] ||
+  curl -sfL -m 60 -o "$CACHE/split_voice_for_streaming-$PIPER1.py" "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/$PIPER1/src/piper/split_voice_for_streaming.py"
+cp "$CACHE/split_voice_for_streaming-$PIPER1.py" "$SPLITPY"
+"$PY" -c "import onnx" 2>/dev/null || "$(dirname "$PY")/pip" install -q onnx
+COLL=https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main
+GU=https://huggingface.co/IhorShevchuk/piper-voice-gu-arjun/resolve/9379c78a2fcb11fbfbaa75044058cef2f827c5d3
+split_one() {  # key, model URL, config URL
+  local key=$1
+  if [ ! -s "$MODELS/$key.onnx" ]; then
+    mkdir -p "$MODELS"
+    curl -sfL -m 1800 -o "$MODELS/$key.onnx.part" "$2" && mv "$MODELS/$key.onnx.part" "$MODELS/$key.onnx"
+    curl -sfL -m 60 -o "$MODELS/$key.onnx.json" "$3"
+  fi
+  python3 -I - "$MODELS/$key.onnx.json" "$WORK/$key.json" <<'PYEOF'
+import json, sys
+c = json.load(open(sys.argv[1]))
+c.setdefault("inference", {})
+c["inference"]["noise_scale"] = 0.0
+c["inference"]["noise_w"] = 0.0
+json.dump(c, open(sys.argv[2], "w"))
+PYEOF
+  run_app split "$WORK/espeak" "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/split-$key"
+  "$PY" -I "$HERE/ref.py" split "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/split-$key" "$MAXIDS" "$MAXSENT"
+}
+rh() { echo "$BASE/$(echo "$1" | sed -E 's|^(([a-z]+)_[A-Z]+)-([^-]+)-(.+)$|\2/\1/\3/\4|')/$1.onnx${2:-}"; }
+co() { echo "$COLL/$(echo "$1" | sed -E 's|^(([a-z]+)_[A-Z]+)-([^-]+)-(.+)$|\2/\1/\3/\4|')/$1.onnx${2:-}"; }
+for key in ${PIPER_SPLIT_VOICES:-hi_IN-rohan-medium en_US-kathleen-low vi_VN-vivos-x_low mr_IN-google-medium en_US-lessac-high}; do
+  split_one "$key" "$(rh "$key")" "$(rh "$key" .json)"
+done
+if [ -z "${PIPER_SPLIT_VOICES:-}" ]; then
+  split_one de_DE-dii-high "$(co de_DE-dii-high)" "$(co de_DE-dii-high .json)"
+  split_one gu_IN-arjun-medium "$GU/gu_IN-arjun-medium-model.onnx" "$GU/gu_IN-arjun-medium-model.onnx.json"
+fi
+[ -n "${STREAM_NEG:-}" ] && { echo "EV_NEG=$EV_NEG was NOT caught"; exit 1; }
 echo "ALL PASS"

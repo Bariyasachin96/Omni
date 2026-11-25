@@ -282,6 +282,10 @@
     <string name="piper_quality_low">Low</string>
     <string name="piper_quality_medium">Medium</string>
     <string name="piper_quality_high">High</string>
+    <!-- The dropdown of the speakers inside one voice (a voice can hold several people's voices). -->
+    <string name="piper_speaker">Speaker</string>
+    <!-- One speaker in Voice setup's list of a voice's variants, after the voice's name and quality: "speaker mrt_01523". The name is the voice's own (often a code). -->
+    <string name="piper_speaker_named">speaker <xliff:g id="name" example="mrt_01523">%1$s</xliff:g></string>
     <!-- Added after a voice or quality that is already on the phone. -->
     <string name="piper_downloaded_short">downloaded</string>
     <string name="piper_preview">Preview</string>

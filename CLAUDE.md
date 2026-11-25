@@ -8,6 +8,55 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## PIPER STREAMS AS LIBPIPER DOES; EVERY PIPER VOICE, EACH ONCE (owner, 2026-11-25, latest)
+*"Gujarati ki bhi voice chahie aur Baki Jo 400 voice ... Complete page ... double double voice is Nahin honi chahie
+... sare quality ki"* and *"swiping ke time per ... latency a raha hai ... language change karne ki time per bhi"*.
+docs/INVARIANTS.md **#46** (streaming, level, catalog paragraphs).
+- **Where the delay was (measured, x86 4 cores, hi_IN-rohan-medium, ORT 1.32.0, a new 1-9 word label each time):**
+  the whole model makes a chunk's ENTIRE sound before the first sample plays -- 111 ms per label, 247 ms for a 100-char
+  sentence (a phone is slower). Piper's own answer is streaming (piper1-gpl docs/STREAMING.md names screen readers):
+  split the model, run the encoder once, the decoder in chunks. Split + streamed: first sound 63 ms (encoder 47 + first
+  chunk 15); a 100-char sentence's first sound ~74 ms instead of 247. Memory while speaking +31 MB instead of +167.
+- **`PiperSplit.kt` (new):** the cut piper1-gpl's `split_voice_for_streaming.py` makes, done on the phone on the
+  model file's own protobuf bytes (that script needs Python's onnx): latent = the input of the Conv reading
+  `dec.conv_pre.weight` (Piper's script looks for "conv_pre" in the node NAME and fails on older exports --
+  hi_IN-rohan-medium's node is `Conv_5814`); encoder = nodes the latent needs back to the inputs, decoder = nodes the
+  sound needs back to the latent and sid; If-subgraph outer reads counted; initializers each part reads; latent named
+  `z`; no value_info. Throws on anything unexpected (the voice then reads whole).
+- **`PiperEngine`:** a voice is split once (`prepare` after download, at service start for older downloads, or at its
+  first load -- on its own thread "EasyVoicePiperSplit", the voice reading whole meanwhile), then CHECKED on the phone
+  (`splitVoice`, noise 0: whole model vs split at once vs split in chunks within 1e-3 of the peak) before the whole
+  model is deleted; a failed check is remembered (`split.failed`). `streamPiece` = libpiper's
+  `synthesize_next_streaming` (first chunk 32, later chunks from the measured decoder speed, at most half the unplayed
+  sound, 24..256), with a context of **16** frames each side, not libpiper's 12: a "high" voice's decoder reaches further
+  (en_US-lessac-high vs decoding the piece at once: context 12 -> 1.6e-4, 16 -> 4.0e-6; medium/low/x_low exact at 12). Every session sets `session.intra_op.allow_spinning` 0 (spinning made the
+  decoder's first chunk wait for the encoder's threads: 43 ms vs 15).
+- **Streamed level (`level`):** Piper's Python scales each sentence to its own peak; a stream cannot, and libpiper's
+  raw sound differs per voice (rohan ~0.8, kathleen-low ~0.2). A streamed voice is scaled by the loudest raw sample it
+  has made (starting from the check's), raised by a louder chunk BEFORE that chunk is scaled: never clips.
+- **Language changes:** up to THREE split voices stay loaded (two whole): split voices need far less on top while
+  speaking, so Hindi, Gujarati and English on Piper move between each other without loading; the service preloads
+  three.
+- **Catalog (`PiperVoices`):** rhasspy's voices.json (183, 176 speakable), then the voices only
+  IhorShevchuk/piper1-voices-fp16-quantized's voices.json has (26: Dii/Miro in 8 languages, Polish x4, Turkish x2,
+  Persian, English), then four single voices pinned to a commit (gu_IN-nita, gu_IN-arjun, or_IN-ananya,
+  tl_PH-filipino; SHA-256 / git blob hash) -- each key once, the first source's. 206 voices. Filipino joins "fil"
+  (IsoCodes tl -> fil). A voice of several speakers is one variant per speaker in Voice setup (`<key>#<id>`, the sid
+  given; Marathi 9, Bengali 16, Nepali 18, vctk 109, libritts 904 ...); the Piper page has a Speaker dropdown and
+  plays that speaker's own sample. The rest of Hugging Face's "piper" repositories (1000+) are robot-arm policies,
+  LLMs named PIPer, mirrors and conversions of these same voices, and training checkpoints -- not listed.
+- **Proof:** `tools/verify/piper/run.sh` (Piper 1.8.0's own split as the reference, scratch venv), ALL PASS: ids
+  24,355 pieces over all 206 voices, 0 differ (Piper's own sentences 15,455); sound hi rohan 4,603,904 and en
+  kathleen 2,941,440 samples identical; `level` 5 checks (start peak, louder chunk raises before scaling, quieter
+  after louder keeps the scale, no peak, silence) sample for sample. Section 3, seven voices split by the app's code
+  (rohan, kathleen, vivos x_low, mr google, lessac high, de dii fp16, gu arjun; 180-395 ms each): latent and decoder
+  sound vs Piper's own split differ by 0; streamed vs the whole model at most 3.7e-6 / 3.4e-7 / 2.0e-6 / 1.5e-6 /
+  1.3e-5 / 1.2e-4 (fp16) / 5.4e-6; every text's first chunk 8,192 samples. `EV_NEG=nolevel|nocontext` FAIL.
+  speakpipe 40,000 vs HEAD 0 differ, 0 hangs, silences identical. Same day: AGP 9.5.2 -> 9.5.3 (lint's
+  AndroidGradlePluginVersion is an error under warningsAsErrors; 9.5.3's VersionCheckPlugin still wants Gradle 9.6.0,
+  read in its jar; ours 9.9.2). check-all ALL PASS (Gradle compile 0/0, lint No issues, minSdk 27 symbols all
+  allowlisted), selftest EVERY CHECK FIRES (64). On a phone only: the real first-sound time and memory.
+
 ## THE INBUILT PIPER VOICES ARE BUILT: DOWNLOADED IN THE APP, SPOKEN BY THE APP (owner, 2026-11-25, latest)
 *"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... language ... voice ... quality ...
 preview button aur download button ... Koi compiler app Kuchh Bhi Nahin ... internet ki permission ... jo kuchh

@@ -51,7 +51,7 @@ native = native.replace('System.loadLibrary("easyvoicepiper")', 'System.load(Sys
 
 pieces = [
     block(engine, r"^    private class Config\(json: JSONObject\) \{"),
-    line(engine, r"^    private class Loaded\("),
+    block(engine, r"^    private class Loaded\("),
     line(engine, r"^    private val languageFlag = "),
     block(engine, r"^    private fun codePoints\("),
     block(engine, r"^    private fun mergeClusters\("),
@@ -61,7 +61,23 @@ pieces = [
     line(engine, r"^    private const val MAX_SENTENCE_IDS = "),
     block(engine, r"^    private fun pieces\("),
     block(engine, r"^    private fun splitLong\("),
+    block(engine, r"^    private class Tensors : "),
+    block(engine, r"^    private fun inputsFor\("),
+    "\n".join(engine.split("\n")[i] for i in range(len(engine.split("\n"))) if engine.split("\n")[i].startswith("    private fun speakerTensor(") or (i > 0 and engine.split("\n")[i - 1].startswith("    private fun speakerTensor("))),
+    block(engine, r"^    private fun runStoppable\("),
+    block(engine, r"^    private fun floatsOf\("),
     block(engine, r"^    private fun infer\("),
+    line(engine, r"^    private const val STREAM_CONTEXT_FRAMES = "),
+    line(engine, r"^    private const val STREAM_FIRST_CHUNK_FRAMES = "),
+    line(engine, r"^    private const val STREAM_MIN_CHUNK_FRAMES = "),
+    line(engine, r"^    private const val STREAM_MAX_CHUNK_FRAMES = "),
+    line(engine, r"^    private const val STREAM_BUFFER_SHARE = "),
+    block(engine, r"^    private class StreamClock \{"),
+    block(engine, r"^    private class Latent\("),
+    block(engine, r"^    private fun decodeRange\("),
+    block(engine, r"^    private fun decodeChunk\("),
+    block(engine, r"^    private fun streamPiece\("),
+    block(engine, r"^    private fun level\("),
 ]
 m = re.search(r"^    @JvmStatic fun phonemeType\(config: JSONObject\): String =\n.*$", voices, re.M)
 if not m:
@@ -78,8 +94,10 @@ package com.sachinbaria.easyvoice
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.OnnxJavaType
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
+import java.nio.ShortBuffer
 import java.text.Normalizer
 import org.json.JSONObject
 
@@ -87,7 +105,7 @@ typealias Context = Any
 
 """)
     fh.write(native + "\n\n")
-    fh.write("object PiperVoices {\n" + phoneme_type + "\n}\n\n")
+    fh.write("object PiperVoices {\n" + phoneme_type + "\n    class SplitInfo(val peak: Float, val float16: Boolean)\n}\n\n")
     fh.write("object PiperEngine {\n")
     fh.write("""    // Stand-ins: eSpeak NG is started by the harness, nothing is stopped, one
     // environment.
@@ -118,6 +136,37 @@ typealias Context = Any
         session.close()
         return out
     }
+    // The whole model's raw sound per piece (no scaling), and a split voice's
+    // streamed raw sound per piece (its chunks joined), as the app makes them.
+    fun rawOf(model: String, configJson: String, text: String): List<FloatArray> {
+        val config = Config(JSONObject(configJson))
+        val session = environment().createSession(model, OrtSession.SessionOptions())
+        val out = ArrayList<FloatArray>()
+        for (piece in pieces(config, phonemize(Unit, config, text))) {
+            out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), 0L).use { floatsOf(it) } })
+        }
+        session.close()
+        return out
+    }
+    fun streamedOf(encoder: String, decoder: String, float16: Boolean, configJson: String, text: String, chunkSizes: MutableList<Int>): List<FloatArray> {
+        val config = Config(JSONObject(configJson))
+        val voice = Loaded("harness", config, null, environment().createSession(encoder, OrtSession.SessionOptions()),
+            environment().createSession(decoder, OrtSession.SessionOptions()), PiperVoices.SplitInfo(0f, float16))
+        val out = ArrayList<FloatArray>()
+        val clock = StreamClock()
+        for (piece in pieces(config, phonemize(Unit, config, text))) {
+            val chunks = ArrayList<FloatArray>()
+            streamPiece(voice, piece, config.lengthScale, 0L, clock, -1L) { chunks.add(it); chunkSizes.add(it.size) }
+            out.add(chunks.flatMap { it.asIterable() }.toFloatArray())
+        }
+        voice.close()
+        return out
+    }
+    // Chunks of one stream through one voice, as synthesize hands them on.
+    fun levelOf(peak: Float, vararg chunks: FloatArray): List<ShortArray> {
+        val voice = Loaded("harness", Config(JSONObject().put("audio", JSONObject().put("sample_rate", 22050))), null, null, null, PiperVoices.SplitInfo(peak, false))
+        return chunks.map { level(voice, it) }
+    }
 }
 """)
-print("gen.py: lifted PiperNative, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, infer, phonemeType")
+print("gen.py: lifted PiperNative, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType")

@@ -1,5 +1,6 @@
 package com.sachinbaria.easyvoice
 
+import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -17,6 +18,7 @@ import androidx.core.os.HandlerCompat
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
+import java.nio.ShortBuffer
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
@@ -79,7 +81,10 @@ object PiperEngine {
         val attributes: AudioAttributes,
         val order: Long,
         val id: String,
-        val listener: UtteranceProgressListener
+        val listener: UtteranceProgressListener,
+        // The speaker of a voice with several (PiperVoices.speakerOf); -1: the
+        // voice's own default.
+        val speaker: Long = -1L
     )
 
     private class Config(json: JSONObject) {
@@ -111,9 +116,23 @@ object PiperEngine {
             }
         }
         val maxCluster: Int = vowelClusters.maxOfOrNull { it.size } ?: 0
+        // Sound samples per latent frame (libpiper's DEFAULT_HOP_LENGTH when the
+        // config does not say).
+        val hopLength: Int = json.optInt("hop_length", 256).coerceAtLeast(1)
     }
 
-    private class Loaded(val key: String, val config: Config, val session: OrtSession)
+    // A voice in memory: the whole model (`session`), or the two halves a split
+    // voice streams with (`encoder`, `decoder`; PiperSplit).
+    private class Loaded(val key: String, val config: Config, val session: OrtSession?,
+                         val encoder: OrtSession? = null, val decoder: OrtSession? = null, split: PiperVoices.SplitInfo? = null) {
+        val float16: Boolean = split?.float16 ?: false
+        // The loudest raw sound this voice has made: a streamed chunk is scaled
+        // by it (STREAMED SOUND'S LEVEL, below). Starts from the split check's.
+        var peak: Float = split?.peak ?: 0f
+        fun close() {
+            for (s in listOf(session, encoder, decoder)) try { s?.close() } catch (_: Throwable) {}
+        }
+    }
 
     // ----- threads ------------------------------------------------------------
 
@@ -130,9 +149,14 @@ object PiperEngine {
 
     // ----- the voices in memory (synthesis thread only) --------------------
 
-    // At most two voices are kept loaded (a model is 20 to 140 MB in memory):
-    // the two used most recently, which is a language and the one it is mixed with.
-    private val loaded = ArrayList<Loaded>(2)
+    // The voices kept loaded, most recently used first (a model is 20 to 140 MB
+    // in memory). Two whole models, or three when all are split: a split voice
+    // speaking needs far less on top (measured, hi_IN-rohan-medium, x86, a
+    // swipe's labels and sentences: whole model +167 MB while speaking, split
+    // +31 MB), so three split voices -- Hindi, Gujarati and English, say -- cost
+    // what two whole ones did, and moving between them loads nothing.
+    private val loaded = ArrayList<Loaded>(3)
+    private fun keepLoaded(): Int = if (loaded.all { it.decoder != null }) 3 else 2
     @Volatile private var env: OrtEnvironment? = null
     @Volatile private var espeakReady = false
     private var espeakVoiceSet: String? = null
@@ -153,6 +177,36 @@ object PiperEngine {
         return made
     }
 
+    // ONNX Runtime's options for a voice's model(s).
+    //  - No arena and no memory pattern: a voice's inputs change length with
+    //    every text, and an arena keeps the largest one's memory for the life of
+    //    the process -- this process, which the screen reader needs.
+    //  - No spinning: after a run ONNX Runtime's threads otherwise busy-wait for
+    //    the next one, and a split voice's two models each have their own: the
+    //    decoder's first chunk then waited for the encoder's spinning threads
+    //    (measured, x86 4 cores, hi_IN-rohan-medium, a new 1-9 word label each
+    //    time: first chunk 43 ms spinning, 15 ms not). On a phone it also spends
+    //    battery for nothing.
+    private fun sessionOptions(threads: Int): OrtSession.SessionOptions {
+        val options = OrtSession.SessionOptions()
+        try {
+            options.setIntraOpNumThreads(threads)
+            options.setInterOpNumThreads(1)
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            options.setCPUArenaAllocator(false)
+            options.setMemoryPatternOptimization(false)
+            options.addConfigEntry("session.intra_op.allow_spinning", "0")
+            options.addConfigEntry("session.inter_op.allow_spinning", "0")
+        } catch (ex: Throwable) { options.close(); throw ex }
+        return options
+    }
+    private fun speakingThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+
+    private fun createSession(file: java.io.File, threads: Int): OrtSession {
+        val options = sessionOptions(threads)
+        try { return environment().createSession(file.absolutePath, options) } finally { options.close() }
+    }
+
     private fun load(ctx: Context, key: String): Loaded? {
         val index = loaded.indexOfFirst { it.key == key }
         if (index >= 0) {
@@ -160,36 +214,110 @@ object PiperEngine {
             loaded.add(0, hit)
             return hit
         }
-        val model = PiperVoices.modelFile(ctx, key)
         val configFile = PiperVoices.configFile(ctx, key)
-        if (!model.isFile || !configFile.isFile) return null
+        if (!configFile.isFile) return null
         val config = Config(JSONObject(configFile.readText()))
         if (config.idMap.isEmpty() || config.phonemeType !in setOf("espeak", "text")) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be spoken here (" + config.phonemeType + ")")
             return null
         }
         val started = android.os.SystemClock.uptimeMillis()
-        val options = OrtSession.SessionOptions()
-        val session = try {
-            options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
-            options.setInterOpNumThreads(1)
-            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            // No arena and no memory pattern: a voice's inputs change length with
-            // every sentence, and an arena keeps the largest one's memory for the
-            // life of the process -- this process, which the screen reader needs.
-            options.setCPUArenaAllocator(false)
-            options.setMemoryPatternOptimization(false)
-            environment().createSession(model.absolutePath, options)
-        } finally { options.close() }
-        while (loaded.size >= 2) closeQuietly(loaded.removeAt(loaded.size - 1))
-        val made = Loaded(key, config, session)
+        val split = PiperVoices.splitInfo(ctx, key)
+        val made = if (split != null) {
+            val encoder = createSession(PiperVoices.encoderFile(ctx, key), speakingThreads())
+            val decoder = try { createSession(PiperVoices.decoderFile(ctx, key), speakingThreads()) } catch (ex: Throwable) { encoder.close(); throw ex }
+            Loaded(key, config, null, encoder, decoder, split)
+        } else {
+            val model = PiperVoices.modelFile(ctx, key)
+            if (!model.isFile) return null
+            Loaded(key, config, createSession(model, speakingThreads()))
+        }
         loaded.add(0, made)
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
+        while (loaded.size > keepLoaded()) loaded.removeAt(loaded.size - 1).close()
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + (if (split != null) " (streamed)" else "") + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
+        if (split == null) scheduleSplit(ctx, key, config)
         return made
     }
 
-    private fun closeQuietly(voice: Loaded) {
-        try { voice.session.close() } catch (_: Throwable) {}
+    // ----- splitting a voice for streaming (PiperSplit) ----------------------
+
+    // The split runs on its own thread, the voice meanwhile reading whole. Once
+    // per voice per process: a voice that cannot be split stays whole.
+    private val splitThread: Handler by lazy {
+        HandlerCompat.createAsync(HandlerThread("EasyVoicePiperSplit", Process.THREAD_PRIORITY_BACKGROUND).also { it.start() }.looper)
+    }
+    private val splitTried = HashSet<String>()
+
+    // Synthesis thread: the text the split is checked with -- Piper's own test
+    // sentence for the voice's language, else the language's own name --
+    // turned into ids here, where eSpeak NG lives.
+    private fun scheduleSplit(ctx: Context, key: String, config: Config) {
+        if (PiperVoices.splitFailed(ctx, key) || !splitTried.add(key)) return
+        val ids = try {
+            pieces(config, phonemize(ctx, config, PiperVoices.calibrationText(ctx, key))).firstOrNull()
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper split " + key + ": " + ex.toString())
+            null
+        } ?: return
+        splitThread.post { splitVoice(ctx, key, config, ids) }
+    }
+
+    // Split thread: the cut, then the check that it changes nothing -- with no
+    // noise (noise_scale and noise_w 0, so every run is the same) the whole
+    // model's sound, the split's sound decoded at once, and the split's sound
+    // decoded in chunks as it will be spoken, must agree. Only then is the whole
+    // model replaced by the two halves (its file deleted: the halves are the
+    // same weights again). The whole model's loudest sample here is where the
+    // voice's level starts (STREAMED SOUND'S LEVEL).
+    private fun splitVoice(ctx: Context, key: String, config: Config, ids: LongArray) {
+        val model = PiperVoices.modelFile(ctx, key)
+        val encoderFile = PiperVoices.encoderFile(ctx, key)
+        val decoderFile = PiperVoices.decoderFile(ctx, key)
+        val started = android.os.SystemClock.uptimeMillis()
+        try {
+            if (!model.isFile) return
+            val result = PiperSplit.split(model, encoderFile, decoderFile)
+            val scales = floatArrayOf(0f, config.lengthScale, 0f)
+            val whole = createSession(model, 2).use { session ->
+                Tensors().use { made -> session.run(inputsFor(config, ids, scales, made)).use { out -> floatsOf(out) } }
+            }
+            val peak = whole.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
+            val (atOnce, inChunks) = createSession(encoderFile, 2).use { encoder ->
+                createSession(decoderFile, 2).use { decoder ->
+                    val z = Tensors().use { made -> encoder.run(inputsFor(config, ids, scales, made)).use { out -> Latent.of(out, result.float16) } }
+                    val atOnce = decodeRange(decoder, config, z, 0, z.frames, null)
+                    val chunks = ArrayList<FloatArray>()
+                    var pos = 0
+                    var size = STREAM_FIRST_CHUNK_FRAMES
+                    while (pos < z.frames) {
+                        val end = minOf(z.frames, pos + size)
+                        chunks.add(decodeChunk(decoder, config, z, pos, end, null))
+                        pos = end
+                        size = (size * 2).coerceAtMost(STREAM_MAX_CHUNK_FRAMES)
+                    }
+                    atOnce to chunks.flatMap { it.asIterable() }.toFloatArray()
+                }
+            }
+            val tolerance = 1e-3f * maxOf(peak, 1e-3f)
+            if (atOnce.size != whole.size || inChunks.size != whole.size) throw IllegalStateException("lengths " + whole.size + " / " + atOnce.size + " / " + inChunks.size)
+            var worst = 0f
+            for (i in whole.indices) worst = maxOf(worst, kotlin.math.abs(whole[i] - atOnce[i]), kotlin.math.abs(atOnce[i] - inChunks[i]))
+            if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
+            PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
+            model.delete()
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
+            // The whole model in memory goes; the next chunk loads the halves.
+            synthHandler.post {
+                val index = loaded.indexOfFirst { it.key == key && it.session != null }
+                if (index >= 0) loaded.removeAt(index).close()
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot stream, it reads whole: " + ex.toString())
+            encoderFile.delete()
+            decoderFile.delete()
+            PiperVoices.splitInfoFile(ctx, key).delete()
+            if (model.isFile) PiperVoices.markSplitFailed(ctx, key)
+        }
     }
 
     // eSpeak NG's data comes with the app (assets/piper/espeak-ng-data.zip) and
@@ -383,41 +511,207 @@ object PiperEngine {
         return parts
     }
 
-    // One piece of sound (Piper's phoneme_ids_to_audio and the steps after it).
-    private fun infer(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long): ShortArray {
+    // The tensors one run is given, closed together after it.
+    private class Tensors : java.io.Closeable {
+        private val made = ArrayList<OnnxTensor>(4)
+        fun add(tensor: OnnxTensor): OnnxTensor { made.add(tensor); return tensor }
+        override fun close() { for (t in made) try { t.close() } catch (_: Throwable) {} }
+    }
+
+    // The model's inputs for one piece (Piper's phoneme_ids_to_audio): input,
+    // input_lengths, scales = [noise_scale, length_scale, noise_w] and, for a
+    // voice with several speakers, sid.
+    private fun inputsFor(config: Config, ids: LongArray, scales: FloatArray, made: Tensors, speaker: Long = -1L): Map<String, OnnxTensor> {
         val environment = environment()
-        val tensors = ArrayList<OnnxTensor>(4)
+        val inputs = HashMap<String, OnnxTensor>()
+        inputs["input"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
+        inputs["input_lengths"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)))
+        inputs["scales"] = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(scales), longArrayOf(3)))
+        if (config.numSpeakers > 1) inputs["sid"] = made.add(speakerTensor(config, speaker))
+        return inputs
+    }
+    private fun speakerTensor(config: Config, speaker: Long): OnnxTensor =
+        OnnxTensor.createTensor(environment(), LongBuffer.wrap(longArrayOf(if (speaker in 0 until config.numSpeakers) speaker else config.defaultSpeaker)), longArrayOf(1))
+
+    // A run that stop(order) can end: its RunOptions are where stop finds them
+    // (set, used and closed under runLock). `order` null: a run nothing stops.
+    private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, order: Long?): OrtSession.Result {
+        if (order == null) return session.run(inputs)
         val run = OrtSession.RunOptions()
         try {
-            val inputs = HashMap<String, OnnxTensor>()
-            OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())).also { tensors.add(it); inputs["input"] = it }
-            OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)).also { tensors.add(it); inputs["input_lengths"] = it }
-            OnnxTensor.createTensor(environment, FloatBuffer.wrap(floatArrayOf(voice.config.noiseScale, lengthScale, voice.config.noiseW)), longArrayOf(3)).also { tensors.add(it); inputs["scales"] = it }
-            if (voice.config.numSpeakers > 1) {
-                OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(voice.config.defaultSpeaker)), longArrayOf(1)).also { tensors.add(it); inputs["sid"] = it }
-            }
             synchronized(runLock) { currentRun = run; currentRunOrder = order }
             // A stop that came while the run was being set up.
             if (stopped(order)) throw InterruptedException()
-            val floats = voice.session.run(inputs, run).use { result ->
-                val buffer = (result.get(0) as OnnxTensor).floatBuffer
-                FloatArray(buffer.remaining()).also { buffer.get(it) }
-            }
-            var peak = 0f
-            for (x in floats) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
-            val out = ShortArray(floats.size)
-            if (peak >= 1e-8f) for (i in floats.indices) {
-                val x = (floats[i] / peak).coerceIn(-1f, 1f)
-                out[i] = (x * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
-            }
-            return out
+            return session.run(inputs, run)
         } finally {
             synchronized(runLock) {
                 currentRun = null
                 try { run.close() } catch (_: Throwable) {}
             }
-            for (tensor in tensors) try { tensor.close() } catch (_: Throwable) {}
         }
+    }
+
+    private fun floatsOf(result: OrtSession.Result): FloatArray {
+        val buffer = (result.get(0) as OnnxTensor).floatBuffer
+        return FloatArray(buffer.remaining()).also { buffer.get(it) }
+    }
+
+    // One piece of sound from the whole model (Piper's phoneme_ids_to_audio and
+    // the steps after it: scaled to its own loudest sample, clipped, 16-bit).
+    private fun infer(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, speaker: Long = -1L): ShortArray {
+        val session = voice.session ?: throw IllegalStateException("not a whole model")
+        val floats = Tensors().use { made ->
+            runStoppable(session, inputsFor(voice.config, ids, floatArrayOf(voice.config.noiseScale, lengthScale, voice.config.noiseW), made, speaker), order).use { floatsOf(it) }
+        }
+        var peak = 0f
+        for (x in floats) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
+        val out = ShortArray(floats.size)
+        if (peak >= 1e-8f) for (i in floats.indices) {
+            val x = (floats[i] / peak).coerceIn(-1f, 1f)
+            out[i] = (x * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
+        }
+        return out
+    }
+
+    // ----- streaming a split voice (libpiper's synthesize_next_streaming) ----
+
+    // libpiper's chunking (piper1-gpl libpiper/src/piper.cpp, read 2026-11-25):
+    // a context of STREAM_CONTEXT_FRAMES latent frames on each side makes a
+    // chunk's sound the same as decoding the whole piece at once (the decoder's
+    // receptive field is smaller); the first chunk is small for a fast first
+    // sound; later chunks are sized from the measured decoder speed so that
+    // making one takes at most STREAM_BUFFER_SHARE of the sound not yet played.
+    // The context is 16, not libpiper's 12: a "high" voice's decoder reaches
+    // further. Measured with Piper's own split (en_US-lessac-high, 4 texts x 13
+    // chunk schedules, largest difference from decoding the piece at once):
+    // context 12 -> 1.6e-4, 16 -> 4.0e-6, 24 -> 3.1e-6; medium, low and x_low
+    // voices are already exact at 12. Four more frames cost the first chunk
+    // about a millisecond.
+    private const val STREAM_CONTEXT_FRAMES = 16
+    private const val STREAM_FIRST_CHUNK_FRAMES = 32
+    private const val STREAM_MIN_CHUNK_FRAMES = 24
+    private const val STREAM_MAX_CHUNK_FRAMES = 256
+    private const val STREAM_BUFFER_SHARE = 0.5
+
+    // One request's clock (libpiper's stream_* fields): when its first chunk was
+    // ready, how much sound it has made since, and the decoder's last speed.
+    private class StreamClock {
+        var started = false
+        var startNanos = 0L
+        var audioSeconds = 0.0
+        var secondsPerFrame = 0.0
+        fun nextFrames(): Int {
+            if (!started || secondsPerFrame <= 0.0) return STREAM_FIRST_CHUNK_FRAMES
+            val elapsed = (System.nanoTime() - startNanos) / 1e9
+            val buffered = audioSeconds - elapsed
+            val budget = (STREAM_BUFFER_SHARE * buffered / secondsPerFrame).toLong()
+            return (budget - 2 * STREAM_CONTEXT_FRAMES).coerceIn(STREAM_MIN_CHUNK_FRAMES.toLong(), STREAM_MAX_CHUNK_FRAMES.toLong()).toInt()
+        }
+    }
+
+    // The encoder's output for one piece, [1, channels, frames], kept in the
+    // decoder's own type (float, or float16's raw bits) so a chunk of it is
+    // handed on unchanged.
+    private class Latent(val channels: Int, val frames: Int, val floats: FloatArray?, val halves: ShortArray?) {
+        companion object {
+            fun of(result: OrtSession.Result, float16: Boolean): Latent {
+                val tensor = result.get(0) as OnnxTensor
+                val shape = tensor.info.shape
+                if (shape.size != 3) throw IllegalStateException("latent shape " + shape.contentToString())
+                val channels = shape[1].toInt()
+                val frames = shape[2].toInt()
+                return if (float16) {
+                    val buffer = tensor.shortBuffer ?: throw IllegalStateException("no float16 latent")
+                    Latent(channels, frames, null, ShortArray(buffer.remaining()).also { buffer.get(it) })
+                } else {
+                    val buffer = tensor.floatBuffer
+                    Latent(channels, frames, FloatArray(buffer.remaining()).also { buffer.get(it) }, null)
+                }
+            }
+        }
+    }
+
+    // The decoder on frames [from, to) of the latent: their raw sound.
+    private fun decodeRange(decoder: OrtSession, config: Config, z: Latent, from: Int, to: Int, order: Long?, speaker: Long = -1L): FloatArray {
+        val n = to - from
+        val shape = longArrayOf(1, z.channels.toLong(), n.toLong())
+        return Tensors().use { made ->
+            val tensor = if (z.halves != null) {
+                val part = ShortArray(z.channels * n)
+                for (c in 0 until z.channels) System.arraycopy(z.halves, c * z.frames + from, part, c * n, n)
+                OnnxTensor.createTensor(environment(), ShortBuffer.wrap(part), shape, OnnxJavaType.FLOAT16)
+            } else {
+                val floats = z.floats ?: throw IllegalStateException("empty latent")
+                val part = FloatArray(z.channels * n)
+                for (c in 0 until z.channels) System.arraycopy(floats, c * z.frames + from, part, c * n, n)
+                OnnxTensor.createTensor(environment(), FloatBuffer.wrap(part), shape)
+            }
+            val inputs = HashMap<String, OnnxTensor>()
+            inputs["z"] = made.add(tensor)
+            if (config.numSpeakers > 1) inputs["sid"] = made.add(speakerTensor(config, speaker))
+            runStoppable(decoder, inputs, order).use { floatsOf(it) }
+        }
+    }
+
+    // One chunk, frames [start, end), decoded with its context on both sides and
+    // only its own samples kept (libpiper: "Keep only the samples belonging to
+    // [start, end)").
+    private fun decodeChunk(decoder: OrtSession, config: Config, z: Latent, start: Int, end: Int, order: Long?, speaker: Long = -1L): FloatArray {
+        val from = maxOf(0, start - STREAM_CONTEXT_FRAMES)
+        val to = minOf(z.frames, end + STREAM_CONTEXT_FRAMES)
+        val sound = decodeRange(decoder, config, z, from, to, order, speaker)
+        val offset = minOf(sound.size, (start - from) * config.hopLength)
+        val count = minOf(sound.size - offset, (end - start) * config.hopLength)
+        return sound.copyOfRange(offset, offset + count)
+    }
+
+    // One piece of a split voice: the encoder once, then the decoder chunk by
+    // chunk, each chunk's raw sound handed on (`deliver`) as soon as it is made,
+    // so the first word is heard while the rest is still being made.
+    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, clock: StreamClock, speaker: Long, deliver: (FloatArray) -> Unit) {
+        val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
+        val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
+        val config = voice.config
+        val z = Tensors().use { made ->
+            runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), order)
+                .use { Latent.of(it, voice.float16) }
+        }
+        var pos = 0
+        while (pos < z.frames) {
+            if (stopped(order)) throw InterruptedException()
+            val end = minOf(z.frames, pos + clock.nextFrames())
+            val decodeStart = System.nanoTime()
+            val sound = decodeChunk(decoder, config, z, pos, end, order, speaker)
+            val decodeEnd = System.nanoTime()
+            val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
+            clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
+            if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
+            clock.audioSeconds += sound.size.toDouble() / config.sampleRate
+            deliver(sound)
+            pos = end
+        }
+    }
+
+    // STREAMED SOUND'S LEVEL. Piper's own synthesize scales each sentence to its
+    // own loudest sample (piper1-gpl voice.py, normalize_audio), which a stream
+    // cannot: a piece's end is not made when its start is played. libpiper
+    // plays the model's raw sound, and that differs a lot between voices (raw
+    // peaks measured: hi_IN-rohan-medium about 0.8, en_US-kathleen-low about
+    // 0.2 -- a fifth as loud as Piper's own scaling). So a streamed voice is
+    // scaled by the loudest raw sample it has made so far, starting from its
+    // split check's: that is a sentence's own peak for its loudest sentence, and
+    // nothing clips -- a louder chunk raises it before it is scaled.
+    private fun level(voice: Loaded, sound: FloatArray): ShortArray {
+        var peak = voice.peak
+        for (x in sound) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
+        voice.peak = peak
+        val out = ShortArray(sound.size)
+        if (peak < 1e-8f) return out
+        for (i in sound.indices) {
+            val x = (sound[i] / peak).coerceIn(-1f, 1f)
+            out[i] = (x * 32767f).coerceIn(-32767f, 32767f).toInt().toShort()
+        }
+        return out
     }
 
     // ----- the requests -----------------------------------------------------
@@ -428,6 +722,24 @@ object PiperEngine {
         val ctx = context.applicationContext
         synthHandler.post {
             try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
+        }
+    }
+
+    // A voice on the phone that is not split yet (just downloaded, or from a
+    // build before streaming): split now, without loading it to speak.
+    @JvmStatic fun prepare(context: Context, key: String) {
+        val ctx = context.applicationContext
+        synthHandler.post {
+            try {
+                if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
+                val configFile = PiperVoices.configFile(ctx, key)
+                if (!configFile.isFile) return@post
+                val config = Config(JSONObject(configFile.readText()))
+                if (config.idMap.isEmpty() || config.phonemeType !in setOf("espeak", "text")) return@post
+                scheduleSplit(ctx, key, config)
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ": " + ex.toString())
+            }
         }
     }
 
@@ -447,9 +759,17 @@ object PiperEngine {
             }
             val sentences = phonemize(ctx, voice.config, request.text)
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
+            val clock = StreamClock()
             for (piece in pieces(voice.config, sentences)) {
                 if (stopped(request.order)) return
-                val pcm = infer(voice, piece, lengthScale, request.order)
+                if (voice.decoder != null) {
+                    streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker) { sound ->
+                        val pcm = level(voice, sound)
+                        playHandler.post { write(request, voice.config.sampleRate, pcm) }
+                    }
+                    continue
+                }
+                val pcm = infer(voice, piece, lengthScale, request.order, request.speaker)
                 playHandler.post { write(request, voice.config.sampleRate, pcm) }
             }
             playHandler.post { finish(request) }
@@ -626,14 +946,16 @@ object PiperEngine {
     @JvmStatic fun forget(key: String) {
         synthHandler.post {
             val index = loaded.indexOfFirst { it.key == key }
-            if (index >= 0) closeQuietly(loaded.removeAt(index))
+            if (index >= 0) loaded.removeAt(index).close()
+            // Downloaded again later, it is split again.
+            splitTried.remove(key)
         }
     }
 
     // Memory is short: the voices are unloaded (the next chunk loads its own).
     @JvmStatic fun trim() {
         synthHandler.post {
-            for (voice in loaded) closeQuietly(voice)
+            for (voice in loaded) voice.close()
             loaded.clear()
         }
     }
