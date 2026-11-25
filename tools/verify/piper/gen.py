@@ -57,6 +57,10 @@ pieces = [
     block(engine, r"^    private fun mergeClusters\("),
     block(engine, r"^    private fun phonemize\("),
     block(engine, r"^    private fun ids\("),
+    line(engine, r"^    private const val MAX_IDS = "),
+    line(engine, r"^    private const val MAX_SENTENCE_IDS = "),
+    block(engine, r"^    private fun pieces\("),
+    block(engine, r"^    private fun splitLong\("),
     block(engine, r"^    private fun infer\("),
 ]
 m = re.search(r"^    @JvmStatic fun phonemeType\(config: JSONObject\): String =\n.*$", voices, re.M)
@@ -101,19 +105,19 @@ typealias Context = Any
     fh.write("""
     // The harness's ways in.
     fun phonemesOf(configJson: String, text: String): List<List<String>> = phonemize(Unit, Config(JSONObject(configJson)), text)
-    fun idsOf(configJson: String, phonemes: List<String>): LongArray = ids(Config(JSONObject(configJson)), phonemes)
+    fun piecesOf(configJson: String, text: String): List<LongArray> {
+        val config = Config(JSONObject(configJson))
+        return pieces(config, phonemize(Unit, config, text))
+    }
     fun audioOf(model: String, configJson: String, text: String): List<ShortArray> {
         val config = Config(JSONObject(configJson))
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val voice = Loaded("harness", config, session)
         val out = ArrayList<ShortArray>()
-        for (phonemes in phonemize(Unit, config, text)) {
-            if (phonemes.isEmpty()) continue
-            out.add(infer(voice, ids(config, phonemes), config.lengthScale, 0L))
-        }
+        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, 0L))
         session.close()
         return out
     }
 }
 """)
-print("gen.py: lifted PiperNative, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, infer, phonemeType")
+print("gen.py: lifted PiperNative, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, infer, phonemeType")

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # THE INBUILT PIPER VOICES, PROVEN AGAINST PIPER ITSELF (2026-11-25).
 #
-#  1. PHONEMES AND IDS: the app's own code (PiperEngine's phonemize and ids,
+#  1. PHONEMES AND IDS: the app's own code (PiperEngine's phonemize, ids and pieces,
 #     lifted by gen.py, on the app's piper_bridge.c and eSpeak NG built from the
 #     same sources and data the APK carries) against piper-tts 1.8.0's own
 #     EspeakPhonemizer + phonemes_to_ids (its own eSpeak NG and data), for every
 #     voice the app offers (all the eSpeak and text voices of rhasspy's
-#     voices.json) and every text in texts.py. Must be IDENTICAL.
+#     voices.json) and every text in texts.py, joined into pieces as the app
+#     joins them (ref.py's pieces: Piper's training form, up to MAX_IDS). Must
+#     be IDENTICAL.
 #  2. SOUND: the app's infer (lifted) against PiperVoice.synthesize, noise 0 so
 #     both are deterministic, two voices (Hindi rohan medium, English kathleen
 #     low): the int16 samples compared.
@@ -14,7 +16,7 @@
 #   PIPER_PY=<python with piper-tts 1.8.0>   else a venv in tools/.cache
 #   PIPER_CONFIGS=<dir of .onnx.json>        else fetched into tools/.cache
 #   PIPER_MODELS=<dir with the two models>   else fetched (about 130 MB)
-#   EV_NEG=noflag|nonfd|nopad|nocluster      breaks the lifted code; must FAIL
+#   EV_NEG=noflag|nonfd|nopad|nocluster|nojoin  breaks the lifted code; must FAIL
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -85,12 +87,16 @@ python3 -I "$HERE/texts.py" "$ROOT/app/src/main/assets/piper/test_sentences.tsv"
 
 # --- the app's code, lifted, on the desktop
 python3 -I "$HERE/gen.py" "$APP" "$WORK/Harness.kt"
+MAXIDS=$(sed -n 's/^    private const val MAX_IDS = \([0-9]*\).*/\1/p' "$APP/PiperEngine.kt")
+MAXSENT=$(sed -n 's/^    private const val MAX_SENTENCE_IDS = \([0-9]*\).*/\1/p' "$APP/PiperEngine.kt")
+[ -n "$MAXIDS" ] && [ -n "$MAXSENT" ] || { echo "run.sh: PiperEngine.kt has no MAX_IDS / MAX_SENTENCE_IDS"; exit 1; }
 case "${EV_NEG:-}" in
   "") ;;
   noflag) sed -i 's/languageFlag.replace(fields\[0\], "")/fields[0]/' "$WORK/Harness.kt" ;;
   nonfd) sed -i 's/Normalizer.normalize(phonemes, Normalizer.Form.NFD)/phonemes/' "$WORK/Harness.kt" ;;
   nopad) sed -i 's/put(phoneme); put("_")/put(phoneme)/' "$WORK/Harness.kt" ;;
   nocluster) sed -i 's/all.add(mergeClusters(sentence, config))/all.add(sentence)/' "$WORK/Harness.kt" ;;
+  nojoin) sed -i 's/if (joined.isNotEmpty() \&\& joined.size + partIds.size > MAX_IDS)/if (joined.isNotEmpty())/' "$WORK/Harness.kt" ;;
   *) echo "unknown EV_NEG"; exit 2 ;;
 esac
 source "$ROOT/tools/verify/libjar.sh"
@@ -103,14 +109,14 @@ run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -
 
 # --- 1. phonemes and ids
 run_app ids "$WORK/espeak" "$WORK/configs" "$WORK/texts.jsonl" "$WORK/app.tsv"
-"$PY" -I "$HERE/ref.py" ids "$WORK/configs" "$WORK/texts.jsonl" "$WORK/piper.tsv"
+"$PY" -I "$HERE/ref.py" ids "$WORK/configs" "$WORK/texts.jsonl" "$WORK/piper.tsv" "$MAXIDS" "$MAXSENT"
 python3 -I - "$WORK/app.tsv" "$WORK/piper.tsv" <<'PYEOF'
 import sys
 a = open(sys.argv[1], encoding="utf-8").read().splitlines()
 b = open(sys.argv[2], encoding="utf-8").read().splitlines()
 voices = len({l.split("\t")[0] for l in b})
 diff = sum(1 for x, y in zip(a, b) if x != y) + abs(len(a) - len(b))
-print(f"ids: {len(b)} sentences over {voices} voices; app {len(a)}, differ {diff}")
+print(f"ids: {len(b)} pieces over {voices} voices; app {len(a)}, differ {diff}")
 if diff:
     for x, y in zip(a, b):
         if x != y:
@@ -139,7 +145,7 @@ json.dump(c, open(sys.argv[2], "w"))
 PYEOF
   sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"
   run_app audio "$WORK/espeak" "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/app-$key.bin"
-  "$PY" -I "$HERE/ref.py" audio "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/piper-$key.bin"
+  "$PY" -I "$HERE/ref.py" audio "$MODELS/$key.onnx" "$WORK/$key.json" "$WORK/audio.jsonl" "$WORK/piper-$key.bin" "$MAXIDS" "$MAXSENT"
   "$PY" -I - "$WORK/app-$key.bin" "$WORK/piper-$key.bin" "$key" <<'PYEOF'
 import struct, sys
 import numpy as np

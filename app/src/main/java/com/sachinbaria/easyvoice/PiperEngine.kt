@@ -47,6 +47,8 @@ object PiperNative {
 //      [noise_scale, length_scale, noise_w] from the voice's config, and sid
 //      for a voice with several speakers;
 //   5. the sound is scaled to its own peak, clipped, and made 16-bit.
+//  ONE difference, on the owner's word: the sentences of a chunk are not read
+//  one by one but JOINED, as Piper's training joins them (see pieces).
 //  Deliberately not taken from Piper: [[ phonemes ]] blocks in the text (a
 //  screen reader's text is text: wiki markup would be read as phonemes), and
 //  Arabic's diacritizer (another model; Arabic reads without it).
@@ -59,8 +61,8 @@ object PiperNative {
 //  track's marker at the chunk's last frame (onMarkerReached) -- no clock.
 //
 //  Two threads: "EasyVoicePiper" turns text into sound (and loads voices), and
-//  "EasyVoicePiperPlay" writes the sound and receives the marker, so the next
-//  sentence is made while this one plays.
+//  "EasyVoicePiperPlay" writes the sound and receives the marker, so a long
+//  chunk's next piece is made while this one plays.
 //
 //  STOP is by ORDER: every request carries the utterance's order (rising, also
 //  across service instances), and stop(order) ends every request up to it -- a
@@ -302,7 +304,86 @@ object PiperEngine {
         return out.toLongArray()
     }
 
-    // One sentence of sound (Piper's phoneme_ids_to_audio and the steps after it).
+    // ONE CHUNK, ONE PIECE (owner, 2026-11-25: "hamara Easy Voice break kar raha
+    // tha vah theek tha ... voice ke liye tukra wala logic nahin sahi hai"). Easy
+    // Voice already cuts the text by language; a chunk is not cut again into
+    // sentences. Its sentences' ids are JOINED and the model reads them at once --
+    // exactly the form Piper's own training gives a text of several sentences
+    // (piper1-gpl train/vits/dataset.py: itertools.chain of phonemes_to_ids of
+    // each sentence, each with its own ^ _ ... $). Measured with hi_IN-rohan-
+    // medium: sentence by sentence put about half a second of the model's own
+    // silence at every sentence end (160 Hindi characters: 16.7 s of speech
+    // against 12.9 s joined); joined, the pauses are the ones it learned.
+    //
+    // UP TO MAX_IDS. One reading costs time before the first word and memory
+    // for as long as it runs, both growing with its length (x86, 4 threads,
+    // joined: 160 characters 0.60 s and +245 MB; 470 characters 1.97 s and
+    // +665 MB; 800 characters 5.05 s and +943 MB -- a phone is slower, and that
+    // memory is in the process the screen reader depends on). So a chunk longer
+    // than that -- a long message, a page -- is read in pieces at its sentence
+    // ends, each piece made while the one before plays. A sentence is never cut
+    // (it is read whole, as Piper reads it) unless it alone is longer than
+    // MAX_SENTENCE_IDS -- text with no sentence end, which Piper would read at
+    // once whatever its length -- and then at its last clause mark (, ; :) or
+    // space. So a chunk has more pieces than Piper's own sentences only for such
+    // a sentence, and a label, a notification or a short message is one piece.
+    private const val MAX_IDS = 300
+    private const val MAX_SENTENCE_IDS = 600
+
+    private fun pieces(config: Config, sentences: List<List<String>>): List<LongArray> {
+        val out = ArrayList<LongArray>()
+        val joined = ArrayList<Long>()
+        for (sentence in sentences) {
+            if (sentence.isEmpty()) continue
+            for (part in splitLong(config, sentence)) {
+                val partIds = ids(config, part)
+                if (joined.isNotEmpty() && joined.size + partIds.size > MAX_IDS) {
+                    out.add(joined.toLongArray())
+                    joined.clear()
+                }
+                for (id in partIds) joined.add(id)
+            }
+        }
+        if (joined.isNotEmpty()) out.add(joined.toLongArray())
+        return out
+    }
+
+    // A sentence whose ids alone would pass MAX_SENTENCE_IDS, cut into parts that do not:
+    // after the last clause mark that fits, else the last space, else where it
+    // is full.
+    private fun splitLong(config: Config, sentence: List<String>): List<List<String>> {
+        val pad = config.idMap["_"]?.size ?: 0
+        val frame = (config.idMap["^"]?.size ?: 0) + pad + (config.idMap["$"]?.size ?: 0)
+        val parts = ArrayList<List<String>>()
+        var start = 0
+        while (start < sentence.size) {
+            var count = frame
+            var end = start
+            var lastClause = -1
+            var lastSpace = -1
+            while (end < sentence.size) {
+                val cost = config.idMap[sentence[end]]?.let { it.size + pad } ?: 0
+                if (count + cost > MAX_SENTENCE_IDS && end > start) break
+                count += cost
+                when (sentence[end]) {
+                    ",", ";", ":" -> lastClause = end
+                    " " -> lastSpace = end
+                }
+                end++
+            }
+            val cut = when {
+                end >= sentence.size -> end
+                lastClause > start -> lastClause + 1
+                lastSpace > start -> lastSpace + 1
+                else -> end
+            }
+            parts.add(sentence.subList(start, cut))
+            start = cut
+        }
+        return parts
+    }
+
+    // One piece of sound (Piper's phoneme_ids_to_audio and the steps after it).
     private fun infer(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long): ShortArray {
         val environment = environment()
         val tensors = ArrayList<OnnxTensor>(4)
@@ -366,10 +447,9 @@ object PiperEngine {
             }
             val sentences = phonemize(ctx, voice.config, request.text)
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
-            for (phonemes in sentences) {
+            for (piece in pieces(voice.config, sentences)) {
                 if (stopped(request.order)) return
-                if (phonemes.isEmpty()) continue
-                val pcm = infer(voice, ids(voice.config, phonemes), lengthScale, request.order)
+                val pcm = infer(voice, piece, lengthScale, request.order)
                 playHandler.post { write(request, voice.config.sampleRate, pcm) }
             }
             playHandler.post { finish(request) }

@@ -17,9 +17,8 @@ fun main(args: Array<String>) {
                 val json = File(path).readText()
                 val key = File(path).name.removeSuffix(".onnx.json").removeSuffix(".json")
                 for ((ti, text) in texts.withIndex()) {
-                    for ((si, sentence) in PiperEngine.phonemesOf(json, text).withIndex()) {
-                        if (sentence.isEmpty()) continue
-                        out.write(key + "\t" + ti + "\t" + si + "\t" + PiperEngine.idsOf(json, sentence).joinToString(",") + "\n")
+                    for ((pi, piece) in PiperEngine.piecesOf(json, text).withIndex()) {
+                        out.write(key + "\t" + ti + "\t" + pi + "\t" + piece.joinToString(",") + "\n")
                     }
                 }
             }

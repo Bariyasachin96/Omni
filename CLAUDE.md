@@ -36,6 +36,17 @@ built. docs/INVARIANTS.md **#46**, invariants.sh **#38**.
   handOver like an engine's. Piper counts in Invert TTS (a backup when a voice is on the phone; "gone for good" =
   no voice left; a synthesis failure is not lasting), App voice configuration, the saved scan's restore and every
   scan. **Never a TextToSpeech client for it** (buildEngineList, recover, scan memory): see #46 for why.
+- **One chunk, one piece (owner, same day, later: *"hamara Easy Voice break kar raha tha vah theek tha ... voice ke
+  liye tukra wala logic nahin sahi hai"*).** A chunk's sentences are NOT read one by one (Piper's own synthesize
+  does): their ids are joined and the model reads them at once, in exactly the form Piper's training gives a text of
+  several sentences (piper1-gpl train/vits/dataset.py: the chain of each sentence's phonemes_to_ids). Measured
+  (hi rohan, x86): sentence by sentence added ~0.5 s of the model's own silence at every sentence end (160 Hindi
+  characters: 16.7 s of speech vs 12.9 s joined). Up to `MAX_IDS` = 300 per reading, because one reading's wait
+  before the first word and its memory grow with its length (joined: 160 chars 0.60 s / +245 MB, 470 chars
+  1.97 s / +665 MB, 800 chars 5.05 s / +943 MB); a longer chunk is read in pieces at sentence ends, each made while
+  the one before plays. A sentence is cut only when it ALONE passes `MAX_SENTENCE_IDS` = 600 (no sentence end:
+  Piper would read it at once whatever its length), at its last , ; : or space. Labels, notifications and short
+  messages are one piece.
 - **Its own player, and why:** Piper is no other app, so its sound plays on our AudioTrack (the request's
   attributes as AOSP builds them; our two audio switches applied), and the chunk's end is the track's marker at its
   last frame -- an event, no clock. A chunk shorter than the buffer is padded with silence (AudioFlinger's start
@@ -48,10 +59,12 @@ built. docs/INVARIANTS.md **#46**, invariants.sh **#38**.
   A loaded voice is ~90 MB of RAM (up to ~210 MB while synthesizing a long paragraph) in the process TalkBack
   depends on; released at TRIM_MEMORY_RUNNING_CRITICAL / COMPLETE. Arabic reads without Piper's diacritizer;
   `[[ phonemes ]]` blocks are not taken (a screen reader's text is text).
-- **Proof:** `tools/verify/piper/run.sh`: the app's own phonemize/ids/infer (lifted) on the app's bridge and data vs
-  piper-tts 1.8.0 itself -- 13,205 sentences over all 176 offered voices IDENTICAL, the sound of hi rohan medium and
-  en kathleen low (noise 0) IDENTICAL to the sample (7,315,712 samples); `EV_NEG=noflag|nonfd|nopad|nocluster`
-  FAIL (6,583 / 199 / 13,198 / 1,585). speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical; prefetch,
+- **Proof:** `tools/verify/piper/run.sh`: the app's own phonemize/ids/pieces/infer (lifted) on the app's bridge
+  and data vs piper-tts 1.8.0 itself (its EspeakPhonemizer, phonemes_to_ids, phoneme_ids_to_audio and scaling; the
+  joining rule written out on its own in ref.py) -- 20,747 pieces over all 176 offered voices IDENTICAL (Piper's own
+  sentences: 13,205; more pieces only where one sentence passes 600 ids), the sound of hi rohan medium and en
+  kathleen low (noise 0) IDENTICAL to the sample (7,545,344 samples); `EV_NEG=noflag|nonfd|nopad|nocluster|nojoin`
+  all FAIL (nojoin 21,706). speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical; prefetch,
   voicenow, restore, invert, coldstart, scansched, enginefinder, scanmerge, scanmemory, voicerows, voicelist,
   uilists, enginetest, langview, rebuild, persist, settingsread pass (Piper stand-ins added where they lift code);
   check-all ALL PASS (Gradle compile 0/0, lint No issues), selftest EVERY CHECK FIRES. On a phone only: real

@@ -1724,7 +1724,13 @@ plays on `PiperEngine`'s own AudioTrack, and its end is an event: the track's ma
 shorter than the track's buffer is filled out with silence, because a stream track does not start until its buffer is
 full once (AudioFlinger's start threshold; AOSP's BlockingAudioTrack stops short utterances for the same reason).
 
-**Proof:** `tools/verify/piper/run.sh` -- the app's phonemize, ids and infer, lifted, on the app's own bridge and
-eSpeak NG data, against piper-tts 1.8.0 itself: 13,205 sentences over all 176 voices the app offers IDENTICAL; the
-sound of two voices (Hindi rohan medium, English kathleen low, noise 0) IDENTICAL to the sample (7,315,712 samples);
-`EV_NEG=noflag|nonfd|nopad|nocluster` all FAIL. speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical.
+**One chunk, one piece (owner, same day):** a chunk's sentences are joined into one reading in the form Piper's
+training gives several sentences (each sentence's `^ _ ... $` ids chained), up to `MAX_IDS`; a sentence is cut only
+when it alone passes `MAX_SENTENCE_IDS` (memory: one reading's grows with its length). See CLAUDE.md for the
+measurements.
+
+**Proof:** `tools/verify/piper/run.sh` -- the app's phonemize, ids, pieces and infer, lifted, on the app's own bridge
+and eSpeak NG data, against piper-tts 1.8.0 itself: 20,747 pieces over all 176 voices the app offers IDENTICAL; the
+sound of two voices (Hindi rohan medium, English kathleen low, noise 0) IDENTICAL to the sample (7,545,344 samples);
+`EV_NEG=noflag|nonfd|nopad|nocluster|nojoin` all FAIL. speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences
+identical.
