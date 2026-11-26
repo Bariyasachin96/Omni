@@ -55,6 +55,9 @@ object EngineFinder {
     // The inbuilt Piper voices (2026-11-25): none change in these histories.
     var piperOwed = false
     fun applyPiperVoices() { piperOwed = false }
+    // ... and the in-app voices as one (Piper's and Supertonic's, the same day).
+    var inAppOwed = false
+    fun applyInAppVoices() { inAppOwed = false }
     var rescanOnReturn = false
     data class ScanState(val applied: Int = 0, val progress: String = "")
     val scanFlow = MutableStateFlow(ScanState())

@@ -265,8 +265,15 @@
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
-    <!-- The Download Piper voices screen (More options). Piper is the name of the voice software; keep it. -->
-    <string name="menu_piper_voices">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <!-- More options: the screen that offers the voices Easy Voice can download and speak itself (Piper's, Supertonic's). -->
+    <string name="menu_download_voices">Download voices</string>
+    <string name="download_voices_title">Download voices</string>
+    <!-- Piper and Supertonic are the names of the voice software; keep them. -->
+    <string name="download_piper_button"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
+    <string name="download_piper_description">Many languages. Each voice is its own small download.</string>
+    <string name="download_supertonic_button"><xliff:g id="supertonic" example="Supertonic">Supertonic</xliff:g> voices</string>
+    <string name="download_supertonic_description">31 languages and 10 voices in one download of <xliff:g id="size" example="401 MB">%1$s</xliff:g>.</string>
+    <!-- The Download Piper voices screen. Piper is the name of the voice software; keep it. -->
     <string name="piper_title">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
     <string name="piper_header"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
     <string name="piper_intro">These voices are spoken by Easy Voice itself, without another voice engine. Choose a language, a voice and a quality, listen with Preview, then download. A downloaded voice appears for its language in System voice configuration.</string>
@@ -299,4 +306,15 @@
     <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
+    <!-- The Download Supertonic voices screen. Supertonic is the name of the voice software; keep it. -->
+    <string name="supertonic_title">Download <xliff:g id="supertonic" example="Supertonic">Supertonic</xliff:g> voices</string>
+    <string name="supertonic_header"><xliff:g id="supertonic" example="Supertonic">Supertonic</xliff:g> voices</string>
+    <string name="supertonic_intro">One download of <xliff:g id="size" example="401 MB">%1$s</xliff:g> holds all 31 languages and 10 voices. Easy Voice speaks it itself, without another voice engine. After the download, choose a Supertonic voice for a language in System voice configuration.</string>
+    <string name="supertonic_not_downloaded">Not downloaded yet. Preview works after the download: the voices are made on the phone.</string>
+    <string name="supertonic_preparing">Making the preview.</string>
+    <string name="supertonic_downloaded">Downloaded. Choose a Supertonic voice for a language in System voice configuration.</string>
+    <string name="supertonic_failed_space">Not enough free space. The download needs <xliff:g id="size" example="401 MB">%1$s</xliff:g>.</string>
+    <!-- A Supertonic voice's name: "Male 1" ... "Male 5", "Female 1" ... "Female 5". -->
+    <string name="supertonic_voice_male">Male <xliff:g id="number" example="1">%1$s</xliff:g></string>
+    <string name="supertonic_voice_female">Female <xliff:g id="number" example="1">%1$s</xliff:g></string>
 </resources>

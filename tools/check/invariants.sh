@@ -764,27 +764,32 @@ echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenR
   && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
   || bad "#37$f37"
 
-# --- 38. a Piper voice is never an engine client -----------------------------
-# 2026-11-25: the inbuilt Piper voices are spoken in this process (PiperEngine),
-# under the engine name PiperVoices.ENGINE, which is no installed package. A
-# TextToSpeech client built for it would bind the DEFAULT engine -- Easy Voice
-# itself (AOSP initTts) -- so it must never reach the engine list (the one
-# source of clients: buildEngineList, both the stored engines and the phone
-# language's engine), a restore or bind (recoverEngineNotReadyMain), or the
-# saved scan. docs/INVARIANTS.md #46. Comments are stripped.
+# --- 38. an in-app voice is never an engine client ---------------------------
+# 2026-11-25: the inbuilt Piper and Supertonic voices are spoken in this process
+# (PiperEngine, SupertonicEngine), under the engine names PiperVoices.ENGINE and
+# SupertonicVoices.ENGINE, which are no installed packages. A TextToSpeech client
+# built for one would bind the DEFAULT engine -- Easy Voice itself (AOSP
+# initTts) -- so it must never reach the engine list (the one source of
+# clients: buildEngineList, both the stored engines and the phone language's
+# engine), a restore or bind (recoverEngineNotReadyMain), or the saved scan; and
+# InAppVoices.isInApp, which every one of those asks, must name both.
+# docs/INVARIANTS.md #46, #47. Comments are stripped.
 svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 ef=$(sed 's://.*::' "$KT/EngineFinder.kt")
+iav=$(sed 's://.*::' "$KT/InAppVoices.kt")
 f38=""
-echo "$svc" | grep -q 'if (pkg != defaultEngine && pkg != PiperVoices.ENGINE) rebuiltEngineList.add(pkg)' \
-  || f38="$f38 a stored Piper engine can reach the engine list;"
-echo "$svc" | grep -q 'defaultEngine != "Disable" && defaultEngine != PiperVoices.ENGINE)' \
-  || f38="$f38 the phone language's Piper voice can become the first engine;"
-echo "$svc" | grep -q 'if (rawPkg == PiperVoices.ENGINE) return$' \
-  || f38="$f38 recoverEngineNotReadyMain can add or restore Piper;"
-echo "$ef" | grep -q 'lastScanVoices.filter { it.pkg != PiperVoices.ENGINE }' \
-  || f38="$f38 the saved scan can carry Piper's rows;"
+echo "$svc" | grep -q 'if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)' \
+  || f38="$f38 a stored in-app engine can reach the engine list;"
+echo "$svc" | grep -q 'defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine))' \
+  || f38="$f38 the phone language's in-app voice can become the first engine;"
+echo "$svc" | grep -q 'if (InAppVoices.isInApp(rawPkg)) return$' \
+  || f38="$f38 recoverEngineNotReadyMain can add or restore an in-app voice;"
+echo "$ef" | grep -q 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
+  || f38="$f38 the saved scan can carry in-app rows;"
+echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == SupertonicVoices.ENGINE$' \
+  || f38="$f38 InAppVoices.isInApp does not name both in-app engines;"
 [ -z "$f38" ] \
-  && ok "#38 a Piper voice never becomes a TextToSpeech client" \
+  && ok "#38 an in-app voice (Piper, Supertonic) never becomes a TextToSpeech client" \
   || bad "#38$f38"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------

@@ -43,15 +43,16 @@
     <!-- THE INBUILT PIPER VOICES (owner, 2026-11-25: "internet ki permission
          mang raha hun theek hai"). INTERNET is used for one thing: the Download
          Piper voices screen fetches the voice list, a voice's sample to preview
-         and the voice files the user chooses, from huggingface.co. Nothing is
+         and the voice files the user chooses, and the Supertonic voices screen
+         the Supertonic model, from huggingface.co. Nothing is
          sent anywhere: the requests carry no user data, and the speaking path
          never touches the network.
          ONNX Runtime's aar (which runs the voices) also asks for
          ACCESS_NETWORK_STATE and declares a TelemetryInitializer provider that,
          read in its classes.jar 1.32.0, loads libonnxruntime at EVERY process
          start and creates an HTTP client for Microsoft's telemetry. Both are
-         removed here, and PiperEngine also turns ONNX Runtime's telemetry off
-         (OrtEnvironment.setTelemetry(false)). -->
+         removed here, and PiperEngine and SupertonicEngine also turn ONNX
+         Runtime's telemetry off (OrtEnvironment.setTelemetry(false)). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- No WAKE_LOCK (2026-10-08): AutoTTS declares it and nothing here ever
@@ -120,7 +121,9 @@
         <activity android:exported="false" android:label="@string/label_voice_setup" android:name=".VoiceSetupActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/apps_title" android:name=".AppsActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/app_config_title" android:name=".AppConfigActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/download_voices_title" android:name=".DownloadVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/piper_title" android:name=".PiperVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/supertonic_title" android:name=".SupertonicVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="true" android:name=".MainActivity" android:theme="@style/Theme.EasyVoice.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -585,9 +585,9 @@ object PiperVoices {
     }
 
     // The voices on the phone changed: read them again, and put them in the
-    // language list (EngineFinder.piperVoicesChanged).
+    // language list (EngineFinder.inAppVoicesChanged).
     private fun changed(ctx: Context) {
         installedFlow.value = readInstalled(ctx)
-        EngineFinder.piperVoicesChanged(ctx)
+        EngineFinder.inAppVoicesChanged(ctx)
     }
 }

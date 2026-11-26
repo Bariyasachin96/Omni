@@ -474,6 +474,11 @@ class XSvc(val run: Run) : Svc {
     val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE) }
     fun orderOf(generation: Int): Long = generation.toLong()
     fun piperAttributes(force: Boolean, strip: Boolean): AudioAttributes = accessibilitySpeech
+    // The inbuilt Supertonic voices (2026-11-25): likewise never chosen here.
+    @Volatile var supertonicChoice: SupertonicVoices.Choice? = null
+    fun inAppChosen(): Boolean = piperChoice != null || supertonicChoice != null
+    val supertonicWrapper: EngineWrapper by lazy { EngineWrapper(SupertonicVoices.ENGINE) }
+    fun inAppAttributes(force: Boolean, strip: Boolean): AudioAttributes = accessibilitySpeech
     val prefs = FakePrefs()
     val stopQ = SerialQueue(run, run.sc.dStop)
     var pendingTail: (() -> Unit)? = null
@@ -964,4 +969,19 @@ object PiperEngine {
                   val speaker: Long = -1L)
     fun speak(ctx: Any?, request: Request) { error("no Piper chunk in these scenarios") }
     fun stop(order: Long) {}
+}
+// The inbuilt Supertonic voices (2026-11-25): their names, for the lifted code.
+object SupertonicVoices {
+    const val ENGINE = "com.sachinbaria.easyvoice.supertonic"
+    class Choice(val lang: String, val style: String)
+}
+object SupertonicEngine {
+    class Request(val lang: String, val style: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,
+                  val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener)
+    fun speak(ctx: Any?, request: Request) { error("no Supertonic chunk in these scenarios") }
+    fun stop(order: Long) {}
+}
+object InAppVoices {
+    fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == SupertonicVoices.ENGINE
+    fun stop(pkg: String, order: Long) {}
 }

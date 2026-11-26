@@ -190,7 +190,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // still starting (0 / 1). A dead (-1) or uninstalled one is not used -- the
     // language keeps its main voice there rather than going silent.
     private fun appEngineUsable(rawPkg: String): Boolean {
-        if (rawPkg == PiperVoices.ENGINE) return try { PiperVoices.installed(this).isNotEmpty() } catch (_: Throwable) { false }
+        if (InAppVoices.isInApp(rawPkg)) return try { InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false }
         val norm = normPkg(rawPkg)
         return try {
             var usable = false
@@ -483,13 +483,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // TextToSpeech client merges in from setAudioAttributes. BundleCompat reads
     // the typed parcelable on every API level; a bundle that cannot be read
     // answers false, i.e. ours are forced as before.
-    // The attributes a Piper chunk plays with, as AOSP's TextToSpeechService
+    // The attributes an in-app voice's chunk (Piper, Supertonic) plays with, as AOSP's TextToSpeechService
     // builds them for an engine's own playback (AudioOutputParams.
     // createFromParamsBundle): the request's audioAttributes, else its stream
     // type (default STREAM_MUSIC) with CONTENT_TYPE_SPEECH -- after our two
     // switches: "Force to use audio accessibility stream" plays it as
     // accessibility speech, "strip audio attributes" drops the request's.
-    private fun piperAttributes(force: Boolean, strip: Boolean): AudioAttributes {
+    private fun inAppAttributes(force: Boolean, strip: Boolean): AudioAttributes {
         if (force) return accessibilitySpeech
         val params = requestParams
         if (!strip && params != null) {
@@ -674,7 +674,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
-        try { preloadPiperVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload failed: " + ex.toString()) }
+        try { preloadInAppVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voices preload failed: " + ex.toString()) }
         // The two event sources restoreEngine waits on besides the keep-alive
         // bindings: an engine's package being installed or updated, and Easy
         // Voice being chosen in the system's TTS settings. Each its own step, like
@@ -1280,6 +1280,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // The speaker of piperChoice the last load asked for (a variant can name
     // one: PiperVoices.speakerOf), -1 for the voice's own default.
     @Volatile private var piperSpeaker: Long = -1L
+    // THE SUPERTONIC VOICE THE LAST LOAD CHOSE (owner, 2026-11-25: "super tonic
+    // ka full version"): its language and voice, as piperChoice is Piper's. At
+    // most one of the two is set; neither when an engine's client was chosen.
+    @Volatile private var supertonicChoice: SupertonicVoices.Choice? = null
+    private fun inAppChosen(): Boolean = piperChoice != null || supertonicChoice != null
     // The order PiperEngine stops by: this instance's serial above every earlier
     // instance's, then the utterance's generation (a new instance starts its
     // generations at 0 again).
@@ -1290,6 +1295,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // holds while Piper speaks, so the listener's checks read it as they read
     // an engine's.
     private val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE).also { it.state = 2 } }
+    private val supertonicWrapper: EngineWrapper by lazy { EngineWrapper(SupertonicVoices.ENGINE).also { it.state = 2 } }
 
     // `exact`: the variant is the one to load, as asked -- an app's own voice
     // (and its Test), never replaced by the main setup's variant for the same
@@ -1299,8 +1305,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (!outer) { voiceLoadFailed = false; voiceLoadLasting = false }
         insideLoadVoice.set(true)
         try {
-            if ((if (pkg.isEmpty()) lastEnginePkg else pkg) == PiperVoices.ENGINE) { loadPiper(locale, variant); return }
+            val target = if (pkg.isEmpty()) lastEnginePkg else pkg
+            if (target == PiperVoices.ENGINE) { supertonicChoice = null; loadPiper(locale, variant); return }
+            if (target == SupertonicVoices.ENGINE) { piperChoice = null; loadSupertonic(locale, variant); return }
             piperChoice = null
+            supertonicChoice = null
             loadVoiceImpl(pkg, locale, variant, dedicated, exact)
         } finally { if (!outer) insideLoadVoice.set(false) }
     }
@@ -1323,6 +1332,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + voice.key + " for " + locale }
         PiperEngine.preload(this, voice.key)
+    }
+    // A language set up on Supertonic: the language's code and the voice its
+    // variant names, when the model is on the phone and speaks the language. Not
+    // on the phone (deleted since) is a failure waiting will not mend: lasting.
+    // The model is loaded into memory now, on Supertonic's own thread.
+    private fun loadSupertonic(locale: java.util.Locale, variant: String) {
+        lastEnginePkg = SupertonicVoices.ENGINE
+        engineIndex = -1
+        val choice = try { SupertonicVoices.resolve(this, locale, variant) } catch (_: Throwable) { null }
+        supertonicChoice = choice
+        if (choice == null) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "No Supertonic voice on the phone for " + locale + " " + variant)
+            voiceLoadFailed = true
+            voiceLoadLasting = true
+            return
+        }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Supertonic " + choice.lang + " " + choice.style + " for " + locale }
+        SupertonicEngine.preload(this)
     }
 
     // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, read from
@@ -1729,8 +1756,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun recoverEngineNotReadyMain(rawPkg: String) {
         try {
             if (rawPkg.isEmpty() || rawPkg.equals("disable", true) || rawPkg == packageName) return
-            // Piper is no engine to bind or restore: it is spoken here.
-            if (rawPkg == PiperVoices.ENGINE) return
+            // An in-app voice (Piper, Supertonic) is no engine to bind or restore:
+            // it is spoken here.
+            if (InAppVoices.isInApp(rawPkg)) return
             val normPkg = normPkg(rawPkg)
             var wrapper: EngineWrapper? = null
             for (index in 0 until enginePool.size) { if (enginePool[index].pkg.equals(normPkg, true)) { wrapper = enginePool[index]; break } }
@@ -3046,7 +3074,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // the configured engine yet, which is not a failure.
     private fun normPkg(pkg: String): String = pkg.replace("-", "").replace("_", "")
     private fun walkPending(rawPkg: String): Boolean {
-        if (rawPkg == PiperVoices.ENGINE) return false
+        if (InAppVoices.isInApp(rawPkg)) return false
         if (initializingIndex >= walkList.size) return false
         val norm = normPkg(rawPkg)
         for (index in 0 until enginePool.size) {
@@ -3091,14 +3119,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // engine is back (its restore, the scan, its package broadcasts) and the
     // language is read with its own voice again. The startup walk's own
     // exemption (walkPending) is unchanged; Google mode never moves a setting.
-    // Piper is gone for good when no voice of it is left on the phone.
+    // An in-app voice is gone for good when nothing of it is left on the phone
+    // (Piper: no voice; Supertonic: no model).
     private fun engineGoneForGood(rawPkg: String): Boolean =
-        if (rawPkg == PiperVoices.ENGINE) (try { PiperVoices.installed(this).isEmpty() } catch (_: Throwable) { false })
+        if (InAppVoices.isInApp(rawPkg)) (try { !InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false })
         else rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)
     private fun engineUpAndAnswering(rawPkg: String): Boolean {
-        // A Piper chunk that failed to synthesize or play is not a lasting
+        // An in-app chunk that failed to synthesize or play is not a lasting
         // failure of the language's setting.
-        if (rawPkg == PiperVoices.ENGINE) return false
+        if (InAppVoices.isInApp(rawPkg)) return false
         val wrapper = wrapperFor(rawPkg) ?: return false
         return wrapper.state == 2 && !wrapper.restoring && !wrapper.processGone && wrapper.tts != null
     }
@@ -3178,7 +3207,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun load(rawPkg: String, loc: Locale): Pair<String, Locale>? {
             tried.add(normPkg(rawPkg))
             loadVoice(rawPkg, loc, "*Default", false)
-            return if (voiceLoadFailed || (engineIndex < 0 && piperChoice == null)) null else Pair(rawPkg, loc)
+            return if (voiceLoadFailed || (engineIndex < 0 && !inAppChosen())) null else Pair(rawPkg, loc)
         }
         // 1. the last full scan
         for (voice in voiceEntries()) {
@@ -3186,9 +3215,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (voice.parts.size < 2 || !usable(rawPkg)) continue
             val loc = voice.storedLocale ?: continue
             if (localeIso3(loc) != lang) continue
-            // A downloaded Piper voice of the language is ready whenever it is on
-            // the phone.
-            if (rawPkg == PiperVoices.ENGINE) { load(rawPkg, loc)?.let { return it }; continue }
+            // A downloaded in-app voice of the language (Piper, Supertonic) is
+            // ready whenever it is on the phone.
+            if (InAppVoices.isInApp(rawPkg)) { load(rawPkg, loc)?.let { return it }; continue }
             if (live(rawPkg) == null) { tried.add(normPkg(rawPkg)); recoverEngineNotReady(rawPkg); continue }
             load(rawPkg, loc)?.let { return it }
         }
@@ -3373,9 +3402,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // between a speak() and the engine's first audio, exactly when a fast
         // swipe lands.
         val pkg = speakingNow ?: return
-        // A Piper chunk: PiperEngine stops it (its inference and its track).
-        if (pkg == PiperVoices.ENGINE) {
-            try { PiperEngine.stop(orderOf(stoppingGeneration)) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper stop: " + ex.toString()) }
+        // An in-app chunk: its engine stops it (its inference and its track).
+        if (InAppVoices.isInApp(pkg)) {
+            try { InAppVoices.stop(pkg, orderOf(stoppingGeneration)) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice stop: " + ex.toString()) }
             return
         }
         try {
@@ -3531,15 +3560,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
             while (true) {
                 val pkg = stored[stringPreferencesKey("engine_$index")] ?: ""
                 if (pkg.isEmpty() || pkg == "end") break
-                if (pkg != defaultEngine && pkg != PiperVoices.ENGINE) rebuiltEngineList.add(pkg)
+                if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)
                 index++
             }
-            // NEVER A CLIENT FOR PIPER (2026-11-25). The phone language set up on a
-            // Piper voice made Piper the "default engine" here, and a TextToSpeech
-            // client for a name that is no installed engine binds the DEFAULT
-            // engine -- Easy Voice itself (AOSP initTts). Piper is spoken in this
-            // process (PiperEngine); the engine list is the one source of clients.
-            if (defaultEngine.isNotEmpty() && defaultEngine != "Disable" && defaultEngine != PiperVoices.ENGINE) {
+            // NEVER A CLIENT FOR AN IN-APP VOICE (2026-11-25). The phone language set
+            // up on a Piper or Supertonic voice made it the "default engine" here,
+            // and a TextToSpeech client for a name that is no installed engine binds
+            // the DEFAULT engine -- Easy Voice itself (AOSP initTts). Those voices
+            // are spoken in this process (PiperEngine, SupertonicEngine); the engine
+            // list is the one source of clients.
+            if (defaultEngine.isNotEmpty() && defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine)) {
                 rebuiltEngineList.add(0, defaultEngine)
             }
             if (rebuiltEngineList.isEmpty() && EngineFinder.builtInEngine.isNotEmpty()) {
@@ -4701,7 +4731,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     live
                 }
                 if (!loaded) return
-                prefetchedReady = engineIndex >= 0 || piperChoice != null
+                prefetchedReady = engineIndex >= 0 || inAppChosen()
                 prefetchedApp = next
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch app voice " + next.forcedLocale + " " + next.forcedVariant + " on " + engine + " ready=" + prefetchedReady }
             } catch (ex: Throwable) {
@@ -4732,7 +4762,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             try {
                 val stale = { myGeneration != synthesisGeneration || isStopped || isFlushed }
                 prefetchedResult = loadLanguage(lang, "", "", true, stale) ?: return
-                prefetchedReady = engineIndex >= 0 || piperChoice != null
+                prefetchedReady = engineIndex >= 0 || inAppChosen()
                 prefetchedLang = lang
                 // The number is the language's availability in Easy Voice's own
                 // list, not the engine's answer: a load the engine refused still
@@ -5382,7 +5412,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (prefetchedLang != loadLang) return
                 if (prefetchedResult == TextToSpeech.LANG_NOT_SUPPORTED || prefetchedResult == TextToSpeech.LANG_MISSING_DATA) return
             }
-            if (piperChoice != null) return
+            if (inAppChosen()) return
             val index = engineIndex
             if (index < 0 || index >= enginePool.size) return
             val wrapper = enginePool[index]
@@ -5512,51 +5542,59 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
             }
-            // A PIPER VOICE (owner, 2026-11-25): the chunk is spoken here, by
-            // PiperEngine, with the same id, listener, commit and rate, pitch and
-            // volume an engine's chunk gets; its end comes from its own track
+            // A VOICE EASY VOICE SPEAKS ITSELF -- Piper's or Supertonic's (owner,
+            // 2026-11-25): the chunk is spoken here, by PiperEngine or
+            // SupertonicEngine, with the same id, listener, commit and rate, pitch
+            // and volume an engine's chunk gets; its end comes from its own track
             // (onDone at the last frame), and a failure is handed over like an
             // engine's (onError -> handOver -> another engine for this chunk).
             val piperVoice = piperChoice
             val piperVoiceSpeaker = piperSpeaker
-            if (piperVoice != null) {
-                val piperLang = if (bypassed) chunk.iso3() else effectiveLang
-                val piperParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(piperLang)
+            val supertonicVoice = if (piperVoice == null) supertonicChoice else null
+            if (piperVoice != null || supertonicVoice != null) {
+                val ownEngine = if (piperVoice != null) PiperVoices.ENGINE else SupertonicVoices.ENGINE
+                val ownName = if (piperVoice != null) "Piper " + piperVoice.key else "Supertonic " + supertonicVoice?.lang + " " + supertonicVoice?.style
+                val ownLang = if (bypassed) chunk.iso3() else effectiveLang
+                val ownParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(ownLang)
                 if (currentChunk == 1) chunkCounter = 1
-                val piperId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
-                val piperListener = makeListener(piperWrapper, piperId, null, effectiveLang, chunkAppVoice)
-                currentListener = piperListener
+                val ownId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+                val ownListener = makeListener(if (piperVoice != null) piperWrapper else supertonicWrapper, ownId, null, effectiveLang, chunkAppVoice)
+                currentListener = ownListener
                 if (isStopped || isFlushed) return
                 if (first) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Current engine: Piper " + piperVoice.key }
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { piperId }
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Current engine: " + ownName }
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { ownId }
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 1: " + chunkText }
                 } else EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + chunkText }
                 // The same commit as an engine's speak: an interrupt before it and
-                // nothing is spoken; after it, onStop finds speakingPkg = Piper and
-                // stops PiperEngine up to this utterance.
+                // nothing is spoken; after it, onStop finds speakingPkg = this
+                // engine and stops it up to this utterance.
                 // Written as "live", not as the engine commit's "!= ... false" line:
                 // that line is the one tools/check/selftest.sh breaks to wake #30,
                 // and a twin of it here would take the hit instead (as 2026-11-19).
-                val piperCommitted = synchronized(syncLock) {
+                val ownCommitted = synchronized(syncLock) {
                     val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
-                    if (live) speakingPkg = PiperVoices.ENGINE
+                    if (live) speakingPkg = ownEngine
                     live
                 }
-                if (!piperCommitted) return
+                if (!ownCommitted) return
+                val ownRate = sysRate * (ownParams[0] / 100.0f)
+                val ownPitch = sysPitch * (ownParams[1] / 100.0f)
+                val ownVolume = requestVolume * (ownParams[2] / 100.0f)
+                val ownAttributes = inAppAttributes(isForceAccessibility, isStripAudioAttr)
                 try {
-                    PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
-                        sysRate * (piperParams[0] / 100.0f), sysPitch * (piperParams[1] / 100.0f),
-                        requestVolume * (piperParams[2] / 100.0f), piperAttributes(isForceAccessibility, isStripAudioAttr),
-                        orderOf(myGeneration), piperId, piperListener, piperVoiceSpeaker))
+                    if (piperVoice != null) PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
+                        ownRate, ownPitch, ownVolume, ownAttributes, orderOf(myGeneration), ownId, ownListener, piperVoiceSpeaker))
+                    else if (supertonicVoice != null) SupertonicEngine.speak(this, SupertonicEngine.Request(supertonicVoice.lang, supertonicVoice.style,
+                        chunkText, ownRate, ownPitch, ownVolume, ownAttributes, orderOf(myGeneration), ownId, ownListener))
                 } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper speak: " + ex.toString())
-                    if (retryChunkElsewhere(PiperVoices.ENGINE, "Piper could not take the chunk", FAIL_SPEAK)) return
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, ownName + " speak: " + ex.toString())
+                    if (retryChunkElsewhere(ownEngine, ownName + " could not take the chunk", FAIL_SPEAK)) return
                     if (first) { finishCallback(callback); unlockSynthesis("12") } else endSynthesis(callback, "5")
                     return
                 }
                 // An interrupt between the commit and the hand-over: stopped again.
-                if (isFlushed) { PiperEngine.stop(orderOf(myGeneration)); return }
+                if (isFlushed) { InAppVoices.stop(ownEngine, orderOf(myGeneration)); return }
                 if (first) reportSynthesisWork(System.nanoTime() - workStart)
                 // As after an engine accepts a chunk: the next chunk's language
                 // loads while this one is made and played.
@@ -5820,23 +5858,29 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     //  SHUTDOWN
     // ==========================================================================
-    // THE PIPER VOICES THE LANGUAGE LIST USES, LOADED AS THE SERVICE STARTS
-    // (owner, 2026-11-25): a model takes a second or two to load, and the first
-    // utterance after a reboot or a kill should not wait for it. At most three
-    // (PiperEngine keeps three split voices, two whole), the order the list has
-    // them in, on Piper's own thread; the list is read here, the voices on the
-    // phone off this thread.
-    private fun preloadPiperVoices() {
+    // THE PIPER VOICES AND THE SUPERTONIC MODEL THE LANGUAGE LIST USES, LOADED AS
+    // THE SERVICE STARTS (owner, 2026-11-25): a model takes a second or two to
+    // load, and the first utterance after a reboot or a kill should not wait for
+    // it. At most three Piper voices (PiperEngine keeps three split voices, two
+    // whole), the order the list has them in, on Piper's own thread; Supertonic
+    // on its own; the list is read here, the voices on the phone off this thread.
+    private fun preloadInAppVoices() {
         val wanted = ArrayList<Pair<java.util.Locale, String>>()
+        var supertonicWanted = false
         synchronized(LangStore.languages) {
             for (index in 0 until LangStore.languages.size) {
                 val entry = LangStore.languages[index]
-                if (entry.disabled || entry.enginePkg != PiperVoices.ENGINE) continue
+                if (entry.disabled) continue
+                if (entry.enginePkg == SupertonicVoices.ENGINE) { supertonicWanted = true; continue }
+                if (entry.enginePkg != PiperVoices.ENGINE) continue
                 val loc = parseVoiceNameAsLocale(entry.localeTag) ?: continue
                 wanted.add(loc to entry.variant)
             }
         }
         backgroundWork.launch {
+            // Supertonic is one model for every language: loaded once if any
+            // language uses it (SupertonicEngine.preload).
+            if (supertonicWanted && SupertonicVoices.isInstalled(this@EasyVoiceTtsService)) SupertonicEngine.preload(this@EasyVoiceTtsService)
             val keys = LinkedHashSet<String>()
             for ((loc, variant) in wanted) PiperVoices.resolve(this@EasyVoiceTtsService, loc, variant)?.let { keys.add(it.key) }
             for (key in keys.take(3)) PiperEngine.preload(this@EasyVoiceTtsService, key)
@@ -5848,15 +5892,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     // MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is
-    // tens of megabytes, given back here (the next Piper chunk loads its voice
-    // again). Only at the levels that mean the system is about to kill: a screen
+    // tens of megabytes and Supertonic's model about 400, given back here (the
+    // next chunk loads its voice again). Only at the levels that mean the system is about to kill: a screen
     // of ours closing (UI_HIDDEN) is not one.
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
         val critical = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
-        if (critical) try { PiperEngine.trim() } catch (_: Throwable) {}
+        if (critical) {
+            try { PiperEngine.trim() } catch (_: Throwable) {}
+            try { SupertonicEngine.trim() } catch (_: Throwable) {}
+        }
     }
     override fun onDestroy() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDestroy" }
@@ -5880,6 +5927,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         hintSession = null
         try { for (index in 0 until enginePool.size) enginePool[index].release() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "engine shutdown: " + ex.toString()) }
         try { PiperEngine.release() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper release: " + ex.toString()) }
+        try { SupertonicEngine.release() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Supertonic release: " + ex.toString()) }
         // A client still connecting is in no wrapper yet: its init has not
         // arrived. Its init callback, posted or not yet sent, is dropped with the
         // main handler's messages below, and nothing else would ever release it.

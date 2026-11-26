@@ -6,9 +6,6 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.media.PlaybackParams
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
@@ -55,16 +52,13 @@ object PiperNative {
 //  screen reader's text is text: wiki markup would be read as phonemes), and
 //  Arabic's diacritizer (another model; Arabic reads without it).
 //
-//  THE SOUND IS PLAYED HERE, AND IT HAS TO BE. Every other engine plays its own
-//  audio and tells us when it is done; Piper is not another app, and the
-//  utterance's SynthesisCallback cannot carry it in order with other engines'
-//  chunks (one start() per utterance, one sample rate, and no "played" signal).
-//  So a Piper chunk plays on our own AudioTrack, and its end is an EVENT: the
-//  track's marker at the chunk's last frame (onMarkerReached) -- no clock.
+//  THE SOUND IS PLAYED HERE, AND IT HAS TO BE: by the in-app player
+//  (InAppPlayer.kt, which says why), its end an EVENT -- the track's marker at
+//  the chunk's last frame, no clock.
 //
 //  Two threads: "EasyVoicePiper" turns text into sound (and loads voices), and
-//  "EasyVoicePiperPlay" writes the sound and receives the marker, so a long
-//  chunk's next piece is made while this one plays.
+//  the player's "EasyVoicePiperPlay" writes the sound and receives the marker,
+//  so a long chunk's next piece is made while this one plays.
 //
 //  STOP is by ORDER: every request carries the utterance's order (rising, also
 //  across service instances), and stop(order) ends every request up to it -- a
@@ -76,16 +70,19 @@ object PiperEngine {
         val key: String,
         val text: String,
         val rate: Float,
-        val pitch: Float,
-        val volume: Float,
-        val attributes: AudioAttributes,
-        val order: Long,
-        val id: String,
-        val listener: UtteranceProgressListener,
+        override val pitch: Float,
+        override val volume: Float,
+        override val attributes: AudioAttributes,
+        override val order: Long,
+        override val id: String,
+        override val listener: UtteranceProgressListener,
         // The speaker of a voice with several (PiperVoices.speakerOf); -1: the
         // voice's own default.
         val speaker: Long = -1L
-    )
+    ) : InAppPlayer.Item {
+        // Piper makes the whole rate itself (length_scale).
+        override val speed: Float get() = 1f
+    }
 
     private class Config(json: JSONObject) {
         val sampleRate: Int = json.getJSONObject("audio").getInt("sample_rate")
@@ -139,13 +136,12 @@ object PiperEngine {
     private val synthHandler: Handler by lazy {
         HandlerCompat.createAsync(HandlerThread("EasyVoicePiper", Process.THREAD_PRIORITY_AUDIO).also { it.start() }.looper)
     }
-    private val playHandler: Handler by lazy {
-        HandlerCompat.createAsync(HandlerThread("EasyVoicePiperPlay", Process.THREAD_PRIORITY_AUDIO).also { it.start() }.looper)
-    }
+    // The sound is played, and its stop order kept, by the in-app player
+    // (InAppPlayer.kt, shared with Supertonic), on its own thread.
+    private val player = InAppPlayer("EasyVoicePiperPlay")
 
     // Everything up to this order is stopped.
-    @Volatile private var stoppedThrough = Long.MIN_VALUE
-    private fun stopped(order: Long) = order <= stoppedThrough
+    private fun stopped(order: Long) = player.stopped(order)
 
     // ----- the voices in memory (synthesis thread only) --------------------
 
@@ -765,181 +761,32 @@ object PiperEngine {
                 if (voice.decoder != null) {
                     streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker) { sound ->
                         val pcm = level(voice, sound)
-                        playHandler.post { write(request, voice.config.sampleRate, pcm) }
+                        player.play(request, voice.config.sampleRate, pcm)
                     }
                     continue
                 }
                 val pcm = infer(voice, piece, lengthScale, request.order, request.speaker)
-                playHandler.post { write(request, voice.config.sampleRate, pcm) }
+                player.play(request, voice.config.sampleRate, pcm)
             }
-            playHandler.post { finish(request) }
+            player.end(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran
         } catch (ex: Throwable) {
             if (stopped(request.order)) return
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper could not speak with " + request.key + ": " + ex.toString())
-            playHandler.post {
-                if (!stopped(request.order)) request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
-            }
-        }
-    }
-
-    // ----- playback (play thread only, except stop's pause) -------------------
-
-    private val trackLock = Any()
-    private var track: AudioTrack? = null
-    private var trackRate = 0
-    private var trackAttributes: AudioAttributes? = null
-    private var trackPitch = 1f
-    // The request whose sound is on the track now, the head position where it
-    // began, the frames written for it, and whether onStart was sent.
-    private var playing: Request? = null
-    @Volatile private var playingOrder = Long.MIN_VALUE
-    private var playBase = 0
-    private var playFrames = 0
-    private var marked: Request? = null
-
-    private val markerListener = object : AudioTrack.OnPlaybackPositionUpdateListener {
-        override fun onMarkerReached(t: AudioTrack?) {
-            val done = marked ?: return
-            marked = null
-            if (playing === done) playing = null
-            if (!stopped(done.order)) done.listener.onDone(done.id)
-        }
-        override fun onPeriodicNotification(t: AudioTrack?) {}
-    }
-
-    private fun trackFor(rate: Int, attributes: AudioAttributes): AudioTrack {
-        val held = track
-        if (held != null && trackRate == rate && trackAttributes == attributes && held.state == AudioTrack.STATE_INITIALIZED) return held
-        synchronized(trackLock) {
-            track = null
-            held?.let { try { it.release() } catch (_: Throwable) {} }
-        }
-        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val made = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(min, rate / 10 * 2))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-        made.setPlaybackPositionUpdateListener(markerListener, playHandler)
-        synchronized(trackLock) { track = made }
-        trackRate = rate
-        trackAttributes = attributes
-        trackPitch = 1f
-        return made
-    }
-
-    private fun write(request: Request, rate: Int, pcm: ShortArray) {
-        if (stopped(request.order)) { flushIfStopped(); return }
-        val t: AudioTrack
-        try {
-            if (playing !== request) {
-                // A new chunk: the track is idle (the chunk before ended at its
-                // marker, or was stopped and flushed).
-                t = trackFor(rate, request.attributes)
-                synchronized(trackLock) {
-                    if (stopped(request.order)) return
-                    playingOrder = request.order
-                    if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
-                }
-                if (request.pitch != trackPitch) {
-                    try { t.playbackParams = PlaybackParams().setSpeed(1f).setPitch(request.pitch.coerceIn(0.25f, 4f)); trackPitch = request.pitch }
-                    catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper pitch: " + ex.toString()) }
-                }
-                t.setVolume(request.volume.coerceIn(0f, 1f))
-                playing = request
-                playBase = t.playbackHeadPosition
-                playFrames = 0
-                request.listener.onStart(request.id)
-            } else t = track ?: return
-            var offset = 0
-            val piece = (rate / 10).coerceAtLeast(256)
-            while (offset < pcm.size) {
-                if (stopped(request.order)) { flushIfStopped(); return }
-                val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
-                if (n < 0) throw IllegalStateException("AudioTrack.write = " + n)
-                if (n == 0 && stopped(request.order)) { flushIfStopped(); return }
-                offset += n
-                playFrames += n
-            }
-        } catch (ex: Throwable) {
-            if (stopped(request.order)) return
-            // Not stop(order): the utterance goes on (the chunk is retried on
-            // another engine, and a later chunk may be Piper's again).
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper playback: " + ex.toString())
-            dropTrackContent()
-            request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
-        }
-    }
-
-    // The chunk's sound is all written: its end is the marker at its last frame.
-    private fun finish(request: Request) {
-        if (stopped(request.order)) { flushIfStopped(); return }
-        val t = track
-        if (playing !== request || t == null || playFrames == 0) {
-            // Nothing was heard (a chunk of nothing but punctuation can be silent).
-            if (playing !== request) request.listener.onStart(request.id)
-            playing = null
-            request.listener.onDone(request.id)
-            return
-        }
-        try {
-            // A stream track does not start until its buffer is full once
-            // (AudioFlinger's start threshold; AOSP's own BlockingAudioTrack stops
-            // short utterances for the same reason): a chunk shorter than the
-            // buffer is filled out with silence.
-            val capacity = t.bufferCapacityInFrames
-            if (playFrames < capacity) {
-                val pad = ShortArray(capacity - playFrames)
-                var offset = 0
-                while (offset < pad.size) {
-                    if (stopped(request.order)) { flushIfStopped(); return }
-                    val n = t.write(pad, offset, pad.size - offset)
-                    if (n <= 0) break
-                    offset += n
-                    playFrames += n
-                }
-            }
-            marked = request
-            t.notificationMarkerPosition = playBase + playFrames
-        } catch (ex: Throwable) {
-            if (stopped(request.order)) return
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper playback end: " + ex.toString())
-            dropTrackContent()
-            request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
-        }
-    }
-
-    // On the play thread: whatever a stopped chunk left on the track goes.
-    private fun flushIfStopped() {
-        val current = playing ?: return
-        if (!stopped(current.order)) return
-        dropTrackContent()
-    }
-    private fun dropTrackContent() {
-        playing = null
-        marked = null
-        synchronized(trackLock) {
-            val t = track ?: return
-            try { t.pause(); t.flush() } catch (_: Throwable) {}
+            player.fail(request, TextToSpeech.ERROR_SYNTHESIS)
         }
     }
 
     // Ends every request up to `order`, at once: a running inference is told to
-    // terminate, the track is paused (a write in progress returns), and the play
-    // thread flushes what was written. A newer utterance's sound is not touched.
+    // terminate, and the player pauses the track (a write in progress returns)
+    // and flushes what was written. A newer utterance's sound is not touched.
     @JvmStatic fun stop(order: Long) {
-        if (order > stoppedThrough) stoppedThrough = order
+        player.markStopped(order)
         synchronized(runLock) {
             try { if (currentRunOrder <= order) currentRun?.setTerminate(true) } catch (_: Throwable) {}
         }
-        synchronized(trackLock) {
-            if (playingOrder <= order) try { track?.pause() } catch (_: Throwable) {}
-        }
-        playHandler.post { flushIfStopped() }
+        player.stop(order)
     }
 
     // The voice was deleted: it is unloaded.
@@ -964,15 +811,6 @@ object PiperEngine {
     @JvmStatic fun release() {
         stop(Long.MAX_VALUE - 1)
         trim()
-        playHandler.post {
-            synchronized(trackLock) {
-                try { track?.release() } catch (_: Throwable) {}
-                track = null
-            }
-            trackRate = 0
-            trackAttributes = null
-            playing = null
-            marked = null
-        }
+        player.release()
     }
 }

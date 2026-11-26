@@ -78,7 +78,7 @@ object EngineFinder {
     @JvmStatic
     fun engineLabel(ctx: Context, pkg: String?): String {
         if (pkg.isNullOrEmpty()) return friendlyName(pkg)
-        if (pkg == PiperVoices.ENGINE) return PiperVoices.ENGINE_NAME
+        InAppVoices.engineName(pkg)?.let { return it }
         scanLabelOf(pkg)?.takeIf { it.isNotBlank() }?.let { return it }
         labelCache[pkg]?.let { return it }
         val label = installedEngines(ctx, pkg).firstOrNull()?.label?.takeIf { it.isNotBlank() }
@@ -399,36 +399,36 @@ object EngineFinder {
         val apply = heldApply
         heldApply = null
         if (apply != null) try { apply() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the scan: " + ex.toString()) }
-        if (piperOwed) applyPiperVoices()
+        if (inAppOwed) applyInAppVoices()
     }
-    // THE DOWNLOADED PIPER VOICES JOIN THE VOICE ROWS (owner, 2026-11-25). A
-    // download or a delete changes them; they are put into the last scan's rows
-    // the way a scan's result is applied -- now while the main screen is in
-    // front or no screen of ours shows, else when it is back or the app closes
-    // (applyHeld) -- so a screen holding entries of the language list is never
-    // rebuilt under. Every scan result and the saved scan bring them too.
-    @Volatile private var piperOwed = false
-    @JvmStatic fun piperVoicesChanged(ctx: Context) {
+    // THE DOWNLOADED PIPER AND SUPERTONIC VOICES JOIN THE VOICE ROWS (owner,
+    // 2026-11-25). A download or a delete changes them; they are put into the
+    // last scan's rows the way a scan's result is applied -- now while the main
+    // screen is in front or no screen of ours shows, else when it is back or the
+    // app closes (applyHeld) -- so a screen holding entries of the language list
+    // is never rebuilt under. Every scan result and the saved scan bring them too.
+    @Volatile private var inAppOwed = false
+    @JvmStatic fun inAppVoicesChanged(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext
         globalTimeoutHandler.post {
-            piperOwed = true
-            if (mayApplyNow()) applyPiperVoices()
+            inAppOwed = true
+            if (mayApplyNow()) applyInAppVoices()
         }
     }
-    private fun applyPiperVoices() {
-        piperOwed = false
+    private fun applyInAppVoices() {
+        inAppOwed = false
         val ctx = appContext ?: return
         // No scan applied in this process yet: the scan (or the saved one) brings
         // them, and nothing may be written over the stored lists before it.
         if (scanFlow.value.applied == 0) return
         try {
-            lastScanVoices = lastScanVoices.filter { it.pkg != PiperVoices.ENGINE } + PiperVoices.rows(ctx)
+            lastScanVoices = lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) } + InAppVoices.rows(ctx)
             LangStore.ensureList(ctx, EasyVoiceTtsService.modeInt)
             LangStore.persistAll(ctx)
             scanFlow.update { it.copy(applied = it.applied + 1) }
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voices applied to the voice rows" }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "In-app voices applied to the voice rows" }
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the Piper voices: " + ex.toString())
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the in-app voices: " + ex.toString())
         }
     }
     private val appScreens = object : DefaultLifecycleObserver {
@@ -656,10 +656,10 @@ object EngineFinder {
         val groups = saved.groups.filter { it.pkg in installed }
             .map { ScanVoice(it.pkg, it.engineName, it.locale, ArrayList(it.variants)) }
         val voices = saved.voices.filterKeys { it in installed }
-        val piper = try { PiperVoices.rows(app) } catch (_: Throwable) { emptyList() }
+        val inApp = InAppVoices.rows(app)
         globalTimeoutHandler.post {
             if (scanFlow.value.applied > 0) return@post
-            lastScanVoices = groups + piper
+            lastScanVoices = groups + inApp
             lastScanEngines = engines
             knownVoices = voices
             lastSavedMemory = text
@@ -742,9 +742,9 @@ object EngineFinder {
                 if (key.length != 3 || value !is String || !EasyVoiceTtsService.backupFor(key)) continue
                 val parts = value.split("#")
                 if (parts.size < 2 || parts[0].isEmpty() || parts[0].equals("disable", true) || isSelfEngine(parts[0])) continue
-                // A Piper voice is no installed engine: the speaking path finds a
+                // An in-app voice is no installed engine: the speaking path finds a
                 // deleted one itself (lasting, for Invert TTS).
-                if (parts[0] == PiperVoices.ENGINE) continue
+                if (InAppVoices.isInApp(parts[0])) continue
                 if (isTtsEngine(ctx, parts[0], whenUnknown = true)) continue
                 val replacement = voices.firstOrNull { !isSelfEngine(it.pkg) && it.pkg != parts[0] && iso3Of(it.locale) == key } ?: continue
                 editor[stringPreferencesKey(key)] = replacement.pkg + "#" + replacement.locale.toString()
@@ -909,7 +909,7 @@ object EngineFinder {
             val sorted = LangStore.sortedByName(langs) { displayNames[it] ?: it }
             val orderedLangs: Set<String> = LinkedHashSet(sorted)
             lastScanVoices = voiceEntries.filter { !notRead.contains(it.pkg) && it.pkg !in gone } + keptVoices +
-                (try { PiperVoices.rows(ctx) } catch (_: Throwable) { emptyList() })
+                InAppVoices.rows(ctx)
             lastScanEngines = surviving
             // An engine read now gives its voices; one not read keeps those it had.
             val previousVoices = knownVoices
@@ -935,7 +935,7 @@ object EngineFinder {
             // memory. Only the snapshot is taken here (each row's names copied);
             // the JSON is built, compared and written on the write queue.
             val saved = ScanMemory.Saved(lastScanEngines,
-                lastScanVoices.filter { it.pkg != PiperVoices.ENGINE }
+                lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }
                     .map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants.toList()) }, knownVoices)
             LangStore.saveScanMemory(ctx) {
                 val memory = ScanMemory.encode(saved)
