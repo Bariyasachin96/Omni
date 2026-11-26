@@ -167,13 +167,6 @@ class VoiceSetupActivity : EvActivity() {
             if (own.isNotEmpty() || EngineFinder.builtInEngine.isEmpty()) return own
             pkg = EngineFinder.builtInEngine
         }
-        // A Supertonic voice: Supertone's own sentence for the language
-        // (SupertonicVoices.sample), one for each of its 31.
-        if (pkg == SupertonicVoices.ENGINE) {
-            val own = SupertonicVoices.sample(this, locale)
-            if (own.isNotEmpty() || EngineFinder.builtInEngine.isEmpty()) return own
-            pkg = EngineFinder.builtInEngine
-        }
         val key = EngineSample.key(pkg, locale)
         val hit = EngineSample.cached(key)
         if (hit != null) return hit

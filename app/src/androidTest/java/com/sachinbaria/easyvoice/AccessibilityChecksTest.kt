@@ -993,57 +993,11 @@ class AccessibilityChecksTest {
         rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
     }
 
-    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25: "Piper voice ka section alag
-    // aur yah Jo super tonic Hai Uska section alag"): its two buttons, each with
-    // its sentence.
+    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25): its button, with its
+    // sentence (Supertonic's went with Supertonic, 2026-11-26).
     @Test
     fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onPiper = { }, onSupertonic = { }) }
+        check { DownloadVoicesScreen(onPiper = { }) }
         rule.onNodeWithContentDescription("Piper voices").assertExists()
-        rule.onNodeWithContentDescription("Supertonic voices").assertExists()
-    }
-
-    // THE DOWNLOAD SUPERTONIC VOICES SCREEN, in each of its states: not on the
-    // phone (Download, no Preview: it is made on the phone), downloading (Cancel
-    // and the progress line), on the phone (Preview and Delete), and a preview
-    // being made (Stop preview and its line).
-    private fun supertonicScreen(installed: Boolean, progress: SupertonicVoices.Progress? = null, failure: Int? = null, previewState: Int = 0) {
-        check {
-            SupertonicVoicesScreen(installed, progress, failure, previewState,
-                onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { })
-        }
-    }
-
-    @Test
-    fun supertonicVoicesNotDownloaded() {
-        supertonicScreen(installed = false)
-        rule.onNodeWithContentDescription("Download").assertExists()
-        rule.onNodeWithContentDescription("Preview").assertDoesNotExist()
-    }
-
-    @Test
-    fun supertonicVoicesDownloading() {
-        supertonicScreen(installed = false, progress = SupertonicVoices.Progress(50, 100))
-        rule.onNodeWithContentDescription("Cancel download").assertExists()
-        rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
-    }
-
-    @Test
-    fun supertonicVoicesDownloaded() {
-        supertonicScreen(installed = true)
-        rule.onNodeWithContentDescription("Preview").assertExists()
-        rule.onNodeWithContentDescription("Delete").assertExists()
-    }
-
-    @Test
-    fun supertonicVoicesPreparingPreview() {
-        supertonicScreen(installed = true, previewState = 1)
-        rule.onNodeWithContentDescription("Stop preview").assertExists()
-        rule.onNodeWithText("Making the preview.").assertExists()
-    }
-
-    @Test
-    fun supertonicVoicesNoSpace() {
-        supertonicScreen(installed = false, failure = R.string.supertonic_failed_space)
     }
 }

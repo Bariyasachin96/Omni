@@ -88,15 +88,9 @@ object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
     const val ENGINE_NAME = "Piper"
 }
-// The inbuilt Supertonic voices (2026-11-25): likewise.
-object SupertonicVoices {
-    const val ENGINE = "com.sachinbaria.easyvoice.supertonic"
-    const val ENGINE_NAME = "Supertonic"
-}
 object InAppVoices {
     fun engineName(pkg: String?): String? = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.ENGINE_NAME
-        SupertonicVoices.ENGINE -> SupertonicVoices.ENGINE_NAME
         else -> null
     }
 }

@@ -2,7 +2,6 @@ package com.sachinbaria.easyvoice
 
 import android.content.Intent
 import android.os.Bundle
-import android.text.format.Formatter
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
@@ -22,9 +20,9 @@ import androidx.compose.ui.unit.dp
 //
 //  More options -> Download voices: the voices Easy Voice downloads and speaks
 //  itself, one button each, each opening its own screen -- Piper's (a language,
-//  a voice, a quality; each voice its own download) and Supertonic's (31
-//  languages and 10 voices in one download). A sentence under each says what it
-//  is, read on its own swipe after the button.
+//  a voice, a quality; each voice its own download). A sentence under each says
+//  what it is, read on its own swipe after the button. Supertonic's button stood
+//  here from 2026-11-25 and went with Supertonic on 2026-11-26 (owner).
 // ==========================================================================
 class DownloadVoicesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,8 +30,7 @@ class DownloadVoicesActivity : EvActivity() {
         setContent {
             EasyVoiceTheme {
                 DownloadVoicesScreen(
-                    onPiper = { startActivity(Intent(this, PiperVoicesActivity::class.java)) },
-                    onSupertonic = { startActivity(Intent(this, SupertonicVoicesActivity::class.java)) }
+                    onPiper = { startActivity(Intent(this, PiperVoicesActivity::class.java)) }
                 )
             }
         }
@@ -41,17 +38,12 @@ class DownloadVoicesActivity : EvActivity() {
 }
 
 @Composable
-fun DownloadVoicesScreen(onPiper: () -> Unit, onSupertonic: () -> Unit) {
-    val context = LocalContext.current
+fun DownloadVoicesScreen(onPiper: () -> Unit) {
     ResponsiveContent {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             SectionHeader(stringResource(R.string.download_voices_title))
             ActionButton(stringResource(R.string.download_piper_button), 0, onPiper)
             SettingDescription(stringResource(R.string.download_piper_description))
-            OptionGap()
-            ActionButton(stringResource(R.string.download_supertonic_button), 0, onSupertonic)
-            SettingDescription(stringResource(R.string.download_supertonic_description,
-                Formatter.formatShortFileSize(context, SupertonicVoices.downloadSize)))
         }
     }
 }

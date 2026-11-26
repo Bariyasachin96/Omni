@@ -137,7 +137,7 @@ object PiperEngine {
         HandlerCompat.createAsync(HandlerThread("EasyVoicePiper", Process.THREAD_PRIORITY_AUDIO).also { it.start() }.looper)
     }
     // The sound is played, and its stop order kept, by the in-app player
-    // (InAppPlayer.kt, shared with Supertonic), on its own thread.
+    // (InAppPlayer.kt), on its own thread.
     private val player = InAppPlayer("EasyVoicePiperPlay")
 
     // Everything up to this order is stopped.

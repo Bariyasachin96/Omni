@@ -1761,43 +1761,14 @@ with If nodes and an old export's names, low, x_low and medium with sid, high, a
 voice) against Piper's own `split_model` at the same latent, and the app's `streamPiece` against the whole model,
 noise 0; `level`'s four checks.
 
-## 47. A Supertonic voice is spoken in this process exactly as Supertone's SDK makes it
+## 47. RETIRED 2026-11-26: Supertonic is removed, whole
 
-Owner, 2026-11-25 (*"download voice ... Piper voice ka section alag aur yah Jo super tonic Hai Uska section alag ...
-super tonic ka full version chahiye bilkul theek hai jismein Sare bhashaon ke sare voices aur sab Kuchh"*).
-Supertone's Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M) is ONE model for 31 languages and 10
-preset voices, downloaded whole on the phone (More options -> Download voices -> Supertonic voices) at the revision
-Supertone's own SDK pins (`724fb5ab`, supertonic 1.3.1 `config.py`), each file checked by size and SHA-256 / git blob
-hash. It is kept under the engine name `SupertonicVoices.ENGINE`, **no installed package**, and #46's rule holds for it
-word for word: no TextToSpeech client is ever built for it (`InAppVoices.isInApp` names both in-app engines and every
-check of #46 asks it; invariants.sh #38, three selftest negatives).
-
-**Rows:** 31 voice rows (one per language), the 10 voices (`M1`..`M5`, `F1`..`F5`; `*Default` = `M1`, the SDK's
-default voice) as each row's variants, labelled "Male 1" ... "Female 5".
-
-**The speaking path is the SDK's, step for step** (core.py `Supertonic.__call__`, pipeline.py `TTS.synthesize`,
-utils.py `chunk_text`, core.py `UnicodeProcessor`): `SupertonicText.chunkText` / `preprocess` / `ids` with Python's
-meanings written out (`str.isspace`, `\w`, `len` in code points), then `SupertonicEngine.infer`: duration / speed,
-text embedding, 8 flow-matching steps (the SDK's default) from noise, vocoder, float32 arithmetic as numpy's; chunks
-joined with 0.3 s of silence. Rules that must hold:
-- **the rate**: the model makes `1.05 x rate` within the SDK's 0.7..2.0; the player plays the rest (PlaybackParams),
-  exactly 1 when the model makes it all;
-- **what the SDK refuses, Easy Voice reads** (`readable`): a character the SDK's `validate_text` refuses is dropped if
-  it is a joiner or a mark, made its ASCII digit if it is a digit, else a space -- and a text the SDK accepts is not
-  changed by one character;
-- **two cuts the SDK does not make, both only where it would read too long a piece at once**: a chunk the SDK left
-  longer than its own chunk length (no ". " in it: Hindi's danda, Japanese's 。) is cut at sentence ends, clause marks,
-  spaces; and the first piece is at most `FIRST_PIECE` (100) characters, cut at a sentence end, so the first word
-  is heard sooner (the model makes a piece's whole sound before any plays);
-- **a piece with nothing to say** (emoji only: the SDK would read the period it adds to an empty text) makes no sound;
-- **its sound plays on the shared in-app player** (`InAppPlayer`, Piper's own player moved into a class, one per
-  engine): its end the marker at the last frame, stop by order.
-
-**Proof:** `tools/verify/supertonic/run.sh` -- the app's own SupertonicText and lifted infer against supertonic 1.3.1
-itself, on Supertone's demo texts in all 31 languages, every cleaning rule, and 20,000 random texts (20,902 in all,
-9,481 the SDK takes and 11,421 it refuses): chunks, cleaned text, ids IDENTICAL, readable() as stated, pieces keep every character; `charReadable` against `validate_text` for
-every code point (differences only in characters one of the two Unicode versions does not have); the sound of 16
-chunks (10 languages, 6 voices, speeds 0.7 to 2.0, a text of several chunks) with the SDK's own recorded
-noise: largest difference 0.0, and TTS.synthesize equal to those chunks joined with 0.3 s of silence.
-`EV_NEG=nfkd|period|space|abbrev|quotes|paragraph|speed|steps|mask` all FAIL. speakpipe, prefetch, voicenow,
-invert, restore, enginefinder, scansched pass with Supertonic stand-ins.
+The owner, 2026-11-26: *"super tonic chahie hi nahin ... latency bahut aati hai super tonic mein ... pura super
+tonic ka jo humne banaya tha vah hata do"*. Everything #47 described is gone: `SupertonicEngine`, `SupertonicText`,
+`SupertonicVoices`, `SupertonicVoicesActivity`, `assets/supertonic/`, its strings, its manifest entry, its tests,
+`tools/verify/supertonic/`, and every routing branch (`supertonicChoice`, `loadSupertonic`, `supertonicWrapper`).
+What it introduced for in-app engines in general stays, Piper-only: `InAppPlayer` (Piper's player) and
+`InAppVoices` (#46's checks; `isInApp` names `PiperVoices.ENGINE` alone, invariants.sh #38). A phone that had the
+model downloaded keeps `files/supertonic/` until the app's data is cleared or the app is reinstalled: nothing
+reads it any more. A language set up on a Supertonic voice finds no engine of that name and falls back as any
+missing engine does (Invert TTS, or silence until another voice is picked in Voice setup).

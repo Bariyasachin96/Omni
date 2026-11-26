@@ -375,16 +375,10 @@ object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
     fun installed(ctx: Any?): List<Any> = emptyList()
 }
-// The inbuilt Supertonic voices (2026-11-25): likewise, with no model on the phone.
-object SupertonicVoices {
-    const val ENGINE = "com.sachinbaria.easyvoice.supertonic"
-    fun isInstalled(ctx: Any?): Boolean = false
-}
 object InAppVoices {
-    fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == SupertonicVoices.ENGINE
+    fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
     fun hasVoices(ctx: Any?, pkg: String): Boolean = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.installed(ctx).isNotEmpty()
-        SupertonicVoices.ENGINE -> SupertonicVoices.isInstalled(ctx)
         else -> false
     }
 }

@@ -8,50 +8,30 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## DOWNLOAD VOICES: PIPER AND SUPERTONIC, EACH ITS OWN SCREEN; SUPERTONIC 3 WHOLE, SPOKEN AS SUPERTONE'S SDK DOES (owner, 2026-11-25, latest)
-*"Ham option ka naam change kar dete Hain download voice ... Piper voice ka section alag aur yah Jo super tonic Hai
-Uska section alag ... super tonic ka full version chahiye bilkul theek hai jismein Sare bhashaon ke sare voices aur
-sab Kuchh"*. docs/INVARIANTS.md **#47**, invariants.sh **#38** (now both in-app engines).
-- **Screens:** More options -> **"Download voices"** (was "Download Piper voices") = `DownloadVoicesActivity`: two
-  buttons, "Piper voices" (the old screen, unchanged) and "Supertonic voices" (`SupertonicVoicesActivity`), a sentence
-  under each. Supertonic's: Language (31, phone-language names, Collator order) and Voice (10: "Male 1".."Female 5")
-  dropdowns, Preview (made ON THE PHONE from Supertone's own sentence for the language, USAGE_MEDIA static track: Supertone
-  publishes no recording of its preset voices, so Preview shows only once downloaded) and Download / Cancel download /
-  Delete, status line a polite live region in 10 % steps. A free-space check first ("needs 401 MB").
-- **The model:** Supertone/supertonic-3 (OpenRAIL-M; code MIT) at revision **724fb5ab** -- the one Supertone's own SDK
-  (supertonic 1.3.1, config.py) pins; HF main's later commits change only the README/samples (blob oids compared). 16
-  files, **401,276,744 bytes**: duration_predictor 3.7 MB, text_encoder 36.4, vocoder 101.4, vector_estimator 256.5, tts.json,
-  unicode_indexer.json, voice_styles M1-M5 F1-F5; each checked by size + SHA-256 (models) or git blob hash (small files),
-  in files/supertonic/3/, model.json written last. A failed download keeps its .part files and resumes (HTTP Range);
-  Cancel or Delete removes them. `SupertonicVoices.kt`.
-- **Speaking = the SDK, step for step** (`SupertonicText.kt`: chunk_text, _preprocess_text's ten steps, ids -- Python's
-  `str.isspace`, `\w` and code-point `len` written out; `SupertonicEngine.kt`: duration / speed, text_encoder, 8
-  vector_estimator steps from noise (the SDK's default; core's own default is 5), vocoder 44.1 kHz, chunks joined with
-  0.3 s silence; float32 arithmetic as numpy's). Rate: model speed = 1.05 x rate within the SDK's 0.7..2.0, the rest
-  by PlaybackParams (exactly 1 when the model makes it all). What the SDK REFUSES (it raises on any character its model
-  has no id for: Hindi's ऋ, ॐ, ॥, Devanagari digits, ZWJ/ZWNJ ...) Easy Voice reads: joiners/marks dropped, digits to
-  ASCII, else a space; an accepted text is untouched. Two cuts of ours, only where the SDK would make one long piece:
-  over its chunk length (Hindi danda / Japanese 。 texts have no ". ") cut at sentence ends, clauses, spaces; and the
-  first piece at most 100 characters (at a sentence end) for a sooner first word. Emoji-only pieces make no sound.
-- **Rows / routing:** 31 rows of `SupertonicVoices.ENGINE` (no package; #46's rule word for word), variants *Default
-  (= M1, the SDK's default voice) + the 10. `loadVoice` -> `loadSupertonic` (`supertonicChoice`), the shared in-app
-  branch of speakChunk (Piper's, generalized), Invert TTS, App voice configuration, scan and saved-scan restore through
-  `InAppVoices` (`isInApp`, `rows`, `hasVoices`, `variantLabel`, `stop`). Test (Voice setup) speaks Supertone's own
-  first demo sentence per language (assets/supertonic/sample_sentences.tsv, from the demo Space's preset-texts.js at
-  4402acca). Preloaded at service start when a language uses it; trimmed at TRIM_MEMORY_RUNNING_CRITICAL.
-- **The player is shared now:** `InAppPlayer.kt` = Piper's own AudioTrack player moved into a class (one per engine:
-  EasyVoicePiperPlay, EasyVoiceSupertonicPlay), unchanged but for PlaybackParams speed.
-- **Measured (desktop x86, 4 threads, ORT 1.32.0), stated:** a short label 0.55-0.64 s to first sound (8 steps;
-  each vector_estimator step ~60-70 ms, memory-bound: 256 MB of weights read per step), 47 chars 0.92 s, 126 chars
-  1.93 s; RSS ~480 MB with the model loaded. A phone's own numbers only a phone shows.
-- **Proof:** `tools/verify/supertonic/run.sh` vs supertonic 1.3.1 itself (scratch venv): text IDENTICAL over Supertone's
-  demo texts in all 31 languages + every rule + 20,000 random texts = 20,902 texts (9,481 the SDK takes, 11,421 it refuses)
-  IDENTICAL (chunks, cleaned, ids, readable, pieces); all 1,114,112 code points' readability = validate_text (52 differ,
-  0 of them assigned in Python's Unicode 14); the SOUND with
-  the SDK's own recorded noise: 16 chunks, 2,316,288 samples, **largest difference 0.0**, and the SDK's synthesize =
-  those chunks + 0.3 s silence. `EV_NEG=nfkd|period|space|abbrev|quotes|paragraph|speed|steps|mask` all FAIL.
-  speakpipe 20,000 vs HEAD 0 differ; prefetch 400,000 / voicenow 3x400,000 0 differ; invert, restore, scansched ALL
-  PASS; enginefinder 256,966 IDENTICAL (Supertonic stand-ins added). Gradle compile 0/0.
+## SUPERTONIC IS REMOVED; OMNIVOICE WAS MEASURED ON A CPU BEFORE ANY BUILDING (owner, 2026-11-26, latest)
+*"super tonic chahie hi nahin ... latency bahut aati hai super tonic mein ... pura super tonic ka jo humne banaya
+tha vah hata do"*, and *"Jo achcha hai vahi dal do"* (OmniVoice, from the research answer the same day).
+docs/INVARIANTS.md **#47 RETIRED**, invariants.sh **#38** Piper-only.
+- **Removed, whole:** SupertonicEngine/Text/Voices/VoicesActivity, assets/supertonic, its 11 strings, its manifest
+  activity, its five accessibility tests, tools/verify/supertonic, and every routing branch (`supertonicChoice`,
+  `loadSupertonic`, `supertonicWrapper`, the speak branch's second engine, preload/trim/release). Kept and now
+  Piper-only: `InAppPlayer` (Piper's player), `InAppVoices` (`isInApp` = `PiperVoices.ENGINE`), the
+  "Download voices" hub (Piper's button; the place a second in-app engine would go).
+- **What a phone that had it keeps, handled:** a language still set up on Supertonic (`InAppVoices.
+  REMOVED_SUPERTONIC`) is moved by the next scan (every process start scans) to the first voice the scan found for
+  it, whatever its Backup TTS switch says, or goes back to not set up when the scan found none
+  (`EngineFinder.repointUninstalled`); it never becomes an engine client meanwhile (`buildEngineList`); the
+  401 MB model folder `files/supertonic` is deleted as the service starts (`InAppVoices.deleteRemovedFiles`). App
+  voices on it fall back as any unusable app voice does (the main voice).
+- **OmniVoice (k2-fsa, CC-BY-NC model: not for a paid app) measured, NOT built:** PyTorch 2.8 CPU, this x86, 4
+  threads, fp32 (3.27 GB download; Qwen3-0.6B backbone + audio tokenizer), one voice cloned from a 3 s reference
+  (`create_voice_clone_prompt`). Non-autoregressive: the whole clip is made before any sound, so these ARE the
+  time to first sound. 32 steps (its default): "Settings" 26.9 s, 45-char English 37.9 s, Hindi label 27.0 s,
+  47-char Hindi 47.8 s, 22-char Gujarati 32.5 s. 16 steps: 11.6 / 16.6 / 13.5 / 22.8 / 17.7 s. 8 steps (its own
+  paper: WER 1.30 -> 2.02): 6.0 / 7.9 / 6.7 / 11.8 / 7.9 s. Peak RSS 4 GB. Supertonic on the same machine was
+  0.55-0.64 s, Piper's first sound 63 ms. Classifier-free guidance doubles every step; there is no streaming
+  form. So it was not built: the owner's reason for removing Supertonic was latency, and OmniVoice is 10-45x
+  slower on the same CPU. The owner's call, asked in the report.
 
 ## PIPER STREAMS AS LIBPIPER DOES; EVERY PIPER VOICE, EACH ONCE (owner, 2026-11-25)
 *"Gujarati ki bhi voice chahie aur Baki Jo 400 voice ... Complete page ... double double voice is Nahin honi chahie

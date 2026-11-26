@@ -141,9 +141,6 @@ open class Base {
     // The inbuilt Piper voices (2026-11-25): no engine here is Piper.
     var piperChoice: Any? = null
     fun loadPiper(locale: java.util.Locale, variant: String) { error("no Piper engine in this harness") }
-    // The inbuilt Supertonic voices (2026-11-25): likewise none here.
-    var supertonicChoice: Any? = null
-    fun loadSupertonic(locale: java.util.Locale, variant: String) { error("no Supertonic engine in this harness") }
     val insideLoadVoice = ThreadLocal<Boolean>()
     var synthesisGeneration = 0
     val events = ArrayList<String>()
@@ -399,8 +396,4 @@ fun main() {
 object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
     const val ENGINE_NAME = "Piper"
-}
-object SupertonicVoices {
-    const val ENGINE = "com.sachinbaria.easyvoice.supertonic"
-    const val ENGINE_NAME = "Supertonic"
 }

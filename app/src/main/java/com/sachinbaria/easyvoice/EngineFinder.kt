@@ -401,7 +401,7 @@ object EngineFinder {
         if (apply != null) try { apply() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the scan: " + ex.toString()) }
         if (inAppOwed) applyInAppVoices()
     }
-    // THE DOWNLOADED PIPER AND SUPERTONIC VOICES JOIN THE VOICE ROWS (owner,
+    // THE DOWNLOADED PIPER VOICES JOIN THE VOICE ROWS (owner,
     // 2026-11-25). A download or a delete changes them; they are put into the
     // last scan's rows the way a scan's result is applied -- now while the main
     // screen is in front or no screen of ours shows, else when it is back or the
@@ -731,29 +731,46 @@ object EngineFinder {
         compareBy<Triple<String, String, String>> { it.first }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.second }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.third }
-    // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs).
+    // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs),
+    // and for one set up on the removed Supertonic engine whatever its switch says
+    // (InAppVoices.REMOVED_SUPERTONIC, 2026-11-26): with no voice of the language in
+    // the scan, that one goes back to not set up instead of naming an engine that
+    // will never exist again.
     private fun repointUninstalled(ctx: Context, prefs: androidx.datastore.preferences.core.Preferences, voices: List<ScanVoice>) {
-        if (EasyVoiceTtsService.backupLangs.isEmpty()) return
         try {
             val editor = mutablePreferencesOf()
+            val cleared = ArrayList<String>()
             var changed = false
             for ((prefKey, value) in prefs.asMap()) {
                 val key = prefKey.name
-                if (key.length != 3 || value !is String || !EasyVoiceTtsService.backupFor(key)) continue
+                if (key.length != 3 || value !is String) continue
                 val parts = value.split("#")
+                val removed = parts.size >= 2 && parts[0] == InAppVoices.REMOVED_SUPERTONIC
+                if (!removed && !EasyVoiceTtsService.backupFor(key)) continue
                 if (parts.size < 2 || parts[0].isEmpty() || parts[0].equals("disable", true) || isSelfEngine(parts[0])) continue
                 // An in-app voice is no installed engine: the speaking path finds a
                 // deleted one itself (lasting, for Invert TTS).
                 if (InAppVoices.isInApp(parts[0])) continue
                 if (isTtsEngine(ctx, parts[0], whenUnknown = true)) continue
-                val replacement = voices.firstOrNull { !isSelfEngine(it.pkg) && it.pkg != parts[0] && iso3Of(it.locale) == key } ?: continue
+                val replacement = voices.firstOrNull { !isSelfEngine(it.pkg) && it.pkg != parts[0] && iso3Of(it.locale) == key }
+                if (replacement == null) {
+                    if (removed) {
+                        cleared.add(key)
+                        changed = true
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Supertonic is removed -- " + key + " is not set up any more")
+                    }
+                    continue
+                }
                 editor[stringPreferencesKey(key)] = replacement.pkg + "#" + replacement.locale.toString()
                 editor[stringPreferencesKey(key + "_variant")] = "*Default"
                 changed = true
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, parts[0] + " is not installed any more -- " + key +
                     " is now set up on " + replacement.pkg + " " + replacement.locale)
             }
-            if (changed) LangStore.write(ctx) { it += editor }
+            if (changed) LangStore.write(ctx) {
+                it += editor
+                for (key in cleared) { it.remove(stringPreferencesKey(key)); it.remove(stringPreferencesKey(key + "_variant")) }
+            }
         } catch (ex: Exception) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "repointUninstalled: " + ex.toString())
         }
