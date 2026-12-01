@@ -13,7 +13,7 @@ ArrayList HashMap HashSet LinkedHashMap LinkedHashSet Object Runnable Thread Thr
 Number Enum Lazy Result System Character Charsets Math StringBuilder ByteArray IntArray
 FloatArray ShortArray LongArray DoubleArray BooleanArray CharArray Integer Locale Collections
 JvmStatic JvmField Volatile Synchronized Suppress Deprecated SuppressLint JvmOverloads Throws
-OptIn Composable
+OptIn Composable IntRange
 '''.split())
 
 DECL_RE = re.compile(r'\b(?:class|object|interface|enum\s+class|annotation\s+class)\s+([A-Z]\w*)')
@@ -76,6 +76,19 @@ def declared_types(text):
     return set(DECL_RE.findall(text))
 
 
+# An enum class's entries (2026-11-26: VitsVoices.Family's NINADA and MMS read as
+# unimported types): the capitalised names that start the lines of its body,
+# up to its first ';' or '}'.
+ENUM_BODY_RE = re.compile(r'\benum\s+class\s+\w+[^{]*\{([^;}]*)')
+
+
+def enum_entries(text):
+    out = set()
+    for body in ENUM_BODY_RE.findall(text):
+        out |= set(re.findall(r'(?m)^\s*([A-Z][A-Z0-9_]*)\b', body))
+    return out
+
+
 def main():
     files = [f for f in sorted(os.listdir(SRC)) if f.endswith('.kt')]
     module_types = set()
@@ -84,6 +97,7 @@ def main():
         text = open(os.path.join(SRC, f), encoding='utf-8').read()
         sources[f] = text
         module_types |= declared_types(text)
+        module_types |= enum_entries(text)
         module_types |= set(re.findall(r'^typealias\s+([A-Z]\w*)', text, re.M))
         module_types |= set(FUN_RE.findall(text))
         module_types |= set(TOP_VAL_RE.findall(text))

@@ -993,11 +993,64 @@ class AccessibilityChecksTest {
         rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
     }
 
-    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25): its button, with its
-    // sentence (Supertonic's went with Supertonic, 2026-11-26).
+    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Ninada and MMS joined
+    // Piper on 2026-11-26): its three buttons, each with its sentence.
     @Test
     fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onPiper = { }) }
+        check { DownloadVoicesScreen(onPiper = { }, onNinada = { }, onMms = { }) }
         rule.onNodeWithContentDescription("Piper voices").assertExists()
+        rule.onNodeWithContentDescription("Ninada voices").assertExists()
+        rule.onNodeWithContentDescription("MMS voices by Meta").assertExists()
+    }
+
+    // THE NINADA AND MMS DOWNLOAD SCREENS (owner, 2026-11-26): the Piper
+    // screen with each family's own catalog (Ninada's twelve languages, two
+    // voices and two qualities each; MMS's catalog from the app's own asset),
+    // header, intro and quality names -- the chooser, a voice on the phone, and
+    // a download running.
+    private fun vitsScreen(family: VitsVoices.Family, installed: (List<PiperVoices.Voice>) -> Set<String> = { emptySet() },
+                           downloads: (List<PiperVoices.Voice>) -> Map<String, PiperVoices.Progress> = { emptyMap() }) {
+        val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val catalog = VitsVoices.catalog(ctx, family)
+        org.junit.Assert.assertTrue("the $family catalog is empty", catalog.isNotEmpty())
+        val ninada = family == VitsVoices.Family.NINADA
+        check {
+            PiperVoicesScreen(catalog, false, installed(catalog), downloads(catalog), emptyMap(), null,
+                onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { },
+                header = ctx.getString(if (ninada) R.string.ninada_header else R.string.mms_header),
+                intro = ctx.getString(if (ninada) R.string.ninada_intro else R.string.mms_intro),
+                qualityLabel = { VitsVoices.qualityLabel(ctx, it) },
+                previewUrl = { voice, _ -> voice.previewUrl })
+        }
+    }
+
+    @Test
+    fun ninadaVoicesScreen() {
+        vitsScreen(VitsVoices.Family.NINADA)
+        rule.onNodeWithContentDescription("Download").assertExists()
+    }
+
+    @Test
+    fun ninadaVoicesDownloaded() {
+        vitsScreen(VitsVoices.Family.NINADA, installed = { c -> setOf(c.first().key) })
+        rule.onNodeWithContentDescription("Delete").assertExists()
+    }
+
+    @Test
+    fun ninadaVoicesDownloading() {
+        vitsScreen(VitsVoices.Family.NINADA, downloads = { c -> mapOf(c.first().key to PiperVoices.Progress(50, 100)) })
+        rule.onNodeWithContentDescription("Cancel download").assertExists()
+    }
+
+    @Test
+    fun mmsVoicesScreen() {
+        vitsScreen(VitsVoices.Family.MMS)
+        rule.onNodeWithContentDescription("Download").assertExists()
+    }
+
+    @Test
+    fun mmsVoicesDownloaded() {
+        vitsScreen(VitsVoices.Family.MMS, installed = { c -> setOf(c.first().key) })
+        rule.onNodeWithContentDescription("Delete").assertExists()
     }
 }

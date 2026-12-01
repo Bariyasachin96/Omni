@@ -1767,8 +1767,51 @@ The owner, 2026-11-26: *"super tonic chahie hi nahin ... latency bahut aati hai 
 tonic ka jo humne banaya tha vah hata do"*. Everything #47 described is gone: `SupertonicEngine`, `SupertonicText`,
 `SupertonicVoices`, `SupertonicVoicesActivity`, `assets/supertonic/`, its strings, its manifest entry, its tests,
 `tools/verify/supertonic/`, and every routing branch (`supertonicChoice`, `loadSupertonic`, `supertonicWrapper`).
-What it introduced for in-app engines in general stays, Piper-only: `InAppPlayer` (Piper's player) and
-`InAppVoices` (#46's checks; `isInApp` names `PiperVoices.ENGINE` alone, invariants.sh #38). A phone that had the
+What it introduced for in-app engines in general stays: `InAppPlayer` (Piper's player, and since the same day
+Ninada's and MMS's) and `InAppVoices` (#46's checks; `isInApp` names `PiperVoices.ENGINE` and the two
+`VitsVoices` engines, invariants.sh #38 -- see #48). A phone that had the
 model downloaded keeps `files/supertonic/` until the app's data is cleared or the app is reinstalled: nothing
 reads it any more. A language set up on a Supertonic voice finds no engine of that name and falls back as any
 missing engine does (Invert TTS, or silence until another voice is picked in Voice setup).
+
+## 48. Ninada and MMS are spoken as a Piper voice is, and their text is their libraries' own
+
+Owner, 2026-11-26 (*"jo bhi ... acche se chal sakte hain vah Sare add kar do matlab ... Jyada late hi nahin aur Jyada
+jaldi matlab fast chalne wale"*). Two more families of VITS voices are spoken by Easy Voice itself, each under its own
+engine name, which is no installed package: **Ninada** (`VitsVoices.NINADA_ENGINE`; gnumanth/ninada, CC-BY-4.0,
+twelve Indian languages, a male and a female voice, a "Fast" iSTFTNet and a "Studio" HiFi-GAN decoder) and **MMS**
+(`VitsVoices.MMS_ENGINE`; Meta's facebook/mms-tts as willwade's ONNX export, CC-BY-NC-4.0, 1,130 languages). Both are
+downloaded from a pinned commit with each file's hash checked, and spoken by `PiperEngine` exactly as a Piper voice is:
+the same split (`PiperSplit`, which finds their decoder's first convolution through Ninada's int8 weight chain too),
+the same check on the phone, the same streaming, level, player, stop and order. #46's rule holds for both:
+`InAppVoices.isInApp` names them, so no `TextToSpeech` client is ever built for one (invariants.sh #38, three selftest
+negatives).
+
+**Only the step before the model differs, and it is each library's own code, ported:**
+- Ninada (`NinadaText`): its own vocabularies (`studio_g2p.STUDIO_SPECS`; a character listed twice keeps its last
+  place), `clean_studio_text`, `studio_text_to_ids` and `engine.split_studio_sentence_blocks` at 220 characters, as its
+  `stream()` asks -- with two documented choices: the language is always the voice's own (its detection could name
+  another model, and a voice cannot switch models), and letters of another script are not transliterated (they are
+  dropped as any character outside the vocabulary is; text with no letters is converted exactly as the library
+  converts it). A block with digits alone is spoken, not replaced by the library's room tone. Python's own string
+  rules are ported with it (`Py`: str.isspace, str.isdigit = Numeric_Type Decimal or Digit, `\d`, `\w`, `\b`).
+- MMS (`MmsText`): transformers' `VitsTokenizer` (normalize, no uroman -- only languages whose own tokenizer says
+  `is_uroman` false are offered; no phonemizer): lower-case what is not in the vocabulary, keep only the vocabulary,
+  strip, then the split on its special tokens -- the pad token, id 0's token (a letter of the language in most voices),
+  is one token with no blank of its own -- and every other character interspersed with the blank. Romanian's
+  comma-below t is its cedilla t (`_preprocess_char`). MMS has no splitter: Ninada's blocks are its pieces.
+- Their noise is their libraries': Ninada 0.40 (English 0.56, its duration noise 0.616), MMS 0.667 and 0.8.
+- A split is checked on text in the voice's own script (`calibration`: Piper's sentence when the voice reads eight
+  of its characters, else letters of its vocabulary) -- with the English name it fell back to, an MMS voice of
+  another script had no input and was never split.
+
+**Proof:** `tools/verify/vits/run.sh` -- (1) every Ninada vocabulary probed at every code point IDENTICAL, and 4,365
+texts through all twelve languages (59,892 blocks: blocks, cleaned text and ids) IDENTICAL to ninada 5.1.2 with the two
+choices; where the library's own `stream()` speaks a block with the same model (8,098 blocks) the ids are IDENTICAL to
+the ones it uses there; (2) 43,450 texts over 79 MMS languages IDENTICAL to `VitsTokenizer` on Meta's own tokenizer
+files, each `tokens.txt` the catalog's (git blob hash); (3) Ninada studio and fast and MMS models split by the app's
+code, their whole sound (as `infer` runs them) IDENTICAL to onnxruntime on the original model, the streamed sound
+within 7e-5 of the peak, `infer`'s 16 bits within one step. `EV_NEG=ninadalast|ninadablank|nolettercheck|blocks|
+digits|tamilfold|mmsfirst|mmscase|mmspad|noswap|nocontext|mmsnames` all FAIL. The MMS catalog is rebuilt from its
+sources by `tools/vits/mms_catalog.sh` (its region column worked out there, so the app asks Locale for no name, #35).
+

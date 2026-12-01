@@ -467,11 +467,15 @@ class XSvc(val run: Run) : Svc {
     val forceAccessibilityFlag = false
     val stripAudioAttrFlag = false
     val accessibilitySpeech = AudioAttributes()
-    // The inbuilt Piper voices (2026-11-25): no chunk of these scenarios is
-    // Piper's, so the Piper branch of speakChunk is never taken.
+    // The inbuilt voices (Piper 2026-11-25; Ninada and MMS 2026-11-26): no
+    // chunk of these scenarios is an in-app voice's, so that branch of
+    // speakChunk is never taken. One stand-in type serves both sides: the old
+    // code's PiperVoices.Voice (key) and the new one's InAppVoices.Choice
+    // (engine, key, speaker, label).
     @Volatile var piperChoice: PiperVoices.Voice? = null
     @Volatile var piperSpeaker: Long = -1L
     val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE) }
+    fun inAppWrapper(engine: String): EngineWrapper = piperWrapper
     fun orderOf(generation: Int): Long = generation.toLong()
     fun piperAttributes(force: Boolean, strip: Boolean): AudioAttributes = accessibilitySpeech
     fun inAppChosen(): Boolean = piperChoice != null
@@ -958,7 +962,7 @@ fun main(args: Array<String>) {
 // The inbuilt Piper voices (2026-11-25): their names, for the lifted code.
 object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
-    class Voice(val key: String)
+    class Voice(val key: String, val engine: String = ENGINE, val speaker: Long = -1L, val label: String = key)
 }
 object PiperEngine {
     class Request(val key: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,

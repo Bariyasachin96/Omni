@@ -3,7 +3,8 @@ package com.sachinbaria.easyvoice
 import android.content.Context
 
 // ==========================================================================
-//  THE VOICES EASY VOICE SPEAKS ITSELF: Piper's (PiperVoices, PiperEngine).
+//  THE VOICES EASY VOICE SPEAKS ITSELF: Piper's (PiperVoices), and since
+//  2026-11-26 Ninada's and Meta MMS's (VitsVoices) -- all spoken by PiperEngine.
 //  Supertonic's stood beside them from 2026-11-25 and was removed on 2026-11-26
 //  at the owner's word ("super tonic chahie hi nahin ... latency bahut aati hai").
 //
@@ -24,30 +25,60 @@ object InAppVoices {
         try { java.io.File(ctx.filesDir, "supertonic").let { if (it.exists()) it.deleteRecursively() } } catch (_: Throwable) {}
     }
 
-    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
+    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || VitsVoices.familyOfEngine(pkg) != null
 
     @JvmStatic fun engineName(pkg: String?): String? = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.ENGINE_NAME
-        else -> null
+        else -> VitsVoices.familyOfEngine(pkg)?.engineName
     }
 
     // The voice rows of everything downloaded, for the scan's list.
     @JvmStatic fun rows(ctx: Context): List<EngineFinder.ScanVoice> =
-        try { PiperVoices.rows(ctx) } catch (_: Throwable) { emptyList() }
+        (try { PiperVoices.rows(ctx) } catch (_: Throwable) { emptyList() }) +
+            (try { VitsVoices.rows(ctx) } catch (_: Throwable) { emptyList() })
 
-    // Whether anything of the engine is on the phone: Piper, a voice.
+    // Whether anything of the engine is on the phone: a voice.
     @JvmStatic fun hasVoices(ctx: Context, pkg: String): Boolean = when (pkg) {
         PiperVoices.ENGINE -> PiperVoices.installed(ctx).isNotEmpty()
-        else -> false
+        else -> VitsVoices.familyOfEngine(pkg)?.let { VitsVoices.installed(ctx, it).isNotEmpty() } ?: false
     }
 
     // A variant as the Voice setup screen shows it.
-    @JvmStatic fun variantLabel(ctx: Context, pkg: String?, variant: String): String = PiperVoices.variantLabel(ctx, variant)
+    @JvmStatic fun variantLabel(ctx: Context, pkg: String?, variant: String): String =
+        if (VitsVoices.familyOfEngine(pkg) != null) VitsVoices.variantLabel(ctx, variant) else PiperVoices.variantLabel(ctx, variant)
 
-    // Ends the engine's requests up to `order` (its inference and its track).
-    @JvmStatic fun stop(pkg: String, order: Long) {
-        when (pkg) {
-            PiperVoices.ENGINE -> PiperEngine.stop(order)
+    // THE VOICE A LANGUAGE SET UP ON AN IN-APP ENGINE SPEAKS WITH: the engine,
+    // the voice's key (PiperEngine's), the speaker of a Piper voice with
+    // several (-1 otherwise), and its name for the log. null: nothing of the
+    // engine for the language is on the phone.
+    class Choice(val engine: String, val key: String, val speaker: Long, val label: String)
+    @JvmStatic fun resolve(ctx: Context, pkg: String, locale: java.util.Locale, variant: String): Choice? {
+        if (pkg == PiperVoices.ENGINE) {
+            val voice = PiperVoices.resolve(ctx, locale, variant) ?: return null
+            val speaker = if (PiperVoices.keyOf(variant) == voice.key) PiperVoices.speakerOf(variant) else -1L
+            return Choice(pkg, voice.key, speaker, PiperVoices.ENGINE_NAME + " " + voice.key)
         }
+        val family = VitsVoices.familyOfEngine(pkg) ?: return null
+        val voice = VitsVoices.resolve(ctx, family, locale, variant) ?: return null
+        return Choice(pkg, voice.key, -1L, family.engineName + " " + voice.key)
+    }
+
+    // The keys of every downloaded voice of every in-app engine (for the
+    // service's start: one not yet split for streaming is split then).
+    @JvmStatic fun allKeys(ctx: Context): List<String> =
+        PiperVoices.installed(ctx).map { it.key } + VitsVoices.Family.values().flatMap { f -> VitsVoices.installed(ctx, f).map { it.key } }
+
+    // Whether a voice is split for streaming (PiperEngine.prepare otherwise).
+    @JvmStatic fun isSplit(ctx: Context, key: String): Boolean =
+        if (VitsVoices.familyOfKey(key) != null) VitsVoices.splitInfo(ctx, key) != null else PiperVoices.splitInfo(ctx, key) != null
+
+    // The Test button's sentence for an in-app voice (they have no engine app to
+    // ask): Piper's own test sentence for the language.
+    @JvmStatic fun sample(ctx: Context, locale: java.util.Locale): String = PiperVoices.sample(ctx, locale)
+
+    // Ends the engine's requests up to `order` (its inference and its track):
+    // every in-app engine is PiperEngine.
+    @JvmStatic fun stop(pkg: String, order: Long) {
+        if (isInApp(pkg)) PiperEngine.stop(order)
     }
 }

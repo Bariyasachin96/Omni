@@ -8,7 +8,57 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## SUPERTONIC IS REMOVED; OMNIVOICE WAS MEASURED ON A CPU BEFORE ANY BUILDING (owner, 2026-11-26, latest)
+## NINADA AND MMS ARE BUILT IN: THE FAST VOICES, SPOKEN AS PIPER IS (owner, 2026-11-26, latest)
+*"Omni voice ... nahin chal raha hai To vah Humko Hata Dena chahie ... jo bhi ... acche se chal sakte hain vah Sare
+add kar do matlab Jyada late hi nahin aur Jyada jaldi matlab fast chalne wale"*. docs/INVARIANTS.md **#48**,
+invariants.sh **#38** (now Piper, Ninada and MMS).
+- **OmniVoice had no code in the app** -- it was measured on a CPU and never built (section below); nothing to remove.
+- **Ninada** (gnumanth/ninada at 25143ee2..., CC-BY-4.0): hi gu mr en bn pa or ta te kn ml sa, a male and a female
+  voice, "Fast" (iSTFTNet, ~22.7 MB) or "Studio" (HiFi-GAN, ~29.3 MB), 24 kHz. **MMS** (Meta's facebook/mms-tts as
+  willwade/mms-tts-multilingual-models-onnx at 4f49fc25..., CC-BY-NC-4.0): 1,130 languages whose own tokenizer reads
+  their script (is_uroman false), ~114 MB each, 16 kHz; **MMS reads no digits and no punctuation** (not in its
+  vocabularies). Measured first sound (x86, 4 threads, quiet machine): Piper 63 ms; Ninada Fast 55-66 ms a label,
+  96-111 ms a sentence; Studio 85-192 ms; MMS 78-152 ms (OmniVoice was 6-48 s, Supertonic 0.55-0.64 s).
+- **Not added, and why:** Pravega (research-only licence even for a free app; its demo run was refused by the
+  environment's classifier and was not worked around); Mithi v2 Flash (~3 s a sentence, needs its own code);
+  DviTTS-Nano (~3 s to first sound); Zonos3-Mini (heavy, its only Indian preset is Hindi).
+- **How they speak:** `VitsVoices.kt` (catalogs, pinned downloads with SHA-256 / git blob checks, files under
+  files/ninada and files/mms, `Spec`), `VitsText.kt` (each library's text step, ported), and the Piper machinery
+  unchanged in shape: `PiperSplit` finds the decoder's first convolution also through Ninada's int8 Mul/Cast chain,
+  `PiperEngine` reads `Config.vits` (noise from each library, `inputsFor` per family: Ninada `input_ids` + `scales`
+  [length, noise, duration noise]; MMS `x`, `x_length`, `noise_scale`, `length_scale`, `noise_scale_w`), `piecesFor`;
+  `InAppVoices.Choice` (engine, key, speaker, label) is what the service loads (`loadInApp`) and speaks
+  (`inAppWrapper(engine)`). Screens: the hub has three buttons; `NinadaVoicesActivity` / `MmsVoicesActivity` are the
+  Piper screen with the family's catalog, header, intro and quality names ("Fast", "Studio", "Standard").
+- **Choices of ours, documented in VitsText.kt:** a Ninada voice always reads in its own language (the library's
+  detection could name another model); letters of another script are dropped, not transliterated; a digits-only
+  block is spoken (the library puts room tone there); no room tone, DC blocker or fades. MMS uses Ninada's sentence
+  blocks (it has no splitter).
+- **The proof found four real differences, all fixed:** `Py.isDigit` took Telugu's fraction digits (Numeric_Type
+  Numeric) for digits; the letterless conversion lacked the library's Punjabi, Tamil, Bengali/Odia rules and
+  Malayalam/Telugu replacements; MMS's pad token (id 0's, a letter in most voices -- Hindi's is फ) is a
+  transformers special token, one token with no blank of its own; Romanian's comma-below t becomes the cedilla t.
+- **The split check now reads the voice's own script.** It used Piper's test sentence, else the language's English
+  name -- and Piper has no sentence for Gujarati, Marathi, Bengali, Tamil, Kannada, Odia, Punjabi, Thai and most of
+  MMS's languages, so such an MMS voice had no input, was never split and always waited for its whole sound; a Ninada
+  voice was checked on a single space. Now `NinadaText` / `MmsText.calibration`: the sentence when the voice reads at
+  least eight of its characters, else letters of its own vocabulary in words of four (273 voice x sample cases
+  checked in the harness).
+- **The MMS catalog** is rebuilt from its sources by `tools/vits/mms_catalog.sh` (first eight columns IDENTICAL to the
+  shipped file); its new `region` column (1,111 of 1,130) replaces the app's runtime English-name lookup, which broke
+  invariant #35. `tools/vits/gen_ninada_tables.py` writes NinadaText's vocabulary table.
+- **Proof:** `tools/verify/vits/run.sh` ALL PASS -- Ninada vocabularies at every code point IDENTICAL; 4,365 texts x 12
+  languages (59,892 blocks) IDENTICAL to ninada 5.1.2 with our two choices, and the 8,098 blocks its own stream()
+  speaks with the same model IDENTICAL to its ids; MMS 43,450 texts over 79 languages IDENTICAL to VitsTokenizer;
+  sound: studio hi, fast hi female, studio en female, fast gu, MMS hin and guj split by the app -- whole IDENTICAL to
+  onnxruntime on the original model, streamed within 6.7e-5 of the peak, infer within one 16-bit step. Twelve
+  negatives FAIL. speakpipe 40,000 vs HEAD 0 differ; prefetch 400,000 / voicenow 3x400,000 0 differ; invert, restore,
+  enginefinder (256,966 IDENTICAL), scansched, coldstart pass; check-all ALL PASS (Gradle compile app + androidTest +
+  baselineprofile 0/0, lint No issues, minSdk 27 symbols all allowlisted); selftest EVERY CHECK FIRES (66, one new for
+  #38). `ktimports` learned enum entries and `IntRange` (a planted unimported type is still caught). Five new
+  accessibility cases (Ninada and MMS screens, the three-button hub). On a phone only: real latency and RAM.
+
+## SUPERTONIC IS REMOVED; OMNIVOICE WAS MEASURED ON A CPU BEFORE ANY BUILDING (owner, 2026-11-26)
 *"super tonic chahie hi nahin ... latency bahut aati hai super tonic mein ... pura super tonic ka jo humne banaya
 tha vah hata do"*, and *"Jo achcha hai vahi dal do"* (OmniVoice, from the research answer the same day).
 docs/INVARIANTS.md **#47 RETIRED**, invariants.sh **#38** Piper-only.

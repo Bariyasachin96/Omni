@@ -197,7 +197,9 @@ run "#38 the phone language's in-app voice becomes the first engine" "#38" \
 run "#38 a restore may take an in-app voice into the pool" "#38" \
     "sed -i '/^            if (InAppVoices.isInApp(rawPkg)) return$/d' $K/EasyVoiceTtsService.kt"
 run "#38 Piper is no longer an in-app engine" "#38" \
-    "sed -i 's/Boolean = pkg == PiperVoices.ENGINE$/Boolean = pkg == PiperVoices.ENGINE_NAME/' $K/InAppVoices.kt"
+    "sed -i 's/Boolean = pkg == PiperVoices.ENGINE || /Boolean = pkg == PiperVoices.ENGINE_NAME || /' $K/InAppVoices.kt"
+run "#38 Ninada and MMS are no longer in-app engines" "#38" \
+    "sed -i 's/ || VitsVoices.familyOfEngine(pkg) != null$//' $K/InAppVoices.kt"
 run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \

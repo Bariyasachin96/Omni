@@ -122,6 +122,8 @@
         <activity android:exported="false" android:label="@string/app_config_title" android:name=".AppConfigActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/download_voices_title" android:name=".DownloadVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/piper_title" android:name=".PiperVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/ninada_title" android:name=".NinadaVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/mms_title" android:name=".MmsVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="true" android:name=".MainActivity" android:theme="@style/Theme.EasyVoice.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

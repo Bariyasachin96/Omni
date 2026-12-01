@@ -84,15 +84,27 @@ object PiperEngine {
         override val speed: Float get() = 1f
     }
 
-    private class Config(json: JSONObject) {
-        val sampleRate: Int = json.getJSONObject("audio").getInt("sample_rate")
-        val numSpeakers: Int = json.optInt("num_speakers", 1)
+    // A voice's configuration: a Piper voice's .onnx.json, or (`vits`) what a
+    // Ninada or MMS voice is (VitsVoices.spec) -- its noise as its own library
+    // speaks it: Ninada's engine.stream (0.40, English 0.56 and its duration
+    // noise 0.56 x 1.1), MMS's model config (0.667 and 0.8), length 1.
+    private class Config(json: JSONObject, val vits: VitsVoices.Spec? = null) {
+        val sampleRate: Int = vits?.sampleRate ?: json.getJSONObject("audio").getInt("sample_rate")
+        val numSpeakers: Int = if (vits != null) 1 else json.optInt("num_speakers", 1)
         val espeakVoice: String = json.optJSONObject("espeak")?.optString("voice", "") ?: ""
-        val phonemeType: String = PiperVoices.phonemeType(json)
+        val phonemeType: String = if (vits != null) "vits" else PiperVoices.phonemeType(json)
         private val inference: JSONObject? = json.optJSONObject("inference")
-        val noiseScale: Float = (inference?.optDouble("noise_scale", 0.667) ?: 0.667).toFloat()
-        val lengthScale: Float = (inference?.optDouble("length_scale", 1.0) ?: 1.0).toFloat()
-        val noiseW: Float = (inference?.optDouble("noise_w", 0.8) ?: 0.8).toFloat()
+        val noiseScale: Float = when (vits?.family) {
+            VitsVoices.Family.NINADA -> if (vits.lang == "en") 0.56f else 0.40f
+            VitsVoices.Family.MMS -> 0.667f
+            null -> (inference?.optDouble("noise_scale", 0.667) ?: 0.667).toFloat()
+        }
+        val lengthScale: Float = if (vits != null) 1f else (inference?.optDouble("length_scale", 1.0) ?: 1.0).toFloat()
+        val noiseW: Float = when (vits?.family) {
+            VitsVoices.Family.NINADA -> if (vits.lang == "en") minOf(0.80f, 0.56f * 1.10f) else 0f
+            VitsVoices.Family.MMS -> 0.8f
+            null -> (inference?.optDouble("noise_w", 0.8) ?: 0.8).toFloat()
+        }
         val defaultSpeaker: Long = json.optLong("default_speaker_id", 0L)
         val idMap: Map<String, IntArray> = HashMap<String, IntArray>().also { map ->
             val ids = json.optJSONObject("phoneme_id_map")
@@ -203,13 +215,22 @@ object PiperEngine {
         try { return environment().createSession(file.absolutePath, options) } finally { options.close() }
     }
 
-    private fun load(ctx: Context, key: String): Loaded? {
-        val index = loaded.indexOfFirst { it.key == key }
-        if (index >= 0) {
-            val hit = loaded.removeAt(index)
-            loaded.add(0, hit)
-            return hit
-        }
+    // ----- a key's files: a Piper voice's (PiperVoices), or a Ninada or MMS
+    // voice's (VitsVoices: keys "ninada-..." and "mms-...") -------------------
+    private fun isVits(key: String): Boolean = VitsVoices.familyOfKey(key) != null
+    private fun modelFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.modelFile(ctx, key) else PiperVoices.modelFile(ctx, key)
+    private fun encoderFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.encoderFile(ctx, key) else PiperVoices.encoderFile(ctx, key)
+    private fun decoderFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.decoderFile(ctx, key) else PiperVoices.decoderFile(ctx, key)
+    private fun splitInfoOf(ctx: Context, key: String): PiperVoices.SplitInfo? = if (isVits(key)) VitsVoices.splitInfo(ctx, key) else PiperVoices.splitInfo(ctx, key)
+    private fun splitInfoFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.splitInfoFile(ctx, key) else PiperVoices.splitInfoFile(ctx, key)
+    private fun splitFailedOf(ctx: Context, key: String): Boolean = if (isVits(key)) VitsVoices.splitFailed(ctx, key) else PiperVoices.splitFailed(ctx, key)
+    private fun markSplitFailedOf(ctx: Context, key: String) { if (isVits(key)) VitsVoices.markSplitFailed(ctx, key) else PiperVoices.markSplitFailed(ctx, key) }
+    private fun writeSplitInfoOf(ctx: Context, key: String, info: PiperVoices.SplitInfo) { if (isVits(key)) VitsVoices.writeSplitInfo(ctx, key, info) else PiperVoices.writeSplitInfo(ctx, key, info) }
+    private fun calibrationTextOf(ctx: Context, key: String): String = if (isVits(key)) VitsVoices.calibrationText(ctx, key) else PiperVoices.calibrationText(ctx, key)
+
+    // A voice's configuration, or null when it cannot be spoken here.
+    private fun configOf(ctx: Context, key: String): Config? {
+        if (isVits(key)) return VitsVoices.spec(ctx, key)?.let { Config(JSONObject(), it) }
         val configFile = PiperVoices.configFile(ctx, key)
         if (!configFile.isFile) return null
         val config = Config(JSONObject(configFile.readText()))
@@ -217,14 +238,25 @@ object PiperEngine {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be spoken here (" + config.phonemeType + ")")
             return null
         }
+        return config
+    }
+
+    private fun load(ctx: Context, key: String): Loaded? {
+        val index = loaded.indexOfFirst { it.key == key }
+        if (index >= 0) {
+            val hit = loaded.removeAt(index)
+            loaded.add(0, hit)
+            return hit
+        }
+        val config = configOf(ctx, key) ?: return null
         val started = android.os.SystemClock.uptimeMillis()
-        val split = PiperVoices.splitInfo(ctx, key)
+        val split = splitInfoOf(ctx, key)
         val made = if (split != null) {
-            val encoder = createSession(PiperVoices.encoderFile(ctx, key), speakingThreads())
-            val decoder = try { createSession(PiperVoices.decoderFile(ctx, key), speakingThreads()) } catch (ex: Throwable) { encoder.close(); throw ex }
+            val encoder = createSession(encoderFileOf(ctx, key), speakingThreads())
+            val decoder = try { createSession(decoderFileOf(ctx, key), speakingThreads()) } catch (ex: Throwable) { encoder.close(); throw ex }
             Loaded(key, config, null, encoder, decoder, split)
         } else {
-            val model = PiperVoices.modelFile(ctx, key)
+            val model = modelFileOf(ctx, key)
             if (!model.isFile) return null
             Loaded(key, config, createSession(model, speakingThreads()))
         }
@@ -248,9 +280,9 @@ object PiperEngine {
     // sentence for the voice's language, else the language's own name --
     // turned into ids here, where eSpeak NG lives.
     private fun scheduleSplit(ctx: Context, key: String, config: Config) {
-        if (PiperVoices.splitFailed(ctx, key) || !splitTried.add(key)) return
+        if (splitFailedOf(ctx, key) || !splitTried.add(key)) return
         val ids = try {
-            pieces(config, phonemize(ctx, config, PiperVoices.calibrationText(ctx, key))).firstOrNull()
+            piecesFor(ctx, config, calibrationTextOf(ctx, key)).firstOrNull()
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper split " + key + ": " + ex.toString())
             null
@@ -266,9 +298,9 @@ object PiperEngine {
     // same weights again). The whole model's loudest sample here is where the
     // voice's level starts (STREAMED SOUND'S LEVEL).
     private fun splitVoice(ctx: Context, key: String, config: Config, ids: LongArray) {
-        val model = PiperVoices.modelFile(ctx, key)
-        val encoderFile = PiperVoices.encoderFile(ctx, key)
-        val decoderFile = PiperVoices.decoderFile(ctx, key)
+        val model = modelFileOf(ctx, key)
+        val encoderFile = encoderFileOf(ctx, key)
+        val decoderFile = decoderFileOf(ctx, key)
         val started = android.os.SystemClock.uptimeMillis()
         try {
             if (!model.isFile) return
@@ -299,7 +331,7 @@ object PiperEngine {
             var worst = 0f
             for (i in whole.indices) worst = maxOf(worst, kotlin.math.abs(whole[i] - atOnce[i]), kotlin.math.abs(atOnce[i] - inChunks[i]))
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
-            PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
+            writeSplitInfoOf(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
             // The whole model in memory goes; the next chunk loads the halves.
@@ -311,8 +343,8 @@ object PiperEngine {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot stream, it reads whole: " + ex.toString())
             encoderFile.delete()
             decoderFile.delete()
-            PiperVoices.splitInfoFile(ctx, key).delete()
-            if (model.isFile) PiperVoices.markSplitFailed(ctx, key)
+            splitInfoFileOf(ctx, key).delete()
+            if (model.isFile) markSplitFailedOf(ctx, key)
         }
     }
 
@@ -507,6 +539,16 @@ object PiperEngine {
         return parts
     }
 
+    // A chunk's pieces of model input: Piper's phonemes and ids, or Ninada's
+    // or MMS's characters (VitsText.kt).
+    private fun piecesFor(ctx: Context, config: Config, text: String): List<LongArray> {
+        val vits = config.vits ?: return pieces(config, phonemize(ctx, config, text))
+        return when (vits.family) {
+            VitsVoices.Family.NINADA -> NinadaText.pieces(text, vits.lang)
+            VitsVoices.Family.MMS -> MmsText.pieces(text, vits.mmsVocab ?: throw IllegalStateException("no MMS vocabulary"))
+        }
+    }
+
     // The tensors one run is given, closed together after it.
     private class Tensors : java.io.Closeable {
         private val made = ArrayList<OnnxTensor>(4)
@@ -517,9 +559,29 @@ object PiperEngine {
     // The model's inputs for one piece (Piper's phoneme_ids_to_audio): input,
     // input_lengths, scales = [noise_scale, length_scale, noise_w] and, for a
     // voice with several speakers, sid.
+    // A Ninada voice's inputs: input_ids and scales = [length_scale, noise,
+    // duration noise] (its engine.stream); an MMS voice's (sherpa-onnx's
+    // export): x, x_length, noise_scale, length_scale, noise_scale_w.
     private fun inputsFor(config: Config, ids: LongArray, scales: FloatArray, made: Tensors, speaker: Long = -1L): Map<String, OnnxTensor> {
         val environment = environment()
         val inputs = HashMap<String, OnnxTensor>()
+        fun one(value: Float): OnnxTensor = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(floatArrayOf(value)), longArrayOf(1)))
+        when (config.vits?.family) {
+            VitsVoices.Family.NINADA -> {
+                inputs["input_ids"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
+                inputs["scales"] = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(floatArrayOf(scales[1], scales[0], scales[2])), longArrayOf(3)))
+                return inputs
+            }
+            VitsVoices.Family.MMS -> {
+                inputs["x"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
+                inputs["x_length"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)))
+                inputs["noise_scale"] = one(scales[0])
+                inputs["length_scale"] = one(scales[1])
+                inputs["noise_scale_w"] = one(scales[2])
+                return inputs
+            }
+            null -> {}
+        }
         inputs["input"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
         inputs["input_lengths"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)))
         inputs["scales"] = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(scales), longArrayOf(3)))
@@ -717,7 +779,7 @@ object PiperEngine {
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext
         synthHandler.post {
-            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
+            try { load(ctx, key); if (!isVits(key)) ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
         }
     }
 
@@ -727,11 +789,8 @@ object PiperEngine {
         val ctx = context.applicationContext
         synthHandler.post {
             try {
-                if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
-                val configFile = PiperVoices.configFile(ctx, key)
-                if (!configFile.isFile) return@post
-                val config = Config(JSONObject(configFile.readText()))
-                if (config.idMap.isEmpty() || config.phonemeType !in setOf("espeak", "text")) return@post
+                if (splitInfoOf(ctx, key) != null || !modelFileOf(ctx, key).isFile) return@post
+                val config = configOf(ctx, key) ?: return@post
                 scheduleSplit(ctx, key, config)
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ": " + ex.toString())
@@ -753,10 +812,9 @@ object PiperEngine {
                 request.listener.onError(request.id, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                 return
             }
-            val sentences = phonemize(ctx, voice.config, request.text)
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
-            for (piece in pieces(voice.config, sentences)) {
+            for (piece in piecesFor(ctx, voice.config, request.text)) {
                 if (stopped(request.order)) return
                 if (voice.decoder != null) {
                     streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker) { sound ->

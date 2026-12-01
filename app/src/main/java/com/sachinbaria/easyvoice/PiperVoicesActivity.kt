@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,13 +51,54 @@ import kotlinx.coroutines.withContext
 //
 //  The progress line is a polite live region and moves in steps of ten per
 //  cent, so a screen reader hears the download go on without being talked over.
+//
+//  THE SAME SCREEN FOR NINADA'S AND MMS'S VOICES (owner, 2026-11-26): their
+//  own subclasses below, each with its own window title in the manifest (a
+//  title set in onCreate would make the screen introduce itself twice); their
+//  catalogs come with the app (VitsVoices), so there is nothing to load.
 // ==========================================================================
-class PiperVoicesActivity : EvActivity() {
+open class PiperVoicesActivity : EvActivity() {
     private var player: MediaPlayer? = null
     private val previewing = mutableStateOf<String?>(null)
+    // Which in-app engine's voices: Piper's here, Ninada's or MMS's in the
+    // subclasses.
+    protected open val family: VitsVoices.Family? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val vits = family
+        if (vits != null) {
+            setContent {
+                EasyVoiceTheme {
+                    val context = LocalContext.current
+                    val catalog by produceState<List<PiperVoices.Voice>?>(null, vits) {
+                        value = withContext(Dispatchers.IO) { try { VitsVoices.catalog(context, vits) } catch (_: Exception) { emptyList() } }
+                    }
+                    val installed by VitsVoices.installedVoices(vits).collectAsStateWithLifecycle()
+                    val downloads by VitsVoices.downloads.collectAsStateWithLifecycle()
+                    val failures by VitsVoices.failures.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VitsVoices.installed(context, vits) } }
+                    PiperVoicesScreen(
+                        catalog = catalog,
+                        listFailed = false,
+                        installedKeys = installed?.map { it.key }?.toSet() ?: emptySet(),
+                        downloads = downloads,
+                        failures = failures,
+                        previewing = previewing.value,
+                        onRetry = {},
+                        onPreview = { voice, speaker -> togglePreview(voice, speaker) },
+                        onDownload = { voice -> VitsVoices.download(context, voice) },
+                        onCancel = { voice -> VitsVoices.cancel(voice.key) },
+                        onDelete = { voice -> VitsVoices.delete(context, voice.key) },
+                        header = stringResource(if (vits == VitsVoices.Family.NINADA) R.string.ninada_header else R.string.mms_header),
+                        intro = stringResource(if (vits == VitsVoices.Family.NINADA) R.string.ninada_intro else R.string.mms_intro),
+                        qualityLabel = { VitsVoices.qualityLabel(context, it) },
+                        previewUrl = { voice, _ -> voice.previewUrl }
+                    )
+                }
+            }
+            return
+        }
         PiperVoices.loadCatalog(this)
         setContent {
             EasyVoiceTheme {
@@ -88,7 +130,7 @@ class PiperVoicesActivity : EvActivity() {
         val key = previewKey(voice, speaker)
         if (previewing.value == key) { stopPreview(); return }
         stopPreview()
-        val url = PiperVoices.previewUrlFor(voice, speaker) ?: return
+        val url = (if (family != null) voice.previewUrl else PiperVoices.previewUrlFor(voice, speaker)) ?: return
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -146,13 +188,17 @@ fun PiperVoicesScreen(
     onPreview: (PiperVoices.Voice, Long) -> Unit,
     onDownload: (PiperVoices.Voice) -> Unit,
     onCancel: (PiperVoices.Voice) -> Unit,
-    onDelete: (PiperVoices.Voice) -> Unit
+    onDelete: (PiperVoices.Voice) -> Unit,
+    header: String? = null,
+    intro: String? = null,
+    qualityLabel: ((String) -> String)? = null,
+    previewUrl: ((PiperVoices.Voice, Long) -> String?)? = null
 ) {
     val context = LocalContext.current
     ResponsiveContent {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            SectionHeader(stringResource(R.string.piper_header))
-            SettingDescription(stringResource(R.string.piper_intro))
+            SectionHeader(header ?: stringResource(R.string.piper_header))
+            SettingDescription(intro ?: stringResource(R.string.piper_intro))
             when {
                 catalog == null && listFailed -> {
                     SettingDescription(stringResource(R.string.piper_list_failed))
@@ -165,7 +211,9 @@ fun PiperVoicesScreen(
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 else -> PiperChooser(context, catalog, installedKeys, downloads, failures, previewing,
-                    onPreview, onDownload, onCancel, onDelete)
+                    onPreview, onDownload, onCancel, onDelete,
+                    qualityLabel ?: { PiperVoices.qualityLabel(context, it) },
+                    previewUrl ?: { voice, speaker -> PiperVoices.previewUrlFor(voice, speaker) })
             }
         }
     }
@@ -182,7 +230,9 @@ private fun PiperChooser(
     onPreview: (PiperVoices.Voice, Long) -> Unit,
     onDownload: (PiperVoices.Voice) -> Unit,
     onCancel: (PiperVoices.Voice) -> Unit,
-    onDelete: (PiperVoices.Voice) -> Unit
+    onDelete: (PiperVoices.Voice) -> Unit,
+    qualityLabel: (String) -> String,
+    previewUrl: (PiperVoices.Voice, Long) -> String?
 ) {
     // The languages, by their names in the phone's language ("Hindi, India"),
     // sorted as the Languages screen sorts.
@@ -219,7 +269,7 @@ private fun PiperChooser(
         voiceIndex = it; qualityIndex = 0; speakerIndex = 0
     }
     LabeledDropdown(stringResource(R.string.piper_quality), qualities.map { q ->
-        val label = context.getString(R.string.name_and_detail, PiperVoices.qualityLabel(context, q.quality),
+        val label = context.getString(R.string.name_and_detail, qualityLabel(q.quality),
             Formatter.formatShortFileSize(context, q.downloadSize))
         if (q.key in installedKeys) context.getString(R.string.name_and_detail, label, downloaded) else label
     }, qualityIndex.coerceIn(0, qualities.size - 1)) {
@@ -247,7 +297,7 @@ private fun PiperChooser(
             label = stringResource(if (previewing == previewKey(voice, speaker)) R.string.piper_stop_preview else R.string.piper_preview),
             modifier = Modifier.weight(1f),
             outlined = true,
-            enabled = PiperVoices.previewUrlFor(voice, speaker) != null
+            enabled = previewUrl(voice, speaker) != null
         ) { onPreview(voice, speaker) }
         when {
             progress != null -> EvButton(stringResource(R.string.piper_cancel), Modifier.weight(1f)) { onCancel(voice) }
@@ -274,4 +324,13 @@ private fun PiperChooser(
                 .semantics { liveRegion = LiveRegionMode.Polite }
         )
     }
+}
+
+// The Download Ninada voices and Download MMS voices screens: the screen above
+// with their own catalog (VitsVoices) and their own window titles.
+class NinadaVoicesActivity : PiperVoicesActivity() {
+    override val family: VitsVoices.Family = VitsVoices.Family.NINADA
+}
+class MmsVoicesActivity : PiperVoicesActivity() {
+    override val family: VitsVoices.Family = VitsVoices.Family.MMS
 }

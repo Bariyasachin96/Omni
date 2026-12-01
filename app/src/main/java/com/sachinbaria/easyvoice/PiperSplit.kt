@@ -24,7 +24,11 @@ import java.nio.channels.FileChannel
 //   - the latent is the first input of the Conv that reads dec.conv_pre.weight
 //     (Piper's script looks for "conv_pre" in the node's NAME, which older
 //     exports do not have -- hi_IN-rohan-medium's is "Conv_5814"; its weight's
-//     name is the same in every Piper export);
+//     name is the same in every Piper export). The same cut serves the other
+//     VITS voices Easy Voice speaks (2026-11-26): Meta's MMS (sherpa-onnx's
+//     export, node "/dec/conv_pre/Conv", weight model.dec.conv_pre.weight) and
+//     Ninada (Coqui's VITS, node "/waveform_decoder/conv_pre/Conv", its weight
+//     made from int8 by a Cast and a Mul -- read through to the initializer);
 //   - the encoder keeps every node the latent (and any further output) needs,
 //     back to the model's inputs; the decoder every node the sound needs, back
 //     to the latent and sid. A node's subgraphs (If's branches) count the outer
@@ -51,7 +55,7 @@ object PiperSplit {
     private class Field(val number: Int, val wire: Int, val start: Int, val value: Int, val end: Int)
 
     private class Node(val field: Field, val inputs: List<String>, val outputs: List<String>,
-                       val name: String, val opType: String, val outer: Set<String>)
+                       val name: String, val opType: String, val outer: Set<String>, val castTo: Int = 0)
 
     private class Tensor(val field: Field, val name: String, val dataType: Int, val dims: List<Long>)
 
@@ -112,15 +116,22 @@ object PiperSplit {
         var name = ""
         var opType = ""
         val outer = HashSet<String>()
+        var castTo = 0
         for (x in fields(b, f.value, f.end)) when (x.number) {
             1 -> inputs.add(string(b, x))
             2 -> outputs.add(string(b, x))
             3 -> name = string(b, x)
             4 -> opType = string(b, x)
-            // AttributeProto: 6 g, 11 graphs -- a subgraph's outer reads.
-            5 -> for (a in fields(b, x.value, x.end)) if (a.wire == 2 && (a.number == 6 || a.number == 11)) outer.addAll(outerReads(b, a))
+            // AttributeProto: 1 name, 3 i, 6 g, 11 graphs -- a subgraph's outer
+            // reads, and a Cast's "to" (the element type it makes).
+            5 -> {
+                val parts = fields(b, x.value, x.end)
+                for (a in parts) if (a.wire == 2 && (a.number == 6 || a.number == 11)) outer.addAll(outerReads(b, a))
+                val attrName = parts.firstOrNull { it.number == 1 && it.wire == 2 }?.let { string(b, it) }
+                if (attrName == "to") parts.firstOrNull { it.number == 3 && it.wire == 0 }?.let { castTo = varintOf(b, it).toInt() }
+            }
         }
-        return Node(f, inputs, outputs, name, opType, outer)
+        return Node(f, inputs, outputs, name, opType, outer, if (opType == "Cast") castTo else 0)
     }
 
     // The tensors a subgraph reads that it does not make itself.
@@ -240,12 +251,34 @@ object PiperSplit {
             if (outputs.isEmpty()) throw IOException("no outputs")
 
             val convPre = nodes.firstOrNull {
-                it.opType == "Conv" && it.inputs.size > 1 && (it.inputs[1] == CONV_PRE_WEIGHT || it.name.startsWith("/dec/conv_pre"))
+                it.opType == "Conv" && it.inputs.size > 1 && (it.inputs[1] == CONV_PRE_WEIGHT || it.name.startsWith("/dec/conv_pre") ||
+                    it.name.startsWith("/waveform_decoder/conv_pre"))
             } ?: throw IOException("decoder input (dec.conv_pre) not found")
             val latent = convPre.inputs[0]
-            val weight = initializers[convPre.inputs[1]] ?: throw IOException("conv_pre weight not found")
+            val producerOf = HashMap<String, Node>()
+            for (n in nodes) for (o in n.outputs) if (o.isNotEmpty()) producerOf[o] = n
+            // The weight as it is stored: an initializer (Piper, MMS), or one a
+            // few nodes make from a quantized initializer (Ninada: int8 -> Cast ->
+            // Mul by a scale). Its element type is the one the Conv reads: the
+            // stored one, or the Cast's.
+            var weightName = convPre.inputs[1]
+            var castType = 0
+            var steps = 0
+            while (weightName !in initializers) {
+                val made = producerOf[weightName] ?: throw IOException("conv_pre weight not found")
+                if (++steps > 4 || made.opType !in setOf("Mul", "Cast", "DequantizeLinear")) throw IOException("conv_pre weight made by " + made.opType)
+                if (made.opType == "Cast" && castType == 0) castType = made.castTo
+                // The weight's own path: a node's output (the Cast) before an
+                // initializer, and of the initializers the 3-D one with the most
+                // values (a Mul's other input is its [out, 1, 1] scale).
+                weightName = made.inputs.firstOrNull { producerOf[it] != null }
+                    ?: made.inputs.filter { initializers[it]?.dims?.size == 3 }.maxByOrNull { name -> initializers.getValue(name).dims.fold(1L) { a, d -> a * d } }
+                    ?: throw IOException("conv_pre weight not found")
+            }
+            val weight = initializers.getValue(weightName)
             if (weight.dims.size != 3) throw IOException("conv_pre weight is not 3-D")
-            if (weight.dataType != 1 && weight.dataType != 10) throw IOException("conv_pre weight type " + weight.dataType)
+            val elemType = if (steps == 0) weight.dataType else if (castType != 0) castType else 1
+            if (elemType != 1 && elemType != 10) throw IOException("conv_pre weight type " + elemType)
             val channels = weight.dims[1]
             if (nodes.any { latent in it.outer }) throw IOException("a subgraph reads the latent")
 
@@ -303,7 +336,6 @@ object PiperSplit {
                 }
                 return out
             }
-            val elemType = weight.dataType
             val encoder = graph(encoderKeep, encoderReads,
                 inputs.map { Range(it.field.start, it.field.end) },
                 listOf<Piece>(latentInfo(12, elemType, channels)) + extra.map { Range(it.field.start, it.field.end) })
