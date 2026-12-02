@@ -140,6 +140,8 @@ open class Base {
     var voiceLoadLasting = false
     // The inbuilt Piper voices (2026-11-25): no engine here is Piper.
     var piperChoice: Any? = null
+    // ... sherpa-onnx's since 2026-12-02 (the new code's name for it)
+    var inAppChoice: Any? = null
     fun loadPiper(locale: java.util.Locale, variant: String) { error("no Piper engine in this harness") }
     // and Ninada (2026-11-26): the new code loads every in-app voice through one function
     fun loadInApp(engine: String, locale: java.util.Locale, variant: String) { error("no in-app engine in this harness") }

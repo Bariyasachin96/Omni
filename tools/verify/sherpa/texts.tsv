@@ -1,0 +1,26 @@
+# The texts tools/verify/sherpa speaks, by language: family<TAB>text. A long text
+# made of each language's first one, repeated, is added by Main.kt so every voice
+# is also read in several pieces (SherpaConfig.pieces).
+hi	आकाश में संध्या समय पूर्व दिशा में तथा प्रातःकाल पश्चिम दिशा में इंद्रधनुष दिखाई देता है।
+hi	नमस्ते, आप कैसे हैं? मैं ठीक हूँ; धन्यवाद!
+hi	सेटिंग्स
+hi	बैटरी 85 प्रतिशत, समय 10:30.
+hi	मेरा फ़ोन Samsung है, Wi-Fi चालू है।
+hi	हाँ, मैं वहाँ जाऊँगा।
+mr	इंद्रधनुष्य हा एक प्रकाशीय आणि हवामानविषयक आविष्कार आहे.
+mr	नमस्कार, तुम्ही कसे आहात?
+mr	नवीन चॅट
+gu	મેઘધનુષ્ય એ એક હવામાન સંબંધી ઘટના છે, જે વરસાદ પછી આકાશમાં દેખાય છે.
+gu	નમસ્તે, તમે કેમ છો?
+gu	સેટિંગ્સ
+en	A rainbow is a meteorological phenomenon that is caused by reflection, refraction and dispersion of light in water droplets.
+en	Hello, world! How are you today?
+en	Settings
+en	Battery 85 percent; Wi-Fi connected: home.
+de	Der Regenbogen ist ein atmosphärisch-optisches Phänomen.
+de	Einstellungen
+de	Ich spreche ein bisschen Deutsch.
+vi	Cầu vồng hay mống cũng như quang phổ là hiện tượng tán sắc của các ánh sáng từ Mặt Trời.
+vi	Cài đặt
+uk	Веселка, також райдуга, оптичне явище в атмосфері.
+uk	Налаштування

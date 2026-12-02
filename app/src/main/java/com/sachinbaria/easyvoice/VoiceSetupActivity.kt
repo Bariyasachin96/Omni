@@ -157,7 +157,7 @@ class VoiceSetupActivity : EvActivity() {
     // activity at all -- AOSP's own Settings catches exactly this -- and the
     // empty string it then caches means that engine is never asked again.
     private fun engineSample(asked: String, locale: java.util.Locale, retry: () -> Unit): String? {
-        // An in-app voice (Piper, Ninada): Piper's own test sentence for the
+        // An in-app voice (sherpa-onnx's): Piper's own test sentence for the
         // language, shipped with the app (InAppVoices.sample); there is no engine
         // app to ask. For a language Piper has none for (Marathi, Urdu ...), the
         // phone's built-in engine's sentence for it, asked the usual way.

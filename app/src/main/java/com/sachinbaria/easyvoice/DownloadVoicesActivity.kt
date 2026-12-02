@@ -36,15 +36,13 @@ import kotlinx.coroutines.withContext
 //  Uska section alag matlab donon ke alag-alag option aaega").
 //
 //  More options -> Download voices: the voices Easy Voice downloads and speaks
-//  itself, one button each, each opening its own screen -- Piper's (a language,
-//  a voice, a quality; each voice its own download). A sentence under each says
-//  what it is, read on its own swipe after the button. Supertonic's button stood
-//  here from 2026-11-25 and went with Supertonic on 2026-11-26 (owner); Ninada's
-//  came the same day ("jo acche se chal sakte hain ... fast chalne wale ... vah
-//  Sare add kar do"), its own screen. Meta MMS's stood here from 2026-11-26 and
-//  went with MMS on 2026-12-02 (owner: "MMS voice ... pura delete hi kar do").
-//  The third button, Downloaded voices (owner, 2026-12-02), opens the list of
-//  every voice on the phone, each with its own Delete button.
+//  itself. Since 2026-12-02 every one is sherpa-onnx's (owner: "Sherpa library
+//  add karte hain ... baki sab Hata Do"), one screen for all of them -- a
+//  language, a voice, a quality; each voice its own download. The second
+//  button, Downloaded voices (owner, 2026-12-02), opens the list of every voice
+//  on the phone, each with its own Delete button. A sentence under each button
+//  says what it is, read on its own swipe after the button. Before: Piper's,
+//  Supertonic's, Ninada's and Meta MMS's screens, each its own button.
 // ==========================================================================
 class DownloadVoicesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,8 +50,7 @@ class DownloadVoicesActivity : EvActivity() {
         setContent {
             EasyVoiceTheme {
                 DownloadVoicesScreen(
-                    onPiper = { startActivity(Intent(this, PiperVoicesActivity::class.java)) },
-                    onNinada = { startActivity(Intent(this, NinadaVoicesActivity::class.java)) },
+                    onSherpa = { startActivity(Intent(this, SherpaVoicesActivity::class.java)) },
                     onDownloaded = { startActivity(Intent(this, DownloadedVoicesActivity::class.java)) }
                 )
             }
@@ -62,14 +59,12 @@ class DownloadVoicesActivity : EvActivity() {
 }
 
 @Composable
-fun DownloadVoicesScreen(onPiper: () -> Unit, onNinada: () -> Unit = {}, onDownloaded: () -> Unit = {}) {
+fun DownloadVoicesScreen(onSherpa: () -> Unit, onDownloaded: () -> Unit = {}) {
     ResponsiveContent {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             SectionHeader(stringResource(R.string.download_voices_title))
-            ActionButton(stringResource(R.string.download_piper_button), 0, onPiper)
-            SettingDescription(stringResource(R.string.download_piper_description))
-            ActionButton(stringResource(R.string.download_ninada_button), 0, onNinada)
-            SettingDescription(stringResource(R.string.download_ninada_description))
+            ActionButton(stringResource(R.string.download_sherpa_button), 0, onSherpa)
+            SettingDescription(stringResource(R.string.download_sherpa_description))
             ActionButton(stringResource(R.string.downloaded_voices_button), 0, onDownloaded)
             SettingDescription(stringResource(R.string.downloaded_voices_description))
         }
@@ -87,7 +82,7 @@ fun DownloadVoicesScreen(onPiper: () -> Unit, onNinada: () -> Unit = {}, onDownl
 //  The download screens open on a language, a voice and a quality, and Delete
 //  is offered for the one shown -- so a voice downloaded earlier was several
 //  dropdowns away from its Delete button. Here every voice on the phone is in
-//  front of you, Piper's and Ninada's under their own headings: what it is
+//  front of you, under its family's heading (Piper, Kokoro ...): what it is
 //  (language, voice, quality), its size on the phone, the languages that speak
 //  with it now, and a Delete button named for that voice (several buttons share
 //  the word Delete, so each one's name carries its voice). A deleted voice says
@@ -101,24 +96,18 @@ class DownloadedVoicesActivity : EvActivity() {
         setContent {
             EasyVoiceTheme {
                 val context = LocalContext.current
-                val piper by PiperVoices.installedVoices.collectAsStateWithLifecycle()
-                val ninada by VitsVoices.installedVoices(VitsVoices.Family.NINADA).collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) {
-                    withContext(Dispatchers.IO) {
-                        PiperVoices.installed(context)
-                        VitsVoices.installed(context, VitsVoices.Family.NINADA)
-                    }
-                }
-                val sizes by produceState(emptyMap<String, Long>(), piper, ninada) {
+                val voices by SherpaVoices.installedVoices.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { SherpaVoices.installed(context) } }
+                val sizes by produceState(emptyMap<String, Long>(), voices) {
                     value = withContext(Dispatchers.IO) {
-                        (piper.orEmpty() + ninada.orEmpty()).associate { it.key to InAppVoices.sizeOnPhone(context, it.key) }
+                        voices.orEmpty().associate { it.key to InAppVoices.sizeOnPhone(context, it.key) }
                     }
                 }
                 val locale = LocalLocale.current.platformLocale
                 // Words through LocalResources, which follows a change of the
                 // phone's language (lint LocalContextGetResourceValueCall).
                 val resources = LocalResources.current
-                fun rows(voices: List<PiperVoices.Voice>?): List<DownloadedVoiceRow>? = voices?.map { voice ->
+                fun rows(voices: List<SherpaVoices.Voice>): List<DownloadedVoiceRow> = voices.map { voice ->
                     val size = sizes[voice.key]?.let { resources.getString(R.string.downloaded_voice_size, Formatter.formatShortFileSize(context, it)) } ?: ""
                     val using = InAppVoices.languagesUsing(context, voice.key)
                     val used = if (using.isEmpty()) "" else resources.getString(R.string.downloaded_voice_used_for, namesAsList(using, locale))
@@ -129,9 +118,11 @@ class DownloadedVoicesActivity : EvActivity() {
                     }
                     DownloadedVoiceRow(voice.key, InAppVoices.fullLabel(context, voice), detail)
                 }
+                // Each family under its own heading, in alphabetical order.
+                val collator = java.text.Collator.getInstance()
                 DownloadedVoicesScreen(
-                    piper = rows(piper),
-                    ninada = rows(ninada),
+                    families = voices?.groupBy { it.engineFamily }?.toSortedMap { a, b -> collator.compare(a, b) }
+                        ?.map { (family, ofIt) -> family to rows(ofIt) },
                     onDelete = { row ->
                         InAppVoices.delete(context, row.key)
                         Toast.makeText(context, resources.getString(R.string.voice_deleted, row.title), Toast.LENGTH_SHORT).show()
@@ -146,22 +137,16 @@ class DownloadedVoicesActivity : EvActivity() {
 class DownloadedVoiceRow(val key: String, val title: String, val detail: String)
 
 @Composable
-fun DownloadedVoicesScreen(piper: List<DownloadedVoiceRow>?, ninada: List<DownloadedVoiceRow>?, onDelete: (DownloadedVoiceRow) -> Unit) {
+fun DownloadedVoicesScreen(families: List<Pair<String, List<DownloadedVoiceRow>>>?, onDelete: (DownloadedVoiceRow) -> Unit) {
     ResponsiveContent {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             SettingDescription(stringResource(R.string.downloaded_voices_intro))
             when {
-                piper == null || ninada == null -> SettingDescription(stringResource(R.string.piper_loading))
-                piper.isEmpty() && ninada.isEmpty() -> SettingDescription(stringResource(R.string.downloaded_voices_none))
-                else -> {
-                    if (piper.isNotEmpty()) {
-                        SectionHeader(stringResource(R.string.piper_header))
-                        for (row in piper) DownloadedVoiceItem(row, onDelete)
-                    }
-                    if (ninada.isNotEmpty()) {
-                        SectionHeader(stringResource(R.string.ninada_header))
-                        for (row in ninada) DownloadedVoiceItem(row, onDelete)
-                    }
+                families == null -> SettingDescription(stringResource(R.string.sherpa_loading))
+                families.isEmpty() -> SettingDescription(stringResource(R.string.downloaded_voices_none))
+                else -> for ((family, rows) in families) {
+                    SectionHeader(family)
+                    for (row in rows) DownloadedVoiceItem(row, onDelete)
                 }
             }
         }
@@ -183,7 +168,7 @@ private fun DownloadedVoiceItem(row: DownloadedVoiceRow, onDelete: (DownloadedVo
             }
         }
         EvButton(
-            label = stringResource(R.string.piper_delete),
+            label = stringResource(R.string.sherpa_delete),
             outlined = true,
             name = stringResource(R.string.downloaded_voice_delete, row.title)
         ) { onDelete(row) }

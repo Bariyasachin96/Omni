@@ -12,7 +12,8 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.os.HandlerCompat
 
 // ==========================================================================
-//  THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25):
+//  THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (since 2026-11-25; sherpa-onnx's
+//  since 2026-12-02):
 //  played here, on our own AudioTrack.
 //
 //  Every other engine plays its own audio and tells us when it is done; an
@@ -24,7 +25,7 @@ import androidx.core.os.HandlerCompat
 //  -- no clock. A chunk shorter than the buffer is padded with silence
 //  (AudioFlinger's start threshold).
 //
-//  One player per engine (PiperEngine's), each with its own
+//  One player per engine (SherpaEngine's), each with its own
 //  thread: written by the engine's synthesis thread through play/end/fail, so
 //  the next piece of a long chunk is made while this one plays.
 //

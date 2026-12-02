@@ -1,0 +1,4837 @@
+{
+"models": [
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kitten-mini-en-v0_1-fp16/resolve/2472be3b6436106f15d361747c225daa209d7bd8/",
+"engine_family": "Kitten",
+"files": {
+"model.fp16.onnx": {
+"sha256_digest": "78c8dee1d945a334924c280cbe85af846fa0421808f0f760cb5c8d258be9ec86",
+"size_bytes": 166061300
+},
+"tokens.txt": {
+"git_sha1": "477dcdcd5e8b99a7c83e67e0c8c2e38a222484e8",
+"size_bytes": 1064
+},
+"voices.bin": {
+"sha256_digest": "42a40a24a352a38657d6cb86ceee51bbc2b7780b29e04fb60bcdf959adccea01",
+"size_bytes": 8192
+}
+},
+"key": "kitten-mini-en-v0_1-fp16",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "Kitten mini 0.1",
+"num_speakers": 8,
+"quality": "fp16",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "kitten",
+"frontend": "phonemize",
+"model": "model.fp16.onnx",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"expr-voice-2-f": 1,
+"expr-voice-2-m": 0,
+"expr-voice-3-f": 3,
+"expr-voice-3-m": 2,
+"expr-voice-4-f": 5,
+"expr-voice-4-m": 4,
+"expr-voice-5-f": 7,
+"expr-voice-5-m": 6
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kitten-nano-en-v0_1-fp16/resolve/2f82cb5390e25056d71ef39f076e9dec727e3113/",
+"engine_family": "Kitten",
+"files": {
+"model.fp16.onnx": {
+"sha256_digest": "6b42d25df767db408d95738b464f02168a9cfb76367c1b2b9e90095485981407",
+"size_bytes": 23848586
+},
+"tokens.txt": {
+"git_sha1": "477dcdcd5e8b99a7c83e67e0c8c2e38a222484e8",
+"size_bytes": 1064
+},
+"voices.bin": {
+"sha256_digest": "138cf3a7afd0ebf1f9d6fb72f49e960ef8405252eaff5d130cf3fba1b038a741",
+"size_bytes": 8192
+}
+},
+"key": "kitten-nano-en-v0_1-fp16",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "Kitten nano 0.1",
+"num_speakers": 8,
+"quality": "fp16",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "kitten",
+"frontend": "phonemize",
+"model": "model.fp16.onnx",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"expr-voice-2-f": 1,
+"expr-voice-2-m": 0,
+"expr-voice-3-f": 3,
+"expr-voice-3-m": 2,
+"expr-voice-4-f": 5,
+"expr-voice-4-m": 4,
+"expr-voice-5-f": 7,
+"expr-voice-5-m": 6
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kitten-nano-en-v0_2-fp16/resolve/7d14a97d38072576ddca7a673ab5bb49c43bb169/",
+"engine_family": "Kitten",
+"files": {
+"model.fp16.onnx": {
+"sha256_digest": "f24264d818087e643828da7a992e892e703c412bf147e152b825da567031d5ce",
+"size_bytes": 23804897
+},
+"tokens.txt": {
+"git_sha1": "477dcdcd5e8b99a7c83e67e0c8c2e38a222484e8",
+"size_bytes": 1064
+},
+"voices.bin": {
+"sha256_digest": "42a40a24a352a38657d6cb86ceee51bbc2b7780b29e04fb60bcdf959adccea01",
+"size_bytes": 8192
+}
+},
+"key": "kitten-nano-en-v0_2-fp16",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "Kitten nano 0.2",
+"num_speakers": 8,
+"quality": "fp16",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "kitten",
+"frontend": "phonemize",
+"model": "model.fp16.onnx",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"expr-voice-2-f": 1,
+"expr-voice-2-m": 0,
+"expr-voice-3-f": 3,
+"expr-voice-3-m": 2,
+"expr-voice-4-f": 5,
+"expr-voice-4-m": 4,
+"expr-voice-5-f": 7,
+"expr-voice-5-m": 6
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0/resolve/57adb37fc0e8d4bd430cfc1b8f8c2294945b9af2/",
+"engine_family": "Kokoro",
+"files": {
+"date-zh.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon-gb-en.txt": {
+"sha256_digest": "c4cbb37316f62210dff52718a7afcaae24f50c032cc75ab47ae67b831d1049e7",
+"size_bytes": 6366635
+},
+"lexicon-us-en.txt": {
+"sha256_digest": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+"size_bytes": 5956885
+},
+"lexicon-zh.txt": {
+"sha256_digest": "902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229",
+"size_bytes": 2365182
+},
+"model.int8.onnx": {
+"sha256_digest": "75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e",
+"size_bytes": 114202993
+},
+"number-zh.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone-zh.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4c5460434a54a6ce2b3fb6133d79dbc24f183e23",
+"size_bytes": 687
+},
+"voices.bin": {
+"sha256_digest": "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29",
+"size_bytes": 28200960
+}
+},
+"key": "kokoro-int8-multi-lang-v1_0",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"languages": [
+"en_US",
+"en_GB",
+"zh_CN"
+],
+"name": "Kokoro 1.0",
+"num_speakers": 54,
+"quality": "int8",
+"sherpa": {
+"family": "kokoro",
+"frontend": "text",
+"lexicon": {
+"en_GB": "lexicon-gb-en.txt,lexicon-zh.txt",
+"en_US": "lexicon-us-en.txt,lexicon-zh.txt",
+"zh_CN": "lexicon-us-en.txt,lexicon-zh.txt"
+},
+"model": "model.int8.onnx",
+"rule_fsts": "phone-zh.fst,date-zh.fst,number-zh.fst",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"af_alloy": 0,
+"af_aoede": 1,
+"af_bella": 2,
+"af_heart": 3,
+"af_jessica": 4,
+"af_kore": 5,
+"af_nicole": 6,
+"af_nova": 7,
+"af_river": 8,
+"af_sarah": 9,
+"af_sky": 10,
+"am_adam": 11,
+"am_echo": 12,
+"am_eric": 13,
+"am_fenrir": 14,
+"am_liam": 15,
+"am_michael": 16,
+"am_onyx": 17,
+"am_puck": 18,
+"am_santa": 19,
+"bf_alice": 20,
+"bf_emma": 21,
+"bf_isabella": 22,
+"bf_lily": 23,
+"bm_daniel": 24,
+"bm_fable": 25,
+"bm_george": 26,
+"bm_lewis": 27,
+"zf_xiaobei": 45,
+"zf_xiaoni": 46,
+"zf_xiaoxiao": 47,
+"zf_xiaoyi": 48,
+"zm_yunjian": 49,
+"zm_yunxi": 50,
+"zm_yunxia": 51,
+"zm_yunyang": 52
+},
+"speaker_language": {
+"af_alloy": "en_US",
+"af_aoede": "en_US",
+"af_bella": "en_US",
+"af_heart": "en_US",
+"af_jessica": "en_US",
+"af_kore": "en_US",
+"af_nicole": "en_US",
+"af_nova": "en_US",
+"af_river": "en_US",
+"af_sarah": "en_US",
+"af_sky": "en_US",
+"am_adam": "en_US",
+"am_echo": "en_US",
+"am_eric": "en_US",
+"am_fenrir": "en_US",
+"am_liam": "en_US",
+"am_michael": "en_US",
+"am_onyx": "en_US",
+"am_puck": "en_US",
+"am_santa": "en_US",
+"bf_alice": "en_GB",
+"bf_emma": "en_GB",
+"bf_isabella": "en_GB",
+"bf_lily": "en_GB",
+"bm_daniel": "en_GB",
+"bm_fable": "en_GB",
+"bm_george": "en_GB",
+"bm_lewis": "en_GB",
+"zf_xiaobei": "zh_CN",
+"zf_xiaoni": "zh_CN",
+"zf_xiaoxiao": "zh_CN",
+"zf_xiaoyi": "zh_CN",
+"zm_yunjian": "zh_CN",
+"zm_yunxi": "zh_CN",
+"zm_yunxia": "zh_CN",
+"zm_yunyang": "zh_CN"
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_1/resolve/1355334be009ccce397060ee639a874137a128fa/",
+"engine_family": "Kokoro",
+"files": {
+"date-zh.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon-gb-en.txt": {
+"sha256_digest": "c4cbb37316f62210dff52718a7afcaae24f50c032cc75ab47ae67b831d1049e7",
+"size_bytes": 6366635
+},
+"lexicon-us-en.txt": {
+"sha256_digest": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+"size_bytes": 5956885
+},
+"lexicon-zh.txt": {
+"sha256_digest": "fea060803db3e59193987f1a3436f56917bda09f3b3595b6588e46ae60cebf93",
+"size_bytes": 2120131
+},
+"model.int8.onnx": {
+"sha256_digest": "05d793700b0b507f760c183c0e39bdd6a97b43d32fdc7bf7b54a5179f1b11222",
+"size_bytes": 114203914
+},
+"number-zh.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone-zh.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "615ded432c9d405350bbbce619ee3548147f9713",
+"size_bytes": 1111
+},
+"voices.bin": {
+"sha256_digest": "e64a5a581d8c2a350d848f51c3121657cd83aa07ed6109172177345874a7244c",
+"size_bytes": 53790720
+}
+},
+"key": "kokoro-int8-multi-lang-v1_1",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"languages": [
+"en_US",
+"en_GB",
+"zh_CN"
+],
+"name": "Kokoro 1.1",
+"num_speakers": 103,
+"quality": "int8",
+"sherpa": {
+"family": "kokoro",
+"frontend": "text",
+"lexicon": {
+"en_GB": "lexicon-gb-en.txt,lexicon-zh.txt",
+"en_US": "lexicon-us-en.txt,lexicon-zh.txt",
+"zh_CN": "lexicon-us-en.txt,lexicon-zh.txt"
+},
+"model": "model.int8.onnx",
+"rule_fsts": "phone-zh.fst,date-zh.fst,number-zh.fst",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"af_maple": 0,
+"af_sol": 1,
+"bf_vale": 2,
+"zf_001": 3,
+"zf_002": 4,
+"zf_003": 5,
+"zf_004": 6,
+"zf_005": 7,
+"zf_006": 8,
+"zf_007": 9,
+"zf_008": 10,
+"zf_017": 11,
+"zf_018": 12,
+"zf_019": 13,
+"zf_021": 14,
+"zf_022": 15,
+"zf_023": 16,
+"zf_024": 17,
+"zf_026": 18,
+"zf_027": 19,
+"zf_028": 20,
+"zf_032": 21,
+"zf_036": 22,
+"zf_038": 23,
+"zf_039": 24,
+"zf_040": 25,
+"zf_042": 26,
+"zf_043": 27,
+"zf_044": 28,
+"zf_046": 29,
+"zf_047": 30,
+"zf_048": 31,
+"zf_049": 32,
+"zf_051": 33,
+"zf_059": 34,
+"zf_060": 35,
+"zf_067": 36,
+"zf_070": 37,
+"zf_071": 38,
+"zf_072": 39,
+"zf_073": 40,
+"zf_074": 41,
+"zf_075": 42,
+"zf_076": 43,
+"zf_077": 44,
+"zf_078": 45,
+"zf_079": 46,
+"zf_083": 47,
+"zf_084": 48,
+"zf_085": 49,
+"zf_086": 50,
+"zf_087": 51,
+"zf_088": 52,
+"zf_090": 53,
+"zf_092": 54,
+"zf_093": 55,
+"zf_094": 56,
+"zf_099": 57,
+"zm_009": 58,
+"zm_010": 59,
+"zm_011": 60,
+"zm_012": 61,
+"zm_013": 62,
+"zm_014": 63,
+"zm_015": 64,
+"zm_016": 65,
+"zm_020": 66,
+"zm_025": 67,
+"zm_029": 68,
+"zm_030": 69,
+"zm_031": 70,
+"zm_033": 71,
+"zm_034": 72,
+"zm_035": 73,
+"zm_037": 74,
+"zm_041": 75,
+"zm_045": 76,
+"zm_050": 77,
+"zm_052": 78,
+"zm_053": 79,
+"zm_054": 80,
+"zm_055": 81,
+"zm_056": 82,
+"zm_057": 83,
+"zm_058": 84,
+"zm_061": 85,
+"zm_062": 86,
+"zm_063": 87,
+"zm_064": 88,
+"zm_065": 89,
+"zm_066": 90,
+"zm_068": 91,
+"zm_069": 92,
+"zm_080": 93,
+"zm_081": 94,
+"zm_082": 95,
+"zm_089": 96,
+"zm_091": 97,
+"zm_095": 98,
+"zm_096": 99,
+"zm_097": 100,
+"zm_098": 101,
+"zm_100": 102
+},
+"speaker_language": {
+"af_maple": "en_US",
+"af_sol": "en_US",
+"bf_vale": "en_GB",
+"zf_001": "zh_CN",
+"zf_002": "zh_CN",
+"zf_003": "zh_CN",
+"zf_004": "zh_CN",
+"zf_005": "zh_CN",
+"zf_006": "zh_CN",
+"zf_007": "zh_CN",
+"zf_008": "zh_CN",
+"zf_017": "zh_CN",
+"zf_018": "zh_CN",
+"zf_019": "zh_CN",
+"zf_021": "zh_CN",
+"zf_022": "zh_CN",
+"zf_023": "zh_CN",
+"zf_024": "zh_CN",
+"zf_026": "zh_CN",
+"zf_027": "zh_CN",
+"zf_028": "zh_CN",
+"zf_032": "zh_CN",
+"zf_036": "zh_CN",
+"zf_038": "zh_CN",
+"zf_039": "zh_CN",
+"zf_040": "zh_CN",
+"zf_042": "zh_CN",
+"zf_043": "zh_CN",
+"zf_044": "zh_CN",
+"zf_046": "zh_CN",
+"zf_047": "zh_CN",
+"zf_048": "zh_CN",
+"zf_049": "zh_CN",
+"zf_051": "zh_CN",
+"zf_059": "zh_CN",
+"zf_060": "zh_CN",
+"zf_067": "zh_CN",
+"zf_070": "zh_CN",
+"zf_071": "zh_CN",
+"zf_072": "zh_CN",
+"zf_073": "zh_CN",
+"zf_074": "zh_CN",
+"zf_075": "zh_CN",
+"zf_076": "zh_CN",
+"zf_077": "zh_CN",
+"zf_078": "zh_CN",
+"zf_079": "zh_CN",
+"zf_083": "zh_CN",
+"zf_084": "zh_CN",
+"zf_085": "zh_CN",
+"zf_086": "zh_CN",
+"zf_087": "zh_CN",
+"zf_088": "zh_CN",
+"zf_090": "zh_CN",
+"zf_092": "zh_CN",
+"zf_093": "zh_CN",
+"zf_094": "zh_CN",
+"zf_099": "zh_CN",
+"zm_009": "zh_CN",
+"zm_010": "zh_CN",
+"zm_011": "zh_CN",
+"zm_012": "zh_CN",
+"zm_013": "zh_CN",
+"zm_014": "zh_CN",
+"zm_015": "zh_CN",
+"zm_016": "zh_CN",
+"zm_020": "zh_CN",
+"zm_025": "zh_CN",
+"zm_029": "zh_CN",
+"zm_030": "zh_CN",
+"zm_031": "zh_CN",
+"zm_033": "zh_CN",
+"zm_034": "zh_CN",
+"zm_035": "zh_CN",
+"zm_037": "zh_CN",
+"zm_041": "zh_CN",
+"zm_045": "zh_CN",
+"zm_050": "zh_CN",
+"zm_052": "zh_CN",
+"zm_053": "zh_CN",
+"zm_054": "zh_CN",
+"zm_055": "zh_CN",
+"zm_056": "zh_CN",
+"zm_057": "zh_CN",
+"zm_058": "zh_CN",
+"zm_061": "zh_CN",
+"zm_062": "zh_CN",
+"zm_063": "zh_CN",
+"zm_064": "zh_CN",
+"zm_065": "zh_CN",
+"zm_066": "zh_CN",
+"zm_068": "zh_CN",
+"zm_069": "zh_CN",
+"zm_080": "zh_CN",
+"zm_081": "zh_CN",
+"zm_082": "zh_CN",
+"zm_089": "zh_CN",
+"zm_091": "zh_CN",
+"zm_095": "zh_CN",
+"zm_096": "zh_CN",
+"zm_097": "zh_CN",
+"zm_098": "zh_CN",
+"zm_100": "zh_CN"
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/resolve/f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b/",
+"engine_family": "Kokoro",
+"files": {
+"date-zh.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon-gb-en.txt": {
+"sha256_digest": "c4cbb37316f62210dff52718a7afcaae24f50c032cc75ab47ae67b831d1049e7",
+"size_bytes": 6366635
+},
+"lexicon-us-en.txt": {
+"sha256_digest": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+"size_bytes": 5956885
+},
+"lexicon-zh.txt": {
+"sha256_digest": "902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229",
+"size_bytes": 2365182
+},
+"model.onnx": {
+"sha256_digest": "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11",
+"size_bytes": 325560556
+},
+"number-zh.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone-zh.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4c5460434a54a6ce2b3fb6133d79dbc24f183e23",
+"size_bytes": 687
+},
+"voices.bin": {
+"sha256_digest": "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29",
+"size_bytes": 28200960
+}
+},
+"key": "kokoro-multi-lang-v1_0",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"languages": [
+"en_US",
+"en_GB",
+"zh_CN"
+],
+"name": "Kokoro 1.0",
+"num_speakers": 54,
+"quality": "",
+"sherpa": {
+"family": "kokoro",
+"frontend": "text",
+"lexicon": {
+"en_GB": "lexicon-gb-en.txt,lexicon-zh.txt",
+"en_US": "lexicon-us-en.txt,lexicon-zh.txt",
+"zh_CN": "lexicon-us-en.txt,lexicon-zh.txt"
+},
+"model": "model.onnx",
+"rule_fsts": "phone-zh.fst,date-zh.fst,number-zh.fst",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"af_alloy": 0,
+"af_aoede": 1,
+"af_bella": 2,
+"af_heart": 3,
+"af_jessica": 4,
+"af_kore": 5,
+"af_nicole": 6,
+"af_nova": 7,
+"af_river": 8,
+"af_sarah": 9,
+"af_sky": 10,
+"am_adam": 11,
+"am_echo": 12,
+"am_eric": 13,
+"am_fenrir": 14,
+"am_liam": 15,
+"am_michael": 16,
+"am_onyx": 17,
+"am_puck": 18,
+"am_santa": 19,
+"bf_alice": 20,
+"bf_emma": 21,
+"bf_isabella": 22,
+"bf_lily": 23,
+"bm_daniel": 24,
+"bm_fable": 25,
+"bm_george": 26,
+"bm_lewis": 27,
+"zf_xiaobei": 45,
+"zf_xiaoni": 46,
+"zf_xiaoxiao": 47,
+"zf_xiaoyi": 48,
+"zm_yunjian": 49,
+"zm_yunxi": 50,
+"zm_yunxia": 51,
+"zm_yunyang": 52
+},
+"speaker_language": {
+"af_alloy": "en_US",
+"af_aoede": "en_US",
+"af_bella": "en_US",
+"af_heart": "en_US",
+"af_jessica": "en_US",
+"af_kore": "en_US",
+"af_nicole": "en_US",
+"af_nova": "en_US",
+"af_river": "en_US",
+"af_sarah": "en_US",
+"af_sky": "en_US",
+"am_adam": "en_US",
+"am_echo": "en_US",
+"am_eric": "en_US",
+"am_fenrir": "en_US",
+"am_liam": "en_US",
+"am_michael": "en_US",
+"am_onyx": "en_US",
+"am_puck": "en_US",
+"am_santa": "en_US",
+"bf_alice": "en_GB",
+"bf_emma": "en_GB",
+"bf_isabella": "en_GB",
+"bf_lily": "en_GB",
+"bm_daniel": "en_GB",
+"bm_fable": "en_GB",
+"bm_george": "en_GB",
+"bm_lewis": "en_GB",
+"zf_xiaobei": "zh_CN",
+"zf_xiaoni": "zh_CN",
+"zf_xiaoxiao": "zh_CN",
+"zf_xiaoyi": "zh_CN",
+"zm_yunjian": "zh_CN",
+"zm_yunxi": "zh_CN",
+"zm_yunxia": "zh_CN",
+"zm_yunyang": "zh_CN"
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_1/resolve/423bfb9ccd6a66115a76602a9630ffea265ae176/",
+"engine_family": "Kokoro",
+"files": {
+"date-zh.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon-gb-en.txt": {
+"sha256_digest": "c4cbb37316f62210dff52718a7afcaae24f50c032cc75ab47ae67b831d1049e7",
+"size_bytes": 6366635
+},
+"lexicon-us-en.txt": {
+"sha256_digest": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+"size_bytes": 5956885
+},
+"lexicon-zh.txt": {
+"sha256_digest": "fea060803db3e59193987f1a3436f56917bda09f3b3595b6588e46ae60cebf93",
+"size_bytes": 2120131
+},
+"model.onnx": {
+"sha256_digest": "99db0bc8fd0c5033d249fe922db16768b71b4a6b26cfd93d206fbf66c76efb5f",
+"size_bytes": 325561476
+},
+"number-zh.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone-zh.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "615ded432c9d405350bbbce619ee3548147f9713",
+"size_bytes": 1111
+},
+"voices.bin": {
+"sha256_digest": "e64a5a581d8c2a350d848f51c3121657cd83aa07ed6109172177345874a7244c",
+"size_bytes": 53790720
+}
+},
+"key": "kokoro-multi-lang-v1_1",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"languages": [
+"en_US",
+"en_GB",
+"zh_CN"
+],
+"name": "Kokoro 1.1",
+"num_speakers": 103,
+"quality": "",
+"sherpa": {
+"family": "kokoro",
+"frontend": "text",
+"lexicon": {
+"en_GB": "lexicon-gb-en.txt,lexicon-zh.txt",
+"en_US": "lexicon-us-en.txt,lexicon-zh.txt",
+"zh_CN": "lexicon-us-en.txt,lexicon-zh.txt"
+},
+"model": "model.onnx",
+"rule_fsts": "phone-zh.fst,date-zh.fst,number-zh.fst",
+"sample_rate": 24000,
+"voices": "voices.bin"
+},
+"speaker_id_map": {
+"af_maple": 0,
+"af_sol": 1,
+"bf_vale": 2,
+"zf_001": 3,
+"zf_002": 4,
+"zf_003": 5,
+"zf_004": 6,
+"zf_005": 7,
+"zf_006": 8,
+"zf_007": 9,
+"zf_008": 10,
+"zf_017": 11,
+"zf_018": 12,
+"zf_019": 13,
+"zf_021": 14,
+"zf_022": 15,
+"zf_023": 16,
+"zf_024": 17,
+"zf_026": 18,
+"zf_027": 19,
+"zf_028": 20,
+"zf_032": 21,
+"zf_036": 22,
+"zf_038": 23,
+"zf_039": 24,
+"zf_040": 25,
+"zf_042": 26,
+"zf_043": 27,
+"zf_044": 28,
+"zf_046": 29,
+"zf_047": 30,
+"zf_048": 31,
+"zf_049": 32,
+"zf_051": 33,
+"zf_059": 34,
+"zf_060": 35,
+"zf_067": 36,
+"zf_070": 37,
+"zf_071": 38,
+"zf_072": 39,
+"zf_073": 40,
+"zf_074": 41,
+"zf_075": 42,
+"zf_076": 43,
+"zf_077": 44,
+"zf_078": 45,
+"zf_079": 46,
+"zf_083": 47,
+"zf_084": 48,
+"zf_085": 49,
+"zf_086": 50,
+"zf_087": 51,
+"zf_088": 52,
+"zf_090": 53,
+"zf_092": 54,
+"zf_093": 55,
+"zf_094": 56,
+"zf_099": 57,
+"zm_009": 58,
+"zm_010": 59,
+"zm_011": 60,
+"zm_012": 61,
+"zm_013": 62,
+"zm_014": 63,
+"zm_015": 64,
+"zm_016": 65,
+"zm_020": 66,
+"zm_025": 67,
+"zm_029": 68,
+"zm_030": 69,
+"zm_031": 70,
+"zm_033": 71,
+"zm_034": 72,
+"zm_035": 73,
+"zm_037": 74,
+"zm_041": 75,
+"zm_045": 76,
+"zm_050": 77,
+"zm_052": 78,
+"zm_053": 79,
+"zm_054": 80,
+"zm_055": 81,
+"zm_056": 82,
+"zm_057": 83,
+"zm_058": 84,
+"zm_061": 85,
+"zm_062": 86,
+"zm_063": 87,
+"zm_064": 88,
+"zm_065": 89,
+"zm_066": 90,
+"zm_068": 91,
+"zm_069": 92,
+"zm_080": 93,
+"zm_081": 94,
+"zm_082": 95,
+"zm_089": 96,
+"zm_091": 97,
+"zm_095": 98,
+"zm_096": 99,
+"zm_097": 100,
+"zm_098": 101,
+"zm_100": 102
+},
+"speaker_language": {
+"af_maple": "en_US",
+"af_sol": "en_US",
+"bf_vale": "en_GB",
+"zf_001": "zh_CN",
+"zf_002": "zh_CN",
+"zf_003": "zh_CN",
+"zf_004": "zh_CN",
+"zf_005": "zh_CN",
+"zf_006": "zh_CN",
+"zf_007": "zh_CN",
+"zf_008": "zh_CN",
+"zf_017": "zh_CN",
+"zf_018": "zh_CN",
+"zf_019": "zh_CN",
+"zf_021": "zh_CN",
+"zf_022": "zh_CN",
+"zf_023": "zh_CN",
+"zf_024": "zh_CN",
+"zf_026": "zh_CN",
+"zf_027": "zh_CN",
+"zf_028": "zh_CN",
+"zf_032": "zh_CN",
+"zf_036": "zh_CN",
+"zf_038": "zh_CN",
+"zf_039": "zh_CN",
+"zf_040": "zh_CN",
+"zf_042": "zh_CN",
+"zf_043": "zh_CN",
+"zf_044": "zh_CN",
+"zf_046": "zh_CN",
+"zf_047": "zh_CN",
+"zf_048": "zh_CN",
+"zf_049": "zh_CN",
+"zf_051": "zh_CN",
+"zf_059": "zh_CN",
+"zf_060": "zh_CN",
+"zf_067": "zh_CN",
+"zf_070": "zh_CN",
+"zf_071": "zh_CN",
+"zf_072": "zh_CN",
+"zf_073": "zh_CN",
+"zf_074": "zh_CN",
+"zf_075": "zh_CN",
+"zf_076": "zh_CN",
+"zf_077": "zh_CN",
+"zf_078": "zh_CN",
+"zf_079": "zh_CN",
+"zf_083": "zh_CN",
+"zf_084": "zh_CN",
+"zf_085": "zh_CN",
+"zf_086": "zh_CN",
+"zf_087": "zh_CN",
+"zf_088": "zh_CN",
+"zf_090": "zh_CN",
+"zf_092": "zh_CN",
+"zf_093": "zh_CN",
+"zf_094": "zh_CN",
+"zf_099": "zh_CN",
+"zm_009": "zh_CN",
+"zm_010": "zh_CN",
+"zm_011": "zh_CN",
+"zm_012": "zh_CN",
+"zm_013": "zh_CN",
+"zm_014": "zh_CN",
+"zm_015": "zh_CN",
+"zm_016": "zh_CN",
+"zm_020": "zh_CN",
+"zm_025": "zh_CN",
+"zm_029": "zh_CN",
+"zm_030": "zh_CN",
+"zm_031": "zh_CN",
+"zm_033": "zh_CN",
+"zm_034": "zh_CN",
+"zm_035": "zh_CN",
+"zm_037": "zh_CN",
+"zm_041": "zh_CN",
+"zm_045": "zh_CN",
+"zm_050": "zh_CN",
+"zm_052": "zh_CN",
+"zm_053": "zh_CN",
+"zm_054": "zh_CN",
+"zm_055": "zh_CN",
+"zm_056": "zh_CN",
+"zm_057": "zh_CN",
+"zm_058": "zh_CN",
+"zm_061": "zh_CN",
+"zm_062": "zh_CN",
+"zm_063": "zh_CN",
+"zm_064": "zh_CN",
+"zm_065": "zh_CN",
+"zm_066": "zh_CN",
+"zm_068": "zh_CN",
+"zm_069": "zh_CN",
+"zm_080": "zh_CN",
+"zm_081": "zh_CN",
+"zm_082": "zh_CN",
+"zm_089": "zh_CN",
+"zm_091": "zh_CN",
+"zm_095": "zh_CN",
+"zm_096": "zh_CN",
+"zm_097": "zh_CN",
+"zm_098": "zh_CN",
+"zm_100": "zh_CN"
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/matcha-icefall-en_US-ljspeech/resolve/121fbd19569d54f22612e53d7c90d7ccc8fc4ba8/",
+"engine_family": "Matcha",
+"files": {
+"model-steps-3.onnx": {
+"sha256_digest": "f8e8bae6f731310a1cda0012871ed5e91b0d19f1e2ceff077f62922bba95e3c1",
+"size_bytes": 74157257
+},
+"tokens.txt": {
+"git_sha1": "9c381902dc779f7fe0f51c390a6f0303751b76d3",
+"size_bytes": 954
+},
+"vocos-22khz-univ.onnx": {
+"sha256_digest": "0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081",
+"size_bytes": 53884024,
+"url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx"
+}
+},
+"key": "matcha-icefall-en_US-ljspeech",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "ljspeech",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"acoustic_model": "model-steps-3.onnx",
+"espeak_voice": "en-us",
+"family": "matcha",
+"frontend": "phonemize",
+"sample_rate": 22050,
+"vocoder": "vocos-22khz-univ.onnx"
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/matcha-icefall-zh-baker/resolve/6ccce73a41f1f4be966c485c75bcbf9d13df4819/",
+"engine_family": "Matcha",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "0a2a3a0182b2395f8657607daf4eaa692dd1246a",
+"size_bytes": 1363705
+},
+"model-steps-3.onnx": {
+"sha256_digest": "47e82b11454edeeb65adc4e44a24fd54c6715cd4d875cc2a20f75545ecc32d4d",
+"size_bytes": 75624188
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "1926d247739267c615a75d21261e6af12d08092c",
+"size_bytes": 19591
+},
+"vocos-22khz-univ.onnx": {
+"sha256_digest": "0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081",
+"size_bytes": 53884024,
+"url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx"
+}
+},
+"key": "matcha-icefall-zh-baker",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-baker",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"acoustic_model": "model-steps-3.onnx",
+"family": "matcha",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050,
+"vocoder": "vocos-22khz-univ.onnx"
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/matcha-icefall-zh-en/resolve/fbe59d77057428c32111d5f3ea4ed67a7d440c61/",
+"engine_family": "Matcha",
+"files": {
+"date-zh.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "810cd46717b593204a2d4e230a7da5a2d194d43a",
+"size_bytes": 1400278
+},
+"model-steps-3.onnx": {
+"sha256_digest": "524286bf6cf11be74329ae1c682ac69e34d6860c2ea9fd1290319d561540b16a",
+"size_bytes": 75717082
+},
+"number-zh.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone-zh.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "c8b06e34f33807314c2375f7208523cefd48526c",
+"size_bytes": 21146
+},
+"vocos-16khz-univ.onnx": {
+"sha256_digest": "b599142a1fb8ff03de3e84ac35ff537c619e56f4267a6fe894851a42844acf9e",
+"size_bytes": 53882848,
+"url": "https://huggingface.co/csukuangfj/sherpa-onnx-vocoders/resolve/ba83e216a24b2b756cccd01291cbd9953ba46079/vocos-16khz-univ.onnx"
+}
+},
+"key": "matcha-icefall-zh-en",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"languages": [
+"zh_CN",
+"en_US"
+],
+"name": "zh-en",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"acoustic_model": "model-steps-3.onnx",
+"family": "matcha",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"rule_fsts": "phone-zh.fst,date-zh.fst,number-zh.fst",
+"sample_rate": 16000,
+"vocoder": "vocos-16khz-univ.onnx"
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/matcha-tts-fa_en-khadijah/resolve/951717484f856d26493eeadf4292604772d514a3/",
+"engine_family": "Matcha",
+"files": {
+"model.onnx": {
+"sha256_digest": "f787627c08c782fc47b7d3a8131cfa25e58eb3a9de117a39723f36cab9c682bc",
+"size_bytes": 74274830
+},
+"tokens.txt": {
+"git_sha1": "3bf01b396f95ab19b41537597f57e9af4897b3c8",
+"size_bytes": 940
+},
+"vocos-22khz-univ.onnx": {
+"sha256_digest": "0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081",
+"size_bytes": 53884024,
+"url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx"
+}
+},
+"key": "matcha-tts-fa_en-khadijah",
+"language": {
+"code": "fa",
+"family": "fa",
+"region": ""
+},
+"name": "khadijah",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"acoustic_model": "model.onnx",
+"espeak_voice": "fa",
+"family": "matcha",
+"frontend": "phonemize",
+"sample_rate": 22050,
+"vocoder": "vocos-22khz-univ.onnx"
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/matcha-tts-fa_en-musa/resolve/7700cfe784ea85591dd43ca469d3008bf46fc18d/",
+"engine_family": "Matcha",
+"files": {
+"model.onnx": {
+"sha256_digest": "1f72fd770f9489b85d3f7634fc680f6b7813be5c85eebed372441c2902f7ea67",
+"size_bytes": 74274830
+},
+"tokens.txt": {
+"git_sha1": "3bf01b396f95ab19b41537597f57e9af4897b3c8",
+"size_bytes": 940
+},
+"vocos-22khz-univ.onnx": {
+"sha256_digest": "0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081",
+"size_bytes": 53884024,
+"url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx"
+}
+},
+"key": "matcha-tts-fa_en-musa",
+"language": {
+"code": "fa",
+"family": "fa",
+"region": ""
+},
+"name": "musa",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"acoustic_model": "model.onnx",
+"espeak_voice": "fa",
+"family": "matcha",
+"frontend": "phonemize",
+"sample_rate": 22050,
+"vocoder": "vocos-22khz-univ.onnx"
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/sherpa-onnx-vits-zh-ll/resolve/7ddf37bcacf05ed56afee360d96835be633a5265/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "cfe2c6cca1486109d13016362b03009d93d5326c",
+"size_bytes": 376868
+},
+"model.onnx": {
+"sha256_digest": "6c349bdd73dc928234dd7bc86929748bba32cd5264d32d915bf7b7aa0595965b",
+"size_bytes": 121100803
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+}
+},
+"key": "sherpa-onnx-vits-zh-ll",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-ll",
+"num_speakers": 5,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "model.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-cantonese-hf-xiaomaiiwn/resolve/27e0da148bbe6c120107c0d6d01c218337f803e8/",
+"engine_family": "VITS",
+"files": {
+"lexicon.txt": {
+"git_sha1": "f7b164ccdef0691ac2f5806192f421ad31093408",
+"size_bytes": 294061
+},
+"rule.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"tokens.txt": {
+"git_sha1": "59b80ad719555b1a15e5fd502a6cb8361fdf83ba",
+"size_bytes": 529
+},
+"vits-cantonese-hf-xiaomaiiwn.onnx": {
+"sha256_digest": "7d8d4f5550b607999417a99131b034c8cc2b8dca69f9e9fdefeff6655643c139",
+"size_bytes": 114059955
+}
+},
+"key": "vits-cantonese-hf-xiaomaiiwn",
+"language": {
+"code": "yue_HK",
+"family": "yue",
+"region": "HK"
+},
+"name": "cantonese-hf-xiaomaiiwn",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-cantonese-hf-xiaomaiiwn.onnx",
+"rule_fars": "",
+"rule_fsts": "rule.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-bg-cv/resolve/3b6d13d6eefa9b8f5d6a8fc7008f9d8551d2317a/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "0470968febca79c05fa6bce5edacb813476c7bdd8196b91cdcf935b41cd1c303",
+"size_bytes": 71024122
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-bg-cv",
+"language": {
+"code": "bg",
+"family": "bg",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-bn-custom_female/resolve/67008db0c4edb2c4fb20d57ccba91b7e4df50ae1/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "8d64b23b4069feded76fda6543849516947d06db8dae3d90109e67d12c402323",
+"size_bytes": 114287329
+},
+"tokens.txt": {
+"git_sha1": "f36adb409b187d44d317e52c77e53495dc5efaa5",
+"size_bytes": 585
+}
+},
+"key": "vits-coqui-bn-custom_female",
+"language": {
+"code": "bn",
+"family": "bn",
+"region": ""
+},
+"name": "custom_female",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-cs-cv/resolve/81d4e59d374abe621e33e96cdd7e79ffd92f7860/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "980b1b73ea041547963b1276eb17ecf90ec4be7ee2e5f636a9f673b031ec3c3f",
+"size_bytes": 71037174
+},
+"tokens.txt": {
+"git_sha1": "28336b3776a60c1a2bbd547b83d28c32f735addc",
+"size_bytes": 1648
+}
+},
+"key": "vits-coqui-cs-cv",
+"language": {
+"code": "cs",
+"family": "cs",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-da-cv/resolve/c8d05eb4394660d40d7955fa2cee9d025950aa6e/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "f8f27b8bcee728b0d103b943afed72329119b408b0d5152234c145e4ad7c1d92",
+"size_bytes": 71042551
+},
+"tokens.txt": {
+"git_sha1": "d489000c07c6c1b49f858c4744c498767a8ac97b",
+"size_bytes": 1746
+}
+},
+"key": "vits-coqui-da-cv",
+"language": {
+"code": "da",
+"family": "da",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-de-css10/resolve/b07fb401ae71e8ba50a48f7c22e4a59fa028b854/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "e0f2cdd61176558b3da3dcca894809e630485aec3daafcee1768e47f0f5a36c4",
+"size_bytes": 71024119
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-de-css10",
+"language": {
+"code": "de",
+"family": "de",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-en-ljspeech/resolve/9242617e3aa48500cffa0dbbb651d8a80f0d0350/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "3c4468add71e72431dec810545dcb44639b0b1fa117994d72dad0864f95ee9fd",
+"size_bytes": 114358757
+},
+"tokens.txt": {
+"git_sha1": "0d91dbb408689d78de8469b201b17b580150ea66",
+"size_bytes": 1089
+}
+},
+"key": "vits-coqui-en-ljspeech",
+"language": {
+"code": "en",
+"family": "en",
+"region": ""
+},
+"name": "ljspeech",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-en-ljspeech-neon/resolve/337d9d71dfc790d6bb023f277055b98b1f926e13/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "3c4468add71e72431dec810545dcb44639b0b1fa117994d72dad0864f95ee9fd",
+"size_bytes": 114358757
+},
+"tokens.txt": {
+"git_sha1": "0d91dbb408689d78de8469b201b17b580150ea66",
+"size_bytes": 1089
+}
+},
+"key": "vits-coqui-en-ljspeech-neon",
+"language": {
+"code": "en",
+"family": "en",
+"region": ""
+},
+"name": "ljspeech-neon",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-en-vctk/resolve/a21a959474545c0805706e2f81794d90217ea63f/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "83d9bf0794a3cdf96cbed5ac7d40810631b66fce4d90730e5ea5b1dd19a464f1",
+"size_bytes": 121519583
+},
+"tokens.txt": {
+"git_sha1": "0d91dbb408689d78de8469b201b17b580150ea66",
+"size_bytes": 1089
+}
+},
+"key": "vits-coqui-en-vctk",
+"language": {
+"code": "en",
+"family": "en",
+"region": ""
+},
+"name": "vctk",
+"num_speakers": 109,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-es-css10/resolve/2e424ef1e144e14852cd8e4c42ce237f225e709d/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "96ca6d85e11556e0d0bf28b6f9260af6b3b0c6255bbb42abfb836c567358ead0",
+"size_bytes": 71024120
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-es-css10",
+"language": {
+"code": "es",
+"family": "es",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-et-cv/resolve/2e5249ce7a605279a5cb9cf70cc6df7ab801a55a/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "0815c06e59db947862fc12cc5684d469854ef59d091a9d62a754a85bd119858b",
+"size_bytes": 71030265
+},
+"tokens.txt": {
+"git_sha1": "ef441805cc772d9bd256f9af6f33b7adf4886268",
+"size_bytes": 1522
+}
+},
+"key": "vits-coqui-et-cv",
+"language": {
+"code": "et",
+"family": "et",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-fi-css10/resolve/878d1d793353d8fe640a177ea56d3189373110a6/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "2e4f8843ce5fd4836e19b204579ba4dd89b6e4d03c16f6a5cd3c69faed5873a3",
+"size_bytes": 71024120
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-fi-css10",
+"language": {
+"code": "fi",
+"family": "fi",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-fr-css10/resolve/28c4a51774c8c0dcf8e0dc0571097be7cb161893/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "5638372974d5293c83ccef2fe1a758499a1ba012f7954bd1f3792331ae620227",
+"size_bytes": 71024119
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-fr-css10",
+"language": {
+"code": "fr",
+"family": "fr",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-ga-cv/resolve/63fbec4e045cdb13098d6f8be0b078d0f907a8b4/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "71892012cf9e7f15a6dd6ef304d199ec00c1200fb4cbda5cff2fb2e83652f4ea",
+"size_bytes": 71024118
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-ga-cv",
+"language": {
+"code": "ga",
+"family": "ga",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-hr-cv/resolve/35e858fc1fa52e118cf5982747be71d7d92a6042/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "da0c73f01aea70552aa4c09ec5f45106280fc913f16280ad989b545cf3a68cd9",
+"size_bytes": 71043321
+},
+"tokens.txt": {
+"git_sha1": "6e0ffac4165f7d4f6a201d4d756fc627615ebb90",
+"size_bytes": 1760
+}
+},
+"key": "vits-coqui-hr-cv",
+"language": {
+"code": "hr",
+"family": "hr",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-hu-css10/resolve/7e96faefed9883e00c46bd0b9f74a45a60252f8d/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "7103e5a65b7159b061df732f53fa6fee1c3c5c23ebd04268b2d46fbb55e04acf",
+"size_bytes": 71024122
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-hu-css10",
+"language": {
+"code": "hu",
+"family": "hu",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-lt-cv/resolve/9479978f2889ca29fdada1b309a007f322ae63d6/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "91ae0e44fad586159d8460ec41a8e4d89f875ee7b4017fa2408d57413e685292",
+"size_bytes": 71032571
+},
+"tokens.txt": {
+"git_sha1": "02c62f2ac943c3be114f8b4f6613f990b9d3f4ea",
+"size_bytes": 1564
+}
+},
+"key": "vits-coqui-lt-cv",
+"language": {
+"code": "lt",
+"family": "lt",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-lv-cv/resolve/f38f2ec3989afccaa9bb44b657adef34424591e1/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "5bd54686a1e131bcbbc064a7d91659134cccde9455dba75248e8e17f336af4a2",
+"size_bytes": 71029496
+},
+"tokens.txt": {
+"git_sha1": "a927b8cad172b0cbffe79e97b63a8cd430e82231",
+"size_bytes": 1508
+}
+},
+"key": "vits-coqui-lv-cv",
+"language": {
+"code": "lv",
+"family": "lv",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-mt-cv/resolve/ba279994006ecbd3aaa7988c3b100c6f17e3c426/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "b883b0d6f662ce50fcbbf7313c447c872f18f80d7ed5d2988243e59149624349",
+"size_bytes": 71041784
+},
+"tokens.txt": {
+"git_sha1": "3a946def78b15009d33af1f640a7e85886fb55bb",
+"size_bytes": 1732
+}
+},
+"key": "vits-coqui-mt-cv",
+"language": {
+"code": "mt",
+"family": "mt",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-nl-css10/resolve/847030d2ded69665bd43bd7e49c552e5e726d24a/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "9f059842bdac4c31db63523ebc686ad565daf859dead250d7de7637f186dbf6e",
+"size_bytes": 71024118
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-nl-css10",
+"language": {
+"code": "nl",
+"family": "nl",
+"region": ""
+},
+"name": "css10",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-pl-mai_female/resolve/19e9a1a8e697491e5b9849f8f904584792d60fb8/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "74bd98e84c42961d58b3523ec2a9a98549480b23c3d9e8e1dd52e2f03eb00575",
+"size_bytes": 71024119
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-pl-mai_female",
+"language": {
+"code": "pl",
+"family": "pl",
+"region": ""
+},
+"name": "mai_female",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-pt-cv/resolve/9092b0c5e3717b6c61ae563cfd98dc86cc536b3a/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "fcc22bb219ccda42df47546d0e9ea7b078b9c5a2ebf90ef7ec589c995ecbc736",
+"size_bytes": 71024123
+},
+"tokens.txt": {
+"git_sha1": "e7ba09def6c5f5a6e1ac0c82ca06845590544482",
+"size_bytes": 1410
+}
+},
+"key": "vits-coqui-pt-cv",
+"language": {
+"code": "pt",
+"family": "pt",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-ro-cv/resolve/af648d974de36d3df5b27f02211226263bdd2579/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "0b8082a16db60dff0a18d1c30ca0c66356e951e1b2c5204d5af4105467a98292",
+"size_bytes": 71027961
+},
+"tokens.txt": {
+"git_sha1": "2120aacd5513f7d583a636ee39997bdd15bf7ec6",
+"size_bytes": 1480
+}
+},
+"key": "vits-coqui-ro-cv",
+"language": {
+"code": "ro",
+"family": "ro",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-sk-cv/resolve/baff062cc144f737ef3c886ec5385744a756257f/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "e76880e89b9b72ced402276a8a7e850bee283a56364037b87dd4ef1ccc0a1b7b",
+"size_bytes": 71039479
+},
+"tokens.txt": {
+"git_sha1": "cae7fff41a427c800867b1c3f80768a6f3a53178",
+"size_bytes": 1690
+}
+},
+"key": "vits-coqui-sk-cv",
+"language": {
+"code": "sk",
+"family": "sk",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-sl-cv/resolve/128e154cd95db3f3f0138d341fd028dd912e9e98/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "308009ef5b939ed73d4e1b70c607761a5fd648cfb420325ce6832750f50efcc7",
+"size_bytes": 71026426
+},
+"tokens.txt": {
+"git_sha1": "b7307470e770e28d98066dec378b63b0c8e958b8",
+"size_bytes": 1452
+}
+},
+"key": "vits-coqui-sl-cv",
+"language": {
+"code": "sl",
+"family": "sl",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-sv-cv/resolve/e1c955a9e04908d250d0b618fb336a2bb82f2b1e/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "58fea45d305c756c0f678f5fbc62826e6ad119dde53a32e3b382a28c557c6522",
+"size_bytes": 71030264
+},
+"tokens.txt": {
+"git_sha1": "ef441805cc772d9bd256f9af6f33b7adf4886268",
+"size_bytes": 1522
+}
+},
+"key": "vits-coqui-sv-cv",
+"language": {
+"code": "sv",
+"family": "sv",
+"region": ""
+},
+"name": "cv",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-coqui-uk-mai/resolve/87ea3f7911b8f2b3dbf1f9d6759074fe43073f6e/",
+"engine_family": "Coqui",
+"files": {
+"model.onnx": {
+"sha256_digest": "33ef747ff9399c407e72769cd91f18ab6debca7414b25366e414c77e231285cf",
+"size_bytes": 70965753
+},
+"tokens.txt": {
+"git_sha1": "4259c59b995a10d2d4db29c58dccf66c6cfece86",
+"size_bytes": 526
+}
+},
+"key": "vits-coqui-uk-mai",
+"language": {
+"code": "uk",
+"family": "uk",
+"region": ""
+},
+"name": "mai",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-hf-zh-jp-zomehwh/resolve/ffea407f2a358bbc86e0b88a077202801d1f99d9/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "db1cb353bb8ec741a9f73e490c33e0f584283f19",
+"size_bytes": 781852
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+},
+"vits-hf-zh-jp-zomehwh.onnx": {
+"sha256_digest": "227f68cec4ee79e80845b2f7bbb9f9f654b95cab1d69be54e78af46c33e07935",
+"size_bytes": 121899993
+}
+},
+"key": "vits-hf-zh-jp-zomehwh",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "hf-zh-jp-zomehwh",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-hf-zh-jp-zomehwh.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-inflect-en-micro-v2/resolve/ab9572fc78f159eca086c8571734f26b7988e37d/",
+"engine_family": "Inflect",
+"files": {
+"model.onnx": {
+"sha256_digest": "83a527f38356bf09857b7d0a48b14a4de5206c2d25e19830880cfeb859057e1b",
+"size_bytes": 37754824
+},
+"tokens.txt": {
+"git_sha1": "fb76f5799c0163e758dbdb384d2891f55a10e8ab",
+"size_bytes": 1078
+}
+},
+"key": "vits-inflect-en-micro-v2",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "micro-v2",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "model.onnx",
+"sample_rate": 24000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-inflect-en-nano-v2/resolve/2c4a99cd717a4c0933a3d34b1120f78cda6f9529/",
+"engine_family": "Inflect",
+"files": {
+"model.onnx": {
+"sha256_digest": "e8317120a063a1ade58cf359a6ad4a247fdb9bf759bd5f4bbde73e2636dc7cfd",
+"size_bytes": 16210900
+},
+"tokens.txt": {
+"git_sha1": "fb76f5799c0163e758dbdb384d2891f55a10e8ab",
+"size_bytes": 1078
+}
+},
+"key": "vits-inflect-en-nano-v2",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "nano-v2",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "model.onnx",
+"sample_rate": 24000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-ljs/resolve/7ac337c834f318e45a34037cb3371cc3929187ff/",
+"engine_family": "VITS",
+"files": {
+"lexicon.txt": {
+"git_sha1": "6bcd828a4152ab29cc50ea3a6f74014c5cf85f21",
+"size_bytes": 3708181
+},
+"tokens.txt": {
+"git_sha1": "9cd01fdf95361de438fe87c8ffb6d32ae349f099",
+"size_bytes": 1084
+},
+"vits-ljs.onnx": {
+"sha256_digest": "5bbd273797a9ecf8d94bd6ec02ad16cb41cbb85f055ad98d528ced3e44c9b31a",
+"size_bytes": 114124456
+}
+},
+"key": "vits-ljs",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "ljs",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-ljs.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-melo-tts-en/resolve/9969cf40233d9ee504a6e1cde8aee9bab3ecf985/",
+"engine_family": "MeloTTS",
+"files": {
+"lexicon.txt": {
+"git_sha1": "e62c733f4ee89c5ee9f6fd6d08eda80d3d96c3ad",
+"size_bytes": 4814824
+},
+"model.onnx": {
+"sha256_digest": "5f72fbbc4105b008de8141049c0535b7a99a527ddb80fcbc0c0ac8a046997544",
+"size_bytes": 170604201
+},
+"tokens.txt": {
+"git_sha1": "5ec7b51808821ae785a146b086be536b4f84e1e3",
+"size_bytes": 1440
+}
+},
+"key": "vits-melo-tts-en",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "MeloTTS English",
+"num_speakers": 5,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "model.onnx",
+"rule_fsts": "",
+"sample_rate": 44100
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-melo-tts-zh_en/resolve/a0d5c6a264c0ef92d70d8661d8cc502d79627cd6/",
+"engine_family": "MeloTTS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "1a1119efceca0c2dae243f84061e70e4e3d99710",
+"size_bytes": 6837671
+},
+"model.onnx": {
+"sha256_digest": "bf30582eb1b012250a35b1a4a80e7dfbcf8485e7bb9de0d95efbbeef0e4ad86d",
+"size_bytes": 170429550
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"tokens.txt": {
+"git_sha1": "78ed7abf73cfa7955577a2894388dcd8f5a317c3",
+"size_bytes": 655
+}
+},
+"key": "vits-melo-tts-zh_en",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"languages": [
+"zh_CN",
+"en_US"
+],
+"name": "MeloTTS Chinese and English",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "model.onnx",
+"rule_fsts": "date.fst,number.fst",
+"sample_rate": 44100
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-af_ZA-google-nwu_low/resolve/bf644a54465813c7896756ad5f2c644fd17883c8/",
+"engine_family": "Mimic 3",
+"files": {
+"af_ZA-google-nwu_low.onnx": {
+"sha256_digest": "9b0969ee195ed33503292b6a2cd7763c838e3ae41c37caf9196d3226c4c6afeb",
+"size_bytes": 76351459
+},
+"af_ZA-google-nwu_low.onnx.json": {
+"git_sha1": "f1e15af7d149cbe1ba2cc9ef4e937dbe55631a96",
+"size_bytes": 3948
+},
+"tokens.txt": {
+"git_sha1": "e5e6c017da59183f1aab64ace8a3d07f68a3b205",
+"size_bytes": 318
+}
+},
+"key": "vits-mimic3-af_ZA-google-nwu_low",
+"language": {
+"code": "af_ZA",
+"family": "af",
+"region": "ZA"
+},
+"name": "google-nwu",
+"num_speakers": 9,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "af",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "af_ZA-google-nwu_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-bn-multi_low/resolve/17b1dfd307305470cbbf222a3c980be6c2e80c57/",
+"engine_family": "Mimic 3",
+"files": {
+"bn-multi_low.onnx": {
+"sha256_digest": "927e4421ae66647dfe2c30737608abbbbf0c91770829454676bfad9e03303e86",
+"size_bytes": 76363490
+},
+"bn-multi_low.onnx.json": {
+"git_sha1": "4a74085a30984f897038c903ecd935d9575e424b",
+"size_bytes": 3722
+},
+"tokens.txt": {
+"git_sha1": "a546eb74f71e00f70b75ecb8bceeda25f17bc87c",
+"size_bytes": 298
+}
+},
+"key": "vits-mimic3-bn-multi_low",
+"language": {
+"code": "bn",
+"family": "bn",
+"region": ""
+},
+"name": "multi",
+"num_speakers": 16,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "bn",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "bn-multi_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-el_GR-rapunzelina_low/resolve/cbc2ce3f94e460947a7eca6e9c314deb90c5a7c9/",
+"engine_family": "Mimic 3",
+"files": {
+"el_GR-rapunzelina_low.onnx": {
+"sha256_digest": "9caef3f16f10fac2aeb4b4b7b970f69d8430c1712afa9889dbe99bc6cc459d36",
+"size_bytes": 62787748
+},
+"el_GR-rapunzelina_low.onnx.json": {
+"git_sha1": "f829c91734ff041a9a8844a9baf175651ee9a111",
+"size_bytes": 3456
+},
+"tokens.txt": {
+"git_sha1": "dc1a9c7ba48c11801b034548735de19c626ed2bf",
+"size_bytes": 219
+}
+},
+"key": "vits-mimic3-el_GR-rapunzelina_low",
+"language": {
+"code": "el_GR",
+"family": "el",
+"region": "GR"
+},
+"name": "rapunzelina",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "el",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "el_GR-rapunzelina_low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-es_ES-m-ailabs_low/resolve/a4c810d0e0b346ca0121a4967403e36a59bf02a4/",
+"engine_family": "Mimic 3",
+"files": {
+"es_ES-m-ailabs_low.onnx": {
+"sha256_digest": "61eb89d58374b07307dc21611802e4532c07ed20e8485fc00841671b9f28f034",
+"size_bytes": 76331487
+},
+"es_ES-m-ailabs_low.onnx.json": {
+"git_sha1": "19fd8dd4a8e59e6aa491db6fc4cc193eed17ddc4",
+"size_bytes": 3624
+},
+"tokens.txt": {
+"git_sha1": "3c1ee2d3637b38cae08b0ebef3a953937f7d1189",
+"size_bytes": 210
+}
+},
+"key": "vits-mimic3-es_ES-m-ailabs_low",
+"language": {
+"code": "es_ES",
+"family": "es",
+"region": "ES"
+},
+"name": "m-ailabs",
+"num_speakers": 3,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "es",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "es_ES-m-ailabs_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-fa-haaniye_low/resolve/140a4eff1a0c3a3c1ab9eeff69305505d4ba1be0/",
+"engine_family": "Mimic 3",
+"files": {
+"fa-haaniye_low.onnx": {
+"sha256_digest": "9551ec8d28eac19ca93eff73edc53f53b7cb9d55353f937f38aab1635a3e16a8",
+"size_bytes": 62783895
+},
+"fa-haaniye_low.onnx.json": {
+"git_sha1": "d2a3c7eebb2e6a6484566f1fd321bba02bc9be79",
+"size_bytes": 3700
+},
+"tokens.txt": {
+"git_sha1": "e88d7130bc65bd13af8c747649588c849fa50847",
+"size_bytes": 187
+}
+},
+"key": "vits-mimic3-fa-haaniye_low",
+"language": {
+"code": "fa",
+"family": "fa",
+"region": ""
+},
+"name": "haaniye",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "fa",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "fa-haaniye_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-fi_FI-harri-tapani-ylilammi_low/resolve/18a060592fb180b0a0bc7123b1a90dc681019502/",
+"engine_family": "Mimic 3",
+"files": {
+"fi_FI-harri-tapani-ylilammi_low.onnx": {
+"sha256_digest": "e7b934bb9c506eaeb0d528b5f11d9ecce4ebe2f5d6732f58495f8781e57bb97f",
+"size_bytes": 62783127
+},
+"fi_FI-harri-tapani-ylilammi_low.onnx.json": {
+"git_sha1": "9b5172763356e57f0e387cc92fad63f4241b00cb",
+"size_bytes": 3458
+},
+"tokens.txt": {
+"git_sha1": "ad001608b994e5ba037912c7adb489da498554ac",
+"size_bytes": 183
+}
+},
+"key": "vits-mimic3-fi_FI-harri-tapani-ylilammi_low",
+"language": {
+"code": "fi_FI",
+"family": "fi",
+"region": "FI"
+},
+"name": "harri-tapani-ylilammi",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "fi",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "fi_FI-harri-tapani-ylilammi_low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-gu_IN-cmu-indic_low/resolve/adde0f7d14ad6e4080066c45cd0a5cbf923860da/",
+"engine_family": "Mimic 3",
+"files": {
+"gu_IN-cmu-indic_low.onnx": {
+"sha256_digest": "172d7a76b3af77e6bc58667e7afc4f323640ddd2e5ac409f93af58a7e20070dc",
+"size_bytes": 76334560
+},
+"gu_IN-cmu-indic_low.onnx.json": {
+"git_sha1": "65e65d04e7cb073c5ce549a8cabae49e58f7760f",
+"size_bytes": 3727
+},
+"tokens.txt": {
+"git_sha1": "8f349784c4e1e1057c01f77302da1c2cd687b796",
+"size_bytes": 281
+}
+},
+"key": "vits-mimic3-gu_IN-cmu-indic_low",
+"language": {
+"code": "gu_IN",
+"family": "gu",
+"region": "IN"
+},
+"name": "cmu-indic",
+"num_speakers": 3,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "gu",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "gu_IN-cmu-indic_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-hu_HU-diana-majlinger_low/resolve/19bbf591683d560b07676c223a0327c16043863f/",
+"engine_family": "Mimic 3",
+"files": {
+"hu_HU-diana-majlinger_low.onnx": {
+"sha256_digest": "ee910bd782dec2a9f92b6d93feff81a9c279b77d78f71f64ea01a59bb06b7a44",
+"size_bytes": 62786201
+},
+"hu_HU-diana-majlinger_low.onnx.json": {
+"git_sha1": "f8298f245c07badd3c9a1ca05fa45f80f2eb04f3",
+"size_bytes": 3455
+},
+"tokens.txt": {
+"git_sha1": "6c4ef9ba7376d5cd05243033445068a2db8bf78b",
+"size_bytes": 206
+}
+},
+"key": "vits-mimic3-hu_HU-diana-majlinger_low",
+"language": {
+"code": "hu_HU",
+"family": "hu",
+"region": "HU"
+},
+"name": "diana-majlinger",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "hu",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "hu_HU-diana-majlinger_low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-ko_KO-kss_low/resolve/051cb2dc6afc643eee4b980d9d2cac9d6b15541c/",
+"engine_family": "Mimic 3",
+"files": {
+"ko_KO-kss_low.onnx": {
+"sha256_digest": "552af73776a1c2a705d828e1435592419eb42b1de9cc2bcb3bb5bcf6efb90cd9",
+"size_bytes": 62793110
+},
+"ko_KO-kss_low.onnx.json": {
+"git_sha1": "53f091092ac7d1f5baff22a0f128694a6054f35b",
+"size_bytes": 3411
+},
+"tokens.txt": {
+"git_sha1": "1e00e94dcf291254c7d0b5d4086d16e2918fc890",
+"size_bytes": 260
+}
+},
+"key": "vits-mimic3-ko_KO-kss_low",
+"language": {
+"code": "ko_KR",
+"family": "ko",
+"region": "KR"
+},
+"name": "kss",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "ko",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "ko_KO-kss_low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-ne_NP-ne-google_low/resolve/8a551f5699f873f4c8d4fe77da6035338b2c3e43/",
+"engine_family": "Mimic 3",
+"files": {
+"ne_NP-ne-google_low.onnx": {
+"sha256_digest": "77c9844dc4882561025b2d5baa3ec6542cd13485fd7f7c028c41337460ca9f11",
+"size_bytes": 76366065
+},
+"ne_NP-ne-google_low.onnx.json": {
+"git_sha1": "21c0261b9c4e3bf542d1447aaeee7188f85b9872",
+"size_bytes": 3880
+},
+"tokens.txt": {
+"git_sha1": "dfbdc3a43ff0f206391d2687e1296f1c964753ac",
+"size_bytes": 282
+}
+},
+"key": "vits-mimic3-ne_NP-ne-google_low",
+"language": {
+"code": "ne_NP",
+"family": "ne",
+"region": "NP"
+},
+"name": "ne-google",
+"num_speakers": 18,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "ne",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "ne_NP-ne-google_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-pl_PL-m-ailabs_low/resolve/66542f6bf3928a08616a6e81af6df7575abcece3/",
+"engine_family": "Mimic 3",
+"files": {
+"pl_PL-m-ailabs_low.onnx": {
+"sha256_digest": "a875566e2a70e7f55c0315214b9d02eaf802b528d392ea53a8807e493174e123",
+"size_bytes": 76326366
+},
+"pl_PL-m-ailabs_low.onnx.json": {
+"git_sha1": "84dc0e80207b644114d3760c5b80835f6b695cd8",
+"size_bytes": 3668
+},
+"tokens.txt": {
+"git_sha1": "a07d346a7782fe6f9b1e80a60478e6a13d762fa1",
+"size_bytes": 232
+}
+},
+"key": "vits-mimic3-pl_PL-m-ailabs_low",
+"language": {
+"code": "pl_PL",
+"family": "pl",
+"region": "PL"
+},
+"name": "m-ailabs",
+"num_speakers": 2,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "pl",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "pl_PL-m-ailabs_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-tn_ZA-google-nwu_low/resolve/4419f23302b87bd06334acbc884b9bbf7a65d6f7/",
+"engine_family": "Mimic 3",
+"files": {
+"tn_ZA-google-nwu_low.onnx": {
+"sha256_digest": "47a5eda5b232ae428ce30a648180a5cd223cad19569e759cf332872f6ba289d3",
+"size_bytes": 76377057
+},
+"tn_ZA-google-nwu_low.onnx.json": {
+"git_sha1": "4fbe97cf31357a71ae0faf9ca2306ed250e31c53",
+"size_bytes": 3918
+},
+"tokens.txt": {
+"git_sha1": "e7d59e4710ed59bc7844a635cb479ad2a1923b8a",
+"size_bytes": 234
+}
+},
+"key": "vits-mimic3-tn_ZA-google-nwu_low",
+"language": {
+"code": "tn_ZA",
+"family": "tn",
+"region": "ZA"
+},
+"name": "google-nwu",
+"num_speakers": 26,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "tn",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "tn_ZA-google-nwu_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mimic3-vi_VN-vais1000_low/resolve/c7a3472b4a52c76d2ff87c9c4f9823162cca5c56/",
+"engine_family": "Mimic 3",
+"files": {
+"tokens.txt": {
+"git_sha1": "c31372e775ef941f170f60a745761124010621ce",
+"size_bytes": 278
+},
+"vi_VN-vais1000_low.onnx": {
+"sha256_digest": "c0722964a453322220e2cceaef76d733ca7c4cba1e341868ec76fb962d878e79",
+"size_bytes": 62796954
+},
+"vi_VN-vais1000_low.onnx.json": {
+"git_sha1": "6022a8be23253fce84348808977167b3d908aa2f",
+"size_bytes": 3674
+}
+},
+"key": "vits-mimic3-vi_VN-vais1000_low",
+"language": {
+"code": "vi_VN",
+"family": "vi",
+"region": "VN"
+},
+"name": "vais1000",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "vi",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "vi_VN-vais1000_low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-deu/resolve/292c76f971f41c5ae6cdf5f9939f8dce3ff38341/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "a2b612c121480beadd358d0d9e2949b7b35c19c06a957ff8d752da585c88fc61",
+"size_bytes": 114022324
+},
+"tokens.txt": {
+"git_sha1": "fcdc159a59813573902a07d026a0d50048b02917",
+"size_bytes": 378
+}
+},
+"key": "vits-mms-deu",
+"language": {
+"code": "deu",
+"family": "deu",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-eng/resolve/38c2aff000713a5f58fb2d6254606ec47bc9012b/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "e3a198f6a4473429bab138be040e7cd40d2cab7a31b6410ff0a94d5a7fbbc254",
+"size_bytes": 114016948
+},
+"tokens.txt": {
+"git_sha1": "ed59cd1fb1d103322dbfcd5f68bdc65b3875c088",
+"size_bytes": 303
+}
+},
+"key": "vits-mms-eng",
+"language": {
+"code": "eng",
+"family": "eng",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-fra/resolve/4f4ed88e041edbade1f45311dcbfa8a5e096622d/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "458d91741742c576c1a398a76fd70b9cd8750afeb828007350a58001b745b177",
+"size_bytes": 114021556
+},
+"tokens.txt": {
+"git_sha1": "1336fd1d0f8fa8d1e1ef9bbfe8c94981c859c38b",
+"size_bytes": 426
+}
+},
+"key": "vits-mms-fra",
+"language": {
+"code": "fra",
+"family": "fra",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-nan/resolve/c28297f422c4f915d521e83adeccbc8b79cee928/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "f60aa0de2e2d555a609283453e86b184e233dafbf37402b980f3090b14cf1944",
+"size_bytes": 114024628
+},
+"tokens.txt": {
+"git_sha1": "daa4018e91331c2980251b0a2d7d229930d9f5de",
+"size_bytes": 474
+}
+},
+"key": "vits-mms-nan",
+"language": {
+"code": "nan",
+"family": "nan",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-rus/resolve/5c26f7a5a27586cce93327be98201f680f9a93ca/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "8735fad753674ec67c084ef78dc7d3fa47aacceb12e7518d05e0e11db1ed34dd",
+"size_bytes": 114021556
+},
+"tokens.txt": {
+"git_sha1": "14f271e5268224feee9b2ec7caf9274f8097e7b8",
+"size_bytes": 447
+}
+},
+"key": "vits-mms-rus",
+"language": {
+"code": "rus",
+"family": "rus",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-spa/resolve/0575b4abf92ec6aeba40cb7e1672c146886efc7f/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "0d8c4ae3d046c87d9dc973d654d5b14393d8000c37ac9ce11e1ce8cfb8ba75d5",
+"size_bytes": 114022324
+},
+"tokens.txt": {
+"git_sha1": "022afe2a6f6685826a51fe291fb4bf4592a4eda1",
+"size_bytes": 386
+}
+},
+"key": "vits-mms-spa",
+"language": {
+"code": "spa",
+"family": "spa",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-tha/resolve/816cee81ebb6b4f94712a18331e62d9f4ca50609/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "a59db5812d58bf45cf3352d5ce42426eb07c897a56901f45901cc3df87e8b170",
+"size_bytes": 114042292
+},
+"tokens.txt": {
+"git_sha1": "955da1a31f5fe1935bf182a3240522bced90c99f",
+"size_bytes": 473
+}
+},
+"key": "vits-mms-tha",
+"language": {
+"code": "tha",
+"family": "tha",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-mms-ukr/resolve/945bb2df07c2348e53820bc54dd84f5a91470927/",
+"engine_family": "MMS",
+"files": {
+"model.onnx": {
+"sha256_digest": "c9445be6bae6b3b5ddae36f32198419d866c981d94aace417d51929bbc2f602a",
+"size_bytes": 114017716
+},
+"tokens.txt": {
+"git_sha1": "85ebb2032e0ac65b7762b038b09a95538f4a8da0",
+"size_bytes": 411
+}
+},
+"key": "vits-mms-ukr",
+"language": {
+"code": "ukr",
+"family": "ukr",
+"region": ""
+},
+"name": "MMS",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"model": "model.onnx",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high/resolve/a07b7d29b58947143102802774a379f9419ac3c2/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_dii-high.onnx": {
+"sha256_digest": "fa7655ebfc11a54520bb55c2268930782eb5fd32d5eeb308e91e60fc21b3b636",
+"size_bytes": 63081581
+},
+"ar_JO-SA_dii-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_dii-high",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_dii",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_dii-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-fp16/resolve/931fe29647383e6cb84ae15ac6597ec175d09028/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_dii-high.onnx": {
+"sha256_digest": "a27f4fe4893cfdf646a3fd2c5489876a41019dff0f50c35c430994369be1f0cf",
+"size_bytes": 31818213
+},
+"ar_JO-SA_dii-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_dii-high-fp16",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_dii",
+"num_speakers": 1,
+"quality": "high fp16",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_dii-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_dii-high-int8/resolve/434bb26dbc9e3d66b8cabaaa41bf82495545f2d4/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_dii-high.onnx": {
+"sha256_digest": "7a046bb15d26051d7001db4381e5092b94f15bba25f27ca9d17c1abde2fa11ca",
+"size_bytes": 18566251
+},
+"ar_JO-SA_dii-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_dii-high-int8",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_dii",
+"num_speakers": 1,
+"quality": "high int8",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_dii-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro-high/resolve/8ca7994442b9ba352f20c56daf6727e9d6b1cd35/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro-high.onnx": {
+"sha256_digest": "e136d54e903bb35f8265869fc591e58238076d86bfdc9fa49af63f5ea637d359",
+"size_bytes": 63081581
+},
+"ar_JO-SA_miro-high.onnx.json": {
+"git_sha1": "daa55b91f972023ef2e8469f0b99a510f5cc2b99",
+"size_bytes": 2705
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro-high",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro-high-fp16/resolve/731326b9190f2671e618841d63e75fccb95863ac/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro-high.onnx": {
+"sha256_digest": "ade829bd4a3fd284387d09963fbd845b7ebb43d1418c2015462b89e4661c0a8d",
+"size_bytes": 31818213
+},
+"ar_JO-SA_miro-high.onnx.json": {
+"git_sha1": "daa55b91f972023ef2e8469f0b99a510f5cc2b99",
+"size_bytes": 2705
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro-high-fp16",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro",
+"num_speakers": 1,
+"quality": "high fp16",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro-high-int8/resolve/50486462ddcd387d82868d2223137271cc7dc591/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro-high.onnx": {
+"sha256_digest": "b2b17d825fb45dd9706af1eb2b3f03434d9a53d9e07a5dc7cf417b7642f2c455",
+"size_bytes": 18566248
+},
+"ar_JO-SA_miro-high.onnx.json": {
+"git_sha1": "daa55b91f972023ef2e8469f0b99a510f5cc2b99",
+"size_bytes": 2705
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro-high-int8",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro",
+"num_speakers": 1,
+"quality": "high int8",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro_V2-high/resolve/1dcf077eae63bb73c25506188a1610b063b6e0fd/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro_V2-high.onnx": {
+"sha256_digest": "daccd4b0706489f3299dbfd252a6b2e414b133e9b92bd2ec4b52013036b7b65e",
+"size_bytes": 63081581
+},
+"ar_JO-SA_miro_V2-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro_V2-high",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro_V2",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro_V2-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro_V2-high-fp16/resolve/9907b59d3794d7782c0b56ac628ff1c9f166ab48/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro_V2-high.onnx": {
+"sha256_digest": "d5f41fffca095d04461862789fbd793072ab3bbb7ba5b693ae934676e349c53b",
+"size_bytes": 31818213
+},
+"ar_JO-SA_miro_V2-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro_V2-high-fp16",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro_V2",
+"num_speakers": 1,
+"quality": "high fp16",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro_V2-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-SA_miro_V2-high-int8/resolve/15a171fca97c8adc743963c6fa993bcffcd6d563/",
+"engine_family": "Piper",
+"files": {
+"ar_JO-SA_miro_V2-high.onnx": {
+"sha256_digest": "dd287270dc977952300b44ec090ec0d069816d389537ea73c1f975b7cda9c54e",
+"size_bytes": 18566247
+},
+"ar_JO-SA_miro_V2-high.onnx.json": {
+"git_sha1": "d1fc8c00b584190e25d6b0991e9f60a5ac2fa829",
+"size_bytes": 7317
+},
+"tokens.txt": {
+"git_sha1": "10e50d41198992ece4b198f6f2611b714e174023",
+"size_bytes": 970
+}
+},
+"key": "vits-piper-ar_JO-SA_miro_V2-high-int8",
+"language": {
+"code": "ar_JO",
+"family": "ar",
+"region": "JO"
+},
+"name": "SA_miro_V2",
+"num_speakers": 1,
+"quality": "high int8",
+"sherpa": {
+"espeak_voice": "ar",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "ar_JO-SA_miro_V2-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados-high/resolve/0a929446bbb418ba0b83f98829616c4051c43de2/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados-high.onnx": {
+"sha256_digest": "b76584d9e775fd6335b0c55a4415a03583508c7225bc7c28df9ec49afb393ec0",
+"size_bytes": 113851883
+},
+"de_DE-glados-high.onnx.json": {
+"git_sha1": "c60cffbf0f168437bdcbb4773a14414a9eb1c18c",
+"size_bytes": 7098
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados-high",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados-low/resolve/769b8584319b833fb087d07bec57f48c4637c853/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados-low.onnx": {
+"sha256_digest": "01a1d675b3d8782c1ea0f30db06c23a95a9d9975ba2aed28b3767a73f2689a44",
+"size_bytes": 63153773
+},
+"de_DE-glados-low.onnx.json": {
+"git_sha1": "c7a78c400ccd68936724097e0d1d9f44ad34954f",
+"size_bytes": 7097
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados-low",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados-low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados-medium/resolve/7a7e265fcb8b6a597366c8395d87744e1452bb89/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados-medium.onnx": {
+"sha256_digest": "b8fb15143299a910c72a19edfebf44caf038666a8c6ea3bc84d3c4c432444171",
+"size_bytes": 63153773
+},
+"de_DE-glados-medium.onnx.json": {
+"git_sha1": "24ca897955c193caeb44ceead3cad1a054154f25",
+"size_bytes": 7100
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados-medium",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados_turret-high/resolve/df181af94bed63e3f664b2cbc9e50fce0cd642e5/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados_turret-high.onnx": {
+"sha256_digest": "2e052faa527c995f35605f270cf353ce91d531279835bf029c2efdee469a6466",
+"size_bytes": 113851883
+},
+"de_DE-glados_turret-high.onnx.json": {
+"git_sha1": "f8c78ed0ad2b2a1e9ed1a6cece9bade27022d1d3",
+"size_bytes": 7105
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados_turret-high",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados_turret",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados_turret-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados_turret-low/resolve/e2cf638413e0c0e5d04449bb4f042133261dd5a1/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados_turret-low.onnx": {
+"sha256_digest": "4461dbffe7af8aa627c9a83ab973292ee33581a966a253172f03b3a4f726ebf6",
+"size_bytes": 63153773
+},
+"de_DE-glados_turret-low.onnx.json": {
+"git_sha1": "76b139b7589dc90f7bad78d65fac375c5cd73189",
+"size_bytes": 7104
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados_turret-low",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados_turret",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados_turret-low.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-de_DE-glados_turret-medium/resolve/6c49a37f458f10a888d8048c91000337f28dad03/",
+"engine_family": "Piper",
+"files": {
+"de_DE-glados_turret-medium.onnx": {
+"sha256_digest": "00698260b416176008e8977c39dc38ff305cda2c84bf86f5a350ccdbb14f9d0a",
+"size_bytes": 63153773
+},
+"de_DE-glados_turret-medium.onnx.json": {
+"git_sha1": "c49e43ed407f69e0c244c2ae9daa616098f9a728",
+"size_bytes": 7107
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-de_DE-glados_turret-medium",
+"language": {
+"code": "de_DE",
+"family": "de",
+"region": "DE"
+},
+"name": "glados_turret",
+"num_speakers": 1,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "de",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "de_DE-glados_turret-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-en_GB-southern_english_female-medium/resolve/e9e3d1f04e42bbffc8379436840646dc2856dbc7/",
+"engine_family": "Piper",
+"files": {
+"en_GB-southern_english_female-medium.onnx": {
+"sha256_digest": "a9c4f9084d69c2160b66612b0dad82f7e8307582df8743b54e23268c73ed1981",
+"size_bytes": 77059414
+},
+"en_GB-southern_english_female-medium.onnx.json": {
+"git_sha1": "ed496fdd67594a645accb7bda3e53442a3bd49f9",
+"size_bytes": 7199
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-en_GB-southern_english_female-medium",
+"language": {
+"code": "en_GB",
+"family": "en",
+"region": "GB"
+},
+"name": "southern_english_female",
+"num_speakers": 6,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "en-gb-x-rp",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "en_GB-southern_english_female-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {
+"0": 0,
+"1": 1,
+"2": 2,
+"3": 5,
+"4": 3,
+"5": 4
+}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-en_GB-sweetbbak-amy/resolve/b117d5ca802d921286455f7bdf58ee1710b26530/",
+"engine_family": "Piper",
+"files": {
+"en_GB-sweetbbak-amy.onnx": {
+"sha256_digest": "a581ca380589848421da0fce440eb08481deb8a98c4b4b5dd57d9e3edd252e96",
+"size_bytes": 114199142
+},
+"en_GB-sweetbbak-amy.onnx.json": {
+"git_sha1": "1a03c04ff73f36456285a2edf866fa70427e8d45",
+"size_bytes": 6986
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-en_GB-sweetbbak-amy",
+"language": {
+"code": "en_GB",
+"family": "en",
+"region": "GB"
+},
+"name": "sweetbbak-amy",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "en_GB-sweetbbak-amy.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-en_US-glados/resolve/85187bb7b2b5fda1fde6329f3e67eeb799e3e2ed/",
+"engine_family": "Piper",
+"files": {
+"en_US-glados.onnx": {
+"sha256_digest": "e757893d5878b13dfca14c5102bd8e96aa09c6f21b6e82d4baa0690cc71370dd",
+"size_bytes": 63511169
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-en_US-glados",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"model": "en_US-glados.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-en_US-glados-high/resolve/9ab743a4a76ce753cabdd6997ab7dae56b3c8873/",
+"engine_family": "Piper",
+"files": {
+"en_US-glados-high.onnx": {
+"sha256_digest": "eb89e52ec68d16c3763cccee6b381bb0adc72a2c2dbe41b011f5702f780302e4",
+"size_bytes": 113633852
+},
+"en_US-glados-high.onnx.json": {
+"git_sha1": "1a03c04ff73f36456285a2edf866fa70427e8d45",
+"size_bytes": 6986
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-en_US-glados-high",
+"language": {
+"code": "en_US",
+"family": "en",
+"region": "US"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "high",
+"sherpa": {
+"espeak_voice": "en-us",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "en_US-glados-high.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-es_ES-glados-medium/resolve/006383ecc39a0e1254fdd25e2bdfaf50f8d066d1/",
+"engine_family": "Piper",
+"files": {
+"es_ES-glados-medium.onnx": {
+"sha256_digest": "a7d0d7a8c4f5feda14fc5fcf1f752ffee630a85287c03cb58b9ff0d3f84fd121",
+"size_bytes": 63122437
+},
+"es_ES-glados-medium.onnx.json": {
+"git_sha1": "075c9ec04f1c10e36e57107b80bf2a80ea1cef46",
+"size_bytes": 6983
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-es_ES-glados-medium",
+"language": {
+"code": "es_ES",
+"family": "es",
+"region": "ES"
+},
+"name": "glados",
+"num_speakers": 1,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "es",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "es_ES-glados-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-fa-haaniye_low/resolve/4c0e544017f4799f55a27131d103fe70f12e20b7/",
+"engine_family": "Piper",
+"files": {
+"fa-haaniye_low.onnx": {
+"sha256_digest": "9551ec8d28eac19ca93eff73edc53f53b7cb9d55353f937f38aab1635a3e16a8",
+"size_bytes": 62783895
+},
+"fa-haaniye_low.onnx.json": {
+"git_sha1": "d2a3c7eebb2e6a6484566f1fd321bba02bc9be79",
+"size_bytes": 3700
+},
+"tokens.txt": {
+"git_sha1": "e88d7130bc65bd13af8c747649588c849fa50847",
+"size_bytes": 187
+}
+},
+"key": "vits-piper-fa-haaniye_low",
+"language": {
+"code": "fa",
+"family": "fa",
+"region": ""
+},
+"name": "haaniye",
+"num_speakers": 1,
+"quality": "low",
+"sherpa": {
+"espeak_voice": "fa",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "fa-haaniye_low.onnx",
+"noise_scale": 0.333,
+"noise_scale_w": 0.333,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-fa_en-rezahedayatfar-ibrahimwalk-medium/resolve/e91ff63032d45a59eed5538ff05d619084364101/",
+"engine_family": "Piper",
+"files": {
+"fa_en-rezahedayatfar-ibrahimwalk-medium.onnx": {
+"sha256_digest": "a0faaabd6d15b4f5afb97374ad85a7b8ec75785281269aa350b29f19257ef70c",
+"size_bytes": 63511174
+},
+"fa_en-rezahedayatfar-ibrahimwalk-medium.onnx.json": {
+"git_sha1": "b3d626ac826781b9498055213f4520ac4fa76d2d",
+"size_bytes": 7093
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-fa_en-rezahedayatfar-ibrahimwalk-medium",
+"language": {
+"code": "fa",
+"family": "fa",
+"region": ""
+},
+"name": "rezahedayatfar-ibrahimwalk",
+"num_speakers": 1,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "fa",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "fa_en-rezahedayatfar-ibrahimwalk-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-fr_FR-tjiho-model1/resolve/e3463e52ef30908cb0ce1cafbb802875b8b3ae30/",
+"engine_family": "Piper",
+"files": {
+"fr_FR-tjiho-model1.onnx": {
+"sha256_digest": "3485b32fa495c9292894769b7443aa34e67852a86611cf3794d7b4f36a79a105",
+"size_bytes": 63511165
+},
+"fr_FR-tjiho-model1.onnx.json": {
+"git_sha1": "2237c39f428fa78566cd0dc645d69a245a9b4a32",
+"size_bytes": 7079
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-fr_FR-tjiho-model1",
+"language": {
+"code": "fr_FR",
+"family": "fr",
+"region": "FR"
+},
+"name": "tjiho-model1",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "fr",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "fr_FR-tjiho-model1.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 44100
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-fr_FR-tjiho-model2/resolve/e4f4128d6023fb9edacf409f543f8b5deef1c8b2/",
+"engine_family": "Piper",
+"files": {
+"fr_FR-tjiho-model2.onnx": {
+"sha256_digest": "ce838ef4688721ce11a9ebcef90e5b703b705e21121ad1caf381df012ac862d8",
+"size_bytes": 63511165
+},
+"fr_FR-tjiho-model2.onnx.json": {
+"git_sha1": "2237c39f428fa78566cd0dc645d69a245a9b4a32",
+"size_bytes": 7079
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-fr_FR-tjiho-model2",
+"language": {
+"code": "fr_FR",
+"family": "fr",
+"region": "FR"
+},
+"name": "tjiho-model2",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "fr",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "fr_FR-tjiho-model2.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 44100
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-fr_FR-tjiho-model3/resolve/0400fb48bfe1b6051611caf3a4805321bdcdc64f/",
+"engine_family": "Piper",
+"files": {
+"fr_FR-tjiho-model3.onnx": {
+"sha256_digest": "fe8d7ac7a871b81bf62a875ed43f110a3b79a63a9a32c180e2b9ad7953339df6",
+"size_bytes": 63511165
+},
+"fr_FR-tjiho-model3.onnx.json": {
+"git_sha1": "2237c39f428fa78566cd0dc645d69a245a9b4a32",
+"size_bytes": 7079
+},
+"tokens.txt": {
+"git_sha1": "60a34a759e383bc7f72c2f0848b5c13afb4f80c9",
+"size_bytes": 940
+}
+},
+"key": "vits-piper-fr_FR-tjiho-model3",
+"language": {
+"code": "fr_FR",
+"family": "fr",
+"region": "FR"
+},
+"name": "tjiho-model3",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"espeak_voice": "fr",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "fr_FR-tjiho-model3.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 44100
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-pt_BR-cadu-medium-fp16/resolve/647f477cdbee7d159bba2a164c12306203a286a0/",
+"engine_family": "Piper",
+"files": {
+"pt_BR-cadu-medium.onnx": {
+"sha256_digest": "060d0fb19ca90822da2c9a4cd697e5e11039cca5a409e8ad05fa16578efbfbe7",
+"size_bytes": 31689027
+},
+"pt_BR-cadu-medium.onnx.json": {
+"git_sha1": "fedd776ac88886d2924880b2115511bbfe38f552",
+"size_bytes": 5040
+},
+"tokens.txt": {
+"git_sha1": "6f8cddc7df7a436fac9367ac571915868474d170",
+"size_bytes": 968
+}
+},
+"key": "vits-piper-pt_BR-cadu-medium-fp16",
+"language": {
+"code": "pt_BR",
+"family": "pt",
+"region": "BR"
+},
+"name": "cadu",
+"num_speakers": 1,
+"quality": "medium fp16",
+"sherpa": {
+"espeak_voice": "pt-br",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "pt_BR-cadu-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-pt_BR-cadu-medium-int8/resolve/90ea5dc199ea454ea65a559be89d734672c479a9/",
+"engine_family": "Piper",
+"files": {
+"pt_BR-cadu-medium.onnx": {
+"sha256_digest": "47a0ac5b9a726d286f1fc42745ffbc990c2e1fe526995c2535cbddcfbe26fd6b",
+"size_bytes": 18343859
+},
+"pt_BR-cadu-medium.onnx.json": {
+"git_sha1": "fedd776ac88886d2924880b2115511bbfe38f552",
+"size_bytes": 5040
+},
+"tokens.txt": {
+"git_sha1": "6f8cddc7df7a436fac9367ac571915868474d170",
+"size_bytes": 968
+}
+},
+"key": "vits-piper-pt_BR-cadu-medium-int8",
+"language": {
+"code": "pt_BR",
+"family": "pt",
+"region": "BR"
+},
+"name": "cadu",
+"num_speakers": 1,
+"quality": "medium int8",
+"sherpa": {
+"espeak_voice": "pt-br",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1.0,
+"model": "pt_BR-cadu-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-piper-pt_PT-tugao-medium/resolve/612042d3d5a504d6c65080b1b2b2f7981b831954/",
+"engine_family": "Piper",
+"files": {
+"pt_PT-tugao-medium.onnx": {
+"sha256_digest": "0d922da6f6fd87f981bb05fa8f698a1af6fc5c9366c212cdeb36a0f04c3c056d",
+"size_bytes": 63201425
+},
+"pt_PT-tugao-medium.onnx.json": {
+"git_sha1": "445c1393ec16e8a0fb9687592cbd883f4fd6bd88",
+"size_bytes": 5026
+},
+"tokens.txt": {
+"git_sha1": "c4aa7526c5ad10fc5dcb6a85f665e183d49375d3",
+"size_bytes": 954
+}
+},
+"key": "vits-piper-pt_PT-tugao-medium",
+"language": {
+"code": "pt_PT",
+"family": "pt",
+"region": "PT"
+},
+"name": "tugao",
+"num_speakers": 1,
+"quality": "medium",
+"sherpa": {
+"espeak_voice": "pt",
+"family": "vits",
+"frontend": "phonemize",
+"length_scale": 1,
+"model": "pt_PT-tugao-medium.onnx",
+"noise_scale": 0.667,
+"noise_scale_w": 0.8,
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-vctk/resolve/5d7d647d6ea0f6206544735d74b25d3877c0f9ca/",
+"engine_family": "VITS",
+"files": {
+"lexicon.txt": {
+"git_sha1": "6bcd828a4152ab29cc50ea3a6f74014c5cf85f21",
+"size_bytes": 3708181
+},
+"tokens.txt": {
+"git_sha1": "9cd01fdf95361de438fe87c8ffb6d32ae349f099",
+"size_bytes": 1084
+},
+"vits-vctk.onnx": {
+"sha256_digest": "b7594574a9145a0e9897cb2858a87bc19daa7b2e61e66d966264477f856d3428",
+"size_bytes": 121285056
+}
+},
+"key": "vits-vctk",
+"language": {
+"code": "en_GB",
+"family": "en",
+"region": "GB"
+},
+"name": "vctk",
+"num_speakers": 109,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-vctk.onnx",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-aishell3/resolve/ae95e353daa4b3fa413d5ec298532a1ae37300cc/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "d6ef4d23e7fa1cffffca92ec4e18ebd127f21e90",
+"size_bytes": 2042943
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"rule.far": {
+"sha256_digest": "b090ed05e333fe125b62d8b1de5f1a1d4579fb237c606e7ac0b84707c863a01f",
+"size_bytes": 180717014
+},
+"tokens.txt": {
+"git_sha1": "aef20b9e37f64bfc271a888fa10b4cb40a05cdbc",
+"size_bytes": 1671
+},
+"vits-aishell3.onnx": {
+"sha256_digest": "c37544d41bd1686b14e9ba157dc072e23bbf2bab2cdea271383e993abd6fdcae",
+"size_bytes": 121383104
+}
+},
+"key": "vits-zh-aishell3",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-aishell3",
+"num_speakers": 174,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-aishell3.onnx",
+"rule_fars": "rule.far",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 8000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-abyssinvoker/resolve/f01c93a41e261bf0056bea36e1b78338f200b8df/",
+"engine_family": "VITS",
+"files": {
+"abyssinvoker.onnx": {
+"sha256_digest": "7e4d7ccf8ed2e39339203d10044b05c76f117bf44dbabafb6e6f515ea8056ebb",
+"size_bytes": 121913906
+},
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-abyssinvoker",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-abyssinvoker",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "abyssinvoker.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-bronya/resolve/7c6f982eb0925d47ee82eca0b7149e21c7d16990/",
+"engine_family": "VITS",
+"files": {
+"bronya.onnx": {
+"sha256_digest": "a01e943043bff55176c67e838edd288b07bb5ae7558c1bd9b4b654fbe0a164a8",
+"size_bytes": 121913906
+},
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-bronya",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-bronya",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "bronya.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-doom/resolve/d445fd1215e89b952891d37fea66add57978e41f/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"doom.onnx": {
+"sha256_digest": "39334620c98729c727203ecbb6110bada631d4b897eeef2f6a0e66a4eaeafd64",
+"size_bytes": 121913906
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-doom",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-doom",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "doom.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-echo/resolve/397394fa51c92a777042848cbbcb09e686dd8145/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"echo.onnx": {
+"sha256_digest": "2d623e33d5e083ccf80741ce232e8a66b20a72bb517f3d4dacafb28b7cbc24b4",
+"size_bytes": 121913906
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-echo",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-echo",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "echo.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-eula/resolve/1491ea338a81cef825f3f42b68feee43fb3d49b2/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"eula.onnx": {
+"sha256_digest": "f13f78dcff98646de7c1a351d294a3b9aef56c8e9300803005e5e8b17cca434d",
+"size_bytes": 121913906
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-eula",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-eula",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "eula.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-fanchen-C/resolve/a2beb33fb9dd3f20861a7ee09823b2fe0cee7a6d/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "28da777082ffc0ddcfaad079c89fda0d1ab6b74a",
+"size_bytes": 2457843
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+},
+"vits-zh-hf-fanchen-C.onnx": {
+"sha256_digest": "77c4bf60602d7d83f0e320063d15655e3bfc51d25b728d727203cd13e77521ab",
+"size_bytes": 121266652
+}
+},
+"key": "vits-zh-hf-fanchen-C",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-fanchen-C",
+"num_speakers": 187,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-zh-hf-fanchen-C.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-fanchen-ZhiHuiLaoZhe/resolve/4409d5beee4c34d9e1688f7cd9a35d9f9951d3fd/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "28da777082ffc0ddcfaad079c89fda0d1ab6b74a",
+"size_bytes": 2457843
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+},
+"vits-zh-hf-fanchen-ZhiHuiLaoZhe.onnx": {
+"sha256_digest": "7a043eae4baf8361eb12f7dda36df51daa68abfc8feeb193c7fea53ae297ebe1",
+"size_bytes": 121076194
+}
+},
+"key": "vits-zh-hf-fanchen-ZhiHuiLaoZhe",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-fanchen-ZhiHuiLaoZhe",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-zh-hf-fanchen-ZhiHuiLaoZhe.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-fanchen-ZhiHuiLaoZhe_new/resolve/b8c194ab1f8098735306725c02847ce5dcd1151f/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "28da777082ffc0ddcfaad079c89fda0d1ab6b74a",
+"size_bytes": 2457843
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+},
+"vits-zh-hf-fanchen-ZhiHuiLaoZhe_new.onnx": {
+"sha256_digest": "78117212a613b23c09ecccaa66e9681be8e55a6d064dcf153e57a0b13721ff0d",
+"size_bytes": 121076198
+}
+},
+"key": "vits-zh-hf-fanchen-ZhiHuiLaoZhe_new",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-fanchen-ZhiHuiLaoZhe_new",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-zh-hf-fanchen-ZhiHuiLaoZhe_new.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-fanchen-unity/resolve/c23d47e4c945715ca188fdda823dbbb6a37c838d/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "28da777082ffc0ddcfaad079c89fda0d1ab6b74a",
+"size_bytes": 2457843
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+},
+"vits-zh-hf-fanchen-unity.onnx": {
+"sha256_digest": "504104f1e379913cc31c63218edbf94e3957895cc5cd0e030577461598221c33",
+"size_bytes": 121076187
+}
+},
+"key": "vits-zh-hf-fanchen-unity",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-fanchen-unity",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-zh-hf-fanchen-unity.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-fanchen-wnj/resolve/75a59ed26f999226f412eb9e1dff31c86b42f082/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "28da777082ffc0ddcfaad079c89fda0d1ab6b74a",
+"size_bytes": 2457843
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "d915951eae4499201e8abcda565275f637a01c72",
+"size_bytes": 331
+},
+"vits-zh-hf-fanchen-wnj.onnx": {
+"sha256_digest": "ccd592a5f6fa3f7e8840405c3422ffed9eba58db253d4abd82c75280db98c644",
+"size_bytes": 121076185
+}
+},
+"key": "vits-zh-hf-fanchen-wnj",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-fanchen-wnj",
+"num_speakers": 1,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "vits-zh-hf-fanchen-wnj.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 16000
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-keqing/resolve/2a822b1856824a1140d8e87a2de11c79f35672b5/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"keqing.onnx": {
+"sha256_digest": "023fbc3109737cad5156d33930010c01ecbc89cc1e37221bc3e8566da5e25010",
+"size_bytes": 121913906
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-keqing",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-keqing",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "keqing.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-theresa/resolve/8eb892ec7526421845a543c53459a3afd6579728/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"theresa.onnx": {
+"sha256_digest": "fc5dec60bff656f529096cb8fe18cfece8acb2802cbd8afc88c1a3fb0677c098",
+"size_bytes": 121913906
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+}
+},
+"key": "vits-zh-hf-theresa",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-theresa",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "theresa.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+},
+{
+"easyvoice_base": "https://huggingface.co/csukuangfj/vits-zh-hf-zenyatta/resolve/0c5ec0a25ee81cb1dbb42f11d29ca34c47f97296/",
+"engine_family": "VITS",
+"files": {
+"date.fst": {
+"git_sha1": "20ec7f4c077f9ec85ca9d01c4b4f4581f6e552ee",
+"size_bytes": 59154
+},
+"lexicon.txt": {
+"git_sha1": "00e8810d623c6c788780f61c50475ad03134beae",
+"size_bytes": 2764076
+},
+"number.fst": {
+"git_sha1": "66c0bd468903fc98d212cd6c3c5b2793ce8eb2c3",
+"size_bytes": 64482
+},
+"phone.fst": {
+"git_sha1": "2eba908c27ec0767281cad25d322008b16869c5b",
+"size_bytes": 88630
+},
+"tokens.txt": {
+"git_sha1": "4047373fdd7707d07f1b08795d6835503d12f41a",
+"size_bytes": 268
+},
+"zenyatta.onnx": {
+"sha256_digest": "26e0958d0529cb1d91df46c88859cef9563dc7ff6f7ecc0d4e3d45ad28005117",
+"size_bytes": 121913906
+}
+},
+"key": "vits-zh-hf-zenyatta",
+"language": {
+"code": "zh_CN",
+"family": "zh",
+"region": "CN"
+},
+"name": "zh-hf-zenyatta",
+"num_speakers": 804,
+"quality": "",
+"sherpa": {
+"family": "vits",
+"frontend": "text",
+"lexicon": "lexicon.txt",
+"model": "zenyatta.onnx",
+"rule_fars": "",
+"rule_fsts": "phone.fst,date.fst,number.fst",
+"sample_rate": 22050
+},
+"speaker_id_map": {}
+}
+],
+"source": "huggingface.co/csukuangfj (k2-fsa sherpa-onnx TTS models)"
+}

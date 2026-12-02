@@ -81,13 +81,12 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/scriptfamily/run.sh     # ~3 min,  15 language sets x 1,114,112 code points
     tools/verify/normalizer/run.sh       # ~20 s,   1,114,112 code points, 1,062 mappings
     tools/verify/langcodes/run.sh        # ~5 s,    283 CLD2 language codes
-    tools/verify/vits/run.sh             # ~10 min, Ninada against ninada 5.1.2 and onnxruntime: vocabularies, 59,892
-                                         #   blocks, four models split and streamed by the app's code with its own session
-                                         #   options (kept decoder memory) (INVARIANTS #48; VITS_SECTIONS,
-                                         #   VITS_NINADA_SOUND, ten EV_NEG negatives)
-    tools/verify/streamsched/run.sh [n] [ref]  # ~1 min, the stream clock's chunk sizes, ref (libpiper's rule) vs tree,
-                                         #   simulated: first sound the same, fast decoders chunk for chunk the same,
-                                         #   a heavy decoder's gaps cut (INVARIANTS #48; EV_NEG=libpiper|nolook|noafter|always)
+    tools/verify/sherpa/run.sh           # ~10 min first time (models fetched into tools/.cache), then ~3 min: the app's
+                                         #   PiperText + SherpaConfig on sherpa-onnx's desktop build of the release the APK
+                                         #   carries. 1: eight Piper voices converted and spoken as the app does it vs
+                                         #   piper-tts 1.8.0 -- phonemes, pieces and samples identical (fp16: >= 30 dB);
+                                         #   2: one model of every sherpa-onnx family speaks (INVARIANTS #46;
+                                         #   EV_NEG=noflag|nonfd|nocluster|nopieces|nometa FAIL)
     tools/pgo/run.sh [--update]          # ~3 min,  native PGO: retrain (NDK clang, x86_64+i686 android),
                                          #          917,754 answers plain vs PGO, timing, both ABIs fit, ASan+UBSan
     tools/verify/autottslog/run.sh <auto_tts.log>   # replays a REAL AutoTTS log through our core,

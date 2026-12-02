@@ -157,6 +157,13 @@ if bash "$ROOT/tools/ci/espeak.sh" >/dev/null 2>&1; then
 else
   echo "espeak-ng      could not fetch or build it -- rerun tools/ci/espeak.sh"
 fi
+# sherpa-onnx's Android library (the voices Easy Voice speaks itself), at the
+# version the catalog names, checked by its SHA-256.
+if bash "$ROOT/tools/ci/sherpa.sh" >/dev/null 2>&1; then
+  echo "sherpa-onnx    ok"
+else
+  echo "sherpa-onnx    could not fetch it -- rerun tools/ci/sherpa.sh"
+fi
 
 echo
 echo "Ready. Run tools/check-all.sh"

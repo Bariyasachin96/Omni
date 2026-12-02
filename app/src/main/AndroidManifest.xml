@@ -40,20 +40,16 @@
          phone. tools:ignore=ProtectedPermissions: declaring it is the
          documented way an app uses Usage Access. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- THE INBUILT PIPER VOICES (owner, 2026-11-25: "internet ki permission
-         mang raha hun theek hai"). INTERNET is used for one thing: the Download
-         Piper voices screen fetches the voice list, a voice's sample to preview
-         and the voice files the user chooses, from huggingface.co. Nothing is
-         sent anywhere: the requests carry no user data, and the speaking path
-         never touches the network.
-         ONNX Runtime's aar (which runs the voices) also asks for
-         ACCESS_NETWORK_STATE and declares a TelemetryInitializer provider that,
-         read in its classes.jar 1.32.0, loads libonnxruntime at EVERY process
-         start and creates an HTTP client for Microsoft's telemetry. Both are
-         removed here, and PiperEngine also turns ONNX
-         Runtime's telemetry off (OrtEnvironment.setTelemetry(false)). -->
+    <!-- THE VOICES EASY VOICE SPEAKS ITSELF (owner, 2026-11-25: "internet ki
+         permission mang raha hun theek hai"; sherpa-onnx since 2026-12-02).
+         INTERNET is used for one thing: the Download Sherpa-ONNX voices screen
+         fetches the voice lists, a voice's sample to preview and the voice files
+         the user chooses, from huggingface.co. Nothing is sent anywhere: the
+         requests carry no user data, and the speaking path never touches the
+         network. sherpa-onnx's own aar declares no permission and no component
+         (its manifest is empty; ONNX Runtime is linked into its native library,
+         without the telemetry provider ONNX Runtime's own aar used to bring). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- No WAKE_LOCK (2026-10-08): AutoTTS declares it and nothing here ever
          took a wake lock, so it was a permission with no use. -->
     <!-- Two lint warnings are answered here rather than silenced blindly
@@ -121,8 +117,7 @@
         <activity android:exported="false" android:label="@string/apps_title" android:name=".AppsActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/app_config_title" android:name=".AppConfigActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/download_voices_title" android:name=".DownloadVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
-        <activity android:exported="false" android:label="@string/piper_title" android:name=".PiperVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
-        <activity android:exported="false" android:label="@string/ninada_title" android:name=".NinadaVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/sherpa_title" android:name=".SherpaVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/downloaded_voices_title" android:name=".DownloadedVoicesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="true" android:name=".MainActivity" android:theme="@style/Theme.EasyVoice.Splash">
             <intent-filter>
@@ -148,9 +143,5 @@
                 android:name="com.sachinbaria.easyvoice.SettingsPreload"
                 android:value="androidx.startup" />
         </provider>
-        <provider
-            android:name="ai.onnxruntime.TelemetryInitializer"
-            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
-            tools:node="remove" />
     </application>
 </manifest>

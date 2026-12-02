@@ -34,3 +34,7 @@ hs_err_pid*.log
 # tools/ci/espeak.sh (CI and tools/bootstrap.sh), never checked in.
 /app/src/main/cpp/espeak_src
 /app/espeak/
+# sherpa-onnx's Android library (the voices Easy Voice speaks itself), fetched
+# by tools/ci/sherpa.sh (CI and tools/bootstrap.sh) at its pinned release and
+# SHA-256, never checked in (40 MB).
+/app/libs/
