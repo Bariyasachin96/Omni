@@ -646,9 +646,14 @@ fun EvButton(
     iconRes: Int = 0,
     enabled: Boolean = true,
     outlined: Boolean = false,
+    // A longer name for a screen reader where several buttons share one label
+    // (a list of Delete buttons): it must still contain the label (WCAG 2.5.3,
+    // Label in Name).
+    name: String? = null,
     onClick: () -> Unit,
 ) {
-    val described = modifier.semantics { contentDescription = label }
+    val spoken = name ?: label
+    val described = modifier.semantics { contentDescription = spoken }
     // MATERIAL'S OWN RECIPE FOR A BUTTON WITH AN ICON (owner, 2026-09-29: the
     // library's values, not numbers of ours): the icon at ButtonDefaults.IconSize,
     // ButtonDefaults.IconSpacing between it and the label, and the button's

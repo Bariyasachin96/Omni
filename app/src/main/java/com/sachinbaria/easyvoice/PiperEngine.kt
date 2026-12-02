@@ -132,8 +132,8 @@ object PiperEngine {
     // voice streams with (`encoder`, `decoder`; PiperSplit).
     private class Loaded(val key: String, val config: Config, val session: OrtSession?,
                          val encoder: OrtSession? = null, val decoder: OrtSession? = null, split: PiperVoices.SplitInfo? = null,
-                         // The decoder keeps its working memory between runs (a
-                         // Ninada voice's: sessionOptions), given back at a request's end.
+                         // The decoder keeps its working memory between runs (every
+                         // split voice's: sessionOptions), given back at a request's end.
                          val decoderKeepsMemory: Boolean = false) {
         val float16: Boolean = split?.float16 ?: false
         // The loudest raw sound this voice has made: a streamed chunk is scaled
@@ -159,13 +159,20 @@ object PiperEngine {
     // ----- the voices in memory (synthesis thread only) --------------------
 
     // The voices kept loaded, most recently used first (a model is 20 to 140 MB
-    // in memory). Two whole models, or three when all are split: a split voice
-    // speaking needs far less on top (measured, hi_IN-rohan-medium, x86, a
-    // swipe's labels and sentences: whole model +167 MB while speaking, split
-    // +31 MB), so three split voices -- Hindi, Gujarati and English, say -- cost
-    // what two whole ones did, and moving between them loads nothing.
-    private val loaded = ArrayList<Loaded>(3)
-    private fun keepLoaded(): Int = if (loaded.all { it.decoder != null }) 3 else 2
+    // in memory). SIX when all are split, three when one is whole (owner,
+    // 2026-12-02: "hamare pass already Ram jyada hi hai ... Sabhi Ke Pass 4GB ki
+    // to Ram already hoti hi hai" -- it was three and two): a split voice
+    // speaking needs far less on top than a whole one (measured,
+    // hi_IN-rohan-medium, x86, a swipe's labels and sentences: whole model
+    // +167 MB while speaking, split +31 MB). Loading one costs 0.3 to 1.1 s
+    // (measured, x86, the same voice: 308-326 ms, 1,148 ms with the file not yet
+    // in the page cache; a phone is slower), so every language set up on an
+    // in-app voice, and the voice or two tried with Voice setup's Test, stay
+    // loaded and moving between them loads nothing. Android's memory trim
+    // still unloads them all (trim).
+    const val KEEP_LOADED = 6
+    private val loaded = ArrayList<Loaded>(KEEP_LOADED)
+    private fun keepLoaded(): Int = if (loaded.all { it.decoder != null }) KEEP_LOADED else 3
     @Volatile private var env: OrtEnvironment? = null
     @Volatile private var espeakReady = false
     private var espeakVoiceSet: String? = null
@@ -190,20 +197,27 @@ object PiperEngine {
     //  - No arena and no memory pattern: a voice's inputs change length with
     //    every text, and an arena keeps the largest one's memory for the life of
     //    the process -- this process, which the screen reader needs.
-    //  - EXCEPT A NINADA VOICE'S DECODER (`keepWorkingMemory`; owner, 2026-12-02:
+    //  - EXCEPT A SPLIT VOICE'S DECODER (`keepWorkingMemory`; owner, 2026-12-02:
     //    "phone ki memory se bilkul najdeek ... Karnal se bilkul najdi Ho Taki
-    //    fast chale"). Without an arena every run asks the kernel for fresh pages
-    //    for its working memory and frees them after it: measured, Ninada studio,
-    //    x86 4 threads, 14.5 s of speech in six chunks -- 412,451 page faults
-    //    (1.6 GB of pages the kernel zero-filled) and 2,396 ms; with the arena
-    //    0 page faults and 2,046-2,060 ms (14-15% faster; mobile 818 -> 733 ms).
-    //    Piper's decoder gains nothing (58 ms either way) and keeps its old way.
-    //    The kept memory is given back to the kernel at the end of each request
-    //    (runStoppable's `giveBack`): RAM while speaking +87 MB against +60, after
-    //    it +34 MB against +24 -- not the arena's +112 MB for good. Where the
-    //    file is makes no difference: the same decoder from its file and from
-    //    bytes already in RAM ran 2,452 and 2,567 ms (a model is read into memory
-    //    once, when it loads).
+    //    fast chale", Ninada's first; then, the same day, "Jaise abhi yah fast
+    //    Kiya Hai Vaisa Sab Kuchh fast kar do ... Ram jyada hi hai", Piper's).
+    //    Without an arena every run asks the kernel for fresh pages for its
+    //    working memory and frees them after it: measured, Ninada studio, x86 4
+    //    threads, 14.5 s of speech in six chunks -- 412,451 page faults (1.6 GB of
+    //    pages the kernel zero-filled) and 2,396 ms; with the arena 0 page faults
+    //    and 2,046-2,060 ms (14-15% faster; mobile 818 -> 733 ms). Piper's
+    //    hi_IN-rohan-medium, 15.8 s of speech in six chunks: 268-275 ms without,
+    //    228-239 ms with (13% less; 13,792-17,248 page faults a 288-frame chunk
+    //    without, 0 with); a request's first chunk -- what a swipe waits for --
+    //    14-15 ms either way. The kept memory is given back to the kernel at the
+    //    end of each request (runStoppable's `giveBack`): RAM while speaking, Ninada
+    //    +87 MB against +60, Piper +86-94 against +32-52; after it +34 against
+    //    +24 and +40-49 against +32-35 -- not the arena's +112 MB for good. The
+    //    ENCODER keeps the old way: measured, it gains nothing (Piper's, a stream
+    //    of labels: 20.2-21.4 ms in all three ways, 0 page faults either way).
+    //    Where the file is makes no difference: the same decoder from its file
+    //    and from bytes already in RAM ran 2,452 and 2,567 ms (a model is read
+    //    into memory once, when it loads).
     //  - No spinning: after a run ONNX Runtime's threads otherwise busy-wait for
     //    the next one, and a split voice's two models each have their own: the
     //    decoder's first chunk then waited for the encoder's spinning threads
@@ -268,9 +282,8 @@ object PiperEngine {
         val split = splitInfoOf(ctx, key)
         val made = if (split != null) {
             val encoder = createSession(encoderFileOf(ctx, key), speakingThreads())
-            val keep = isVits(key)
-            val decoder = try { createSession(decoderFileOf(ctx, key), speakingThreads(), keep) } catch (ex: Throwable) { encoder.close(); throw ex }
-            Loaded(key, config, null, encoder, decoder, split, keep)
+            val decoder = try { createSession(decoderFileOf(ctx, key), speakingThreads(), keepWorkingMemory = true) } catch (ex: Throwable) { encoder.close(); throw ex }
+            Loaded(key, config, null, encoder, decoder, split, decoderKeepsMemory = true)
         } else {
             val model = modelFileOf(ctx, key)
             if (!model.isFile) return null
@@ -659,20 +672,98 @@ object PiperEngine {
     private const val STREAM_MIN_CHUNK_FRAMES = 24
     private const val STREAM_MAX_CHUNK_FRAMES = 256
     private const val STREAM_BUFFER_SHARE = 0.5
+    private const val STREAM_KEEP_UP = 0.8
+    private const val STREAM_IN_TIME_SHARE = 0.8
+    private const val STREAM_GAP_SECONDS = 0.1
 
     // One request's clock (libpiper's stream_* fields): when its first chunk was
-    // ready, how much sound it has made since, and the decoder's last speed.
+    // ready, how much sound it has made since, the decoder's last speed, and how
+    // much sound one latent frame makes (hop / sample rate).
+    //
+    // A HEAVY DECODER NEVER GOES INTO libpiper's SPIRAL (owner, 2026-12-02:
+    // Ninada "बड़े-बड़े text per chal Nahin Raha ... Atak Atak Ke Chalti Hai", then
+    // "Jo run time per Kam Nahin kar raha hai ... sab Kuchh Sahi kar do").
+    // libpiper sizes a chunk so that making it takes half the sound not yet
+    // played, at least 24 frames -- and every chunk decodes 16 frames of context
+    // on each side, so a 24-frame chunk decodes 56 (2.3x its own). With a
+    // decoder that makes a frame in r of the frame's own time, the buffer of a
+    // 32-frame start is too small for libpiper's rule once r passes 1/3, the
+    // chunks fall to 24, and from r above 24/56 = 0.43 every one of them takes
+    // longer to make than to play: a gap after every quarter second -- the
+    // stutter. (Measured, x86, per second of speech: Piper medium 0.03 s,
+    // Ninada Fast 0.08, Ninada Studio 0.22 -- 0.63 to 0.74 on one thread; a
+    // phone is slower, so Studio can cross 0.43 there.)
+    //
+    // So before each chunk the rest of the piece is played through on paper,
+    // with the decoder's last speed (`outcome`): with libpiper's chunks, and
+    // with chunks that keep up (`keepUp`: the smallest made in at most
+    // STREAM_KEEP_UP of its own playing time, (n + 32) r <= 0.8 n; when that
+    // one is not ready before the sound runs out, one chunk large enough that
+    // the ones after it follow without a gap, r (keepUp + 32) -- one pause
+    // instead of a pause every chunk; a decoder slower than 0.8 of real time
+    // takes the largest chunk, the least context made again). libpiper's chunk
+    // is taken whenever its way leaves no gap, or no more gaps and silence than
+    // the other way. For r <= 0.34 keepUp is at most 24 and the two ways are
+    // the same: a fast voice -- every Piper voice measured -- streams exactly as
+    // libpiper.
     private class StreamClock {
         var started = false
         var startNanos = 0L
         var audioSeconds = 0.0
         var secondsPerFrame = 0.0
-        fun nextFrames(): Int {
+        var frameSeconds = 0.0
+        // `remaining`: the frames of the piece not made yet.
+        fun nextFrames(remaining: Int): Int {
             if (!started || secondsPerFrame <= 0.0) return STREAM_FIRST_CHUNK_FRAMES
             val elapsed = (System.nanoTime() - startNanos) / 1e9
             val buffered = audioSeconds - elapsed
+            val libpiper = libpiperFrames(buffered)
+            if (frameSeconds <= 0.0) return libpiper
+            val viaLibpiper = outcome(buffered, remaining, libpiper, ::libpiperFrames, secondsPerFrame)
+            if (viaLibpiper.first == 0) return libpiper
+            val keeping = keepUpFrames(buffered)
+            val viaKeeping = outcome(buffered, remaining, keeping, ::keepUpFrames, secondsPerFrame)
+            val better = viaKeeping.second + viaKeeping.first * STREAM_GAP_SECONDS < viaLibpiper.second + viaLibpiper.first * STREAM_GAP_SECONDS
+            return if (better) keeping else libpiper
+        }
+        // libpiper's: making the chunk takes STREAM_BUFFER_SHARE of the sound not yet played.
+        fun libpiperFrames(buffered: Double): Int {
             val budget = (STREAM_BUFFER_SHARE * buffered / secondsPerFrame).toLong()
             return (budget - 2 * STREAM_CONTEXT_FRAMES).coerceIn(STREAM_MIN_CHUNK_FRAMES.toLong(), STREAM_MAX_CHUNK_FRAMES.toLong()).toInt()
+        }
+        fun keepUpFrames(buffered: Double): Int {
+            val libpiper = libpiperFrames(buffered)
+            val r = secondsPerFrame / frameSeconds
+            // Worked out as a Double and compared before it becomes an Int: near
+            // r = 0.8 it grows without bound (an Int of it overflowed, and a
+            // decoder at 0.8 of real time was given the smallest chunks).
+            val exact = if (r < STREAM_KEEP_UP) 2.0 * STREAM_CONTEXT_FRAMES * r / (STREAM_KEEP_UP - r) else Double.POSITIVE_INFINITY
+            // No chunk is made that quickly: the largest, the least context made again.
+            if (exact > STREAM_MAX_CHUNK_FRAMES) return STREAM_MAX_CHUNK_FRAMES
+            val keepUp = kotlin.math.ceil(exact).toInt()
+            if (keepUp <= libpiper) return libpiper
+            val inTime = kotlin.math.floor(STREAM_IN_TIME_SHARE * buffered / secondsPerFrame).toInt() - 2 * STREAM_CONTEXT_FRAMES
+            if (inTime >= keepUp) return keepUp.coerceIn(STREAM_MIN_CHUNK_FRAMES, STREAM_MAX_CHUNK_FRAMES)
+            val after = kotlin.math.ceil(r * (keepUp + 2 * STREAM_CONTEXT_FRAMES)).toInt()
+            return maxOf(after, libpiper).coerceIn(STREAM_MIN_CHUNK_FRAMES, STREAM_MAX_CHUNK_FRAMES)
+        }
+        // The rest of the piece made with `first` and then `rule`'s chunks, at the
+        // decoder's last speed: how many gaps, and how many seconds of silence.
+        fun outcome(buffered: Double, remaining: Int, first: Int, rule: (Double) -> Int, perFrame: Double): Pair<Int, Double> {
+            var sound = buffered
+            var left = remaining
+            var gaps = 0
+            var silence = 0.0
+            var next = first
+            while (left > 0) {
+                val size = minOf(next, left)
+                val make = (size + STREAM_CONTEXT_FRAMES + minOf(STREAM_CONTEXT_FRAMES, left - size)) * perFrame
+                if (make > sound) { gaps++; silence += make - sound; sound = 0.0 } else sound -= make
+                sound += size * frameSeconds
+                left -= size
+                if (left > 0) next = rule(sound)
+            }
+            return gaps to silence
         }
     }
 
@@ -745,10 +836,11 @@ object PiperEngine {
             runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), order)
                 .use { Latent.of(it, voice.float16) }
         }
+        clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
             if (stopped(order)) throw InterruptedException()
-            val end = minOf(z.frames, pos + clock.nextFrames())
+            val end = minOf(z.frames, pos + clock.nextFrames(z.frames - pos))
             val decodeStart = System.nanoTime()
             val sound = decodeChunk(decoder, config, z, pos, end, order, speaker, lastPiece && end >= z.frames && voice.decoderKeepsMemory)
             val decodeEnd = System.nanoTime()
@@ -786,12 +878,21 @@ object PiperEngine {
     // ----- the requests -----------------------------------------------------
 
     // Loads a voice ahead of its first chunk (a language set up on it was asked
-    // for), so the first word does not wait for the model.
+    // for, or the service started), so the first word does not wait for the
+    // model. A PRELOAD STEPS ASIDE FOR SPEECH: the service starts with up to six
+    // of them queued on the synthesis thread, and a request that arrives
+    // meanwhile -- the screen reader's first word after a restart -- was queued
+    // behind every one (0.3 to 1.1 s each, measured above). A preload that finds
+    // a request waiting goes back to the end of the queue, behind it.
+    private val speaksWaiting = java.util.concurrent.atomic.AtomicInteger()
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext
-        synthHandler.post {
-            try { load(ctx, key); if (!isVits(key)) ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
-        }
+        synthHandler.post(object : Runnable {
+            override fun run() {
+                if (speaksWaiting.get() > 0) { synthHandler.post(this); return }
+                try { load(ctx, key); if (!isVits(key)) ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
+            }
+        })
     }
 
     // A voice on the phone that is not split yet (just downloaded, or from a
@@ -811,7 +912,11 @@ object PiperEngine {
 
     @JvmStatic fun speak(context: Context, request: Request) {
         val ctx = context.applicationContext
-        synthHandler.post { synthesize(ctx, request) }
+        speaksWaiting.incrementAndGet()
+        synthHandler.post {
+            speaksWaiting.decrementAndGet()
+            synthesize(ctx, request)
+        }
     }
 
     private fun synthesize(ctx: Context, request: Request) {

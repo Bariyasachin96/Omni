@@ -252,7 +252,15 @@ object VitsVoices {
     @JvmStatic fun variantLabel(ctx: Context, variant: String): String {
         val family = familyOfKey(variant) ?: return variant
         val voice = installedFlows.getValue(family).value?.firstOrNull { it.key == variant } ?: return variant
-        return ctx.getString(R.string.name_and_detail, voice.name, qualityLabel(ctx, voice.quality))
+        return ctx.getString(R.string.name_and_detail, nameLabel(ctx, voice.name), qualityLabel(ctx, voice.quality))
+    }
+
+    // A Ninada voice's name as the screens show it: the catalog says "Female" or
+    // "Male" (the key's own words), the screens say it in the phone's language.
+    @JvmStatic fun nameLabel(ctx: Context, name: String): String = when (name) {
+        "Female" -> ctx.getString(R.string.ninada_voice_female)
+        "Male" -> ctx.getString(R.string.ninada_voice_male)
+        else -> name
     }
 
     // The text a split is checked with (PiperEngine.splitVoice): Piper's own test

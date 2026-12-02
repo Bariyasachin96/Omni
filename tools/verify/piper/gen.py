@@ -9,6 +9,7 @@ import re, sys
 src_dir, out = sys.argv[1], sys.argv[2]
 engine = open(src_dir + "/PiperEngine.kt", encoding="utf-8").read()
 voices = open(src_dir + "/PiperVoices.kt", encoding="utf-8").read()
+vits = open(src_dir + "/VitsVoices.kt", encoding="utf-8").read()
 
 def block(text, header):
     """The declaration starting at `header` (a regex), braces matched."""
@@ -50,7 +51,9 @@ if 'System.loadLibrary("easyvoicepiper")' not in native:
 native = native.replace('System.loadLibrary("easyvoicepiper")', 'System.load(System.getProperty("piper.lib"))')
 
 pieces = [
-    block(engine, r"^    private class Config\(json: JSONObject\) \{"),
+    block(engine, r"^    private fun sessionOptions\("),
+    # Config(json, vits) since Ninada (2026-11-26): Piper's voices pass no vits.
+    block(engine, r"^    private class Config\(json: JSONObject"),
     block(engine, r"^    private class Loaded\("),
     line(engine, r"^    private val languageFlag = "),
     block(engine, r"^    private fun codePoints\("),
@@ -72,6 +75,9 @@ pieces = [
     line(engine, r"^    private const val STREAM_MIN_CHUNK_FRAMES = "),
     line(engine, r"^    private const val STREAM_MAX_CHUNK_FRAMES = "),
     line(engine, r"^    private const val STREAM_BUFFER_SHARE = "),
+    line(engine, r"^    private const val STREAM_KEEP_UP = "),
+    line(engine, r"^    private const val STREAM_IN_TIME_SHARE = "),
+    line(engine, r"^    private const val STREAM_GAP_SECONDS = "),
     block(engine, r"^    private class StreamClock \{"),
     block(engine, r"^    private class Latent\("),
     block(engine, r"^    private fun decodeRange\("),
@@ -83,6 +89,11 @@ m = re.search(r"^    @JvmStatic fun phonemeType\(config: JSONObject\): String =\
 if not m:
     sys.exit("gen.py: PiperVoices.phonemeType not found")
 phoneme_type = m.group(0)
+# VitsVoices' Family and Spec, which Config and inputsFor name (a Piper voice is
+# the null family): lifted as they are, with the engine constants they read.
+vits_consts = "\n".join(line(vits, r"^    const val %s = " % n) for n in ("NINADA_ENGINE", "NINADA_NAME"))
+vits_family = block(vits, r"^    enum class Family\(")
+vits_spec = line(vits, r"^    class Spec\(")
 
 # The desktop org.json jar (Android's own code, 2013) declares keys() as a raw
 # Iterator; Android's android.jar types it Iterator<String>.
@@ -106,6 +117,7 @@ typealias Context = Any
 """)
     fh.write(native + "\n\n")
     fh.write("object PiperVoices {\n" + phoneme_type + "\n    class SplitInfo(val peak: Float, val float16: Boolean)\n}\n\n")
+    fh.write("object VitsVoices {\n" + vits_consts + "\n" + vits_family + "\n" + vits_spec + "\n}\n\n")
     fh.write("object PiperEngine {\n")
     fh.write("""    // Stand-ins: eSpeak NG is started by the harness, nothing is stopped, one
     // environment.
@@ -148,15 +160,19 @@ typealias Context = Any
         session.close()
         return out
     }
+    // With the app's own session options (sessionOptions, 4 threads): the
+    // decoder keeps its working memory and gives it back at the last chunk of
+    // the last piece, as PiperEngine.load and synthesize do (2026-12-02).
     fun streamedOf(encoder: String, decoder: String, float16: Boolean, configJson: String, text: String, chunkSizes: MutableList<Int>): List<FloatArray> {
         val config = Config(JSONObject(configJson))
-        val voice = Loaded("harness", config, null, environment().createSession(encoder, OrtSession.SessionOptions()),
-            environment().createSession(decoder, OrtSession.SessionOptions()), PiperVoices.SplitInfo(0f, float16))
+        val voice = Loaded("harness", config, null, environment().createSession(encoder, sessionOptions(4)),
+            environment().createSession(decoder, sessionOptions(4, keepWorkingMemory = true)), PiperVoices.SplitInfo(0f, float16), decoderKeepsMemory = true)
         val out = ArrayList<FloatArray>()
         val clock = StreamClock()
-        for (piece in pieces(config, phonemize(Unit, config, text))) {
+        val all = pieces(config, phonemize(Unit, config, text))
+        for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
-            streamPiece(voice, piece, config.lengthScale, 0L, clock, -1L) { chunks.add(it); chunkSizes.add(it.size) }
+            streamPiece(voice, piece, config.lengthScale, 0L, clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
             out.add(chunks.flatMap { it.asIterable() }.toFloatArray())
         }
         voice.close()
@@ -169,4 +185,4 @@ typealias Context = Any
     }
 }
 """)
-print("gen.py: lifted PiperNative, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType")
+print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType")

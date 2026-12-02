@@ -88,11 +88,12 @@ open class PiperVoicesActivity : EvActivity() {
                         onPreview = { voice, speaker -> togglePreview(voice, speaker) },
                         onDownload = { voice -> VitsVoices.download(context, voice) },
                         onCancel = { voice -> VitsVoices.cancel(voice.key) },
-                        onDelete = { voice -> VitsVoices.delete(context, voice.key) },
+                        onDelete = { voice -> deleteVoice(voice) },
                         header = stringResource(R.string.ninada_header),
                         intro = stringResource(R.string.ninada_intro),
                         qualityLabel = { VitsVoices.qualityLabel(context, it) },
-                        previewUrl = { voice, _ -> voice.previewUrl }
+                        previewUrl = { voice, _ -> voice.previewUrl },
+                        nameLabel = { VitsVoices.nameLabel(context, it) }
                     )
                 }
             }
@@ -119,10 +120,17 @@ open class PiperVoicesActivity : EvActivity() {
                     onPreview = { voice, speaker -> togglePreview(voice, speaker) },
                     onDownload = { voice -> PiperVoices.download(context, voice) },
                     onCancel = { voice -> PiperVoices.cancel(voice.key) },
-                    onDelete = { voice -> PiperVoices.delete(context, voice.key) }
+                    onDelete = { voice -> deleteVoice(voice) }
                 )
             }
         }
+    }
+
+    // Off the phone, said once (a Toast, which a screen reader reads): the
+    // button turning back into Download says nothing on its own.
+    private fun deleteVoice(voice: PiperVoices.Voice) {
+        InAppVoices.delete(this, voice.key)
+        Toast.makeText(this, getString(R.string.voice_deleted, InAppVoices.fullLabel(this, voice)), Toast.LENGTH_SHORT).show()
     }
 
     private fun togglePreview(voice: PiperVoices.Voice, speaker: Long) {
@@ -191,7 +199,8 @@ fun PiperVoicesScreen(
     header: String? = null,
     intro: String? = null,
     qualityLabel: ((String) -> String)? = null,
-    previewUrl: ((PiperVoices.Voice, Long) -> String?)? = null
+    previewUrl: ((PiperVoices.Voice, Long) -> String?)? = null,
+    nameLabel: (String) -> String = { it }
 ) {
     val context = LocalContext.current
     ResponsiveContent {
@@ -212,7 +221,8 @@ fun PiperVoicesScreen(
                 else -> PiperChooser(context, catalog, installedKeys, downloads, failures, previewing,
                     onPreview, onDownload, onCancel, onDelete,
                     qualityLabel ?: { PiperVoices.qualityLabel(context, it) },
-                    previewUrl ?: { voice, speaker -> PiperVoices.previewUrlFor(voice, speaker) })
+                    previewUrl ?: { voice, speaker -> PiperVoices.previewUrlFor(voice, speaker) },
+                    nameLabel)
             }
         }
     }
@@ -231,18 +241,14 @@ private fun PiperChooser(
     onCancel: (PiperVoices.Voice) -> Unit,
     onDelete: (PiperVoices.Voice) -> Unit,
     qualityLabel: (String) -> String,
-    previewUrl: (PiperVoices.Voice, Long) -> String?
+    previewUrl: (PiperVoices.Voice, Long) -> String?,
+    nameLabel: (String) -> String
 ) {
     // The languages, by their names in the phone's language ("Hindi, India"),
     // sorted as the Languages screen sorts.
     val languages = remember(catalog) {
         val byCode = catalog.groupBy { it.code }
-        val labels = byCode.mapValues { (_, voices) ->
-            val voice = voices.first()
-            val name = LangStore.languageName(voice.locale).ifEmpty { voice.nameEnglish }
-            val country = LangStore.countryName(voice.locale.country).ifEmpty { voice.countryEnglish }
-            if (country.isEmpty()) name else context.getString(R.string.name_and_detail, name, country)
-        }
+        val labels = byCode.mapValues { (_, voices) -> InAppVoices.languageLabel(context, voices.first()) }
         val collator = java.text.Collator.getInstance()
         byCode.keys.sortedWith { a, b -> collator.compare(labels[a] ?: a, labels[b] ?: b) }.map { it to (labels[it] ?: it) }
     }
@@ -251,6 +257,27 @@ private fun PiperChooser(
     var voiceIndex by rememberSaveable { mutableIntStateOf(0) }
     var qualityIndex by rememberSaveable { mutableIntStateOf(0) }
     var speakerIndex by rememberSaveable { mutableIntStateOf(0) }
+    // THE SCREEN OPENS ON A DOWNLOADED VOICE (owner, 2026-12-02: "han use time
+    // per Aata Hai Jab voice download ho jata hai ... but Jab fir se Dekhte Hain
+    // To Nahin Dikhta Hai"): it used to open on the first language of the list,
+    // so a voice downloaded earlier -- and its Delete button -- was several
+    // dropdowns away. Once the voices on the phone are known, the dropdowns move
+    // to the first of them; never after a dropdown was changed by hand.
+    var placed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(installedKeys, languages) {
+        if (placed || installedKeys.isEmpty()) return@LaunchedEffect
+        placed = true
+        val at = languages.indexOfFirst { (c, _) -> catalog.any { it.code == c && it.key in installedKeys } }
+        if (at < 0) return@LaunchedEffect
+        val ofIt = catalog.filter { it.code == languages[at].first }
+        val itsNames = ofIt.map { it.name }.distinct().sorted()
+        val nameAt = itsNames.indexOfFirst { n -> ofIt.any { it.name == n && it.key in installedKeys } }.coerceAtLeast(0)
+        val itsQualities = ofIt.filter { it.name == itsNames[nameAt] }.sortedBy { QUALITY_ORDER.indexOf(it.quality).let { i -> if (i < 0) 99 else i } }
+        languageIndex = at
+        voiceIndex = nameAt
+        qualityIndex = itsQualities.indexOfFirst { it.key in installedKeys }.coerceAtLeast(0)
+        speakerIndex = 0
+    }
     val code = languages[languageIndex.coerceIn(0, languages.size - 1)].first
     val ofLanguage = catalog.filter { it.code == code }
     val names = ofLanguage.map { it.name }.distinct().sorted()
@@ -259,12 +286,17 @@ private fun PiperChooser(
     val voice = qualities[qualityIndex.coerceIn(0, qualities.size - 1)]
     val downloaded = stringResource(R.string.piper_downloaded_short)
 
-    LabeledDropdown(stringResource(R.string.piper_language), languages.map { it.second }, languageIndex.coerceIn(0, languages.size - 1)) {
+    // A language with a voice on the phone says so, as its voices and qualities do.
+    LabeledDropdown(stringResource(R.string.piper_language), languages.map { (c, label) ->
+        if (catalog.any { it.code == c && it.key in installedKeys }) context.getString(R.string.name_and_detail, label, downloaded) else label
+    }, languageIndex.coerceIn(0, languages.size - 1)) {
+        placed = true
         languageIndex = it; voiceIndex = 0; qualityIndex = 0; speakerIndex = 0
     }
     LabeledDropdown(stringResource(R.string.piper_voice), names.map { n ->
-        if (ofLanguage.any { it.name == n && it.key in installedKeys }) context.getString(R.string.name_and_detail, n, downloaded) else n
+        if (ofLanguage.any { it.name == n && it.key in installedKeys }) context.getString(R.string.name_and_detail, nameLabel(n), downloaded) else nameLabel(n)
     }, voiceIndex.coerceIn(0, names.size - 1)) {
+        placed = true
         voiceIndex = it; qualityIndex = 0; speakerIndex = 0
     }
     LabeledDropdown(stringResource(R.string.piper_quality), qualities.map { q ->
@@ -272,6 +304,7 @@ private fun PiperChooser(
             Formatter.formatShortFileSize(context, q.downloadSize))
         if (q.key in installedKeys) context.getString(R.string.name_and_detail, label, downloaded) else label
     }, qualityIndex.coerceIn(0, qualities.size - 1)) {
+        placed = true
         qualityIndex = it; speakerIndex = 0
     }
     // A voice of several speakers: which one Preview plays (the download holds
@@ -282,6 +315,7 @@ private fun PiperChooser(
         LabeledDropdown(stringResource(R.string.piper_speaker), speakers.mapIndexed { i, (speakerName, _) ->
             context.getString(R.string.name_and_detail, (i + 1).toString(), speakerName)
         }, speakerIndex.coerceIn(0, speakers.size - 1)) {
+            placed = true
             speakerIndex = it
         }
     }

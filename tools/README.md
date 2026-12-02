@@ -85,6 +85,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   blocks, four models split and streamed by the app's code with its own session
                                          #   options (kept decoder memory) (INVARIANTS #48; VITS_SECTIONS,
                                          #   VITS_NINADA_SOUND, ten EV_NEG negatives)
+    tools/verify/streamsched/run.sh [n] [ref]  # ~1 min, the stream clock's chunk sizes, ref (libpiper's rule) vs tree,
+                                         #   simulated: first sound the same, fast decoders chunk for chunk the same,
+                                         #   a heavy decoder's gaps cut (INVARIANTS #48; EV_NEG=libpiper|nolook|noafter|always)
     tools/pgo/run.sh [--update]          # ~3 min,  native PGO: retrain (NDK clang, x86_64+i686 android),
                                          #          917,754 answers plain vs PGO, timing, both ABIs fit, ASan+UBSan
     tools/verify/autottslog/run.sh <auto_tts.log>   # replays a REAL AutoTTS log through our core,

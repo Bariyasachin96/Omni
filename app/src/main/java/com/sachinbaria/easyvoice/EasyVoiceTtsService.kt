@@ -5856,7 +5856,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             InAppVoices.deleteRemovedFiles(this@EasyVoiceTtsService)
             val keys = LinkedHashSet<String>()
             for ((engine, loc, variant) in wanted) InAppVoices.resolve(this@EasyVoiceTtsService, engine, loc, variant)?.let { keys.add(it.key) }
-            for (key in keys.take(3)) PiperEngine.preload(this@EasyVoiceTtsService, key)
+            for (key in keys.take(PiperEngine.KEEP_LOADED)) PiperEngine.preload(this@EasyVoiceTtsService, key)
             // A voice downloaded before streaming (or whose split did not finish)
             // is split now, in the background (PiperEngine.prepare).
             for (key in InAppVoices.allKeys(this@EasyVoiceTtsService)) {

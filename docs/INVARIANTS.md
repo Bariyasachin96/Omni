@@ -1813,16 +1813,52 @@ arena (`sessionOptions(keepWorkingMemory)`; memory pattern still off), and the l
 it back (`runStoppable(giveBack)`: the run option `memory.enable_memory_arena_shrinkage` = `cpu:0`) -- RAM while
 speaking +87 MB against +60, after it +34 MB against +24, not the arena's +112 MB for good. ONNX Runtime REFUSES a
 give-back on a session without an arena ("Did not find an arena based allocator ..."), so `giveBack` is passed only
-where `Loaded.decoderKeepsMemory` says the decoder was made with one. Piper's decoder gains nothing (58 ms either way)
-and keeps the old way. Where the file is makes no difference: the same decoder from its file and from bytes already
-in RAM ran 2,452 and 2,567 ms (a model is read into memory once, when it loads).
+where `Loaded.decoderKeepsMemory` says the decoder was made with one. **Since later the same day EVERY split voice's
+decoder does** (owner: *"Jaise abhi yah fast Kiya Hai Vaisa Sab Kuchh fast kar do ... Ram jyada hi hai"*): Piper's
+hi_IN-rohan-medium, 15.8 s of speech in six chunks, 268-275 ms without, 228-239 ms with (13% less; 13,792-17,248 page
+faults a 288-frame chunk without, 0 with), a request's first chunk 14-15 ms either way, RAM while speaking +86-94 MB
+against +32-52. (The note here said Piper "gains nothing, 58 ms either way": that was one chunk's time, not a
+request's.) The ENCODER keeps the old way: it gains nothing (Piper's, a stream of labels, 20.2-21.4 ms all three ways,
+0 page faults). Where the file is makes no difference: the same decoder from its file and from bytes already in RAM
+ran 2,452 and 2,567 ms (a model is read into memory once, when it loads).
+
+**SIX VOICES STAY LOADED, AND A PRELOAD STEPS ASIDE FOR SPEECH** (owner, the same day). `PiperEngine.KEEP_LOADED` = 6
+split voices (3 when one is whole; it was 3 and 2), and the service preloads that many of the voices its languages
+are set up on: loading one costs 0.3 to 1.1 s (x86; a phone is slower), so moving between them -- and the voice or two
+tried with Voice setup's Test -- loads nothing. Android's memory trim still unloads them all. A preload that finds a
+speak request waiting on the synthesis thread (`speaksWaiting`) goes back to the end of the queue, so the screen
+reader's first word after a restart is not queued behind six loads.
 
 **How heavy Ninada is, measured (2026-12-02, x86, the decoder that makes the sound, per second of speech):** Piper
 hi_IN-rohan-medium 0.03 s (4 threads) / 0.07 s (1 thread); Ninada mobile 0.08 / 0.22-0.25 s; Ninada studio
 0.22 / 0.63-0.74 s. Its encoder is light (40-74 ms a 220-character block, 4 threads). libpiper's chunk sizing makes a
 chunk smaller when the sound buffered runs low, and a smaller chunk decodes 32 frames of context for fewer of its
 own (24 frames: 56 decoded), so a decoder near real time on a phone can fall further behind and stutter through a
-long text; that is not changed here (the owner's call).
+long text.
+
+**SO A HEAVY DECODER'S CHUNKS KEEP UP** (owner, 2026-12-02: *"Jo run time per Kam Nahin kar raha hai ya FIR Jo fast
+Nahin Hai ... sab Kuchh Sahi kar do"*). `StreamClock.nextFrames(remaining)`: before each chunk the rest of the piece
+is played through on paper at the decoder's last speed (`outcome`) -- with libpiper's chunks, and with chunks that
+keep up (`keepUpFrames`: the smallest chunk made in at most 0.8 of its own playing time, (n + 32) r <= 0.8 n; when
+that one is not ready before the sound runs out -- with 0.8 of the buffer as margin -- one chunk large enough that the
+ones after it follow without a gap, r (keepUp + 32); a decoder slower than 0.8 of real time takes the largest chunk).
+libpiper's chunk is taken when its way leaves no gap, or no worse a total of silence plus 0.1 s a gap
+(`STREAM_GAP_SECONDS`: one pause is better than several short breaks). For r <= 0.34 the keep-up chunk is at most 24
+and the two ways are the same, so every fast voice -- every Piper voice measured -- streams exactly as libpiper. The
+first chunk is libpiper's 32 frames, so the first sound does not move. `keepUpFrames` works its size out as a Double
+and compares it before it becomes an Int: near r = 0.8 it grows without bound, and an Int of it overflowed (found by
+the simulation: a decoder at 0.8 of real time was given the smallest chunks).
+
+**Proof of the chunk sizes:** `tools/verify/streamsched/run.sh` lifts STREAM_* and StreamClock from the ref (libpiper's
+rule) and the tree (gen.py checks streamPiece still does the bookkeeping the driver repeats) and simulates both on the
+same requests -- labels, sentences, paragraphs of two to six pieces -- for decoders from 50x faster than real time to
+slower than it (r 0.02 .. 1.2), steady and with +-15% noise a chunk: 34,000 requests, first sound IDENTICAL; fast
+decoders (11,000 requests) chunk for chunk IDENTICAL; gaps 797,169 -> 34,096 and 205,137 -> 35,039 s of silence;
+wherever libpiper's rule leaves gaps, at most a tenth of them; with a steady decoder no request worse (more gaps, or
+more silence + 0.1 s a gap); with noise 657 requests trade several short breaks for one pause up to 0.47 s longer
+(counted, not failed). `EV_NEG=libpiper|nolook|noafter|always` all FAIL. With the real models the new chunks and
+the kept decoder memory change nothing audible: `tools/verify/piper/run.sh` streamed vs whole model within 1.3e-5 (fp16
+1.2e-4) over seven voices, `tools/verify/vits/run.sh` within 6.7e-5 over four Ninada models.
 
 **Proof:** `tools/verify/vits/run.sh` -- (1) every Ninada vocabulary probed at every code point IDENTICAL, and 4,365
 texts through all twelve languages (59,892 blocks: blocks, cleaned text and ids) IDENTICAL to ninada 5.1.2 with the two

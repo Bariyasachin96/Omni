@@ -314,4 +314,22 @@
     <!-- A Ninada voice's two qualities: Fast is made for phones and speaks soonest; Studio sounds best. -->
     <string name="vits_quality_mobile">Fast</string>
     <string name="vits_quality_studio">Studio</string>
+    <!-- A Ninada voice: a woman's or a man's. -->
+    <string name="ninada_voice_female">Female</string>
+    <string name="ninada_voice_male">Male</string>
+    <!-- Download voices: the button to the list of voices already on the phone. -->
+    <string name="downloaded_voices_button">Downloaded voices</string>
+    <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>
+    <!-- The Downloaded voices screen. -->
+    <string name="downloaded_voices_title">Downloaded voices</string>
+    <string name="downloaded_voices_intro">These voices are on your phone. Delete the ones you do not need; a deleted voice can be downloaded again.</string>
+    <string name="downloaded_voices_none">No voices are downloaded yet. Download them from Piper voices or Ninada voices.</string>
+    <!-- A downloaded voice's size on the phone: "61 MB on the phone". -->
+    <string name="downloaded_voice_size"><xliff:g id="size" example="61 MB">%1$s</xliff:g> on the phone</string>
+    <!-- The languages that speak with a downloaded voice now: "Used for Hindi and Gujarati". -->
+    <string name="downloaded_voice_used_for">Used for <xliff:g id="languages" example="Hindi and Gujarati">%1$s</xliff:g></string>
+    <!-- What a screen reader says for a Delete button in the list: "Delete Hindi, India, rohan, Medium". -->
+    <string name="downloaded_voice_delete">Delete <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
+    <!-- Said after a voice is deleted: "Deleted: Hindi, India, rohan, Medium". -->
+    <string name="voice_deleted">Deleted: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
 </resources>

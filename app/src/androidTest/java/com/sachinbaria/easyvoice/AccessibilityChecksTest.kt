@@ -994,14 +994,48 @@ class AccessibilityChecksTest {
     }
 
     // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Ninada joined Piper on
-    // 2026-11-26, MMS stood beside them until 2026-12-02): its two buttons, each
-    // with its sentence, and no MMS button.
+    // 2026-11-26, MMS stood beside them until 2026-12-02, Downloaded voices came
+    // on 2026-12-02): its three buttons, each with its sentence, and no MMS button.
     @Test
     fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onPiper = { }, onNinada = { }) }
+        check { DownloadVoicesScreen(onPiper = { }, onNinada = { }, onDownloaded = { }) }
         rule.onNodeWithContentDescription("Piper voices").assertExists()
         rule.onNodeWithContentDescription("Ninada voices").assertExists()
+        rule.onNodeWithContentDescription("Downloaded voices").assertExists()
         rule.onNodeWithContentDescription("MMS voices by Meta").assertDoesNotExist()
+    }
+
+    // THE DOWNLOADED VOICES SCREEN (owner, 2026-12-02: "uski Ek vaisi list honi
+    // chahie ... Jahan se Ham voice isko delete Kar Paye"): every voice on the
+    // phone under its engine's heading, each Delete button named for its voice
+    // (several share the word, so DuplicateSpeakableTextCheck would otherwise
+    // flag them); the empty list; the list still being read.
+    @Test
+    fun downloadedVoicesScreen() {
+        check {
+            DownloadedVoicesScreen(
+                piper = listOf(
+                    DownloadedVoiceRow("hi_IN-rohan-medium", "Hindi, India, rohan, Medium", "61 MB on the phone, Used for Hindi"),
+                    DownloadedVoiceRow("en_US-kathleen-low", "English, United States, kathleen, Low", "20 MB on the phone")
+                ),
+                ninada = listOf(DownloadedVoiceRow("ninada-gu-female-mobile", "Gujarati, India, Female, Fast", "22 MB on the phone, Used for Gujarati")),
+                onDelete = { }
+            )
+        }
+        rule.onNodeWithContentDescription("Delete Hindi, India, rohan, Medium").assertExists()
+        rule.onNodeWithContentDescription("Delete English, United States, kathleen, Low").assertExists()
+        rule.onNodeWithContentDescription("Delete Gujarati, India, Female, Fast").assertExists()
+    }
+
+    @Test
+    fun downloadedVoicesEmpty() {
+        check { DownloadedVoicesScreen(piper = emptyList(), ninada = emptyList(), onDelete = { }) }
+        rule.onNodeWithText("No voices are downloaded yet. Download them from Piper voices or Ninada voices.").assertExists()
+    }
+
+    @Test
+    fun downloadedVoicesLoading() {
+        check { DownloadedVoicesScreen(piper = null, ninada = null, onDelete = { }) }
     }
 
     // THE NINADA DOWNLOAD SCREEN (owner, 2026-11-26): the Piper screen with
@@ -1029,6 +1063,9 @@ class AccessibilityChecksTest {
         rule.onNodeWithContentDescription("Download").assertExists()
     }
 
+    // The screen opens on the voice on the phone (2026-12-02): the catalog's
+    // first voice is Hindi's, after Bengali, English and Gujarati in the list --
+    // its Delete button is in front without a dropdown being touched.
     @Test
     fun ninadaVoicesDownloaded() {
         vitsScreen(VitsVoices.Family.NINADA, installed = { c -> setOf(c.first().key) })

@@ -8,6 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## DOWNLOADED VOICES LIST; EVERY VOICE KEEPS ITS DECODER MEMORY; SIX STAY LOADED; HEAVY DECODERS' CHUNKS KEEP UP (owner, 2026-12-02, latest)
+*"Jo run time per Kam Nahin kar raha hai ya FIR Jo fast Nahin Hai ... voice switching Ho language switching ... Jaise
+abhi yah fast Kiya Hai Vaisa Sab Kuchh fast kar do ... hamare pass already Ram jyada hi hai ... Sabhi Ke Pass 4GB ki
+to Ram"*; *"downloaded voice ... list Nahin dikh rahi hai ... delete voice ka ... button ... Jab fir se Dekhte Hain To
+Nahin Dikhta Hai ... uski Ek vaisi list honi chahie"*; *"chhoti si bhi gap Mile To usko Sahi kar dena"*.
+docs/INVARIANTS.md **#48** (three new paragraphs).
+- **The Delete button had not gone: the screen opened on its first language** (index 0 of the sorted list), so a
+  voice downloaded earlier was several dropdowns away. Now: `PiperChooser` moves to the first downloaded voice once
+  the voices on the phone are known (`placed`, never after a dropdown was changed by hand); the Language dropdown
+  says "downloaded" too; Delete says so in a Toast (`voice_deleted`). This also makes the `ninadaVoicesDownloaded`
+  test true (its downloaded voice is Hindi's, after Bengali, English and Gujarati).
+- **"Downloaded voices"** (hub's third button; `DownloadedVoicesActivity` / `DownloadedVoicesScreen` in
+  DownloadVoicesActivity.kt): every voice on the phone under "Piper voices" / "Ninada voices", one stop for what it
+  is ("Hindi, India, rohan, Medium"), its size on the phone and "Used for Hindi" (`InAppVoices.languagesUsing`, the
+  language list copied under its lock and resolved outside it), then a Delete button named for that voice
+  (`EvButton(name = ...)`, new: several buttons share the word, ATF's DuplicateSpeakableTextCheck). Helpers in
+  InAppVoices: `languageLabel`, `voiceLabel`, `fullLabel`, `sizeOnPhone`, `delete`. Ninada's "Female" /
+  "Male" were English literals on screen: now `ninada_voice_female/male` (`VitsVoices.nameLabel`).
+- **Every split voice's decoder keeps its working memory** (`load`: `keepWorkingMemory = true`,
+  `decoderKeepsMemory = true`), Piper's too: hi_IN-rohan-medium 15.8 s of speech 268-275 -> 228-239 ms (13% less;
+  13,792-17,248 page faults a 288-frame chunk -> 0), a request's first chunk 14-15 ms either way, RAM while speaking
+  +86-94 MB against +32-52. The earlier "Piper gains nothing (58 ms)" was ONE chunk's time. The encoder gains
+  nothing (labels 20.2-21.4 ms all three ways) and keeps the old way. No warm-up run: a fresh voice's first run is
+  no slower (measured).
+- **Six voices stay loaded** (`PiperEngine.KEEP_LOADED` = 6 split, 3 when one is whole; was 3 and 2) and the service
+  preloads that many; a load costs 0.3-1.1 s (x86). **A preload steps aside for speech** (`speaksWaiting`: a preload
+  that finds a speak request waiting goes back to the end of the synthesis queue), so the first word after a restart
+  is not queued behind six loads.
+- **Heavy decoders' chunks keep up** (`StreamClock.nextFrames(remaining)`, the scheduler proposed on 2026-12-02 and
+  now done on this request): the rest of the piece played through on paper with libpiper's chunks and with chunks
+  that keep up ((n + 32) r <= 0.8 n, else one chunk that lets the rest follow without a gap); libpiper's taken when
+  its way leaves no gap or no worse silence + 0.1 s a gap. r <= 0.34 (every Piper voice): exactly libpiper. **An Int
+  overflow near r = 0.8 was found by the simulation and fixed** (the size is worked out as a Double first).
+- **The Piper harness had been broken since Ninada** (`Config(json, vits)`: its gen.py looked for the old header):
+  it lifts VitsVoices' Family and Spec now, and streams with the app's own session options and `lastPiece`.
+- **Proof:** NEW `tools/verify/streamsched/run.sh` -- 34,000 simulated requests (labels, sentences, paragraphs; r
+  0.02-1.2; steady and +-15% noise): first sound IDENTICAL, fast decoders (11,000) chunk for chunk IDENTICAL, gaps
+  797,169 -> 34,096, silence 205,137 -> 35,039 s, steady decoder no request worse; `EV_NEG=libpiper|nolook|noafter|
+  always` FAIL. `tools/verify/piper/run.sh` ALL PASS (ids 21,567 pieces over 183 voices IDENTICAL; hi rohan and en
+  kathleen sound identical; seven voices split, latent and decoder sound vs Piper's own split differ by 0, streamed
+  -- kept decoder memory, new chunk sizes -- within 1.3e-5 of the whole model, fp16 dii 1.2e-4).
+  `tools/verify/vits/run.sh` sound ALL PASS (four Ninada models: whole IDENTICAL, streamed <= 6.7e-5, infer 1 step).
+  check-all ALL PASS (Gradle 9.9.2 compile app + androidTest + baselineprofile 0/0, lint No issues -- it caught four
+  LocalContext getString calls in the new screen, now LocalResources), selftest EVERY CHECK FIRES (66). Four new
+  accessibility cases (hub's third button; the list, empty, loading). On a phone only: Ninada's real speed and RAM.
+
 ## MMS REMOVED; NINADA'S DECODER KEEPS ITS MEMORY; GOOGLE MODE IS GOOGLE'S TTS (owner, 2026-12-02, latest)
 *"MMS voice to bilkul bakwas hai ... pura delete hi kar do"*; Ninada *"chal to raha hai per बड़े-बड़े text per chal
 Nahin Raha ... Atak Atak Ke Chalti Hai"*; then, on the fix: *"pahle batao FIR tab likhna Jab Main bolunga"* and
@@ -25,8 +71,8 @@ docs/INVARIANTS.md **#48** (rewritten), invariants.sh **#38** (Piper and Ninada)
   0.22 / 0.63-0.74 s -- studio's HiFi-GAN is ~14 M weights against Piper medium's 1.6 M. Its encoder is light (40-74 ms
   a 220-character block). And libpiper's chunk sizing shrinks a chunk when the buffered sound runs low, while every
   chunk decodes 32 frames of context (24 own frames: 56 decoded, 2.3x), so a decoder near real time on a phone falls
-  further behind and stutters through a long text. **That scheduler is NOT changed** -- proposed, and the owner chose
-  their own idea instead (below); offer it again only with a log from the phone.
+  further behind and stutters through a long text. **That scheduler was changed later the same day, on the owner's
+  "Jo run time per Kam Nahin kar raha hai ... sab Kuchh Sahi kar do"** (section above).
 - **The owner's idea, done as what it measurably is:** WHERE the file is makes no difference (the same decoder from
   its file and from bytes in RAM: 2,452 vs 2,567 ms; a model is read once, at load). What IS near the kernel: with
   no arena, every run asks the kernel for fresh pages -- Ninada studio, 14.5 s of speech in six chunks: 412,451 page
@@ -35,7 +81,8 @@ docs/INVARIANTS.md **#48** (rewritten), invariants.sh **#38** (Piper and Ninada)
   and the LAST decoder run of each request gives it back (`runStoppable(giveBack)`: run option
   `memory.enable_memory_arena_shrinkage` = `cpu:0`): RAM while speaking +87 MB vs +60, after it +34 vs +24 (the
   arena kept for good would be +112). ORT refuses a give-back on a session without an arena, so it is passed only
-  where `Loaded.decoderKeepsMemory`. Piper gains nothing (58 ms both) and is unchanged; the encoder too (no faults).
+  where `Loaded.decoderKeepsMemory`. (Piper "gains nothing, 58 ms both" was one chunk; since the section above its
+  decoder keeps it too.) The encoder gains nothing (no faults) and is unchanged.
   The Java API has only `setCPUArenaAllocator(boolean)` (no extend strategy) and `RunOptions.addRunConfigEntry`.
 - **Google mode = Google's own TTS when installed** (`EngineFinder.refreshBuiltInEngine`): the engine in Google's
   namespace (`GOOGLE_NAMESPACE = "com.google."`, a vendor prefix, not one package name), system image first, then
@@ -153,7 +200,7 @@ docs/INVARIANTS.md **#46** (streaming, level, catalog paragraphs).
 - **Streamed level (`level`):** Piper's Python scales each sentence to its own peak; a stream cannot, and libpiper's
   raw sound differs per voice (rohan ~0.8, kathleen-low ~0.2). A streamed voice is scaled by the loudest raw sample it
   has made (starting from the check's), raised by a louder chunk BEFORE that chunk is scaled: never clips.
-- **Language changes:** up to THREE split voices stay loaded (two whole): split voices need far less on top while
+- **Language changes:** up to THREE split voices stay loaded (two whole; SIX and three since 2026-12-02, section at the top): split voices need far less on top while
   speaking, so Hindi, Gujarati and English on Piper move between each other without loading; the service preloads
   three.
 - **Catalog (`PiperVoices`):** rhasspy's voices.json (183, 176 speakable), then the voices only
