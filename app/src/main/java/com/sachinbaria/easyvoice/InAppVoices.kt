@@ -4,9 +4,11 @@ import android.content.Context
 
 // ==========================================================================
 //  THE VOICES EASY VOICE SPEAKS ITSELF: Piper's (PiperVoices), and since
-//  2026-11-26 Ninada's and Meta MMS's (VitsVoices) -- all spoken by PiperEngine.
+//  2026-11-26 Ninada's (VitsVoices) -- both spoken by PiperEngine.
 //  Supertonic's stood beside them from 2026-11-25 and was removed on 2026-11-26
-//  at the owner's word ("super tonic chahie hi nahin ... latency bahut aati hai").
+//  at the owner's word ("super tonic chahie hi nahin ... latency bahut aati hai");
+//  Meta MMS's from 2026-11-26 to 2026-12-02 ("MMS voice to bilkul bakwas hai ...
+//  pura delete hi kar do").
 //
 //  An in-app engine is an engine NAME, not a package: a voice row of one is spoken in this
 //  process, and no TextToSpeech client may ever be built for one (AOSP's initTts
@@ -15,14 +17,21 @@ import android.content.Context
 //  asks here, so a third in-app engine is one more line in each function below.
 // ==========================================================================
 object InAppVoices {
-    // SUPERTONIC, REMOVED 2026-11-26: the engine name a language set up on it
-    // still carries in the settings (EngineFinder.repointUninstalled moves such a
-    // language to the first voice the scan found for it, whatever its Backup TTS
-    // switch says: the engine went with an update, not with the user), and the
-    // folder its 401 MB model was downloaded to (deleted as the service starts).
+    // ENGINES REMOVED FROM THE APP -- Supertonic (2026-11-26) and Meta MMS
+    // (2026-12-02): the engine name a language set up on one still carries in
+    // the settings (EngineFinder.repointUninstalled moves such a language to the
+    // first voice the scan found for it, whatever its Backup TTS switch says: the
+    // engine went with an update, not with the user), its name for the log, and
+    // the folder its models were downloaded to (Supertonic's 401 MB model, MMS's
+    // ~114 MB a voice), deleted as the service starts.
     const val REMOVED_SUPERTONIC = "com.sachinbaria.easyvoice.supertonic"
+    const val REMOVED_MMS = "com.sachinbaria.easyvoice.mms"
+    @JvmStatic fun isRemoved(pkg: String?): Boolean = pkg == REMOVED_SUPERTONIC || pkg == REMOVED_MMS
+    @JvmStatic fun removedName(pkg: String?): String = if (pkg == REMOVED_MMS) "MMS" else "Supertonic"
     @JvmStatic fun deleteRemovedFiles(ctx: Context) {
-        try { java.io.File(ctx.filesDir, "supertonic").let { if (it.exists()) it.deleteRecursively() } } catch (_: Throwable) {}
+        for (dir in listOf("supertonic", "mms")) {
+            try { java.io.File(ctx.filesDir, dir).let { if (it.exists()) it.deleteRecursively() } } catch (_: Throwable) {}
+        }
     }
 
     @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || VitsVoices.familyOfEngine(pkg) != null

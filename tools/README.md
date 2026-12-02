@@ -81,10 +81,10 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/scriptfamily/run.sh     # ~3 min,  15 language sets x 1,114,112 code points
     tools/verify/normalizer/run.sh       # ~20 s,   1,114,112 code points, 1,062 mappings
     tools/verify/langcodes/run.sh        # ~5 s,    283 CLD2 language codes
-    tools/verify/vits/run.sh             # ~15 min, Ninada and MMS against ninada 5.1.2, transformers' VitsTokenizer and
-                                         #   onnxruntime: vocabularies, 59,892 Ninada blocks, 43,450 MMS texts over 79
-                                         #   languages, six models split and streamed by the app's code (INVARIANTS #48;
-                                         #   VITS_SECTIONS, VITS_NINADA_SOUND / VITS_MMS_SOUND, twelve EV_NEG negatives)
+    tools/verify/vits/run.sh             # ~10 min, Ninada against ninada 5.1.2 and onnxruntime: vocabularies, 59,892
+                                         #   blocks, four models split and streamed by the app's code with its own session
+                                         #   options (kept decoder memory) (INVARIANTS #48; VITS_SECTIONS,
+                                         #   VITS_NINADA_SOUND, ten EV_NEG negatives)
     tools/pgo/run.sh [--update]          # ~3 min,  native PGO: retrain (NDK clang, x86_64+i686 android),
                                          #          917,754 answers plain vs PGO, timing, both ABIs fit, ASan+UBSan
     tools/verify/autottslog/run.sh <auto_tts.log>   # replays a REAL AutoTTS log through our core,

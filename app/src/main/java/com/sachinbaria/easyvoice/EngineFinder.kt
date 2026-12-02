@@ -487,14 +487,22 @@ object EngineFinder {
         selfCache[pkg] = same
         return same
     }
-    // THE PHONE'S BUILT-IN ENGINE, which is what "Google TTS" mode reads with.
-    // It used to be one package name written into the app. It is now what AOSP
-    // itself ranks first: TtsEngines.getEngines() sorts installed engines with
-    // EngineInfoComparator -- engines in the SYSTEM IMAGE first, then by the
-    // intent filter's priority -- and the framework falls back to the head of
-    // that list when nothing else is chosen. Ours is never it. Empty when the
-    // phone has no built-in engine, which is where "Google installed" used to be
-    // false. Asked on the first attach, on every scan and on a package change.
+    // THE ENGINE "GOOGLE TTS" MODE READS WITH (owner, 2026-12-02: "Samsung ka
+    // phone hoga to Samsung ka TTS dhundhega ... Google ko to Leta hi Nahin Hai
+    // ... Google ka TTS to aana hi chahie Har halat mein"): GOOGLE'S OWN TTS
+    // whenever it is installed -- the voice engine whose package is in Google's
+    // namespace (GOOGLE_NAMESPACE: a vendor's prefix, not one package name, so a
+    // renamed Google engine is still found), engines in the system image first,
+    // then by the intent filter's priority. Until 2026-12-02 the answer was only
+    // what AOSP ranks first -- TtsEngines.getEngines() sorts installed engines
+    // with EngineInfoComparator: engines in the SYSTEM IMAGE first, then by
+    // priority -- and on a phone whose maker's engine ranks above Google's
+    // (Samsung's, Xiaomi's) Google mode, its language list, its voice rows and
+    // its restores all named the maker's engine. That ranking is now only the
+    // answer on a phone without Google's TTS. Ours is never it. Empty when the
+    // phone has neither, which is where "Google installed" used to be false.
+    // Asked on the first attach and on a package change.
+    private const val GOOGLE_NAMESPACE = "com.google."
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
     @JvmStatic fun refreshBuiltInEngine() {
@@ -503,10 +511,9 @@ object EngineFinder {
             // null = the package manager could not be asked at all: the answer
             // stays what it was, and the next attach asks again.
             val engines = queryEngines(ctx, null, withLabels = false) ?: return
-            builtInEngine = engines
-                .filter { it.system && !isSelfEngine(it.pkg) }
-                .sortedByDescending { it.priority }
-                .firstOrNull()?.pkg ?: ""
+            val ranked = engines.filter { !isSelfEngine(it.pkg) }
+                .sortedWith(compareByDescending<EngineService> { it.system }.thenByDescending { it.priority })
+            builtInEngine = (ranked.firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) } ?: ranked.firstOrNull { it.system })?.pkg ?: ""
             builtInKnown = true
         } catch (_: Exception) { }
     }
@@ -732,10 +739,10 @@ object EngineFinder {
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.second }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.third }
     // Only for a language whose Backup TTS is on (EasyVoiceTtsService.backupLangs),
-    // and for one set up on the removed Supertonic engine whatever its switch says
-    // (InAppVoices.REMOVED_SUPERTONIC, 2026-11-26): with no voice of the language in
-    // the scan, that one goes back to not set up instead of naming an engine that
-    // will never exist again.
+    // and for one set up on a removed in-app engine whatever its switch says
+    // (InAppVoices.isRemoved: Supertonic 2026-11-26, Meta MMS 2026-12-02): with no
+    // voice of the language in the scan, that one goes back to not set up instead
+    // of naming an engine that will never exist again.
     private fun repointUninstalled(ctx: Context, prefs: androidx.datastore.preferences.core.Preferences, voices: List<ScanVoice>) {
         try {
             val editor = mutablePreferencesOf()
@@ -745,7 +752,7 @@ object EngineFinder {
                 val key = prefKey.name
                 if (key.length != 3 || value !is String) continue
                 val parts = value.split("#")
-                val removed = parts.size >= 2 && parts[0] == InAppVoices.REMOVED_SUPERTONIC
+                val removed = parts.size >= 2 && InAppVoices.isRemoved(parts[0])
                 if (!removed && !EasyVoiceTtsService.backupFor(key)) continue
                 if (parts.size < 2 || parts[0].isEmpty() || parts[0].equals("disable", true) || isSelfEngine(parts[0])) continue
                 // An in-app voice is no installed engine: the speaking path finds a
@@ -757,7 +764,7 @@ object EngineFinder {
                     if (removed) {
                         cleared.add(key)
                         changed = true
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Supertonic is removed -- " + key + " is not set up any more")
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, InAppVoices.removedName(parts[0]) + " is removed -- " + key + " is not set up any more")
                     }
                     continue
                 }

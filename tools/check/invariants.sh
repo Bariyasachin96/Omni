@@ -767,8 +767,9 @@ echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenR
 # --- 38. an in-app voice is never an engine client ---------------------------
 # 2026-11-25: the inbuilt Piper voices are spoken in this process (PiperEngine),
 # under the engine name PiperVoices.ENGINE, which is no installed package
-# (Supertonic, the second in-app engine, was removed 2026-11-26; Ninada and MMS
-# joined the same day, VitsVoices.NINADA_ENGINE / MMS_ENGINE). A TextToSpeech client
+# (Supertonic, the second in-app engine, was removed 2026-11-26; Ninada joined
+# the same day, VitsVoices.NINADA_ENGINE; Meta MMS stood beside it until
+# 2026-12-02). A TextToSpeech client
 # built for one would bind the DEFAULT engine -- Easy Voice itself (AOSP
 # initTts) -- so it must never reach the engine list (the one source of
 # clients: buildEngineList, both the stored engines and the phone language's
@@ -789,12 +790,12 @@ echo "$svc" | grep -q 'if (InAppVoices.isInApp(rawPkg)) return$' \
 echo "$ef" | grep -q 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
   || f38="$f38 the saved scan can carry in-app rows;"
 echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || VitsVoices.familyOfEngine(pkg) != null$' \
-  || f38="$f38 InAppVoices.isInApp does not name Piper, Ninada and MMS;"
+  || f38="$f38 InAppVoices.isInApp does not name Piper and Ninada;"
 vv=$(sed 's://.*::' "$KT/VitsVoices.kt")
 echo "$vv" | grep -q 'fun familyOfEngine(engine: String?): Family? = Family.values().firstOrNull { it.engine == engine }' \
   || f38="$f38 VitsVoices.familyOfEngine does not ask every family;"
 [ -z "$f38" ] \
-  && ok "#38 an in-app voice (Piper, Ninada, MMS) never becomes a TextToSpeech client" \
+  && ok "#38 an in-app voice (Piper, Ninada) never becomes a TextToSpeech client" \
   || bad "#38$f38"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------

@@ -52,16 +52,15 @@ import kotlinx.coroutines.withContext
 //  The progress line is a polite live region and moves in steps of ten per
 //  cent, so a screen reader hears the download go on without being talked over.
 //
-//  THE SAME SCREEN FOR NINADA'S AND MMS'S VOICES (owner, 2026-11-26): their
-//  own subclasses below, each with its own window title in the manifest (a
-//  title set in onCreate would make the screen introduce itself twice); their
-//  catalogs come with the app (VitsVoices), so there is nothing to load.
+//  THE SAME SCREEN FOR NINADA'S VOICES (owner, 2026-11-26): its own subclass
+//  below, with its own window title in the manifest (a title set in onCreate
+//  would make the screen introduce itself twice); its catalog comes with the
+//  app (VitsVoices), so there is nothing to load.
 // ==========================================================================
 open class PiperVoicesActivity : EvActivity() {
     private var player: MediaPlayer? = null
     private val previewing = mutableStateOf<String?>(null)
-    // Which in-app engine's voices: Piper's here, Ninada's or MMS's in the
-    // subclasses.
+    // Which in-app engine's voices: Piper's here, Ninada's in the subclass.
     protected open val family: VitsVoices.Family? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,7 +71,7 @@ open class PiperVoicesActivity : EvActivity() {
                 EasyVoiceTheme {
                     val context = LocalContext.current
                     val catalog by produceState<List<PiperVoices.Voice>?>(null, vits) {
-                        value = withContext(Dispatchers.IO) { try { VitsVoices.catalog(context, vits) } catch (_: Exception) { emptyList() } }
+                        value = withContext(Dispatchers.IO) { try { VitsVoices.catalog(vits) } catch (_: Exception) { emptyList() } }
                     }
                     val installed by VitsVoices.installedVoices(vits).collectAsStateWithLifecycle()
                     val downloads by VitsVoices.downloads.collectAsStateWithLifecycle()
@@ -90,8 +89,8 @@ open class PiperVoicesActivity : EvActivity() {
                         onDownload = { voice -> VitsVoices.download(context, voice) },
                         onCancel = { voice -> VitsVoices.cancel(voice.key) },
                         onDelete = { voice -> VitsVoices.delete(context, voice.key) },
-                        header = stringResource(if (vits == VitsVoices.Family.NINADA) R.string.ninada_header else R.string.mms_header),
-                        intro = stringResource(if (vits == VitsVoices.Family.NINADA) R.string.ninada_intro else R.string.mms_intro),
+                        header = stringResource(R.string.ninada_header),
+                        intro = stringResource(R.string.ninada_intro),
                         qualityLabel = { VitsVoices.qualityLabel(context, it) },
                         previewUrl = { voice, _ -> voice.previewUrl }
                     )
@@ -326,11 +325,8 @@ private fun PiperChooser(
     }
 }
 
-// The Download Ninada voices and Download MMS voices screens: the screen above
-// with their own catalog (VitsVoices) and their own window titles.
+// The Download Ninada voices screen: the screen above with its own catalog
+// (VitsVoices) and its own window title.
 class NinadaVoicesActivity : PiperVoicesActivity() {
     override val family: VitsVoices.Family = VitsVoices.Family.NINADA
-}
-class MmsVoicesActivity : PiperVoicesActivity() {
-    override val family: VitsVoices.Family = VitsVoices.Family.MMS
 }

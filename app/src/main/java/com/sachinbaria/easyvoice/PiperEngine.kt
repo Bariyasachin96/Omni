@@ -85,9 +85,9 @@ object PiperEngine {
     }
 
     // A voice's configuration: a Piper voice's .onnx.json, or (`vits`) what a
-    // Ninada or MMS voice is (VitsVoices.spec) -- its noise as its own library
-    // speaks it: Ninada's engine.stream (0.40, English 0.56 and its duration
-    // noise 0.56 x 1.1), MMS's model config (0.667 and 0.8), length 1.
+    // Ninada voice is (VitsVoices.spec) -- its noise as its own library speaks
+    // it: Ninada's engine.stream (0.40, English 0.56 and its duration noise
+    // 0.56 x 1.1), length 1.
     private class Config(json: JSONObject, val vits: VitsVoices.Spec? = null) {
         val sampleRate: Int = vits?.sampleRate ?: json.getJSONObject("audio").getInt("sample_rate")
         val numSpeakers: Int = if (vits != null) 1 else json.optInt("num_speakers", 1)
@@ -96,13 +96,11 @@ object PiperEngine {
         private val inference: JSONObject? = json.optJSONObject("inference")
         val noiseScale: Float = when (vits?.family) {
             VitsVoices.Family.NINADA -> if (vits.lang == "en") 0.56f else 0.40f
-            VitsVoices.Family.MMS -> 0.667f
             null -> (inference?.optDouble("noise_scale", 0.667) ?: 0.667).toFloat()
         }
         val lengthScale: Float = if (vits != null) 1f else (inference?.optDouble("length_scale", 1.0) ?: 1.0).toFloat()
         val noiseW: Float = when (vits?.family) {
             VitsVoices.Family.NINADA -> if (vits.lang == "en") minOf(0.80f, 0.56f * 1.10f) else 0f
-            VitsVoices.Family.MMS -> 0.8f
             null -> (inference?.optDouble("noise_w", 0.8) ?: 0.8).toFloat()
         }
         val defaultSpeaker: Long = json.optLong("default_speaker_id", 0L)
@@ -133,7 +131,10 @@ object PiperEngine {
     // A voice in memory: the whole model (`session`), or the two halves a split
     // voice streams with (`encoder`, `decoder`; PiperSplit).
     private class Loaded(val key: String, val config: Config, val session: OrtSession?,
-                         val encoder: OrtSession? = null, val decoder: OrtSession? = null, split: PiperVoices.SplitInfo? = null) {
+                         val encoder: OrtSession? = null, val decoder: OrtSession? = null, split: PiperVoices.SplitInfo? = null,
+                         // The decoder keeps its working memory between runs (a
+                         // Ninada voice's: sessionOptions), given back at a request's end.
+                         val decoderKeepsMemory: Boolean = false) {
         val float16: Boolean = split?.float16 ?: false
         // The loudest raw sound this voice has made: a streamed chunk is scaled
         // by it (STREAMED SOUND'S LEVEL, below). Starts from the split check's.
@@ -189,19 +190,33 @@ object PiperEngine {
     //  - No arena and no memory pattern: a voice's inputs change length with
     //    every text, and an arena keeps the largest one's memory for the life of
     //    the process -- this process, which the screen reader needs.
+    //  - EXCEPT A NINADA VOICE'S DECODER (`keepWorkingMemory`; owner, 2026-12-02:
+    //    "phone ki memory se bilkul najdeek ... Karnal se bilkul najdi Ho Taki
+    //    fast chale"). Without an arena every run asks the kernel for fresh pages
+    //    for its working memory and frees them after it: measured, Ninada studio,
+    //    x86 4 threads, 14.5 s of speech in six chunks -- 412,451 page faults
+    //    (1.6 GB of pages the kernel zero-filled) and 2,396 ms; with the arena
+    //    0 page faults and 2,046-2,060 ms (14-15% faster; mobile 818 -> 733 ms).
+    //    Piper's decoder gains nothing (58 ms either way) and keeps its old way.
+    //    The kept memory is given back to the kernel at the end of each request
+    //    (runStoppable's `giveBack`): RAM while speaking +87 MB against +60, after
+    //    it +34 MB against +24 -- not the arena's +112 MB for good. Where the
+    //    file is makes no difference: the same decoder from its file and from
+    //    bytes already in RAM ran 2,452 and 2,567 ms (a model is read into memory
+    //    once, when it loads).
     //  - No spinning: after a run ONNX Runtime's threads otherwise busy-wait for
     //    the next one, and a split voice's two models each have their own: the
     //    decoder's first chunk then waited for the encoder's spinning threads
     //    (measured, x86 4 cores, hi_IN-rohan-medium, a new 1-9 word label each
     //    time: first chunk 43 ms spinning, 15 ms not). On a phone it also spends
     //    battery for nothing.
-    private fun sessionOptions(threads: Int): OrtSession.SessionOptions {
+    private fun sessionOptions(threads: Int, keepWorkingMemory: Boolean = false): OrtSession.SessionOptions {
         val options = OrtSession.SessionOptions()
         try {
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            options.setCPUArenaAllocator(false)
+            options.setCPUArenaAllocator(keepWorkingMemory)
             options.setMemoryPatternOptimization(false)
             options.addConfigEntry("session.intra_op.allow_spinning", "0")
             options.addConfigEntry("session.inter_op.allow_spinning", "0")
@@ -210,13 +225,13 @@ object PiperEngine {
     }
     private fun speakingThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-    private fun createSession(file: java.io.File, threads: Int): OrtSession {
-        val options = sessionOptions(threads)
+    private fun createSession(file: java.io.File, threads: Int, keepWorkingMemory: Boolean = false): OrtSession {
+        val options = sessionOptions(threads, keepWorkingMemory)
         try { return environment().createSession(file.absolutePath, options) } finally { options.close() }
     }
 
-    // ----- a key's files: a Piper voice's (PiperVoices), or a Ninada or MMS
-    // voice's (VitsVoices: keys "ninada-..." and "mms-...") -------------------
+    // ----- a key's files: a Piper voice's (PiperVoices), or a Ninada voice's
+    // (VitsVoices: keys "ninada-...") -----------------------------------------
     private fun isVits(key: String): Boolean = VitsVoices.familyOfKey(key) != null
     private fun modelFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.modelFile(ctx, key) else PiperVoices.modelFile(ctx, key)
     private fun encoderFileOf(ctx: Context, key: String): File = if (isVits(key)) VitsVoices.encoderFile(ctx, key) else PiperVoices.encoderFile(ctx, key)
@@ -230,7 +245,7 @@ object PiperEngine {
 
     // A voice's configuration, or null when it cannot be spoken here.
     private fun configOf(ctx: Context, key: String): Config? {
-        if (isVits(key)) return VitsVoices.spec(ctx, key)?.let { Config(JSONObject(), it) }
+        if (isVits(key)) return VitsVoices.spec(key)?.let { Config(JSONObject(), it) }
         val configFile = PiperVoices.configFile(ctx, key)
         if (!configFile.isFile) return null
         val config = Config(JSONObject(configFile.readText()))
@@ -253,8 +268,9 @@ object PiperEngine {
         val split = splitInfoOf(ctx, key)
         val made = if (split != null) {
             val encoder = createSession(encoderFileOf(ctx, key), speakingThreads())
-            val decoder = try { createSession(decoderFileOf(ctx, key), speakingThreads()) } catch (ex: Throwable) { encoder.close(); throw ex }
-            Loaded(key, config, null, encoder, decoder, split)
+            val keep = isVits(key)
+            val decoder = try { createSession(decoderFileOf(ctx, key), speakingThreads(), keep) } catch (ex: Throwable) { encoder.close(); throw ex }
+            Loaded(key, config, null, encoder, decoder, split, keep)
         } else {
             val model = modelFileOf(ctx, key)
             if (!model.isFile) return null
@@ -540,12 +556,11 @@ object PiperEngine {
     }
 
     // A chunk's pieces of model input: Piper's phonemes and ids, or Ninada's
-    // or MMS's characters (VitsText.kt).
+    // characters (VitsText.kt).
     private fun piecesFor(ctx: Context, config: Config, text: String): List<LongArray> {
         val vits = config.vits ?: return pieces(config, phonemize(ctx, config, text))
         return when (vits.family) {
             VitsVoices.Family.NINADA -> NinadaText.pieces(text, vits.lang)
-            VitsVoices.Family.MMS -> MmsText.pieces(text, vits.mmsVocab ?: throw IllegalStateException("no MMS vocabulary"))
         }
     }
 
@@ -560,24 +575,14 @@ object PiperEngine {
     // input_lengths, scales = [noise_scale, length_scale, noise_w] and, for a
     // voice with several speakers, sid.
     // A Ninada voice's inputs: input_ids and scales = [length_scale, noise,
-    // duration noise] (its engine.stream); an MMS voice's (sherpa-onnx's
-    // export): x, x_length, noise_scale, length_scale, noise_scale_w.
+    // duration noise] (its engine.stream).
     private fun inputsFor(config: Config, ids: LongArray, scales: FloatArray, made: Tensors, speaker: Long = -1L): Map<String, OnnxTensor> {
         val environment = environment()
         val inputs = HashMap<String, OnnxTensor>()
-        fun one(value: Float): OnnxTensor = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(floatArrayOf(value)), longArrayOf(1)))
         when (config.vits?.family) {
             VitsVoices.Family.NINADA -> {
                 inputs["input_ids"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
                 inputs["scales"] = made.add(OnnxTensor.createTensor(environment, FloatBuffer.wrap(floatArrayOf(scales[1], scales[0], scales[2])), longArrayOf(3)))
-                return inputs
-            }
-            VitsVoices.Family.MMS -> {
-                inputs["x"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())))
-                inputs["x_length"] = made.add(OnnxTensor.createTensor(environment, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)))
-                inputs["noise_scale"] = one(scales[0])
-                inputs["length_scale"] = one(scales[1])
-                inputs["noise_scale_w"] = one(scales[2])
                 return inputs
             }
             null -> {}
@@ -593,10 +598,14 @@ object PiperEngine {
 
     // A run that stop(order) can end: its RunOptions are where stop finds them
     // (set, used and closed under runLock). `order` null: a run nothing stops.
-    private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, order: Long?): OrtSession.Result {
+    // `giveBack`: the session's kept working memory (its arena -- only a session
+    // made with keepWorkingMemory has one: ONNX Runtime refuses the run
+    // otherwise) goes back to the kernel when this run ends.
+    private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, order: Long?, giveBack: Boolean = false): OrtSession.Result {
         if (order == null) return session.run(inputs)
         val run = OrtSession.RunOptions()
         try {
+            if (giveBack) run.addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0")
             synchronized(runLock) { currentRun = run; currentRunOrder = order }
             // A stop that came while the run was being set up.
             if (stopped(order)) throw InterruptedException()
@@ -690,7 +699,7 @@ object PiperEngine {
     }
 
     // The decoder on frames [from, to) of the latent: their raw sound.
-    private fun decodeRange(decoder: OrtSession, config: Config, z: Latent, from: Int, to: Int, order: Long?, speaker: Long = -1L): FloatArray {
+    private fun decodeRange(decoder: OrtSession, config: Config, z: Latent, from: Int, to: Int, order: Long?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
         val n = to - from
         val shape = longArrayOf(1, z.channels.toLong(), n.toLong())
         return Tensors().use { made ->
@@ -707,17 +716,17 @@ object PiperEngine {
             val inputs = HashMap<String, OnnxTensor>()
             inputs["z"] = made.add(tensor)
             if (config.numSpeakers > 1) inputs["sid"] = made.add(speakerTensor(config, speaker))
-            runStoppable(decoder, inputs, order).use { floatsOf(it) }
+            runStoppable(decoder, inputs, order, giveBack).use { floatsOf(it) }
         }
     }
 
     // One chunk, frames [start, end), decoded with its context on both sides and
     // only its own samples kept (libpiper: "Keep only the samples belonging to
     // [start, end)").
-    private fun decodeChunk(decoder: OrtSession, config: Config, z: Latent, start: Int, end: Int, order: Long?, speaker: Long = -1L): FloatArray {
+    private fun decodeChunk(decoder: OrtSession, config: Config, z: Latent, start: Int, end: Int, order: Long?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
         val from = maxOf(0, start - STREAM_CONTEXT_FRAMES)
         val to = minOf(z.frames, end + STREAM_CONTEXT_FRAMES)
-        val sound = decodeRange(decoder, config, z, from, to, order, speaker)
+        val sound = decodeRange(decoder, config, z, from, to, order, speaker, giveBack)
         val offset = minOf(sound.size, (start - from) * config.hopLength)
         val count = minOf(sound.size - offset, (end - start) * config.hopLength)
         return sound.copyOfRange(offset, offset + count)
@@ -725,8 +734,10 @@ object PiperEngine {
 
     // One piece of a split voice: the encoder once, then the decoder chunk by
     // chunk, each chunk's raw sound handed on (`deliver`) as soon as it is made,
-    // so the first word is heard while the rest is still being made.
-    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, clock: StreamClock, speaker: Long, deliver: (FloatArray) -> Unit) {
+    // so the first word is heard while the rest is still being made. The last
+    // chunk of a request's last piece (`lastPiece`) gives a kept decoder memory
+    // back (sessionOptions).
+    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, clock: StreamClock, speaker: Long, lastPiece: Boolean, deliver: (FloatArray) -> Unit) {
         val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
         val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
         val config = voice.config
@@ -739,7 +750,7 @@ object PiperEngine {
             if (stopped(order)) throw InterruptedException()
             val end = minOf(z.frames, pos + clock.nextFrames())
             val decodeStart = System.nanoTime()
-            val sound = decodeChunk(decoder, config, z, pos, end, order, speaker)
+            val sound = decodeChunk(decoder, config, z, pos, end, order, speaker, lastPiece && end >= z.frames && voice.decoderKeepsMemory)
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
@@ -814,10 +825,11 @@ object PiperEngine {
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
-            for (piece in piecesFor(ctx, voice.config, request.text)) {
+            val pieces = piecesFor(ctx, voice.config, request.text)
+            for ((index, piece) in pieces.withIndex()) {
                 if (stopped(request.order)) return
                 if (voice.decoder != null) {
-                    streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker) { sound ->
+                    streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker, index == pieces.lastIndex) { sound ->
                         val pcm = level(voice, sound)
                         player.play(request, voice.config.sampleRate, pcm)
                     }

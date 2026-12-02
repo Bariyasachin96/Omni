@@ -993,32 +993,31 @@ class AccessibilityChecksTest {
         rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
     }
 
-    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Ninada and MMS joined
-    // Piper on 2026-11-26): its three buttons, each with its sentence.
+    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Ninada joined Piper on
+    // 2026-11-26, MMS stood beside them until 2026-12-02): its two buttons, each
+    // with its sentence, and no MMS button.
     @Test
     fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onPiper = { }, onNinada = { }, onMms = { }) }
+        check { DownloadVoicesScreen(onPiper = { }, onNinada = { }) }
         rule.onNodeWithContentDescription("Piper voices").assertExists()
         rule.onNodeWithContentDescription("Ninada voices").assertExists()
-        rule.onNodeWithContentDescription("MMS voices by Meta").assertExists()
+        rule.onNodeWithContentDescription("MMS voices by Meta").assertDoesNotExist()
     }
 
-    // THE NINADA AND MMS DOWNLOAD SCREENS (owner, 2026-11-26): the Piper
-    // screen with each family's own catalog (Ninada's twelve languages, two
-    // voices and two qualities each; MMS's catalog from the app's own asset),
-    // header, intro and quality names -- the chooser, a voice on the phone, and
-    // a download running.
+    // THE NINADA DOWNLOAD SCREEN (owner, 2026-11-26): the Piper screen with
+    // Ninada's own catalog (twelve languages, two voices and two qualities
+    // each), header, intro and quality names -- the chooser, a voice on the
+    // phone, and a download running.
     private fun vitsScreen(family: VitsVoices.Family, installed: (List<PiperVoices.Voice>) -> Set<String> = { emptySet() },
                            downloads: (List<PiperVoices.Voice>) -> Map<String, PiperVoices.Progress> = { emptyMap() }) {
         val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        val catalog = VitsVoices.catalog(ctx, family)
+        val catalog = VitsVoices.catalog(family)
         org.junit.Assert.assertTrue("the $family catalog is empty", catalog.isNotEmpty())
-        val ninada = family == VitsVoices.Family.NINADA
         check {
             PiperVoicesScreen(catalog, false, installed(catalog), downloads(catalog), emptyMap(), null,
                 onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { },
-                header = ctx.getString(if (ninada) R.string.ninada_header else R.string.mms_header),
-                intro = ctx.getString(if (ninada) R.string.ninada_intro else R.string.mms_intro),
+                header = ctx.getString(R.string.ninada_header),
+                intro = ctx.getString(R.string.ninada_intro),
                 qualityLabel = { VitsVoices.qualityLabel(ctx, it) },
                 previewUrl = { voice, _ -> voice.previewUrl })
         }
@@ -1040,17 +1039,5 @@ class AccessibilityChecksTest {
     fun ninadaVoicesDownloading() {
         vitsScreen(VitsVoices.Family.NINADA, downloads = { c -> mapOf(c.first().key to PiperVoices.Progress(50, 100)) })
         rule.onNodeWithContentDescription("Cancel download").assertExists()
-    }
-
-    @Test
-    fun mmsVoicesScreen() {
-        vitsScreen(VitsVoices.Family.MMS)
-        rule.onNodeWithContentDescription("Download").assertExists()
-    }
-
-    @Test
-    fun mmsVoicesDownloaded() {
-        vitsScreen(VitsVoices.Family.MMS, installed = { c -> setOf(c.first().key) })
-        rule.onNodeWithContentDescription("Delete").assertExists()
     }
 }

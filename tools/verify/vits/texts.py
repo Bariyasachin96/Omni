@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The texts the Ninada and MMS proofs read. Written once, deterministic (a
+"""The texts the Ninada proofs read. Written once, deterministic (a
 fixed seed), so a difference always reproduces.
 
   texts.py ninada <out.jsonl>
@@ -11,10 +11,6 @@ fixed seed), so a difference always reproduces.
       punctuation and white space.
   texts.py sound <lang> <out.jsonl>
       a voice's own sentences, labels, a number and a long paragraph (section 3).
-  texts.py mms <tokens.txt> <ninada texts.jsonl> <out.jsonl>
-      the same sentences, plus random strings from that language's own
-      vocabulary and its upper-case forms (the tokenizer lower-cases what is not
-      in the vocabulary), punctuation, digits and white space.
 """
 import json, random, sys, unicodedata
 
@@ -153,43 +149,6 @@ def ninada(path):
             fh.write(json.dumps(t) + "\n")
     print("ninada texts:", len(texts))
 
-def mms(tokens_path, ninada_path, out):
-    rng = random.Random(20261126)
-    toks = []
-    for line in open(tokens_path, encoding="utf-8").read().split("\n"):
-        line = line.rstrip("\r")
-        if not line or " " not in line:
-            continue
-        toks.append(line[: line.rindex(" ")])
-    chars = [t for t in toks if len(t) == 1 and t != " "]
-    multi = [t for t in toks if len(t) > 1]
-    upper = [c.upper() for c in chars if c.upper() != c]
-    base = [json.loads(l) for l in open(ninada_path, encoding="utf-8")][:400]
-    texts = list(base)
-    for _ in range(150):
-        parts = []
-        for _ in range(rng.randint(1, 16)):
-            k = rng.random()
-            if k < 0.45 and chars:
-                parts.append("".join(rng.choice(chars) for _ in range(rng.randint(1, 7))))
-            elif k < 0.60 and upper:
-                parts.append("".join(rng.choice(upper) for _ in range(rng.randint(1, 4))))
-            elif k < 0.65 and multi:
-                parts.append(rng.choice(multi))
-            elif k < 0.75:
-                parts.append(rng.choice(PUNCT))
-            elif k < 0.82:
-                parts.append(rng.choice(DIGITS))
-            elif k < 0.86:
-                parts.append(rng.choice(["İstanbul", "STRASSE ß", "ΣΟΦΙΑ Σ", "ǅungla", "Ǉ", "ﬀ", "Å", "K"]))
-            else:
-                parts.append(rng.choice(SPACES))
-            parts.append(rng.choice(SPACES))
-        texts.append("".join(parts))
-    with open(out, "w", encoding="utf-8") as fh:
-        for t in texts:
-            fh.write(json.dumps(t) + "\n")
-
 def sound(lang, out):
     """A voice's own sentences, labels, a number, and a long paragraph."""
     lang = {"hin": "hi", "guj": "gu", "mar": "mr", "eng": "en"}.get(lang, lang)
@@ -205,4 +164,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "sound":
         sound(sys.argv[2], sys.argv[3])
     else:
-        mms(sys.argv[2], sys.argv[3], sys.argv[4])
+        sys.exit("texts.py: unknown command " + sys.argv[1])

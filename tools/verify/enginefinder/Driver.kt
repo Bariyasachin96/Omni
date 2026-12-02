@@ -26,10 +26,22 @@ class PackageManager {
     fun checkSignatures(a: String, b: String) = if (b.startsWith("our.")) SIGNATURE_MATCH else -3
 }
 class Context(val packageManager: PackageManager) { val applicationContext: Context get() = this }
+// GOOGLE MODE'S ENGINE (owner, 2026-12-02), the rule written out on its own:
+// Google's TTS -- a listed engine in Google's namespace, not ours -- whenever one
+// is listed, the system image's first, then the higher priority, then the
+// listing's order; with none, the old answer (the first system engine by
+// priority: what AOSP ranks first). The old code is the reference for the rest.
+fun expectedBuiltIn(pm: PackageManager, old: String): String {
+    val google = pm.engines.withIndex().filter { (_, e) ->
+        e.inMatchAll && e.pkg.startsWith("com.google.") && e.pkg != BuildConfig.APPLICATION_ID && !e.pkg.startsWith("our.") }
+    if (google.isEmpty()) return old
+    return google.sortedWith(compareBy({ if (it.value.flags and 129 != 0) 0 else 1 }, { -it.value.priority }, { it.index })).first().value.pkg
+}
+
 fun main() {
     val rnd = java.util.Random(9)
     val pkgs = listOf("com.google.android.tts", "com.samsung.SMT", "com.eloq", "com.voc", "our.old.easyvoice", "org.rh", "com.x.my_tts")
-    var cases = 0; var bad = 0
+    var cases = 0; var bad = 0; var toGoogle = 0; var google = 0
     var oldLabels = 0; var newLabels = 0; var oldQ = 0; var newQ = 0
     repeat(3000) { round ->
         val pmO = PackageManager(); val pmN = PackageManager()
@@ -69,7 +81,12 @@ fun main() {
                 }
             }
             cases++
-            if (OldEF.appContext != null && OldEF.builtInEngine != NewEF.builtInEngine) { bad++; if (bad < 5) println("DIFF builtIn round $round: ${OldEF.builtInEngine} vs ${NewEF.builtInEngine}") }
+            if (OldEF.appContext != null) {
+                val want = expectedBuiltIn(pmN, OldEF.builtInEngine)
+                if (NewEF.builtInEngine != want) { bad++; if (bad < 5) println("DIFF builtIn round $round: old ${OldEF.builtInEngine}, new ${NewEF.builtInEngine}, want $want") }
+                if (want.startsWith("com.google.")) google++
+                if (want != OldEF.builtInEngine) toGoogle++
+            }
         }
         oldLabels += pmO.labels; newLabels += pmN.labels; oldQ += pmO.queries; newQ += pmN.queries
         OldEF.appContext = null; NewEF.appContext = null; NewEF.builtInKnown = false
@@ -77,6 +94,8 @@ fun main() {
         OldEF.labelCache.clear(); NewEF.labelCache.clear(); OldEF.selfCache.clear(); NewEF.selfCache.clear(); NewEF.scanLabels = null
     }
     println("cases $cases  differ $bad")
+    println("Google mode's engine: Google's TTS in $google checks; where the old rule named another engine instead: $toGoogle")
+    if (toGoogle == 0) { println("FAILED: no case where the phone ranks another engine above Google's"); kotlin.system.exitProcess(1) }
     println("package-manager queries: old $oldQ  new $newQ;  loadLabel calls: old $oldLabels  new $newLabels")
     println(if (bad == 0) "IDENTICAL" else "FAILED")
     if (bad != 0) kotlin.system.exitProcess(1)

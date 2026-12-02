@@ -47,6 +47,7 @@ def obj(path, tag):
 STATE = """
  @Volatile var appContext: Context? = null
  @Volatile var builtInEngine: String = ""
+ const val GOOGLE_NAMESPACE = "com.google."
  @Volatile var builtInKnown = false
  val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
  val selfCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()

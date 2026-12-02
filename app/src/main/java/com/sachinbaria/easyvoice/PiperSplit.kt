@@ -25,10 +25,9 @@ import java.nio.channels.FileChannel
 //     (Piper's script looks for "conv_pre" in the node's NAME, which older
 //     exports do not have -- hi_IN-rohan-medium's is "Conv_5814"; its weight's
 //     name is the same in every Piper export). The same cut serves the other
-//     VITS voices Easy Voice speaks (2026-11-26): Meta's MMS (sherpa-onnx's
-//     export, node "/dec/conv_pre/Conv", weight model.dec.conv_pre.weight) and
-//     Ninada (Coqui's VITS, node "/waveform_decoder/conv_pre/Conv", its weight
-//     made from int8 by a Cast and a Mul -- read through to the initializer);
+//     VITS voice Easy Voice speaks (2026-11-26): Ninada (Coqui's VITS, node
+//     "/waveform_decoder/conv_pre/Conv", its weight made from int8 by a Cast
+//     and a Mul -- read through to the initializer);
 //   - the encoder keeps every node the latent (and any further output) needs,
 //     back to the model's inputs; the decoder every node the sound needs, back
 //     to the latent and sid. A node's subgraphs (If's branches) count the outer
@@ -257,7 +256,7 @@ object PiperSplit {
             val latent = convPre.inputs[0]
             val producerOf = HashMap<String, Node>()
             for (n in nodes) for (o in n.outputs) if (o.isNotEmpty()) producerOf[o] = n
-            // The weight as it is stored: an initializer (Piper, MMS), or one a
+            // The weight as it is stored: an initializer (Piper), or one a
             // few nodes make from a quantized initializer (Ninada: int8 -> Cast ->
             // Mul by a scale). Its element type is the one the Conv reads: the
             // stored one, or the Cast's.

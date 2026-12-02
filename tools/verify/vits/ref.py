@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The references the app's Ninada and MMS code is compared with: the
-libraries themselves (ninada 5.1.2, transformers' VitsTokenizer, onnxruntime).
+"""The references the app's Ninada code is compared with: the library itself
+(ninada 5.1.2) and onnxruntime.
 
   ref.py vocab <out.tsv>
       every language's studio vocabulary: code point (or token) -> id.
@@ -16,10 +16,7 @@ libraries themselves (ninada 5.1.2, transformers' VitsTokenizer, onnxruntime).
       (letters of another script, no letter of this one: the library
       transliterates them), "switch" (its detection names another language's
       model) or "silent" (no akshara: 0.1 s of room tone).
-  ref.py mms <hf tokenizer dir> <texts.jsonl> <out.tsv>
-      VitsTokenizer(text).input_ids (empty where nothing of the text is in the
-      vocabulary).
-  ref.py whole <ninada|mms> <model.onnx> <ids.tsv> <out.bin>
+  ref.py whole <model.onnx> <ids.tsv> <out.bin>
       the whole model's raw sound for each piece the app made (noise 0, length
       1), float32 big-endian: count, then samples, per piece.
 """
@@ -89,18 +86,7 @@ def cmd_ninada(texts_path, out, kinds_out):
     print("ninada ref: %d texts x %d languages; blocks by what the library's stream() does: %s"
           % (len(texts), len(langs), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
 
-def cmd_mms(tokdir, texts_path, out):
-    import logging
-    logging.disable(logging.WARNING)
-    from transformers import VitsTokenizer
-    tok = VitsTokenizer.from_pretrained(tokdir)
-    assert tok.normalize and tok.add_blank and not tok.phonemize and not tok.is_uroman, tokdir
-    with open(out, "w", encoding="utf-8") as fh:
-        for case, text in enumerate(load_texts(texts_path)):
-            ids = tok(text)["input_ids"]
-            fh.write("%d\t%s\n" % (case, ",".join(map(str, ids))))
-
-def cmd_whole(family, model, ids_path, out):
+def cmd_whole(model, ids_path, out):
     import numpy as np, onnxruntime as ort
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 4
@@ -108,11 +94,7 @@ def cmd_whole(family, model, ids_path, out):
     with open(out, "wb") as fh:
         for line in open(ids_path, encoding="utf-8"):
             ids = np.asarray([[int(x) for x in line.split("\t")[-1].strip().split(",")]], np.int64)
-            if family == "ninada":
-                feed = {"input_ids": ids, "scales": np.asarray([1.0, 0.0, 0.0], np.float32)}
-            else:
-                feed = {"x": ids, "x_length": np.asarray([ids.shape[1]], np.int64), "noise_scale": np.asarray([0.0], np.float32),
-                        "length_scale": np.asarray([1.0], np.float32), "noise_scale_w": np.asarray([0.0], np.float32)}
+            feed = {"input_ids": ids, "scales": np.asarray([1.0, 0.0, 0.0], np.float32)}
             y = np.asarray(s.run(None, feed)[0], np.float32).reshape(-1)
             fh.write(struct.pack(">i", len(y)))
             fh.write(y.astype(">f4").tobytes())
@@ -121,6 +103,5 @@ if __name__ == "__main__":
     c = sys.argv[1]
     if c == "vocab": cmd_vocab(sys.argv[2])
     elif c == "ninada": cmd_ninada(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif c == "mms": cmd_mms(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif c == "whole": cmd_whole(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+    elif c == "whole": cmd_whole(sys.argv[2], sys.argv[3], sys.argv[4])
     else: sys.exit("ref.py: unknown command " + c)

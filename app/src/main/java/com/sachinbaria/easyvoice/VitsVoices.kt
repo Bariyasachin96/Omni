@@ -22,19 +22,18 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 // ==========================================================================
-//  NINADA'S AND META MMS'S VOICES (owner, 2026-11-26: "jo bhi ... Chal sakte
-//  hain vah Sare add kar do ... Jyada late hi nahin ... fast chalne wale").
-//  Measured before they were added (x86, 4 threads, a voice split and streamed
-//  as PiperEngine streams Piper's): first sound of a label / a sentence --
-//  Ninada mobile 55-66 / 96-111 ms, Ninada studio 85-125 / 122-192 ms, MMS
-//  78-111 / 98-152 ms; Piper's is 63 ms, Supertonic's (removed for latency)
-//  was 550-640 ms.
+//  NINADA'S VOICES (owner, 2026-11-26: "jo bhi ... Chal sakte hain vah Sare
+//  add kar do ... Jyada late hi nahin ... fast chalne wale"). Measured before
+//  they were added (x86, 4 threads, a voice split and streamed as PiperEngine
+//  streams Piper's): first sound of a label / a sentence -- Ninada mobile
+//  55-66 / 96-111 ms, Ninada studio 85-125 / 122-192 ms; Piper's is 63 ms,
+//  Supertonic's (removed for latency) was 550-640 ms.
 //
-//  Two in-app engines beside Piper, each its own engine name (a voice row of
-//  one is spoken in this process, never by a TextToSpeech client: InAppVoices),
-//  its own catalog and its own folder; their models are spoken by PiperEngine
-//  (the same split, streaming, level and player as a Piper voice), their text
-//  turned into ids by VitsText.kt.
+//  An in-app engine beside Piper, with its own engine name (a voice row of it
+//  is spoken in this process, never by a TextToSpeech client: InAppVoices), its
+//  own catalog and its own folder; its models are spoken by PiperEngine (the
+//  same split, streaming, level and player as a Piper voice), its text turned
+//  into ids by VitsText.kt.
 //
 //  NINADA (gnumanth/ninada 5.1.2, CC-BY-4.0): twelve languages -- Hindi,
 //  Gujarati, Marathi, Indian English, Bengali, Punjabi, Odia, Tamil, Telugu,
@@ -42,27 +41,23 @@ import org.json.JSONObject
 //  qualities: "mobile" (its iSTFTNet decoder, ~23 MB, made for phones) and
 //  "studio" (its HiFi-GAN decoder, ~29 MB). Pinned to one commit; every file is
 //  checked by the SHA-256 that commit's tree gives.
+//  HOW HEAVY THEY ARE (measured 2026-12-02, x86, 4 threads, the decoder that
+//  makes the sound): one second of speech takes Piper's hi_IN-rohan-medium
+//  0.03 s, Ninada mobile 0.08 s, Ninada studio 0.22 s -- studio's HiFi-GAN is
+//  about 14 million weights against Piper medium's 1.6 million.
 //
-//  MMS (facebook/mms-tts, CC-BY-NC-4.0: Easy Voice is free, owner, 2026-11-26):
-//  the ONNX export of willwade/mms-tts-multilingual-models-onnx, pinned to a
-//  commit -- proven to sound as Meta's own weights do in transformers (no
-//  noise, hi/gu/mr/en: the same length, at most 2.1e-4 apart). Offered: the
-//  1,130 languages whose own tokenizer reads their native script
-//  (facebook/mms-tts-<iso>: is_uroman false; 8 with no such repository left
-//  out). The list with every file's size and hash is the asset mms/voices.tsv
-//  (made by tools/vits/mms_catalog.sh). One voice per language, 16 kHz,
-//  ~114 MB. Its vocabulary has no digits: a number is not read by an MMS
-//  voice (Advanced: the language numbers are read in).
+//  META MMS (facebook/mms-tts) stood here as a second family from 2026-11-26 and
+//  was removed on 2026-12-02, whole, at the owner's word ("MMS voice to bilkul
+//  bakwas hai ... pura delete hi kar do aur chahie hi nahin"): a phone that had
+//  its voices loses their files (InAppVoices.deleteRemovedFiles), and a language
+//  set up on it is moved by the next scan (EngineFinder.repointUninstalled).
 // ==========================================================================
 object VitsVoices {
     const val NINADA_ENGINE = "com.sachinbaria.easyvoice.ninada"
     const val NINADA_NAME = "Ninada"
-    const val MMS_ENGINE = "com.sachinbaria.easyvoice.mms"
-    const val MMS_NAME = "MMS"
 
     enum class Family(val engine: String, val engineName: String, val dir: String, val prefix: String, val sampleRate: Int) {
-        NINADA(NINADA_ENGINE, NINADA_NAME, "ninada", "ninada-", 24000),
-        MMS(MMS_ENGINE, MMS_NAME, "mms", "mms-", 16000)
+        NINADA(NINADA_ENGINE, NINADA_NAME, "ninada", "ninada-", 24000)
     }
     @JvmStatic fun familyOfKey(key: String): Family? = Family.values().firstOrNull { key.startsWith(it.prefix) }
     @JvmStatic fun familyOfEngine(engine: String?): Family? = Family.values().firstOrNull { it.engine == engine }
@@ -71,8 +66,6 @@ object VitsVoices {
 
     private const val NINADA_REVISION = "25143ee2842dd7bd9e2955b94797d43590ca676e"
     private const val NINADA_BASE = "https://huggingface.co/gnumanth/ninada/resolve/$NINADA_REVISION/"
-    private const val MMS_REVISION = "4f49fc254f11ddb0e35fbf25b6e48b04463a6779"
-    private const val MMS_BASE = "https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/$MMS_REVISION/"
 
     private object Ninada {
         // path, size, SHA-256 (the repository's tree at that commit)
@@ -161,45 +154,14 @@ object VitsVoices {
         out
     }
 
-    // An MMS language's own code ("azj-script_latin" -> "azj") as a Locale: its
-    // two-letter code where it has one, and its region -- the catalog's own
-    // column, worked out when the catalog was made (tools/vits/mms_catalog.sh:
-    // the country its English name is; none where the list names several).
-    private fun mmsCatalog(ctx: Context): List<PiperVoices.Voice> {
-        mmsCatalogCache?.let { return it }
-        val out = ArrayList<PiperVoices.Voice>()
-        ctx.assets.open("mms/voices.tsv").bufferedReader().useLines { lines ->
-            for (line in lines) {
-                if (line.startsWith("#") || line.isBlank()) continue
-                val f = line.split('\t')
-                if (f.size < 9) continue
-                val iso = f[0]
-                val base = iso.substringBefore('-')
-                val variant = if ('-' in iso) iso.substringAfter('-').replace('_', ' ') else ""
-                val two = IsoCodes.toIso2(base)?.takeIf { it.length == 2 } ?: base
-                val country = f[8]
-                val files = listOf(PiperVoices.FileInfo("$iso/model.onnx", f[3].toLongOrNull() ?: -1L, "", f[4]),
-                    PiperVoices.FileInfo("$iso/tokens.txt", f[5].toLongOrNull() ?: -1L, "", "", f[6]))
-                out.add(voiceOf(Family.MMS, Family.MMS.prefix + iso, variant.ifEmpty { MMS_NAME }, "standard",
-                    if (country.isEmpty()) two else two + "_" + country, base, f[1], f[2], files, MMS_BASE,
-                    if (f[7] == "1") "$iso/sample.wav" else null))
-            }
-        }
-        mmsCatalogCache = out
-        return out
-    }
-    @Volatile private var mmsCatalogCache: List<PiperVoices.Voice>? = null
-
-    @JvmStatic fun catalog(ctx: Context, family: Family): List<PiperVoices.Voice> = when (family) {
+    @JvmStatic fun catalog(family: Family): List<PiperVoices.Voice> = when (family) {
         Family.NINADA -> ninadaCatalog
-        Family.MMS -> mmsCatalog(ctx)
     }
 
     // A quality as the download screen and Voice setup show it.
     @JvmStatic fun qualityLabel(ctx: Context, quality: String): String = when (quality) {
         "mobile" -> ctx.getString(R.string.vits_quality_mobile)
         "studio" -> ctx.getString(R.string.vits_quality_studio)
-        "standard" -> ctx.getString(R.string.vits_quality_standard)
         else -> quality
     }
 
@@ -207,10 +169,9 @@ object VitsVoices {
 
     private fun root(ctx: Context, family: Family): File = File(ctx.filesDir, family.dir)
     private fun voicesDir(ctx: Context, family: Family): File = File(root(ctx, family), "voices")
-    private fun familyOf(key: String): Family = familyOfKey(key) ?: throw IllegalArgumentException("not a Ninada or MMS voice: " + key)
+    private fun familyOf(key: String): Family = familyOfKey(key) ?: throw IllegalArgumentException("not a Ninada voice: " + key)
     @JvmStatic fun voiceDir(ctx: Context, key: String): File = File(voicesDir(ctx, familyOf(key)), key.removePrefix(familyOf(key).prefix))
     @JvmStatic fun modelFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "model.onnx")
-    @JvmStatic fun tokensFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "tokens.txt")
     @JvmStatic fun encoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "encoder.onnx")
     @JvmStatic fun decoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "decoder.onnx")
     @JvmStatic fun splitInfoFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "split.json")
@@ -254,8 +215,7 @@ object VitsVoices {
             val marker = markerFile(ctx, key)
             if (!marker.isFile) continue
             if (!modelFile(ctx, key).isFile && splitInfo(ctx, key) == null) continue
-            if (family == Family.MMS && !tokensFile(ctx, key).isFile) continue
-            val voice = try { catalog(ctx, family).firstOrNull { it.key == key } } catch (_: Exception) { null } ?: continue
+            val voice = try { catalog(family).firstOrNull { it.key == key } } catch (_: Exception) { null } ?: continue
             out.add(voice)
         }
         out.sortBy { it.key }
@@ -288,44 +248,30 @@ object VitsVoices {
         return ArrayList(rows.values)
     }
 
-    // A variant as Voice setup shows it: "Female, Fast" / "MMS".
+    // A variant as Voice setup shows it: "Female, Fast".
     @JvmStatic fun variantLabel(ctx: Context, variant: String): String {
         val family = familyOfKey(variant) ?: return variant
         val voice = installedFlows.getValue(family).value?.firstOrNull { it.key == variant } ?: return variant
-        return if (family == Family.MMS) voice.name else ctx.getString(R.string.name_and_detail, voice.name, qualityLabel(ctx, voice.quality))
+        return ctx.getString(R.string.name_and_detail, voice.name, qualityLabel(ctx, voice.quality))
     }
 
     // The text a split is checked with (PiperEngine.splitVoice): Piper's own test
     // sentence for the language when the voice can read it, else letters of the
-    // voice's own vocabulary (NinadaText / MmsText.calibration).
+    // voice's own vocabulary (NinadaText.calibration).
     @JvmStatic fun calibrationText(ctx: Context, key: String): String {
         val voice = installedVoice(ctx, key) ?: return "a"
         val sample = PiperVoices.sample(ctx, voice.locale)
-        val spec = spec(ctx, key) ?: return sample.ifEmpty { "a" }
-        return when (spec.family) {
-            Family.NINADA -> NinadaText.calibration(spec.lang, sample)
-            Family.MMS -> spec.mmsVocab?.let { MmsText.calibration(it, sample) } ?: sample.ifEmpty { "a" }
-        }
+        val spec = spec(key) ?: return sample.ifEmpty { "a" }
+        return NinadaText.calibration(spec.lang, sample)
     }
 
-    // What PiperEngine needs to speak a voice: its family, language, rate and
-    // (MMS) vocabulary.
-    class Spec(val family: Family, val lang: String, val sampleRate: Int, val mmsVocab: MmsText.Vocab?)
-    @JvmStatic fun spec(ctx: Context, key: String): Spec? {
+    // What PiperEngine needs to speak a voice: its family, language and rate.
+    class Spec(val family: Family, val lang: String, val sampleRate: Int)
+    @JvmStatic fun spec(key: String): Spec? {
         val family = familyOfKey(key) ?: return null
-        return when (family) {
-            Family.NINADA -> {
-                val parts = ninadaKey(key) ?: return null
-                if (parts.lang !in NinadaText.LANGUAGES) return null
-                Spec(family, parts.lang, family.sampleRate, null)
-            }
-            Family.MMS -> {
-                val tokens = tokensFile(ctx, key)
-                if (!tokens.isFile) return null
-                Spec(family, key.removePrefix(family.prefix), family.sampleRate,
-                    MmsText.parseTokens(tokens.readText(), key.removePrefix(family.prefix).substringBefore('-')))
-            }
-        }
+        val parts = ninadaKey(key) ?: return null
+        if (parts.lang !in NinadaText.LANGUAGES) return null
+        return Spec(family, parts.lang, family.sampleRate)
     }
 
     // ----- downloading and deleting (as PiperVoices does) ----------------------
@@ -351,10 +297,8 @@ object VitsVoices {
                 dir.mkdirs()
                 markerFile(ctx, voice.key).delete()
                 var before = 0L
-                // The small files first (MMS's tokens.txt), then the model.
-                for (info in voice.files.sortedBy { it.path.endsWith(".onnx") }) {
-                    val dest = if (info.path.endsWith(".onnx")) modelFile(ctx, voice.key) else File(dir, info.path.substringAfterLast('/'))
-                    fetch(voice, info, dest, before)
+                for (info in voice.files) {
+                    fetch(voice, info, modelFile(ctx, voice.key), before)
                     before += info.size.coerceAtLeast(0L)
                 }
                 val tmp = File(dir, "voice.json.part")
@@ -405,16 +349,14 @@ object VitsVoices {
         return conn
     }
 
-    // One file into "<name>.part", its size and hash checked (SHA-256, or git's
-    // blob SHA-1 for a small file), then renamed into place.
+    // One file into "<name>.part", its size and SHA-256 checked, then renamed
+    // into place.
     private suspend fun fetch(voice: PiperVoices.Voice, info: PiperVoices.FileInfo, dest: File, before: Long) {
         val key = voice.key
         val total = totalSize(voice)
         val part = File(dest.parentFile, dest.name + ".part")
-        val sha256 = info.sha256.isNotEmpty()
-        val digest = MessageDigest.getInstance(if (sha256) "SHA-256" else "SHA-1")
-        val expected = info.sha256.ifEmpty { info.gitSha1 }
-        if (!sha256) digest.update(("blob " + info.size + "\u0000").toByteArray(Charsets.US_ASCII))
+        val digest = MessageDigest.getInstance("SHA-256")
+        val expected = info.sha256
         var received = 0L
         val conn = connect(voice.url(info.path))
         try {

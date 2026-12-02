@@ -467,7 +467,7 @@ class XSvc(val run: Run) : Svc {
     val forceAccessibilityFlag = false
     val stripAudioAttrFlag = false
     val accessibilitySpeech = AudioAttributes()
-    // The inbuilt voices (Piper 2026-11-25; Ninada and MMS 2026-11-26): no
+    // The inbuilt voices (Piper 2026-11-25; Ninada 2026-11-26): no
     // chunk of these scenarios is an in-app voice's, so that branch of
     // speakChunk is never taken. One stand-in type serves both sides: the old
     // code's PiperVoices.Voice (key) and the new one's InAppVoices.Choice

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Lifts the app's own code a Ninada or MMS voice speaks with out of the real
-source files into one Kotlin file for the desktop JVM: PiperEngine's Config,
-Loaded, piecesFor, Tensors, inputsFor, runStoppable, floatsOf, infer, the
-streaming (StreamClock, Latent, decodeRange, decodeChunk, streamPiece) and
-VitsVoices' Family and Spec. VitsText.kt and PiperSplit.kt are compiled as they
+"""Lifts the app's own code a Ninada voice speaks with out of the real source
+files into one Kotlin file for the desktop JVM: PiperEngine's sessionOptions,
+Config, Loaded, piecesFor, Tensors, inputsFor, runStoppable, floatsOf, infer,
+the streaming (StreamClock, Latent, decodeRange, decodeChunk, streamPiece) and
+VitsVoices' Family and Spec. The sessions are made with the app's own options --
+a Ninada decoder keeping its working memory between runs and giving it back on
+a request's last chunk, as the app's. VitsText.kt and PiperSplit.kt are compiled as they
 are. Only two lines are changed, and each is checked to be there: Piper's own
 phonemes (eSpeak, not on this machine) are not reachable for a VITS voice, and
 the noise can be set to 0 so both sides are deterministic.
@@ -56,6 +58,7 @@ pieces_for = block(engine, r"^    private fun piecesFor\(")
 pieces_for = replace_once(pieces_for, "?: return pieces(config, phonemize(ctx, config, text))", "?: throw IllegalStateException(\"not a VITS voice\")", "piper path")
 
 parts = [
+    block(engine, r"^    private fun sessionOptions\("),
     config,
     block(engine, r"^    private class Loaded\("),
     pieces_for,
@@ -76,7 +79,7 @@ parts = [
     block(engine, r"^    private fun decodeChunk\("),
     block(engine, r"^    private fun streamPiece\("),
 ]
-consts = "\n".join(line(vits, r"^    const val %s = " % n) for n in ("NINADA_ENGINE", "NINADA_NAME", "MMS_ENGINE", "MMS_NAME"))
+consts = "\n".join(line(vits, r"^    const val %s = " % n) for n in ("NINADA_ENGINE", "NINADA_NAME"))
 family = block(vits, r"^    enum class Family\(")
 spec = line(vits, r"^    class Spec\(")
 
@@ -86,9 +89,9 @@ if neg == "noswap":       # Ninada's scales in Piper's order
     body = replace_once(body, "floatArrayOf(scales[1], scales[0], scales[2])", "floatArrayOf(scales[0], scales[1], scales[2])", "neg")
 elif neg == "nocontext":  # no context around a streamed chunk
     body = re.sub(r"private const val STREAM_CONTEXT_FRAMES = \d+", "private const val STREAM_CONTEXT_FRAMES = 0", body)
-elif neg == "mmsnames":   # MMS's two scales the other way round
-    body = replace_once(body, 'inputs["noise_scale"] = one(scales[0])', 'inputs["noise_scale"] = one(scales[1])', "neg")
-    body = replace_once(body, 'inputs["length_scale"] = one(scales[1])', 'inputs["length_scale"] = one(scales[0])', "neg")
+elif neg == "givebackall": # the kept memory given back on every run, the encoder's too (no arena there)
+    body = replace_once(body, "runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), order)",
+                        "runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), order, true)", "neg")
 # (the text negatives break VitsText.kt itself: run.sh applies them)
 
 with open(out, "w", encoding="utf-8") as fh:
@@ -104,7 +107,7 @@ import java.nio.ShortBuffer
 import org.json.JSONObject
 
 typealias Context = Any
-object Harness { @JvmStatic var zeroNoise = false }
+object Harness { @JvmStatic var zeroNoise = false; @JvmStatic val keepDecoderMemory = System.getenv("EV_NEG") != "nokeep" }
 object PiperVoices {
     fun phonemeType(config: JSONObject): String = "espeak"
     class SplitInfo(val peak: Float, val float16: Boolean)
@@ -124,16 +127,18 @@ object PiperEngine {
 """ + body + """
 
     // ----- the harness's ways in ---------------------------------------------
-    private fun options(): OrtSession.SessionOptions = OrtSession.SessionOptions().also {
-        it.setIntraOpNumThreads(4); it.addConfigEntry("session.intra_op.allow_spinning", "0")
-    }
+    // The app's own options (sessionOptions), 4 threads: the decoder keeps its
+    // working memory as a Ninada voice's does (EV_NEG=nokeep: it does not, while
+    // the voice still says it does -- ONNX Runtime must refuse the give-back).
+    private fun options(keep: Boolean = false): OrtSession.SessionOptions = sessionOptions(4, keep)
     fun noiseOf(spec: VitsVoices.Spec): FloatArray { val c = Config(JSONObject(), spec); return floatArrayOf(c.noiseScale, c.lengthScale, c.noiseW) }
     fun piecesOf(spec: VitsVoices.Spec, text: String): List<LongArray> = piecesFor(Unit, Config(JSONObject(), spec), text)
     class Voice(val whole: OrtSession, val splitHandle: Any, val wholeHandle: Any)
     fun open(model: String, encoder: String, decoder: String, float16: Boolean, spec: VitsVoices.Spec): Voice {
         val config = Config(JSONObject(), spec)
         val whole = environment().createSession(model, options())
-        return Voice(whole, Loaded("split", config, null, environment().createSession(encoder, options()), environment().createSession(decoder, options()), PiperVoices.SplitInfo(0f, float16)),
+        return Voice(whole, Loaded("split", config, null, environment().createSession(encoder, options()),
+            environment().createSession(decoder, options(Harness.keepDecoderMemory)), PiperVoices.SplitInfo(0f, float16), true),
             Loaded("whole", config, whole))
     }
     // The whole model's raw sound, as infer runs it (its inputs, unscaled).
@@ -150,7 +155,7 @@ object PiperEngine {
         val chunks = ArrayList<FloatArray>()
         val t0 = System.nanoTime()
         var first = -1.0
-        streamPiece(v.split, ids, v.split.config.lengthScale, 0L, StreamClock(), -1L) {
+        streamPiece(v.split, ids, v.split.config.lengthScale, 0L, StreamClock(), -1L, true) {
             if (first < 0) first = (System.nanoTime() - t0) / 1e6
             chunks.add(it)
         }
@@ -161,4 +166,4 @@ object PiperEngine {
     }
 }
 """)
-print("gen.py: lifted Config (noise switchable), Loaded, piecesFor, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, VitsVoices.Family, VitsVoices.Spec")
+print("gen.py: lifted sessionOptions, Config (noise switchable), Loaded, piecesFor, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, VitsVoices.Family, VitsVoices.Spec")

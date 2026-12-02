@@ -1377,7 +1377,7 @@ there is one way to each answer.
 | usage access | `usageAccessKnown` | on the first question, after `startWatchingMode` is in place | the AppOps watcher (`OnOpChangedListener`); an answer read while a change arrived is not kept; nothing is kept if the watch is refused |
 | a language's engine, locale, variant, sliders, availability, row position | the language index (`LangStore.indexed`) | built under the list monitor on the first lookup | `replaceAll` drops it; a written code, engine or disabled flag moves `listVersion`; every other field is read from the entry |
 | a language's names (voice name, three-letter code, row name) | `LangStore.languageNames` | once per language subtag | a change of the phone's (DISPLAY) language starts the table afresh |
-| the built-in (Google mode) engine | `EngineFinder.builtInEngine` | once per process | the package receiver; a scan no longer asks again |
+| Google mode's engine: Google's own TTS when installed, else the phone's built-in one (2026-12-02) | `EngineFinder.builtInEngine` | once per process | the package receiver; a scan no longer asks again |
 | the launcher icon of the main screen's bar | `MainActivity`'s companion, per density | the first draw | a density change |
 
 Rules that must hold:
@@ -1774,44 +1774,62 @@ model downloaded keeps `files/supertonic/` until the app's data is cleared or th
 reads it any more. A language set up on a Supertonic voice finds no engine of that name and falls back as any
 missing engine does (Invert TTS, or silence until another voice is picked in Voice setup).
 
-## 48. Ninada and MMS are spoken as a Piper voice is, and their text is their libraries' own
+## 48. Ninada is spoken as a Piper voice is, and its text is its library's own
 
 Owner, 2026-11-26 (*"jo bhi ... acche se chal sakte hain vah Sare add kar do matlab ... Jyada late hi nahin aur Jyada
-jaldi matlab fast chalne wale"*). Two more families of VITS voices are spoken by Easy Voice itself, each under its own
-engine name, which is no installed package: **Ninada** (`VitsVoices.NINADA_ENGINE`; gnumanth/ninada, CC-BY-4.0,
-twelve Indian languages, a male and a female voice, a "Fast" iSTFTNet and a "Studio" HiFi-GAN decoder) and **MMS**
-(`VitsVoices.MMS_ENGINE`; Meta's facebook/mms-tts as willwade's ONNX export, CC-BY-NC-4.0, 1,130 languages). Both are
-downloaded from a pinned commit with each file's hash checked, and spoken by `PiperEngine` exactly as a Piper voice is:
-the same split (`PiperSplit`, which finds their decoder's first convolution through Ninada's int8 weight chain too),
-the same check on the phone, the same streaming, level, player, stop and order. #46's rule holds for both:
-`InAppVoices.isInApp` names them, so no `TextToSpeech` client is ever built for one (invariants.sh #38, three selftest
-negatives).
+jaldi matlab fast chalne wale"*). A second family of VITS voices is spoken by Easy Voice itself, under its own engine
+name, which is no installed package: **Ninada** (`VitsVoices.NINADA_ENGINE`; gnumanth/ninada, CC-BY-4.0, twelve Indian
+languages, a male and a female voice, a "Fast" iSTFTNet and a "Studio" HiFi-GAN decoder), downloaded from a pinned
+commit with each file's SHA-256 checked, and spoken by `PiperEngine` exactly as a Piper voice is: the same split
+(`PiperSplit`, which finds its decoder's first convolution through Ninada's int8 weight chain), the same check on the
+phone, the same streaming, level, player, stop and order. #46's rule holds: `InAppVoices.isInApp` names it, so no
+`TextToSpeech` client is ever built for one (invariants.sh #38, three selftest negatives).
 
-**Only the step before the model differs, and it is each library's own code, ported:**
-- Ninada (`NinadaText`): its own vocabularies (`studio_g2p.STUDIO_SPECS`; a character listed twice keeps its last
-  place), `clean_studio_text`, `studio_text_to_ids` and `engine.split_studio_sentence_blocks` at 220 characters, as its
-  `stream()` asks -- with two documented choices: the language is always the voice's own (its detection could name
-  another model, and a voice cannot switch models), and letters of another script are not transliterated (they are
-  dropped as any character outside the vocabulary is; text with no letters is converted exactly as the library
-  converts it). A block with digits alone is spoken, not replaced by the library's room tone. Python's own string
-  rules are ported with it (`Py`: str.isspace, str.isdigit = Numeric_Type Decimal or Digit, `\d`, `\w`, `\b`).
-- MMS (`MmsText`): transformers' `VitsTokenizer` (normalize, no uroman -- only languages whose own tokenizer says
-  `is_uroman` false are offered; no phonemizer): lower-case what is not in the vocabulary, keep only the vocabulary,
-  strip, then the split on its special tokens -- the pad token, id 0's token (a letter of the language in most voices),
-  is one token with no blank of its own -- and every other character interspersed with the blank. Romanian's
-  comma-below t is its cedilla t (`_preprocess_char`). MMS has no splitter: Ninada's blocks are its pieces.
-- Their noise is their libraries': Ninada 0.40 (English 0.56, its duration noise 0.616), MMS 0.667 and 0.8.
-- A split is checked on text in the voice's own script (`calibration`: Piper's sentence when the voice reads eight
-  of its characters, else letters of its vocabulary) -- with the English name it fell back to, an MMS voice of
-  another script had no input and was never split.
+**META MMS WAS REMOVED ON 2026-12-02, WHOLE** (owner: *"MMS voice to bilkul bakwas hai ... pura delete hi kar do aur
+chahie hi nahin"*): `MmsText`, its catalog asset and `tools/vits/mms_catalog.sh`, its screen, button, strings and
+tests, and its part of the proof. A phone that had it: its voices' folder `files/mms` is deleted as the service starts
+(`InAppVoices.deleteRemovedFiles`), and a language set up on it (`InAppVoices.REMOVED_MMS`) is moved by the next scan
+to the first voice the scan found for it, or goes back to not set up (`EngineFinder.repointUninstalled`, as
+Supertonic's was) -- it never becomes an engine client meanwhile (`buildEngineList`: `InAppVoices.isRemoved`).
+
+**Only the step before the model differs, and it is the library's own code, ported** (`NinadaText`): its own
+vocabularies (`studio_g2p.STUDIO_SPECS`; a character listed twice keeps its last place), `clean_studio_text`,
+`studio_text_to_ids` and `engine.split_studio_sentence_blocks` at 220 characters, as its `stream()` asks -- with two
+documented choices: the language is always the voice's own (its detection could name another model, and a voice
+cannot switch models), and letters of another script are not transliterated (they are dropped as any character
+outside the vocabulary is; text with no letters is converted exactly as the library converts it). A block with digits
+alone is spoken, not replaced by the library's room tone. Python's own string rules are ported with it (`Py`:
+str.isspace, str.isdigit = Numeric_Type Decimal or Digit, `\d`, `\w`, `\b`). Its noise is its library's: 0.40
+(English 0.56, its duration noise 0.616). A split is checked on text in the voice's own script (`calibration`:
+Piper's sentence when the voice reads eight of its characters, else letters of its vocabulary).
+
+**ITS DECODER KEEPS ITS WORKING MEMORY WHILE IT SPEAKS** (owner, 2026-12-02: *"phone ki memory se bilkul najdeek ...
+Karnal se bilkul najdi Ho Taki fast chale"*). Every session runs without ONNX Runtime's arena (#46), so each run asks
+the kernel for fresh pages for its working memory and frees them after it. A Ninada decoder's working memory is large
+(its HiFi-GAN: about 14 million weights against Piper medium's 1.6 million): measured, x86 4 threads, 14.5 s of speech
+in six chunks -- 412,451 page faults (1.6 GB of pages the kernel zero-filled), 2,396 ms; with the arena 0 page faults
+and 2,046-2,060 ms (studio 14-15% faster, mobile 818 -> 733 ms). So a Ninada voice's decoder session is made with the
+arena (`sessionOptions(keepWorkingMemory)`; memory pattern still off), and the last decoder run of each request gives
+it back (`runStoppable(giveBack)`: the run option `memory.enable_memory_arena_shrinkage` = `cpu:0`) -- RAM while
+speaking +87 MB against +60, after it +34 MB against +24, not the arena's +112 MB for good. ONNX Runtime REFUSES a
+give-back on a session without an arena ("Did not find an arena based allocator ..."), so `giveBack` is passed only
+where `Loaded.decoderKeepsMemory` says the decoder was made with one. Piper's decoder gains nothing (58 ms either way)
+and keeps the old way. Where the file is makes no difference: the same decoder from its file and from bytes already
+in RAM ran 2,452 and 2,567 ms (a model is read into memory once, when it loads).
+
+**How heavy Ninada is, measured (2026-12-02, x86, the decoder that makes the sound, per second of speech):** Piper
+hi_IN-rohan-medium 0.03 s (4 threads) / 0.07 s (1 thread); Ninada mobile 0.08 / 0.22-0.25 s; Ninada studio
+0.22 / 0.63-0.74 s. Its encoder is light (40-74 ms a 220-character block, 4 threads). libpiper's chunk sizing makes a
+chunk smaller when the sound buffered runs low, and a smaller chunk decodes 32 frames of context for fewer of its
+own (24 frames: 56 decoded), so a decoder near real time on a phone can fall further behind and stutter through a
+long text; that is not changed here (the owner's call).
 
 **Proof:** `tools/verify/vits/run.sh` -- (1) every Ninada vocabulary probed at every code point IDENTICAL, and 4,365
 texts through all twelve languages (59,892 blocks: blocks, cleaned text and ids) IDENTICAL to ninada 5.1.2 with the two
 choices; where the library's own `stream()` speaks a block with the same model (8,098 blocks) the ids are IDENTICAL to
-the ones it uses there; (2) 43,450 texts over 79 MMS languages IDENTICAL to `VitsTokenizer` on Meta's own tokenizer
-files, each `tokens.txt` the catalog's (git blob hash); (3) Ninada studio and fast and MMS models split by the app's
-code, their whole sound (as `infer` runs them) IDENTICAL to onnxruntime on the original model, the streamed sound
-within 7e-5 of the peak, `infer`'s 16 bits within one step. `EV_NEG=ninadalast|ninadablank|nolettercheck|blocks|
-digits|tamilfold|mmsfirst|mmscase|mmspad|noswap|nocontext|mmsnames` all FAIL. The MMS catalog is rebuilt from its
-sources by `tools/vits/mms_catalog.sh` (its region column worked out there, so the app asks Locale for no name, #35).
-
+the ones it uses there; every split check's input is the voice's own script (36 voice x sample cases); (2) Ninada
+studio and fast models split by the app's code and spoken with the app's own session options, their whole sound (as
+`infer` runs them) IDENTICAL to onnxruntime on the original model, the streamed sound (its decoder keeping its memory,
+giving it back on the last chunk) within 7e-5 of the peak, `infer`'s 16 bits within one step.
+`EV_NEG=ninadalast|ninadablank|nolettercheck|blocks|digits|tamilfold|noswap|nocontext|nokeep|givebackall` all FAIL
+(`nokeep` and `givebackall`: a give-back on a session without kept memory -- ONNX Runtime's own refusal).

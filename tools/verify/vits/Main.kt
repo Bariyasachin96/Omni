@@ -3,15 +3,16 @@ import java.io.DataOutputStream
 import java.io.File
 import org.json.JSONObject
 
-// tools/verify/vits: the app's Ninada and MMS code against the libraries.
+// tools/verify/vits: the app's Ninada code against the library.
 //   vocab <out.tsv>                         every Ninada vocabulary, probed at every code point
 //   ninada <texts.jsonl> <out.tsv>          blocks, cleaned text and ids, per text and language
-//   mms <tokens.txt> <texts.jsonl> <out.tsv> <language> MmsText's ids per text
-//   defaults                                the noise a voice speaks with, per family
-//   sound <ninada|mms> <lang> <model.onnx> <texts.jsonl> <out dir> [tokens.txt]
+//   calibration                             every split check's input is the voice's own script
+//   defaults                                the noise a voice speaks with
+//   sound <lang> <model.onnx> <texts.jsonl> <out dir>
 //     PiperSplit cuts the model; each text's pieces (piecesFor) are spoken by the
-//     whole model as infer runs it, and streamed chunk by chunk (streamPiece),
-//     noise 0. Written: ids.tsv, whole.bin, infer.bin, streamed.bin.
+//     whole model as infer runs it, and streamed chunk by chunk (streamPiece, its
+//     decoder keeping its working memory and giving it back on the last chunk,
+//     as the app's), noise 0. Written: ids.tsv, whole.bin, infer.bin, streamed.bin.
 private fun texts(path: String): List<String> = File(path).readLines().map { JSONObject("{\"t\":$it}").getString("t") }
 private fun esc(s: String) = s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
 
@@ -46,15 +47,9 @@ fun main(args: Array<String>) {
             }
             println("ninada app: ${all.size} texts x ${NinadaText.LANGUAGES.size} languages")
         }
-        "mms" -> {
-            val vocab = MmsText.parseTokens(File(args[1]).readText(), args.getOrElse(4) { "" })
-            File(args[3]).bufferedWriter().use { out ->
-                for ((case, text) in texts(args[2]).withIndex()) out.write("$case\t${MmsText.ids(text, vocab).joinToString(",")}\n")
-            }
-        }
-        // calibration <tokens dir> <keys...>: the text every split is checked
-        // with must give the model at least eight of the voice's own characters,
-        // whatever Piper's sample is (none, a Latin name, a sentence).
+        // calibration: the text every split is checked with must give the model
+        // at least eight of the voice's own characters, whatever Piper's sample
+        // is (none, a Latin name, a sentence).
         "calibration" -> {
             var checked = 0
             val samples = listOf("", "Gujarati", "Hello, how are you today?")
@@ -66,31 +61,21 @@ fun main(args: Array<String>) {
                 if (spoken(ids, setOf(space)) < 8) error("ninada $lang: the split check reads too little of \"$text\"")
                 checked++
             }
-            for (key in args.drop(2)) {
-                val vocab = MmsText.parseTokens(File(args[1], "$key/tokens.txt").readText(), key.substringBefore('-'))
-                for (sample in samples) {
-                    val text = MmsText.calibration(vocab, sample)
-                    val ids = MmsText.pieces(text, vocab).firstOrNull() ?: error("mms $key: the split check has no input (\"$text\")")
-                    if (ids.count { it != 0L && it != (vocab.ids[" "]?.toLong() ?: -1L) } < 8) error("mms $key: the split check reads too little of \"$text\"")
-                    checked++
-                }
-            }
             println("calibration: $checked voice x sample cases, each split check reads at least 8 of the voice's own characters")
         }
         "defaults" -> {
             Harness.zeroNoise = false
-            for ((family, lang) in listOf(VitsVoices.Family.NINADA to "hi", VitsVoices.Family.NINADA to "en", VitsVoices.Family.MMS to "hin")) {
-                val n = PiperEngine.noiseOf(VitsVoices.Spec(family, lang, family.sampleRate, null))
+            for ((family, lang) in listOf(VitsVoices.Family.NINADA to "hi", VitsVoices.Family.NINADA to "en")) {
+                val n = PiperEngine.noiseOf(VitsVoices.Spec(family, lang, family.sampleRate))
                 println("${family.name.lowercase()} $lang ${n[0]} ${n[1]} ${n[2]}")
             }
         }
         "sound" -> {
-            val family = if (args[1] == "ninada") VitsVoices.Family.NINADA else VitsVoices.Family.MMS
-            val vocab = if (args.size > 6) MmsText.parseTokens(File(args[6]).readText(), args[2].substringBefore('-')) else null
-            val spec = VitsVoices.Spec(family, args[2], family.sampleRate, vocab)
+            val family = VitsVoices.Family.NINADA
+            val spec = VitsVoices.Spec(family, args[1], family.sampleRate)
             Harness.zeroNoise = true
-            val model = File(args[3])
-            val dir = File(args[5]).also { it.mkdirs() }
+            val model = File(args[2])
+            val dir = File(args[4]).also { it.mkdirs() }
             val encoder = File(dir, "encoder.onnx")
             val decoder = File(dir, "decoder.onnx")
             val started = System.nanoTime()
@@ -98,7 +83,7 @@ fun main(args: Array<String>) {
             println("split ${model.name}: latent ${result.latent}, ${result.channels} channels, float16 ${result.float16}, " +
                 "${(System.nanoTime() - started) / 1_000_000} ms; encoder ${encoder.length()} + decoder ${decoder.length()} bytes (model ${model.length()})")
             val voice = PiperEngine.open(model.path, encoder.path, decoder.path, result.float16, spec)
-            val all = texts(args[4])
+            val all = texts(args[3])
             // warm the sessions (the app's voices stay loaded)
             PiperEngine.piecesOf(spec, all[0]).firstOrNull()?.let { PiperEngine.streamedOf(voice, it); PiperEngine.wholeOf(voice, it) }
             val firsts = ArrayList<Double>()

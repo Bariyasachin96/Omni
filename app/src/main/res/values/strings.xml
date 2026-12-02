@@ -274,9 +274,6 @@
     <!-- Ninada is the name of the voice software; keep it. -->
     <string name="download_ninada_button"><xliff:g id="ninada" example="Ninada">Ninada</xliff:g> voices</string>
     <string name="download_ninada_description">Hindi, Gujarati, Marathi, Indian English and eight more Indian languages, each with a male and a female voice. Fast speaks soonest; Studio sounds best.</string>
-    <!-- MMS is the name of Meta's voice software; keep it and Meta. -->
-    <string name="download_mms_button"><xliff:g id="mms" example="MMS">MMS</xliff:g> voices by <xliff:g id="meta" example="Meta">Meta</xliff:g></string>
-    <string name="download_mms_description">More than a thousand languages, one voice each. These voices do not read numbers.</string>
     <!-- The Download Piper voices screen. Piper is the name of the voice software; keep it. -->
     <string name="piper_title">Download <xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
     <string name="piper_header"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
@@ -314,13 +311,7 @@
     <string name="ninada_title">Download <xliff:g id="ninada" example="Ninada">Ninada</xliff:g> voices</string>
     <string name="ninada_header"><xliff:g id="ninada" example="Ninada">Ninada</xliff:g> voices</string>
     <string name="ninada_intro">These voices are spoken by Easy Voice itself, without another voice engine. Choose a language, a male or female voice and a quality, listen with Preview, then download. A downloaded voice appears for its language in System voice configuration.</string>
-    <!-- The Download MMS voices screen. MMS is the name of Meta's voice software; keep it. -->
-    <string name="mms_title">Download <xliff:g id="mms" example="MMS">MMS</xliff:g> voices</string>
-    <string name="mms_header"><xliff:g id="mms" example="MMS">MMS</xliff:g> voices</string>
-    <string name="mms_intro">These voices are spoken by Easy Voice itself, without another voice engine. Choose a language, listen with Preview, then download. They do not read numbers or punctuation; a downloaded voice appears for its language in System voice configuration.</string>
     <!-- A Ninada voice's two qualities: Fast is made for phones and speaks soonest; Studio sounds best. -->
     <string name="vits_quality_mobile">Fast</string>
     <string name="vits_quality_studio">Studio</string>
-    <!-- An MMS voice's only quality. -->
-    <string name="vits_quality_standard">Standard</string>
 </resources>

@@ -7,11 +7,14 @@ import java.util.regex.Pattern
 import com.sachinbaria.easyvoice.Py.g
 
 // ==========================================================================
-//  TEXT TO IDS FOR THE OTHER VITS VOICES EASY VOICE SPEAKS ITSELF (owner,
+//  TEXT TO IDS FOR NINADA'S VOICES, WHICH EASY VOICE SPEAKS ITSELF (owner,
 //  2026-11-26: "jo acche se chal sakte hain ... Jyada late hi nahin ... fast
-//  chalne wale ... vah Sare add kar do"): Ninada's and Meta's MMS. Their
-//  models run in PiperEngine like a Piper voice's -- the same split, the same
-//  streaming, the same player -- and only the step before the model differs:
+//  chalne wale ... vah Sare add kar do"). Their models run in PiperEngine like
+//  a Piper voice's -- the same split, the same streaming, the same player --
+//  and only the step before the model differs.
+//  (Meta's MMS voices stood beside them from 2026-11-26 and were removed on
+//  2026-12-02, whole, at the owner's word: "MMS voice to bilkul bakwas hai ...
+//  pura delete hi kar do".)
 //
 //  NINADA (gnumanth/ninada 5.1.2, CC-BY-4.0): each language's own character
 //  vocabulary, as its studio_g2p.py builds it (pad, punctuation, characters,
@@ -34,21 +37,10 @@ import com.sachinbaria.easyvoice.Py.g
 //   - no room tone between blocks, no DC blocker, no fades: the model's own
 //     sound, scaled as a streamed Piper voice's is.
 //
-//  MMS (facebook/mms-tts, CC-BY-NC-4.0; the ONNX export of
-//  willwade/mms-tts-multilingual-models-onnx): the tokenizer of Hugging Face
-//  transformers' VitsTokenizer with normalize = true and no uroman (only
-//  languages whose own tokenizer says is_uroman = false are offered): a
-//  character outside the vocabulary is lower-cased, anything still outside it
-//  is dropped, the ends are stripped, and every id is followed by the blank
-//  (id 0). The vocabulary is tokens.txt's first token for each id (sherpa-onnx
-//  adds upper-case copies after it). Long text is cut into Ninada's sentence
-//  blocks too: MMS has no splitter of its own, and its vocabulary has no
-//  punctuation, so one piece per sentence is where its pauses come from.
-//
-//  Proof: tools/verify/vits/run.sh -- both against the libraries themselves.
+//  Proof: tools/verify/vits/run.sh -- against the library itself.
 // ==========================================================================
 
-// Python's str rules the two ports need (CPython 3.11).
+// Python's str rules the port needs (CPython 3.11).
 internal object Py {
     // str.isspace(): bidirectional class WS, B or S, or category Zs.
     @JvmStatic fun isSpace(cp: Int): Boolean = when (cp) {
@@ -667,97 +659,10 @@ object NinadaText {
             if ((1 until ids.size step 2).count { ids[it] != space } >= 8) return sample
         }
         val spec = SPECS.getValue(lang)
-        return VitsCalibration.wordsOf(Py.codePoints(spec.characters).filter { Character.isLetter(it) }.map { String(Character.toChars(it)) })
+        return wordsOf(Py.codePoints(spec.characters).filter { Character.isLetter(it) }.map { String(Character.toChars(it)) })
     }
-}
 
-// Letters in words of four, at most 32 -- a split check's input (see
-// NinadaText.calibration and MmsText.calibration).
-internal object VitsCalibration {
-    @JvmStatic fun wordsOf(letters: List<String>): String =
+    // Letters in words of four, at most 32 -- a split check's input.
+    private fun wordsOf(letters: List<String>): String =
         letters.distinct().take(32).chunked(4).joinToString(" ") { it.joinToString("") }.ifEmpty { "a" }
-}
-
-// ----- MMS -------------------------------------------------------------------
-object MmsText {
-    // A voice's vocabulary from its tokens.txt ("<token> <id>" a line; the token
-    // can be a space): the first token of each id is the model's own, as Meta's
-    // vocab.json has it (the export adds upper-case copies after it). `pad` is
-    // id 0's token -- the tokenizer's pad_token, a character of the language in
-    // most voices (Hindi's is \u092b); `language` is the voice's ISO 639-3 code.
-    class Vocab(val ids: Map<String, Int>, val multi: List<String>, val pad: String, val language: String)
-
-    @JvmStatic fun parseTokens(text: String, language: String = ""): Vocab {
-        val byId = java.util.TreeMap<Int, String>()
-        for (line in text.split('\n')) {
-            val l = line.removeSuffix("\r")
-            if (l.isEmpty()) continue
-            val cut = l.lastIndexOf(' ')
-            if (cut < 0) continue
-            val id = l.substring(cut + 1).toIntOrNull() ?: continue
-            byId.putIfAbsent(id, l.substring(0, cut))
-        }
-        val ids = LinkedHashMap<String, Int>()
-        for ((id, token) in byId) ids.putIfAbsent(token, id)
-        return Vocab(ids, ids.keys.filter { Py.length(it) > 1 }, byId[0] ?: "", language)
-    }
-
-    // VitsTokenizer's tokenize (normalize = true, no uroman, no phonemizer):
-    // prepare_for_tokenization, then the split on its special tokens, then
-    // _tokenize with add_blank on each piece. The pad token is a special token,
-    // so where it is in the text it is one token with no blank of its own: its
-    // neighbours' blanks stand beside it (at the ends, and between two pads,
-    // there is one blank fewer than interspersing every character would give).
-    // Empty when nothing of the text is in the vocabulary.
-    @JvmStatic fun ids(text: String, vocab: Vocab): LongArray {
-        // normalize_text: a vocabulary token where one starts, else the
-        // character lower-cased.
-        val normalized = StringBuilder(text.length)
-        var i = 0
-        outer@ while (i < text.length) {
-            for (token in vocab.multi) if (text.startsWith(token, i)) { normalized.append(token); i += token.length; continue@outer }
-            val cp = text.codePointAt(i)
-            val one = String(Character.toChars(cp))
-            if (vocab.ids.containsKey(one)) normalized.append(one) else normalized.append(one.lowercase())
-            i += Character.charCount(cp)
-        }
-        // _preprocess_char: Romanian's comma-below t as its cedilla t.
-        val prepared = if (vocab.language == "ron") normalized.toString().replace("\u021b", "\u0163") else normalized.toString()
-        // Only the vocabulary's characters, the ends stripped.
-        val kept = StringBuilder(prepared.length)
-        for (cp in Py.codePoints(prepared)) { val one = String(Character.toChars(cp)); if (vocab.ids.containsKey(one)) kept.append(one) }
-        val filtered = Py.strip(kept.toString())
-        val out = ArrayList<Long>(filtered.length * 2 + 1)
-        val padId = (vocab.ids[vocab.pad] ?: 0).toLong()
-        var start = 0
-        while (start <= filtered.length) {
-            val at = if (vocab.pad.isEmpty()) -1 else filtered.indexOf(vocab.pad, start)
-            val end = if (at < 0) filtered.length else at
-            if (end > start) {
-                out.add(0L)
-                for (cp in Py.codePoints(filtered.substring(start, end))) {
-                    out.add((vocab.ids[String(Character.toChars(cp))] ?: 0).toLong())
-                    out.add(0L)
-                }
-            }
-            if (at < 0) break
-            out.add(padId)
-            start = at + vocab.pad.length
-        }
-        return out.toLongArray()
-    }
-
-    // A chunk's model inputs: one per sentence block (Ninada's splitter: MMS
-    // has none), a block with nothing to say left out.
-    @JvmStatic fun pieces(text: String, vocab: Vocab): List<LongArray> =
-        NinadaText.blocks(text).map { ids(it, vocab) }.filter { it.isNotEmpty() }
-
-    // The text a voice's split is checked with (never spoken), as
-    // NinadaText.calibration: `sample` when the voice reads at least eight of
-    // its characters, else letters of its own vocabulary.
-    @JvmStatic fun calibration(vocab: Vocab, sample: String): String {
-        val space = vocab.ids[" "]?.toLong()
-        if (sample.isNotEmpty() && ids(sample, vocab).count { it != 0L && it != space } >= 8) return sample
-        return VitsCalibration.wordsOf(vocab.ids.keys.filter { Py.length(it) == 1 && Character.isLetter(it.codePointAt(0)) })
-    }
 }

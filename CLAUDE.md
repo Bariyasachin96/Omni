@@ -8,7 +8,51 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## NINADA AND MMS ARE BUILT IN: THE FAST VOICES, SPOKEN AS PIPER IS (owner, 2026-11-26, latest)
+## MMS REMOVED; NINADA'S DECODER KEEPS ITS MEMORY; GOOGLE MODE IS GOOGLE'S TTS (owner, 2026-12-02, latest)
+*"MMS voice to bilkul bakwas hai ... pura delete hi kar do"*; Ninada *"chal to raha hai per बड़े-बड़े text per chal
+Nahin Raha ... Atak Atak Ke Chalti Hai"*; then, on the fix: *"pahle batao FIR tab likhna Jab Main bolunga"* and
+*"vah location hi Badal dijiye ... phone ki memory se bilkul najdeek ho ... Karnal se bilkul najdi Ho Taki fast
+chale"*; and *"Samsung ka phone hoga to Samsung ka TTS dhundhega ... Google ka TTS to aana hi chahie Har halat mein"*.
+docs/INVARIANTS.md **#48** (rewritten), invariants.sh **#38** (Piper and Ninada).
+- **MMS is removed, whole:** `MmsText`, `Family.MMS`, its catalog asset `assets/mms/voices.tsv` and
+  `tools/vits/mms_catalog.sh`, `MmsVoicesActivity`, its hub button, 6 strings, 2 accessibility tests, and the MMS half
+  of `tools/verify/vits`. A phone that had it: `files/mms` deleted as the service starts
+  (`InAppVoices.deleteRemovedFiles`, beside Supertonic's folder); a language set up on it (`InAppVoices.REMOVED_MMS`)
+  moved by the next scan or back to not set up (`EngineFinder.repointUninstalled` via `InAppVoices.isRemoved`, which
+  `buildEngineList` asks too). The Download voices hub has two buttons (Piper, Ninada); its test asserts no MMS button.
+- **Why Ninada stutters on long text, MEASURED (x86, the decoder that makes the sound, per second of speech):** Piper
+  hi_IN-rohan-medium 0.03 s (4 threads) / 0.07 s (1 thread); Ninada mobile ("Fast") 0.08 / 0.22-0.25 s; Ninada studio
+  0.22 / 0.63-0.74 s -- studio's HiFi-GAN is ~14 M weights against Piper medium's 1.6 M. Its encoder is light (40-74 ms
+  a 220-character block). And libpiper's chunk sizing shrinks a chunk when the buffered sound runs low, while every
+  chunk decodes 32 frames of context (24 own frames: 56 decoded, 2.3x), so a decoder near real time on a phone falls
+  further behind and stutters through a long text. **That scheduler is NOT changed** -- proposed, and the owner chose
+  their own idea instead (below); offer it again only with a log from the phone.
+- **The owner's idea, done as what it measurably is:** WHERE the file is makes no difference (the same decoder from
+  its file and from bytes in RAM: 2,452 vs 2,567 ms; a model is read once, at load). What IS near the kernel: with
+  no arena, every run asks the kernel for fresh pages -- Ninada studio, 14.5 s of speech in six chunks: 412,451 page
+  faults (1.6 GB zero-filled), 2,396 ms. So a Ninada voice's DECODER session keeps its working memory (ORT CPU arena,
+  `sessionOptions(keepWorkingMemory)`; memory pattern off): 0 page faults, 2,046-2,060 ms (14-15%; mobile 818 -> 733),
+  and the LAST decoder run of each request gives it back (`runStoppable(giveBack)`: run option
+  `memory.enable_memory_arena_shrinkage` = `cpu:0`): RAM while speaking +87 MB vs +60, after it +34 vs +24 (the
+  arena kept for good would be +112). ORT refuses a give-back on a session without an arena, so it is passed only
+  where `Loaded.decoderKeepsMemory`. Piper gains nothing (58 ms both) and is unchanged; the encoder too (no faults).
+  The Java API has only `setCPUArenaAllocator(boolean)` (no extend strategy) and `RunOptions.addRunConfigEntry`.
+- **Google mode = Google's own TTS when installed** (`EngineFinder.refreshBuiltInEngine`): the engine in Google's
+  namespace (`GOOGLE_NAMESPACE = "com.google."`, a vendor prefix, not one package name), system image first, then
+  priority; else what AOSP ranks first, as before. Until now a Samsung/Xiaomi phone's Google mode -- its language
+  list, voice rows, restores, engine list -- named the maker's engine. (Before writing it: `builtInEngine` was only
+  "highest-ranked system engine", the 2026-09-24 no-package-name design.)
+- **Proof:** `tools/verify/vits/run.sh` ALL PASS with the app's own session options -- 59,892 Ninada blocks and 8,098
+  "same" blocks IDENTICAL, calibration 36 cases, four models whole IDENTICAL / streamed <= 6.7e-5 / infer 1 step;
+  `EV_NEG=nokeep|givebackall` FAIL with ORT's own refusal (the give-back really reaches ORT), `nocontext`, `digits`
+  still FAIL. `tools/verify/enginefinder` (default ref 9800ce1): 256,966 cases 0 differ against the rule written out
+  on its own; Google's TTS in 87,737 checks, 63,510 where the old rule named another engine; the old rule
+  (`EV_NEW` without the Google preference) 63,510 differ, FAILED. invert, scansched, restore, coldstart pass.
+  check-all ALL PASS (Gradle 9.9.2 compile app + androidTest + baselineprofile 0/0, lint No issues, minSdk 27 symbols
+  allowlisted); selftest EVERY CHECK FIRES (66). On a phone only: whether Ninada still stutters, and its RAM.
+
+## NINADA AND MMS ARE BUILT IN: THE FAST VOICES, SPOKEN AS PIPER IS (owner, 2026-11-26)
+**MMS was removed on 2026-12-02 (section above); what follows about MMS is history.**
 *"Omni voice ... nahin chal raha hai To vah Humko Hata Dena chahie ... jo bhi ... acche se chal sakte hain vah Sare
 add kar do matlab Jyada late hi nahin aur Jyada jaldi matlab fast chalne wale"*. docs/INVARIANTS.md **#48**,
 invariants.sh **#38** (now Piper, Ninada and MMS).
@@ -147,7 +191,8 @@ built. docs/INVARIANTS.md **#46**, invariants.sh **#38**.
   size + MD5 checked, `voice.json` written LAST as the installed marker; URL paths percent-encoded -- "tugão";
   `rows()` = one ScanVoice per language+country, `ENGINE = "com.sachinbaria.easyvoice.piper"`, engine name "Piper",
   Norwegian voices as nb), `PiperEngine.kt` (PiperNative JNI; eSpeak data unpacked from the asset once per
-  version; ONNX Runtime 1.32.0, telemetry off, no arena/memory pattern, <= 4 intra-op threads, two voices kept;
+  version; ONNX Runtime 1.32.0, telemetry off, no arena/memory pattern (a Ninada decoder keeps its arena while it
+  speaks, since 2026-12-02), <= 4 intra-op threads, two voices kept;
   threads "EasyVoicePiper" synthesis and "EasyVoicePiperPlay" playback), `piper_bridge.c` + the CMake section
   (libeasyvoicepiper.so, eSpeak NG at Piper's own pinned commit, built from an explicit source list),
   `tools/ci/espeak.sh` (CI's three jobs and bootstrap: sources + the reproducible data zip, 9.6 MB, gitignored),
@@ -3321,8 +3366,9 @@ chahie."*
   services from the SYSTEM IMAGE (FLAG_SYSTEM / UPDATED_SYSTEM_APP), highest intent-filter
   priority first -- AOSP TtsEngines' own ranking. Not ours. Empty = "Google not installed"
   (loadMode drops mode 3 to 0 then). Refreshed by `EngineFinder.attach(ctx)` (service onCreate,
-  loadMode, every scan) and by the service's packageReceiver. **Caveat, stated:** on a phone
-  whose built-in engine is not Google's (e.g. Samsung's TTS ranked first), Google mode uses that.
+  loadMode, every scan) and by the service's packageReceiver. **Since 2026-12-02 Google's own TTS
+  comes first** (a `com.google.` engine, when installed); the ranking above is only the fallback --
+  see the 2026-12-02 section at the top.
 - **Ours = `isSelfEngine`**: own `BuildConfig.APPLICATION_ID`, or any package with the same signing
   certificate (`checkSignatures`, cached) -- the old `com.tts.easyvoice` install is caught by
   that. The `"easyvoice"`/`"multilingualtts"` substrings are gone.

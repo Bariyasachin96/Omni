@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# NINADA AND MMS, PROVEN AGAINST THEIR OWN LIBRARIES (2026-12-01).
+# NINADA, PROVEN AGAINST ITS OWN LIBRARY (2026-12-01; Meta MMS, proven here
+# beside it, was removed from the app on 2026-12-02).
 #
 #  1. NINADA TEXT: the app's NinadaText (VitsText.kt) against ninada 5.1.2 itself
 #     (studio_g2p's vocabularies, clean_studio_text, studio_text_to_ids;
@@ -10,25 +11,25 @@
 #     code: blocks, cleaned text and ids must be IDENTICAL. And where the
 #     library's own stream() speaks a block with this very language's model,
 #     the app's ids must be IDENTICAL to the ids it uses there.
-#  2. MMS TEXT: the app's MmsText on each voice's tokens.txt (the ONNX export the
-#     app downloads, pinned) against transformers' VitsTokenizer on Meta's own
-#     tokenizer files, for a spread of the catalog's languages: IDENTICAL ids.
-#     Each tokens.txt is also checked against the catalog's git blob hash.
-#  3. SOUND: PiperSplit cuts Ninada (studio and mobile) and MMS models; the
-#     app's pieces are spoken by the whole model as the app's infer runs it,
-#     and streamed chunk by chunk (PiperEngine.streamPiece), noise 0, against
-#     onnxruntime on the original model in Python. Whole: the same; streamed:
-#     within STREAM_TOL of the piece's peak; and the noise each family speaks
-#     with by default against the libraries'.
+#     And every split check's input is the voice's own script (calibration).
+#  2. SOUND: PiperSplit cuts Ninada models (studio and mobile); the app's pieces
+#     are spoken by the whole model as the app's infer runs it, and streamed
+#     chunk by chunk (PiperEngine.streamPiece, the sessions made with the app's
+#     own options: the decoder keeps its working memory and gives it back on
+#     the last chunk), noise 0, against onnxruntime on the original model in
+#     Python. Whole: the same; streamed: within STREAM_TOL of the piece's peak;
+#     and the noise a voice speaks with by default against the library's.
 #
-#   VITS_PY=<python with ninada 5.1.2, transformers, onnxruntime 1.32, numpy>
+#   VITS_PY=<python with ninada 5.1.2, onnxruntime 1.32, numpy>
 #                                   else a venv in tools/.cache
-#   VITS_SECTIONS="text mms sound"  run only these
-#   VITS_NINADA_SOUND="onnx/hi.onnx ..." / VITS_MMS_SOUND="hin ..."
-#                                   section 3 on these models alone (empty: none)
-#   EV_NEG=ninadalast|ninadablank|nolettercheck|blocks|digits|tamilfold|mmsfirst|mmscase|mmspad
-#                                   break the app's text code: sections 1-2 must FAIL
-#   EV_NEG=noswap|nocontext|mmsnames break the engine's inputs or streaming: section 3 must FAIL
+#   VITS_SECTIONS="text sound"      run only these
+#   VITS_NINADA_SOUND="onnx/hi.onnx ..."
+#                                   section 2 on these models alone (empty: none)
+#   EV_NEG=ninadalast|ninadablank|nolettercheck|blocks|digits|tamilfold
+#                                   break the app's text code: section 1 must FAIL
+#   EV_NEG=noswap|nocontext|nokeep|givebackall
+#                                   break the engine's inputs, streaming or kept
+#                                   memory: section 2 must FAIL
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -36,21 +37,19 @@ CACHE="$ROOT/tools/.cache"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
-SECTIONS=${VITS_SECTIONS:-text mms sound}
+SECTIONS=${VITS_SECTIONS:-text sound}
 STREAM_TOL=${STREAM_TOL:-2e-4}
 
 PY=${VITS_PY:-$CACHE/vits-venv/bin/python}
 if [ ! -x "$PY" ]; then
   python3 -m venv "$CACHE/vits-venv"
-  "$CACHE/vits-venv/bin/pip" install -q "ninada==5.1.2" "transformers==5.24.1" "onnxruntime==1.32.0" numpy
+  "$CACHE/vits-venv/bin/pip" install -q "ninada==5.1.2" "onnxruntime==1.32.0" numpy
 fi
 "$PY" -I -c "import ninada, sys; v = ninada.__dict__.get('__version__', ''); sys.exit(0)" || { echo "run.sh: $PY has no ninada"; exit 1; }
 
 NINADA_REV=$(sed -n 's/.*NINADA_REVISION = "\([0-9a-f]*\)".*/\1/p' "$APP/VitsVoices.kt")
-MMS_REV=$(sed -n 's/.*MMS_REVISION = "\([0-9a-f]*\)".*/\1/p' "$APP/VitsVoices.kt")
-[ -n "$NINADA_REV" ] && [ -n "$MMS_REV" ] || { echo "run.sh: VitsVoices.kt has no revisions"; exit 1; }
+[ -n "$NINADA_REV" ] || { echo "run.sh: VitsVoices.kt has no revision"; exit 1; }
 NINADA_BASE="https://huggingface.co/gnumanth/ninada/resolve/$NINADA_REV"
-MMS_BASE="https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/$MMS_REV"
 
 # --- the app's code, lifted and compiled for the desktop
 python3 -I "$HERE/gen.py" "$APP" "$WORK/Harness.kt"
@@ -73,10 +72,7 @@ case "${EV_NEG:-}" in
   blocks) neg_text 'private const val BLOCK_CHARS = 220' 'private const val BLOCK_CHARS = 340'; TEXT_NEG=1 ;;
   digits) neg_text 'if (Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt()) return true' 'if (Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt() || Character.getType(cp) == Character.OTHER_NUMBER.toInt()) return true'; TEXT_NEG=1 ;;
   tamilfold) neg_text 'val f = TAMIL_FOLD[cp]; if (f != null) folded.append(f) else folded.appendCodePoint(cp)' 'folded.appendCodePoint(cp)'; TEXT_NEG=1 ;;
-  mmsfirst) neg_text 'byId.putIfAbsent(id, l.substring(0, cut))' 'byId[id] = l.substring(0, cut)'; TEXT_NEG=1 ;;
-  mmspad) neg_text 'val at = if (vocab.pad.isEmpty()) -1 else filtered.indexOf(vocab.pad, start)' 'val at = -1'; TEXT_NEG=1 ;;
-  mmscase) neg_text 'else normalized.append(one.lowercase())' 'else normalized.append(one)'; TEXT_NEG=1 ;;
-  noswap|nocontext|mmsnames) SOUND_NEG=1 ;;
+  noswap|nocontext|nokeep|givebackall) SOUND_NEG=1 ;;
   *) echo "unknown EV_NEG"; exit 2 ;;
 esac
 source "$ROOT/tools/verify/libjar.sh"
@@ -119,60 +115,28 @@ print("where the library's own stream() speaks the block with this model: %d blo
 sys.exit(1 if differ else 0)
 PYEOF
   echo "ninada text IDENTICAL"
+  run_app calibration
 fi
 
-# --- 2. MMS text
-if [[ " $SECTIONS " == *" mms "* ]]; then
-  MMS_LANGS="hin guj mar eng ben tam tel kan mal pan ory asm rus ara tha vie tur deu fra spa ell heb yor swh ind div mya khm lao ron $(awk -F'\t' '!/^#/ && (++n % 23 == 0) {print $1}' "$ROOT/app/src/main/assets/mms/voices.tsv")"
-  mkdir -p "$CACHE/vits-mms"
-  total=0; langs=0
-  for key in $MMS_LANGS; do
-    row=$(awk -F'\t' -v k="$key" '$1 == k' "$ROOT/app/src/main/assets/mms/voices.tsv")
-    [ -n "$row" ] || { echo "run.sh: $key is not in the MMS catalog"; exit 1; }
-    d="$CACHE/vits-mms/$key"
-    if [ ! -s "$d/tokens.txt" ] || [ ! -s "$d/hf/tokenizer_config.json" ]; then
-      mkdir -p "$d/hf"
-      enc=$(python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$key")
-      curl -sfL -m 120 -o "$d/tokens.txt" "$MMS_BASE/$enc/tokens.txt"
-      curl -sfL -m 120 -o "$d/hf/vocab.json" "https://huggingface.co/facebook/mms-tts-$enc/resolve/main/vocab.json"
-      curl -sfL -m 120 -o "$d/hf/special_tokens_map.json" "https://huggingface.co/facebook/mms-tts-$enc/resolve/main/special_tokens_map.json" || rm -f "$d/hf/special_tokens_map.json"
-      curl -sfL -m 120 -o "$d/hf/tokenizer_config.json" "https://huggingface.co/facebook/mms-tts-$enc/resolve/main/tokenizer_config.json"
-    fi
-    want=$(echo "$row" | cut -f7)
-    have=$(python3 -I -c 'import hashlib, sys; d = open(sys.argv[1], "rb").read(); print(hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest())' "$d/tokens.txt")
-    [ "$want" = "$have" ] || { echo "run.sh: $key tokens.txt is not the catalog's ($have, want $want)"; exit 1; }
-    [ -s "$WORK/texts.jsonl" ] || python3 -I "$HERE/texts.py" ninada "$WORK/texts.jsonl" > /dev/null
-    python3 -I "$HERE/texts.py" mms "$d/tokens.txt" "$WORK/texts.jsonl" "$WORK/mms-$key.jsonl"
-    run_app mms "$d/tokens.txt" "$WORK/mms-$key.jsonl" "$WORK/mms-$key-app.tsv" "${key%%-*}"
-    "$PY" -I "$HERE/ref.py" mms "$d/hf" "$WORK/mms-$key.jsonl" "$WORK/mms-$key-ref.tsv"
-    if ! cmp -s "$WORK/mms-$key-app.tsv" "$WORK/mms-$key-ref.tsv"; then
-      echo "mms $key: ids DIFFER"; diff "$WORK/mms-$key-app.tsv" "$WORK/mms-$key-ref.tsv" | head -4; caught
-    fi
-    total=$((total + $(wc -l < "$WORK/mms-$key-ref.tsv"))); langs=$((langs + 1))
-  done
-  echo "mms text: $total texts over $langs languages IDENTICAL to VitsTokenizer (tokens.txt = the catalog's)"
-  run_app calibration "$CACHE/vits-mms" $MMS_LANGS
-fi
 [ -n "$TEXT_NEG" ] && { echo "EV_NEG=$EV_NEG was NOT caught"; exit 1; }
 
-# --- 3. sound
+# --- 2. sound
 if [[ " $SECTIONS " == *" sound "* ]]; then
   run_app defaults > "$WORK/defaults"
   cat "$WORK/defaults"
   python3 -I - "$WORK/defaults" <<'PYEOF' || exit 1
 import sys
 # ninada 5.1.2 engine.stream: noise 0.56 for English else 0.40, its duration
-# noise min(0.80, noise x 1.10) for English else 0; Meta's MMS config.json:
-# noise_scale 0.667, noise_scale_duration 0.8; length 1 (rate 1) for both.
-want = {("ninada", "hi"): (0.40, 1.0, 0.0), ("ninada", "en"): (0.56, 1.0, 0.616), ("mms", "hin"): (0.667, 1.0, 0.8)}
+# noise min(0.80, noise x 1.10) for English else 0; length 1 (rate 1).
+want = {("ninada", "hi"): (0.40, 1.0, 0.0), ("ninada", "en"): (0.56, 1.0, 0.616)}
 for line in open(sys.argv[1]):
     fam, lang, *v = line.split()
     w = want[(fam, lang)]
     if any(abs(float(x) - y) > 1e-6 for x, y in zip(v, w)): sys.exit("defaults DIFFER: %s %s %s, want %s" % (fam, lang, v, w))
-print("defaults: the noise each family speaks with is its library's")
+print("defaults: the noise a Ninada voice speaks with is its library's")
 PYEOF
-  sound_one() {  # family lang url sha256 [tokens.txt]
-    local fam=$1 lang=$2 url=$3 sha=$4 tok=${5:-} name f
+  sound_one() {  # lang url sha256
+    local lang=$1 url=$2 sha=$3 name f
     name=$(echo "$url" | sed 's|.*/resolve/[0-9a-f]*/||; s|/|-|g')
     f="$CACHE/vits-models/$name"
     if [ ! -s "$f" ]; then
@@ -181,8 +145,8 @@ PYEOF
     fi
     [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$sha" ] || { echo "run.sh: $name is not the pinned file"; exit 1; }
     python3 -I "$HERE/texts.py" sound "$lang" "$WORK/sound-$name.jsonl"
-    run_app sound "$fam" "$lang" "$f" "$WORK/sound-$name.jsonl" "$WORK/s-$name" $tok
-    "$PY" -I "$HERE/ref.py" whole "$fam" "$f" "$WORK/s-$name/ids.tsv" "$WORK/s-$name/ref.bin"
+    run_app sound "$lang" "$f" "$WORK/sound-$name.jsonl" "$WORK/s-$name"
+    "$PY" -I "$HERE/ref.py" whole "$f" "$WORK/s-$name/ids.tsv" "$WORK/s-$name/ref.bin"
     "$PY" -I - "$WORK/s-$name" "$name" "$STREAM_TOL" <<'PYEOF' || caught
 import struct, sys
 import numpy as np
@@ -218,12 +182,7 @@ PYEOF
   }
   for path in ${VITS_NINADA_SOUND-onnx/hi.onnx onnx_mobile/hi_female.onnx onnx/en_female.onnx onnx_mobile/gu.onnx}; do
     lang=$(basename "$path" .onnx); lang=${lang%_female}
-    sound_one ninada "$lang" "$NINADA_BASE/$path" "$(sha "$path")"
-  done
-  for key in ${VITS_MMS_SOUND-hin guj}; do
-    d="$CACHE/vits-mms/$key"
-    [ -s "$d/tokens.txt" ] || { mkdir -p "$d"; curl -sfL -m 120 -o "$d/tokens.txt" "$MMS_BASE/$key/tokens.txt"; }
-    sound_one mms "$key" "$MMS_BASE/$key/model.onnx" "$(awk -F'\t' -v k="$key" '$1 == k {print $5}' "$ROOT/app/src/main/assets/mms/voices.tsv")" "$d/tokens.txt"
+    sound_one "$lang" "$NINADA_BASE/$path" "$(sha "$path")"
   done
 fi
 [ -n "$SOUND_NEG" ] && { echo "EV_NEG=$EV_NEG was NOT caught"; exit 1; }

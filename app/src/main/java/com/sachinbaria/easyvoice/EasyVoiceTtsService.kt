@@ -1272,7 +1272,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // voiceLoadFailed, by failureIsLasting.
     @Volatile private var voiceLoadLasting = false
     // THE IN-APP VOICE THE LAST LOAD CHOSE (owner, 2026-11-25: inbuilt Piper
-    // voices; 2026-11-26: Ninada's and MMS's beside them), or null when it chose
+    // voices; 2026-11-26: Ninada's beside them), or null when it chose
     // an engine's client. Such a voice is no engine in the pool: loadVoice sets
     // this instead of engineIndex (which it sets to -1), and speakChunk speaks
     // the chunk through PiperEngine -- its key, and the speaker of a Piper voice
@@ -1289,7 +1289,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun orderOf(generation: Int): Long = (instanceSerial.toLong() shl 32) or (generation.toLong() and 0xffffffffL)
     // What the utterance listener is built over for an in-app chunk: no client
     // (tts null), never in the pool; its name -- the in-app engine's (Piper,
-    // Ninada, MMS) -- is what speakingPkg holds while it speaks, so the
+    // Ninada) -- is what speakingPkg holds while it speaks, so the
     // listener's checks read it as they read an engine's. One per engine.
     private val inAppWrappers = HashMap<String, EngineWrapper>()
     private fun inAppWrapper(engine: String): EngineWrapper =
@@ -1309,7 +1309,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             loadVoiceImpl(pkg, locale, variant, dedicated, exact)
         } finally { if (!outer) insideLoadVoice.set(false) }
     }
-    // A language set up on an in-app voice (Piper, Ninada, MMS): the voice it
+    // A language set up on an in-app voice (Piper, Ninada): the voice it
     // names if it is on the phone, else the first one of its language
     // (InAppVoices.resolve). None at all is a failure waiting will not mend (the
     // voice was deleted): lasting. The voice is loaded into memory now, on
@@ -3545,10 +3545,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // and a TextToSpeech client for a name that is no installed engine binds
             // the DEFAULT engine -- Easy Voice itself (AOSP initTts). Those voices
             // are spoken in this process (PiperEngine); the engine
-            // list is the one source of clients. Supertonic's name (removed
-            // 2026-11-26) is no package either: a language still set up on it
-            // waits for the scan to move it (EngineFinder.repointUninstalled).
-            if (defaultEngine.isNotEmpty() && defaultEngine != InAppVoices.REMOVED_SUPERTONIC && defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine)) {
+            // list is the one source of clients. A removed in-app engine's name
+            // (Supertonic 2026-11-26, Meta MMS 2026-12-02) is no package either: a
+            // language still set up on one waits for the scan to move it
+            // (EngineFinder.repointUninstalled).
+            if (defaultEngine.isNotEmpty() && !InAppVoices.isRemoved(defaultEngine) && defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine)) {
                 rebuiltEngineList.add(0, defaultEngine)
             }
             if (rebuiltEngineList.isEmpty() && EngineFinder.builtInEngine.isNotEmpty()) {
@@ -5522,7 +5523,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
             }
             // A VOICE EASY VOICE SPEAKS ITSELF -- Piper's (owner, 2026-11-25),
-            // Ninada's or MMS's (2026-11-26): the chunk is spoken here, by
+            // Ninada's (2026-11-26): the chunk is spoken here, by
             // PiperEngine, with the same id, listener, commit and rate, pitch and
             // volume an engine's chunk gets; its end comes from its own track
             // (onDone at the last frame), and a failure is handed over like an
@@ -5833,7 +5834,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     //  SHUTDOWN
     // ==========================================================================
-    // THE IN-APP VOICES THE LANGUAGE LIST USES (Piper, Ninada, MMS), LOADED AS
+    // THE IN-APP VOICES THE LANGUAGE LIST USES (Piper, Ninada), LOADED AS
     // THE SERVICE STARTS (owner, 2026-11-25): a model takes a second or two to
     // load, and the first utterance after a reboot or a kill should not wait for
     // it. At most three (PiperEngine keeps three split voices, two whole), the
