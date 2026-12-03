@@ -8,70 +8,66 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## SHERPA-ONNX SPEAKS EVERY IN-APP VOICE; NINADA AND EASY VOICE'S OWN PIPER RUNTIME ARE GONE (owner, 2026-12-02, latest)
-*"Ninata pure pure Hata Do super tonic bhi pure pure Hata Do ke Maine Socha Hai Ki Sherpa library add karte hain ...
-ismein Sabhi voices aur Sabhi languages a Jata Hai ... isko hi integrate karo aur Sahi tarike se properli baki sab Hata
-Do"*, then *"Jo naya hai Vaisa hi Rakho na purane Ki Tarah Kyon karna hai ... upgrade hona hai"*. docs/INVARIANTS.md
-**#46** (rewritten), **#48 RETIRED**, invariants.sh **#38**. **Every section below about PiperEngine, PiperSplit,
-streaming, the stream clock, decoder working memory, Ninada, MMS or ONNX Runtime's aar is HISTORY.**
-- **sherpa-onnx 2.0.3** (k2-fsa, Apache-2.0), its Android aar with ONNX Runtime linked in (`libsherpa-onnx-jni.so`
-  per ABI, 16 KB aligned on arm64; empty manifest: no permission, no provider). Not on Maven: `tools/ci/sherpa.sh`
-  fetches the GitHub release asset into `app/libs` (gitignored) at the catalog's `sherpaOnnx` version and checks its
-  SHA-256 (7744a3a8...); all three CI jobs and `tools/bootstrap.sh` run it. ONNX Runtime 1.32.0's aar, its telemetry
-  provider removal and ACCESS_NETWORK_STATE removal are gone. proguard keeps `com.k2fsa.sherpa.onnx.**` (its JNI
-  reads config fields by name; the aar ships no rules) and `SherpaEngine$Sound.invoke(float[])`.
-- **Removed, whole:** `PiperEngine`, `PiperSplit`, `VitsVoices`, `VitsText`, the Ninada screen, its strings and tests,
-  `tools/verify/piper|vits|streamsched`, `tools/vits`, `lib_ort`. A phone that had them: `files/piper` (split voices --
-  sherpa-onnx needs the whole model, so they are downloaded again), `files/ninada`, `files/mms`, `files/supertonic`
-  deleted as the service starts (`SherpaVoices.deleteOldFiles`); a language on Ninada (`InAppVoices.REMOVED_NINADA`)
-  is moved by the next scan like MMS's and Supertonic's.
-- **New files:** `SherpaVoices.kt` (catalog: rhasspy's voices.json at run time, IhorShevchuk's, four pinned singles,
-  then `assets/sherpa/models.json`, each key once; per-file downloads checked by size + MD5/SHA-256/git blob hash;
-  `voice.json` last; rows per language and speaker), `SherpaEngine.kt` (load/keep 6 and 1.2 GB of files, preload that
-  steps aside for speech, speak, stop by order, level, `release(through)`), `SherpaConfig.kt` (pure: the plan per
-  family, pieces), `PiperText.kt` (PiperNative, eSpeak, the conversion), `SherpaVoicesActivity.kt` (the screen),
-  `tools/sherpa/catalog.py` (writes the asset; `--check` in check-all, skipped without its cache).
-- **The engine name stays `com.sachinbaria.easyvoice.piper`** (`SherpaVoices.ENGINE`, shown as "Sherpa-ONNX"), so a
-  language set up on an in-app voice stays set up; invariants #38 fails if the name changes.
-- **Phonemes are the NEWEST Piper's** (the owner's "naya"): sherpa-onnx 2.0 dropped eSpeak NG, its own app uses
-  piper-phonemize 1.6.1 (older eSpeak: 1,503 of 4,599 phoneme strings differ from piper-tts 1.8.0), so the app gives
-  sherpa-onnx `phonemeCodepoints` from its own eSpeak bridge at piper1-gpl's commit. Rhasspy's newest voices carry
-  two-code-point vowel clusters ("aɪ"); sherpa-onnx reads one code point a token, so each gets a private-use code point
-  in tokens.txt and in the phonemes (`Tokens.merge`).
-- **The catalog: 110 sherpa-onnx models** (Piper 28, Coqui 26, VITS 19, Mimic 3 13, MMS 8, Matcha 5, Kokoro 4, Kitten
-  3, Inflect 2, MeloTTS 2) beside rhasspy's ~190 Piper voices and IhorShevchuk's. Kokoro is offered for its English and
-  Chinese speakers only (sherpa-onnx's own scope). Screen: Language, Voice (with its family: "rohan, Piper"), Quality
-  (with its size), Speaker (a voice of several; a multilingual one's speakers of that language), Preview where the
-  source publishes a recording, Download/Cancel/Delete. Hub: "Sherpa-ONNX voices" and "Downloaded voices" (grouped
-  by family).
-- **Two real defects found by the proof, both fixed:** the catalog left out rule FSTs the Chinese/Cantonese configs
-  name (sherpa-onnx refuses such a config) -- every file a config names is now in its download; and Kitten's Generate
-  never calls the callback -- a run whose callback said nothing is played from what it returns. Also fixed: the
-  IhorShevchuk configs have no English language name and sherpa-onnx refuses an empty "language" (now the code), and
-  `release()` used to stop through Long.MAX_VALUE - 1, silencing every later service instance's in-app chunks in the
-  same process (now the instance's own `orderOf(-1)`).
-- **Found reading the new code once more, fixed:** a voice's key is its folder on the phone and the lists come
-  from the network (rhasspy's and a THIRD PARTY's collection), and Delete removes a voice's folder whole -- a key with a
-  path separator, "." or ".." (or "#", which splits a variant) now makes the entry unusable (`SherpaVoices.plainName`;
-  every real key passes, "pt_PT-tugão-medium" included), as does a bundled model's file name that is not a plain name;
-  and a network entry can no longer pass itself off as a bundled sherpa-onnx model or choose its own download base
-  (`parseCatalog` drops its "sherpa" plan and sets the base itself). Voice setup's variant labels are the in-app
-  engine's only. Same day: **Compose BOM 2026.11.01 -> 2026.12.00** (released that day; lint's GradleDependency is an
-  error under warningsAsErrors): compose ui/foundation/runtime/animation 1.13.0 -> 1.13.1, material3 1.5.0 unchanged.
-- **What it costs, stated:** sherpa-onnx has no streamed VITS, so a piece is made whole before it is heard. Measured,
-  x86 4 threads: a label 28-76 ms (medium/low voices; 243 ms "high"), a 90-character sentence 130-400 ms medium,
-  0.6-1.9 s "high" (the old streamed Piper: ~63-74 ms). Families: Matcha, Mimic 3, Inflect, MeloTTS, Coqui-text 0.03-0.35
-  s to the first sound of a sentence; MMS 0.8 s; Coqui English 1.7 s; Kitten 1.5 s (it returns its whole sound at the
-  end); Kokoro 2.4-3.7 s. A phone is slower. Old Piper downloads must be downloaded again.
-- **Proof:** NEW `tools/verify/sherpa/run.sh`. 1: eight Piper voices (hi rohan and mr google with clusters, 9 and 65
-  speakers, kathleen low, lessac high, uk ukrainian_tts "text", gu arjun and de dii from IhorShevchuk), converted and
-  spoken by the app's own PiperText/SherpaConfig on sherpa-onnx's desktop build, noise 0, against piper-tts 1.8.0:
-  phonemes, pieces and samples IDENTICAL (dii fp16: 41.2 dB, lengths identical); `EV_NEG=noflag|nonfd|nocluster|
-  nopieces|nometa` FAIL. 2: one model of each of 12 family/frontend shapes speaks. speakpipe 20,000 vs HEAD 0 differ;
-  prefetch 400,000 / voicenow 3x400,000 0 differ; invert, restore, enginefinder, scansched pass; check-all ALL PASS
-  (Gradle 9.9.2 compile 0/0, lint No issues, minSdk 27 allowlisted); selftest EVERY CHECK FIRES. New accessibility
-  cases: the Sherpa screen (loading, list failed with the bundled models still offered, downloaded, downloading, a
-  voice of several speakers), the two-button hub, the downloaded list by family. On a phone only: real latency, RAM.
+## PIPER ALONE, SPOKEN AS PIPER SPEAKS; SHERPA-ONNX AND NINADA GONE; NO SELF-MADE LAYER ON PIPER (owner, 2026-12-03, latest)
+*"Vahi build wala source code Rakho jismein sirf Humne Piper voices Rakhe the ... onley paper voice hi acche kam kar de
+yah Sher per vagaira acche se kam nahin kar raha hai ... Jo library aur jo Kuchh update karne layak hai vah update Kar
+Lijiye"*, then, stopping work in progress: *"Nahin Nahin Aisa mat karo yaar ... Jo actual mein jo paper ka jo system
+hai theek hai Vaisa hi Rakho ... Android mein bilkul runtime per Rakho Sari Sari chijen ... Ham Khud modify karne ki
+Jaenge na to ulta Sidha ho jaega aur jo chij hai Hath se likhi Hai ... jo bhi library Jo Kuchh available hai Usi Se
+Hi karvaiye"*. docs/INVARIANTS.md **#46** (four new paragraphs), **#48 RETIRED** (Ninada).
+**sherpa-onnx spoke every in-app voice for ONE build (1037, bdf8edd, 2026-12-02) and is gone; its section went with
+it (git history has it). Every Ninada and MMS section below is HISTORY.**
+- **The tree:** build 1036's (4f01e3c, the last before sherpa-onnx) with Ninada removed whole -- Piper's voices alone,
+  as build 1033 (a4a90b2, the last green run) had them, with every later request kept (Google mode = Google's TTS,
+  Downloaded voices list, decoder memory, six voices loaded, a preload stepping aside, a heavy decoder's chunks keeping
+  up). `PiperSplit.kt` is 1033's (Piper only, without Ninada's int8 weight chain). sherpa-onnx was undone by reverting
+  bdf8edd (its aar, catalog, screens, tools/ci/sherpa.sh and harness are gone). Removed with Ninada: VitsVoices,
+  VitsText, NinadaVoicesActivity, its strings/manifest entry/tests, tools/verify/vits, tools/vits.
+- **Phones that had them:** `files/supertonic`, `files/mms`, `files/ninada`, `files/sherpa` deleted as the service
+  starts (`InAppVoices.deleteRemovedFiles`) -- after sherpa-onnx's PIPER voices are taken back into `files/piper`
+  (`PiperVoices.adoptSherpaVoices`: that build appended sherpa-onnx's metadata to a Piper model, so the model is cut
+  to its published size and checked by its published hash, as a download is), so they are not downloaded again. A
+  language on Ninada (`REMOVED_NINADA`) or MMS is moved by the next scan. sherpa-onnx kept Piper's engine name.
+- **Builds 1034 to 1037 were red ONLY in CI's accessibility job, at lint** (the APKs were published every time): Gradle
+  9.9.3 came out (AndroidGradlePluginVersion) and then Kotlin 2.5.0 (NewerVersionAvailable on the compose plugin), both
+  errors under warningsAsErrors. Now **Gradle 9.9.3** (`./gradlew wrapper`: properties, SHA-256 4f2135b7..., wrapper
+  jar 621008af = Gradle's own 9.9.3 jar), **Kotlin 2.5.0** (and its Compose plugin), **Compose BOM 2026.12.00**
+  (compose 1.13.1, material3 1.5.0). Everything else re-checked against its maven-metadata / repository2-3.xml and
+  current: AGP 9.5.3, core 1.19.1, lifecycle 2.11.1, coroutines 1.11.0, activity 1.13.0, datastore 1.3.0, ORT 1.32.0,
+  okio 3.18.2, serialization 1.13.0, every constraint, NDK 30.0.16248370, CMake 4.1.2, build-tools 37.0.0, platform 37.2.
+- **NO SELF-MADE LAYER ON PIPER'S STEPS.** On this request a "made ahead" synthesis (the next chunk made while the
+  one before played, taken over by its request) and a memory of sounds played again were written and REMOVED before
+  they shipped, at the owner's word above. What is spoken is made from its request, at its turn, by Piper's steps.
+  Do not add either back unless the owner asks.
+- **Fixed on the way (found reading the code for the sherpa build, all real in 1036 too):** `PiperEngine.release()`
+  stopped through `Long.MAX_VALUE - 1`, and the stop mark is the player's for the process: every later service
+  instance's Piper chunks were taken as stopped -- silent until the process died (now `release(orderOf(-1))`); a
+  network list's key could leave its folder (path separator, ".", "..", NUL; "#" splits a variant) and Delete removes
+  a folder whole (`plainName`); a network entry could name its own download base (`parseCatalog` sets it);
+  `InAppVoices.variantLabel` named other engines' variants with Piper's labels (now Piper's only).
+- **libpiper, read at the source (OHF-Voice/piper1-gpl master 6438813, 2026-12-02), for "hath se likhi chij ->
+  library":** Piper ships the C/C++ library libpiper (`piper.h`: `piper_create`, `piper_synthesize_start`,
+  `piper_synthesize_next`; streaming when `model.encoder.onnx` + `model.decoder.onnx` sit beside the model) and lists
+  ONE Java binding, jvoice-project/piper-jni -- desktop only (Windows, Linux, macOS; no Android). There is no Android
+  build of Piper: libpiper's CMake fetches ONNX Runtime for desktop platforms only. What it does differently from the
+  engine here, each read in piper.cpp: one chunk per SENTENCE (the owner rejected sentence-by-sentence reading on
+  2026-11-25: the model's own half-second pause at every sentence end); `espeak_Initialize` in every `piper_create`
+  and `espeak_Terminate` in every `piper_free` (eSpeak NG is one per process: freeing one voice ends eSpeak for the
+  others, so only one voice at a time is safe); no way to stop a run (no RunOptions: a whole sentence, or a decoder
+  chunk, runs to its end after a swipe); raw samples, not scaled (Piper's Python scales each sentence to its peak;
+  kathleen-low's raw peak is about 0.2); no `allow_spinning` 0 (measured 43 ms against 15 for a first chunk);
+  ORT_ENABLE_BASIC; a split needs Python's `onnx` (the Android split here is `PiperSplit`). libpiper's own eSpeak pin
+  is OLDER (212928b, 2025-03-22) than piper-tts 1.8.0's (724808c, 2026-04-06), which this app builds. Using it means
+  building piper.cpp for Android ourselves; whether to, given the above, is the owner's call (asked in the report).
+- **Proof:** `tools/verify/piper/run.sh` ALL PASS -- ids 21,567 pieces over 183 voices IDENTICAL to piper-tts 1.8.0;
+  hi rohan (4,195,328 samples) and en kathleen (2,941,440) IDENTICAL; seven voices split by the app (rohan, kathleen,
+  vivos x_low, mr google, lessac high, de dii fp16, gu arjun): latent and decoder vs Piper's own split differ by 0,
+  streamed within 4.1e-6 / 3.4e-7 / 2.0e-6 / 1.5e-6 / 1.3e-5 / 1.2e-4 (fp16) / 5.4e-6 of the whole model. Against
+  4f01e3c (the 1036 tree): speakpipe 40,000 scenarios 0 differ, 0 hangs, silences identical; voicenow 3x400,000 0
+  differ; prefetch 400,000 0 differ. streamsched ALL PASS (first sound and fast decoders identical to libpiper);
+  enginefinder 256,966 IDENTICAL; invert, restore, scansched pass. check-all ALL PASS (Gradle 9.9.3 compile app +
+  androidTest + baselineprofile 0/0, lint No issues), selftest EVERY CHECK FIRES. On a phone only: the sherpa-onnx
+  voices taken back, and that the six loaded voices fit.
 
 ## DOWNLOADED VOICES LIST; EVERY VOICE KEEPS ITS DECODER MEMORY; SIX STAY LOADED; HEAVY DECODERS' CHUNKS KEEP UP (owner, 2026-12-02)
 *"Jo run time per Kam Nahin kar raha hai ya FIR Jo fast Nahin Hai ... voice switching Ho language switching ... Jaise

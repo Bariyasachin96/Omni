@@ -17,3 +17,7 @@ libjar() {
 }
 lib_collection() { libjar collection https://dl.google.com/android/maven2 androidx/collection collection-jvm; }
 lib_okio() { libjar okio https://repo1.maven.org/maven2 com/squareup/okio okio-jvm; }
+# ONNX Runtime's desktop jar (its classes are the Android aar's, ai.onnxruntime,
+# with the native library for the desktop inside): the Piper harness runs the
+# app's inference code on it (tools/verify/piper).
+lib_ort() { libjar onnxruntime https://repo1.maven.org/maven2 com/microsoft/onnxruntime onnxruntime; }

@@ -3,13 +3,12 @@ package com.sachinbaria.easyvoice
 import android.content.Context
 
 // ==========================================================================
-//  THE VOICES EASY VOICE SPEAKS ITSELF: since 2026-12-02 every one is spoken by
-//  sherpa-onnx (SherpaVoices, SherpaEngine) -- Piper's voices and the rest of
-//  sherpa-onnx's families -- at the owner's word ("Ninata pure pure Hata Do super
-//  tonic bhi pure pure Hata Do ... Sherpa library add karte hain ... isko hi
-//  integrate karo aur Sahi tarike se properli baki sab Hata Do").
-//  Before it: Easy Voice's own Piper (2026-11-25 to 2026-12-02), Supertonic
-//  (2026-11-25 to 26), Ninada and Meta MMS (2026-11-26 to 2026-12-02).
+//  THE VOICES EASY VOICE SPEAKS ITSELF: Piper's (PiperVoices, PiperEngine) --
+//  only Piper's (owner, 2026-12-03: "onley paper voice hi acche kam kar de yah
+//  Sher per vagaira acche se kam nahin kar raha hai").
+//  Beside them, each removed at the owner's word: Supertonic (2026-11-25 to 26),
+//  Ninada and Meta MMS (2026-11-26 to 2026-12-02), and for one build on
+//  2026-12-02 sherpa-onnx, which spoke them all.
 //
 //  An in-app engine is an engine NAME, not a package: a voice row of one is spoken in this
 //  process, and no TextToSpeech client may ever be built for one (AOSP's initTts
@@ -23,7 +22,8 @@ object InAppVoices {
     // in the settings (EngineFinder.repointUninstalled moves such a language to
     // the first voice the scan found for it, whatever its Backup TTS switch says:
     // the engine went with an update, not with the user) and its name for the log.
-    // Their folders are deleted as the service starts (SherpaVoices.deleteOldFiles).
+    // sherpa-onnx kept Piper's engine name, so a language set up on it is a Piper
+    // language again.
     const val REMOVED_SUPERTONIC = "com.sachinbaria.easyvoice.supertonic"
     const val REMOVED_MMS = "com.sachinbaria.easyvoice.mms"
     const val REMOVED_NINADA = "com.sachinbaria.easyvoice.ninada"
@@ -33,69 +33,85 @@ object InAppVoices {
         REMOVED_NINADA -> "Ninada"
         else -> "Supertonic"
     }
-    @JvmStatic fun deleteRemovedFiles(ctx: Context) = SherpaVoices.deleteOldFiles(ctx)
 
-    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == SherpaVoices.ENGINE
+    // As the service starts (off its main thread): the folders the removed
+    // engines downloaded to are deleted -- after sherpa-onnx's Piper voices are
+    // taken back into Piper's own folder (PiperVoices.adoptSherpaVoices), so a
+    // voice downloaded with that build is not downloaded again.
+    @JvmStatic fun deleteRemovedFiles(ctx: Context) {
+        try { PiperVoices.adoptSherpaVoices(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voices from sherpa-onnx: " + ex.toString()) }
+        for (dir in listOf("supertonic", "mms", "ninada", "sherpa")) {
+            try { java.io.File(ctx.filesDir, dir).let { if (it.exists()) it.deleteRecursively() } } catch (_: Throwable) {}
+        }
+    }
 
-    @JvmStatic fun engineName(pkg: String?): String? = if (pkg == SherpaVoices.ENGINE) SherpaVoices.ENGINE_NAME else null
+    @JvmStatic fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
+
+    @JvmStatic fun engineName(pkg: String?): String? = if (pkg == PiperVoices.ENGINE) PiperVoices.ENGINE_NAME else null
 
     // The voice rows of everything downloaded, for the scan's list.
     @JvmStatic fun rows(ctx: Context): List<EngineFinder.ScanVoice> =
-        try { SherpaVoices.rows(ctx) } catch (_: Throwable) { emptyList() }
+        try { PiperVoices.rows(ctx) } catch (_: Throwable) { emptyList() }
 
     // Whether anything of the engine is on the phone: a voice.
     @JvmStatic fun hasVoices(ctx: Context, pkg: String): Boolean =
-        pkg == SherpaVoices.ENGINE && SherpaVoices.installed(ctx).isNotEmpty()
+        pkg == PiperVoices.ENGINE && PiperVoices.installed(ctx).isNotEmpty()
 
-    // A variant as the Voice setup screen shows it.
+    // A variant as the Voice setup screen shows it: a Piper voice's name and
+    // quality. Any other engine's variant is shown as it is.
     @JvmStatic fun variantLabel(ctx: Context, pkg: String?, variant: String): String =
-        if (isInApp(pkg)) SherpaVoices.variantLabel(ctx, variant) else variant
+        if (isInApp(pkg)) PiperVoices.variantLabel(ctx, variant) else variant
 
-    // THE VOICE A LANGUAGE SET UP ON THE IN-APP ENGINE SPEAKS WITH: the engine,
-    // the voice's key (SherpaEngine's), the speaker of a voice with several (-1:
-    // the voice's own default), and its name for the log. null: nothing of the
-    // engine for the language is on the phone.
+    // THE VOICE A LANGUAGE SET UP ON PIPER SPEAKS WITH: the engine, the voice's
+    // key (PiperEngine's), the speaker of a voice with several (-1 otherwise),
+    // and its name for the log. null: no Piper voice for the language is on the
+    // phone.
     class Choice(val engine: String, val key: String, val speaker: Long, val label: String)
     @JvmStatic fun resolve(ctx: Context, pkg: String, locale: java.util.Locale, variant: String): Choice? {
-        if (pkg != SherpaVoices.ENGINE) return null
-        val voice = SherpaVoices.resolve(ctx, locale, variant) ?: return null
-        val speaker = SherpaVoices.speakerFor(voice, locale, variant)
-        return Choice(pkg, voice.key, speaker, SherpaVoices.ENGINE_NAME + " " + voice.key + if (speaker >= 0) "#$speaker" else "")
+        if (pkg != PiperVoices.ENGINE) return null
+        val voice = PiperVoices.resolve(ctx, locale, variant) ?: return null
+        val speaker = if (PiperVoices.keyOf(variant) == voice.key) PiperVoices.speakerOf(variant) else -1L
+        return Choice(pkg, voice.key, speaker, PiperVoices.ENGINE_NAME + " " + voice.key)
     }
 
-    // The Test button's sentence for an in-app voice (it has no engine app to
+    // The keys of every downloaded voice (for the service's start: one not yet
+    // split for streaming is split then).
+    @JvmStatic fun allKeys(ctx: Context): List<String> = PiperVoices.installed(ctx).map { it.key }
+
+    // Whether a voice is split for streaming (PiperEngine.prepare otherwise).
+    @JvmStatic fun isSplit(ctx: Context, key: String): Boolean = PiperVoices.splitInfo(ctx, key) != null
+
+    // The Test button's sentence for a Piper voice (there is no engine app to
     // ask): Piper's own test sentence for the language.
-    @JvmStatic fun sample(ctx: Context, locale: java.util.Locale): String = SherpaVoices.sample(ctx, locale)
+    @JvmStatic fun sample(ctx: Context, locale: java.util.Locale): String = PiperVoices.sample(ctx, locale)
 
     // ----- THE DOWNLOADED VOICES SCREEN (owner, 2026-12-02: "downloaded voice ...
     // list Nahin dikh rahi hai ... delete voice ka ... button ... Jab fir se
     // Dekhte Hain To Nahin Dikhta Hai ... uski Ek vaisi list honi chahie") -----
 
-    // A voice's language as the download screens name it: "Hindi, India" (a
-    // voice of several languages: the one given).
-    @JvmStatic fun languageLabel(ctx: Context, voice: SherpaVoices.Voice, locale: java.util.Locale = voice.locale): String {
-        val own = locale == voice.locale
-        val name = LangStore.languageName(locale).ifEmpty { if (own) voice.nameEnglish.ifEmpty { locale.language } else locale.language }
-        val country = LangStore.countryName(locale.country).ifEmpty { if (own) voice.countryEnglish else locale.country }
+    // A voice's language as the download screens name it: "Hindi, India".
+    @JvmStatic fun languageLabel(ctx: Context, voice: PiperVoices.Voice): String {
+        val name = LangStore.languageName(voice.locale).ifEmpty { voice.nameEnglish }
+        val country = LangStore.countryName(voice.locale.country).ifEmpty { voice.countryEnglish }
         return if (country.isEmpty()) name else ctx.getString(R.string.name_and_detail, name, country)
     }
 
-    // The voice, its family and its quality: "rohan, Piper, Medium".
-    @JvmStatic fun voiceLabel(ctx: Context, voice: SherpaVoices.Voice): String =
-        ctx.getString(R.string.name_and_detail, SherpaVoices.nameWithFamily(ctx, voice), SherpaVoices.qualityLabel(ctx, voice.quality))
+    // The voice and its quality: "rohan, Medium".
+    @JvmStatic fun voiceLabel(ctx: Context, voice: PiperVoices.Voice): String =
+        ctx.getString(R.string.name_and_detail, voice.name, PiperVoices.qualityLabel(ctx, voice.quality))
 
-    // Both: "Hindi, India, rohan, Piper, Medium" -- what the list, its Delete
-    // button and the deleted message say.
-    @JvmStatic fun fullLabel(ctx: Context, voice: SherpaVoices.Voice): String =
+    // Both: "Hindi, India, rohan, Medium" -- what the list, its Delete button and
+    // the deleted message say.
+    @JvmStatic fun fullLabel(ctx: Context, voice: PiperVoices.Voice): String =
         ctx.getString(R.string.name_and_detail, languageLabel(ctx, voice), voiceLabel(ctx, voice))
 
-    // Its files' size on the phone.
+    // Its files' size on the phone (the two halves, once split for streaming).
     @JvmStatic fun sizeOnPhone(ctx: Context, key: String): Long = try {
-        SherpaVoices.voiceDir(ctx, key).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        PiperVoices.voiceDir(ctx, key).walkTopDown().filter { it.isFile }.sumOf { it.length() }
     } catch (_: Throwable) { 0L }
 
     // Off the phone, and out of memory.
-    @JvmStatic fun delete(ctx: Context, key: String) = SherpaVoices.delete(ctx, key)
+    @JvmStatic fun delete(ctx: Context, key: String) = PiperVoices.delete(ctx, key)
 
     // The languages of the language list that speak with the voice now (so its
     // row can say so before it is deleted). The entries are copied under the
@@ -117,8 +133,8 @@ object InAppVoices {
         return out
     }
 
-    // Ends the engine's requests up to `order` (its synthesis and its track).
+    // Ends Piper's requests up to `order` (its inference and its track).
     @JvmStatic fun stop(pkg: String, order: Long) {
-        if (isInApp(pkg)) SherpaEngine.stop(order)
+        if (isInApp(pkg)) PiperEngine.stop(order)
     }
 }

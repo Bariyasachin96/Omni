@@ -134,10 +134,8 @@ class Svc(val engines: List<FakeEngine>) {
     var voiceLoadLasting = false
     // The inbuilt Piper voices (2026-11-25): no engine here is Piper.
     var piperChoice: Any? = null
-    // ... sherpa-onnx's since 2026-12-02 (the new code's name for it)
-    var inAppChoice: Any? = null
     fun loadPiper(locale: java.util.Locale, variant: String) { error("no Piper engine in this harness") }
-    // and Ninada (2026-11-26): the new code loads every in-app voice through one function
+    // (and, 2026-11-26 to 2026-12-02, Ninada): the new code loads every in-app voice through one function
     fun loadInApp(engine: String, locale: java.util.Locale, variant: String) { error("no in-app engine in this harness") }
     val insideLoadVoice = ThreadLocal<Boolean>()
     var synthesisGeneration = 0
@@ -308,7 +306,7 @@ object PiperVoices {
 }
 
 // Which engine names are voices Easy Voice speaks itself (the app's
-// InAppVoices.isInApp): Piper and Ninada. No engine of this harness is one.
+// InAppVoices.isInApp): Piper. No engine of this harness is one.
 object InAppVoices {
-    fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE || pkg == "com.sachinbaria.easyvoice.ninada"
+    fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
 }

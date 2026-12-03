@@ -944,116 +944,105 @@ class AccessibilityChecksTest {
         check { VoiceScreen(1, 2, { }, appPkg = "com.example.chat", appName = "com.example.chat") { null } }
     }
 
-    // THE DOWNLOAD SHERPA-ONNX VOICES SCREEN (owner, 2026-11-25; sherpa-onnx's
-    // since 2026-12-02), in each of its states: the list loading, the network
-    // list failed (its Try again button, the voices that come with the app still
-    // offered), the chooser with a voice on the phone (Delete and the
-    // "Downloaded" line), a download running (Cancel and the progress line), and
-    // a voice of several languages and speakers on the phone (Kokoro: the screen
-    // opens on it, its Speaker dropdown shown). The catalog is two voices in
-    // rhasspy's own voices.json shape, standing in for the network, and the
-    // sherpa-onnx models the app carries (assets/sherpa/models.json).
-    private val sherpaModels: List<SherpaVoices.Voice> by lazy {
-        val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        ctx.assets.open("sherpa/models.json").use { SherpaVoices.parseSherpa(it.readBytes().decodeToString()) }
-    }
-    private val sherpaCatalog: List<SherpaVoices.Voice> by lazy {
+    // THE DOWNLOAD PIPER VOICES SCREEN (owner, 2026-11-25), in each of its
+    // states: the list loading, the list failed (its Try again button), the
+    // chooser with a voice on the phone (Delete and the "Downloaded" line), and
+    // a download running (Cancel and the progress line). A catalog of two
+    // voices in rhasspy's own voices.json shape stands in for the network.
+    private val piperCatalog: List<PiperVoices.Voice> by lazy {
         fun entry(key: String, name: String, quality: String, code: String, family: String, english: String, country: String) = """
             "$key": {"key": "$key", "name": "$name", "quality": "$quality", "num_speakers": 1,
               "language": {"code": "$code", "family": "$family", "region": "${code.substringAfter('_')}",
                 "name_native": "$english", "name_english": "$english", "country_english": "$country"},
               "files": {"$family/$code/$name/$quality/$key.onnx": {"size_bytes": 63000000, "md5_digest": ""},
                         "$family/$code/$name/$quality/$key.onnx.json": {"size_bytes": 5000, "md5_digest": ""}}}"""
-        SherpaVoices.parseCatalog("{" +
+        PiperVoices.parseCatalog("{" +
             entry("en_US-kathleen-low", "kathleen", "low", "en_US", "en", "English", "United States") + "," +
-            entry("hi_IN-rohan-medium", "rohan", "medium", "hi_IN", "hi", "Hindi", "India") + "}") + sherpaModels
+            entry("hi_IN-rohan-medium", "rohan", "medium", "hi_IN", "hi", "Hindi", "India") + "}")
     }
-    private fun sherpaScreen(catalog: List<SherpaVoices.Voice>?, failed: Boolean = false, installed: Set<String> = emptySet(),
-                             downloads: Map<String, SherpaVoices.Progress> = emptyMap()) {
+    private fun piperScreen(catalog: List<PiperVoices.Voice>?, failed: Boolean = false, installed: Set<String> = emptySet(),
+                            downloads: Map<String, PiperVoices.Progress> = emptyMap()) {
         check {
-            SherpaVoicesScreen(catalog, failed, installed, downloads, emptyMap(), null,
+            PiperVoicesScreen(catalog, failed, installed, downloads, emptyMap(), null,
                 onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { })
         }
     }
 
     @Test
-    fun sherpaVoicesLoading() {
-        sherpaScreen(null)
+    fun piperVoicesLoading() {
+        piperScreen(null)
     }
 
     @Test
-    fun sherpaVoicesListFailed() {
-        org.junit.Assert.assertTrue("the app carries no sherpa-onnx models", sherpaModels.isNotEmpty())
-        sherpaScreen(sherpaModels, failed = true)
+    fun piperVoicesListFailed() {
+        piperScreen(null, failed = true)
         rule.onNodeWithContentDescription("Try again").assertExists()
-        rule.onNodeWithContentDescription("Download").assertExists()
     }
 
     @Test
-    fun sherpaVoicesDownloaded() {
-        sherpaScreen(sherpaCatalog, installed = setOf("hi_IN-rohan-medium"))
+    fun piperVoicesDownloaded() {
+        piperScreen(piperCatalog, installed = setOf("en_US-kathleen-low"))
         rule.onNodeWithContentDescription("Preview").assertExists()
         rule.onNodeWithContentDescription("Delete").assertExists()
     }
 
     @Test
-    fun sherpaVoicesDownloading() {
-        sherpaScreen(sherpaCatalog, downloads = mapOf("en_US-kathleen-low" to SherpaVoices.Progress(50, 100)))
+    fun piperVoicesDownloading() {
+        piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(50, 100)))
         rule.onNodeWithContentDescription("Cancel download").assertExists()
+        rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
     }
 
-    @Test
-    fun sherpaVoicesSeveralSpeakers() {
-        val kokoro = sherpaModels.first { it.engineFamily == "Kokoro" }
-        sherpaScreen(sherpaCatalog, installed = setOf(kokoro.key))
-        rule.onNodeWithContentDescription("Delete").assertExists()
-        rule.onNodeWithContentDescription("Speaker", substring = true).assertExists()
-    }
-
-    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; one button for every voice
-    // Easy Voice speaks itself since 2026-12-02, beside Downloaded voices): no
-    // button of a removed engine is left.
+    // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Downloaded voices came on
+    // 2026-12-02; since 2026-12-03 Piper's voices alone -- Ninada and MMS stood
+    // beside them until 2026-12-02): its two buttons, each with its sentence, and
+    // no button of a removed engine.
     @Test
     fun downloadVoicesScreen() {
-        check { DownloadVoicesScreen(onSherpa = { }, onDownloaded = { }) }
-        rule.onNodeWithContentDescription("Sherpa-ONNX voices").assertExists()
+        check { DownloadVoicesScreen(onPiper = { }, onDownloaded = { }) }
+        rule.onNodeWithContentDescription("Piper voices").assertExists()
         rule.onNodeWithContentDescription("Downloaded voices").assertExists()
-        rule.onNodeWithContentDescription("Piper voices").assertDoesNotExist()
         rule.onNodeWithContentDescription("Ninada voices").assertDoesNotExist()
+        rule.onNodeWithContentDescription("MMS voices by Meta").assertDoesNotExist()
     }
 
     // THE DOWNLOADED VOICES SCREEN (owner, 2026-12-02: "uski Ek vaisi list honi
     // chahie ... Jahan se Ham voice isko delete Kar Paye"): every voice on the
-    // phone under its family's heading, each Delete button named for its voice
+    // phone under Piper's heading, each Delete button named for its voice
     // (several share the word, so DuplicateSpeakableTextCheck would otherwise
     // flag them); the empty list; the list still being read.
     @Test
     fun downloadedVoicesScreen() {
         check {
             DownloadedVoicesScreen(
-                families = listOf(
-                    "Kokoro" to listOf(DownloadedVoiceRow("kokoro-int8-multi-lang-v1_0", "English, United States, Kokoro 1.0, int8", "130 MB on the phone, Used for English")),
-                    "Piper" to listOf(
-                        DownloadedVoiceRow("hi_IN-rohan-medium", "Hindi, India, rohan, Piper, Medium", "61 MB on the phone, Used for Hindi"),
-                        DownloadedVoiceRow("en_US-kathleen-low", "English, United States, kathleen, Piper, Low", "20 MB on the phone")
-                    )
+                piper = listOf(
+                    DownloadedVoiceRow("hi_IN-rohan-medium", "Hindi, India, rohan, Medium", "61 MB on the phone, Used for Hindi"),
+                    DownloadedVoiceRow("en_US-kathleen-low", "English, United States, kathleen, Low", "20 MB on the phone")
                 ),
                 onDelete = { }
             )
         }
-        rule.onNodeWithContentDescription("Delete Hindi, India, rohan, Piper, Medium").assertExists()
-        rule.onNodeWithContentDescription("Delete English, United States, kathleen, Piper, Low").assertExists()
-        rule.onNodeWithContentDescription("Delete English, United States, Kokoro 1.0, int8").assertExists()
+        rule.onNodeWithContentDescription("Delete Hindi, India, rohan, Medium").assertExists()
+        rule.onNodeWithContentDescription("Delete English, United States, kathleen, Low").assertExists()
     }
 
     @Test
     fun downloadedVoicesEmpty() {
-        check { DownloadedVoicesScreen(families = emptyList(), onDelete = { }) }
-        rule.onNodeWithText("No voices are downloaded yet. Download them from Sherpa-ONNX voices.").assertExists()
+        check { DownloadedVoicesScreen(piper = emptyList(), onDelete = { }) }
+        rule.onNodeWithText("No voices are downloaded yet. Download them from Piper voices.").assertExists()
     }
 
     @Test
     fun downloadedVoicesLoading() {
-        check { DownloadedVoicesScreen(families = null, onDelete = { }) }
+        check { DownloadedVoicesScreen(piper = null, onDelete = { }) }
+    }
+
+    // THE SCREEN OPENS ON A DOWNLOADED VOICE (owner, 2026-12-02): Hindi's voice
+    // is on the phone and Hindi comes after English in the list -- the dropdowns
+    // move to it, so its Delete button is in front without one being touched.
+    @Test
+    fun piperVoicesOpensOnDownloaded() {
+        piperScreen(piperCatalog, installed = setOf("hi_IN-rohan-medium"))
+        rule.onNodeWithContentDescription("Delete").assertExists()
     }
 }

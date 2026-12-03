@@ -1698,95 +1698,132 @@ Logs (same day): when logging is switched on, the first lines are the build, the
 engine's state with any refusal and the engine's own answers at that refusal (`refusedWhy`, printed again with
 every "again -- kept"); the prefetch line says when the engine refused the language.
 
-## 46. An in-app voice is spoken in this process, by sherpa-onnx, and is never an engine client
+## 46. A Piper voice is spoken in this process and is never an engine client
 
 Owner, 2026-11-25 (*"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... Koi compiler app
-Kuchh Bhi Nahin ... ek hi app Mein Sab Kuchh"*), and 2026-12-02 (*"Ninata pure pure Hata Do super tonic bhi pure pure
-Hata Do ... Sherpa library add karte hain ... ismein Sabhi voices aur Sabhi languages a Jata Hai ... isko hi integrate
-karo aur Sahi tarike se properli baki sab Hata Do"*; then *"Jo naya hai Vaisa hi Rakho ... upgrade hona hai"*).
+Kuchh Bhi Nahin ... ek hi app Mein Sab Kuchh"*). The inbuilt Piper voices (rhasspy's piper-voices, downloaded on
+the phone) are kept under the engine name `PiperVoices.ENGINE`, which is **no installed package**. They are voice
+rows like any engine's (EngineFinder adds them to every scan result and to the saved scan's restore), a language is
+set up on one in Voice setup, and the service speaks it itself (`loadVoice` -> `loadPiper` sets `piperChoice`;
+`speakChunk` hands the chunk to `PiperEngine` with the same id, listener, commit, rate, pitch and volume an engine's
+chunk gets; `onStop` stops `PiperEngine` by the utterance's order).
 
-The voices Easy Voice downloads and speaks itself are kept under ONE engine name, `SherpaVoices.ENGINE` -- the name
-the settings have carried since 2026-11-25 (`com.sachinbaria.easyvoice.piper`), so a language set up on an in-app
-voice stays set up -- which is **no installed package**. They are voice rows like any engine's (EngineFinder adds them
-to every scan result and to the saved scan's restore), a language is set up on one in Voice setup, and the service
-speaks it itself (`loadVoice` -> `loadInApp` sets `inAppChoice`; `speakChunk` hands the chunk to `SherpaEngine` with
-the same id, listener, commit, rate, pitch and volume an engine's chunk gets; `onStop` stops it by the utterance's
-order).
+**The rule:** no `TextToSpeech` client is ever built for `PiperVoices.ENGINE`. AOSP's `TextToSpeech.initTts` binds
+the DEFAULT engine -- Easy Voice itself -- when the one asked for is not installed, so a client for Piper would be
+the self-binding CLAUDE.md records for 2026-09-22 (the engine pool holding a client bound to us: a loop through our
+own SynthHandler, the phone mute until a force stop). The engine list is the one source of clients:
+`buildEngineList` leaves Piper out of both the stored engines and the phone language's engine (the phone language set
+up on Piper made it "the default engine" before this rule); `recoverEngineNotReadyMain` returns for it; the saved scan
+(`ScanMemory`) does not carry its rows (they are read from the phone's files at every apply). invariants.sh #38, two
+selftest negatives.
 
-**The rule:** no `TextToSpeech` client is ever built for it. AOSP's `TextToSpeech.initTts` binds the DEFAULT engine --
-Easy Voice itself -- when the one asked for is not installed, so such a client would be the self-binding CLAUDE.md
-records for 2026-09-22 (a loop through our own SynthHandler, the phone mute until a force stop). The engine list is
-the one source of clients: `buildEngineList` leaves the name out of both the stored engines and the phone language's
-engine; `recoverEngineNotReadyMain` returns for it; the saved scan (`ScanMemory`) does not carry its rows (they are
-read from the phone's files at every apply). The removed engines' names (Supertonic, Meta MMS, Ninada:
-`InAppVoices.isRemoved`) are no package either: a language still set up on one is moved by the next scan
-(`EngineFinder.repointUninstalled`). invariants.sh #38, four selftest negatives.
+**Why it plays its own audio, and why it cannot be anything else.** Every other engine plays its own sound and tells
+us when it is done. Piper is no other app, and the utterance's SynthesisCallback cannot carry a Piper chunk in order
+between other engines' chunks (one `start()` per utterance, one sample rate, no "played" signal). So a Piper chunk
+plays on `PiperEngine`'s own AudioTrack, and its end is an event: the track's marker at its last frame. A chunk
+shorter than the track's buffer is filled out with silence, because a stream track does not start until its buffer is
+full once (AudioFlinger's start threshold; AOSP's BlockingAudioTrack stops short utterances for the same reason).
 
-**sherpa-onnx speaks every in-app voice** (k2-fsa, Apache-2.0; its Android library with ONNX Runtime linked into
-`libsherpa-onnx-jni.so`, fetched by tools/ci/sherpa.sh at the catalog's version and checked by its SHA-256). Easy
-Voice's own Piper runtime (`PiperEngine`, `PiperSplit`, streaming) and ONNX Runtime's own aar are gone. A voice is
-loaded once as an `OfflineTts` from its plan (`SherpaConfig.plan`, from the voice's catalog entry) and kept
-(`SherpaEngine.KEEP_LOADED`, and no more than `KEEP_BYTES` of model files together); a preload steps aside for speech.
+**One chunk, one piece (owner, same day):** a chunk's sentences are joined into one reading in the form Piper's
+training gives several sentences (each sentence's `^ _ ... $` ids chained), up to `MAX_IDS`; a sentence is cut only
+when it alone passes `MAX_SENTENCE_IDS` (memory: one reading's grows with its length). See CLAUDE.md for the
+measurements.
 
-**Its text is read the way the voice reads it.** sherpa-onnx 2.0 removed eSpeak NG from itself, so a voice that reads
-phonemes is given them (`GenerationConfig.phonemeCodepoints`), and they come from Easy Voice's own eSpeak NG bridge at
-the commit the NEWEST Piper builds (piper-tts 1.8.0): `PiperText` removes the language flags, appends each clause's
-terminator, decomposes (NFD) and closes a sentence where eSpeak ends one -- piper1-gpl's phonemize -- and joins a
-voice's vowel clusters ("aɪ"). sherpa-onnx's own Android app uses the piper-phonemize library 1.6.1, an older eSpeak:
-measured, 1,503 of 4,599 phoneme strings differ from piper-tts 1.8.0. A voice whose frontend is plain text (Kokoro,
-MeloTTS, MMS, Coqui characters, the Chinese and Cantonese lexicon voices) is given the text, read by sherpa-onnx's own
-frontend with its lexicons and rule FSTs, a sentence a run.
+**Proof:** `tools/verify/piper/run.sh` -- the app's phonemize, ids, pieces and infer, lifted, on the app's own bridge
+and eSpeak NG data, against piper-tts 1.8.0 itself: 20,747 pieces over all 176 voices the app offers IDENTICAL; the
+sound of two voices (Hindi rohan medium, English kathleen low, noise 0) IDENTICAL to the sample (7,545,344 samples);
+`EV_NEG=noflag|nonfd|nopad|nocluster|nojoin` all FAIL. speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences
+identical.
 
-**A raw Piper voice is converted on the phone**, sherpa-onnx's own conversion (its docs, tts/piper.html): tokens.txt
-from the config's phoneme_id_map, and the model's metadata appended to the .onnx file as ModelProto field 14 entries
-(model_type, comment "piper", language -- never empty: sherpa-onnx refuses that -- voice, has_espeak, n_speakers,
-sample_rate). sherpa-onnx reads ONE code point a token: a token of several (the newest voices' clusters) gets a code
-point of Unicode's private use area, and `Tokens.merge` puts the same code point in the phonemes.
+**Streamed, as Piper's own libpiper streams (owner, same day, later: *"swiping ke time per ... latency a raha
+hai"*).** A whole-model voice makes a chunk's entire sound before its first sample plays. Every downloaded voice is
+now SPLIT once (`PiperSplit`: the cut piper1-gpl's `split_voice_for_streaming.py` makes -- the encoder up to the
+tensor dec.conv_pre reads, renamed `z`, and the decoder from it -- done on the model file's own protobuf bytes, the
+latent found by the weight `dec.conv_pre.weight`, which also finds older exports whose node has no "conv_pre" name)
+and spoken chunk by chunk with libpiper's own rule (`streamPiece`: first chunk 32 frames, later chunks sized so
+making one takes at most half the sound not yet played), except the context: 16 frames each side, not libpiper's 12,
+because a "high" voice's decoder reaches further (en_US-lessac-high: 12 -> 1.6e-4 from decoding at once, 16 -> 4.0e-6). Rules that must hold:
+- **a split is used only after its check on the phone** (`splitVoice`, noise 0: the whole model, the split decoded at
+  once and the split decoded in chunks agree within 1e-3 of the peak); only then is the whole model deleted. A
+  failed split is remembered (`split.failed`, by split version) and the voice reads whole;
+- **the streamed level never clips**: Piper's per-sentence peak scaling cannot run ahead of a stream, so a streamed
+  voice is scaled by the loudest raw sample it has made (starting from the check's) -- a louder chunk raises it
+  before it is scaled (`level`);
+- **no spinning**: both sessions of a split voice set `session.intra_op.allow_spinning` 0 (with spinning the
+  decoder's first chunk waited for the encoder's threads: 43 ms against 15).
 
-**One chunk, one piece (owner, 2026-11-25):** a chunk's sentences are joined into one reading in the form Piper's
-training gives several sentences (sherpa-onnx's `maxNumSentences` large: one batch, one run), up to `MAX_IDS`; a
-sentence is cut only when it alone passes `MAX_SENTENCE_IDS`, at its last , ; : or space (`SherpaConfig.pieces`). A
-piece is made whole before it is heard -- sherpa-onnx has no streamed VITS -- so the first sound of a long sentence
-waits for the sentence (measured, x86 4 threads: a label 28-76 ms, a 90-character sentence 130-400 ms on a medium
-voice, 0.6-1.9 s on a "high" one).
+**Every voice, each once (same day):** the catalog is rhasspy's, then the voices only the fp16 collection has, then
+four single voices pinned to a commit (Gujarati Nita and Arjun, Odia Ananya, Filipino); a key is taken from the
+first source that has it. A voice with several speakers is one variant per speaker (`<key>#<id>`, the sid given).
 
-**Its own player, and why it cannot be anything else.** Every other engine plays its own sound and tells us when it
-is done. An in-app voice is no other app, and the utterance's SynthesisCallback cannot carry its chunk in order
-between other engines' chunks (one `start()` per utterance, one sample rate, no "played" signal). So its chunk plays
-on `InAppPlayer`'s AudioTrack, and its end is an event: the track's marker at its last frame. A chunk shorter than the
-track's buffer is filled out with silence (AudioFlinger's start threshold). The sound comes through sherpa-onnx's
-callback as a run makes it -- except Kitten's, whose Generate never calls it (offline-tts-kitten-impl.h): a run whose
-callback said nothing is played from what it returns. The level: a voice is scaled by the loudest raw sample it has
-made, raised by a louder piece BEFORE that piece is scaled (never clips).
+**Proof (streaming):** `tools/verify/piper/run.sh` section 3 -- `PiperSplit` on seven voices of every shape (medium
+with If nodes and an old export's names, low, x_low and medium with sid, high, a float16 voice, a single Gujarati
+voice) against Piper's own `split_model` at the same latent, and the app's `streamPiece` against the whole model,
+noise 0; `level`'s four checks.
 
-**Release stops only its own instance.** `SherpaEngine.release(through)` is given the service's `orderOf(-1)`, the last
-order of that instance: a service made later in the same process has higher orders and is not taken for stopped
-(until 2026-12-02 release stopped through Long.MAX_VALUE - 1, and such an instance's in-app chunks were dropped).
+**EVERY SPLIT VOICE'S DECODER KEEPS ITS WORKING MEMORY WHILE IT SPEAKS** (owner, 2026-12-02: *"phone ki memory se
+bilkul najdeek ... Karnal se bilkul najdi Ho Taki fast chale"*, then *"Jaise abhi yah fast Kiya Hai Vaisa Sab Kuchh fast
+kar do ... Ram jyada hi hai"*). Without ONNX Runtime's arena every run asks the kernel for fresh pages for its working
+memory and frees them after it. So a split voice's decoder session is made with the arena
+(`sessionOptions(keepWorkingMemory)`; memory pattern still off), and the last decoder run of each request gives it
+back (`runStoppable(giveBack)`: the run option `memory.enable_memory_arena_shrinkage` = `cpu:0`). Measured,
+hi_IN-rohan-medium, x86 4 threads, 15.8 s of speech in six chunks: 268-275 ms without, 228-239 ms with (13% less;
+13,792-17,248 page faults a 288-frame chunk without, 0 with); a request's first chunk 14-15 ms either way; RAM while
+speaking +86-94 MB against +32-52, after it +40-49 against +32-35. ONNX Runtime REFUSES a give-back on a session
+without an arena, so `giveBack` is passed only where `Loaded.decoderKeepsMemory`. The ENCODER keeps the old way: it
+gains nothing (a stream of labels, 20.2-21.4 ms all three ways, 0 page faults). Where the file is makes no difference
+(a model is read into memory once, when it loads).
 
-**The catalog** (`SherpaVoices`): rhasspy's voices.json (at run time), then the voices only IhorShevchuk's fp16
-collection has, then four single voices pinned to a commit (Gujarati Nita and Arjun, Odia Ananya, Filipino), then
-sherpa-onnx's own models (`assets/sherpa/models.json`, written by tools/sherpa/catalog.py from huggingface.co/
-csukuangfj with every repository pinned to its commit and every file to its hash; EVERY file a model's config names is
-in its download -- the Chinese models' rule FSTs were missing until the harness below found them); a key is taken from
-the first source that has it. Each file is checked by its size and its MD5, SHA-256 or git blob hash; `voice.json` is
-written LAST, the installed marker. A voice of several speakers is one variant per speaker (`<key>#<id>`); a voice of
-several languages (Kokoro: its English and Chinese speakers) is offered under each, with that language's speakers.
-**A name from a list is a plain name.** A voice's key is its folder (`files/sherpa/voices/<key>`, which Delete removes
-whole) and the lists come from the network, one of them a third party's: a key with a path separator, "." or "..", or
-"#" (a variant is "<key>#<speaker>"), or a bundled model's file name that is not a plain name, makes its entry unusable
-(`SherpaVoices.plainName`); and an entry of a network list is a raw Piper voice and nothing else -- its "sherpa" plan is
-dropped and its download base is its source's (`parseCatalog`).
+**SIX VOICES STAY LOADED, AND A PRELOAD STEPS ASIDE FOR SPEECH** (owner, the same day). `PiperEngine.KEEP_LOADED` = 6
+split voices (3 when one is whole; it was 3 and 2), and the service preloads that many of the voices its languages
+are set up on: loading one costs 0.3 to 1.1 s (x86; a phone is slower), so moving between them -- and the voice or two
+tried with Voice setup's Test -- loads nothing. Android's memory trim still unloads them all. A preload that finds a
+speak request waiting on the synthesis thread (`speaksWaiting`) goes back to the end of the queue, so the screen
+reader's first word after a restart is not queued behind six loads.
 
-**Proof:** `tools/verify/sherpa/run.sh` -- the app's own `PiperText.kt` and `SherpaConfig.kt` on sherpa-onnx's desktop
-build of the same release, with the app's eSpeak NG bridge and data built for the desktop. 1: eight Piper voices
-(vowel clusters, 9 and 65 speakers, low, medium, high, a phoneme_type "text" voice, two of IhorShevchuk's) converted
-and spoken as the app does it, noise 0, against piper-tts 1.8.0 itself: phonemes, pieces (the rule written out on its
-own) and every sample IDENTICAL; a float16 voice's arithmetic is rounded by each ONNX Runtime build its own way, so
-there the bar is 30 dB of signal above the difference (de_DE-dii-high: 41.2 dB, every length to the sample);
-`EV_NEG=noflag|nonfd|nocluster|nopieces|nometa` all FAIL. 2: one model of every family and frontend the catalog
-offers (Inflect, Kitten, sherpa-onnx's Piper, Mimic 3, Coqui text and phonemes, MMS, Matcha English and Chinese,
-Kokoro English and Chinese, MeloTTS, Cantonese VITS), downloaded with the catalog's own addresses and hashes, planned
-and spoken as the app does it: every one speaks.
+**A HEAVY DECODER'S CHUNKS KEEP UP** (owner, 2026-12-02: *"Jo run time per Kam Nahin kar raha hai ya FIR Jo fast
+Nahin Hai ... sab Kuchh Sahi kar do"*). libpiper's chunk sizing makes a chunk smaller when the sound buffered runs low,
+and a smaller chunk decodes 32 frames of context for fewer of its own (24 frames: 56 decoded), so a decoder near real
+time -- a "high" voice on a slow phone -- falls further behind and stutters through a long text. `StreamClock.nextFrames(remaining)`: before each chunk the rest of the piece
+is played through on paper at the decoder's last speed (`outcome`) -- with libpiper's chunks, and with chunks that
+keep up (`keepUpFrames`: the smallest chunk made in at most 0.8 of its own playing time, (n + 32) r <= 0.8 n; when
+that one is not ready before the sound runs out -- with 0.8 of the buffer as margin -- one chunk large enough that the
+ones after it follow without a gap, r (keepUp + 32); a decoder slower than 0.8 of real time takes the largest chunk).
+libpiper's chunk is taken when its way leaves no gap, or no worse a total of silence plus 0.1 s a gap
+(`STREAM_GAP_SECONDS`: one pause is better than several short breaks). For r <= 0.34 the keep-up chunk is at most 24
+and the two ways are the same, so every fast voice -- every Piper voice measured -- streams exactly as libpiper. The
+first chunk is libpiper's 32 frames, so the first sound does not move. `keepUpFrames` works its size out as a Double
+and compares it before it becomes an Int: near r = 0.8 it grows without bound, and an Int of it overflowed (found by
+the simulation: a decoder at 0.8 of real time was given the smallest chunks).
+
+**Proof of the chunk sizes:** `tools/verify/streamsched/run.sh` lifts STREAM_* and StreamClock from the ref (libpiper's
+rule) and the tree (gen.py checks streamPiece still does the bookkeeping the driver repeats) and simulates both on the
+same requests -- labels, sentences, paragraphs of two to six pieces -- for decoders from 50x faster than real time to
+slower than it (r 0.02 .. 1.2), steady and with +-15% noise a chunk: 34,000 requests, first sound IDENTICAL; fast
+decoders (11,000 requests) chunk for chunk IDENTICAL; gaps 797,169 -> 34,096 and 205,137 -> 35,039 s of silence;
+wherever libpiper's rule leaves gaps, at most a tenth of them; with a steady decoder no request worse (more gaps, or
+more silence + 0.1 s a gap); with noise 657 requests trade several short breaks for one pause up to 0.47 s longer
+(counted, not failed). `EV_NEG=libpiper|nolook|noafter|always` all FAIL. With the real models the new chunks and
+the kept decoder memory change nothing audible: `tools/verify/piper/run.sh` streamed vs whole model within 1.3e-5 (fp16
+1.2e-4) over seven voices.
+
+**PIPER IS THE ONLY IN-APP VOICE, SPOKEN AS PIPER SPEAKS (owner, 2026-12-03: *"Jo actual mein jo paper ka jo system
+hai theek hai Vaisa hi Rakho ... Ham Khud modify karne ki Jaenge na to ulta Sidha ho jaega aur jo chij hai Hath se
+likhi Hai ... jo bhi library Jo Kuchh available hai Usi Se Hi karvaiye"*).** sherpa-onnx spoke the in-app voices for
+one build (2026-12-02, build 1037) and is gone with Ninada; the engine is this one again. Rules:
+- **No self-made layer on Piper's steps.** A sound made ahead of its request, and sounds kept in memory and played
+  again, were written on 2026-12-03 and removed before they shipped, at the owner's word: what is spoken is made from
+  its request, at its turn, by Piper's own steps. Do not add them back without the owner asking.
+- **A key from a network list is a plain name**, and such a list does not choose its own download base or preview:
+  `PiperVoices.parseEntry` refuses a key with a path separator, NUL, "." or ".." or "#" (a key is a folder that Delete
+  removes whole, and "#" splits a variant), and `parseCatalog` sets every entry's base and preview from its source.
+- **`release(through)` stops only its own instance's orders** (the service's `orderOf(-1)`): the stop mark is the
+  player's for the life of the process, and stopping through `Long.MAX_VALUE - 1` silenced every later service
+  instance's Piper chunks in the same process.
+- **sherpa-onnx's Piper voices are taken back, never downloaded again** (`PiperVoices.adoptSherpaVoices`, as the
+  service starts, before `files/sherpa` is deleted): that build kept a Piper voice's model with sherpa-onnx's
+  metadata appended, so the model is cut to its published `size_bytes` and checked by its published hash exactly as
+  a download is; a voice that does not check, a sherpa-onnx model of its own, or a voice already here is left to go.
 
 ## 47. RETIRED 2026-11-26: Supertonic is removed, whole
 
@@ -1801,15 +1838,12 @@ model downloaded keeps `files/supertonic/` until the app's data is cleared or th
 reads it any more. A language set up on a Supertonic voice finds no engine of that name and falls back as any
 missing engine does (Invert TTS, or silence until another voice is picked in Voice setup).
 
-## 48. RETIRED 2026-12-02: Ninada and Meta MMS are removed, whole
+## 48. RETIRED 2026-12-03: Ninada is removed, whole
 
-The owner, 2026-12-02: *"MMS voice to bilkul bakwas hai ... pura delete hi kar do"*, then *"Ninata pure pure Hata Do
-... Sherpa library add karte hain ... baki sab Hata Do"*. Everything #48 described is gone with Easy Voice's own Piper
-runtime: `VitsVoices`, `VitsText` (NinadaText, MmsText), `PiperEngine` and `PiperSplit` (the split, streaming, the
-stream clock, the decoder's kept working memory), the Ninada and MMS screens, strings and tests, `tools/verify/vits`,
-`tools/verify/streamsched`, `tools/verify/piper` and `tools/vits`. A phone that had them: `files/ninada`, `files/mms`,
-`files/supertonic` and the old split Piper voices in `files/piper` are deleted as the service starts
-(`SherpaVoices.deleteOldFiles`; a split Piper voice cannot be read by sherpa-onnx, whose model is the whole one -- it
-is downloaded again), and a language set up on Ninada or MMS (`InAppVoices.REMOVED_NINADA`, `REMOVED_MMS`) is moved by
-the next scan to the first voice it found for it, or back to not set up. Every in-app voice is #46's now.
-
+Owner, 2026-12-02 (*"Ninata pure pure Hata Do"*) and 2026-12-03 (*"onley paper voice hi acche kam kar de"*). Ninada's
+voices (VitsVoices, VitsText, its screen, strings, tests and `tools/verify/vits`, `tools/vits`) are gone; Meta MMS went
+the same day (2026-12-02). A phone that had them: `files/ninada` and `files/mms` are deleted as the service starts
+(`InAppVoices.deleteRemovedFiles`), and a language set up on Ninada (`InAppVoices.REMOVED_NINADA`) or MMS is moved by
+the next scan to the first voice it found for it, or goes back to not set up (`EngineFinder.repointUninstalled`); it
+never becomes an engine client meanwhile (`buildEngineList`: `InAppVoices.isRemoved`). What #48 said about every
+split voice's decoder memory, the six voices kept loaded and the heavy decoder's chunks is Piper's and is in #46.

@@ -76,7 +76,7 @@ def declared_types(text):
     return set(DECL_RE.findall(text))
 
 
-# An enum class's entries (2026-11-26: VitsVoices.Family's NINADA read as
+# An enum class's entries (2026-11-26: an enum's NINADA entry read as
 # unimported types): the capitalised names that start the lines of its body,
 # up to its first ';' or '}'.
 ENUM_BODY_RE = re.compile(r'\benum\s+class\s+\w+[^{]*\{([^;}]*)')

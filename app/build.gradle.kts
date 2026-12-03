@@ -356,13 +356,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.collection)
     implementation(libs.squareup.okio)
-    // sherpa-onnx speaks the voices Easy Voice downloads itself (owner,
-    // 2026-12-02). Its Android library is a GitHub release asset, not a Maven
-    // artifact: tools/ci/sherpa.sh fetches it into app/libs (gitignored) at the
-    // version the catalog names and checks its SHA-256. ONNX Runtime is linked
-    // into its one native library, so nothing else comes with it -- no
-    // permission, no provider, no telemetry.
-    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-${libs.versions.sherpaOnnx.get()}.aar"))
+    // The inbuilt Piper voices' inference (owner, 2026-11-25). Its aar also brings
+    // a telemetry ContentProvider and ACCESS_NETWORK_STATE; the manifest removes
+    // both (tools:node="remove") -- see the comment there.
+    implementation(libs.onnxruntime.android)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
     // USED DIRECTLY, DECLARED DIRECTLY (owner, 2026-11-25: "missing dependency ...
