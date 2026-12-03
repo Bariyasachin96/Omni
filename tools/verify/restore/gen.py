@@ -42,9 +42,14 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
-        "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen"]
+        "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
+        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "engineSpoke"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
+# the engine-start bookkeeping (2026-12-03) runs against fakes of Intent,
+# ComponentName and IBinder; startService is the driver's (what AMS answers)
+body = body.replace("android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component)", "FakeIntent(component)")
+body = body.replace("android.os.IBinder", "FakeBinder").replace("android.content.ComponentName", "FakeComponent")
 # Negatives: each puts back one piece of the old behaviour; the scenario that
 # piece exists for must then FAIL.
 import os
@@ -66,6 +71,16 @@ NEG = {
     "anychange": [("if (now != packageName || was == packageName) return", "if (now != packageName) return")],
     # the choice asks for no scan
     "noscanask": [("EngineFinder.scanIfOwed(applicationContext, why)", "")],
+    # the keep-alive connect no longer starts the engine (2026-12-03)
+    "nostart": [("        keepEngineStarted(pkg)\n        onEngineProcessBack(pkg)", "        onEngineProcessBack(pkg)")],
+    # an accepted speak does not ask again after a refusal in the background
+    "noretry": [("        mainHandler.post { keepEngineStarted(rawPkg) }\n", "")],
+    # the engine's death is not forgotten: it is never started again
+    "noforget": [("        engineServicesStarted.remove(pkg)\n        onEngineProcessGone(pkg)", "        onEngineProcessGone(pkg)")],
+    # a refusal for good is asked again on every utterance
+    "norefused": [("        } catch (ex: SecurityException) {\n            engineStartRefused.add(pkg)\n", "        } catch (ex: SecurityException) {\n")],
+    # the engine's update does not end what we remember
+    "noupdate": [("        engineServicesStarted.remove(wrapper.rawPkg)\n", "")],
     # a late init on a destroyed service is handled as a live one (2026-11-21)
     "lateinit": [("            if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; return }\n", ""),
                  ("        if (destroyed) return\n        engineSettled()\n        initializingIndex++", "        engineSettled()\n        initializingIndex++")],

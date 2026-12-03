@@ -1847,3 +1847,61 @@ the same day (2026-12-02). A phone that had them: `files/ninada` and `files/mms`
 the next scan to the first voice it found for it, or goes back to not set up (`EngineFinder.repointUninstalled`); it
 never becomes an engine client meanwhile (`buildEngineList`: `InAppVoices.isRemoved`). What #48 said about every
 split voice's decoder memory, the six voices kept loaded and the heavy decoder's chunks is Piper's and is in #46.
+
+## 49. An engine's service is STARTED as well as bound, so this process dying cannot take it down mid-sentence
+
+Owner, 2026-12-03: *"update ke bad Google TTS Nahin bola ... ek hi bar Mein vah zero Dikhai Hi Na ... working zero
+Mein Aisa Hona Hi Nahin chahie"* -- and, the same day, Clear all on OnePlus leaving the phone silent.
+
+**What the owner's logs show, every time.** After this process was killed while a screen reader spoke through it (a
+force stop, 2026-09-23; an update of Easy Voice, 2026-11-25 and 2026-12-03), the engine came back answering, listing
+NO voices (`setLanguage = -2, isLanguageAvailable = -2, voices = 0`), accepting every `speak()` and never calling back
+-- not even `onStop` after our stop, which AOSP skips only for a queued item, i.e. the engine's synthesis thread never
+reached our chunks. Until the engine's OWN process died: Clear all on the owner's phone fixed it every time.
+
+**Why the engine's service was torn down, read in AOSP (main):**
+- `ActiveServices.killServicesLocked`: a dying client's connections are all removed (`removeConnectionLocked`); a
+  service left with no `BIND_AUTO_CREATE` connection that was never STARTED is brought down at once
+  (`bringDownServiceIfNeededLocked` -> `isServiceNeededLocked`: `if (r.startRequested) return true`, else the
+  connections) -- whatever it is in the middle of.
+- The reader binds US, not the engine, so our keep-alive binding and our clients' sessions are usually the engine's
+  only connections: its service was destroyed under the sentence it was saying, and made again in the same process a
+  moment later by the reader's failover client or our restart. What breaks inside the engine then is its own closed
+  code; that the teardown happens, and why, is AOSP's.
+
+**The rule.** Every engine the keep-alive binding sees up is also STARTED (`keepEngineStarted`:
+`startService(Intent(TTS_SERVICE).setComponent(component))`). `Service`'s class doc: *"A service can be both started
+and have connections bound to it. In such a case, the system will keep the service running as long as either it is
+started or there are one or more connections to it with the Context.BIND_AUTO_CREATE flag."* So our death removes only
+our connections; the engine's service stays up, stops our speech the ordinary way (our caller identity's death:
+`TextToSpeechService.CallbackMap.onCallbackDied` -> `stopForApp`), and the reader's failover client and our next
+process find that same, working service.
+- **When it is asked.** At the keep-alive's connect (`onKeepAliveConnected`), and again after the engine accepts
+  speech (`engineSpoke`, posted to the main thread -- never on the speaking path) if the first ask came while the
+  engine's app was in the background: `ActiveServices.startServiceLocked` checks the ENGINE's uid
+  (`getAppStartModeLOSP(appUid = r.appInfo.uid)`), which is active while it speaks for a reader. Once per engine per
+  process; a death of the engine's process (`onKeepAliveLost`) or its package changing forgets it, and the next ask
+  starts it again. A start that can never work (no such service, a permission) is not asked again until the package
+  changes.
+- **Nothing is kept for ever.** When nothing uses the engine its uid goes idle and `ActiveServices.
+  stopInBackgroundLocked` stops the started service ("Stopping service due to app idle") -- quietly, with nothing
+  being spoken. We never `stopService` it ourselves: stopping it right after our own stop request is the same
+  teardown-while-busy this rule exists to prevent.
+- `Service.onStartCommand`'s default only returns `START_STICKY`; `TextToSpeechService` does not override it.
+
+**What was designed and rejected first (owner: "lambi process ... Jugaad").** Releasing every hold on an engine that
+listed zero voices twice and binding it again on the next utterance: a recovery after the fact, two lost utterances
+per episode, and no help at all if the engine's whole process is broken. Do not bring it back; the cause is removed
+here instead.
+
+**OnePlus.** Clear all there kills Easy Voice itself (dontkillmyapp.com/oneplus: "No known solution on the developer
+end"; locking the app in Recents, Auto-launch and battery settings are the user's). With this rule the engines it
+leaves behind keep working, so TalkBack's failover speaks with them instead of going silent, and the recall brings it
+back to Easy Voice when Easy Voice runs again.
+
+**Enforced:** `invariants.sh` #39 (the connect starts it; `keepEngineStarted` calls `startService` with the
+resolved component; an accepted speak asks again, posted; the death forgets it), five selftest negatives.
+**Proof:** `tools/verify/restore/run.sh` S19-S22 (started once per process, refused in the background then started
+after speech, a refusal for good not asked per utterance, an update forgets it) with negatives
+`nostart|noretry|noforget|norefused|noupdate` all FAILING; speakpipe 40,000 vs HEAD 0 differ. On a phone only:
+that Google keeps speaking through the next update of Easy Voice.

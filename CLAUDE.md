@@ -8,7 +8,54 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## PIPER ALONE, SPOKEN AS PIPER SPEAKS; SHERPA-ONNX AND NINADA GONE; NO SELF-MADE LAYER ON PIPER (owner, 2026-12-03, latest)
+## GOOGLE SILENT AFTER AN UPDATE: ENGINE SERVICES ARE STARTED, SO OUR DEATH CANNOT TEAR THEM DOWN; ABOUT IS A TAB; DONATE (owner, 2026-12-03, latest)
+*"update ke bad Google TTS Nahin bola ... restore mein problem ho sakti hai"*, then *"Clear all karta hun tab bolane lagta
+hai ... oneplus ... lock Karke Rakhna padta hai"*, and, rejecting a two-strike recovery before it was written: *"vah
+lambi process Hai ... ek hi bar Mein vah zero Dikhai Hi Na ... Jugaad wala fix mat Kariye"*. docs/INVARIANTS.md **#49**,
+invariants.sh **#39**, HARD RULE **14** (library first, no jugaad, root fixes only).
+- **The log (2026-12-03, and the 2026-11-25 one beside it):** Chinese text routes to Hindi on Google (zho has no engine:
+  correct). Google: `setLanguage(hi_IN) = -2 again -- kept`, first refusal `isLanguageAvailable = -2, voices = 0`;
+  `speak()` accepted, then NOTHING -- no onStart/onDone/onError, not even onStop after our stop (AOSP removes a QUEUED
+  item silently: Google's synthesis thread never reached our chunks). Eloquence fine. Neither log has the update moment.
+  The weakness the owner agreed with: a zero-voice refusal is "kept" for ever, and every restore event acts only on a
+  -1 wrapper, so nothing in our code ever looked at that client again.
+- **The cause, read in AOSP main:** `ActiveServices.killServicesLocked` removes a dead client's connections; an engine
+  service with no BIND_AUTO_CREATE connection left that was never STARTED is brought down at once
+  (`isServiceNeededLocked`), mid-sentence. TalkBack binds US, so our bindings are usually the engine's only ones: an
+  update / force stop / OEM Clear all of Easy Voice tore Google's service down under its own speech, and it was made
+  again in the same process a moment later (TalkBack's failover, our restart). All three reports followed such a kill;
+  only Google's own process dying (Clear all on the owner's phone) cleared it.
+- **The fix (`keepEngineStarted`, `onKeepAliveConnected`/`onKeepAliveLost`, `engineSpoke`):** every engine the keep-alive
+  sees up is also STARTED (`startService(Intent(TTS_SERVICE).setComponent(component))`; Service doc: kept running while
+  started OR bound). Asked at the connect, again after an accepted speak if the first ask was refused in the background
+  (posted to main, never on the speaking path; `startServiceLocked` checks the ENGINE's uid), once per engine per
+  process; the engine's death or package change forgets it; a refusal for good is not asked again. Never stopped by us
+  (that would be the same teardown-while-busy); AMS idle-stops it when nothing uses the engine.
+- **Rejected before it was written:** release every hold on a zero-voice engine after two strikes and rebind on the next
+  utterance (two lost utterances, no help if the engine's process is broken). Do not bring it back.
+- **OnePlus:** dontkillmyapp.com/oneplus -- Clear all kills the app, "No known solution on the developer end" (lock in
+  Recents, Auto-launch, battery are the user's). With the fix the engines left behind keep working, so TalkBack's
+  failover speaks instead of going silent; the recall brings TalkBack back when Easy Voice runs again. Hiding Easy Voice
+  from Recents (`excludeFromRecents`) would keep Clear all off it, at the cost of no Recents entry: ASKED, not done.
+- **About is the LAST TAB** (`AboutScreen.kt`, was AboutActivity.kt; the activity and its manifest entry are gone), the
+  tab row is `PrimaryScrollableTabRow(edgePadding = 0.dp)` (five fixed tabs left ~40dp of text: words broke; material3
+  1.5.0 TabRow.kt:575-576 keeps `.selectableGroup()`, so "1 of 5" still comes from the library), icon `ic_tab_about`
+  (Material's own info path). **Donate** replaces About in More options: `DonateActivity` ("Donate" window title,
+  heading "Support Easy Voice", three paragraphs, button "Donate with UPI") opens `upi://pay?pa=bariyasachin143-1@okaxis
+  &pn=Sachin&cu=INR` through `Intent.createChooser` (every UPI app listed); `Intent.resolveActivity` + a `<queries>`
+  VIEW/upi entry say when none exists (Toast). The link is a Kotlin constant (an address, never translated); every word
+  on the screen is in strings.xml.
+- **Switching audit (owner's "run time / library / ghuma fira"):** the language and voice switching path was swept again
+  for disk, IPC, regex, Locale building and hand-written work: nothing left worth changing (the 2026-11-19/20 RAM items
+  hold; per-utterance cost is the one speak() plus the engine's own load).
+- **Proof:** restore S19-S22 ALL PASS, `EV_NEG=nostart|noretry|noforget|norefused|noupdate` (and the old eleven) FAIL;
+  speakpipe 40,000 vs HEAD 0 differ, 0 hangs, silences identical; prefetch 400,000 / voicenow 3x400,000 0 differ;
+  invert, coldstart, scansched pass. check-all ALL PASS (Gradle 9.9.3 compile app + androidTest + baselineprofile 0/0,
+  lint No issues, minSdk 27 symbols allowlisted; ktimports learned SecurityException), selftest EVERY CHECK FIRES (71).
+  New accessibility tests: mainScreenAboutTab, donateScreen; the menu test asserts Donate and no About item. On a
+  phone only: that Google keeps speaking through the next update of Easy Voice.
+
+## PIPER ALONE, SPOKEN AS PIPER SPEAKS; SHERPA-ONNX AND NINADA GONE; NO SELF-MADE LAYER ON PIPER (owner, 2026-12-03)
 *"Vahi build wala source code Rakho jismein sirf Humne Piper voices Rakhe the ... onley paper voice hi acche kam kar de
 yah Sher per vagaira acche se kam nahin kar raha hai ... Jo library aur jo Kuchh update karne layak hai vah update Kar
 Lijiye"*, then, stopping work in progress: *"Nahin Nahin Aisa mat karo yaar ... Jo actual mein jo paper ka jo system
@@ -6409,6 +6456,24 @@ the script fails and says the wording has changed. Negative-tested both ways.
     - A fix on the speaking path is proven before it ships: a harness reproduces the bug in the OLD code and shows it
       gone in the new, and a negative that breaks the fix must fail.
     - Not knowing is the reason to research, not a reason to guess or to stop.
+
+14. **LIBRARY FIRST, NO JUGAAD, ROOT FIXES ONLY (owner goal, 2026-12-03).** *"jo Kuchh library se ho sakta hai vah
+    library se, jo classes ke through ho sakta hai vah classes ... import ... API ... vah sari chijen use Kariye ...
+    extra aapane Hathon se code likhane ki jarurat nahin hai ... properli systematic kam"*, and *"aap kabhi bhi Kuchh
+    Bhi fix Karega Na To ... Jugaad wala fix mat Kariye"*.
+    - Whatever a platform API, an androidx/Jetpack class or a declared library already does is done with it. Code of
+      our own is written only where nothing available does the job, and the reason is written beside it.
+    - A fix removes the CAUSE. A workaround that waits out, retries, re-tries in two strikes, or patches the symptom
+      after the fact is not a fix; if the cause cannot be reached, say so plainly instead of shipping one. (The
+      two-strike "release and rebind" for a Google TTS stuck at zero voices was designed on 2026-12-03 and rejected
+      by the owner before it was written: *"vah lambi process Hai ... ek hi bar Mein vah zero Dikhai Hi Na"*. The
+      fix that shipped removes the cause: every engine's service is STARTED as well as bound, so this process
+      dying can no longer take it down mid-sentence -- INVARIANTS #49.)
+    - Systematic: research (rule 13), then the change, then its proof, then the docs, in that order.
+    - Draft text the owner can give `/goal` (a CLI command only they can type): *"Easy Voice: use platform APIs,
+      Jetpack classes and declared libraries for everything they can do; write no hand-made code where one exists;
+      fix every problem at its root, never with a workaround; research first, prove every change, keep the docs
+      current."*
 
 ## UI departures from AutoTTS (user decision, 2026-08-06)
 The user has taken the **user interface** out of the AutoTTS-parity rule: *"ab mere hisab se

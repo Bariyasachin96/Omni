@@ -577,6 +577,10 @@ class XSvc(val run: Run) : Svc {
     fun setUpAppAlternative(appPkg: String, voice: LangStore.AppLangVoice, pkg: String, loc: String) {}
     // the ADPF report (2026-10-07) has no scheduler to report to here
     fun reportSynthesisWork(nanos: Long) {}
+    // the engine-start ask after an accepted speak (2026-12-03): posted to the
+    // main thread in the app, nothing to do with what is spoken; proven in
+    // tools/verify/restore (S19-S22)
+    fun engineSpoke(rawPkg: String) {}
     //MEMBERS//
     fun utter(request: SynthesisRequest?, callback: SynthesisCallback?, plan: UttSpec) {
         //BODY//

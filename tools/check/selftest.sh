@@ -145,7 +145,9 @@ run "#29 gate the reconnect hand-back on state again" "#29" \
 run "#29 drop an event that arrives mid-restore" "#29" \
     "perl -0pi -e 's/\\{ wrapper\\.restoreWanted = true; return \\}/{ return }/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callback again" "#29" \
-    "perl -0pi -e 's/onEngineProcessGone\\(pkg\\) \\} catch/onEngineProcessGone(pkg); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/onKeepAliveLost\\(pkg\\) \\} catch/onKeepAliveLost(pkg); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
+run "#29 restore from the death callbacks' shared body" "#29" \
+    "perl -0pi -e 's/        onEngineProcessGone\\(pkg\\)\\n    \\}/        onEngineProcessGone(pkg)\\n        restoreEngine(pkg, pkg)\\n    }/' $K/EasyVoiceTtsService.kt"
 run "#29 leave a dead process's wrapper selectable" "#29" \
     "perl -0pi -e 's/            if \\(dead\\.state == 2\\) dead\\.state = -1\\n//' $K/EasyVoiceTtsService.kt"
 run "#29 never give a restore back in the listener" "#29" \
@@ -198,6 +200,16 @@ run "#38 a restore may take an in-app voice into the pool" "#38" \
     "sed -i '/^            if (InAppVoices.isInApp(rawPkg)) return$/d' $K/EasyVoiceTtsService.kt"
 run "#38 Piper is no longer an in-app engine" "#38" \
     "sed -i 's/Boolean = pkg == PiperVoices.ENGINE$/Boolean = pkg == PiperVoices.ENGINE_NAME/' $K/InAppVoices.kt"
+run "#39 the keep-alive connect no longer starts the engine" "#39" \
+    "sed -i '/^        keepEngineStarted(pkg)$/d' $K/EasyVoiceTtsService.kt"
+run "#39 an accepted speak no longer asks again" "#39" \
+    "sed -i '/^                        engineSpoke(wrapper.rawPkg)$/d' $K/EasyVoiceTtsService.kt"
+run "#39 the start is made on the speaking thread" "#39" \
+    "sed -i 's/^        mainHandler.post { keepEngineStarted(rawPkg) }$/        keepEngineStarted(rawPkg)/' $K/EasyVoiceTtsService.kt"
+run "#39 an engine's death is not forgotten" "#39" \
+    "sed -i '/^        engineServicesStarted.remove(pkg)$/d' $K/EasyVoiceTtsService.kt"
+run "#39 the engine is bound but never started" "#39" \
+    "sed -i 's/startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))/component.hashCode().let { null as android.content.ComponentName? }/' $K/EasyVoiceTtsService.kt"
 run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \

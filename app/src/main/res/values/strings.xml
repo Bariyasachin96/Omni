@@ -12,7 +12,8 @@
   and the engines), and the About page's own words
   about its developer (owner, 2026-11-04: never translated): the team, the
   developer and maintainer, the thanks and the helpers' names, the Telegram
-  channel and the copyright, kept in AboutActivity.kt. The user guide is
+  channel and the copyright, kept in AboutScreen.kt; and the Donate screen's
+  UPI link (an address), kept in DonateActivity.kt. The user guide is
   res/raw/user_guide.txt, the owner's own file.
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
@@ -31,6 +32,7 @@
     <string name="tab_configuration">System voice configuration</string>
     <string name="tab_per_app">App voice configuration</string>
     <string name="tab_advanced">Advanced</string>
+    <string name="tab_about_help">About and help</string>
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
     <!-- Floating button that opens the settings of the selected mode. -->
@@ -40,7 +42,8 @@
     <!-- Spoken name of the three-dot menu button in the app bar. -->
     <string name="more_options">More options</string>
     <string name="menu_tts_settings">Text to speech settings</string>
-    <string name="menu_about_help">About and help</string>
+    <!-- Item in the three-dot menu that opens the donation screen. -->
+    <string name="menu_donate">Donate</string>
     <string name="toast_no_tts_settings">Text to speech settings are not available on this device.</string>
     <string name="scan_headline">Finding the languages and voices on your device</string>
     <!-- Spoken by screen readers when the settings appear after the startup scan. -->
@@ -196,6 +199,19 @@
     <string name="about_read_guide">Read user guide</string>
     <string name="toast_no_link_app">No app on this phone can open this link</string>
     <string name="guide_title">User guide</string>
+
+    <!-- The donation screen, opened from the three-dot menu. Its window title. -->
+    <string name="donate_title">Donate</string>
+    <!-- The donation screen's first heading. -->
+    <string name="donate_header">Support <xliff:g id="app_name">Easy Voice</xliff:g></string>
+    <string name="donate_intro"><xliff:g id="app_name">Easy Voice</xliff:g> is built and looked after by one developer, for people who rely on a screen reader every day. Every update takes time: new voices and languages, faster speech, and fixes for more phones.</string>
+    <string name="donate_why">If <xliff:g id="app_name">Easy Voice</xliff:g> helps you, a donation helps it keep growing, and helps the next updates come sooner. Any amount is welcome.</string>
+    <string name="donate_how">The button below opens the UPI apps on your phone. Choose one, enter the amount you want to give, and confirm the payment in that app.</string>
+    <!-- Button that opens the phone's UPI apps to make a donation. -->
+    <string name="donate_button">Donate with UPI</string>
+    <!-- Title of the list of UPI apps the donation can be made with. -->
+    <string name="donate_chooser">Donate with</string>
+    <string name="toast_no_upi_app">No UPI app on this phone can make the payment</string>
     <!-- Button that closes the user guide. -->
     <string name="close">Close</string>
 

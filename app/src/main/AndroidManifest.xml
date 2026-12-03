@@ -18,6 +18,9 @@
              This is the documented alternative to QUERY_ALL_PACKAGES, which
              stays banned. Usage stats need no <queries> entry. -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- Donate (owner, 2026-12-03): whether any UPI app on the phone takes
+             the upi "pay" link, so the button can say so when none does. -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="upi" /></intent>
     </queries>
     <!-- NO QUERY_ALL_PACKAGES (owner, 2026-10-08: "library ke rule ke hisab se").
          It is a Play-restricted permission and lint's QueryAllPackagesPermission
@@ -114,7 +117,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:exported="false" android:label="@string/about_header" android:name=".AboutActivity" android:theme="@style/AppTheme.NoActionBar" />
+        <activity android:exported="false" android:label="@string/donate_title" android:name=".DonateActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/languages_header" android:name=".LanguagesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/mode_settings" android:name=".ModeSettingsActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/label_voice_setup" android:name=".VoiceSetupActivity" android:theme="@style/AppTheme.NoActionBar" />

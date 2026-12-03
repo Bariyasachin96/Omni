@@ -480,6 +480,9 @@ printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p' | grep -q 's
 # ... and the death callbacks themselves never restore: that is onServiceConnected's
 printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDied)' | grep -q 'restoreEngine(' \
   && fail29="$fail29 a-death-callback-restores;"
+# (their shared body, 2026-12-03, may not either)
+printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'restoreEngine(' \
+  && fail29="$fail29 a-death-callback-restores;"
 [ -z "$fail29" ] \
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
@@ -792,6 +795,33 @@ echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.E
 [ -z "$f38" ] \
   && ok "#38 an in-app voice (Piper) never becomes a TextToSpeech client" \
   || bad "#38$f38"
+
+# --- 39. an engine's service outlives this process -------------------------
+# Owner, 2026-12-03: "update ke bad Google TTS Nahin bola ... zero Dikhai Hi
+# Na". AOSP ActiveServices: our death removes our connections, and an engine
+# service that was never STARTED is then brought down mid-sentence (we are its
+# only client: the reader binds US). So every engine we bind is started too,
+# when the keep-alive sees it up, and again after it accepts speech if the
+# first ask was refused; the engine's death forgets it so the next connect asks.
+# docs/INVARIANTS.md #49.
+f39=""
+svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
+conn=$(printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveConnected/,/^    }/p')
+printf '%s\n' "$conn" | grep -q 'keepEngineStarted(pkg)' || f39="$f39 the-keep-alive-connect-does-not-start-the-engine;"
+printf '%s\n' "$svc" | grep -E 'override fun onServiceConnected' | grep -q 'onKeepAliveConnected(pkg, service)' \
+  || f39="$f39 onServiceConnected-skips-onKeepAliveConnected;"
+kes=$(printf '%s\n' "$svc" | sed -n '/private fun keepEngineStarted/,/^    }/p')
+printf '%s\n' "$kes" | grep -q 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))' \
+  || f39="$f39 keepEngineStarted-does-not-start-the-engine-service;"
+printf '%s\n' "$svc" | grep -A3 'if (speakResult == 0) {' | grep -q 'engineSpoke(wrapper.rawPkg)' \
+  || f39="$f39 an-accepted-speak-does-not-ask-again;"
+printf '%s\n' "$svc" | sed -n '/private fun engineSpoke/,/^    }/p' | grep -q 'mainHandler.post { keepEngineStarted(rawPkg) }' \
+  || f39="$f39 engineSpoke-starts-on-the-speaking-thread;"
+printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'engineServicesStarted.remove(pkg)' \
+  || f39="$f39 an-engine-death-is-not-forgotten;"
+[ -z "$f39" ] \
+  && ok "#39 every engine's service is started too, so our death cannot take it down mid-sentence" \
+  || bad "#39$f39"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

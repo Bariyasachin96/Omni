@@ -30,6 +30,8 @@ object EngineFinder {
     fun scanIfOwed(ctx: Any?, why: String) { scanAsks++ }
 }
 class FakeBinder { var isBinderAlive = true }
+class FakeComponent(val pkg: String, val cls: String)
+class FakeIntent(val component: FakeComponent)
 class FakeHandler {
     val delayed = ArrayList<Runnable>()
     fun post(r: Runnable): Boolean { r.run(); return true }
@@ -58,7 +60,23 @@ class Svc {
     val binds = ArrayList<String>()
     val unbinds = ArrayList<String>()
     val engineBinders = HashMap<String, Any>()
-    fun bindEngineKeepAlive(pkg: String) { binds.add(pkg); engineBinders.putIfAbsent(pkg, Any()) }
+    fun bindEngineKeepAlive(pkg: String) { binds.add(pkg); engineBinders.putIfAbsent(pkg, Any()); engineComponents.putIfAbsent(pkg, FakeComponent(pkg, "Svc")) }
+    // the engine-start bookkeeping (2026-12-03): what AMS answers a start --
+    // "ok", "background" (IllegalStateException), "security", "missing" (null)
+    val engineComponents = HashMap<String, FakeComponent>()
+    val engineServicesStarted = HashSet<String>()
+    val engineStartRefused = HashSet<String>()
+    var startAnswer = "ok"
+    val startCalls = ArrayList<String>()
+    fun startService(i: FakeIntent): FakeComponent? {
+        startCalls.add(i.component.pkg)
+        when (startAnswer) {
+            "background" -> throw IllegalStateException("Not allowed to start service: app is in background")
+            "security" -> throw SecurityException("Not allowed to start service without permission")
+            "missing" -> return null
+        }
+        return i.component
+    }
     fun unbindEngineKeepAlive(pkg: String) { unbinds.add(pkg); engineBinders.remove(pkg); engineServiceBinders.remove(pkg) }
     // the cold-start waiter is woken here (2026-10-01); nothing waits in this harness
     fun engineSettled() {}
@@ -364,6 +382,60 @@ fun main() {
         s.destroyed = true
         restoring.listener.onInit(TextToSpeech.SUCCESS)
         check("S18 destroyed: its init releases it", restoring.shut && !w.restoring && s.pendingClients.isEmpty() && w.tts !== restoring)
+    }
+    // S19 (owner, 2026-12-03): an engine's service must outlive this process.
+    // Every engine the keep-alive sees up is started as well, once; its process
+    // dying forgets that, and the next connect starts it again.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.onKeepAliveConnected(G, FakeBinder())
+        check("S19 the engine is started when the keep-alive sees it up", s.startCalls == listOf(G) && s.engineServicesStarted.contains(G),
+            "starts=${s.startCalls}")
+        s.onKeepAliveConnected(G, FakeBinder())
+        s.engineSpoke(G)
+        check("S19 once per process: no second start", s.startCalls.size == 1, "starts=${s.startCalls}")
+        s.onKeepAliveLost(G)
+        check("S19 its process dying forgets the start", !s.engineServicesStarted.contains(G))
+        s.onKeepAliveConnected(G, FakeBinder())
+        check("S19 the next connect starts it again", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
+    }
+    // S20: refused while the engine's app is in the background (our process
+    // started from the update's broadcast); asked again once it accepts speech,
+    // which it only does for a reader, i.e. with its uid active.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.startAnswer = "background"
+        s.onKeepAliveConnected(G, FakeBinder())
+        check("S20 refused in the background: not counted as started", s.startCalls.size == 1 && !s.engineServicesStarted.contains(G))
+        s.startAnswer = "ok"
+        s.engineSpoke(G)
+        check("S20 asked again after it accepts speech, and started", s.startCalls.size == 2 && s.engineServicesStarted.contains(G),
+            "starts=${s.startCalls}")
+        repeat(5) { s.engineSpoke(G) }
+        check("S20 no start per utterance after that", s.startCalls.size == 2, "starts=${s.startCalls}")
+    }
+    // S21: a start that can never work (a permission) is not asked again per
+    // utterance; the engine's own update gives it one more ask.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.startAnswer = "security"
+        s.onKeepAliveConnected(G, FakeBinder())
+        repeat(3) { s.engineSpoke(G) }
+        check("S21 a refusal for good is not asked again", s.startCalls.size == 1 && s.engineStartRefused.contains(G), "starts=${s.startCalls}")
+        s.startAnswer = "ok"
+        s.enginePackageChanged(s.enginePool[0], "replaced")
+        s.engineSpoke(G)
+        check("S21 the engine's update gives it another ask", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
+    }
+    // S22: the engine's update (its process killed) ends its started state; the
+    // next ask starts it again.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.onKeepAliveConnected(G, FakeBinder())
+        s.enginePackageChanged(s.enginePool[0], "replaced")
+        check("S22 the engine's update forgets the start", !s.engineServicesStarted.contains(G))
+        s.engineSpoke(G)
+        check("S22 started again after the update", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

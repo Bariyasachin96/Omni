@@ -33,7 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -271,9 +271,11 @@ fun MainScreen(
     onOpenApp: (String) -> Unit = { }
 ) {
     val context = LocalContext.current
+    // About and help is the LAST tab (owner, 2026-12-03: "about and help last
+    // wala tab"); it was an item of the three-dot menu, where Donate is now.
     val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration),
-        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced))
-    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced)
+        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced), stringResource(R.string.tab_about_help))
+    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced, R.drawable.ic_tab_about)
     // Reading the mode is cheap; the language list is NOT (it rebuilds LangStore
     // and commits), so it is built inside the Configuration page instead, which
     // the pager composes only while that tab is showing -- the same moment
@@ -394,9 +396,9 @@ fun MainScreen(
             // is an ordinary phone IN LANDSCAPE and either half of a portrait
             // split-screen.
             //
-            // The overflow menu is now the app's ONLY route to About and to the
-            // system TTS settings -- grep AboutActivity and TTS_SETTINGS and both
-            // call sites are inside `actions` below. So on a rotated phone the
+            // The overflow menu was then the app's ONLY route to About and to the
+            // system TTS settings (About is the last tab since 2026-12-03; the
+            // menu holds the TTS settings, Download voices and Donate). So on a rotated phone the
             // bar vanished and took both destinations with it: no gesture, no
             // swipe and no focus traversal could reach the build number and the
             // version, which are the two facts the owner is asked for when they
@@ -484,7 +486,7 @@ fun MainScreen(
                     var menuOpen by remember { mutableStateOf(false) }
                     val moreOptions = stringResource(R.string.more_options)
                     val ttsSettings = stringResource(R.string.menu_tts_settings)
-                    val aboutHelp = stringResource(R.string.menu_about_help)
+                    val donate = stringResource(R.string.menu_donate)
                     val downloadVoices = stringResource(R.string.menu_download_voices)
                     val noTtsSettings = stringResource(R.string.toast_no_tts_settings)
                     Box {
@@ -506,9 +508,9 @@ fun MainScreen(
                                     Toast.makeText(context, noTtsSettings, Toast.LENGTH_SHORT).show()
                                 }
                             }
-                            val openAbout = {
+                            val openDonate = {
                                 menuOpen = false
-                                context.startActivity(Intent(context, AboutActivity::class.java))
+                                context.startActivity(Intent(context, DonateActivity::class.java))
                             }
                             DropdownMenuItem(
                                 text = { SilentText(ttsSettings) },
@@ -524,9 +526,9 @@ fun MainScreen(
                                 modifier = Modifier.semantics { contentDescription = downloadVoices }
                             )
                             DropdownMenuItem(
-                                text = { SilentText(aboutHelp) },
-                                onClick = openAbout,
-                                modifier = Modifier.semantics { contentDescription = aboutHelp }
+                                text = { SilentText(donate) },
+                                onClick = openDonate,
+                                modifier = Modifier.semantics { contentDescription = donate }
                             )
                         }
                     }
@@ -544,11 +546,16 @@ fun MainScreen(
         },
         bottomBar = {
             if (!scanning) {
-                // PrimaryTabRow, not TabRow: in material3 1.4.0 TabRow has ONE
-                // overload and it is @Deprecated. These are the app's top-level
-                // destinations, which is the PRIMARY tab row in the M3 spec;
-                // SecondaryTabRow is for tabs nested inside a destination.
-                PrimaryTabRow(selectedTabIndex = currentPage) {
+                // A PRIMARY row, not TabRow (deprecated since material3 1.4.0):
+                // these are the app's top-level destinations, the PRIMARY tab
+                // row in the M3 spec; Secondary is for tabs nested inside one.
+                // SCROLLABLE since the fifth tab (2026-12-03): five fixed tabs
+                // left about 40dp of text width each on a phone, so "System
+                // voice configuration" broke inside its words. Material's
+                // scrollable row gives each tab its own width and scrolls the
+                // selected one into view; edge padding 0, so the first tab
+                // starts at the edge as before.
+                PrimaryScrollableTabRow(selectedTabIndex = currentPage, edgePadding = 0.dp) {
                     for (index in pageTitles.indices) {
                         Tab(
                             selected = currentPage == index,
@@ -563,10 +570,11 @@ fun MainScreen(
                             // THE NAME IS THE TITLE ALONE -- no ", N of M" (owner,
                             // 2026-09-09: *"yah thoda double hai ... jo already
                             // TalkBack announce karti chijen hain vah rakhni hi
-                            // nahin hai"*). `PrimaryTabRow` applies
-                            // `Modifier.selectableGroup()` (TabRow.kt:401) and every
-                            // `Tab` sets `Selected` (Tab.kt:177), so the delegate
-                            // derives "1 of 3" by itself (CollectionInfo.android.kt).
+                            // nahin hai"*). The scrollable row applies
+                            // `.horizontalScroll(scrollState).selectableGroup()`
+                            // (material3 1.5.0 TabRow.kt:575-576, ScrollableTabRowImpl)
+                            // and every `Tab` sets `Selected`, so the delegate
+                            // derives "1 of 5" by itself (CollectionInfo.android.kt).
                             // If the position ever goes silent, check
                             // `selectableGroup` first; do not put a suffix back.
                             modifier = Modifier.semantics { contentDescription = pageTitles[index] }
@@ -701,7 +709,8 @@ fun MainScreen(
                             ConfigurationScreen(page.first, page.second, onLanguage, onDeleteConfiguration, onDisableLanguage)
                         }
                         2 -> PerAppScreen(modeRefresh, onOpenApp)
-                        else -> AdvancedScreen(modeRefresh, requestNotificationPermission)
+                        3 -> AdvancedScreen(modeRefresh, requestNotificationPermission)
+                        else -> AboutScreen()
                     }
                 }
             }

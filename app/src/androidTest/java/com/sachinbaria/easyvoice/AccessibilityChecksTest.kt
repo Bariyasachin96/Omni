@@ -501,7 +501,35 @@ class AccessibilityChecksTest {
         themed(mainScreen(scanning = false, scanLine = ""))
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("More options").performClick()
+        // Donate is in the menu (owner, 2026-12-03), and About and help is not:
+        // it is the last TAB now, so its name is on the tab row and nowhere else.
+        rule.onNodeWithContentDescription("Donate").assertExists()
+        org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("About and help").fetchSemanticsNodes().size)
         sweepSchemes()
+    }
+
+    // ABOUT AND HELP IS THE LAST TAB (owner, 2026-12-03). The tab row is
+    // scrollable since it holds five, so the last tab is reached by its name
+    // and its page -- the About page itself -- is what the tab shows.
+    @Test
+    fun mainScreenAboutTab() {
+        themed(mainScreen(scanning = false, scanLine = ""))
+        rule.enableAccessibilityChecks()
+        // The fifth tab starts off the row's visible width on a phone: scrolled
+        // to through the row's own scroll action, then chosen.
+        rule.onNodeWithContentDescription("About and help").performScrollTo().performClick()
+        rule.onNodeWithText("Developer and maintainer: Sachin Baria").assertExists()
+        rule.onNodeWithContentDescription("Read user guide").assertExists()
+        sweepSchemes()
+    }
+
+    // THE DONATE SCREEN (owner, 2026-12-03): its heading, the three paragraphs
+    // and the one button that opens the phone's UPI apps.
+    @Test
+    fun donateScreen() {
+        check { DonateScreen() }
+        rule.onNode(hasText("Support Easy Voice").and(isHeading())).assertExists()
+        rule.onNodeWithContentDescription("Donate with UPI").assertExists()
     }
 
     // THE MODE SETTINGS FAB FOLLOWS THE SELECTED MODE (owner, 2026-09-09).
