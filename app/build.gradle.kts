@@ -50,7 +50,10 @@ android {
         // it comes from the workflow's run number; EV_BUILD_NUMBER is set on
         // the Gradle step and falls back to 1 for a local build.
         versionCode = (System.getenv("EV_BUILD_NUMBER") ?: "1").toInt()
-        versionName = "1.1"
+        // 1.2 (owner, 2026-12-03): "ab yah varjan name change Hoga ... 1.2
+        // ... Kyunki yah final release jo hai main Play Store per update karne
+        // wala hun". It changes only on the owner's word.
+        versionName = "1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {

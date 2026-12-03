@@ -2873,10 +2873,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  ordinary way (our caller identity dies: TextToSpeechService's CallbackMap
     //  stops our speech), and the reader's failover client and our next process
     //  find that same, working service. Asked when the keep-alive binding sees
-    //  the engine up, and again after the engine accepts speech if the first
-    //  ask came while its app was in the background (refused then, allowed
-    //  while it speaks for a reader). One ask per engine per process; a death of
-    //  the engine's process forgets it, and the next connect asks again.
+    //  the engine up: one ask per engine per process. A death of the engine's
+    //  process forgets it, and the next connect asks again. A second ask after
+    //  the engine's first accepted speech, for an ask refused while its app was
+    //  in the background, was written and REMOVED on the owner's word
+    //  (2026-12-03: "background mein mana hone par bolne ke baad dobara poochna
+    //  ... sirf Hata Do"): nothing on the speaking path touches this.
     //  docs/INVARIANTS.md #49, invariants.sh #39.
     // ==========================================================================
     private fun keepEngineStarted(pkg: String) {
@@ -2897,17 +2899,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " may not be started: " + ex.message)
         } catch (ex: IllegalStateException) {
             // Its app is in the background now (ServiceStartNotAllowedException
-            // from API 31 is one of these): asked again once it speaks.
+            // from API 31 is one of these): asked again at its next connect.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " not started yet (its app is in the background): " + ex.message)
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: starting " + pkg + " failed: " + ex.toString())
         }
-    }
-    // The engine accepted speech: if its service is not started yet in this
-    // process, ask now, on the main thread -- never on the speaking path.
-    private fun engineSpoke(rawPkg: String) {
-        if (engineServicesStarted.contains(rawPkg) || engineStartRefused.contains(rawPkg)) return
-        mainHandler.post { keepEngineStarted(rawPkg) }
     }
     private fun unbindEngineKeepAlive(pkg: String) {
         synchronized(keepAliveLockFor(pkg)) {
@@ -5853,7 +5849,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (isFlushed) { wrapper.stop(myGeneration); return@Runnable }
                     if (speakResult == 0) {
                         if (first) reportSynthesisWork(System.nanoTime() - workStart)
-                        engineSpoke(wrapper.rawPkg)
                         // The engine has the chunk. Everything until its last word is
                         // free time to load the next chunk's language and, on this same
                         // engine, to hand it over with QUEUE_ADD -- so it starts now,

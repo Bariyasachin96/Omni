@@ -392,49 +392,49 @@ fun main() {
         check("S19 the engine is started when the keep-alive sees it up", s.startCalls == listOf(G) && s.engineServicesStarted.contains(G),
             "starts=${s.startCalls}")
         s.onKeepAliveConnected(G, FakeBinder())
-        s.engineSpoke(G)
         check("S19 once per process: no second start", s.startCalls.size == 1, "starts=${s.startCalls}")
         s.onKeepAliveLost(G)
         check("S19 its process dying forgets the start", !s.engineServicesStarted.contains(G))
         s.onKeepAliveConnected(G, FakeBinder())
         check("S19 the next connect starts it again", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
     }
-    // S20: refused while the engine's app is in the background (our process
-    // started from the update's broadcast); asked again once it accepts speech,
-    // which it only does for a reader, i.e. with its uid active.
+    // S20: refused while the engine's app is in the background. Nothing asks
+    // again until the next connect (the after-speak re-ask was removed on the
+    // owner's word, 2026-12-03): the restore and process-back paths ask nothing.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         s.startAnswer = "background"
         s.onKeepAliveConnected(G, FakeBinder())
         check("S20 refused in the background: not counted as started", s.startCalls.size == 1 && !s.engineServicesStarted.contains(G))
         s.startAnswer = "ok"
-        s.engineSpoke(G)
-        check("S20 asked again after it accepts speech, and started", s.startCalls.size == 2 && s.engineServicesStarted.contains(G),
+        s.onEngineProcessBack(G); s.onEngineProcessGone(G); s.onEngineProcessBack(G)
+        check("S20 nothing but a connect asks again", s.startCalls.size == 1, "starts=${s.startCalls}")
+        s.onKeepAliveLost(G)
+        s.onKeepAliveConnected(G, FakeBinder())
+        check("S20 the next connect asks again, and starts it", s.startCalls.size == 2 && s.engineServicesStarted.contains(G),
             "starts=${s.startCalls}")
-        repeat(5) { s.engineSpoke(G) }
-        check("S20 no start per utterance after that", s.startCalls.size == 2, "starts=${s.startCalls}")
     }
-    // S21: a start that can never work (a permission) is not asked again per
-    // utterance; the engine's own update gives it one more ask.
+    // S21: a start that can never work (a permission) is not asked again, not
+    // even at a new connect; the engine's own update gives it one more ask.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         s.startAnswer = "security"
         s.onKeepAliveConnected(G, FakeBinder())
-        repeat(3) { s.engineSpoke(G) }
+        s.onKeepAliveLost(G); s.onKeepAliveConnected(G, FakeBinder())
         check("S21 a refusal for good is not asked again", s.startCalls.size == 1 && s.engineStartRefused.contains(G), "starts=${s.startCalls}")
         s.startAnswer = "ok"
         s.enginePackageChanged(s.enginePool[0], "replaced")
-        s.engineSpoke(G)
+        s.onKeepAliveConnected(G, FakeBinder())
         check("S21 the engine's update gives it another ask", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
     }
     // S22: the engine's update (its process killed) ends its started state; the
-    // next ask starts it again.
+    // next connect starts it again.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         s.onKeepAliveConnected(G, FakeBinder())
         s.enginePackageChanged(s.enginePool[0], "replaced")
         check("S22 the engine's update forgets the start", !s.engineServicesStarted.contains(G))
-        s.engineSpoke(G)
+        s.onKeepAliveConnected(G, FakeBinder())
         check("S22 started again after the update", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")

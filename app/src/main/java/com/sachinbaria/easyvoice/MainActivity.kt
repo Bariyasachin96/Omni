@@ -32,8 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -64,6 +63,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.material3.ripple
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import kotlin.math.floor
 // How far a horizontal drag must travel before it counts as a tab swipe.
 //
 // RESTORED 2026-09-17 at the owner's request -- "ye swiping wala aapne hataya
@@ -546,38 +556,27 @@ fun MainScreen(
         },
         bottomBar = {
             if (!scanning) {
+                // ALL FIVE TABS ON SCREEN, every one where it is (owner,
+                // 2026-12-03: "screen per 5 tab completely dikhni chahie Kyunki
+                // Yahan per screen reader user hai ... Jaise four tab dekh rahi
+                // thi vaise 5 tab bhi"): explore by touch finds a tab only where
+                // it is drawn, so the scrollable row of the same morning (the
+                // last tab off the screen until scrolled to) was rejected.
                 // A PRIMARY row, not TabRow (deprecated since material3 1.4.0):
                 // these are the app's top-level destinations, the PRIMARY tab
-                // row in the M3 spec; Secondary is for tabs nested inside one.
-                // SCROLLABLE since the fifth tab (2026-12-03): five fixed tabs
-                // left about 40dp of text width each on a phone, so "System
-                // voice configuration" broke inside its words. Material's
-                // scrollable row gives each tab its own width and scrolls the
-                // selected one into view; edge padding 0, so the first tab
-                // starts at the edge as before.
-                PrimaryScrollableTabRow(selectedTabIndex = currentPage, edgePadding = 0.dp) {
+                // row in the M3 spec. FIXED: PrimaryTabRow gives every tab an
+                // equal share of the window's width on any screen -- a phone, a
+                // tablet, a TV -- and each label takes the size that fits its
+                // share by Compose's own text auto-size (MainTab below; owner:
+                // "compose ka ... Jo automatically size Tay ho sakti hai screen
+                // ke hisab se").
+                PrimaryTabRow(selectedTabIndex = currentPage) {
                     for (index in pageTitles.indices) {
-                        Tab(
+                        MainTab(
+                            title = pageTitles[index],
+                            iconRes = pageIcons[index],
                             selected = currentPage == index,
-                            onClick = { currentPage = index },
-                            text = { SilentText(pageTitles[index]) },
-                            icon = { Icon(painterResource(pageIcons[index]), contentDescription = null) },
-                            // Role.Tab, the selected state and the click are the
-                            // Tab's own (owner, 2026-09-29: components, not states
-                            // written by hand -- they used to be declared again in
-                            // `evControl`). Only the NAME is added (INVARIANTS #7).
-                            //
-                            // THE NAME IS THE TITLE ALONE -- no ", N of M" (owner,
-                            // 2026-09-09: *"yah thoda double hai ... jo already
-                            // TalkBack announce karti chijen hain vah rakhni hi
-                            // nahin hai"*). The scrollable row applies
-                            // `.horizontalScroll(scrollState).selectableGroup()`
-                            // (material3 1.5.0 TabRow.kt:575-576, ScrollableTabRowImpl)
-                            // and every `Tab` sets `Selected`, so the delegate
-                            // derives "1 of 5" by itself (CollectionInfo.android.kt).
-                            // If the position ever goes silent, check
-                            // `selectableGroup` first; do not put a suffix back.
-                            modifier = Modifier.semantics { contentDescription = pageTitles[index] }
+                            onClick = { currentPage = index }
                         )
                     }
                 }
@@ -733,4 +732,118 @@ fun FabLabel(iconRes: Int, label: String) {
     Icon(painterResource(iconRes), contentDescription = null)
     Spacer(Modifier.width(12.dp))
     SilentText(label)
+}
+
+// ==========================================================================
+//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03: all five on screen, "Jaise
+//  four tab dekh rahi thi vaise 5 tab bhi ... compose ka ... Jo automatically
+//  size Tay ho sakti hai screen ke hisab se").
+//
+//  It is material3's Tab as material3 builds it -- a Column that is
+//  `selectable(role = Role.Tab)` with a bounded ripple, the icon above the
+//  label (material3 1.5.0, Tab.kt) -- with two things from the library
+//  changed, both read at the source:
+//    * the label is a Text with Compose's own auto-size, so it takes the size
+//      that fits this tab's share of the screen: Material's tab label size
+//      (titleSmall) wherever it fits -- a tablet, a TV, most labels on a
+//      phone -- smaller only where a phone's fifth is too narrow. material3's
+//      own Tab could not carry it: its text slot pads the label 16dp on each
+//      side (Tab.kt HorizontalTextPadding), leaving 40-50dp of a phone's fifth,
+//      and TextAutoSize runs only inside a Text (its TextAutoSizeLayoutScope is
+//      sealed), while a Text in material3's Tab is a semantics CHILD: the
+//      delegate (ui 1.13.1, AndroidComposeViewAccessibilityDelegateCompat:657)
+//      then gives the Tab role to a fake child node, which TalkBack walks and
+//      other screen readers do not (INVARIANTS #7).
+//    * the NAME goes LAST, as a clearing node -- the pattern every list row
+//      here uses (LanguageCheckRow): semantics are merged tail to head
+//      (LayoutNode.calculateSemanticsConfiguration), so the clear drops the
+//      icon and the label from the tree and the selectable, head-ward, still
+//      writes the Tab role, the selected state and the click on top. One node,
+//      named by the title alone, no ", N of M": PrimaryTabRow applies
+//      `selectableGroup()` (TabRow.kt TabRowImpl) and every tab is Selected or
+//      not, so the delegate derives "1 of 5" itself (owner, 2026-09-09: "jo
+//      already TalkBack announce karti chijen hain vah rakhni hi nahin hai").
+//  Colours are the row's: icon, label and ripple take LocalContentColor, which
+//  PrimaryTabRow provides -- what material3's Tab showed, selected or not.
+// ==========================================================================
+@Composable
+private fun MainTab(title: String, iconRes: Int, selected: Boolean, onClick: () -> Unit) {
+    val labelStyle = MaterialTheme.typography.titleSmall
+    Column(
+        modifier = Modifier
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = ripple(),
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .clearAndSetSemantics { contentDescription = title }
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(painterResource(iconRes), contentDescription = null)
+        Text(
+            text = title,
+            style = labelStyle,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)
+        )
+    }
+}
+
+// ==========================================================================
+//  THE TAB LABEL'S SIZE: Compose's own text auto-size, whole words only.
+//
+//  TextAutoSize.StepBased (foundation 1.13.1, TextAutoSize.kt) finds the
+//  biggest size at which the text stays inside its box and its maxLines. A
+//  word wider than the line does not count against it: the line breaker splits
+//  the word over two lines (a desperate break) and the text still "fits" --
+//  with a larger font setting a phone's fifth showed "Advanced" as "Advance" /
+//  "d". So this is StepBased's own search (halving the range down to one step,
+//  then one step up if that still fits), with one more test, from the
+//  library's own measurement of the longest word at the size tried:
+//  MultiParagraphIntrinsics.minIntrinsicWidth ("the width for text if all soft
+//  wrap opportunities were taken") must fit the line. TextAutoSize is the
+//  library's interface for exactly this (its KDoc: lay out "text with
+//  different font sizes and do certain logic depending on whether or not the
+//  text overflows"); StepBased's own test is private and the layout scope is
+//  sealed, so its search cannot be handed this test. No width of ours: the
+//  tab's width comes from PrimaryTabRow, the sizes from Material's type scale.
+//  The floor (6sp) is reached only where the text cannot fit at a larger size
+//  -- a large font setting on a narrow phone -- and the label is then
+//  ellipsized; the size picked is otherwise always the biggest that fits.
+// ==========================================================================
+private data class WholeWordsAutoSize(
+    val minFontSize: TextUnit,
+    val maxFontSize: TextUnit,
+    val stepSize: TextUnit = 0.25.sp
+) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        val step = stepSize.toPx()
+        val smallest = minFontSize.toPx()
+        val largest = maxFontSize.toPx()
+        var low = smallest
+        var high = largest
+        var current = (low + high) / 2
+        while (high - low >= step) {
+            if (fits(constraints, text, current.toSp())) low = current else high = current
+            current = (low + high) / 2
+        }
+        current = floor((low - smallest) / step) * step + smallest
+        if (current + step <= largest && fits(constraints, text, (current + step).toSp())) current += step
+        return current.toSp()
+    }
+
+    private fun TextAutoSizeLayoutScope.fits(constraints: Constraints, text: AnnotatedString, fontSize: TextUnit): Boolean {
+        val laid = performLayout(constraints, text, fontSize)
+        // Cut short at its last line counts as not fitting, as StepBased
+        // counts it under TextOverflow.Ellipsis (didOverflowByEllipsize).
+        val cutShort = laid.lineCount > 0 && laid.isLineEllipsized(laid.lineCount - 1)
+        return !laid.hasVisualOverflow && !cutShort && laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth
+    }
 }

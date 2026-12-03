@@ -4,11 +4,42 @@
 - **App name**: Easy Voice — Android TTS screen reader for 100% blind users
 - **Goal**: an accurate, fast multi-language TTS router of our OWN design (owner, 2026-11-03: *"auto TTS wala Tarika Kuchh Nahin apna hai"*). It began as a port of AutoTTS (com.vnspeak.autotts) and the sections below record that; matching AutoTTS is no longer the goal.
 - **Source**: real files under `app/`, checked in. Edit them directly.
-- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.1`** (since 2026-11-05)
+- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.2`** (since 2026-12-03: *"yah final release ... Play Store per update karne wala hun"*; it changes only on the owner's word)
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## GOOGLE SILENT AFTER AN UPDATE: ENGINE SERVICES ARE STARTED, SO OUR DEATH CANNOT TEAR THEM DOWN; ABOUT IS A TAB; DONATE (owner, 2026-12-03, latest)
+## FIVE FIXED TABS, EACH LABEL SIZED BY COMPOSE; THE AFTER-SPEAK RE-ASK REMOVED; VERSION 1.2 (owner, 2026-12-03, latest)
+*"screen per 5 tab completely dikhni chahie Kyunki Yahan per screen reader user hai ... Jaise four tab dekh rahi thi
+vaise 5 tab bhi"*, *"compose ka ... Jo automatically size Tay ho sakti hai screen ke hisab se ... Koi Bada tablet ho ya
+FIR Bada Koi TV ho"*, *"background mein mana hone par bolne ke baad dobara poochna ... sirf Hata Do baki sab Rahane do
+acche se kam kar raha hai app"*, and *"ab yah varjan name change Hoga ... 1.2 ... final release ... Play Store"*.
+docs/INVARIANTS.md **#50** (new) and **#49** (re-ask removed), invariants.sh **#40** (new) and **#39**.
+- **The tab row is FIXED again, `PrimaryTabRow`:** every tab an equal share of the window on any screen, all five
+  drawn, where explore by touch finds them. The morning's `PrimaryScrollableTabRow` put the fifth tab off a phone's
+  screen and was rejected; never scrollable again (invariants #40 fails on a `ScrollableTabRow`).
+- **Each tab is `MainTab` (MainActivity.kt):** material3's Tab as material3 builds it (`selectable(role = Role.Tab)`,
+  bounded `ripple()`, icon above label) with the label a `Text(autoSize = WholeWordsAutoSize(6.sp, titleSmall))`
+  and the NAME as the clearing node AFTER the selectable (the list-row pattern): one node, the Tab role, selected
+  state and click all on it, "1 of 5" from the row's `selectableGroup`. Why not material3's own `Tab`, read at the
+  source: its text slot pads 16dp each side (40-50dp left of a phone's fifth), `TextAutoSize` runs only in a `Text`
+  (`TextAutoSizeLayoutScope` is sealed), and a `Text` in its Tab is a semantics child that moves the role to a fake
+  node (ui 1.13.1 delegate :657).
+- **`WholeWordsAutoSize`** = `TextAutoSize.StepBased`'s own search plus one test: the longest word at the trial size
+  (`MultiParagraphIntrinsics.minIntrinsicWidth`) must fit the line. StepBased alone accepts a word split over two lines
+  ("Advance" / "d" at a larger font). ~20 lines on the library's public interface; the OWNER WAS ASKED whether to keep
+  them or use plain StepBased (word breaks possible at large fonts) and said only "continue": kept. Removing it is one
+  line (`autoSize = TextAutoSize.StepBased(6.sp, labelStyle.fontSize)`) plus the class and invariant #40's last test.
+- **The after-speak re-ask is GONE:** `engineSpoke` (ask to start the engine again after its first accepted speak, when
+  the connect's ask was refused in the background) removed on the owner's word; the connect is the one place that
+  asks (invariants #39: one caller of `keepEngineStarted`; negatives put an after-speak or a second ask back).
+- **versionName 1.2** (`app/build.gradle.kts`), the owner's Play Store release; versionCode stays the run number.
+- **Proof:** restore S19-S22 rewritten (no re-ask: refused in the background, nothing but the next connect asks) ALL
+  PASS, `EV_NEG=nostart|noforget|norefused|noupdate` and the other eleven FAIL; speakpipe 40,000 vs 7153a96 0 differ,
+  0 hangs, silences identical; Gradle 9.9.3 compile app + androidTest + baselineprofile 0/0. NEW device test
+  `mainScreenTabsFitEveryWidth` (320/360/393dp and the emulator's width, font scale 1.0 and 1.3: every tab displayed,
+  no label broken inside a word or ellipsized); `mainScreenAboutTab` presses the fifth tab where it is.
+
+## GOOGLE SILENT AFTER AN UPDATE: ENGINE SERVICES ARE STARTED, SO OUR DEATH CANNOT TEAR THEM DOWN; ABOUT IS A TAB; DONATE (owner, 2026-12-03)
 *"update ke bad Google TTS Nahin bola ... restore mein problem ho sakti hai"*, then *"Clear all karta hun tab bolane lagta
 hai ... oneplus ... lock Karke Rakhna padta hai"*, and, rejecting a two-strike recovery before it was written: *"vah
 lambi process Hai ... ek hi bar Mein vah zero Dikhai Hi Na ... Jugaad wala fix mat Kariye"*. docs/INVARIANTS.md **#49**,
@@ -25,12 +56,13 @@ invariants.sh **#39**, HARD RULE **14** (library first, no jugaad, root fixes on
   update / force stop / OEM Clear all of Easy Voice tore Google's service down under its own speech, and it was made
   again in the same process a moment later (TalkBack's failover, our restart). All three reports followed such a kill;
   only Google's own process dying (Clear all on the owner's phone) cleared it.
-- **The fix (`keepEngineStarted`, `onKeepAliveConnected`/`onKeepAliveLost`, `engineSpoke`):** every engine the keep-alive
+- **The fix (`keepEngineStarted`, `onKeepAliveConnected`/`onKeepAliveLost`):** every engine the keep-alive
   sees up is also STARTED (`startService(Intent(TTS_SERVICE).setComponent(component))`; Service doc: kept running while
-  started OR bound). Asked at the connect, again after an accepted speak if the first ask was refused in the background
-  (posted to main, never on the speaking path; `startServiceLocked` checks the ENGINE's uid), once per engine per
-  process; the engine's death or package change forgets it; a refusal for good is not asked again. Never stopped by us
-  (that would be the same teardown-while-busy); AMS idle-stops it when nothing uses the engine.
+  started OR bound). Asked at the connect and ONLY there (`startServiceLocked` checks the ENGINE's uid), once per engine
+  per process; the engine's death or package change forgets it; a refusal for good is not asked again. (A second ask
+  after the first accepted speak, `engineSpoke`, shipped in 7153a96 and was REMOVED the same day on the owner's word --
+  section above.) Never stopped by us (that would be the same teardown-while-busy); AMS idle-stops it when nothing uses
+  the engine.
 - **Rejected before it was written:** release every hold on a zero-voice engine after two strikes and rebind on the next
   utterance (two lost utterances, no help if the engine's process is broken). Do not bring it back.
 - **OnePlus:** dontkillmyapp.com/oneplus -- Clear all kills the app, "No known solution on the developer end" (lock in
@@ -38,8 +70,8 @@ invariants.sh **#39**, HARD RULE **14** (library first, no jugaad, root fixes on
   failover speaks instead of going silent; the recall brings TalkBack back when Easy Voice runs again. Hiding Easy Voice
   from Recents (`excludeFromRecents`) would keep Clear all off it, at the cost of no Recents entry: ASKED, not done.
 - **About is the LAST TAB** (`AboutScreen.kt`, was AboutActivity.kt; the activity and its manifest entry are gone), the
-  tab row is `PrimaryScrollableTabRow(edgePadding = 0.dp)` (five fixed tabs left ~40dp of text: words broke; material3
-  1.5.0 TabRow.kt:575-576 keeps `.selectableGroup()`, so "1 of 5" still comes from the library), icon `ic_tab_about`
+  tab row was made `PrimaryScrollableTabRow(edgePadding = 0.dp)` here and is FIXED again since the section above
+  (all five on screen, labels auto-sized in `MainTab`), icon `ic_tab_about`
   (Material's own info path). **Donate** replaces About in More options: `DonateActivity` ("Donate" window title,
   heading "Support Easy Voice", three paragraphs, button "Donate with UPI") opens `upi://pay?pa=bariyasachin143-1@okaxis
   &pn=Sachin&cu=INR` through `Intent.createChooser` (every UPI app listed); `Intent.resolveActivity` + a `<queries>`

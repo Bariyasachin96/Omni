@@ -43,7 +43,7 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
-        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "engineSpoke"]
+        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the engine-start bookkeeping (2026-12-03) runs against fakes of Intent,
@@ -73,8 +73,6 @@ NEG = {
     "noscanask": [("EngineFinder.scanIfOwed(applicationContext, why)", "")],
     # the keep-alive connect no longer starts the engine (2026-12-03)
     "nostart": [("        keepEngineStarted(pkg)\n        onEngineProcessBack(pkg)", "        onEngineProcessBack(pkg)")],
-    # an accepted speak does not ask again after a refusal in the background
-    "noretry": [("        mainHandler.post { keepEngineStarted(rawPkg) }\n", "")],
     # the engine's death is not forgotten: it is never started again
     "noforget": [("        engineServicesStarted.remove(pkg)\n        onEngineProcessGone(pkg)", "        onEngineProcessGone(pkg)")],
     # a refusal for good is asked again on every utterance

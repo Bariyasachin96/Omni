@@ -801,9 +801,10 @@ echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.E
 # Na". AOSP ActiveServices: our death removes our connections, and an engine
 # service that was never STARTED is then brought down mid-sentence (we are its
 # only client: the reader binds US). So every engine we bind is started too,
-# when the keep-alive sees it up, and again after it accepts speech if the
-# first ask was refused; the engine's death forgets it so the next connect asks.
-# docs/INVARIANTS.md #49.
+# when the keep-alive sees it up -- and ONLY then: the second ask after an
+# accepted speak was removed on the owner's word ("bolne ke baad dobara poochna
+# ... sirf Hata Do"), so nothing on the speaking path asks. The engine's death
+# forgets it, so the next connect asks. docs/INVARIANTS.md #49.
 f39=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
 conn=$(printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveConnected/,/^    }/p')
@@ -813,15 +814,43 @@ printf '%s\n' "$svc" | grep -E 'override fun onServiceConnected' | grep -q 'onKe
 kes=$(printf '%s\n' "$svc" | sed -n '/private fun keepEngineStarted/,/^    }/p')
 printf '%s\n' "$kes" | grep -q 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))' \
   || f39="$f39 keepEngineStarted-does-not-start-the-engine-service;"
-printf '%s\n' "$svc" | grep -A3 'if (speakResult == 0) {' | grep -q 'engineSpoke(wrapper.rawPkg)' \
-  || f39="$f39 an-accepted-speak-does-not-ask-again;"
-printf '%s\n' "$svc" | sed -n '/private fun engineSpoke/,/^    }/p' | grep -q 'mainHandler.post { keepEngineStarted(rawPkg) }' \
-  || f39="$f39 engineSpoke-starts-on-the-speaking-thread;"
+# The connect is the ONE place that asks: one call of keepEngineStarted
+# besides its definition, inside onKeepAliveConnected; no re-ask anywhere.
+callers=$(printf '%s\n' "$svc" | grep -v 'private fun keepEngineStarted' | grep -c 'keepEngineStarted(')
+[ "$callers" = 1 ] || f39="$f39 keepEngineStarted-is-called-from-$callers-places-not-only-the-connect;"
+printf '%s\n' "$svc" | grep -q 'engineSpoke' && f39="$f39 the-removed-after-speak-re-ask-is-back;"
+printf '%s\n' "$svc" | grep -A12 'if (speakResult == 0) {' | grep -q 'keepEngineStarted\|startService' \
+  && f39="$f39 an-accepted-speak-asks-to-start-the-engine;"
 printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'engineServicesStarted.remove(pkg)' \
   || f39="$f39 an-engine-death-is-not-forgotten;"
 [ -z "$f39" ] \
   && ok "#39 every engine's service is started too, so our death cannot take it down mid-sentence" \
   || bad "#39$f39"
+
+# --- 40. the main screen's five tabs are all on screen -----------------------
+# Owner, 2026-12-03: "screen per 5 tab completely dikhni chahie Kyunki Yahan per
+# screen reader user hai" -- explore by touch finds a tab only where it is drawn,
+# so the row is FIXED (PrimaryTabRow: every tab an equal share of the width on
+# any screen), never scrollable; each label is sized by Compose's text auto-size
+# (MainTab, WholeWordsAutoSize), and the tab's name is its clearing node AFTER
+# the selectable, so the Tab role lands on the one focused node.
+# docs/INVARIANTS.md #50.
+f40=""
+main=$(cat app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt)
+printf '%s\n' "$main" | grep -q 'PrimaryTabRow(selectedTabIndex = currentPage) {' \
+  || f40="$f40 the-main-screen-has-no-fixed-PrimaryTabRow;"
+printf '%s\n' "$main" | grep -v '^ *//' | grep -q 'ScrollableTabRow' \
+  && f40="$f40 a-scrollable-tab-row-is-back;"
+tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
+printf '%s\n' "$tab" | grep -q 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"
+printf '%s\n' "$tab" | tr -d '\n' | grep -q 'onClick = onClick *) *\.clearAndSetSemantics { contentDescription = title }' \
+  || f40="$f40 the-tab-name-is-not-the-clearing-node-after-the-selectable;"
+printf '%s\n' "$tab" | grep -q 'autoSize = WholeWordsAutoSize(' || f40="$f40 the-tab-label-has-no-auto-size;"
+printf '%s\n' "$main" | sed -n '/private fun TextAutoSizeLayoutScope.fits/,/^    }/p' \
+  | grep -q 'minIntrinsicWidth <= constraints.maxWidth' || f40="$f40 the-auto-size-lets-a-word-break;"
+[ -z "$f40" ] \
+  && ok "#40 all five tabs are on screen, each label sized to its tab, one node per tab" \
+  || bad "#40$f40"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

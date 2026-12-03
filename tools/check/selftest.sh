@@ -202,14 +202,22 @@ run "#38 Piper is no longer an in-app engine" "#38" \
     "sed -i 's/Boolean = pkg == PiperVoices.ENGINE$/Boolean = pkg == PiperVoices.ENGINE_NAME/' $K/InAppVoices.kt"
 run "#39 the keep-alive connect no longer starts the engine" "#39" \
     "sed -i '/^        keepEngineStarted(pkg)$/d' $K/EasyVoiceTtsService.kt"
-run "#39 an accepted speak no longer asks again" "#39" \
-    "sed -i '/^                        engineSpoke(wrapper.rawPkg)$/d' $K/EasyVoiceTtsService.kt"
-run "#39 the start is made on the speaking thread" "#39" \
-    "sed -i 's/^        mainHandler.post { keepEngineStarted(rawPkg) }$/        keepEngineStarted(rawPkg)/' $K/EasyVoiceTtsService.kt"
+run "#39 an accepted speak asks to start the engine again" "#39" \
+    "sed -i 's/^                        if (first) reportSynthesisWork(System.nanoTime() - workStart)$/&\\n                        keepEngineStarted(wrapper.rawPkg)/' $K/EasyVoiceTtsService.kt"
+run "#39 a second place asks to start the engine" "#39" \
+    "sed -i 's/^        engineStartRefused.remove(wrapper.rawPkg)$/&\\n        keepEngineStarted(wrapper.rawPkg)/' $K/EasyVoiceTtsService.kt"
 run "#39 an engine's death is not forgotten" "#39" \
     "sed -i '/^        engineServicesStarted.remove(pkg)$/d' $K/EasyVoiceTtsService.kt"
 run "#39 the engine is bound but never started" "#39" \
     "sed -i 's/startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))/component.hashCode().let { null as android.content.ComponentName? }/' $K/EasyVoiceTtsService.kt"
+run "#40 the tab row scrolls again" "#40" \
+    "sed -i 's/^                PrimaryTabRow(selectedTabIndex = currentPage) {$/                PrimaryScrollableTabRow(selectedTabIndex = currentPage, edgePadding = 0.dp) {/' $K/MainActivity.kt"
+run "#40 the tab's name clears before the selectable" "#40" \
+    "sed -i 's/^            .clearAndSetSemantics { contentDescription = title }$/            .fillMaxWidth()/' $K/MainActivity.kt"
+run "#40 the tab label is a fixed size again" "#40" \
+    "sed -i 's/^            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)$/            softWrap = true/' $K/MainActivity.kt"
+run "#40 the auto-size lets a word break across lines" "#40" \
+    "sed -i 's/ \&\& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth$//' $K/MainActivity.kt"
 run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \

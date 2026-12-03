@@ -1876,13 +1876,15 @@ started or there are one or more connections to it with the Context.BIND_AUTO_CR
 our connections; the engine's service stays up, stops our speech the ordinary way (our caller identity's death:
 `TextToSpeechService.CallbackMap.onCallbackDied` -> `stopForApp`), and the reader's failover client and our next
 process find that same, working service.
-- **When it is asked.** At the keep-alive's connect (`onKeepAliveConnected`), and again after the engine accepts
-  speech (`engineSpoke`, posted to the main thread -- never on the speaking path) if the first ask came while the
-  engine's app was in the background: `ActiveServices.startServiceLocked` checks the ENGINE's uid
-  (`getAppStartModeLOSP(appUid = r.appInfo.uid)`), which is active while it speaks for a reader. Once per engine per
-  process; a death of the engine's process (`onKeepAliveLost`) or its package changing forgets it, and the next ask
-  starts it again. A start that can never work (no such service, a permission) is not asked again until the package
-  changes.
+- **When it is asked: at the keep-alive's connect (`onKeepAliveConnected`), and only there.**
+  `ActiveServices.startServiceLocked` checks the ENGINE's uid (`getAppStartModeLOSP(appUid = r.appInfo.uid)`), which
+  our own binding keeps active at that moment. Once per engine per process; a death of the engine's process
+  (`onKeepAliveLost`) or its package changing forgets it, and the next connect asks again. A start refused while the
+  engine's app is in the background is asked again at its next connect; one that can never work (no such service, a
+  permission) is not asked again until the package changes. **A second ask after the engine's first accepted speech
+  (`engineSpoke`, build 7153a96) was REMOVED the same day on the owner's word** (*"background mein mana hone par
+  bolne ke baad dobara poochna ... sirf Hata Do baki sab Rahane do"*): nothing on the speaking path asks. Do not put
+  it back.
 - **Nothing is kept for ever.** When nothing uses the engine its uid goes idle and `ActiveServices.
   stopInBackgroundLocked` stops the started service ("Stopping service due to app idle") -- quietly, with nothing
   being spoken. We never `stopService` it ourselves: stopping it right after our own stop request is the same
@@ -1900,8 +1902,51 @@ leaves behind keep working, so TalkBack's failover speaks with them instead of g
 back to Easy Voice when Easy Voice runs again.
 
 **Enforced:** `invariants.sh` #39 (the connect starts it; `keepEngineStarted` calls `startService` with the
-resolved component; an accepted speak asks again, posted; the death forgets it), five selftest negatives.
-**Proof:** `tools/verify/restore/run.sh` S19-S22 (started once per process, refused in the background then started
-after speech, a refusal for good not asked per utterance, an update forgets it) with negatives
-`nostart|noretry|noforget|norefused|noupdate` all FAILING; speakpipe 40,000 vs HEAD 0 differ. On a phone only:
-that Google keeps speaking through the next update of Easy Voice.
+resolved component; it is called from the connect and from nowhere else -- no re-ask on the speaking path; the death
+forgets it), five selftest negatives (two of them put an after-speak or a second ask back).
+**Proof:** `tools/verify/restore/run.sh` S19-S22 (started once per process; refused in the background, then asked by
+nothing until the next connect, which starts it; a refusal for good not asked again even at a new connect; an
+update forgets it) with negatives `nostart|noforget|norefused|noupdate` all FAILING; speakpipe 40,000 vs 7153a96
+(which still asked after a speak) 0 differ, 0 hangs, silences identical. On a phone only: that Google keeps speaking
+through the next update of Easy Voice.
+
+## 50. All five tabs of the main screen are on screen, each label sized to its tab, each tab one node
+
+Owner, 2026-12-03: *"screen per 5 tab completely dikhni chahie Kyunki Yahan per screen reader user hai ... Jaise four
+tab dekh rahi thi vaise 5 tab bhi"*, and, on how: *"compose ka ... Jo automatically size Tay ho sakti hai screen ke
+hisab se ... Koi Bada tablet ho ya FIR Bada Koi TV ho"*.
+
+**The rule.** The tab row is FIXED, `PrimaryTabRow`: the library gives every tab an equal share of the window's width
+on any screen, so all five are drawn, and explore by touch finds a tab only where it is drawn. A scrollable row
+(`PrimaryScrollableTabRow`, each tab its own width, scrolled into view) put the fifth tab off a phone's screen; it
+shipped once (build of 7153a96) and was rejected. Never scrollable again.
+
+**The label takes the size that fits its tab, by Compose's own text auto-size** (`Text(autoSize = ...)`, foundation
+1.13.1 `TextAutoSize`): Material's tab label size (`titleSmall`) wherever it fits -- a tablet, a TV, most labels on a
+phone -- smaller only where a phone's fifth is too narrow. Two things the library does not do were read at its source
+and are why the tab is `MainTab`, not material3's `Tab`:
+- material3's `Tab` pads its text slot 16dp on each side (`Tab.kt` `HorizontalTextPadding`), which leaves 40-50dp of a
+  phone's fifth; and `TextAutoSize` runs only inside a `Text` (its `TextAutoSizeLayoutScope` is a sealed interface),
+  while a `Text` inside material3's `Tab` is a semantics CHILD: the delegate (ui 1.13.1,
+  `AndroidComposeViewAccessibilityDelegateCompat`:657) then gives the Tab role to a fake child node, which TalkBack
+  walks and other screen readers do not (#7). So `MainTab` is material3's Tab as material3 builds it -- a `Column`
+  that is `selectable(role = Role.Tab)` with a bounded `ripple()`, the icon above the label -- with the NAME added
+  LAST as a clearing node, the pattern every list row here uses: `LayoutNode.calculateSemanticsConfiguration` walks
+  tail to head, so the clear drops the icon and label from the tree and the selectable, head-ward, still writes the
+  Tab role, the selected state and the click on top. One node per tab, named by the title alone; `PrimaryTabRow`'s
+  `selectableGroup()` makes the "1 of 5".
+- `TextAutoSize.StepBased` counts text as fitting while it stays inside its box and maxLines, and a word wider than
+  the line is split across two lines by the line breaker (a desperate break) without counting -- at a larger font
+  setting "Advanced" came out "Advance" / "d". `WholeWordsAutoSize` is StepBased's own search with one more test from
+  the library's own measurement: `MultiParagraphIntrinsics.minIntrinsicWidth` (the longest word at the size tried)
+  must fit the line. It implements the library's public `TextAutoSize` interface and lays the text out only through
+  the scope's `performLayout`; no width of ours anywhere (the tab's width is `PrimaryTabRow`'s, the sizes Material's
+  type scale and a 6sp floor reached only where nothing larger fits, the label then ellipsized).
+
+**Enforced:** `invariants.sh` #40 (a fixed `PrimaryTabRow`, no scrollable row; `MainTab` is `Role.Tab` with the name
+as the clearing node after the selectable; the label auto-sized by `WholeWordsAutoSize`, whose test includes the
+longest word), four selftest negatives. **Proof, on CI's emulator:** `AccessibilityChecksTest.
+mainScreenTabsFitEveryWidth` lays the main screen out at 320dp, 360dp, 393dp and the device's own width, and at font
+scale 1.3: every tab displayed, every label broken only between words and never ellipsized (its text layout read in
+the unmerged tree); `mainScreenAboutTab` presses the fifth tab where it is; `assertEveryControlIsOneNode` holds for
+every tab in every test.

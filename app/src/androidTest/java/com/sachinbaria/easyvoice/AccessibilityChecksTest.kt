@@ -27,6 +27,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 // NOT androidx.compose.ui.test -- enableAccessibilityChecks lives in its own
 // package, androidx.compose.ui.test.junit4.accessibility, because it ships in
 // the separate ui-test-junit4-accessibility artifact and extends ComposeTestRule
@@ -508,19 +515,79 @@ class AccessibilityChecksTest {
         sweepSchemes()
     }
 
-    // ABOUT AND HELP IS THE LAST TAB (owner, 2026-12-03). The tab row is
-    // scrollable since it holds five, so the last tab is reached by its name
-    // and its page -- the About page itself -- is what the tab shows.
+    // ABOUT AND HELP IS THE LAST TAB (owner, 2026-12-03). The row is FIXED --
+    // all five tabs on screen, where explore by touch finds them -- so the
+    // fifth is pressed where it is, with no scrolling, and its page is the
+    // About page itself.
     @Test
     fun mainScreenAboutTab() {
         themed(mainScreen(scanning = false, scanLine = ""))
         rule.enableAccessibilityChecks()
-        // The fifth tab starts off the row's visible width on a phone: scrolled
-        // to through the row's own scroll action, then chosen.
-        rule.onNodeWithContentDescription("About and help").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("About and help").assertIsDisplayed().performClick()
         rule.onNodeWithText("Developer and maintainer: Sachin Baria").assertExists()
         rule.onNodeWithContentDescription("Read user guide").assertExists()
         sweepSchemes()
+    }
+
+    // FIVE TABS, ALL ON SCREEN, NO WORD BROKEN, ON EVERY WIDTH (owner,
+    // 2026-12-03: "screen per 5 tab completely dikhni chahie ... compose ka ...
+    // Jo automatically size Tay ho sakti hai screen ke hisab se"). The same
+    // main screen is laid out at the narrowest phone width still sold (320dp),
+    // the common ones and the emulator's own, and at a larger font setting;
+    // each time every tab must be on screen, and each label -- sized by
+    // Compose's text auto-size -- must break only between words and never be
+    // cut short. The labels are read in the UNMERGED tree, where a tab's
+    // cleared label is still listed with its text layout.
+    private val tabRowWidth = mutableStateOf(0)
+    private val tabFontScale = mutableStateOf(1f)
+
+    @Test
+    fun mainScreenTabsFitEveryWidth() {
+        themed {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, tabFontScale.value)
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    if (tabRowWidth.value > 0)
+                        androidx.compose.ui.Modifier.width(tabRowWidth.value.dp)
+                    else androidx.compose.ui.Modifier
+                ) { mainScreen(scanning = false, scanLine = "")() }
+            }
+        }
+        val titles = listOf("Main Settings", "System voice configuration", "App voice configuration",
+            "Advanced", "About and help")
+        val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        val shapes = listOf(320 to 1f, 360 to 1f, 393 to 1f, 0 to 1f, 360 to 1.3f, 0 to 1.3f)
+        for ((width, scale) in shapes) {
+            tabRowWidth.value = width
+            tabFontScale.value = scale
+            rule.waitForIdle()
+            val where = (if (width == 0) "the device's own width" else width.toString() + "dp") +
+                ", font scale " + scale
+            for (title in titles) {
+                rule.onNode(hasContentDescription(title).and(isTab)).assertIsDisplayed()
+                val label = rule.onNode(hasText(title).and(hasAnyAncestor(isTab)), useUnmergedTree = true)
+                    .fetchSemanticsNode()
+                val layouts = ArrayList<TextLayoutResult>()
+                val laidOut = label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true
+                if (!laidOut || layouts.size != 1) {
+                    throw AssertionError("'" + title + "' gave no text layout at " + where)
+                }
+                val layout = layouts[0]
+                for (line in 0 until layout.lineCount - 1) {
+                    val end = layout.getLineEnd(line)
+                    if (end in 1 until title.length && !title[end - 1].isWhitespace()) {
+                        throw AssertionError("'" + title + "' is broken inside a word at " + where + ": '" +
+                            title.substring(0, end) + "' / '" + title.substring(end) + "'")
+                    }
+                }
+                if (layout.lineCount > 0 && layout.isLineEllipsized(layout.lineCount - 1)) {
+                    throw AssertionError("'" + title + "' is cut short at " + where)
+                }
+            }
+        }
     }
 
     // THE DONATE SCREEN (owner, 2026-12-03): its heading, the three paragraphs
