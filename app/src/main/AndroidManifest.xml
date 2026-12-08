@@ -117,6 +117,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity android:exported="false" android:label="@string/about_header" android:name=".AboutActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/donate_title" android:name=".DonateActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/languages_header" android:name=".LanguagesActivity" android:theme="@style/AppTheme.NoActionBar" />
         <activity android:exported="false" android:label="@string/mode_settings" android:name=".ModeSettingsActivity" android:theme="@style/AppTheme.NoActionBar" />

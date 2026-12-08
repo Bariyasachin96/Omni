@@ -2,7 +2,9 @@ package com.sachinbaria.easyvoice
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -39,11 +41,11 @@ import androidx.core.net.toUri
 // the two facts the Advanced tab's "Information" section used to show at the
 // bottom, so a screen reader meets them once rather than twice.
 //
-// THE LAST TAB OF THE MAIN SCREEN (owner, 2026-12-03: "about wala Jo button
-// Hai Na Mor option mein vah aapko tab main kar dena hai ... about and help
-// last wala tab"). It was its own screen, opened from the three-dot menu; the
-// menu now holds Donate in its place (DonateActivity). The page itself is
-// unchanged: MainScreen draws AboutScreen as its fifth page.
+// ITS OWN SCREEN, OPENED FROM THE THREE-DOT MENU (owner, 2026-12-08: "about
+// and help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do
+// ... Vahi sahi hai"). From 2026-12-03 to 2026-12-08 it was the main screen's
+// fifth tab; it is "About and help" in More options again, beside Donate, and
+// the page itself never changed.
 //
 // NO LICENCE SECTION (owner, 2026-09-23: "licence wala jo dialog hai vah hata
 // do, licence wala jo button hai vah bhi hata do ... licence ke related kuchh
@@ -61,6 +63,12 @@ import androidx.core.net.toUri
 // buttons are EvButton's, and both follow the system's light or dark mode as
 // every screen does. The user guide's text is the owner's exactly
 // (res/raw/user_guide.txt, byte for byte their file).
+class AboutActivity : EvActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { EasyVoiceTheme { AboutScreen() } }
+    }
+}
 
 // The names as the owner spelled them (2026-10-15), one after another, as the
 // page first showed them (owner, same day: back to one name per line).

@@ -827,9 +827,10 @@ printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -
   && ok "#39 every engine's service is started too, so our death cannot take it down mid-sentence" \
   || bad "#39$f39"
 
-# --- 40. the main screen's five tabs are all on screen -----------------------
-# Owner, 2026-12-03: "screen per 5 tab completely dikhni chahie Kyunki Yahan per
-# screen reader user hai" -- explore by touch finds a tab only where it is drawn,
+# --- 40. the main screen's tabs are all on screen ----------------------------
+# Owner, 2026-12-03 (five tabs then; four since 2026-12-08, About and help being
+# back in the three-dot menu): "screen per 5 tab completely dikhni chahie Kyunki
+# Yahan per screen reader user hai" -- explore by touch finds a tab only where it is drawn,
 # so the row is FIXED (PrimaryTabRow: every tab an equal share of the width on
 # any screen), never scrollable; each label is sized by Compose's text auto-size
 # (MainTab, WholeWordsAutoSize), and the tab's name is its clearing node AFTER
@@ -849,8 +850,41 @@ printf '%s\n' "$tab" | grep -q 'autoSize = WholeWordsAutoSize(' || f40="$f40 the
 printf '%s\n' "$main" | sed -n '/private fun TextAutoSizeLayoutScope.fits/,/^    }/p' \
   | grep -q 'minIntrinsicWidth <= constraints.maxWidth' || f40="$f40 the-auto-size-lets-a-word-break;"
 [ -z "$f40" ] \
-  && ok "#40 all five tabs are on screen, each label sized to its tab, one node per tab" \
+  && ok "#40 every tab is on screen, each label sized to its tab, one node per tab" \
   || bad "#40$f40"
+
+# --- 41. a Piper chunk queued ahead waits for its turn ---------------------
+# Owner, 2026-12-08: "paper voices ki bhi apni speak wali aur Hamara speakpipe
+# wala ... speak wala Jo system Hai vah Ek Hi Jagah ka use Karen". A Piper chunk
+# is queued ahead like an engine's (queuePiperAhead): made at once and HELD in
+# the player until promote lets it play (startHeld) -- after the commit that
+# names Piper as speaking, so an interrupt from then on stops it -- taken back
+# alone when the chunk in front fails (PiperEngine.cancel), and stopped with its
+# utterance by an interrupt that comes while another engine's chunk speaks
+# (piperAheadGeneration). In the player a held item never starts and a taken-back
+# one is dropped. docs/INVARIANTS.md #51; tools/verify/speakpipe (EV_PIPER) and
+# tools/verify/inappplayer prove the behaviour.
+f41=""
+svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
+printf '%s\n' "$svc" | sed -n '/^        fun queuePiperAhead(/,/^        }/p' | grep -q '^ *held = true)$' \
+  || f41="$f41 the-chunk-queued-ahead-is-not-held;"
+promote=$(printf '%s\n' "$svc" | sed -n '/^        fun promote(queued: AheadChunk) {/,/^        }/p')
+printf '%s\n' "$promote" | grep -q 'PiperEngine.startHeld(piper)' || f41="$f41 promote-never-lets-it-play;"
+printf '%s\n' "$promote" | awk '/if \(ok\) speakingPkg = queued.wrapper.pkg/ { c = 1 } /PiperEngine.startHeld\(piper\)/ { if (!c) b = 1 } END { exit b }' \
+  || f41="$f41 it-may-play-before-the-commit;"
+printf '%s\n' "$svc" | sed -n '/^        fun cancelAhead(stopEngine: Boolean) {/,/^        }/p' | grep -q 'PiperEngine.cancel(piper)' \
+  || f41="$f41 a-take-back-leaves-it-in-the-player;"
+stopper=$(printf '%s\n' "$svc" | sed -n '/^    override fun onStop() {/,/^    }/p')
+printf '%s\n' "$stopper" | grep -q 'piperAhead = piperAheadGeneration == stoppingGeneration' || f41="$f41 an-interrupt-does-not-see-it;"
+printf '%s\n' "$stopper" | grep -q 'InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))' || f41="$f41 an-interrupt-does-not-stop-it;"
+player=$(cat app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt)
+printf '%s\n' "$player" | sed -n '/    private fun startNext() {/,/^    }/p' | grep -q 'if (!next.item.released) return' \
+  || f41="$f41 the-player-starts-a-held-chunk;"
+printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.order) || item.cancelled' \
+  || f41="$f41 the-player-plays-a-taken-back-chunk;"
+[ -z "$f41" ] \
+  && ok "#41 a Piper chunk queued ahead is held until its turn, and taken back or stopped with it" \
+  || bad "#41$f41"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

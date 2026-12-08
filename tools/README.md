@@ -151,6 +151,8 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/scanyield/run.sh        # the scan yields to speech only once memory holds a result
                                          #   (EV_NEG=nogate|noresume|nopause|once FAIL)
     tools/verify/speakpipe/run.sh        # the whole speak loop, last commit vs working tree, on a simulated AOSP engine (half the scenarios with an app's voices)
+    tools/verify/inappplayer/run.sh [ref] [n]  # ~15 s, the Piper player (InAppPlayer.kt) of ref and tree on an AOSP-shaped AudioTrack:
+                                               # held chunks, take-backs, failures, interrupts, two rates, Android 11 and 12; EV_NEG=<name> breaks it
     tools/verify/scansched/run.sh        # the ONE scan's scheduling (INVARIANTS #36): nothing left unscanned, no needless,
                                          #   overlapping or mid-walk scan, nothing applied under another screen
                                          #   (EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|

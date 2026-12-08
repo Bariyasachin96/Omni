@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# The Piper player (owner, 2026-12-08): the REAL InAppPlayer.kt of the working
+# tree, and of a ref (default HEAD) as OldInAppPlayer, on an AOSP-shaped
+# AudioTrack and one virtual clock (Fakes.kt), driven by Driver.kt.
+#   run.sh [old-ref] [scenarios]        EV_NEG=<name> breaks the tree's player on purpose
+set -euo pipefail
+REF=${1:-HEAD}
+N=${2:-20000}
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-inappplayer${EV_NEG:+-$EV_NEG}
+rm -rf "$WORK"; mkdir -p "$WORK"
+SRC=app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+python3 - "$ROOT/$SRC" "$WORK/New.kt" "${EV_NEG:-}" <<'EOF'
+import re, sys
+src, out, neg = sys.argv[1:4]
+t = open(src, encoding="utf-8").read()
+t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+before = t
+if neg == "noheld":
+    # a held chunk plays as soon as its sound is made
+    t = t.replace("if (!next.item.released) return", "", 1)
+elif neg == "nocancel":
+    # a take-back is not heeded: the chunk is neither dropped nor taken for dead
+    t = t.replace("            if (playing === item) dropTrackContent()\n            waiting.removeAll { it.item === item }\n", "", 1)
+    t = t.replace("private fun dead(item: Item) = stopped(item.order) || item.cancelled", "private fun dead(item: Item) = stopped(item.order)", 1)
+elif neg == "nofailflush":
+    # a failed chunk's sound goes on
+    t = t.replace("        if (playing === item) dropTrackContent()\n        forget(item)\n        item.listener.onError(item.id, code)", "        forget(item)\n        item.listener.onError(item.id, code)", 1)
+elif neg == "nobroken":
+    # the rest of a chunk whose playback failed is played after all
+    t = t.replace("        if (item in broken) return\n", "", 1)
+elif neg == "pad31":
+    # silence added on Android 12 too
+    t = t.replace("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n                    lowered", "if (false) {\n                    lowered", 1)
+elif neg == "norate":
+    # a voice of another rate makes a new track
+    t = t.replace("held.bufferCapacityInFrames >= bufferFrames(rate) && held.setPlaybackRate(rate) == AudioTrack.SUCCESS", "false", 1)
+elif neg == "nopoke":
+    # a held chunk let play is not started: the player is not woken
+    t = t.replace("fun poke() { playHandler.post { startNext() } }", "fun poke() { }", 1)
+elif neg:
+    sys.exit("unknown EV_NEG " + neg)
+if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")
+open(out, "w", encoding="utf-8").write(t)
+EOF
+git -C "$ROOT" show "$REF:$SRC" | python3 -c '
+import re, sys
+t = sys.stdin.read()
+t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+t = t.replace("class InAppPlayer(", "class OldInAppPlayer(")
+sys.stdout.write(t)' > "$WORK/Old.kt"
+cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/New.kt" "$WORK/Old.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL | grep -v '_JAVA_OPTIONS'

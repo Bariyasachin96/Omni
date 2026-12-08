@@ -218,6 +218,20 @@ run "#40 the tab label is a fixed size again" "#40" \
     "sed -i 's/^            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)$/            softWrap = true/' $K/MainActivity.kt"
 run "#40 the auto-size lets a word break across lines" "#40" \
     "sed -i 's/ \&\& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth$//' $K/MainActivity.kt"
+run "#41 the Piper chunk queued ahead is not held" "#41" \
+    "sed -i 's/^                held = true)$/                held = false)/' $K/EasyVoiceTtsService.kt"
+run "#41 promote never lets the held chunk play" "#41" \
+    "sed -i 's/try { PiperEngine.startHeld(piper) }/try { piper.hashCode() }/' $K/EasyVoiceTtsService.kt"
+run "#41 promote lets it play without the commit" "#41" \
+    "sed -i 's/if (ok) speakingPkg = queued.wrapper.pkg/if (ok) piperAheadGeneration = -1/' $K/EasyVoiceTtsService.kt"
+run "#41 a take-back leaves the Piper chunk in the player" "#41" \
+    "sed -i 's/try { PiperEngine.cancel(piper) }/try { piper.hashCode() }/' $K/EasyVoiceTtsService.kt"
+run "#41 an interrupt behind another engine does not stop Piper" "#41" \
+    "sed -i 's/InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))/InAppVoices.isInApp(PiperVoices.ENGINE)/' $K/EasyVoiceTtsService.kt"
+run "#41 the player starts a held chunk" "#41" \
+    "sed -i '/^            if (!next.item.released) return$/d' $K/InAppPlayer.kt"
+run "#41 the player plays a taken-back chunk" "#41" \
+    "sed -i 's/private fun dead(item: Item) = stopped(item.order) || item.cancelled/private fun dead(item: Item) = stopped(item.order)/' $K/InAppPlayer.kt"
 run "#37 opening the app recalls the reader before Easy Voice holds its engines" "#37" \
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \

@@ -278,6 +278,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // connection callback can tell "the engine I am waiting on died" from "some
     // other engine in the pool died". Cleared when the utterance ends.
     @Volatile private var speakingPkg: String? = null
+    // The utterance (its generation) that has a Piper chunk queued ahead of its
+    // turn -- behind a chunk of any engine, which speakingPkg names (2026-12-08,
+    // queuePiperAhead). Written under syncLock with the commit, read by onStop
+    // in the same monitor: an interrupt then stops Piper as well.
+    @Volatile private var piperAheadGeneration = -1
     // The live utterance's "say this chunk on another engine", so the death of
     // the engine holding it hands the chunk over instead of only ending it.
     @Volatile private var retryOnEngineDeath: ((String) -> Boolean)? = null
@@ -3455,6 +3460,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // throws before it, or the reader's one synthesis thread stays parked.
         var speakingNow: String? = null
         var stoppingGeneration = -1
+        var piperAhead = false
         try {
             synchronized(chunkQueue) { chunkQueue.clear() }
         } catch (ex: Throwable) {
@@ -3465,8 +3471,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 isStopped = true; isFlushed = true
                 speakingNow = speakingPkg
                 stoppingGeneration = synthesisGeneration
+                piperAhead = piperAheadGeneration == stoppingGeneration
                 syncLock.notifyAll()
             }
+        }
+        // A Piper chunk queued ahead behind another engine's chunk is this
+        // utterance's too (queuePiperAhead): it is stopped with it.
+        if (piperAhead && (speakingNow == null || !InAppVoices.isInApp(speakingNow))) {
+            try { InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration)) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice stop: " + ex.toString()) }
         }
         // ONLY THE ENGINE THAT IS SPEAKING (owner, 2026-10-14). Nothing of this
         // utterance plays until speakingPkg is set, so with none there is nothing
@@ -4969,6 +4981,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                          val savedPrefetchApp: TextChunk?) {
             lateinit var listener: UtteranceProgressListener
             var handOver: (Int, String) -> Unit = { _, _ -> }
+            // A Piper chunk queued ahead (queuePiperAhead): its request, held by
+            // PiperEngine until promote lets it play. null for an engine's chunk.
+            var piperRequest: PiperEngine.Request? = null
             @Volatile var takenBack = false
             private var promoted = false
             private var failure: Pair<Int, String>? = null
@@ -4986,10 +5001,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun cancelAhead(stopEngine: Boolean) {
             val queued = ahead.getAndSet(null) ?: return
             queued.takenBack = true
-            if (stopEngine) {
-                try { queued.wrapper.tts?.stop() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "stop of the queued chunk: " + ex.toString()) }
+            val piper = queued.piperRequest
+            if (piper != null) {
+                // A Piper chunk: that one request is dropped (its inference ended,
+                // nothing of it heard); the utterance's other chunks go on.
+                try { PiperEngine.cancel(piper) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "take-back of the queued Piper chunk: " + ex.toString()) }
+            } else {
+                if (stopEngine) {
+                    try { queued.wrapper.tts?.stop() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "stop of the queued chunk: " + ex.toString()) }
+                }
+                try { queued.wrapper.tts?.setOnUtteranceProgressListener(currentListener) } catch (_: Exception) {}
             }
-            try { queued.wrapper.tts?.setOnUtteranceProgressListener(currentListener) } catch (_: Exception) {}
             synchronized(chunkQueue) { chunkQueue.add(0, queued.pair) }
             chunkCounter = queued.savedCounter
             prefetchedLang = queued.savedPrefetchLang
@@ -5000,11 +5022,29 @@ class EasyVoiceTtsService : TextToSpeechService() {
         fun promote(queued: AheadChunk) {
             if (!ahead.compareAndSet(queued, null)) return
             val failure = queued.takeTurn()
-            try { queued.wrapper.tts?.setOnUtteranceProgressListener(queued.listener) } catch (_: Exception) {}
+            val piper = queued.piperRequest
+            if (piper == null) try { queued.wrapper.tts?.setOnUtteranceProgressListener(queued.listener) } catch (_: Exception) {}
             currentPair = queued.pair
             currentPairFirst = false
             currentPairLang = queued.lang
             currentListener = queued.listener
+            if (piper != null) {
+                // A PIPER CHUNK QUEUED AHEAD BECOMES THE ONE SPOKEN: the same
+                // commit as speakChunk's Piper branch -- still this utterance,
+                // and speakingPkg names Piper, so an interrupt from here on
+                // stops it -- and then it may be heard (startHeld). Before a
+                // failure it held is handed over too: the hand-over looks at
+                // speakingPkg.
+                val live = synchronized(syncLock) {
+                    val ok = myGeneration == synthesisGeneration && !isStopped && !isFlushed
+                    if (ok) speakingPkg = queued.wrapper.pkg
+                    ok
+                }
+                if (!live) return
+                if (failure == null) {
+                    try { PiperEngine.startHeld(piper) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper chunk queued ahead: " + ex.toString()) }
+                }
+            }
             if (failure != null) { queued.handOver(failure.first, failure.second); return }
             // THE NEXT CHUNK'S WORK STARTS HERE (owner, 2026-11-19: "turant").
             // From this moment the chunk in front is done and this one is the
@@ -5466,6 +5506,75 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         " mine=" + (id == expectedId) + " parked=" + parked }
                 }
             }
+        // A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08: "paper voices ki bhi
+        // apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ...
+        // processing Thodi Jyada Ho Jaati Hai To time Jyada Lagta Hai ... speak
+        // wala Jo system Hai vah Ek Hi Jagah ka use Karen"). An engine's next
+        // chunk on the same engine has been queued ahead since 2026-10-01
+        // (QUEUE_ADD): the engine makes it while the one in front plays, and it
+        // is heard the moment that one ends. A Piper chunk was handed over only
+        // when the one in front had ENDED, and was heard only after its own
+        // first synthesis (phonemes, encoder, first decoder chunk): a silence at
+        // every change into a Piper voice and between two Piper chunks. Now it
+        // goes the same way: the same id, listener, rate, pitch, volume and
+        // commit as speakChunk's Piper branch, handed to PiperEngine HELD --
+        // made at once, its sound kept in memory -- and let play by promote
+        // when the chunk in front ends, on whichever engine that one is (Piper
+        // plays on its own track, so it can wait; an engine's chunk queued on
+        // ANOTHER engine could not, and still is not). The commit does not move
+        // speakingPkg (the chunk in front still speaks); it records the
+        // utterance in piperAheadGeneration, so an interrupt stops Piper too.
+        // The request is the real next chunk, made from its own text by Piper's
+        // own steps -- not a guess made ahead (CLAUDE.md, 2026-12-03).
+        fun queuePiperAhead(pair: Pair<Int, TextChunk>, nextApp: LangStore.AppLangVoice?, loadLang: String, voice: InAppVoices.Choice) {
+            val savedCounter = chunkCounter
+            val savedLang = prefetchedLang
+            val savedResult = prefetchedResult
+            val savedApp = prefetchedApp
+            synchronized(chunkQueue) {
+                if (chunkQueue.firstOrNull() !== pair) return
+                chunkQueue.removeAt(0)
+            }
+            if (nextApp != null) prefetchedApp = null
+            else if (loadLang.isNotEmpty()) prefetchedLang = ""
+            chunkCounter++
+            val chunk = pair.second
+            val effectiveLang = if (modeInt == 1) when (chunk.typeCode) {
+                2 -> iso3OfCode(dualLang)
+                3, 4, 5 -> chunk.iso3()
+                else -> "eng"
+            } else chunk.iso3()
+            // An app's voice reads at its own rate, pitch and volume, as in speakChunk.
+            val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)
+            val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+            val wrapper = inAppWrapper(voice.engine)
+            val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
+            val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
+            queued.listener = listener
+            val request = PiperEngine.Request(voice.key, chunk.text,
+                sysRate * (voiceParams[0] / 100.0f), sysPitch * (voiceParams[1] / 100.0f), requestVolume * (voiceParams[2] / 100.0f),
+                inAppAttributes(isForceAccessibility, isStripAudioAttr), orderOf(myGeneration), expectedId, listener, voice.speaker,
+                held = true)
+            queued.piperRequest = request
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + chunk.text }
+            ahead.set(queued)
+            // Written as "live", not as the engine commit's line (selftest #30).
+            val committed = synchronized(syncLock) {
+                val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
+                if (live) piperAheadGeneration = myGeneration
+                live
+            }
+            if (!committed) { cancelAhead(false); return }
+            try {
+                PiperEngine.speak(this, request)
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, voice.label + " did not take the next chunk ahead -- it waits its turn: " + ex.toString())
+                cancelAhead(false)
+                return
+            }
+            // An interrupt between the commit and the hand-over: stopped again.
+            if (isFlushed) InAppVoices.stop(voice.engine, orderOf(myGeneration))
+        }
         fun queueNextAhead() {
             if (myGeneration != synthesisGeneration || isStopped || isFlushed) return
             if (bypassed || ahead.get() != null) return
@@ -5491,7 +5600,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (prefetchedLang != loadLang) return
                 if (prefetchedResult == TextToSpeech.LANG_NOT_SUPPORTED || prefetchedResult == TextToSpeech.LANG_MISSING_DATA) return
             }
-            if (inAppChosen()) return
+            // A PIPER CHUNK NEXT: queued ahead too (owner, 2026-12-08), behind a
+            // chunk of Piper's own or of any engine (queuePiperAhead).
+            val piperNext = piperChoice
+            if (piperNext != null) { queuePiperAhead(pair, nextApp, loadLang, piperNext); return }
             val index = engineIndex
             if (index < 0 || index >= enginePool.size) return
             val wrapper = enginePool[index]

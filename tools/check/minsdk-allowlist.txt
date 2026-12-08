@@ -56,3 +56,8 @@ PhoneSpeakerRoute.kt:availableCommunicationDevices
 PhoneSpeakerRoute.kt:clearCommunicationDevice
 PhoneSpeakerRoute.kt:setCommunicationDevice
 PhoneSpeakerRoute.kt:it
+# The Piper player's start threshold (API 31, 2026-12-08): startThreshold31 is a
+# @RequiresApi(S) method, entered only behind SDK_INT >= S in begin and finish;
+# below it a short chunk is filled out with silence as before.
+InAppPlayer.kt:S
+InAppPlayer.kt:setStartThresholdInFrames

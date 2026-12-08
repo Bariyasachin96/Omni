@@ -508,29 +508,17 @@ class AccessibilityChecksTest {
         themed(mainScreen(scanning = false, scanLine = ""))
         rule.enableAccessibilityChecks()
         rule.onNodeWithContentDescription("More options").performClick()
-        // Donate is in the menu (owner, 2026-12-03), and About and help is not:
-        // it is the last TAB now, so its name is on the tab row and nowhere else.
+        // About and help is in the menu again (owner, 2026-12-08: "about and
+        // help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal
+        // Do"), beside Donate, and it is no tab: its name is on the menu alone.
+        rule.onNodeWithContentDescription("About and help").assertExists()
         rule.onNodeWithContentDescription("Donate").assertExists()
         org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("About and help").fetchSemanticsNodes().size)
         sweepSchemes()
     }
 
-    // ABOUT AND HELP IS THE LAST TAB (owner, 2026-12-03). The row is FIXED --
-    // all five tabs on screen, where explore by touch finds them -- so the
-    // fifth is pressed where it is, with no scrolling, and its page is the
-    // About page itself.
-    @Test
-    fun mainScreenAboutTab() {
-        themed(mainScreen(scanning = false, scanLine = ""))
-        rule.enableAccessibilityChecks()
-        rule.onNodeWithContentDescription("About and help").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Developer and maintainer: Sachin Baria").assertExists()
-        rule.onNodeWithContentDescription("Read user guide").assertExists()
-        sweepSchemes()
-    }
-
-    // FIVE TABS, ALL ON SCREEN, NO WORD BROKEN, ON EVERY WIDTH (owner,
-    // 2026-12-03: "screen per 5 tab completely dikhni chahie ... compose ka ...
+    // EVERY TAB ON SCREEN, NO WORD BROKEN, ON EVERY WIDTH (owner, 2026-12-03,
+    // when there were five: "screen per 5 tab completely dikhni chahie ... compose ka ...
     // Jo automatically size Tay ho sakti hai screen ke hisab se"). The same
     // main screen is laid out at the narrowest phone width still sold (320dp),
     // the common ones and the emulator's own, and at a larger font setting;
@@ -556,8 +544,7 @@ class AccessibilityChecksTest {
                 ) { mainScreen(scanning = false, scanLine = "")() }
             }
         }
-        val titles = listOf("Main Settings", "System voice configuration", "App voice configuration",
-            "Advanced", "About and help")
+        val titles = listOf("Main Settings", "System voice configuration", "App voice configuration", "Advanced")
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         val shapes = listOf(320 to 1f, 360 to 1f, 393 to 1f, 0 to 1f, 360 to 1.3f, 0 to 1.3f)
         for ((width, scale) in shapes) {

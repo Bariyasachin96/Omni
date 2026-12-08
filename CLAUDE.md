@@ -8,7 +8,47 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## FIVE FIXED TABS, EACH LABEL SIZED BY COMPOSE; THE AFTER-SPEAK RE-ASK REMOVED; VERSION 1.2 (owner, 2026-12-03, latest)
+## ONE SPEAK PIPELINE FOR PIPER TOO: ITS NEXT CHUNK QUEUED AHEAD, HELD IN MEMORY; ONE TRACK, NO SILENCE ON ANDROID 12; ABOUT IN THE MENU AGAIN (owner, 2026-12-08, latest)
+*"paper voices ki bhi apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ... processing Thodi Jyada Ho
+Jaati Hai To time Jyada Lagta Hai ... speak wala Jo system Hai vah Ek Hi Jagah ka use Karen"*, *"about and health wala
+Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do"*, *"varjan Nahin change karna hai"* (stays **1.2**), and
+on audio: *"16 Jo wala Jo format hai ... accessibility uses 11 mein vah to bilkul sahi hai but buffer size ... Ek Bar
+major Kariye ... Android ke liye optimize"*. docs/INVARIANTS.md **#51** (new) and **#50** (four tabs), invariants.sh
+**#41** (new).
+- **Piper's next chunk is queued ahead like an engine's** (`queuePiperAhead`, called from `queueNextAhead`): behind a
+  Piper chunk or ANY engine's, made at once and HELD in the player's memory (`Request(held = true)`,
+  `InAppPlayer.Item.released`), let play by `promote` after its commit (`PiperEngine.startHeld`), taken back alone when
+  the chunk in front fails (`cancelAhead` -> `PiperEngine.cancel`), stopped by an interrupt that comes while another
+  engine speaks (`piperAheadGeneration`, read by onStop in the same monitor). Before, a Piper chunk was handed over only
+  when the one in front ENDED and was heard after its own first synthesis: a silence at every change into Piper and
+  between Piper chunks. An engine's chunk still cannot be queued on ANOTHER engine (it plays its own audio).
+- **The player (InAppPlayer.kt), from AOSP's AudioFlinger source:** the buffer stays AOSP's minimum raised to 100 ms --
+  the first decoder chunk (8,192 samples) fills any buffer below it, so the size never delays the first word; one
+  track for both voice rates (`setPlaybackRate`, AudioTrack's documented repurpose) instead of a new track at every
+  16 <-> 22 kHz change; a chunk shorter than the start threshold starts with the threshold lowered to it on Android 12+
+  (`setStartThresholdInFrames`) instead of being filled out with up to 100 ms of silence (kept below 12); a failed
+  chunk is flushed before its error is told, so its retry is never heard under it, and the rest of its sound is not
+  played (`broken`). Not ours to size, said plainly: an engine's own buffers (its process), the keep-alive's
+  (SynthesisCallback's), and FAST output (needs the output's own rate; resampling was rejected 2026-10-14).
+- **About and help is in More options again** (`AboutActivity`, its manifest entry back; string `menu_about_help`;
+  `ic_tab_about` and `tab_about_help` gone): FOUR tabs, the row still fixed and auto-sized (#40/#50). Donate stays.
+- **Every reading mode and App voice configuration swept** for roundabout work on the speaking path: all from memory
+  already (statics, LangStore's index, cached ISO3, the core told its settings only on change, the per-app foreground
+  answer kept 800 ms, Piper voices kept loaded); the one remaining wait at a chunk boundary was Piper's, above.
+- **The owner asked for a Workflow (ultracode); the classifier refused it** (CLAUDE.md rule 11 forbids agents and
+  workflows). Not retried; done by hand. If wanted, the owner must allow the Workflow tool AND drop rule 11.
+- **Proof:** speakpipe with Piper chunks among engines' 40,000 vs HEAD: 0 differ, 0 hangs, 0 wrong voices, no chunk
+  later, silence 3,999,370 -> 2,383,278 ms; `EV_PIPER=0` identical to HEAD; five negatives FAIL. NEW
+  `tools/verify/inappplayer/run.sh` (the real player of tree and HEAD on an AOSP-shaped AudioTrack with blocking writes,
+  one virtual clock): 20,000 seeds x Android 11/12, 0 failed checks; HEAD vs tree 20,000/20,000 identical on plain
+  scenarios; silence between chunks 1,562,547 -> 755,753 ms; tracks 5,879 -> 3,773; Android 12 padding 0; seven
+  negatives FAIL (`nocancel` became reachable only once the fake's write blocked as AOSP's does). invariants #41 + seven
+  selftest negatives, selftest EVERY CHECK FIRES; check-all ALL PASS (Gradle 9.9.3 compile app + androidTest +
+  baselineprofile 0/0; lint No issues -- it caught the threshold given back as possibly 0 (`Range`: now at least 1);
+  minSdk: the API-31 `setStartThresholdInFrames` in its own `@RequiresApi(S)` method `startThreshold31`, allowlisted;
+  ktimports learned Kotlin's `ArrayDeque`). On a phone only: the real gap at a change into a Piper voice.
+
+## FIVE FIXED TABS, EACH LABEL SIZED BY COMPOSE; THE AFTER-SPEAK RE-ASK REMOVED; VERSION 1.2 (owner, 2026-12-03)
 *"screen per 5 tab completely dikhni chahie Kyunki Yahan per screen reader user hai ... Jaise four tab dekh rahi thi
 vaise 5 tab bhi"*, *"compose ka ... Jo automatically size Tay ho sakti hai screen ke hisab se ... Koi Bada tablet ho ya
 FIR Bada Koi TV ho"*, *"background mein mana hone par bolne ke baad dobara poochna ... sirf Hata Do baki sab Rahane do
@@ -69,7 +109,7 @@ invariants.sh **#39**, HARD RULE **14** (library first, no jugaad, root fixes on
   Recents, Auto-launch, battery are the user's). With the fix the engines left behind keep working, so TalkBack's
   failover speaks instead of going silent; the recall brings TalkBack back when Easy Voice runs again. Hiding Easy Voice
   from Recents (`excludeFromRecents`) would keep Clear all off it, at the cost of no Recents entry: ASKED, not done.
-- **About is the LAST TAB** (`AboutScreen.kt`, was AboutActivity.kt; the activity and its manifest entry are gone), the
+- **About was the LAST TAB until 2026-12-08** (back in More options since: section at the top), the
   tab row was made `PrimaryScrollableTabRow(edgePadding = 0.dp)` here and is FIXED again since the section above
   (all five on screen, labels auto-sized in `MainTab`), icon `ic_tab_about`
   (Material's own info path). **Donate** replaces About in More options: `DonateActivity` ("Donate" window title,

@@ -167,6 +167,21 @@ elif NEG == "firstparam":
     # language's (English's) rate, pitch and volume
     nb = nb.replace("val paramLang = if (bypassed) chunk.iso3() else effectiveLang",
                     "val paramLang = if (bypassed) chunk.iso3() else if (first && modeInt == 1) \"eng\" else effectiveLang", 1)
+elif NEG == "nopipercancel":
+    # a Piper chunk queued ahead is not taken back when the chunk in front fails
+    nb = nb.replace("try { PiperEngine.cancel(piper) }", "try { if (System.nanoTime() < 0) PiperEngine.cancel(piper) }", 1)
+elif NEG == "noheld":
+    # a Piper chunk queued ahead is not held: it plays at once, under the chunk in front
+    nb = nb.replace("expectedId, listener, voice.speaker,\n                held = true)", "expectedId, listener, voice.speaker,\n                held = false)", 1)
+elif NEG == "nopiperstop":
+    # an interrupt does not stop a Piper chunk queued ahead behind another engine's chunk
+    nm = nm.replace("piperAhead = piperAheadGeneration == stoppingGeneration", "piperAhead = false", 1)
+elif NEG == "nopromotecommit":
+    # a Piper chunk let play without its commit: speakingPkg keeps the engine of the chunk before
+    nb = nb.replace("if (ok) speakingPkg = queued.wrapper.pkg", "if (ok && System.nanoTime() < 0) speakingPkg = queued.wrapper.pkg", 1)
+elif NEG == "nostartheld":
+    # a Piper chunk queued ahead is never let play
+    nb = nb.replace("try { PiperEngine.startHeld(piper) }", "try { if (System.nanoTime() < 0) PiperEngine.startHeld(piper) }", 1)
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
 if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")

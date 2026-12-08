@@ -64,6 +64,14 @@ object PiperNative {
 //  across service instances), and stop(order) ends every request up to it -- a
 //  running inference is told to terminate, the track is paused and flushed --
 //  while a newer utterance's request is left alone.
+//
+//  ONE SPEAK PIPELINE (owner, 2026-12-08: "speak wala Jo system Hai vah Ek Hi
+//  Jagah ka use Karen"): the service hands Piper the NEXT chunk while the one
+//  in front of it is still heard, as it hands an engine its next chunk with
+//  QUEUE_ADD -- `held`: made at once, in order, on the synthesis thread, and
+//  kept by the player until the service lets it play (startHeld). The chunk
+//  is the real next request, made from its own text by Piper's own steps; a
+//  chunk the service takes back (cancel) is dropped, its inference ended.
 // ==========================================================================
 object PiperEngine {
     class Request(
@@ -78,10 +86,19 @@ object PiperEngine {
         override val listener: UtteranceProgressListener,
         // The speaker of a voice with several (PiperVoices.speakerOf); -1: the
         // voice's own default.
-        val speaker: Long = -1L
+        val speaker: Long = -1L,
+        // Queued ahead by the speak pipeline (owner, 2026-12-08: one speak
+        // system): made now, heard when the service lets it (startHeld).
+        held: Boolean = false
     ) : InAppPlayer.Item {
         // Piper makes the whole rate itself (length_scale).
         override val speed: Float get() = 1f
+        @Volatile private var mayPlay = !held
+        override val released: Boolean get() = mayPlay
+        @Volatile private var takenBack = false
+        override val cancelled: Boolean get() = takenBack
+        internal fun letPlay() { mayPlay = true }
+        internal fun takeBack() { takenBack = true }
     }
 
     // A voice's configuration: its .onnx.json.
@@ -146,6 +163,8 @@ object PiperEngine {
 
     // Everything up to this order is stopped.
     private fun stopped(order: Long) = player.stopped(order)
+    // A request stopped with its utterance, or taken back alone (cancel).
+    private fun dead(request: Request) = stopped(request.order) || request.cancelled
 
     // ----- the voices in memory (synthesis thread only) --------------------
 
@@ -173,6 +192,7 @@ object PiperEngine {
     private val runLock = Any()
     private var currentRun: OrtSession.RunOptions? = null
     private var currentRunOrder = Long.MIN_VALUE
+    private var currentRunRequest: Request? = null
 
     private fun environment(): OrtEnvironment {
         env?.let { return it }
@@ -563,23 +583,25 @@ object PiperEngine {
     private fun speakerTensor(config: Config, speaker: Long): OnnxTensor =
         OnnxTensor.createTensor(environment(), LongBuffer.wrap(longArrayOf(if (speaker in 0 until config.numSpeakers) speaker else config.defaultSpeaker)), longArrayOf(1))
 
-    // A run that stop(order) can end: its RunOptions are where stop finds them
-    // (set, used and closed under runLock). `order` null: a run nothing stops.
+    // A run that stop(order) -- or cancel of its own request -- can end: its
+    // RunOptions are where they find them (set, used and closed under runLock).
+    // `request` null: a run nothing stops.
     // `giveBack`: the session's kept working memory (its arena -- only a session
     // made with keepWorkingMemory has one: ONNX Runtime refuses the run
     // otherwise) goes back to the kernel when this run ends.
-    private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, order: Long?, giveBack: Boolean = false): OrtSession.Result {
-        if (order == null) return session.run(inputs)
+    private fun runStoppable(session: OrtSession, inputs: Map<String, OnnxTensor>, request: Request?, giveBack: Boolean = false): OrtSession.Result {
+        if (request == null) return session.run(inputs)
         val run = OrtSession.RunOptions()
         try {
             if (giveBack) run.addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0")
-            synchronized(runLock) { currentRun = run; currentRunOrder = order }
-            // A stop that came while the run was being set up.
-            if (stopped(order)) throw InterruptedException()
+            synchronized(runLock) { currentRun = run; currentRunOrder = request.order; currentRunRequest = request }
+            // A stop (or a take-back) that came while the run was being set up.
+            if (dead(request)) throw InterruptedException()
             return session.run(inputs, run)
         } finally {
             synchronized(runLock) {
                 currentRun = null
+                currentRunRequest = null
                 try { run.close() } catch (_: Throwable) {}
             }
         }
@@ -592,10 +614,10 @@ object PiperEngine {
 
     // One piece of sound from the whole model (Piper's phoneme_ids_to_audio and
     // the steps after it: scaled to its own loudest sample, clipped, 16-bit).
-    private fun infer(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, speaker: Long = -1L): ShortArray {
+    private fun infer(voice: Loaded, ids: LongArray, lengthScale: Float, request: Request, speaker: Long = -1L): ShortArray {
         val session = voice.session ?: throw IllegalStateException("not a whole model")
         val floats = Tensors().use { made ->
-            runStoppable(session, inputsFor(voice.config, ids, floatArrayOf(voice.config.noiseScale, lengthScale, voice.config.noiseW), made, speaker), order).use { floatsOf(it) }
+            runStoppable(session, inputsFor(voice.config, ids, floatArrayOf(voice.config.noiseScale, lengthScale, voice.config.noiseW), made, speaker), request).use { floatsOf(it) }
         }
         var peak = 0f
         for (x in floats) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
@@ -744,7 +766,7 @@ object PiperEngine {
     }
 
     // The decoder on frames [from, to) of the latent: their raw sound.
-    private fun decodeRange(decoder: OrtSession, config: Config, z: Latent, from: Int, to: Int, order: Long?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
+    private fun decodeRange(decoder: OrtSession, config: Config, z: Latent, from: Int, to: Int, request: Request?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
         val n = to - from
         val shape = longArrayOf(1, z.channels.toLong(), n.toLong())
         return Tensors().use { made ->
@@ -761,17 +783,17 @@ object PiperEngine {
             val inputs = HashMap<String, OnnxTensor>()
             inputs["z"] = made.add(tensor)
             if (config.numSpeakers > 1) inputs["sid"] = made.add(speakerTensor(config, speaker))
-            runStoppable(decoder, inputs, order, giveBack).use { floatsOf(it) }
+            runStoppable(decoder, inputs, request, giveBack).use { floatsOf(it) }
         }
     }
 
     // One chunk, frames [start, end), decoded with its context on both sides and
     // only its own samples kept (libpiper: "Keep only the samples belonging to
     // [start, end)").
-    private fun decodeChunk(decoder: OrtSession, config: Config, z: Latent, start: Int, end: Int, order: Long?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
+    private fun decodeChunk(decoder: OrtSession, config: Config, z: Latent, start: Int, end: Int, request: Request?, speaker: Long = -1L, giveBack: Boolean = false): FloatArray {
         val from = maxOf(0, start - STREAM_CONTEXT_FRAMES)
         val to = minOf(z.frames, end + STREAM_CONTEXT_FRAMES)
-        val sound = decodeRange(decoder, config, z, from, to, order, speaker, giveBack)
+        val sound = decodeRange(decoder, config, z, from, to, request, speaker, giveBack)
         val offset = minOf(sound.size, (start - from) * config.hopLength)
         val count = minOf(sound.size - offset, (end - start) * config.hopLength)
         return sound.copyOfRange(offset, offset + count)
@@ -782,21 +804,21 @@ object PiperEngine {
     // so the first word is heard while the rest is still being made. The last
     // chunk of a request's last piece (`lastPiece`) gives a kept decoder memory
     // back (sessionOptions).
-    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, order: Long, clock: StreamClock, speaker: Long, lastPiece: Boolean, deliver: (FloatArray) -> Unit) {
+    private fun streamPiece(voice: Loaded, ids: LongArray, lengthScale: Float, request: Request, clock: StreamClock, speaker: Long, lastPiece: Boolean, deliver: (FloatArray) -> Unit) {
         val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
         val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
         val config = voice.config
         val z = Tensors().use { made ->
-            runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), order)
+            runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), request)
                 .use { Latent.of(it, voice.float16) }
         }
         clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
-            if (stopped(order)) throw InterruptedException()
+            if (dead(request)) throw InterruptedException()
             val end = minOf(z.frames, pos + clock.nextFrames(z.frames - pos))
             val decodeStart = System.nanoTime()
-            val sound = decodeChunk(decoder, config, z, pos, end, order, speaker, lastPiece && end >= z.frames && voice.decoderKeepsMemory)
+            val sound = decodeChunk(decoder, config, z, pos, end, request, speaker, lastPiece && end >= z.frames && voice.decoderKeepsMemory)
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
@@ -874,7 +896,7 @@ object PiperEngine {
     }
 
     private fun synthesize(ctx: Context, request: Request) {
-        if (stopped(request.order)) return
+        if (dead(request)) return
         try {
             val voice = load(ctx, request.key)
             if (voice == null) {
@@ -886,22 +908,22 @@ object PiperEngine {
             val clock = StreamClock()
             val pieces = pieces(voice.config, phonemize(ctx, voice.config, request.text))
             for ((index, piece) in pieces.withIndex()) {
-                if (stopped(request.order)) return
+                if (dead(request)) return
                 if (voice.decoder != null) {
-                    streamPiece(voice, piece, lengthScale, request.order, clock, request.speaker, index == pieces.lastIndex) { sound ->
+                    streamPiece(voice, piece, lengthScale, request, clock, request.speaker, index == pieces.lastIndex) { sound ->
                         val pcm = level(voice, sound)
                         player.play(request, voice.config.sampleRate, pcm)
                     }
                     continue
                 }
-                val pcm = infer(voice, piece, lengthScale, request.order, request.speaker)
+                val pcm = infer(voice, piece, lengthScale, request, request.speaker)
                 player.play(request, voice.config.sampleRate, pcm)
             }
             player.end(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran
         } catch (ex: Throwable) {
-            if (stopped(request.order)) return
+            if (dead(request)) return
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper could not speak with " + request.key + ": " + ex.toString())
             player.fail(request, TextToSpeech.ERROR_SYNTHESIS)
         }
@@ -916,6 +938,25 @@ object PiperEngine {
             try { if (currentRunOrder <= order) currentRun?.setTerminate(true) } catch (_: Throwable) {}
         }
         player.stop(order)
+    }
+
+    // A request queued ahead (held) may be heard now: the chunk in front of it
+    // has ended (the speak pipeline's promote). Heard at once when its first
+    // sound is made, which it usually is.
+    @JvmStatic fun startHeld(request: Request) {
+        request.letPlay()
+        player.poke()
+    }
+
+    // A request queued ahead is taken back (the chunk in front failed, or the
+    // engine of the chunk in front died): its inference ends if it runs, and
+    // nothing of it is heard. Only this request: its utterance goes on.
+    @JvmStatic fun cancel(request: Request) {
+        request.takeBack()
+        synchronized(runLock) {
+            try { if (currentRunRequest === request) currentRun?.setTerminate(true) } catch (_: Throwable) {}
+        }
+        player.drop(request)
     }
 
     // The voice was deleted: it is unloaded.

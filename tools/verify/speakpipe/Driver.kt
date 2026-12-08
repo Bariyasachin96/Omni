@@ -222,6 +222,24 @@ class Scenario(val seed: Int) {
         }
         drawApp()
     }
+    // ---- Piper voices (2026-12-08): some languages set up on an in-app Piper
+    // voice, drawn with their own random numbers after everything else, so every
+    // scenario is otherwise the one it was. EV_PIPER=0 turns them off.
+    val piperLangs = HashSet<String>()
+    var piperLatency = 0.0
+    val piperFaults = HashSet<String>()      // chunk texts whose Piper synthesis fails at once
+    fun drawPiper() {
+        if (System.getenv("EV_PIPER") == "0") return
+        val pr = java.util.Random(seed * 104729L + 31)
+        if (pr.nextInt(2) == 0) return
+        for (l in langs) if (pr.nextInt(2) == 0) piperLangs.add(l)
+        if (pr.nextInt(4) == 0) piperLangs.add(numberLang)
+        if (piperLangs.isEmpty()) piperLangs.add(langs[pr.nextInt(langs.size)])
+        piperLatency = listOf(25.0, 70.0, 180.0, 450.0)[pr.nextInt(4)]
+        for (l in piperLangs) config[l] = PiperVoices.ENGINE
+        for (c in utts.flatMap { it.chunks }) if (c.lang in piperLangs && pr.nextInt(12) == 0) piperFaults.add(c.text)
+    }
+    init { drawPiper() }
 }
 
 // ---------------- an app in front (2026-11-19) ----------------
@@ -467,12 +485,13 @@ class XSvc(val run: Run) : Svc {
     val forceAccessibilityFlag = false
     val stripAudioAttrFlag = false
     val accessibilitySpeech = AudioAttributes()
-    // The inbuilt voices (Piper, 2026-11-25): no
-    // chunk of these scenarios is an in-app voice's, so that branch of
-    // speakChunk is never taken. One stand-in type serves both sides: the old
-    // code's PiperVoices.Voice (key) and the new one's InAppVoices.Choice
-    // (engine, key, speaker, label).
-    @Volatile var piperChoice: PiperVoices.Voice? = null
+    // The inbuilt voices (Piper, 2026-11-25). Since 2026-12-08 some languages of
+    // half the scenarios are set up on Piper (Scenario.piperLangs): the fake
+    // load below chooses its voice as loadInApp does, and PiperSim plays it on
+    // the virtual clock. One stand-in type serves both sides (InAppVoices.Choice:
+    // engine, key, speaker, label).
+    @Volatile var piperChoice: InAppVoices.Choice? = null
+    @Volatile var piperAheadGeneration = -1
     @Volatile var piperSpeaker: Long = -1L
     val piperWrapper: EngineWrapper by lazy { EngineWrapper(PiperVoices.ENGINE) }
     fun inAppWrapper(engine: String): EngineWrapper = piperWrapper
@@ -496,6 +515,9 @@ class XSvc(val run: Run) : Svc {
     fun onLoadLanguage(lang: String?, c: String?, v: String?): Int {
         val l = lang ?: ""
         val eng = run.config[l] ?: return TextToSpeech.LANG_NOT_SUPPORTED
+        // a language set up on Piper: loadVoice -> loadInApp (engineIndex -1, the voice chosen)
+        if (eng == PiperVoices.ENGINE) { engineIndex = -1; piperChoice = InAppVoices.Choice("piper-" + l); return TextToSpeech.LANG_AVAILABLE }
+        piperChoice = null
         var idx = -1
         for (i in 0 until enginePool.size) if (enginePool[i].rawPkg == eng && enginePool[i].state == 2) { idx = i; break }
         engineIndex = idx
@@ -535,6 +557,7 @@ class XSvc(val run: Run) : Svc {
     // "app/<language>/<variant>" (exact, as an app's load is) so a chunk spoken
     // with any other voice, or a load made the wrong way, is a different voice.
     fun loadVoice(p: String, l: Locale, v: String, d: Boolean, exact: Boolean = false) {
+        piperChoice = null
         val norm = normPkg(p)
         var idx = -1
         for (i in 0 until enginePool.size) if (enginePool[i].pkg == norm && enginePool[i].state == 2) { idx = i; break }
@@ -557,6 +580,7 @@ class XSvc(val run: Run) : Svc {
                 if (w.rawPkg != raw || w.state != 2 || w.tts?.engine?.dead != false) continue
                 run.config[lang] = raw
                 engineIndex = i
+                piperChoice = null
                 w.tts!!.lang = lang
                 return raw
             }
@@ -627,6 +651,7 @@ class XSvc(val run: Run) : Svc {
 fun runOne(sc: Scenario, newCode: Boolean): Run {
     val run = Run(sc, "")
     LangStore.run = run
+    PiperEngine.sim = PiperSim(run)
     val svc: Svc = if (newCode) NewSvc(run) else OldSvc(run)
     svcRef = svc
     // every step of every thread may end the parked wait; check after each
@@ -966,16 +991,144 @@ fun main(args: Array<String>) {
 // The inbuilt Piper voices (2026-11-25): their names, for the lifted code.
 object PiperVoices {
     const val ENGINE = "com.sachinbaria.easyvoice.piper"
-    class Voice(val key: String, val engine: String = ENGINE, val speaker: Long = -1L, val label: String = key)
 }
+// PiperEngine and its player (InAppPlayer) on the virtual clock (2026-12-08):
+// one synthesis thread making requests in order (first sound after the
+// scenario's Piper latency, the rest faster than it plays), one player playing
+// them in order on one track -- a request held (queued ahead) waits for
+// startHeld, a taken-back one (cancel) or a stopped one (stop by order) is
+// dropped, its sound cut if it plays. The callbacks run on the play thread, as
+// the real player's do: directly, no binder.
 object PiperEngine {
     class Request(val key: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,
                   val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener,
-                  val speaker: Long = -1L)
-    fun speak(ctx: Any?, request: Request) { error("no Piper chunk in these scenarios") }
-    fun stop(order: Long) {}
+                  val speaker: Long = -1L, held: Boolean = false) {
+        @Volatile var released = !held
+        @Volatile var cancelled = false
+    }
+    lateinit var sim: PiperSim
+    fun speak(ctx: Any?, request: Request) { sim.speak(request) }
+    fun stop(order: Long) { sim.stop(order) }
+    fun startHeld(request: Request) { request.released = true; sim.poke() }
+    fun cancel(request: Request) { request.cancelled = true; sim.drop(request) }
 }
 object InAppVoices {
+    open class Choice(val key: String, val engine: String = PiperVoices.ENGINE, val speaker: Long = -1L, val label: String = "Piper " + key)
     fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE
-    fun stop(pkg: String, order: Long) {}
+    fun stop(pkg: String, order: Long) { if (isInApp(pkg)) PiperEngine.stop(order) }
+}
+class PiperSim(val run: Run) {
+    val hop = 0.1
+    // how long a running inference takes to see setTerminate (between two of
+    // ONNX Runtime's operators)
+    val terminateMs = 5.0
+    var stoppedThrough = Long.MIN_VALUE
+    inner class Job(val r: PiperEngine.Request, val utt: Int, val gen: Int, val spokeAfter: Boolean) {
+        var sound = false; var ended = false; var gone = false
+        var play: Play? = null
+    }
+    val waiting = ArrayList<Job>()
+    var playing: Job? = null
+    // the synthesis thread: one request at a time, in the order they came
+    val synthQueue = ArrayDeque<Job>()
+    var synthBusy: Job? = null
+    fun dead(j: Job) = j.gone || j.r.order <= stoppedThrough || j.r.cancelled
+    fun speak(r: PiperEngine.Request) {
+        val utt = run.curUtt; val gen = run.genOfUtt[utt] ?: -1
+        val spokeAfter = utt == 0 && run.interruptAt.containsKey(0)
+        run.attempts.add(Triple(utt, r.text, r.key.removePrefix("piper-")))
+        synthQueue.addLast(Job(r, utt, gen, spokeAfter))
+        if (synthBusy == null) run.at(run.now + hop) { startSynth() }
+    }
+    fun startSynth() {
+        while (synthBusy == null) {
+            val j = synthQueue.removeFirstOrNull() ?: return
+            if (dead(j)) continue
+            synthBusy = j
+            val spec = run.sc.utts.flatMap { it.chunks }.first { it.text == j.r.text }
+            if (j.r.text in run.sc.piperFaults) {
+                // its synthesis fails before any sound: the player tells its error
+                run.at(run.now + run.sc.piperLatency / 2) {
+                    if (synthBusy !== j) return@at
+                    synthBusy = null
+                    if (!dead(j)) {
+                        j.gone = true
+                        run.noteLate(j.utt, j.spokeAfter)
+                        j.r.listener.onError(j.r.id, TextToSpeech.ERROR_SYNTHESIS)
+                        startNext()
+                    }
+                    startSynth()
+                }
+                return
+            }
+            val ready = run.now + run.sc.piperLatency
+            val made = ready + spec.dur * 0.2
+            run.at(ready) {
+                if (synthBusy !== j || dead(j)) return@at
+                j.sound = true; if (!waiting.contains(j) && playing !== j) waiting.add(j); startNext()
+            }
+            run.at(made) {
+                if (synthBusy !== j) return@at
+                synthBusy = null
+                if (!dead(j)) { j.ended = true; if (!waiting.contains(j) && playing !== j) waiting.add(j); startNext() }
+                startSynth()
+            }
+        }
+    }
+    // a stop or a take-back ends the running inference
+    fun terminateIfDead() {
+        val j = synthBusy ?: return
+        if (!dead(j)) return
+        synthBusy = null
+        run.at(run.now + terminateMs) { startSynth() }
+    }
+    fun startNext() {
+        while (playing == null) {
+            val j = waiting.firstOrNull() ?: return
+            if (dead(j)) { waiting.removeAt(0); continue }
+            if (!j.r.released) return
+            if (!j.sound && !j.ended) return
+            waiting.removeAt(0)
+            val spec = run.sc.utts.flatMap { it.chunks }.first { it.text == j.r.text }
+            val start = run.now
+            val end = start + spec.dur
+            val p = Play(j.gen, j.utt, PiperVoices.ENGINE, j.r.text, j.r.rate, j.r.pitch, j.r.volume, j.r.key.removePrefix("piper-"), start, end)
+            run.plays.add(p); j.play = p; playing = j
+            run.noteLate(j.utt, j.spokeAfter)
+            j.r.listener.onStart(j.r.id)
+            run.at(end) {
+                if (playing !== j || p.cut) return@at
+                playing = null
+                run.noteLate(j.utt, j.spokeAfter)
+                if (!dead(j)) j.r.listener.onDone(j.r.id)
+                startNext()
+            }
+            // the interrupt of utterance 1, anchored to this chunk starting
+            val i = run.sc.interrupt
+            if (i != null && i.first == j.r.text && j.utt == 0) run.at(start + i.second) {
+                if (playing !== j || p.cut) return@at
+                if (run.interruptAt.containsKey(0)) return@at
+                run.interruptAt[0] = run.now
+                run.svcInterrupt()
+            }
+        }
+    }
+    fun cut(j: Job) { val p = j.play; if (p != null && p.end > run.now) { p.end = run.now; p.cut = true }; if (playing === j) playing = null }
+    fun stop(order: Long) {
+        if (order > stoppedThrough) stoppedThrough = order
+        terminateIfDead()
+        val j = playing
+        if (j != null && j.r.order <= order) cut(j)
+        run.at(run.now + hop) { waiting.removeAll { dead(it) }; startNext() }
+    }
+    fun poke() { run.at(run.now + hop) { startNext() } }
+    fun drop(r: PiperEngine.Request) {
+        terminateIfDead()
+        run.at(run.now + hop) {
+            val j = playing
+            if (j != null && j.r === r) cut(j)
+            waiting.removeAll { it.r === r }
+            startNext()
+        }
+    }
 }

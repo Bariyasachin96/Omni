@@ -1910,7 +1910,11 @@ update forgets it) with negatives `nostart|noforget|norefused|noupdate` all FAIL
 (which still asked after a speak) 0 differ, 0 hangs, silences identical. On a phone only: that Google keeps speaking
 through the next update of Easy Voice.
 
-## 50. All five tabs of the main screen are on screen, each label sized to its tab, each tab one node
+## 50. Every tab of the main screen is on screen, each label sized to its tab, each tab one node
+
+Five tabs from 2026-12-03, **four again since 2026-12-08**: About and help is back in the three-dot menu as its own
+screen (`AboutActivity`; owner: *"about and help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do
+theek Hai Vahi sahi hai"*). Everything below holds for any number of tabs.
 
 Owner, 2026-12-03: *"screen per 5 tab completely dikhni chahie Kyunki Yahan per screen reader user hai ... Jaise four
 tab dekh rahi thi vaise 5 tab bhi"*, and, on how: *"compose ka ... Jo automatically size Tay ho sakti hai screen ke
@@ -1934,7 +1938,7 @@ and are why the tab is `MainTab`, not material3's `Tab`:
   LAST as a clearing node, the pattern every list row here uses: `LayoutNode.calculateSemanticsConfiguration` walks
   tail to head, so the clear drops the icon and label from the tree and the selectable, head-ward, still writes the
   Tab role, the selected state and the click on top. One node per tab, named by the title alone; `PrimaryTabRow`'s
-  `selectableGroup()` makes the "1 of 5".
+  `selectableGroup()` makes the "1 of 4".
 - `TextAutoSize.StepBased` counts text as fitting while it stays inside its box and maxLines, and a word wider than
   the line is split across two lines by the line breaker (a desperate break) without counting -- at a larger font
   setting "Advanced" came out "Advance" / "d". `WholeWordsAutoSize` is StepBased's own search with one more test from
@@ -1948,5 +1952,58 @@ as the clearing node after the selectable; the label auto-sized by `WholeWordsAu
 longest word), four selftest negatives. **Proof, on CI's emulator:** `AccessibilityChecksTest.
 mainScreenTabsFitEveryWidth` lays the main screen out at 320dp, 360dp, 393dp and the device's own width, and at font
 scale 1.3: every tab displayed, every label broken only between words and never ellipsized (its text layout read in
-the unmerged tree); `mainScreenAboutTab` presses the fifth tab where it is; `assertEveryControlIsOneNode` holds for
-every tab in every test.
+the unmerged tree); `mainScreenMoreOptionsMenuOpen` finds "About and help" in the menu, once;
+`assertEveryControlIsOneNode` holds for every tab in every test.
+
+## 51. A Piper chunk is queued ahead like an engine's: held until its turn, taken back or stopped with it
+
+Owner, 2026-12-08: *"paper voices ki bhi apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ... processing
+Thodi Jyada Ho Jaati Hai To time Jyada Lagta Hai ... speak wala Jo system Hai vah Ek Hi Jagah ka use Karen"*.
+
+**What was slower.** An engine's next chunk on the same engine has been handed over while the one in front plays since
+2026-10-01 (QUEUE_ADD), so it is heard the moment that one ends. A Piper chunk was handed to PiperEngine only when the
+chunk in front had ENDED, and heard only after its own first synthesis (eSpeak, the encoder, the first decoder chunk):
+a silence at every change into a Piper voice and between two Piper chunks.
+
+**The rule.** The speak pipeline is one: `queueNextAhead` queues a Piper chunk too (`queuePiperAhead`), behind a chunk
+of Piper's own or of ANY engine, with the id, listener, rate, pitch, volume and commit `speakChunk`'s Piper branch
+gives it. The request is HELD (`Request(held = true)`): PiperEngine makes its sound at once and the player
+(`InAppPlayer`) keeps it in memory, in order, and never starts a held item (`startNext`: `if (!next.item.released)
+return`). `promote` -- the chunk in front has ended -- commits it (under `syncLock`, `speakingPkg` names Piper, so an
+interrupt from then on stops it) and only then lets it play (`PiperEngine.startHeld`). A chunk in front that fails takes
+it back alone (`cancelAhead` -> `PiperEngine.cancel`: its inference is terminated, its sound dropped, the utterance's
+other chunks untouched). An interrupt while ANOTHER engine's chunk speaks stops Piper too: the commit of the queued
+chunk records its utterance in `piperAheadGeneration`, and `onStop` reads it in the same monitor entry. The request is
+the real next chunk, made from its own text by Piper's own steps -- not a guess made ahead (2026-12-03).
+
+**The player, read in AOSP's own source first** (frameworks/av at main, android-7.0.0_r1, 8.0.0_r1, 11.0.0_r1,
+12.0.0_r1): a stream track starts once its written frames reach its start threshold (Track::isReady); the threshold
+defaults to the whole buffer; a flush makes it fill again. So:
+- **the buffer** stays AOSP's minimum raised to 100 ms (`bufferFrames`): a Piper chunk's first sound is one decoder
+  chunk (8,192 samples, 371 ms at 22,050 Hz) written at once, which fills any buffer below it -- the buffer size never
+  delays the first word, and a deeper one would only hold more unplayed sound. It can never be a FAST track: FastMixer
+  needs the output's own sample rate (Threads.cpp createTrack_l), and resampling Piper's sound was rejected
+  (2026-10-14, quality);
+- **a chunk shorter than the threshold** never starts by itself: up to Android 11 it is filled out with silence (up to
+  100 ms before its onDone); from Android 12 the threshold is lowered to the chunk instead
+  (`setStartThresholdInFrames`, API 31) and nothing is added;
+- **one track serves both voice rates** (16,000 and 22,050 Hz): `setPlaybackRate` on the idle track -- AudioTrack's own
+  javadoc: "may also be used to repurpose an existing AudioTrack for playback of content of differing sample rate" --
+  where a new track (createTrack in audioserver) was made at every change between a 16 kHz and a 22 kHz voice;
+- **a failed chunk** is flushed when its failure is handled, so its retry on another engine is never heard under it;
+  the rest of its sound, still coming from the synthesis thread, is not played (`broken`).
+The other two buffers in the app are not ours to size: an engine plays its own audio in its own process (AOSP's
+BlockingAudioTrack), and the keep-alive's is the SynthesisCallback's own (`start()` takes no buffer). The phone-speaker
+keeper's track is AOSP's minimum and never written (#44).
+
+**Enforced:** `invariants.sh` #41 (the held request, startHeld only in promote and after its commit, the take-back,
+the interrupt, the player's held and taken-back items), seven selftest negatives. **Proof:**
+`tools/verify/speakpipe/run.sh` -- the service's real speak loop of HEAD and the tree with Piper chunks among engines'
+(40,000 scenarios): 0 differ, 0 hangs, 0 wrong voices, no chunk heard later, silence between chunks 3,999,370 ->
+2,383,278 ms (-40%); with no Piper chunk (`EV_PIPER=0`) identical to HEAD; five negatives
+(`nopipercancel|noheld|nopiperstop|nopromotecommit|nostartheld`) FAIL. `tools/verify/inappplayer/run.sh` (new): the
+REAL InAppPlayer.kt of the tree and of HEAD on an AOSP-shaped AudioTrack (start threshold, flush, marker, blocking
+write interrupted by pause) and one virtual clock -- 20,000 seeds x Android 11 and 12, 0 failed checks; HEAD's player
+against the tree's on plain scenarios 20,000 of 20,000 identical (callbacks with their times, every frame heard);
+silence between chunks 1,562,547 -> 755,753 ms; tracks made 5,879 -> 3,773; silence added on Android 12: 0; seven
+negatives (`noheld|nocancel|nofailflush|nobroken|pad31|norate|nopoke`) FAIL.

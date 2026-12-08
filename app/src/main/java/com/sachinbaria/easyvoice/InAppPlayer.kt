@@ -4,11 +4,13 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.PlaybackParams
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.annotation.RequiresApi
 import androidx.core.os.HandlerCompat
 
 // ==========================================================================
@@ -21,17 +23,63 @@ import androidx.core.os.HandlerCompat
 //  utterance, one sample rate, and no "played" signal). So a chunk plays on our
 //  own AudioTrack (the request's attributes, as AOSP builds them), and its end
 //  is an EVENT: the track's marker at the chunk's last frame (onMarkerReached)
-//  -- no clock. A chunk shorter than the buffer is padded with silence
-//  (AudioFlinger's start threshold).
+//  -- no clock.
 //
 //  One player per engine (PiperEngine's), each with its own
 //  thread: written by the engine's synthesis thread through play/end/fail, so
 //  the next piece of a long chunk is made while this one plays.
 //
+//  THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08: "paper
+//  voices ki bhi apni speak wali aur Hamara speakpipe wala ... speak wala Jo
+//  system Hai vah Ek Hi Jagah ka use Karen"). The speak pipeline hands an
+//  engine its next chunk while the current one plays (QUEUE_ADD), and from
+//  2026-12-08 it hands Piper its next chunk the same way: HELD (Item.released
+//  false). Its sound is made at once on the synthesis thread and kept here, in
+//  memory, in the order it came; it starts when the service lets it
+//  (startHeld, at the chunk in front's end -- an engine's or Piper's own) and
+//  nothing in front of it is still playing. So a Piper chunk after another
+//  chunk is heard the moment that one ends, instead of after its own synthesis.
+//  A chunk that is not held starts as soon as its first sound is here.
+//
 //  STOP is by ORDER: every item carries its utterance's order (rising, also
 //  across service instances), and stop(order) ends every item up to it -- the
-//  track is paused and flushed -- while a newer utterance's item is left alone.
-//  The engine stops its own running inference with the same order (stopped).
+//  track is paused and flushed, and what waits is dropped -- while a newer
+//  utterance's item is left alone. One item is ended by cancel (the service
+//  took back the chunk queued ahead): it is dropped and never heard. The
+//  engine stops its own running inference with the same order (stopped) or
+//  item (cancelled).
+//
+//  THE BUFFER, from AOSP's own source (frameworks/av, read 2026-12-08 at main
+//  and at android-7.0.0_r1, 8.0.0_r1, 11.0.0_r1, 12.0.0_r1):
+//   - A stream track starts once its written frames reach its start threshold
+//     (Track::isReady): the effective buffer size on Android 7 to 10
+//     (getBufferSizeInFrames), min(start threshold, buffer size) from 11; the
+//     threshold defaults to the whole buffer (createTrack_l passes SIZE_MAX,
+//     clamped to frameCount). After a flush it is FS_FILLING again (reset());
+//     after an underrun's BUFFER TIMEOUT (kMaxTrackRetries, 50 mixer cycles)
+//     the track is only disabled and plays at once when written again.
+//   - A Piper chunk's first sound is one decoder chunk, 32 latent frames x 256
+//     = 8,192 samples (371 ms at 22,050 Hz, 512 ms at 16,000 Hz), written at
+//     once: it fills any buffer below that, so the buffer size does not delay
+//     the first word. The buffer is AOSP's minimum, raised to 100 ms (kept
+//     from 2026-11-25), so one late write of the synthesis thread does not
+//     underrun.
+//   - A chunk SHORTER than the start threshold never starts by itself. Up to
+//     Android 11 it is filled out with silence to the buffer (up to 100 ms more
+//     before its end); from Android 12 (setStartThresholdInFrames, API 31) the
+//     threshold is lowered to the chunk instead, and no silence is added. AOSP's
+//     own BlockingAudioTrack stop()s a short utterance instead, which this
+//     track cannot do: stop() pauses AudioTrack's callback thread, and the
+//     chunk's end marker would never come.
+//   - It can never be a FAST track (FastMixer): Threads.cpp createTrack_l
+//     requires the output's own sample rate, and a Piper voice is 16,000 or
+//     22,050 Hz.
+//   - ONE TRACK FOR EVERY VOICE'S RATE: a voice of another rate is played on
+//     the same track with setPlaybackRate when it is idle -- AudioTrack's own
+//     javadoc: "may also be used to repurpose an existing AudioTrack for
+//     playback of content of differing sample rate, but with identical
+//     encoding and channel mask". A track whose buffer is too small for the
+//     faster rate is made again (once), as before.
 // ==========================================================================
 class InAppPlayer(threadName: String) {
     // What a chunk is played with.
@@ -45,6 +93,11 @@ class InAppPlayer(threadName: String) {
         // Played faster (> 1) or slower than it was made: the part of the speech
         // rate the voice itself cannot make (PlaybackParams keeps the pitch).
         val speed: Float
+        // May be heard: false for a chunk queued ahead until the service lets it
+        // play (startHeld). Set from the service's thread, read here.
+        val released: Boolean
+        // Taken back by the service (cancel): nothing of it is heard.
+        val cancelled: Boolean
     }
 
     private val playHandler: Handler by lazy {
@@ -55,17 +108,47 @@ class InAppPlayer(threadName: String) {
     @Volatile private var stoppedThrough = Long.MIN_VALUE
     fun stopped(order: Long) = order <= stoppedThrough
     @Synchronized fun markStopped(order: Long) { if (order > stoppedThrough) stoppedThrough = order }
+    private fun dead(item: Item) = stopped(item.order) || item.cancelled
 
     // ----- from the engine's synthesis thread -----------------------------------
 
     // A piece of the item's sound, 16-bit mono at `rate`.
-    fun play(item: Item, rate: Int, pcm: ShortArray) { playHandler.post { write(item, rate, pcm) } }
+    fun play(item: Item, rate: Int, pcm: ShortArray) { playHandler.post { sound(item, rate, pcm) } }
     // The item's sound is all made: it ends at its last frame.
-    fun end(item: Item) { playHandler.post { finish(item) } }
+    fun end(item: Item) { playHandler.post { ended(item) } }
     // The item could not be made (unless it was stopped meanwhile).
-    fun fail(item: Item, code: Int) { playHandler.post { if (!stopped(item.order)) item.listener.onError(item.id, code) } }
+    fun fail(item: Item, code: Int) { playHandler.post { failed(item, code) } }
+
+    // ----- from the service --------------------------------------------------
+
+    // The item (its `released` already set) may be heard now.
+    fun poke() { playHandler.post { startNext() } }
+    // The item (its `cancelled` already set) is dropped, heard or not.
+    fun drop(item: Item) {
+        playHandler.post {
+            if (playing === item) dropTrackContent()
+            waiting.removeAll { it.item === item }
+            startNext()
+        }
+    }
 
     // ----- playback (play thread only, except stop's pause) -------------------
+
+    // The items whose sound is waiting for its turn, in the order they came:
+    // each one's pieces, its rate, and whether all of it is made.
+    private class Waiting(val item: Item) {
+        var rate = 0
+        val pieces = ArrayDeque<ShortArray>()
+        var ended = false
+    }
+    private val waiting = ArrayDeque<Waiting>()
+    private fun waitingFor(item: Item): Waiting =
+        waiting.firstOrNull { it.item === item } ?: Waiting(item).also { waiting.addLast(it) }
+    // Items whose playback failed (their error already told): the rest of their
+    // sound, still coming from the synthesis thread, is not played -- it would
+    // start the chunk again from the middle, under its retry on another engine.
+    // Each leaves at its end() or fail(), the synthesis thread's last word on it.
+    private val broken: MutableSet<Item> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Item, Boolean>())
 
     private val trackLock = Any()
     private var track: AudioTrack? = null
@@ -73,6 +156,8 @@ class InAppPlayer(threadName: String) {
     private var trackAttributes: AudioAttributes? = null
     private var trackPitch = 1f
     private var trackSpeed = 1f
+    // The start threshold was lowered to a short chunk (Android 12+).
+    private var thresholdLowered = false
     // The item whose sound is on the track now, the head position where it
     // began, the frames written for it, and the one whose end marker is set.
     private var playing: Item? = null
@@ -86,24 +171,89 @@ class InAppPlayer(threadName: String) {
             val done = marked ?: return
             marked = null
             if (playing === done) playing = null
-            if (!stopped(done.order)) done.listener.onDone(done.id)
+            if (!dead(done)) done.listener.onDone(done.id)
+            startNext()
         }
         override fun onPeriodicNotification(t: AudioTrack?) {}
     }
 
+    private fun sound(item: Item, rate: Int, pcm: ShortArray) {
+        if (dead(item)) { forget(item); flushIfDead(); return }
+        if (item in broken) return
+        if (playing === item) { write(item, pcm); return }
+        val w = waitingFor(item)
+        w.rate = rate
+        w.pieces.addLast(pcm)
+        startNext()
+    }
+
+    private fun ended(item: Item) {
+        if (dead(item)) { forget(item); flushIfDead(); return }
+        if (broken.remove(item)) return
+        if (playing === item) { finish(item); return }
+        waitingFor(item).ended = true
+        startNext()
+    }
+
+    private fun failed(item: Item, code: Int) {
+        if (dead(item)) { forget(item); flushIfDead(); return }
+        if (broken.remove(item)) return
+        // What was heard of it so far stops: the chunk is spoken again on another
+        // engine (the service's hand-over), from its start, and must not be
+        // heard under it.
+        if (playing === item) dropTrackContent()
+        forget(item)
+        item.listener.onError(item.id, code)
+        startNext()
+    }
+
+    private fun forget(item: Item) { waiting.removeAll { it.item === item } }
+
+    // The next waiting item starts when nothing plays, it may be heard, and its
+    // first sound is here (or it is all made and silent).
+    private fun startNext() {
+        while (playing == null) {
+            val next = waiting.firstOrNull() ?: return
+            if (dead(next.item)) { waiting.removeFirst(); continue }
+            if (!next.item.released) return
+            if (next.pieces.isEmpty() && !next.ended) return
+            waiting.removeFirst()
+            val item = next.item
+            if (next.pieces.isEmpty()) {
+                // Nothing to hear (a chunk of nothing but punctuation can be silent).
+                item.listener.onStart(item.id)
+                item.listener.onDone(item.id)
+                continue
+            }
+            if (!begin(item, next.rate)) { if (next.ended) broken.remove(item); continue }
+            for (pcm in next.pieces) {
+                write(item, pcm)
+                if (playing !== item) break
+            }
+            if (next.ended) { if (playing === item) finish(item) else broken.remove(item) }
+        }
+    }
+
     private fun trackFor(rate: Int, attributes: AudioAttributes): AudioTrack {
         val held = track
-        if (held != null && trackRate == rate && trackAttributes == attributes && held.state == AudioTrack.STATE_INITIALIZED) return held
+        if (held != null && trackAttributes == attributes && held.state == AudioTrack.STATE_INITIALIZED) {
+            if (trackRate == rate) return held
+            // Another voice's rate on the same idle track (see the header), when
+            // its buffer still holds AOSP's minimum and 100 ms at that rate.
+            if (held.bufferCapacityInFrames >= bufferFrames(rate) && held.setPlaybackRate(rate) == AudioTrack.SUCCESS) {
+                trackRate = rate
+                return held
+            }
+        }
         synchronized(trackLock) {
             track = null
             held?.let { try { it.release() } catch (_: Throwable) {} }
         }
-        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val made = AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(min, rate / 10 * 2))
+            .setBufferSizeInBytes(bufferFrames(rate) * 2)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         made.setPlaybackPositionUpdateListener(markerListener, playHandler)
@@ -112,97 +262,130 @@ class InAppPlayer(threadName: String) {
         trackAttributes = attributes
         trackPitch = 1f
         trackSpeed = 1f
+        thresholdLowered = false
         return made
     }
 
-    private fun write(item: Item, rate: Int, pcm: ShortArray) {
-        if (stopped(item.order)) { flushIfStopped(); return }
-        val t: AudioTrack
+    // AudioTrack.setStartThresholdInFrames is API 31: called only behind
+    // SDK_INT >= S, from its own method (the verifier resolves it only there).
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun startThreshold31(t: AudioTrack, frames: Int): Int = t.setStartThresholdInFrames(frames)
+
+    // AOSP's minimum for the rate, and at least 100 ms of it (mono, 16-bit).
+    private fun bufferFrames(rate: Int): Int =
+        maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT) / 2, rate / 10)
+
+    // A chunk starts: on an idle track (the chunk before ended at its marker, or
+    // was stopped and flushed). False when it could not, its error already told.
+    private fun begin(item: Item, rate: Int): Boolean {
         try {
-            if (playing !== item) {
-                // A new chunk: the track is idle (the chunk before ended at its
-                // marker, or was stopped and flushed).
-                t = trackFor(rate, item.attributes)
-                synchronized(trackLock) {
-                    if (stopped(item.order)) return
-                    playingOrder = item.order
-                    if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
-                }
-                if (item.pitch != trackPitch || item.speed != trackSpeed) {
-                    try {
-                        t.playbackParams = PlaybackParams().setSpeed(item.speed.coerceIn(0.25f, 4f)).setPitch(item.pitch.coerceIn(0.25f, 4f))
-                        trackPitch = item.pitch
-                        trackSpeed = item.speed
-                    } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice pitch/speed: " + ex.toString()) }
-                }
-                t.setVolume(item.volume.coerceIn(0f, 1f))
-                playing = item
-                playBase = t.playbackHeadPosition
-                playFrames = 0
-                item.listener.onStart(item.id)
-            } else t = track ?: return
-            var offset = 0
-            val piece = (rate / 10).coerceAtLeast(256)
-            while (offset < pcm.size) {
-                if (stopped(item.order)) { flushIfStopped(); return }
-                val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
-                if (n < 0) throw IllegalStateException("AudioTrack.write = " + n)
-                if (n == 0 && stopped(item.order)) { flushIfStopped(); return }
-                offset += n
-                playFrames += n
+            val t = trackFor(rate, item.attributes)
+            if (thresholdLowered) {
+                // Back to the whole buffer for a chunk of ordinary length.
+                try { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) startThreshold31(t, t.bufferCapacityInFrames.coerceAtLeast(1)) } catch (_: Throwable) {}
+                thresholdLowered = false
             }
+            synchronized(trackLock) {
+                if (dead(item)) return false
+                playingOrder = item.order
+                if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
+            }
+            if (item.pitch != trackPitch || item.speed != trackSpeed) {
+                try {
+                    t.playbackParams = PlaybackParams().setSpeed(item.speed.coerceIn(0.25f, 4f)).setPitch(item.pitch.coerceIn(0.25f, 4f))
+                    trackPitch = item.pitch
+                    trackSpeed = item.speed
+                } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice pitch/speed: " + ex.toString()) }
+            }
+            t.setVolume(item.volume.coerceIn(0f, 1f))
+            playing = item
+            playBase = t.playbackHeadPosition
+            playFrames = 0
+            item.listener.onStart(item.id)
+            return true
         } catch (ex: Throwable) {
-            if (stopped(item.order)) return
+            if (dead(item)) return false
             // Not stop(order): the utterance goes on (the chunk is retried on
             // another engine, and a later chunk may be this engine's again).
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
             dropTrackContent()
+            broken.add(item)
+            item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
+            return false
+        }
+    }
+
+    private fun write(item: Item, pcm: ShortArray) {
+        val t = track ?: return
+        try {
+            var offset = 0
+            val piece = (trackRate / 10).coerceAtLeast(256)
+            while (offset < pcm.size) {
+                if (dead(item)) { flushIfDead(); return }
+                val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
+                if (n < 0) throw IllegalStateException("AudioTrack.write = " + n)
+                if (n == 0 && dead(item)) { flushIfDead(); return }
+                offset += n
+                playFrames += n
+            }
+        } catch (ex: Throwable) {
+            if (dead(item)) return
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
+            dropTrackContent()
+            broken.add(item)
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
         }
     }
 
     // The chunk's sound is all written: its end is the marker at its last frame.
     private fun finish(item: Item) {
-        if (stopped(item.order)) { flushIfStopped(); return }
         val t = track
-        if (playing !== item || t == null || playFrames == 0) {
-            // Nothing was heard (a chunk of nothing but punctuation can be silent).
-            if (playing !== item) item.listener.onStart(item.id)
+        if (t == null || playFrames == 0) {
             playing = null
             item.listener.onDone(item.id)
+            startNext()
             return
         }
         try {
-            // A stream track does not start until its buffer is full once
-            // (AudioFlinger's start threshold; AOSP's own BlockingAudioTrack stops
-            // short utterances for the same reason): a chunk shorter than the
-            // buffer is filled out with silence.
+            // A stream track does not start until its start threshold is reached
+            // (see the header): a chunk shorter than it starts with the threshold
+            // lowered to it (Android 12+), or filled out with silence.
             val capacity = t.bufferCapacityInFrames
             if (playFrames < capacity) {
-                val pad = ShortArray(capacity - playFrames)
-                var offset = 0
-                while (offset < pad.size) {
-                    if (stopped(item.order)) { flushIfStopped(); return }
-                    val n = t.write(pad, offset, pad.size - offset)
-                    if (n <= 0) break
-                    offset += n
-                    playFrames += n
+                var lowered = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    lowered = try { startThreshold31(t, playFrames) <= playFrames } catch (_: Throwable) { false }
+                    if (lowered) thresholdLowered = true
+                }
+                if (!lowered) {
+                    val pad = ShortArray(capacity - playFrames)
+                    var offset = 0
+                    while (offset < pad.size) {
+                        if (dead(item)) { flushIfDead(); return }
+                        val n = t.write(pad, offset, pad.size - offset)
+                        if (n <= 0) break
+                        offset += n
+                        playFrames += n
+                    }
                 }
             }
             marked = item
             t.notificationMarkerPosition = playBase + playFrames
         } catch (ex: Throwable) {
-            if (stopped(item.order)) return
+            if (dead(item)) return
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback end: " + ex.toString())
             dropTrackContent()
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
         }
     }
 
-    // On the play thread: whatever a stopped chunk left on the track goes.
-    private fun flushIfStopped() {
+    // On the play thread: whatever a stopped or taken-back chunk left on the
+    // track goes, and so does what of them waits.
+    private fun flushIfDead() {
+        waiting.removeAll { dead(it.item) }
+        broken.removeAll { dead(it) }
         val current = playing ?: return
-        if (!stopped(current.order)) return
+        if (!dead(current)) return
         dropTrackContent()
     }
     private fun dropTrackContent() {
@@ -215,14 +398,14 @@ class InAppPlayer(threadName: String) {
     }
 
     // Ends every item up to `order`, at once: the track is paused (a write in
-    // progress returns), and the play thread flushes what was written. A newer
-    // utterance's sound is not touched.
+    // progress returns), and the play thread flushes what was written and
+    // drops what waits. A newer utterance's sound is not touched.
     fun stop(order: Long) {
         markStopped(order)
         synchronized(trackLock) {
             if (playingOrder <= order) try { track?.pause() } catch (_: Throwable) {}
         }
-        playHandler.post { flushIfStopped() }
+        playHandler.post { flushIfDead(); startNext() }
     }
 
     // The service is going: nothing is left playing, the track is released.
@@ -234,8 +417,11 @@ class InAppPlayer(threadName: String) {
             }
             trackRate = 0
             trackAttributes = null
+            thresholdLowered = false
             playing = null
             marked = null
+            waiting.clear()
+            broken.clear()
         }
     }
 }

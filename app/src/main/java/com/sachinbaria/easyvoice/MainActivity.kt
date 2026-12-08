@@ -281,11 +281,13 @@ fun MainScreen(
     onOpenApp: (String) -> Unit = { }
 ) {
     val context = LocalContext.current
-    // About and help is the LAST tab (owner, 2026-12-03: "about and help last
-    // wala tab"); it was an item of the three-dot menu, where Donate is now.
+    // FOUR TABS. About and help is an item of the three-dot menu again (owner,
+    // 2026-12-08: "about and help wala Jo aapane tab banaya tha vah fir se Mor
+    // option Mein Hi Dal Do ... Vahi sahi hai"); from 2026-12-03 to 2026-12-08
+    // it was a fifth tab.
     val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration),
-        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced), stringResource(R.string.tab_about_help))
-    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced, R.drawable.ic_tab_about)
+        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced))
+    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced)
     // Reading the mode is cheap; the language list is NOT (it rebuilds LangStore
     // and commits), so it is built inside the Configuration page instead, which
     // the pager composes only while that tab is showing -- the same moment
@@ -406,9 +408,9 @@ fun MainScreen(
             // is an ordinary phone IN LANDSCAPE and either half of a portrait
             // split-screen.
             //
-            // The overflow menu was then the app's ONLY route to About and to the
-            // system TTS settings (About is the last tab since 2026-12-03; the
-            // menu holds the TTS settings, Download voices and Donate). So on a rotated phone the
+            // The overflow menu is the app's ONLY route to About and to the
+            // system TTS settings (it holds the TTS settings, Download voices,
+            // About and help, and Donate). So on a rotated phone the
             // bar vanished and took both destinations with it: no gesture, no
             // swipe and no focus traversal could reach the build number and the
             // version, which are the two facts the owner is asked for when they
@@ -496,6 +498,7 @@ fun MainScreen(
                     var menuOpen by remember { mutableStateOf(false) }
                     val moreOptions = stringResource(R.string.more_options)
                     val ttsSettings = stringResource(R.string.menu_tts_settings)
+                    val aboutHelp = stringResource(R.string.menu_about_help)
                     val donate = stringResource(R.string.menu_donate)
                     val downloadVoices = stringResource(R.string.menu_download_voices)
                     val noTtsSettings = stringResource(R.string.toast_no_tts_settings)
@@ -518,6 +521,10 @@ fun MainScreen(
                                     Toast.makeText(context, noTtsSettings, Toast.LENGTH_SHORT).show()
                                 }
                             }
+                            val openAbout = {
+                                menuOpen = false
+                                context.startActivity(Intent(context, AboutActivity::class.java))
+                            }
                             val openDonate = {
                                 menuOpen = false
                                 context.startActivity(Intent(context, DonateActivity::class.java))
@@ -534,6 +541,11 @@ fun MainScreen(
                                     context.startActivity(Intent(context, DownloadVoicesActivity::class.java))
                                 },
                                 modifier = Modifier.semantics { contentDescription = downloadVoices }
+                            )
+                            DropdownMenuItem(
+                                text = { SilentText(aboutHelp) },
+                                onClick = openAbout,
+                                modifier = Modifier.semantics { contentDescription = aboutHelp }
                             )
                             DropdownMenuItem(
                                 text = { SilentText(donate) },
@@ -556,12 +568,13 @@ fun MainScreen(
         },
         bottomBar = {
             if (!scanning) {
-                // ALL FIVE TABS ON SCREEN, every one where it is (owner,
-                // 2026-12-03: "screen per 5 tab completely dikhni chahie Kyunki
-                // Yahan per screen reader user hai ... Jaise four tab dekh rahi
-                // thi vaise 5 tab bhi"): explore by touch finds a tab only where
-                // it is drawn, so the scrollable row of the same morning (the
-                // last tab off the screen until scrolled to) was rejected.
+                // EVERY TAB ON SCREEN, every one where it is (owner, 2026-12-03:
+                // "screen per 5 tab completely dikhni chahie Kyunki Yahan per
+                // screen reader user hai ... Jaise four tab dekh rahi thi vaise 5
+                // tab bhi"): explore by touch finds a tab only where it is drawn,
+                // so a scrollable row (the last tab off the screen until scrolled
+                // to) was rejected. Four tabs again since 2026-12-08 (About and
+                // help is back in the three-dot menu); the row stays fixed.
                 // A PRIMARY row, not TabRow (deprecated since material3 1.4.0):
                 // these are the app's top-level destinations, the PRIMARY tab
                 // row in the M3 spec. FIXED: PrimaryTabRow gives every tab an
@@ -708,8 +721,7 @@ fun MainScreen(
                             ConfigurationScreen(page.first, page.second, onLanguage, onDeleteConfiguration, onDisableLanguage)
                         }
                         2 -> PerAppScreen(modeRefresh, onOpenApp)
-                        3 -> AdvancedScreen(modeRefresh, requestNotificationPermission)
-                        else -> AboutScreen()
+                        else -> AdvancedScreen(modeRefresh, requestNotificationPermission)
                     }
                 }
             }
@@ -735,9 +747,10 @@ fun FabLabel(iconRes: Int, label: String) {
 }
 
 // ==========================================================================
-//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03: all five on screen, "Jaise
-//  four tab dekh rahi thi vaise 5 tab bhi ... compose ka ... Jo automatically
-//  size Tay ho sakti hai screen ke hisab se").
+//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03, when there were five: all on
+//  screen, "Jaise four tab dekh rahi thi vaise 5 tab bhi ... compose ka ... Jo
+//  automatically size Tay ho sakti hai screen ke hisab se"; four again since
+//  2026-12-08, About and help being back in the three-dot menu).
 //
 //  It is material3's Tab as material3 builds it -- a Column that is
 //  `selectable(role = Role.Tab)` with a bounded ripple, the icon above the
@@ -746,9 +759,9 @@ fun FabLabel(iconRes: Int, label: String) {
 //    * the label is a Text with Compose's own auto-size, so it takes the size
 //      that fits this tab's share of the screen: Material's tab label size
 //      (titleSmall) wherever it fits -- a tablet, a TV, most labels on a
-//      phone -- smaller only where a phone's fifth is too narrow. material3's
+//      phone -- smaller only where a phone's share is too narrow. material3's
 //      own Tab could not carry it: its text slot pads the label 16dp on each
-//      side (Tab.kt HorizontalTextPadding), leaving 40-50dp of a phone's fifth,
+//      side (Tab.kt HorizontalTextPadding), which left 40-50dp of a phone's fifth,
 //      and TextAutoSize runs only inside a Text (its TextAutoSizeLayoutScope is
 //      sealed), while a Text in material3's Tab is a semantics CHILD: the
 //      delegate (ui 1.13.1, AndroidComposeViewAccessibilityDelegateCompat:657)
@@ -761,7 +774,7 @@ fun FabLabel(iconRes: Int, label: String) {
 //      writes the Tab role, the selected state and the click on top. One node,
 //      named by the title alone, no ", N of M": PrimaryTabRow applies
 //      `selectableGroup()` (TabRow.kt TabRowImpl) and every tab is Selected or
-//      not, so the delegate derives "1 of 5" itself (owner, 2026-09-09: "jo
+//      not, so the delegate derives "1 of 4" itself (owner, 2026-09-09: "jo
 //      already TalkBack announce karti chijen hain vah rakhni hi nahin hai").
 //  Colours are the row's: icon, label and ripple take LocalContentColor, which
 //  PrimaryTabRow provides -- what material3's Tab showed, selected or not.
