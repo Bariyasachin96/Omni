@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +45,13 @@ import androidx.core.net.toUri
 // ITS OWN SCREEN, OPENED FROM THE THREE-DOT MENU (owner, 2026-12-08: "about
 // and help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do
 // ... Vahi sahi hai"). From 2026-12-03 to 2026-12-08 it was the main screen's
-// fifth tab; it is "About and help" in More options again, beside Donate, and
-// the page itself never changed.
+// fifth tab; it is "About and help" in More options again.
+//
+// THE DONATION IS PART OF THIS PAGE (owner, 2026-12-09: "donate wali screen
+// alag se nahin about wali screen Mein Hi donate wala a Jana chahie"). From
+// 2026-12-03 to 2026-12-09 it was its own screen (Donate, in More options);
+// its heading, its three paragraphs and its button are here now, after the
+// two buttons and before the copyright, which stays the page's last line.
 //
 // NO LICENCE SECTION (owner, 2026-09-23: "licence wala jo dialog hai vah hata
 // do, licence wala jo button hai vah bhi hata do ... licence ke related kuchh
@@ -57,8 +63,10 @@ import androidx.core.net.toUri
 // THE VISION HACKS PAGE (owner, 2026-10-14/15): the developer and maintainer in
 // the centre, highlighted; the people thanked, all in ONE line ("ek hi jagah
 // per": a stop and a row per name took too much screen); what the app is; and
-// exactly two buttons, side by side: the Telegram channel, then the user
-// guide (the help bot, the group and the donation went on the owner's word). Colours are the app's own theme and nothing new ("color aapko
+// two buttons side by side: the Telegram channel, then the user guide (the
+// help bot, the group and a first donation button went on the owner's word on
+// 2026-10-15; the donation is back since 2026-12-09, as its own section below
+// them, see above). Colours are the app's own theme and nothing new ("color aapko
 // standard hi rakhna hai"): the highlight is the scheme's `primary`, the
 // buttons are EvButton's, and both follow the system's light or dark mode as
 // every screen does. The user guide's text is the owner's exactly
@@ -75,6 +83,10 @@ class AboutActivity : EvActivity() {
 private val THANKS = listOf("Adil Hussain Shaikh", "Naresh Kushmi", "Rini Singh", "Syed Sharib Ali")
 
 private const val CHANNEL_URL = "https://t.me/visionhacks"
+
+// The owner's own UPI link, as they sent it (2026-12-03). Not in strings.xml:
+// it is an address, not words, and must never be translated.
+private const val DONATE_UPI_LINK = "upi://pay?pa=bariyasachin143-1@okaxis&pn=Sachin&cu=INR"
 
 // THE DEVELOPER'S OWN WORDS STAY IN CODE, NOT IN strings.xml (owner,
 // 2026-11-04: "copyright or developer name ... x m l Mein vah chijen Nahin aani
@@ -96,6 +108,9 @@ private const val ABOUT_COPYRIGHT = "Copyright © 2026 Sachin Baria. All rights 
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
+    // Words for the click handler through LocalResources, which follows a
+    // change of the phone's language (lint LocalContextGetResourceValueCall).
+    val resources = LocalResources.current
     val versionName = BuildConfig.VERSION_NAME
     // Saveable: a rotation or a theme change keeps the guide open.
     var guideOpen by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +161,24 @@ fun AboutScreen() {
                 }
                 EvButton(stringResource(R.string.about_read_guide), Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
             }
+            // SUPPORT EASY VOICE (the donation, owner 2026-12-03; on this page
+            // since 2026-12-09). Its own heading, so heading navigation reaches
+            // it, then what the money does and how the button works, then the
+            // button. The button hands the payment to the phone's UPI apps
+            // through the platform's own pieces, nothing of ours in between: an
+            // ACTION_VIEW intent with the UPI "pay" link (the scheme every UPI
+            // app registers for), shown through Intent.createChooser so EVERY
+            // such app is listed and none is picked for the user. Nothing is paid
+            // from here; the amount is chosen and the payment confirmed in the
+            // app the user picks.
+            SectionHeader(stringResource(R.string.donate_header))
+            SettingDescription(stringResource(R.string.donate_intro))
+            SettingDescription(stringResource(R.string.donate_why))
+            SettingDescription(stringResource(R.string.donate_how))
+            Spacer(Modifier.height(8.dp))
+            EvButton(stringResource(R.string.donate_button), Modifier.padding(horizontal = 16.dp)) {
+                openUpiApps(context, resources.getString(R.string.donate_chooser), resources.getString(R.string.toast_no_upi_app))
+            }
             Spacer(Modifier.height(8.dp))
             SettingDescription(ABOUT_COPYRIGHT)
         }
@@ -160,6 +193,24 @@ private fun openLink(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, context.getString(R.string.toast_no_link_app), Toast.LENGTH_SHORT).show()
+    }
+}
+
+// The manifest's <queries> names the upi scheme, so the package manager can say
+// whether any app takes it (Android 11's package visibility): Intent.
+// resolveActivity answers null when none does, and a Toast says so instead of an
+// empty chooser.
+private fun openUpiApps(context: Context, chooserTitle: String, noUpiApp: String) {
+    val pay = Intent(Intent.ACTION_VIEW, DONATE_UPI_LINK.toUri())
+    val taker = try { pay.resolveActivity(context.packageManager) } catch (_: Throwable) { null }
+    if (taker == null) {
+        Toast.makeText(context, noUpiApp, Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        context.startActivity(Intent.createChooser(pay, chooserTitle))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, noUpiApp, Toast.LENGTH_SHORT).show()
     }
 }
 

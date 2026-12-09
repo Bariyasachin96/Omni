@@ -7,6 +7,10 @@
 #   run.sh            needs a compiled class: run tools/check/gradle-compile.sh first
 #   EV_NEG=sig        breaks one signature on purpose (must FAIL)
 #   EV_NEG=noregister JNI_OnLoad registers nothing (the JVM call must FAIL)
+#   EV_NEG=piper-sig  breaks one of the Piper bridge's signatures (must FAIL)
+#   EV_NEG=piper-noregister  the Piper bridge's JNI_OnLoad registers nothing (must FAIL)
+# The Piper bridge (libeasyvoicepiper.so, piper_bridge.c) registers its three
+# entry points the same way since 2026-12-09; its half runs after the core's.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -66,3 +70,54 @@ echo "Java_ symbols exported by the test library: $exported (must be 0)"
 [ "$exported" = 0 ] || exit 1
 javac -d "$WORK/cls" "$HERE/jvm/com/sachinbaria/easyvoice/EasyVoiceTtsService.java"
 java -cp "$WORK/cls" com.sachinbaria.easyvoice.EasyVoiceTtsService "$WORK/libeasyvoice.so" 2>&1 | grep -v JAVA_TOOL
+
+# ---- the Piper bridge (2026-12-09) ------------------------------------------
+PCLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/PiperNative.class" | head -1)
+[ -n "$PCLS" ] || { echo "no compiled PiperNative.class -- run tools/check/gradle-compile.sh"; exit 2; }
+BRIDGE="$ROOT/app/src/main/cpp/piper_bridge.c"
+PTMP=$(mktemp)
+cp "$BRIDGE" "$PTMP"
+[ "${EV_NEG:-}" = piper-sig ] && sed -i 's|{"espeakVoice", "(\[B)I"|{"espeakVoice", "([B)J"|' "$PTMP"
+[ "${EV_NEG:-}" = piper-noregister ] && sed -i 's|        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);|        (void) methods;|' "$PTMP"
+javap -s -p "$PCLS" 2>/dev/null | grep -v JAVA_TOOL > "$PTMP.javap"
+python3 - "$PTMP" "$PTMP.javap" <<'PY'
+import re, sys
+bridge = open(sys.argv[1]).read()
+block = bridge[bridge.index("JNIEXPORT jint JNICALL JNI_OnLoad("):]
+table = dict(re.findall(r'\{"(\w+)", "([^"]+)", \(void \*\) Java_', block))
+lines = open(sys.argv[2]).read().splitlines()
+compiled = {}
+for i, l in enumerate(lines):
+    m = re.search(r'\bnative\b.*\b(\w+)\(', l)
+    if m and i + 1 < len(lines) and "descriptor:" in lines[i + 1]:
+        compiled[m.group(1)] = lines[i + 1].split("descriptor:")[1].strip()
+exported = set(re.findall(r'Java_com_sachinbaria_easyvoice_PiperNative_(\w+)\(', bridge))
+bad = []
+for name, sig in compiled.items():
+    if name not in table: bad.append("not registered: %s %s" % (name, sig))
+    elif table[name] != sig: bad.append("signature differs: %s registered %s compiled %s" % (name, table[name], sig))
+    if name not in exported: bad.append("no exported Java_ fallback: " + name)
+for name in table:
+    if name not in compiled: bad.append("registered but not declared: " + name)
+for b in bad: print(b)
+print("Piper bridge: %d native methods declared, %d registered, %d problems" % (len(compiled), len(table), len(bad)))
+print("IDENTICAL" if not bad else "FAILED")
+sys.exit(1 if bad else 0)
+PY
+[ "${EV_NEG:-}" = piper-sig ] && exit 0
+# On a real JVM: the bridge + eSpeak NG (the objects tools/verify/piper/run.sh
+# builds for the host) as a library whose ONLY exported symbol is JNI_OnLoad.
+POBJ="$ROOT/tools/.cache/piper-host/obj"
+ls "$POBJ"/*.o > /dev/null 2>&1 || { echo "no eSpeak NG host objects -- run tools/verify/piper/run.sh once"; exit 2; }
+ESRC="$ROOT/app/src/main/cpp/espeak_src"
+mkdir -p "$WORK/piper/espeak"
+unzip -q -o "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip" -d "$WORK/piper/espeak"
+cp "$PTMP" "$WORK/piper/piper_bridge.c"
+gcc -shared -fPIC -O2 -w -DLIBESPEAK_NG_EXPORT=1 -I"$JH/include" -I"$JH/include/linux" -I"$ESRC/src/include" \
+    "$WORK/piper/piper_bridge.c" "$POBJ"/*.o -o "$WORK/piper/libeasyvoicepiper.so" -lm -lpthread \
+    -Wl,--version-script="$WORK/only-onload.map"
+pexported=$(nm -D --defined-only "$WORK/piper/libeasyvoicepiper.so" | awk '{print $3}' | grep -c '^Java_' || true)
+echo "Java_ symbols exported by the Piper test library: $pexported (must be 0)"
+[ "$pexported" = 0 ] || exit 1
+javac -d "$WORK/piper/cls" "$HERE/jvm-piper/com/sachinbaria/easyvoice/PiperNative.java"
+java -cp "$WORK/piper/cls" com.sachinbaria.easyvoice.PiperNative "$WORK/piper/libeasyvoicepiper.so" "$WORK/piper/espeak" 2>&1 | grep -v JAVA_TOOL

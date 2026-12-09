@@ -61,3 +61,9 @@ PhoneSpeakerRoute.kt:it
 # below it a short chunk is filled out with silence as before.
 InAppPlayer.kt:S
 InAppPlayer.kt:setStartThresholdInFrames
+# The keep-alive binding's capability flag and its callbacks on their own thread
+# (2026-12-09): Context.BIND_INCLUDE_CAPABILITIES and bindService(Intent, int,
+# Executor, ServiceConnection) are API 29, used only in bindKeepAlive29, its own
+# @RequiresApi(Q) method, reached only behind SDK_INT >= Build.VERSION_CODES.Q.
+EasyVoiceTtsService.kt:BIND_INCLUDE_CAPABILITIES
+EasyVoiceTtsService.kt:Q

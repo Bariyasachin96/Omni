@@ -568,7 +568,7 @@ class XSvc(val run: Run) : Svc {
             if (cl == null || cl.engine.dead) clientIsDead(w, "load") else cl.lang = (if (exact) "app/" else "forced/") + l.language + "/" + v
         }
     }
-    fun awaitAppEngineStarting(rawPkg: String) {}
+    fun awaitAppEngineStarting(rawPkg: String, note: String = "") {}
     fun parseVoiceNameAsLocale(s: String?): Locale? = if (s.isNullOrEmpty()) null else Locale(s)
     fun switchToAlternative(lang: String, excluded: Set<String>, setUp: Boolean, why: String): String? {
         if (!engineFallbackFlag) return null

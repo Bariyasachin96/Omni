@@ -124,6 +124,8 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
                                          #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)
+                                         #   + unused engines dormant, woken by a need, never by an event (2026-12-09:
+                                         #   EV_NEG=holdall|eventwakes|noneedwake|nosettled FAIL)
     tools/verify/fgquery/run.sh          # per-app voice's foreground-app lookup, HEAD vs tree: same answers, fewer system queries
     tools/verify/invert/run.sh           # Invert TTS: a failure moves a language's setting only for a lasting failure of its own
                                          #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
@@ -158,6 +160,10 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   (EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|
                                          #   applyalways|openscans|noreturn FAIL)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
+                                         #   (and wakes a dormant engine it needs, 2026-12-09: EV_NEG=nowake|nowaking FAIL)
+    tools/verify/registernatives/run.sh  # the core's AND the Piper bridge's RegisterNatives tables vs the compiled classes,
+                                         #   then both bound on a real JVM by JNI_OnLoad alone (EV_NEG=sig|noregister|
+                                         #   piper-sig|piper-noregister FAIL; the Piper half needs tools/verify/piper/run.sh once)
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
                                          #   (either processDirect shape; EV_NEG=reading FAILS; EV_LINES=n cuts the corpus)
     tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:
@@ -245,12 +251,12 @@ and that everything else was CFR noise.
   The sources are real files now, so both are gone; edit the file directly.
 
 ## `check/native-pagesize.sh` -- 16 KB page size, against a built APK
-    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad, and no dex loads the
-                                         #   excluded libdatastore_shared_counter.so (CI runs it)
+    tools/check/native-exports.sh <apk>  # libeasyvoice.so and libeasyvoicepiper.so export only Java_* and JNI_OnLoad, and
+                                         #   no dex loads the excluded libdatastore_shared_counter.so (CI runs it)
 
     tools/check/native-pagesize.sh EasyVoice-<n>-arm64-v8a.apk
-    tools/check/native-exports.sh <apk>  # libeasyvoice.so exports only Java_* and JNI_OnLoad, and no dex loads the
-                                         #   excluded libdatastore_shared_counter.so (CI runs it)
+    tools/check/native-exports.sh <apk>  # libeasyvoice.so and libeasyvoicepiper.so export only Java_* and JNI_OnLoad, and
+                                         #   no dex loads the excluded libdatastore_shared_counter.so (CI runs it)
 
 Reads every PT_LOAD `p_align` out of each `lib/*/*.so` and requires 16 KB on the
 **64-bit** ABIs. Android 16 runs a 4 KB-aligned 64-bit library in a compatibility

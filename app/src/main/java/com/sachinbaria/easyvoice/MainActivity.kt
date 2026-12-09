@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -167,6 +169,10 @@ class MainActivity : EvActivity() {
                     onOpenApp = { pkg ->
                         startActivity(Intent(this, AppConfigActivity::class.java).putExtra("app_pkg", pkg))
                     },
+                    // The Download voices tab's two buttons (owner, 2026-12-09:
+                    // "download voiceis wala uska alag se tab rakhiye").
+                    onOpenPiperVoices = { startActivity(Intent(this, PiperVoicesActivity::class.java)) },
+                    onOpenDownloadedVoices = { startActivity(Intent(this, DownloadedVoicesActivity::class.java)) },
                     // Wipe what was configured AND drop the language. A language
                     // the current mode requires cannot leave the list -- the same
                     // guard onRowToggled has -- but its settings can still go, so
@@ -275,19 +281,28 @@ fun MainScreen(
     onDeleteConfiguration: (Int) -> Unit,
     onDisableLanguage: (Int) -> Unit,
     requestNotificationPermission: () -> Unit,
-    // Per-app voice's tab (owner, 2026-11-10: "alag sa hi tab"): Add app, and
-    // opening one app's setup.
+    // App voice configuration (owner, 2026-11-10: "alag sa hi tab"): Add app,
+    // and opening one app's setup.
     onAddApp: () -> Unit = { },
-    onOpenApp: (String) -> Unit = { }
+    onOpenApp: (String) -> Unit = { },
+    // The Download voices tab: Piper's download screen, and the list of the
+    // voices on the phone.
+    onOpenPiperVoices: () -> Unit = { },
+    onOpenDownloadedVoices: () -> Unit = { }
 ) {
     val context = LocalContext.current
-    // FOUR TABS. About and help is an item of the three-dot menu again (owner,
-    // 2026-12-08: "about and help wala Jo aapane tab banaya tha vah fir se Mor
-    // option Mein Hi Dal Do ... Vahi sahi hai"); from 2026-12-03 to 2026-12-08
-    // it was a fifth tab.
+    // FOUR TABS (owner, 2026-12-09: "Pura Ek tab Hona chahie configuration tab
+    // usmein yah Sare tab hone chahie ... Upar ki taraf ... pahla system wala
+    // Hoga Uske Bagal Mein app voice wala", and "download voiceis wala uska
+    // alag se tab rakhiye"): Main Settings; Configuration, which holds System
+    // voice configuration and App voice configuration as its own two tabs at
+    // its top; Download voices (it was an item of the three-dot menu); and
+    // Advanced. About and help is in the three-dot menu (2026-12-08), and the
+    // donation is part of its page (2026-12-09).
     val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration),
-        stringResource(R.string.tab_per_app), stringResource(R.string.tab_advanced))
-    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_apps, R.drawable.ic_tab_advanced)
+        stringResource(R.string.tab_download_voices), stringResource(R.string.tab_advanced))
+    val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_download, R.drawable.ic_tab_advanced)
+    val configTitles = listOf(stringResource(R.string.tab_system_voice), stringResource(R.string.tab_per_app))
     // Reading the mode is cheap; the language list is NOT (it rebuilds LangStore
     // and commits), so it is built inside the Configuration page instead, which
     // the pager composes only while that tab is showing -- the same moment
@@ -304,6 +319,10 @@ fun MainScreen(
     // keep UI state through a rotation, a theme or font change and a process
     // restore: the tab you were on is the tab you come back to.
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
+    // Which of the Configuration tab's own two tabs shows: 0 System voice
+    // configuration, 1 App voice configuration. Kept like the page, so coming
+    // back to Configuration shows the one you left.
+    var configTab by rememberSaveable { mutableIntStateOf(0) }
     var dragTotal by remember { mutableFloatStateOf(0f) }
     // dp -> px once per composition, with the library's own density rather than
     // a hand-multiplied displayMetrics read.
@@ -374,7 +393,7 @@ fun MainScreen(
                     modifier = Modifier.semantics { contentDescription = settingsName },
                 ) { FabLabel(R.drawable.ic_settings, stringResource(R.string.fab_settings)) }
             }
-            if (!scanning && currentPage == 1 && showAddLanguage) {
+            if (!scanning && currentPage == 1 && configTab == 0 && showAddLanguage) {
                 val addLanguage = stringResource(R.string.add_language)
                 ExtendedFloatingActionButton(
                     onClick = onAddLanguage,
@@ -383,9 +402,9 @@ fun MainScreen(
                     modifier = Modifier.semantics { contentDescription = addLanguage },
                 ) { FabLabel(R.drawable.ic_add, addLanguage) }
             }
-            // The Per-app voice tab's own Add button: the apps list, as Add
+            // App voice configuration's own Add button: the apps list, as Add
             // language opens the languages.
-            if (!scanning && currentPage == 2) {
+            if (!scanning && currentPage == 1 && configTab == 1) {
                 val addApp = stringResource(R.string.add_app)
                 ExtendedFloatingActionButton(
                     onClick = onAddApp,
@@ -409,8 +428,8 @@ fun MainScreen(
             // split-screen.
             //
             // The overflow menu is the app's ONLY route to About and to the
-            // system TTS settings (it holds the TTS settings, Download voices,
-            // About and help, and Donate). So on a rotated phone the
+            // system TTS settings (it holds the TTS settings and About and help;
+            // the donation is on the About page). So on a rotated phone the
             // bar vanished and took both destinations with it: no gesture, no
             // swipe and no focus traversal could reach the build number and the
             // version, which are the two facts the owner is asked for when they
@@ -499,8 +518,6 @@ fun MainScreen(
                     val moreOptions = stringResource(R.string.more_options)
                     val ttsSettings = stringResource(R.string.menu_tts_settings)
                     val aboutHelp = stringResource(R.string.menu_about_help)
-                    val donate = stringResource(R.string.menu_donate)
-                    val downloadVoices = stringResource(R.string.menu_download_voices)
                     val noTtsSettings = stringResource(R.string.toast_no_tts_settings)
                     Box {
                         IconButton(
@@ -525,32 +542,17 @@ fun MainScreen(
                                 menuOpen = false
                                 context.startActivity(Intent(context, AboutActivity::class.java))
                             }
-                            val openDonate = {
-                                menuOpen = false
-                                context.startActivity(Intent(context, DonateActivity::class.java))
-                            }
+                            // Two items (owner, 2026-12-09): Download voices is a
+                            // tab of its own and the donation is part of About.
                             DropdownMenuItem(
                                 text = { SilentText(ttsSettings) },
                                 onClick = openTtsSettings,
                                 modifier = Modifier.semantics { contentDescription = ttsSettings }
                             )
                             DropdownMenuItem(
-                                text = { SilentText(downloadVoices) },
-                                onClick = {
-                                    menuOpen = false
-                                    context.startActivity(Intent(context, DownloadVoicesActivity::class.java))
-                                },
-                                modifier = Modifier.semantics { contentDescription = downloadVoices }
-                            )
-                            DropdownMenuItem(
                                 text = { SilentText(aboutHelp) },
                                 onClick = openAbout,
                                 modifier = Modifier.semantics { contentDescription = aboutHelp }
-                            )
-                            DropdownMenuItem(
-                                text = { SilentText(donate) },
-                                onClick = openDonate,
-                                modifier = Modifier.semantics { contentDescription = donate }
                             )
                         }
                     }
@@ -695,11 +697,29 @@ fun MainScreen(
                             orientation = Orientation.Horizontal,
                             state = rememberDraggableState { delta -> dragTotal += delta },
                             onDragStarted = { dragTotal = 0f },
+                            // A swipe goes to the next page in the order they are
+                            // drawn, and Configuration's own two tabs are pages of
+                            // that order (owner, 2026-12-09: "pahla system wala
+                            // Hoga Uske Bagal Mein app voice wala"): Main
+                            // Settings, System voice configuration, App voice
+                            // configuration, Download voices, Advanced. Coming
+                            // into Configuration from the left lands on its first
+                            // tab, from the right on its second.
                             onDragStopped = {
-                                if (dragTotal <= -swipeThresholdPx && currentPage < pageTitles.lastIndex) {
-                                    currentPage++
-                                } else if (dragTotal >= swipeThresholdPx && currentPage > 0) {
-                                    currentPage--
+                                if (dragTotal <= -swipeThresholdPx) {
+                                    if (currentPage == 1 && configTab == 0) {
+                                        configTab = 1
+                                    } else if (currentPage < pageTitles.lastIndex) {
+                                        currentPage++
+                                        if (currentPage == 1) configTab = 0
+                                    }
+                                } else if (dragTotal >= swipeThresholdPx) {
+                                    if (currentPage == 1 && configTab == 1) {
+                                        configTab = 0
+                                    } else if (currentPage > 0) {
+                                        currentPage--
+                                        if (currentPage == 1) configTab = configTitles.lastIndex
+                                    }
                                 }
                                 dragTotal = 0f
                             }
@@ -710,17 +730,41 @@ fun MainScreen(
                             modeRefresh,
                             onModeChanged = { picked -> readingMode = picked }
                         )
-                        1 -> {
-                            // One remember for both: voiceLanguageLabels rebuilds
-                            // LangStore.languages as a side effect, and the flags
-                            // are read from it, so they must not be split apart.
-                            val page = remember(modeRefresh) {
-                                val names = voiceLanguageLabels(context, modeIntOf(readingMode))
-                                Pair(names, voiceLanguageEngines(modeIntOf(readingMode)))
+                        1 -> Column(Modifier.fillMaxSize()) {
+                            // CONFIGURATION'S OWN TABS, at its top (owner,
+                            // 2026-12-09). A SECONDARY row: Material's tab row
+                            // for the parts of one destination, under the primary
+                            // row's destinations. Fixed, as the main row is: both
+                            // tabs on screen, each half the width, its label sized
+                            // by MainTab's auto-size. The row applies
+                            // selectableGroup(), so a screen reader says "1 of 2".
+                            SecondaryTabRow(selectedTabIndex = configTab) {
+                                for (index in configTitles.indices) {
+                                    MainTab(
+                                        title = configTitles[index],
+                                        iconRes = null,
+                                        selected = configTab == index,
+                                        onClick = { configTab = index }
+                                    )
+                                }
                             }
-                            ConfigurationScreen(page.first, page.second, onLanguage, onDeleteConfiguration, onDisableLanguage)
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                if (configTab == 0) {
+                                    // One remember for both: voiceLanguageLabels
+                                    // rebuilds LangStore.languages as a side effect,
+                                    // and the flags are read from it, so they must
+                                    // not be split apart.
+                                    val page = remember(modeRefresh) {
+                                        val names = voiceLanguageLabels(context, modeIntOf(readingMode))
+                                        Pair(names, voiceLanguageEngines(modeIntOf(readingMode)))
+                                    }
+                                    ConfigurationScreen(page.first, page.second, onLanguage, onDeleteConfiguration, onDisableLanguage)
+                                } else {
+                                    PerAppScreen(modeRefresh, onOpenApp)
+                                }
+                            }
                         }
-                        2 -> PerAppScreen(modeRefresh, onOpenApp)
+                        2 -> DownloadVoicesScreen(onPiper = onOpenPiperVoices, onDownloaded = onOpenDownloadedVoices)
                         else -> AdvancedScreen(modeRefresh, requestNotificationPermission)
                     }
                 }
@@ -778,9 +822,14 @@ fun FabLabel(iconRes: Int, label: String) {
 //      already TalkBack announce karti chijen hain vah rakhni hi nahin hai").
 //  Colours are the row's: icon, label and ripple take LocalContentColor, which
 //  PrimaryTabRow provides -- what material3's Tab showed, selected or not.
+//
+//  THE CONFIGURATION TAB'S OWN TWO TABS ARE THIS TAB TOO (owner, 2026-12-09),
+//  in a SecondaryTabRow and with no icon (iconRes null): a text tab, as
+//  material3 draws a secondary row's, at least SmallTabHeight (48dp, Tab.kt)
+//  tall so a finger finds it, its label centred in it.
 // ==========================================================================
 @Composable
-private fun MainTab(title: String, iconRes: Int, selected: Boolean, onClick: () -> Unit) {
+private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: () -> Unit) {
     val labelStyle = MaterialTheme.typography.titleSmall
     Column(
         modifier = Modifier
@@ -793,11 +842,12 @@ private fun MainTab(title: String, iconRes: Int, selected: Boolean, onClick: () 
             )
             .clearAndSetSemantics { contentDescription = title }
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-        Icon(painterResource(iconRes), contentDescription = null)
+        if (iconRes != null) Icon(painterResource(iconRes), contentDescription = null)
         Text(
             text = title,
             style = labelStyle,

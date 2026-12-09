@@ -483,6 +483,10 @@ printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDie
 # (their shared body, 2026-12-03, may not either)
 printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'restoreEngine(' \
   && fail29="$fail29 a-death-callback-restores;"
+# (nor their hop to the main looper, 2026-12-09: the callbacks arrive on their own
+# thread from Android 10 and hand the work over through keepAliveLost)
+printf '%s\n' "$svc" | sed -n '/private fun keepAliveLost(/,/^    }/p' | grep -q 'restoreEngine(' \
+  && fail29="$fail29 a-death-callback-restores;"
 [ -z "$fail29" ] \
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
@@ -834,12 +838,16 @@ printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -
 # so the row is FIXED (PrimaryTabRow: every tab an equal share of the width on
 # any screen), never scrollable; each label is sized by Compose's text auto-size
 # (MainTab, WholeWordsAutoSize), and the tab's name is its clearing node AFTER
-# the selectable, so the Tab role lands on the one focused node.
-# docs/INVARIANTS.md #50.
+# the selectable, so the Tab role lands on the one focused node. Owner,
+# 2026-12-09: the Configuration tab holds System voice configuration and App
+# voice configuration as its own two tabs at its top -- a fixed SecondaryTabRow
+# of the same MainTab, never scrollable either. docs/INVARIANTS.md #50.
 f40=""
 main=$(cat app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt)
 printf '%s\n' "$main" | grep -q 'PrimaryTabRow(selectedTabIndex = currentPage) {' \
   || f40="$f40 the-main-screen-has-no-fixed-PrimaryTabRow;"
+printf '%s\n' "$main" | sed -n '/SecondaryTabRow(selectedTabIndex = configTab) {/,/^ *}$/p' | grep -q 'MainTab(' \
+  || f40="$f40 Configuration-has-no-fixed-row-of-its-own-two-tabs;"
 printf '%s\n' "$main" | grep -v '^ *//' | grep -q 'ScrollableTabRow' \
   && f40="$f40 a-scrollable-tab-row-is-back;"
 tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
@@ -885,6 +893,50 @@ printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.o
 [ -z "$f41" ] \
   && ok "#41 a Piper chunk queued ahead is held until its turn, and taken back or stopped with it" \
   || bad "#41$f41"
+
+# --- 42. only the engines in use are held; the keep-alive binding's flags ---
+# Owner, 2026-12-09: "han Sabhi kar dijiye ... second wala nahin karna hai to mat
+# kariye" (the binding list). (1) An engine no language, app voice or Google mode
+# uses is DORMANT: not built, bound or started at a cold start, counted settled for
+# the walk, never woken by an event (rearmRestore, a package change), woken by a
+# need (recoverEngineNotReady, the load's wait). (3+4) The keep-alive binding is
+# BIND_AUTO_CREATE | BIND_IMPORTANT, plus BIND_INCLUDE_CAPABILITIES and its own
+# callback thread from Android 10, and its callbacks' work runs on the main
+# looper. (2) BIND_ABOVE_CLIENT is never used: it makes Easy Voice the one killed.
+# (5) The Piper bridge binds its three entry points in its own JNI_OnLoad.
+# docs/INVARIANTS.md #52; tools/verify/restore, coldstart and registernatives
+# prove the behaviour.
+f42=""
+svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
+walk=$(printf '%s\n' "$svc" | sed -n '/    private fun startNextInitEngine() {/,/^    }/p')
+printf '%s\n' "$walk" | grep -q 'for (myIndex in rest) { enginePool\[myIndex\].state = -1; enginePool\[myIndex\].dormant = true }' \
+  || f42="$f42 an-unused-engine-is-not-dormant;"
+printf '%s\n' "$walk" | grep -q 'initializingIndex = rest.size' || f42="$f42 the-walk-waits-for-dormant-engines;"
+printf '%s\n' "$walk" | grep -q 'for (myIndex in rest) startEngineClient' && f42="$f42 unused-engines-are-started-again;"
+printf '%s\n' "$svc" | sed -n '/    private fun rearmRestore(/,/^    }/p' | grep -q 'if (wrapper.dormant) return' \
+  || f42="$f42 an-event-wakes-a-dormant-engine;"
+printf '%s\n' "$svc" | sed -n '/    private fun recoverEngineNotReadyMain(/,/^    }/p' | grep -q 'if (wrapper.dormant) { wakeDormantMain(wrapper); return }' \
+  || f42="$f42 a-language-need-does-not-wake-it;"
+printf '%s\n' "$svc" | sed -n '/    private fun awaitEngineStarting(/,/^    }/p' | grep -q 'wakeIfDormant(rawPkg)' \
+  || f42="$f42 the-load-does-not-wake-it;"
+printf '%s\n' "$svc" | sed -n '/    private fun awaitEngineSettled(/,/^    }/p' | grep -q 'wrapper.state == 1 || wrapper.waking' \
+  || f42="$f42 the-wait-misses-a-wake-on-its-way;"
+bind=$(printf '%s\n' "$svc" | sed -n '/    private fun bindKeepAlive(/,/^    }/p')
+printf '%s\n' "$bind" | grep -q 'BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT' || f42="$f42 the-keep-alive-flags-changed;"
+printf '%s\n' "$svc" | grep -q 'bindService(intent, flags or android.content.Context.BIND_INCLUDE_CAPABILITIES, keepAliveExecutor, conn)' \
+  || f42="$f42 no-capabilities-or-own-thread-from-Android-10;"
+printf '%s\n' "$svc" | grep -v '^ *//' | grep -q 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
+printf '%s\n' "$svc" | grep -E 'override fun onServiceConnected' | grep -q 'keepAliveOnMain("onServiceConnected") { onKeepAliveConnected(pkg, service) }' \
+  || f42="$f42 the-connect-work-leaves-the-main-looper;"
+printf '%s\n' "$svc" | sed -n '/    private fun keepAliveLost(/,/^    }/p' | grep -q 'keepAliveOnMain(' \
+  || f42="$f42 the-death-work-leaves-the-main-looper;"
+bridge=$(cat app/src/main/cpp/piper_bridge.c)
+printf '%s\n' "$bridge" | sed -n '/JNIEXPORT jint JNICALL JNI_OnLoad(/,/^}/p' | grep -q 'RegisterNatives(env, cls, &methods\[i\], 1)' \
+  || f42="$f42 the-Piper-bridge-binds-nothing-at-load;"
+grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-Piper-bridge-hides-JNI_OnLoad;"
+[ -z "$f42" ] \
+  && ok "#42 only the engines in use are held; the keep-alive's flags and thread; Piper binds at load" \
+  || bad "#42$f42"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

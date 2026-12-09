@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -383,6 +386,11 @@ class AccessibilityChecksTest {
         rule.onNodeWithContentDescription("Join our Telegram channel: @visionhacks").assertExists()
         rule.onNodeWithContentDescription("Read user guide").assertExists()
         rule.onNodeWithContentDescription("Make a donation").assertDoesNotExist()
+        // The donation is part of this page since 2026-12-09 (owner: "donate
+        // wali screen alag se nahin about wali screen Mein Hi"): its heading and
+        // the one button that opens the phone's UPI apps.
+        rule.onNode(hasText("Support Easy Voice").and(isHeading())).assertExists()
+        rule.onNodeWithContentDescription("Donate with UPI").assertExists()
     }
 
     // THE USER GUIDE DIALOG (owner, 2026-10-14). It exists only after the tap,
@@ -510,10 +518,15 @@ class AccessibilityChecksTest {
         rule.onNodeWithContentDescription("More options").performClick()
         // About and help is in the menu again (owner, 2026-12-08: "about and
         // help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal
-        // Do"), beside Donate, and it is no tab: its name is on the menu alone.
+        // Do"), and it is no tab: its name is on the menu alone. Since
+        // 2026-12-09 the menu holds nothing else but the TTS settings: the
+        // donation is part of About, and Download voices is a tab -- so its name
+        // is found once, on the tab, while the menu is open.
         rule.onNodeWithContentDescription("About and help").assertExists()
-        rule.onNodeWithContentDescription("Donate").assertExists()
+        rule.onNodeWithContentDescription("Text to speech settings").assertExists()
+        rule.onNodeWithContentDescription("Donate").assertDoesNotExist()
         org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("About and help").fetchSemanticsNodes().size)
+        org.junit.Assert.assertEquals(1, rule.onAllNodesWithContentDescription("Download voices").fetchSemanticsNodes().size)
         sweepSchemes()
     }
 
@@ -544,8 +557,13 @@ class AccessibilityChecksTest {
                 ) { mainScreen(scanning = false, scanLine = "")() }
             }
         }
-        val titles = listOf("Main Settings", "System voice configuration", "App voice configuration", "Advanced")
+        // The four main tabs (owner, 2026-12-09), and the Configuration tab's
+        // own two at its top -- on screen once Configuration is selected, and
+        // held to the same rule.
+        val titles = listOf("Main Settings", "Configuration", "Download voices", "Advanced",
+            "System voice configuration", "App voice configuration")
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        rule.onNode(hasContentDescription("Configuration").and(isTab)).performClick()
         val shapes = listOf(320 to 1f, 360 to 1f, 393 to 1f, 0 to 1f, 360 to 1.3f, 0 to 1.3f)
         for ((width, scale) in shapes) {
             tabRowWidth.value = width
@@ -577,13 +595,48 @@ class AccessibilityChecksTest {
         }
     }
 
-    // THE DONATE SCREEN (owner, 2026-12-03): its heading, the three paragraphs
-    // and the one button that opens the phone's UPI apps.
+    // THE DOWNLOAD VOICES TAB (owner, 2026-12-09: "download voiceis wala uska
+    // alag se tab rakhiye"): its two buttons on the main screen, and no floating
+    // button of another tab with them.
     @Test
-    fun donateScreen() {
-        check { DonateScreen() }
-        rule.onNode(hasText("Support Easy Voice").and(isHeading())).assertExists()
-        rule.onNodeWithContentDescription("Donate with UPI").assertExists()
+    fun mainScreenDownloadVoicesTab() {
+        themed { mainScreen(scanning = false, scanLine = "")() }
+        rule.enableAccessibilityChecks()
+        rule.onNodeWithContentDescription("Download voices").performClick()
+        rule.onNodeWithContentDescription("Piper voices").assertExists()
+        rule.onNodeWithContentDescription("Downloaded voices").assertExists()
+        rule.onNodeWithContentDescription("Add language").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Add app").assertDoesNotExist()
+        sweepSchemes()
+    }
+
+    // A SWIPE FOLLOWS THE TABS IN THE ORDER THEY ARE DRAWN (owner, 2026-12-09:
+    // "pahla system wala Hoga Uske Bagal Mein app voice wala"): Configuration's
+    // own two tabs are steps of it, so from Main Settings a swipe leftwards goes
+    // to System voice configuration, then App voice configuration, then
+    // Download voices, then Advanced -- and back the same way, coming into
+    // Configuration on its second tab.
+    @Test
+    fun mainScreenSwipeFollowsTheTabs() {
+        themed { mainScreen(scanning = false, scanLine = "")() }
+        val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        val pane = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        fun on(main: String, sub: String?) {
+            rule.waitForIdle()
+            rule.onNode(hasContentDescription(main).and(isTab)).assertIsSelected()
+            if (sub != null) rule.onNode(hasContentDescription(sub).and(isTab)).assertIsSelected()
+        }
+        on("Main Settings", null)
+        for ((main, sub) in listOf("Configuration" to "System voice configuration",
+                "Configuration" to "App voice configuration", "Download voices" to null, "Advanced" to null)) {
+            pane.performTouchInput { swipeLeft() }
+            on(main, sub)
+        }
+        for ((main, sub) in listOf("Download voices" to null, "Configuration" to "App voice configuration",
+                "Configuration" to "System voice configuration", "Main Settings" to null)) {
+            pane.performTouchInput { swipeRight() }
+            on(main, sub)
+        }
     }
 
     // THE MODE SETTINGS FAB FOLLOWS THE SELECTED MODE (owner, 2026-09-09).
@@ -727,6 +780,8 @@ class AccessibilityChecksTest {
         // The tab's name is the title ALONE since 2026-09-09 -- the ", 2 of 3"
         // it used to carry doubled the position the delegate already derives
         // from PrimaryTabRow's selectableGroup.
+        // Since 2026-12-09 the languages are Configuration's first tab.
+        rule.onNodeWithContentDescription("Configuration").performClick()
         rule.onNodeWithContentDescription("System voice configuration").performClick()
         // Acting on the button is what puts the page that CONTAINS it through
         // them.
@@ -961,6 +1016,7 @@ class AccessibilityChecksTest {
     fun mainScreenAddAppButton() {
         themed { mainScreen(scanning = false, scanLine = "")() }
         rule.enableAccessibilityChecks()
+        rule.onNodeWithContentDescription("Configuration").performClick()
         rule.onNodeWithContentDescription("App voice configuration").performClick()
         rule.onNodeWithContentDescription("Add app").performClick()
         sweepSchemes()

@@ -145,7 +145,9 @@ run "#29 gate the reconnect hand-back on state again" "#29" \
 run "#29 drop an event that arrives mid-restore" "#29" \
     "perl -0pi -e 's/\\{ wrapper\\.restoreWanted = true; return \\}/{ return }/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callback again" "#29" \
-    "perl -0pi -e 's/onKeepAliveLost\\(pkg\\) \\} catch/onKeepAliveLost(pkg); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/keepAliveLost\\(pkg, rebind = false\\) \\} catch/keepAliveLost(pkg, rebind = false); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
+run "#29 restore from the death callbacks' main-looper hop" "#29" \
+    "perl -0pi -e 's/            onKeepAliveLost\\(pkg\\)\\n            if \\(rebind\\)/            onKeepAliveLost(pkg)\\n            restoreEngine(pkg, pkg)\\n            if (rebind)/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callbacks' shared body" "#29" \
     "perl -0pi -e 's/        onEngineProcessGone\\(pkg\\)\\n    \\}/        onEngineProcessGone(pkg)\\n        restoreEngine(pkg, pkg)\\n    }/' $K/EasyVoiceTtsService.kt"
 run "#29 leave a dead process's wrapper selectable" "#29" \
@@ -218,6 +220,22 @@ run "#40 the tab label is a fixed size again" "#40" \
     "sed -i 's/^            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)$/            softWrap = true/' $K/MainActivity.kt"
 run "#40 the auto-size lets a word break across lines" "#40" \
     "sed -i 's/ \&\& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth$//' $K/MainActivity.kt"
+run "#42 an unused engine is started again at a cold start" "#42" \
+    "sed -i 's/for (myIndex in rest) { enginePool\[myIndex\].state = -1; enginePool\[myIndex\].dormant = true }/for (myIndex in rest) startEngineClient(myIndex)/' $K/EasyVoiceTtsService.kt"
+run "#42 an event wakes a dormant engine" "#42" \
+    "sed -i '/^        \/\/ A dormant engine (not held, 2026-12-09) is woken only by a need for$/,+2{/^        if (wrapper.dormant) return$/d}' $K/EasyVoiceTtsService.kt"
+run "#42 a language's need does not wake a dormant engine" "#42" \
+    "sed -i '/^            if (wrapper.dormant) { wakeDormantMain(wrapper); return }$/d' $K/EasyVoiceTtsService.kt"
+run "#42 the wait misses a wake on its way" "#42" \
+    "sed -i 's/settling = wrapper.state == 0 || wrapper.state == 1 || wrapper.waking; break/settling = wrapper.state == 0 || wrapper.state == 1; break/' $K/EasyVoiceTtsService.kt"
+run "#42 BIND_ABOVE_CLIENT is used" "#42" \
+    "sed -i 's/val flags = android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT$/val flags = android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_ABOVE_CLIENT/' $K/EasyVoiceTtsService.kt"
+run "#42 no own callback thread from Android 10" "#42" \
+    "sed -i 's/bindService(intent, flags or android.content.Context.BIND_INCLUDE_CAPABILITIES, keepAliveExecutor, conn)/bindService(intent, conn, flags)/' $K/EasyVoiceTtsService.kt"
+run "#42 the Piper bridge binds nothing at load" "#42" \
+    "sed -i 's/        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);/        (void) methods;/' app/src/main/cpp/piper_bridge.c"
+run "#40 Configuration has no fixed row of its own two tabs" "#40" \
+    "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#41 the Piper chunk queued ahead is not held" "#41" \
     "sed -i 's/^                held = true)$/                held = false)/' $K/EasyVoiceTtsService.kt"
 run "#41 promote never lets the held chunk play" "#41" \

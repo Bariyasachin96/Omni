@@ -3,6 +3,8 @@
 # resolves by name (Java_*) and JNI_OnLoad. Anything else is a symbol the
 # linker had to keep and --gc-sections could not drop -- build 945 exported 698,
 # almost all static libc++ (see app/src/main/cpp/exports.map). Needs a built APK.
+# libeasyvoicepiper.so (the Piper bridge with eSpeak NG) is held to the same rule
+# since 2026-12-09, when it gained its own JNI_OnLoad (piper_exports.map).
 #   tools/check/native-exports.sh <app.apk>
 set -euo pipefail
 apk=${1:?usage: native-exports.sh <apk>}
@@ -19,8 +21,22 @@ fi
 [ -n "$NM" ] || { echo "FAIL llvm-nm not found (PATH, \$ANDROID_HOME/ndk, tools/.cache)"; exit 1; }
 echo "using $NM"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-unzip -q -o "$apk" 'lib/*/libeasyvoice.so' -d "$work"
-fail=0; n=0
+unzip -q -o "$apk" 'lib/*/libeasyvoice.so' 'lib/*/libeasyvoicepiper.so' -d "$work" || true
+fail=0; n=0; np=0
+for so in "$work"/lib/*/libeasyvoicepiper.so; do
+  [ -f "$so" ] || continue
+  np=$((np+1))
+  syms=$("$NM" -D --defined-only "$so" | awk '{print $NF}')
+  extra=$(printf '%s\n' "$syms" | grep -v -E '^(Java_.*|JNI_OnLoad)$' || true)
+  abi=$(basename "$(dirname "$so")")
+  if [ -n "$extra" ]; then
+    echo "FAIL $abi libeasyvoicepiper.so exports $(echo "$extra" | wc -l) symbol(s) beyond Java_*/JNI_OnLoad, e.g.:"; echo "$extra" | head -5
+    fail=1
+  else echo "ok   $abi libeasyvoicepiper.so exports only Java_* and JNI_OnLoad"; fi
+  printf '%s\n' "$syms" | grep -qx 'JNI_OnLoad' || { echo "FAIL $abi libeasyvoicepiper.so lost JNI_OnLoad"; fail=1; }
+  [ "$(printf '%s\n' "$syms" | grep -c '^Java_')" -ge 3 ] || { echo "FAIL $abi libeasyvoicepiper.so exports fewer than 3 Java_ entry points"; fail=1; }
+done
+[ "$np" -gt 0 ] || { echo "FAIL no libeasyvoicepiper.so in $apk"; fail=1; }
 for so in "$work"/lib/*/libeasyvoice.so; do
   n=$((n+1))
   # Read once into a variable: `nm | grep -q` under pipefail SIGPIPEs nm and

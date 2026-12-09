@@ -1,6 +1,5 @@
 package com.sachinbaria.easyvoice
 
-import android.content.Intent
 import android.os.Bundle
 import android.text.format.Formatter
 import android.widget.Toast
@@ -35,31 +34,23 @@ import kotlinx.coroutines.withContext
 //  download voice ... Piper voice ka section alag aur yah Jo super tonic Hai
 //  Uska section alag matlab donon ke alag-alag option aaega").
 //
-//  More options -> Download voices: the voices Easy Voice downloads and speaks
-//  itself, one button each, each opening its own screen -- Piper's (a language,
-//  a voice, a quality; each voice its own download). A sentence under each says
-//  what it is, read on its own swipe after the button. Supertonic's button stood
-//  here from 2026-11-25 to 2026-11-26, Ninada's and Meta MMS's from 2026-11-26 to
-//  2026-12-02 (sherpa-onnx's screen replaced them all for one build that day);
-//  each went at the owner's word, and since 2026-12-03 the voices are Piper's
-//  alone (owner: "onley paper voice hi acche kam kar de"). The second button,
-//  Downloaded voices (owner, 2026-12-02), opens the list of every voice on the
-//  phone, each with its own Delete button.
+//  A TAB OF THE MAIN SCREEN since 2026-12-09 (owner: "download voiceis wala
+//  uska alag se tab rakhiye vah thoda Sahi rahega"); until then More options ->
+//  Download voices opened it as its own screen. The voices Easy Voice downloads
+//  and speaks itself, one button each, each opening its own screen -- Piper's
+//  (a language, a voice, a quality; each voice its own download). A sentence
+//  under each says what it is, read on its own swipe after the button.
+//  Supertonic's button stood here from 2026-11-25 to 2026-11-26, Ninada's and
+//  Meta MMS's from 2026-11-26 to 2026-12-02 (sherpa-onnx's screen replaced them
+//  all for one build that day); each went at the owner's word, and since
+//  2026-12-03 the voices are Piper's alone (owner: "onley paper voice hi acche
+//  kam kar de"). The second button, Downloaded voices (owner, 2026-12-02), opens
+//  the list of every voice on the phone, each with its own Delete button.
+//
+//  Its first heading is "Voices to download", not the tab's own name: the tab
+//  above says "Download voices", and a heading repeating the selected tab's
+//  name would be heard twice in a row.
 // ==========================================================================
-class DownloadVoicesActivity : EvActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            EasyVoiceTheme {
-                DownloadVoicesScreen(
-                    onPiper = { startActivity(Intent(this, PiperVoicesActivity::class.java)) },
-                    onDownloaded = { startActivity(Intent(this, DownloadedVoicesActivity::class.java)) }
-                )
-            }
-        }
-    }
-}
-
 @Composable
 fun DownloadVoicesScreen(onPiper: () -> Unit, onDownloaded: () -> Unit = {}) {
     ResponsiveContent {

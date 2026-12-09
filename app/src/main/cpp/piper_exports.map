@@ -1,8 +1,11 @@
-/* libeasyvoicepiper.so exports only the JNI entry points the VM resolves by
-   name (Java_com_sachinbaria_easyvoice_PiperNative_*). eSpeak NG, linked in
-   statically, stays local -- the same rule exports.map gives the core. */
+/* libeasyvoicepiper.so exports only JNI_OnLoad, which binds the entry points
+   at load (2026-12-09), and the JNI entry points themselves
+   (Java_com_sachinbaria_easyvoice_PiperNative_*), which ART resolves by name
+   for any method JNI_OnLoad could not bind. eSpeak NG, linked in statically,
+   stays local -- the same rule exports.map gives the core. */
 {
   global:
+    JNI_OnLoad;
     Java_*;
   local:
     *;

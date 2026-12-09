@@ -8,7 +8,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ONE SPEAK PIPELINE FOR PIPER TOO: ITS NEXT CHUNK QUEUED AHEAD, HELD IN MEMORY; ONE TRACK, NO SILENCE ON ANDROID 12; ABOUT IN THE MENU AGAIN (owner, 2026-12-08, latest)
+## ONLY THE ENGINES IN USE ARE HELD; KEEP-ALIVE CAPABILITIES AND ITS OWN THREAD; PIPER BINDS AT LOAD; CONFIGURATION TAB WITH TWO TABS, DOWNLOAD VOICES TAB, DONATE IN ABOUT (owner, 2026-12-09, latest)
+*"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka recommendments hai ki second wala nahin karna hai to mat kariye"*
+(the binding list of 2026-12-08: items 1, 3, 4, 5 done, item 2 not), *"donate wali screen alag se nahin about wali screen
+Mein Hi"*, *"download voiceis wala uska alag se tab rakhiye"*, *"Pura Ek tab Hona chahie configuration tab ... Upar ki
+taraf ... pahla system wala Hoga Uske Bagal Mein app voice wala"*. versionName stays **1.2**. docs/INVARIANTS.md **#52**
+(new) and **#50** (tabs), invariants.sh **#42** (new) and **#40**.
+- **1 Dormant engines:** at a cold start only the engines a language, an app voice (switch on) or Google mode uses,
+  plus the phone language's, are bound, built and started (`usedEnginePkgs`); the rest stay in the pool at -1, NOT
+  held (`EngineWrapper.dormant`): no client, no binding, no start, so Android may reclaim them (from Android 12 the
+  system's TTS session for our client held every engine for the life of this process). They count settled for the
+  startup walk; the second wave is gone. A NEED wakes one (`wakeIfDormant` from the load's wait, the app-voice wait, the
+  Test button -- which now waits like an app voice -- and `recoverEngineNotReadyMain`): restore through the system +
+  keep-alive bind, and the load waits for it (`waking`, then state 1). An EVENT never wakes one (rearmRestore,
+  enginePackageChanged return). The scan adds an unused new engine dormant. Stated: the process-start scan still reads
+  every engine once with its own short-lived client.
+- **2 NOT done, `BIND_ABOVE_CLIENT`:** AOSP ProcessServiceRecord.modifyRawOomAdj makes the binding app less important
+  (VISIBLE -> PERCEPTIBLE), so Easy Voice would be killed before its engines. invariants #42 fails on it.
+- **3 `BIND_INCLUDE_CAPABILITIES`** on the keep-alive binding from Android 10 (`bindKeepAlive29`, its own
+  `@RequiresApi(Q)` method; minsdk allowlisted): the engine gets Easy Voice's capabilities of the moment (while-in-use
+  with a screen of ours in front; foreground audio while the persistent notification's service runs). Flags otherwise
+  unchanged: `BIND_AUTO_CREATE | BIND_IMPORTANT`.
+- **4 The keep-alive callbacks on their own thread** (`bindService(intent, flags, executor, conn)`, API 29,
+  `EasyVoiceKeepAlive`, THREAD_PRIORITY_AUDIO), their work posted to the main looper through our ASYNC handler
+  (`keepAliveOnMain`, `keepAliveLost`), which a frame's sync barrier does not hold up; order unchanged. **Measured and
+  NOT done:** handling a death's utterance at once on that thread -- speakpipe 200,000 scenarios: 3 said a chunk TWICE
+  (the death handled before the finished chunk's own onDone), 82 more differed in the log only. Below Android 10 as before.
+- **5 Piper's JNI functions registered at load** (`JNI_OnLoad` in piper_bridge.c, `RegisterNatives` one method per
+  call, the core's pattern; `piper_exports.map` exports JNI_OnLoad beside the `Java_*` fallback).
+- **UI:** four tabs -- Main Settings, **Configuration**, **Download voices**, Advanced. Configuration has its own row at
+  its top (`SecondaryTabRow`, `MainTab` without an icon, min 48dp): **System voice configuration** first, **App voice
+  configuration** beside it; the Add language / Add app FAB follows the inner tab. A swipe walks Main Settings, System,
+  App, Download voices, Advanced. Download voices = the hub's two buttons as a page (heading "Voices to download"); its
+  Activity, the menu item, `menu_download_voices`, `ic_apps` and `menu_donate`/`donate_title` are gone. **Donate is a
+  section at the end of About** (SectionHeader, the three paragraphs, "Donate with UPI"; `DONATE_UPI_LINK`,
+  `openUpiApps` moved there; `<queries>` upi kept); `DonateActivity` deleted. The menu has two items.
+- **Proof:** restore ALL PASS, `EV_NEG=holdall|eventwakes|noneedwake|nosettled` FAIL; coldstart 417 ALL PASS,
+  `nowake|nowaking` FAIL; speakpipe 200,000 vs HEAD 0 differ, 0 hangs, silences identical; invert ALL PASS;
+  registernatives core 8/8 + Piper 3/3 IDENTICAL, bound on a real JVM by RegisterNatives alone, `piper-sig|piper-
+  noregister` FAIL; native-exports checks libeasyvoicepiper.so too (negative 301 extra symbols FAILS); check-all ALL
+  PASS (Gradle 9.9.3 compile app + androidTest + baselineprofile 0/0, lint No issues); selftest: every negative caught but one,
+  #29's death-callback negative, asleep because the callbacks now go through `keepAliveLost`: moved to that shape, a
+  second added for the main-looper hop (#29 now also reads `keepAliveLost`), both caught when run one by one; seven new
+  #42 negatives, one more #40. New device tests `mainScreenDownloadVoicesTab`, `mainScreenSwipeFollowsTheTabs`;
+  `donateScreen` gone, `aboutScreen` finds Donate. On a phone only: how soon a dormant engine is reclaimed.
+
+## ONE SPEAK PIPELINE FOR PIPER TOO: ITS NEXT CHUNK QUEUED AHEAD, HELD IN MEMORY; ONE TRACK, NO SILENCE ON ANDROID 12; ABOUT IN THE MENU AGAIN (owner, 2026-12-08)
 *"paper voices ki bhi apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ... processing Thodi Jyada Ho
 Jaati Hai To time Jyada Lagta Hai ... speak wala Jo system Hai vah Ek Hi Jagah ka use Karen"*, *"about and health wala
 Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do"*, *"varjan Nahin change karna hai"* (stays **1.2**), and
@@ -31,7 +76,7 @@ major Kariye ... Android ke liye optimize"*. docs/INVARIANTS.md **#51** (new) an
   played (`broken`). Not ours to size, said plainly: an engine's own buffers (its process), the keep-alive's
   (SynthesisCallback's), and FAST output (needs the output's own rate; resampling was rejected 2026-10-14).
 - **About and help is in More options again** (`AboutActivity`, its manifest entry back; string `menu_about_help`;
-  `ic_tab_about` and `tab_about_help` gone): FOUR tabs, the row still fixed and auto-sized (#40/#50). Donate stays.
+  `ic_tab_about` and `tab_about_help` gone): FOUR tabs, the row still fixed and auto-sized (#40/#50). Donate stays (moved into About on 2026-12-09).
 - **Every reading mode and App voice configuration swept** for roundabout work on the speaking path: all from memory
   already (statics, LangStore's index, cached ISO3, the core told its settings only on change, the per-app foreground
   answer kept 800 ms, Piper voices kept loaded); the one remaining wait at a chunk boundary was Piper's, above.
@@ -112,7 +157,7 @@ invariants.sh **#39**, HARD RULE **14** (library first, no jugaad, root fixes on
 - **About was the LAST TAB until 2026-12-08** (back in More options since: section at the top), the
   tab row was made `PrimaryScrollableTabRow(edgePadding = 0.dp)` here and is FIXED again since the section above
   (all five on screen, labels auto-sized in `MainTab`), icon `ic_tab_about`
-  (Material's own info path). **Donate** replaces About in More options: `DonateActivity` ("Donate" window title,
+  (Material's own info path). **Donate** replaced About in More options (until 2026-12-09; now a section of About): `DonateActivity` ("Donate" window title,
   heading "Support Easy Voice", three paragraphs, button "Donate with UPI") opens `upi://pay?pa=bariyasachin143-1@okaxis
   &pn=Sachin&cu=INR` through `Intent.createChooser` (every UPI app listed); `Intent.resolveActivity` + a `<queries>`
   VIEW/upi entry say when none exists (Toast). The link is a Kotlin constant (an address, never translated); every word

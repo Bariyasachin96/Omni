@@ -44,6 +44,8 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted"]
+# a dormant engine (not held, 2026-12-09) is woken by a need for it
+if re.search(r"^[ \t]*(?:private )?fun wakeDormantMain\(", text, re.M): FUNS.append("wakeDormantMain")
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the engine-start bookkeeping (2026-12-03) runs against fakes of Intent,
@@ -84,6 +86,16 @@ NEG = {
                  ("        if (destroyed) return\n        engineSettled()\n        initializingIndex++", "        engineSettled()\n        initializingIndex++")],
     # a client still connecting is not remembered
     "nopending": [("if (!done.get()) cell[0]?.let { pendingClients.add(it) }", "")],
+    # unused engines are held again, the second wave back (2026-12-09)
+    "holdall": [("for (myIndex in rest) { enginePool[myIndex].state = -1; enginePool[myIndex].dormant = true }\n        initializingIndex = rest.size",
+                 "initializingIndex = 0\n        for (myIndex in rest) startEngineClient(myIndex)")],
+    # an event restores a dormant engine
+    "eventwakes": [("        if (wrapper.dormant) return\n        wrapper.restoreSpent = false", "        wrapper.restoreSpent = false"),
+                   ("        if (wrapper.dormant) return\n        // An update or a force stop", "        // An update or a force stop")],
+    # a language's need does not wake it
+    "noneedwake": [("            if (wrapper.dormant) { wakeDormantMain(wrapper); return }\n", "")],
+    # the walk counts the dormant engines as unfinished (it never ends)
+    "nosettled": [("        initializingIndex = rest.size\n", "")],
     # the walk's end does not ask the screen reader back
     "norecall": [("; recallScreenReader(this, \"its engines are ready\")", "")],
 }

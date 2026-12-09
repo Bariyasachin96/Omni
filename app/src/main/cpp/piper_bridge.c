@@ -150,3 +150,34 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes(JNIEnv *env, jclass cl
     free(out);
     return result;
 }
+
+/*
+ * THE THREE ENTRY POINTS, BOUND ONCE AT LOAD (owner, 2026-12-09: "han Sabhi kar
+ * dijiye", item 5 of the binding list). The core library has done this since
+ * 2026-10-07 (tts_engine_core.cpp, registerNatives): without it ART looks each
+ * Java_* symbol up by name the first time it is called. One method per
+ * RegisterNatives call, so a signature that ever drifted from PiperNative's
+ * costs only that method its binding, and the exported Java_* names stay as the
+ * fallback ART uses then. JNI_OnLoad runs inside PiperNative's own class
+ * initialisation (its init block loads this library), on that thread, so
+ * FindClass finds the class being initialised; a class not found (a harness
+ * without it) only leaves the names to resolve as before.
+ * tools/verify/registernatives proves it on a real JVM.
+ */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    (void) reserved;
+    JNIEnv *env = NULL;
+    if (vm == NULL || (*vm)->GetEnv(vm, (void **) &env, JNI_VERSION_1_6) != JNI_OK || env == NULL) return JNI_VERSION_1_6;
+    jclass cls = (*env)->FindClass(env, "com/sachinbaria/easyvoice/PiperNative");
+    if (cls == NULL) { (*env)->ExceptionClear(env); return JNI_VERSION_1_6; }
+    static const JNINativeMethod methods[] = {
+        {"espeakInit", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakInit},
+        {"espeakVoice", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice},
+        {"espeakPhonemes", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes},
+    };
+    for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
+        if ((*env)->RegisterNatives(env, cls, &methods[i], 1) != JNI_OK) (*env)->ExceptionClear(env);
+    }
+    (*env)->DeleteLocalRef(env, cls);
+    return JNI_VERSION_1_6;
+}

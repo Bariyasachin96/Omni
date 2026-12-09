@@ -2,7 +2,7 @@
 # The cold-start waiter, lifted from the working tree, under real threads.
 #   run.sh            -> ALL PASS expected
 #   EV_NEG=<name>     -> breaks the lifted code; must FAIL (nonotify, nostop,
-#                        norestore, nogate, nogeneration)
+#                        norestore, nogate, nogeneration, nowake, nowaking)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

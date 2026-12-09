@@ -1912,9 +1912,17 @@ through the next update of Easy Voice.
 
 ## 50. Every tab of the main screen is on screen, each label sized to its tab, each tab one node
 
-Five tabs from 2026-12-03, **four again since 2026-12-08**: About and help is back in the three-dot menu as its own
-screen (`AboutActivity`; owner: *"about and help wala Jo aapane tab banaya tha vah fir se Mor option Mein Hi Dal Do
-theek Hai Vahi sahi hai"*). Everything below holds for any number of tabs.
+Five tabs from 2026-12-03, four since 2026-12-08 (About and help back in the three-dot menu, `AboutActivity`), and
+**since 2026-12-09 four of a new shape**: Main Settings, **Configuration**, **Download voices**, Advanced (owner: *"Pura
+Ek tab Hona chahie configuration tab usmein yah Sare tab hone chahie ... Upar ki taraf ... pahla system wala Hoga Uske
+Bagal Mein app voice wala"*, and *"download voiceis wala uska alag se tab rakhiye"*). The Configuration tab carries its
+own row of two tabs at its top -- **System voice configuration** first, **App voice configuration** beside it --
+material3's `SecondaryTabRow` (the library's row for tabs inside a page), each tab the same `MainTab` without an icon,
+at least 48dp tall. A swipe walks one flat order: Main Settings, System voice, App voice, Download voices, Advanced
+(entering Configuration from the left opens its first tab, from the right its last). Download voices is the hub's two
+buttons as a page (`DownloadVoicesScreen`, heading "Voices to download"); its Activity and the menu item are gone, and
+so is the Donate screen: Donate is a section at the end of About (`DONATE_UPI_LINK`, `openUpiApps` in
+AboutActivity.kt). Everything below holds for any number of tabs, at both levels.
 
 Owner, 2026-12-03: *"screen per 5 tab completely dikhni chahie Kyunki Yahan per screen reader user hai ... Jaise four
 tab dekh rahi thi vaise 5 tab bhi"*, and, on how: *"compose ka ... Jo automatically size Tay ho sakti hai screen ke
@@ -1938,7 +1946,7 @@ and are why the tab is `MainTab`, not material3's `Tab`:
   LAST as a clearing node, the pattern every list row here uses: `LayoutNode.calculateSemanticsConfiguration` walks
   tail to head, so the clear drops the icon and label from the tree and the selectable, head-ward, still writes the
   Tab role, the selected state and the click on top. One node per tab, named by the title alone; `PrimaryTabRow`'s
-  `selectableGroup()` makes the "1 of 4".
+  `selectableGroup()` makes the "1 of 4" (and `SecondaryTabRow`'s the "1 of 2" inside Configuration).
 - `TextAutoSize.StepBased` counts text as fitting while it stays inside its box and maxLines, and a word wider than
   the line is split across two lines by the line breaker (a desperate break) without counting -- at a larger font
   setting "Advanced" came out "Advance" / "d". `WholeWordsAutoSize` is StepBased's own search with one more test from
@@ -1952,7 +1960,9 @@ as the clearing node after the selectable; the label auto-sized by `WholeWordsAu
 longest word), four selftest negatives. **Proof, on CI's emulator:** `AccessibilityChecksTest.
 mainScreenTabsFitEveryWidth` lays the main screen out at 320dp, 360dp, 393dp and the device's own width, and at font
 scale 1.3: every tab displayed, every label broken only between words and never ellipsized (its text layout read in
-the unmerged tree); `mainScreenMoreOptionsMenuOpen` finds "About and help" in the menu, once;
+the unmerged tree); `mainScreenMoreOptionsMenuOpen` finds "About and help" in the menu, once, and no Donate or
+Download voices item; `mainScreenDownloadVoicesTab` opens the third tab; `mainScreenSwipeFollowsTheTabs` swipes the
+flat order both ways through the two Configuration tabs; `aboutScreen` finds the Donate section;
 `assertEveryControlIsOneNode` holds for every tab in every test.
 
 ## 51. A Piper chunk is queued ahead like an engine's: held until its turn, taken back or stopped with it
@@ -2007,3 +2017,68 @@ write interrupted by pause) and one virtual clock -- 20,000 seeds x Android 11 a
 against the tree's on plain scenarios 20,000 of 20,000 identical (callbacks with their times, every frame heard);
 silence between chunks 1,562,547 -> 755,753 ms; tracks made 5,879 -> 3,773; silence added on Android 12: 0; seven
 negatives (`noheld|nocancel|nofailflush|nobroken|pad31|norate|nopoke`) FAIL.
+
+## 52. Only the engines in use are held; the keep-alive binding's flags and thread; Piper binds at load
+
+Owner, 2026-12-09, on the binding list given the day before: *"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka
+recommendments hai ki second wala nahin karna hai to mat kariye"* -- items 1, 3, 4 and 5 done, item 2 not.
+
+**1. An engine nothing uses is not held (dormant).** At a cold start every installed engine used to be bound, built
+and started -- from 2026-10-01 the unused ones in a second wave -- and each was then held for the life of this
+process: our keep-alive binding and, from Android 12, the system's own session for our client
+(`TextToSpeechManagerPerUserService` binds the engine `BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP` and unbinds only
+when the client goes). Now `startNextInitEngine` starts the engines a language, an app voice (switch on) or Google mode
+is set up on, plus the phone language's (walk position 0, `usedEnginePkgs`); the rest are DORMANT: in the pool at -1,
+no client, no binding, no start, so Android may reclaim them. They count as settled for the startup walk (it ends when
+the engines in use have answered) and there is no second wave. One is woken the moment something NEEDS it -- a
+language or an app voice loading with it (`awaitEngineStarting` / `awaitAppEngineStarting` -> `wakeIfDormant`), the
+Test button (which now waits like an app voice), a language finding its engine not ready (`recoverEngineNotReadyMain`,
+which the backup search also uses) -- with restoreEngine's own client build through the system, its 30 s watchdog, and
+the keep-alive binding beside it; the load waits for it as for any engine starting (`waking` covers the hop to the main
+looper, the restore's state 1 the rest), and from then on it is held like the others. An EVENT about a dormant engine
+(a package change, Easy Voice chosen, `rearmRestore`, `enginePackageChanged`) wakes nothing: nothing of ours holds it.
+A scan that finds an engine the pool lacks adds it held only when something uses it, else dormant. Stated: the
+process-start scan still reads every engine's voices once, through its own short-lived client, and lets it go.
+
+**2. NOT done: `BIND_ABOVE_CLIENT`.** AOSP `ProcessServiceRecord.modifyRawOomAdj` makes the BINDING app one level less
+important (VISIBLE to PERCEPTIBLE) when it binds with that flag, so under memory pressure Easy Voice would be killed
+before its engines -- and a screen reader fails over to another engine when its own one dies (#43). Never used.
+
+**3. `BIND_INCLUDE_CAPABILITIES` (Android 10+).** The keep-alive binding is `BIND_AUTO_CREATE | BIND_IMPORTANT` as
+always (the engine as important as Easy Voice, with its scheduling group: OomAdjuster.computeServiceHostOomAdjLSP);
+from API 29 it also carries `BIND_INCLUDE_CAPABILITIES`, so the engine gets the capabilities Easy Voice has at that
+moment (Context.java: "the bound app to get the same capabilities, as long as it has the required permissions") --
+while a screen of ours is in front the while-in-use ones, while the persistent notification's foreground service runs
+the foreground audio control (`capability |= cstate.getCurCapability()`). Network access Android gives a bound process
+anyway.
+
+**4. The binding's callbacks on their own thread (Android 10+), their work on the main looper.**
+`bindService(intent, flags, executor, connection)` (API 29) delivers the four callbacks on `EasyVoiceKeepAlive`; a
+plain bindService posts them to the main looper as ORDINARY messages (LoadedApk.ServiceDispatcher), which wait behind a
+frame's sync barrier while a screen of ours draws. From the executor they are posted with our ASYNC main handler
+(`keepAliveOnMain`, `keepAliveLost`), which passes it; the work itself (`onKeepAliveConnected`, `onKeepAliveLost`, the
+rebind) runs on the main looper in the order it always did. Below Android 10: the plain bindService, as before.
+**Measured and NOT done: handling a death's utterance at once on that thread.** tools/verify/speakpipe with that order
+modelled: 200,000 scenarios, 0 hangs, 0 wrong voices, silences 30 s shorter in all -- and 3 in which a chunk was SAID
+TWICE (the engine died just after finishing a chunk, and the death was handled before that chunk's own onDone came in:
+they come from two processes with no order between them, so the finished chunk counted as the one to say again
+elsewhere); 82 more differed only in the log's reason. The main looper's hop keeps that order, so the death keeps it.
+
+**5. The Piper bridge binds its entry points in its own `JNI_OnLoad`** (`RegisterNatives`, one method per call, as the
+core has since 2026-10-07): ART no longer looks the three symbols up by name at their first call (dlsym over the
+library's dynamic table) -- the first Piper sound after a cold start. A signature that ever drifted costs only that
+binding; the exported `Java_*` names stay as the fallback (`piper_exports.map` exports `JNI_OnLoad` beside them).
+
+**Enforced:** `invariants.sh` #42 (the unused engines dormant and counted settled, never started at the walk; an event
+does not wake one, a need does, the load wakes it and the wait sees `waking`; the keep-alive flags, capabilities and
+own thread from API 29; no BIND_ABOVE_CLIENT outside comments; the connect and death work on the main looper; the Piper
+JNI_OnLoad registers and is exported), seven selftest negatives; #29 now also reads `keepAliveLost` (a restore made
+there would be a death callback's), with a negative of its own. **Proof:** `tools/verify/restore/run.sh` ALL PASS
+(S7/S8/S8b/S17 rewritten: an unused engine stays dormant, a language's need wakes it, an event does not, the walk ends
+without it), `EV_NEG=holdall|eventwakes|noneedwake|nosettled` FAIL; `tools/verify/coldstart/run.sh` 417 cases ALL PASS
+(a load that wakes a dormant engine waits for it), `EV_NEG=nowake|nowaking` FAIL; `tools/verify/speakpipe/run.sh`
+200,000 scenarios vs HEAD 0 differ, 0 hangs, silences identical; invert ALL PASS; `tools/verify/registernatives/run.sh`
+-- the core 8/8 and the Piper bridge 3/3 IDENTICAL to the compiled class, both bound on a real JVM through
+RegisterNatives alone, `EV_NEG=piper-sig|piper-noregister` FAIL; `tools/check/native-exports.sh` checks
+libeasyvoicepiper.so too. On a phone only: how soon Android reclaims a dormant engine, and the first word after a
+dormant engine is woken (its own start, as at any cold start).

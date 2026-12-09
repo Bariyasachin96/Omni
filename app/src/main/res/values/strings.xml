@@ -12,8 +12,8 @@
   and the engines), and the About page's own words
   about its developer (owner, 2026-11-04: never translated): the team, the
   developer and maintainer, the thanks and the helpers' names, the Telegram
-  channel and the copyright, kept in AboutActivity.kt; and the Donate screen's
-  UPI link (an address), kept in DonateActivity.kt. The user guide is
+  channel and the copyright, kept in AboutActivity.kt; and the donation's UPI
+  link (an address), kept there too. The user guide is
   res/raw/user_guide.txt, the owner's own file.
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
@@ -29,9 +29,12 @@
     <string name="toast_language_disabled"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> disabled</string>
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
     <string name="tab_main_settings">Main Settings</string>
-    <string name="tab_configuration">System voice configuration</string>
-    <string name="tab_per_app">App voice configuration</string>
+    <string name="tab_configuration">Configuration</string>
+    <string name="tab_download_voices">Download voices</string>
     <string name="tab_advanced">Advanced</string>
+    <!-- The two tabs at the top of the Configuration tab: the voices the system uses, and each app's own. -->
+    <string name="tab_system_voice">System voice configuration</string>
+    <string name="tab_per_app">App voice configuration</string>
     <string name="mode_settings">Mode settings</string>
     <string name="mode_settings_of"><xliff:g id="mode" example="Mixed mode">%1$s</xliff:g> settings</string>
     <!-- Floating button that opens the settings of the selected mode. -->
@@ -42,8 +45,6 @@
     <string name="more_options">More options</string>
     <string name="menu_tts_settings">Text to speech settings</string>
     <string name="menu_about_help">About and help</string>
-    <!-- Item in the three-dot menu that opens the donation screen. -->
-    <string name="menu_donate">Donate</string>
     <string name="toast_no_tts_settings">Text to speech settings are not available on this device.</string>
     <string name="scan_headline">Finding the languages and voices on your device</string>
     <!-- Spoken by screen readers when the settings appear after the startup scan. -->
@@ -200,9 +201,7 @@
     <string name="toast_no_link_app">No app on this phone can open this link</string>
     <string name="guide_title">User guide</string>
 
-    <!-- The donation screen, opened from the three-dot menu. Its window title. -->
-    <string name="donate_title">Donate</string>
-    <!-- The donation screen's first heading. -->
+    <!-- The About screen's donation section: its heading. -->
     <string name="donate_header">Support <xliff:g id="app_name">Easy Voice</xliff:g></string>
     <string name="donate_intro"><xliff:g id="app_name">Easy Voice</xliff:g> is built and looked after by one developer, for people who rely on a screen reader every day. Every update takes time: new voices and languages, faster speech, and fixes for more phones.</string>
     <string name="donate_why">If <xliff:g id="app_name">Easy Voice</xliff:g> helps you, a donation helps it keep growing, and helps the next updates come sooner. Any amount is welcome.</string>
@@ -281,9 +280,8 @@
     <string name="app_languages_header"><xliff:g id="app" example="WhatsApp">%1$s</xliff:g> languages</string>
     <string name="app_languages_intro">Select the languages to set up for this app.</string>
     <string name="app_language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices in <xliff:g id="app" example="WhatsApp">%2$s</xliff:g></string>
-    <!-- More options: the screen that offers the voices Easy Voice can download and speak itself (Piper's). -->
-    <string name="menu_download_voices">Download voices</string>
-    <string name="download_voices_title">Download voices</string>
+    <!-- The Download voices tab: the voices Easy Voice can download and speak itself (Piper's). Its first heading. -->
+    <string name="download_voices_title">Voices to download</string>
     <!-- Piper is the name of the voice software; keep it. -->
     <string name="download_piper_button"><xliff:g id="piper" example="Piper">Piper</xliff:g> voices</string>
     <string name="download_piper_description">Many languages. Each voice is its own small download.</string>
