@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# THE SMALLER ONNX RUNTIME SPEAKS EVERY VOICE AS THE OFFICIAL ONE (2026-12-10).
+#
+#   tools/verify/ortreduced/run.sh
+#
+# Builds tools/ci/ort's operator set for this desktop (Linux x86_64) with ONNX
+# Runtime's own build.py -- the flags of tools/ci/ort/build.sh without the
+# Android ones and without LTO, which changes no kernel -- and then:
+#   1. the voices tools/verify/piper uses open on it, and an operator outside
+#      the set (Det) is refused with ORT_NOT_IMPLEMENTED: the library in use IS the
+#      reduced one;
+#   2. tools/verify/piper runs on it (EV_ORT_NATIVE): the app's own Piper code --
+#      ids, whole-model sound, the split, the streamed chunks, fp16 latents --
+#      against Piper itself on the official runtime. Must be ALL PASS with the
+#      same numbers as on the official library.
+# Measured 2026-12-10: ALL PASS, sound IDENTICAL (hi rohan 4,195,328 samples, en
+# kathleen 2,941,440), split and streamed differences equal to the official run's.
+#
+#   ORT_HOST_WORK=<dir>     where the build goes (default tools/.cache/ort-host);
+#                           an existing build is reused
+#   ORT_DEPS_MIRROR=<dir>   tools/ci/ort/mirror_deps.py's mirror, where GitHub's
+#                           archive downloads are refused
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+CACHE=$ROOT/tools/.cache
+TOML=$ROOT/gradle/libs.versions.toml
+catalog() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$TOML"; }
+VERSION=$(catalog onnxruntime)
+CMAKE_BIN=$CACHE/android-sdk/cmake/$(catalog cmake)/bin
+WORK=${ORT_HOST_WORK:-$CACHE/ort-host}
+PY=$CACHE/piper-venv/bin/python   # tools/verify/piper's venv: it has flatbuffers
+[ -x "$CMAKE_BIN/cmake" ] && [ -x "$PY" ] || { echo "run tools/bootstrap.sh and tools/verify/piper/run.sh once first"; exit 1; }
+export PATH=$CMAKE_BIN:$PATH
+"$PY" -c "import flatbuffers" 2>/dev/null || "$PY" -m pip install --quiet "flatbuffers==25.12.19"
+
+mkdir -p "$WORK"
+[ -d "$WORK/src/.git" ] || git clone --quiet --depth 1 --branch "v$VERSION" https://github.com/microsoft/onnxruntime "$WORK/src"
+mirror=()
+[ -n "${ORT_DEPS_MIRROR:-}" ] && mirror=(--cmake_deps_mirror_dir "$ORT_DEPS_MIRROR")
+LIB=$WORK/build/Release/libonnxruntime.so
+if [ ! -f "$LIB" ]; then
+  (cd "$WORK/src" && "$PY" tools/ci_build/build.py --build_dir "$WORK/build" --config Release \
+    --build_shared_lib --skip_tests --parallel --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" \
+    --disable_ml_ops --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --allow_running_as_root --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
+    ${mirror[@]+"${mirror[@]}"})
+fi
+
+# ONNX Runtime's own way to take its native libraries from a directory
+# (onnxruntime.native.path): ours, with the official JNI library of the same
+# release (it reaches the runtime through the versioned C API only).
+source "$ROOT/tools/verify/libjar.sh"
+ORT=$(lib_ort)
+NATIVE=$WORK/native
+rm -rf "$NATIVE" && mkdir -p "$NATIVE"
+unzip -q -j -o "$ORT" 'ai/onnxruntime/native/linux-x64/libonnxruntime4j_jni.so' -d "$NATIVE"
+cp -L "$LIB" "$NATIVE/libonnxruntime.so"
+
+# 1. the signature models open; Det does not.
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+cat > "$T/Open.java" <<'JAVA'
+import ai.onnxruntime.*;
+public class Open {
+    public static void main(String[] a) throws Exception {
+        OrtEnvironment env = OrtEnvironment.getEnvironment();
+        int bad = 0;
+        for (String p : a) {
+            boolean expectRefusal = p.endsWith("det.onnx");
+            try (OrtSession.SessionOptions o = new OrtSession.SessionOptions()) {
+                o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+                try (OrtSession s = env.createSession(p, o)) {
+                    System.out.println("opens    " + p);
+                    if (expectRefusal) bad++;
+                } catch (OrtException e) {
+                    System.out.println("refused  " + p + "  " + e.getCode());
+                    if (!expectRefusal || e.getCode() != OrtException.OrtErrorCode.ORT_NOT_IMPLEMENTED) bad++;
+                }
+            }
+        }
+        System.exit(bad);
+    }
+}
+JAVA
+"$PY" -I - "$T/det.onnx" <<'PYEOF'
+import sys, onnx
+from onnx import helper, TensorProto
+x = helper.make_tensor_value_info('x', TensorProto.FLOAT, [3, 3])
+y = helper.make_tensor_value_info('y', TensorProto.FLOAT, [])
+m = helper.make_model(helper.make_graph([helper.make_node('Det', ['x'], ['y'])], 'g', [x], [y]),
+                      opset_imports=[helper.make_opsetid('', 13)])
+m.ir_version = 7
+onnx.save(m, sys.argv[1])
+PYEOF
+javac -d "$T" -cp "$ORT" "$T/Open.java" 2>/dev/null
+models=$(ls "$CACHE"/piper-models/*.onnx)
+java -Donnxruntime.native.path="$NATIVE" -cp "$T:$ORT" Open $models "$T/det.onnx" 2>&1 | grep -v "constant_folding\|Picked up" \
+  || { echo "ortreduced  FAILED: a model did not open, or Det was not refused"; exit 1; }
+
+# 2. the Piper harness on it.
+EV_ORT_NATIVE="$NATIVE" bash "$ROOT/tools/verify/piper/run.sh"

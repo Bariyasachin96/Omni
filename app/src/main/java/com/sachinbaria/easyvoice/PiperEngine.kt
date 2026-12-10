@@ -251,6 +251,67 @@ object PiperEngine {
         try { return environment().createSession(file.absolutePath, options) } finally { options.close() }
     }
 
+    // A MODEL THIS RUNTIME CANNOT OPEN (2026-12-10). Opens the model the way a
+    // voice is loaded to speak (the same session options, ORT_ENABLE_ALL) and
+    // closes it again; answers true only when ONNX Runtime refuses the MODEL
+    // itself: an invalid graph (rhasspy's catalog is fine, but the fp16 copy of
+    // fa_IR-haaniye-low in IhorShevchuk's collection runs CumSum on float16
+    // under opset 13, whose CumSum takes no float16 -- ONNX Runtime 1.32 refuses
+    // it, measured), an operator it has no kernel for, or a file that is not a
+    // model. Anything else -- memory, a thread -- is no verdict on the voice, and
+    // answers false. A download asks it before the voice is installed
+    // (PiperVoices.download), and a voice already on the phone is asked once
+    // (prepare), so a voice that can never speak is never listed as one that can.
+    @JvmStatic fun cannotOpen(model: java.io.File): Boolean = opens(model) == false
+
+    // The answer behind cannotOpen: true opened, false refused, null no verdict
+    // (memory, a thread, anything that says nothing about the model).
+    private fun opens(model: java.io.File): Boolean? {
+        return try {
+            createSession(model, 1).close()
+            true
+        } catch (ex: ai.onnxruntime.OrtException) {
+            val refused = ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_INVALID_GRAPH ||
+                ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_NOT_IMPLEMENTED ||
+                ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_INVALID_PROTOBUF ||
+                ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_NO_MODEL
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ONNX Runtime " + (if (refused) "cannot open " else "did not open ") +
+                model.name + ": " + ex.code + " " + ex.message)
+            if (refused) false else null
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ONNX Runtime did not open " + model.name + ": " + ex.toString())
+            null
+        }
+    }
+
+    // Split thread: a voice on the phone that reads whole (its split failed) and
+    // was downloaded before downloads asked whether ONNX Runtime can open it.
+    // Asked once per build of the app (PiperVoices.opensWith, keyed by ONNX
+    // Runtime's version and the build number, so a build that brings another
+    // ONNX Runtime -- the official package or the smaller one -- asks again): opening a whole
+    // model is tens of megabytes and up to a second, which must not come back at
+    // every start of the process a screen reader depends on, and must not sit on
+    // the thread speech waits on. A voice ONNX Runtime refuses can never speak:
+    // it is removed, and a language set up on it moves as for any voice taken off
+    // the phone (PiperVoices.delete -> the next scan, EngineFinder.repointUninstalled).
+    private fun checkOpens(ctx: Context, key: String) {
+        try {
+            val model = PiperVoices.modelFile(ctx, key)
+            val runtime = environment().version + " " + BuildConfig.VERSION_CODE
+            if (!model.isFile || PiperVoices.opensWith(ctx, key, runtime)) return
+            when (opens(model)) {
+                false -> {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be opened by ONNX Runtime " + runtime + " -- removing it")
+                    PiperVoices.delete(ctx, key)
+                }
+                true -> PiperVoices.markOpens(ctx, key, runtime)
+                null -> {}
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper open check " + key + ": " + ex.toString())
+        }
+    }
+
     // A voice's configuration, or null when it cannot be spoken here.
     private fun configOf(ctx: Context, key: String): Config? {
         val configFile = PiperVoices.configFile(ctx, key)
@@ -878,6 +939,13 @@ object PiperEngine {
         synthHandler.post {
             try {
                 if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
+                // A voice whose split failed reads whole and is not split again;
+                // whether ONNX Runtime can open it at all is asked on the split
+                // thread (checkOpens).
+                if (PiperVoices.splitFailed(ctx, key)) {
+                    splitThread.post { checkOpens(ctx, key) }
+                    return@post
+                }
                 val config = configOf(ctx, key) ?: return@post
                 scheduleSplit(ctx, key, config)
             } catch (ex: Throwable) {

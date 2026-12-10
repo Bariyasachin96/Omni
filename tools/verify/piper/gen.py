@@ -119,6 +119,11 @@ typealias Context = Any
     private var currentRun: OrtSession.RunOptions? = null
     private var currentRunOrder = Long.MIN_VALUE
     private fun stopped(order: Long) = false
+    // Since the one speak pipeline (2026-12-08) a run carries its request, not
+    // only its order: the harness's request is never stopped nor taken back.
+    class Request(val order: Long)
+    private var currentRunRequest: Request? = null
+    private fun dead(request: Request) = false
     private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private fun environment(): OrtEnvironment = env
 """)
@@ -136,7 +141,7 @@ typealias Context = Any
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val voice = Loaded("harness", config, session)
         val out = ArrayList<ShortArray>()
-        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, 0L))
+        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(0L)))
         session.close()
         return out
     }
@@ -147,7 +152,7 @@ typealias Context = Any
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val out = ArrayList<FloatArray>()
         for (piece in pieces(config, phonemize(Unit, config, text))) {
-            out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), 0L).use { floatsOf(it) } })
+            out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), Request(0L)).use { floatsOf(it) } })
         }
         session.close()
         return out
@@ -164,7 +169,7 @@ typealias Context = Any
         val all = pieces(config, phonemize(Unit, config, text))
         for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
-            streamPiece(voice, piece, config.lengthScale, 0L, clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
+            streamPiece(voice, piece, config.lengthScale, Request(0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
             out.add(chunks.flatMap { it.asIterable() }.toFloatArray())
         }
         voice.close()

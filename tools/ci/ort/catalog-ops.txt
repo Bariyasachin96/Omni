@@ -1,0 +1,7 @@
+# Operators of every Piper voice model the app can download, as published on
+# 2026-12-10: all 398 .onnx files of rhasspy/piper-voices, IhorShevchuk/
+# piper1-voices-fp16-quantized and the four pinned single voices (PiperVoices.kt),
+# read node by node from each file by tools/ci/ort/scan_catalog_ops.py.
+# domain;opsets the models import;operators
+ai.onnx;13,15,16,17,18;Add,And,Cast,Ceil,Clip,Concat,Constant,ConstantOfShape,Conv,ConvTranspose,CumSum,Div,Equal,Erf,Exp,Expand,Gather,GatherElements,GatherND,Greater,GreaterOrEqual,Identity,If,LayerNormalization,LeakyRelu,Less,LessOrEqual,MatMul,Max,Mul,Neg,NonZero,Not,Pad,Pow,RandomNormalLike,Range,ReduceL2,ReduceMax,ReduceMean,ReduceSum,Relu,Reshape,ScatterElements,ScatterND,Shape,Sigmoid,Slice,Softmax,Softplus,Split,Sqrt,Squeeze,Sub,Tanh,Transpose,Unsqueeze,Where
+com.microsoft;1;Gelu

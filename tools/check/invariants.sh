@@ -850,6 +850,12 @@ printf '%s\n' "$main" | sed -n '/SecondaryTabRow(selectedTabIndex = configTab) {
   || f40="$f40 Configuration-has-no-fixed-row-of-its-own-two-tabs;"
 printf '%s\n' "$main" | grep -v '^ *//' | grep -q 'ScrollableTabRow' \
   && f40="$f40 a-scrollable-tab-row-is-back;"
+# Owner, 2026-12-10: "configuration Mein Jaate Hain FIR Jo donon system voice
+# Mein bich mein jo swiping Hoti Hai vah swiping nahin rakhni hai" -- a swipe
+# moves between the four main tabs only; Configuration's own two tabs are
+# chosen on their own row.
+printf '%s\n' "$main" | sed -n '/onDragStopped = {/,/dragTotal = 0f/p' | grep -v '^ *//' | grep -q 'configTab' \
+  && f40="$f40 a-swipe-walks-into-Configuration's-own-tabs;"
 tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
 printf '%s\n' "$tab" | grep -q 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"
 printf '%s\n' "$tab" | tr -d '\n' | grep -q 'onClick = onClick *) *\.clearAndSetSemantics { contentDescription = title }' \
@@ -937,6 +943,38 @@ grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-
 [ -z "$f42" ] \
   && ok "#42 only the engines in use are held; the keep-alive's flags and thread; Piper binds at load" \
   || bad "#42$f42"
+
+# --- 43. a Piper voice ONNX Runtime cannot open is never installed; the
+# smaller ONNX Runtime goes into every release build, and each APK says which.
+# The download asks ONNX Runtime to open the model before the voice is marked
+# installed (a refused voice failed at every word), honours a Cancel pressed
+# meanwhile, and counts exactly the refusals that are a verdict on the model.
+# A voice already on the phone is asked on the split thread, never on the one
+# speech waits on. The release build takes ONNX Runtime from the repository CI
+# built when there is one (APKs and bundle alike), only from there, and checks
+# what each APK carries. docs/INVARIANTS.md #53.
+f43=""
+dl=$(sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
+printf '%s\n' "$dl" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} /voice.json.part/{m=NR} END{exit !(c && m && c<m)}' \
+  || f43="$f43 a-download-installs-a-voice-unopened;"
+printf '%s\n' "$dl" | grep -v '^ *//' | grep -q 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
+pe=$(cat app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | grep -q 'splitThread.post { checkOpens(ctx, key) }' \
+  || f43="$f43 a-voice-on-the-phone-is-unchecked-or-checked-where-speech-waits;"
+opens=$(printf '%s\n' "$pe" | sed -n '/    private fun opens(/,/^    }/p')
+for code in ORT_INVALID_GRAPH ORT_NOT_IMPLEMENTED ORT_INVALID_PROTOBUF ORT_NO_MODEL; do
+  printf '%s\n' "$opens" | grep -q "OrtErrorCode.$code" || f43="$f43 $code-is-no-refusal;"
+done
+wf=$(grep -v '^ *#' .github/workflows/build.yml)
+printf '%s\n' "$wf" | grep -q 'gradle-retry.sh assembleRelease -PevAbiSplit \$EV_ORT_ARG' || f43="$f43 the-APKs-ignore-the-smaller-ONNX-Runtime;"
+printf '%s\n' "$wf" | grep -q 'gradle-retry.sh bundleRelease \$EV_ORT_ARG' || f43="$f43 the-bundle-ignores-the-smaller-ONNX-Runtime;"
+printf '%s\n' "$wf" | grep -q 'tools/check/ort-inside.sh "\$apk" "\$EV_ORT_KIND"' || f43="$f43 nothing-checks-which-ONNX-Runtime-is-inside;"
+grep -q 'includeModule("com.microsoft.onnxruntime", "onnxruntime-android")' settings.gradle.kts \
+  || f43="$f43 the-smaller-ONNX-Runtime-is-not-the-only-source;"
+grep -q -- '--include_ops_by_config "$ROOT/tools/ci/ort/ops.config"' tools/ci/ort/build.sh || f43="$f43 the-build-keeps-every-operator;"
+[ -z "$f43" ] \
+  && ok "#43 a Piper voice ONNX Runtime cannot open is never installed; the smaller ONNX Runtime ships, checked" \
+  || bad "#43$f43"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

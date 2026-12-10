@@ -18,6 +18,20 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // THE SMALLER ONNX RUNTIME (owner, 2026-12-10: native optimisation, every
+        // function kept). Given -PevOrtRepo=<dir> -- the Maven repository
+        // tools/ci/ort/build.sh makes, ONNX Runtime's own build of the same release
+        // without the execution providers and operators the app never uses -- the
+        // ONNX Runtime package comes from there and ONLY from there, so a build that
+        // asked for it cannot quietly ship the official one. Without the property
+        // (local builds, the accessibility job) it comes from Maven Central.
+        val ortRepo = providers.gradleProperty("evOrtRepo").orNull
+        if (ortRepo != null) {
+            exclusiveContent {
+                forRepository { maven { url = java.io.File(ortRepo).toURI() } }
+                filter { includeModule("com.microsoft.onnxruntime", "onnxruntime-android") }
+            }
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")

@@ -8,7 +8,86 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ONLY THE ENGINES IN USE ARE HELD; KEEP-ALIVE CAPABILITIES AND ITS OWN THREAD; PIPER BINDS AT LOAD; CONFIGURATION TAB WITH TWO TABS, DOWNLOAD VOICES TAB, DONATE IN ABOUT (owner, 2026-12-09, latest)
+## A SMALLER ONNX RUNTIME BUILT WITH ITS OWN TOOLS; A VOICE IT CANNOT OPEN IS NEVER INSTALLED; TAB "MODES"; SWIPE ONLY BETWEEN THE FOUR TABS; ABOUT'S BUTTONS AT ITS FOOT (owner, 2026-12-10, latest)
+The owner's `/goal` of 2026-12-10, seven points: *"Puri application ke andar ... Kuchh Bhi bag Mile Kuchh Bhi gap ...
+usko fix karna hai"*; *"configuration Mein Jaate Hain FIR Jo donon system voice Mein bich mein jo swiping Hoti Hai vah
+swiping nahin rakhni hai"*; *"cotton ko routine ki baat kar raha hun"*; *"jo native module se ho sakta hai vah sab Kuchh
+native Se Hi Kariye ... data store se bhi badhiya Koi native hai"*; *"application ki jo size hai vah bahut jyada ... koi
+bhi function Aisa Na Ho ki work na Karen ... file size bhi kam ho"*; About: *"user guide aur Telegram ... donation Ke
+Niche ... copyright ke just Upar"*; *"Modes rakhna hai"*. versionName stays **1.2**. docs/INVARIANTS.md **#53** (new)
+and **#50**, invariants.sh **#43** (new) and **#40**.
+- **UI:** the first tab is **"Modes"** (`tab_modes`; its heading was already "Modes"). A swipe walks the FOUR main tabs
+  only; Configuration's two tabs are chosen on its own row and the last one chosen is kept (`configTab`,
+  rememberSaveable), so a swipe into Configuration shows it again. About: Telegram and Read user guide moved after the
+  Donate button, just above the copyright (side by side as before). Device tests `mainScreenSwipeFollowsTheTabs`
+  (rewritten) and `aboutScreen` (order by bounds); invariants #40 + a selftest negative (a swipe into the sub-tabs).
+- **SIZE, measured on build 1042 (arm64 APK 55.0 MB):** `libonnxruntime.so` **36.3 MB** -- the official ONNX Runtime
+  1.32.0 AAR carries NNAPI, XNNPACK and, since 1.24, WebGPU/Dawn, plus every operator (1.23 was 19.2 MB);
+  `espeak-ng-data.zip` 9.6 MB (`ru_dict` alone 5.08 MB of it; the dictionaries no catalog voice uses today are 0.88 MB
+  and stay: the catalog is fetched at run time, and a new voice in another language would find none);
+  `libeasyvoice.so` 6.5 MB (CLD2's full tables, the owner's 2026-09-08 choice); dex 1.6 MB.
+- **`tools/ci/ort/`, ONNX Runtime's own tooling:** `build.sh` builds the catalog's ONNX Runtime release with its own
+  `tools/ci_build/build.py` (Release, LTO, `--disable_ml_ops`, no NNAPI/XNNPACK/WebGPU, `--include_ops_by_config
+  ops.config`, CPU kernels, MLAS and KleidiAI as official); `scan_catalog_ops.py` read every catalog model's operators
+  by range requests (398 models: 59 operators, ai.onnx opsets 13/15/16/17/18 + com.microsoft Gelu, `catalog-ops.txt`);
+  `make_ops_config.py` = those + what ONNX Runtime's optimizer can create, at those opsets, every other non-ML domain
+  (contrib, NCHWc, NHWC) whole; `package_aar.py` puts our two libraries into the official AAR (sha1 checked against
+  Maven Central). Gradle takes it with `-PevOrtRepo=<dir>` from that repository ONLY (`exclusiveContent`,
+  settings.gradle.kts); CI caches it per ONNX Runtime/NDK/CMake/minSdk + the build's own files; if it cannot be built
+  the APKs ship the official package and the release notes say so. `tools/check/ort-inside.sh` (CI, every APK):
+  the official library exports `OrtSessionOptionsAppendExecutionProvider_Nnapi`, ours does not; wrong kind = FAIL.
+  **Measured: arm64 36,307,776 -> 21,434,304 bytes, armeabi-v7a 25,791,800 -> 14,545,100** (stored uncompressed: APKs
+  about arm64 55.0 -> 40.1 MB, armeabi-v7a 44.3 -> 33.1, universal 87.6 -> 61.5; CI's first run shows the real ones).
+  **Proof, RUN not only read: `tools/verify/ortreduced/run.sh`** builds the same operator set for this desktop (ONNX
+  Runtime's build.py, Linux x86_64) and runs the app's own Piper code on it (`tools/verify/piper`, new `EV_ORT_NATIVE`
+  = ONNX Runtime's `onnxruntime.native.path`): **ALL PASS with the official run's numbers** -- ids 21,567 pieces
+  IDENTICAL, hi rohan 4,195,328 and en kathleen 2,941,440 samples IDENTICAL to Piper, seven split voices (fp16 dii
+  among them) latent/decoder differ by 0, streamed within 4.14e-06 ... 1.22e-4 exactly as on the official library;
+  the eight harness voices and the seven signature models (as loaded and as ORT_ENABLE_ALL optimizes them) open, and
+  an operator outside the set (Det) is refused ORT_NOT_IMPLEMENTED -- the reduced library really is the one in use.
+  Statically too: every node of the 7 signature models (every operator signature of the catalog ONNX Runtime opens;
+  the 8th is haaniye's) has a kernel in the reduced registrations: 40,205 nodes, 0 missing (without CumSum: caught);
+  Gradle merges ours with the property, the official without it, and an empty repository fails loudly; both arm64
+  libraries 16 KB aligned; our JNI library imports only OrtGetApiBase and the CPU provider. CI's first run (one to two
+  hours, then seconds from its cache) is the only place it is built end to end.
+  **Asked, NOT done: `--no_telemetry`** (0.3 MB) -- the build tooling refused it as needing the owner's word; question
+  in the report. Not possible: a minimal build (it loads only .ort models; downloads are .onnx).
+- **BUG FOUND AND FIXED: a voice ONNX Runtime cannot open was offered, downloaded and never spoke.** The fp16
+  collection's `fa_IR-haaniye-low` runs CumSum on float16 under opset 13 (whose CumSum takes no float16): ONNX Runtime
+  1.32 refuses it, ORT_INVALID_GRAPH. Now a download asks ONNX Runtime to open the model before marking it installed
+  (`PiperEngine.cannotOpen`, the speaking session options; a refusal is INVALID_GRAPH, NOT_IMPLEMENTED,
+  INVALID_PROTOBUF or NO_MODEL -- measured on ONNX Runtime 1.32: haaniye INVALID_GRAPH, a missing kernel
+  NOT_IMPLEMENTED, garbage INVALID_PROTOBUF, a good model opens; memory or a thread is no verdict) and shows "This
+  voice's file cannot be opened by Easy Voice's speech engine, so it was not installed." (`piper_failed_unusable`);
+  `ensureActive()` after it honours a Cancel pressed meanwhile. A voice already on the phone that reads whole (its
+  split failed, as haaniye's did) is asked on the SPLIT thread, once per build (`opens` marker = ONNX Runtime version
+  + build number), and removed if refused (`PiperVoices.delete`: rows updated, a language on it moves at the next
+  scan). This also guards the smaller ONNX Runtime: a voice whose operator it lacked would be refused at download.
+- **Coroutines ("cotton ko routine"), swept:** they are already where they are the designed tool -- DataStore reads and
+  the one write queue (`limitedParallelism(1)`), downloads (a Job per voice, cancel, `ensureActive`), the service's
+  background scope (cancelled in onDestroy), engine calls (IO's elastic view), LangStore's preload, Compose
+  (`rememberCoroutineScope`, `LaunchedEffect`, `collectAsStateWithLifecycle`). The threads left are each where a
+  coroutine cannot do the job: AOSP BLOCKS onSynthesizeText on the reader's synthesis thread (the syncLock wait is its
+  contract); per-thread `THREAD_PRIORITY_AUDIO` (speak loop, stop executor, keep-alive callbacks, Piper synthesis, the
+  player) and BACKGROUND (Piper split), which no dispatcher sets; blocking calls (AudioTrack.write, ONNX Runtime's run);
+  `bindService(..., executor, ...)` takes an Executor; TextToSpeech's init callbacks come on the main looper, where the
+  30 s watchdogs are Handler posts. Wrapping those threads in dispatchers would rewrite proven walks for nothing.
+- **DataStore vs "something native and better", checked:** MMKV 2.4.3 (Tencent, native mmap key-value) adds its own
+  native library per ABI -- against the size goal -- and its speed buys nothing: settings are read ONCE per process into
+  statics; Room 2.8.5 / SQLite is relational with code generation for what are key-values; Proto DataStore adds the
+  protobuf runtime. **Jetpack DataStore 1.3.0 (current) stays** (and the owner's 2026-10-13 rule: Preferences stay
+  Preferences).
+- **A harness had gone dark: `tools/verify/piper` did not compile since 2026-12-08** (c6fd349: a run carries its
+  `Request`, the harness's stand-ins still passed an order). Stand-ins brought up to it (`Request`, `dead`,
+  `currentRunRequest`); ALL PASS again on the official runtime with the documented numbers.
+- **Proof:** gradle-compile app + androidTest + baselineprofile 0/0; invariants ALL HOLD (#43 new: the download's open
+  check before the marker and its ensureActive, the on-phone check on the split thread, the four refusal codes, both
+  release builds given `$EV_ORT_ARG`, ort-inside.sh run, the exclusive repository, the ops config used); selftest
+  EVERY CHECK FIRES (five new #43 negatives); check-all ALL PASS (lint No issues); the Piper code the harness lifts is
+  byte-identical to HEAD's. On a phone only: the arm builds themselves (CI's first run makes them; its emulator jobs
+  use the official package), and the first word of a Piper voice on them.
+
+## ONLY THE ENGINES IN USE ARE HELD; KEEP-ALIVE CAPABILITIES AND ITS OWN THREAD; PIPER BINDS AT LOAD; CONFIGURATION TAB WITH TWO TABS, DOWNLOAD VOICES TAB, DONATE IN ABOUT (owner, 2026-12-09)
 *"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka recommendments hai ki second wala nahin karna hai to mat kariye"*
 (the binding list of 2026-12-08: items 1, 3, 4, 5 done, item 2 not), *"donate wali screen alag se nahin about wali screen
 Mein Hi"*, *"download voiceis wala uska alag se tab rakhiye"*, *"Pura Ek tab Hona chahie configuration tab ... Upar ki
@@ -36,10 +115,10 @@ taraf ... pahla system wala Hoga Uske Bagal Mein app voice wala"*. versionName s
   (the death handled before the finished chunk's own onDone), 82 more differed in the log only. Below Android 10 as before.
 - **5 Piper's JNI functions registered at load** (`JNI_OnLoad` in piper_bridge.c, `RegisterNatives` one method per
   call, the core's pattern; `piper_exports.map` exports JNI_OnLoad beside the `Java_*` fallback).
-- **UI:** four tabs -- Main Settings, **Configuration**, **Download voices**, Advanced. Configuration has its own row at
+- **UI:** four tabs -- Main Settings ("Modes" since 2026-12-10), **Configuration**, **Download voices**, Advanced. Configuration has its own row at
   its top (`SecondaryTabRow`, `MainTab` without an icon, min 48dp): **System voice configuration** first, **App voice
-  configuration** beside it; the Add language / Add app FAB follows the inner tab. A swipe walks Main Settings, System,
-  App, Download voices, Advanced. Download voices = the hub's two buttons as a page (heading "Voices to download"); its
+  configuration** beside it; the Add language / Add app FAB follows the inner tab. A swipe walked Main Settings, System,
+  App, Download voices, Advanced (since 2026-12-10 the four main tabs only). Download voices = the hub's two buttons as a page (heading "Voices to download"); its
   Activity, the menu item, `menu_download_voices`, `ic_apps` and `menu_donate`/`donate_title` are gone. **Donate is a
   section at the end of About** (SectionHeader, the three paragraphs, "Donate with UPI"; `DONATE_UPI_LINK`,
   `openUpiApps` moved there; `<queries>` upi kept); `DonateActivity` deleted. The menu has two items.

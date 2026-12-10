@@ -26,6 +26,12 @@
 #                                            voices, two of them from other sources)
 #   EV_NEG=noflag|nonfd|nopad|nocluster|nojoin  breaks the lifted code; sections 1-2 must FAIL
 #   EV_NEG=nocontext|nolevel                    breaks streaming; section 3 must FAIL
+#   EV_ORT_NATIVE=<dir>   the app's side runs on the ONNX Runtime library in <dir>
+#                         (libonnxruntime.so + libonnxruntime4j_jni.so, ONNX
+#                         Runtime's own onnxruntime.native.path) instead of the
+#                         jar's -- e.g. a desktop build of tools/ci/ort's reduced
+#                         operator set, to prove the smaller runtime speaks every
+#                         voice as the official one does (2026-12-10)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -117,7 +123,7 @@ JSON="$CACHE/android-json-0.0.20131108.vaadin1.jar"
 "$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
-run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
+run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
 
 MODELS=${PIPER_MODELS:-$CACHE/piper-models}
 sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"

@@ -234,8 +234,20 @@ run "#42 no own callback thread from Android 10" "#42" \
     "sed -i 's/bindService(intent, flags or android.content.Context.BIND_INCLUDE_CAPABILITIES, keepAliveExecutor, conn)/bindService(intent, conn, flags)/' $K/EasyVoiceTtsService.kt"
 run "#42 the Piper bridge binds nothing at load" "#42" \
     "sed -i 's/        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);/        (void) methods;/' app/src/main/cpp/piper_bridge.c"
+run "#43 a download installs a voice ONNX Runtime refuses" "#43" \
+    "sed -i 's/if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {/if (false) {/' $K/PiperVoices.kt"
+run "#43 a Cancel during the open check still installs" "#43" \
+    "sed -i 's/^                ensureActive()$//' $K/PiperVoices.kt"
+run "#43 a voice on the phone is checked where speech waits" "#43" \
+    "sed -i 's/splitThread.post { checkOpens(ctx, key) }/checkOpens(ctx, key)/' $K/PiperEngine.kt"
+run "#43 a missing kernel is no refusal" "#43" \
+    "sed -i '/OrtErrorCode.ORT_NOT_IMPLEMENTED/d' $K/PiperEngine.kt"
+run "#43 the bundle ignores the smaller ONNX Runtime" "#43" \
+    "sed -i 's/gradle-retry.sh bundleRelease \$EV_ORT_ARG/gradle-retry.sh bundleRelease/' .github/workflows/build.yml"
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
+run "#40 a swipe walks into Configuration's own tabs again" "#40" \
+    "sed -i 's/                                    if (currentPage < pageTitles.lastIndex) currentPage++$/                                    if (currentPage == 1 \&\& configTab == 0) configTab = 1 else if (currentPage < pageTitles.lastIndex) currentPage++/' $K/MainActivity.kt"
 run "#41 the Piper chunk queued ahead is not held" "#41" \
     "sed -i 's/^                held = true)$/                held = false)/' $K/EasyVoiceTtsService.kt"
 run "#41 promote never lets the held chunk play" "#41" \

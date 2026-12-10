@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -375,8 +376,9 @@ class AccessibilityChecksTest {
 
     // The About screen, added 2026-09-03 and made the Vision Hacks page on
     // 2026-10-14/15: the highlighted developer line, the people thanked one per
-    // line, and exactly two buttons -- the Telegram channel and the user guide.
-    // Their contrast in both schemes, and every button one node with its name.
+    // line, the Telegram channel and the user guide buttons, and since
+    // 2026-12-09 the donation. Their contrast in both schemes, and every button
+    // one node with its name.
     @Test
     fun aboutScreen() {
         check { AboutScreen() }
@@ -391,6 +393,16 @@ class AccessibilityChecksTest {
         // the one button that opens the phone's UPI apps.
         rule.onNode(hasText("Support Easy Voice").and(isHeading())).assertExists()
         rule.onNodeWithContentDescription("Donate with UPI").assertExists()
+        // EVERY BUTTON AT THE FOOT (owner, 2026-12-10: "user guide aur Telegram
+        // ... donation ke niche ... copyright ke just upar"): the Telegram / user
+        // guide pair below the Donate button, the copyright below them, last.
+        val donate = rule.onNodeWithContentDescription("Donate with UPI").getUnclippedBoundsInRoot()
+        val copyright = rule.onNodeWithText("Copyright © 2026 Sachin Baria. All rights reserved.").getUnclippedBoundsInRoot()
+        for (name in listOf("Join our Telegram channel: @visionhacks", "Read user guide")) {
+            val button = rule.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+            if (button.top < donate.bottom || button.bottom > copyright.top)
+                throw AssertionError("'" + name + "' is not between the Donate button and the copyright")
+        }
     }
 
     // THE USER GUIDE DIALOG (owner, 2026-10-14). It exists only after the tap,
@@ -491,7 +503,7 @@ class AccessibilityChecksTest {
     fun mainScreenScanningOffersNothingElse() {
         themed(mainScreen(scanning = true, scanLine = "Checking your TTS engines"))
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
-        rule.onNodeWithText("Main Settings").assertDoesNotExist()
+        rule.onNodeWithText("Modes").assertDoesNotExist()
     }
 
     @Test
@@ -560,7 +572,7 @@ class AccessibilityChecksTest {
         // The four main tabs (owner, 2026-12-09), and the Configuration tab's
         // own two at its top -- on screen once Configuration is selected, and
         // held to the same rule.
-        val titles = listOf("Main Settings", "Configuration", "Download voices", "Advanced",
+        val titles = listOf("Modes", "Configuration", "Download voices", "Advanced",
             "System voice configuration", "App voice configuration")
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         rule.onNode(hasContentDescription("Configuration").and(isTab)).performClick()
@@ -610,12 +622,13 @@ class AccessibilityChecksTest {
         sweepSchemes()
     }
 
-    // A SWIPE FOLLOWS THE TABS IN THE ORDER THEY ARE DRAWN (owner, 2026-12-09:
-    // "pahla system wala Hoga Uske Bagal Mein app voice wala"): Configuration's
-    // own two tabs are steps of it, so from Main Settings a swipe leftwards goes
-    // to System voice configuration, then App voice configuration, then
-    // Download voices, then Advanced -- and back the same way, coming into
-    // Configuration on its second tab.
+    // A SWIPE MOVES BETWEEN THE FOUR MAIN TABS ONLY (owner, 2026-12-10:
+    // "configuration Mein Jaate Hain FIR Jo donon system voice Mein bich mein jo
+    // swiping Hoti Hai vah swiping nahin rakhni hai"): from Modes a swipe
+    // leftwards goes to Configuration, Download voices, Advanced, and back the
+    // same way. Configuration's own two tabs are chosen on their own row, a
+    // swipe never moves between them, and the one last chosen is the one a
+    // swipe into Configuration shows again.
     @Test
     fun mainScreenSwipeFollowsTheTabs() {
         themed { mainScreen(scanning = false, scanLine = "")() }
@@ -626,17 +639,28 @@ class AccessibilityChecksTest {
             rule.onNode(hasContentDescription(main).and(isTab)).assertIsSelected()
             if (sub != null) rule.onNode(hasContentDescription(sub).and(isTab)).assertIsSelected()
         }
-        on("Main Settings", null)
+        on("Modes", null)
         for ((main, sub) in listOf("Configuration" to "System voice configuration",
-                "Configuration" to "App voice configuration", "Download voices" to null, "Advanced" to null)) {
+                "Download voices" to null, "Advanced" to null)) {
             pane.performTouchInput { swipeLeft() }
             on(main, sub)
         }
-        for ((main, sub) in listOf("Download voices" to null, "Configuration" to "App voice configuration",
-                "Configuration" to "System voice configuration", "Main Settings" to null)) {
+        for ((main, sub) in listOf("Download voices" to null,
+                "Configuration" to "System voice configuration", "Modes" to null)) {
             pane.performTouchInput { swipeRight() }
             on(main, sub)
         }
+        // The second of Configuration's own tabs, chosen on its row, is kept
+        // through a swipe out and back.
+        pane.performTouchInput { swipeLeft() }
+        rule.onNode(hasContentDescription("App voice configuration").and(isTab)).performClick()
+        on("Configuration", "App voice configuration")
+        pane.performTouchInput { swipeLeft() }
+        on("Download voices", null)
+        pane.performTouchInput { swipeRight() }
+        on("Configuration", "App voice configuration")
+        pane.performTouchInput { swipeRight() }
+        on("Modes", null)
     }
 
     // THE MODE SETTINGS FAB FOLLOWS THE SELECTED MODE (owner, 2026-09-09).

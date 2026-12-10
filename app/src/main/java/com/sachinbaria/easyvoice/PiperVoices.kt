@@ -301,6 +301,15 @@ object PiperVoices {
         try { splitFailedFile(ctx, key).writeText(SPLIT_VERSION.toString()) } catch (_: Exception) {}
     }
 
+    // A whole model this build's ONNX Runtime has opened (PiperEngine.checkOpens):
+    // not asked again until the build changes.
+    private fun opensFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "opens")
+    @JvmStatic fun opensWith(ctx: Context, key: String, runtime: String): Boolean =
+        try { opensFile(ctx, key).readText().trim() == runtime } catch (_: Exception) { false }
+    @JvmStatic fun markOpens(ctx: Context, key: String, runtime: String) {
+        try { opensFile(ctx, key).writeText(runtime) } catch (_: Exception) {}
+    }
+
     // The text a split is checked with: Piper's own test sentence for the
     // voice's language, else the language's own name.
     @JvmStatic fun calibrationText(ctx: Context, key: String): String {
@@ -511,6 +520,18 @@ object PiperVoices {
                     return@launch
                 }
                 fetch(voice, model, modelFile(ctx, voice.key), config.size.coerceAtLeast(0L))
+                // And whether ONNX Runtime can open the model at all: a voice it
+                // refuses is not installed to fail at every word
+                // (PiperEngine.cannotOpen).
+                if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_unusable) }
+                    dir.deleteRecursively()
+                    return@launch
+                }
+                // Opening it takes up to a second and asks nothing of the job: a
+                // Cancel pressed meanwhile is honoured here, before the voice is
+                // marked installed (CancellationException below removes it).
+                ensureActive()
                 val tmp = File(dir, "voice.json.part")
                 tmp.writeText(voice.entry.toString())
                 if (!tmp.renameTo(markerFile(ctx, voice.key))) throw IOException("could not finish " + voice.key)

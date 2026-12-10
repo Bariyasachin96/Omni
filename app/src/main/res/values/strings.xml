@@ -28,7 +28,7 @@
     <string name="toast_language_required"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> is needed by the current mode, so it cannot be turned off</string>
     <string name="toast_language_disabled"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> disabled</string>
     <!-- Tab name in the tab bar at the bottom of the main screen. -->
-    <string name="tab_main_settings">Main Settings</string>
+    <string name="tab_modes">Modes</string>
     <string name="tab_configuration">Configuration</string>
     <string name="tab_download_voices">Download voices</string>
     <string name="tab_advanced">Advanced</string>
@@ -318,6 +318,7 @@
     <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
+    <string name="piper_failed_unusable">This voice\'s file cannot be opened by Easy Voice\'s speech engine, so it was not installed.</string>
     <!-- Download voices: the button to the list of voices already on the phone. -->
     <string name="downloaded_voices_button">Downloaded voices</string>
     <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>

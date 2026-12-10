@@ -250,9 +250,27 @@ and that everything else was CFR noise.
   `ci/generate.py`, which embedded every source file as a Python string literal.
   The sources are real files now, so both are gone; edit the file directly.
 
+## `ci/ort/` -- the smaller ONNX Runtime (2026-12-10)
+
+    bash tools/ci/ort/build.sh <maven repo dir>   # CI's build job, cached; one to two hours the first time
+    tools/check/ort-inside.sh <apk> [smaller|official]
+
+ONNX Runtime's own build script (`tools/ci_build/build.py`) builds the release the catalog names for armeabi-v7a and
+arm64-v8a without NNAPI, XNNPACK, WebGPU and ai.onnx.ml, keeping only the kernels of `ops.config`
+(`--include_ops_by_config`); `package_aar.py` puts the two libraries into the official AAR (sha1 checked against Maven
+Central) in a Maven repository Gradle takes with `-PevOrtRepo=<dir>`, from there only. docs/INVARIANTS.md #53.
+- `scan_catalog_ops.py` reads every catalog model's operators with range requests into `catalog-ops.txt`. Re-run it
+  when the catalog gains a source; then `make_ops_config.py` writes `ops.config` (the catalog's operators and what
+  the optimizer can create, at the catalog's opsets; every other non-ML domain whole).
+- `mirror_deps.py` (local only) git-clones the dependencies into ONNX Runtime's mirror layout
+  (`ORT_DEPS_MIRROR`) where GitHub's archive downloads are refused, as in this container.
+- `ort-inside.sh` says which ONNX Runtime an APK carries (the official library exports
+  `OrtSessionOptionsAppendExecutionProvider_Nnapi`) and fails on the wrong kind; CI runs it on every APK.
+- `tools/verify/ortreduced/run.sh` is the proof that it speaks: the same operator set built for this desktop, the
+  app's Piper code run on it through `tools/verify/piper` (`EV_ORT_NATIVE=<dir>` runs that harness on any ONNX
+  Runtime library). About half an hour to build the first time (`ORT_HOST_WORK` keeps it), seven minutes after.
+
 ## `check/native-pagesize.sh` -- 16 KB page size, against a built APK
-    tools/check/native-exports.sh <apk>  # libeasyvoice.so and libeasyvoicepiper.so export only Java_* and JNI_OnLoad, and
-                                         #   no dex loads the excluded libdatastore_shared_counter.so (CI runs it)
 
     tools/check/native-pagesize.sh EasyVoice-<n>-arm64-v8a.apk
     tools/check/native-exports.sh <apk>  # libeasyvoice.so and libeasyvoicepiper.so export only Java_* and JNI_OnLoad, and

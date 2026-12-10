@@ -294,12 +294,13 @@ fun MainScreen(
     // FOUR TABS (owner, 2026-12-09: "Pura Ek tab Hona chahie configuration tab
     // usmein yah Sare tab hone chahie ... Upar ki taraf ... pahla system wala
     // Hoga Uske Bagal Mein app voice wala", and "download voiceis wala uska
-    // alag se tab rakhiye"): Main Settings; Configuration, which holds System
+    // alag se tab rakhiye"): Modes (named Main Settings until 2026-12-10, owner:
+    // "Modes rakhna hai"); Configuration, which holds System
     // voice configuration and App voice configuration as its own two tabs at
     // its top; Download voices (it was an item of the three-dot menu); and
     // Advanced. About and help is in the three-dot menu (2026-12-08), and the
     // donation is part of its page (2026-12-09).
-    val pageTitles = listOf(stringResource(R.string.tab_main_settings), stringResource(R.string.tab_configuration),
+    val pageTitles = listOf(stringResource(R.string.tab_modes), stringResource(R.string.tab_configuration),
         stringResource(R.string.tab_download_voices), stringResource(R.string.tab_advanced))
     val pageIcons = listOf(R.drawable.ic_tab_modes, R.drawable.ic_tune, R.drawable.ic_download, R.drawable.ic_tab_advanced)
     val configTitles = listOf(stringResource(R.string.tab_system_voice), stringResource(R.string.tab_per_app))
@@ -697,29 +698,18 @@ fun MainScreen(
                             orientation = Orientation.Horizontal,
                             state = rememberDraggableState { delta -> dragTotal += delta },
                             onDragStarted = { dragTotal = 0f },
-                            // A swipe goes to the next page in the order they are
-                            // drawn, and Configuration's own two tabs are pages of
-                            // that order (owner, 2026-12-09: "pahla system wala
-                            // Hoga Uske Bagal Mein app voice wala"): Main
-                            // Settings, System voice configuration, App voice
-                            // configuration, Download voices, Advanced. Coming
-                            // into Configuration from the left lands on its first
-                            // tab, from the right on its second.
+                            // A swipe moves between the FOUR main tabs only
+                            // (owner, 2026-12-10: "configuration Mein Jaate Hain
+                            // FIR Jo donon system voice Mein bich mein jo swiping
+                            // Hoti Hai vah swiping nahin rakhni hai"). The
+                            // Configuration tab's own two tabs are chosen on its
+                            // own tab row, and the one last chosen is kept: a
+                            // swipe into Configuration shows it again.
                             onDragStopped = {
                                 if (dragTotal <= -swipeThresholdPx) {
-                                    if (currentPage == 1 && configTab == 0) {
-                                        configTab = 1
-                                    } else if (currentPage < pageTitles.lastIndex) {
-                                        currentPage++
-                                        if (currentPage == 1) configTab = 0
-                                    }
+                                    if (currentPage < pageTitles.lastIndex) currentPage++
                                 } else if (dragTotal >= swipeThresholdPx) {
-                                    if (currentPage == 1 && configTab == 1) {
-                                        configTab = 0
-                                    } else if (currentPage > 0) {
-                                        currentPage--
-                                        if (currentPage == 1) configTab = configTitles.lastIndex
-                                    }
+                                    if (currentPage > 0) currentPage--
                                 }
                                 dragTotal = 0f
                             }

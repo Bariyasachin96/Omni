@@ -1918,8 +1918,11 @@ Ek tab Hona chahie configuration tab usmein yah Sare tab hone chahie ... Upar ki
 Bagal Mein app voice wala"*, and *"download voiceis wala uska alag se tab rakhiye"*). The Configuration tab carries its
 own row of two tabs at its top -- **System voice configuration** first, **App voice configuration** beside it --
 material3's `SecondaryTabRow` (the library's row for tabs inside a page), each tab the same `MainTab` without an icon,
-at least 48dp tall. A swipe walks one flat order: Main Settings, System voice, App voice, Download voices, Advanced
-(entering Configuration from the left opens its first tab, from the right its last). Download voices is the hub's two
+at least 48dp tall. **Since 2026-12-10 the first tab is "Modes"** (owner: *"Modes rakhna hai"*) **and a swipe walks the
+FOUR main tabs only** (owner: *"configuration Mein Jaate Hain FIR Jo donon system voice Mein bich mein jo swiping Hoti Hai
+vah swiping nahin rakhni hai"*): Configuration's own two tabs are chosen on its own row, and the one last chosen is kept
+(`configTab`, rememberSaveable), so a swipe into Configuration shows it again. (From 2026-12-09 to 2026-12-10 a swipe
+walked one flat order through the two inner tabs.) Download voices is the hub's two
 buttons as a page (`DownloadVoicesScreen`, heading "Voices to download"); its Activity and the menu item are gone, and
 so is the Donate screen: Donate is a section at the end of About (`DONATE_UPI_LINK`, `openUpiApps` in
 AboutActivity.kt). Everything below holds for any number of tabs, at both levels.
@@ -1962,7 +1965,8 @@ mainScreenTabsFitEveryWidth` lays the main screen out at 320dp, 360dp, 393dp and
 scale 1.3: every tab displayed, every label broken only between words and never ellipsized (its text layout read in
 the unmerged tree); `mainScreenMoreOptionsMenuOpen` finds "About and help" in the menu, once, and no Donate or
 Download voices item; `mainScreenDownloadVoicesTab` opens the third tab; `mainScreenSwipeFollowsTheTabs` swipes the
-flat order both ways through the two Configuration tabs; `aboutScreen` finds the Donate section;
+four tabs both ways, and a swipe out of and back into Configuration keeps App voice configuration chosen; invariants
+#40 fails a swipe that reaches `configTab` (selftest negative); `aboutScreen` finds the Donate section;
 `assertEveryControlIsOneNode` holds for every tab in every test.
 
 ## 51. A Piper chunk is queued ahead like an engine's: held until its turn, taken back or stopped with it
@@ -2082,3 +2086,54 @@ without it), `EV_NEG=holdall|eventwakes|noneedwake|nosettled` FAIL; `tools/verif
 RegisterNatives alone, `EV_NEG=piper-sig|piper-noregister` FAIL; `tools/check/native-exports.sh` checks
 libeasyvoicepiper.so too. On a phone only: how soon Android reclaims a dormant engine, and the first word after a
 dormant engine is woken (its own start, as at any cold start).
+
+## 53. A Piper voice ONNX Runtime cannot open is never installed; the release ships the smaller ONNX Runtime, checked
+
+Owner, 2026-12-10: *"application ki jo size hai vah bahut jyada ho rahi hai ... native Optimisation ... koi bhi function
+Aisa Na Ho ki work na Karen Sare work karne chahie aur Optimisation bhi Rahe aur file size bhi kam ho"*, and *"Puri
+application ke andar ... Kuchh Bhi bag Mile ... usko fix karna hai"*.
+
+**The voice.** The fp16 collection (IhorShevchuk/piper1-voices-fp16-quantized) offers `fa_IR-haaniye-low`, whose graph
+runs CumSum on float16 under opset 13 -- opset 13's CumSum takes no float16 -- and ONNX Runtime 1.32 refuses the model
+(ORT_INVALID_GRAPH, measured on the desktop runtime). The app listed it, downloaded it, and it never spoke: no step asked
+whether the runtime can open a model. Now `PiperVoices.download` asks before the voice is marked installed
+(`PiperEngine.cannotOpen`: the model opened with the speaking session options, ORT_ENABLE_ALL, and closed). A refusal is
+exactly ORT_INVALID_GRAPH, ORT_NOT_IMPLEMENTED (no kernel), ORT_INVALID_PROTOBUF and ORT_NO_MODEL -- measured on ONNX
+Runtime 1.32: haaniye INVALID_GRAPH, a uint8 Einsum NOT_IMPLEMENTED, random bytes INVALID_PROTOBUF, a catalog model
+opens; an empty file (INVALID_ARGUMENT), a missing one, memory or a thread are no verdict and install nothing different
+from before. A refused voice is not installed and the screen says so (`piper_failed_unusable`); `ensureActive()` after
+the open honours a Cancel pressed meanwhile. A voice already on the phone that reads whole (its split failed, as every
+unopenable model's does) is asked on the split thread (BACKGROUND priority), never on the thread speech waits on, and
+once per build (`opens` marker: ONNX Runtime's version and the build number) -- a whole model is tens of megabytes and
+up to a second to open, which must not return at every start of the process a screen reader depends on. A refused one
+is removed (`PiperVoices.delete`: the rows change, a language on it moves at the next scan).
+
+**The runtime.** The official ONNX Runtime 1.32.0 AAR is 36.3 MB on arm64 (NNAPI, XNNPACK and -- since 1.24 --
+WebGPU/Dawn compiled in, every operator of every domain; 1.23 was 19.2 MB), two thirds of the APK's native code. The
+app adds no execution provider and runs Piper's models on the CPU. CI's build job makes the same release with ONNX
+Runtime's own build script and operator reduction (`tools/ci/ort/build.sh`: `tools/ci_build/build.py`, Release, LTO,
+`--disable_ml_ops`, `--include_ops_by_config tools/ci/ort/ops.config`) and packs our two libraries into the official
+AAR (`package_aar.py`); the operators are every catalog model's (`scan_catalog_ops.py`, 398 models: 59 operators at
+ai.onnx opsets 13/15/16/17/18 and com.microsoft Gelu) plus what the optimizer can create, at those opsets, and every
+other non-ML domain whole (`make_ops_config.py`). arm64 36,307,776 -> 21,434,304 bytes, armeabi-v7a 25,791,800 ->
+14,545,100. Gradle takes it with `-PevOrtRepo=<dir>`, from that repository ONLY (`exclusiveContent` in
+settings.gradle.kts: a build that asked for it cannot quietly take the official one), for the APKs and the bundle
+alike; without the property (local builds, the emulator jobs) the official package comes from Maven Central. If it
+cannot be built the release ships the official package and its notes say which (`EV_ORT`). Every APK is checked for
+the kind it was given (`tools/check/ort-inside.sh`: the official library exports
+`OrtSessionOptionsAppendExecutionProvider_Nnapi`).
+
+**Proof, run as well as read:** `tools/verify/ortreduced/run.sh` builds the same operator set for the desktop (ONNX
+Runtime's build.py, Linux x86_64, no LTO -- which changes no kernel) and runs `tools/verify/piper` on it
+(`EV_ORT_NATIVE`, ONNX Runtime's `onnxruntime.native.path`): ALL PASS with the official run's numbers (sound IDENTICAL
+to Piper's, split and streamed differences equal), the harness's eight voices open, and Det -- outside the set -- is
+refused ORT_NOT_IMPLEMENTED, so the reduced library is the one in use. Statically: every node of seven models covering
+every operator signature of the catalog that ONNX Runtime opens (the eighth is haaniye's), as loaded and as
+ORT_ENABLE_ALL optimizes them, has a kernel among the reduced build's registrations (40,205 nodes, 0 missing; a config
+without CumSum is caught at its 98 nodes); ort-inside.sh tells both kinds apart and fails the wrong one; both arm64
+libraries are 16 KB aligned; our JNI library imports only OrtGetApiBase and the CPU provider. A model the reduced build
+could not run would be refused at download by the check above (NOT_IMPLEMENTED), not fail at every word. **Enforced:**
+`invariants.sh` #43 (the download's check before the marker and its ensureActive; the on-phone check on the split
+thread; the four refusal codes; `$EV_ORT_ARG` on both release builds; ort-inside.sh run; the exclusive repository; the
+ops config used), five selftest negatives. On a phone only: the smaller library speaking every voice (CI's emulator
+jobs use the official package).

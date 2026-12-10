@@ -90,6 +90,58 @@ jobs:
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
 
+      # THE SMALLER ONNX RUNTIME (owner, 2026-12-10: "native Optimisation ... koi
+      # bhi function ... work na kare aisa na ho ... file size bhi kam ho").
+      # tools/ci/ort/build.sh builds the ONNX Runtime release the catalog names
+      # with ONNX Runtime's own build script, without the NNAPI, XNNPACK and
+      # WebGPU execution providers and the operators no voice uses (arm64
+      # 36.3 -> 21.4 MB, armeabi-v7a 25.8 -> 14.5 MB, measured). It is cached:
+      # built once per ONNX Runtime release, NDK, CMake, minSdk or change to the
+      # build's own files, and restored in seconds by every later run (a cache
+      # written on this branch is read by this branch's later runs). If it
+      # cannot be built, the APKs are made with the official package exactly as
+      # before and the release notes say so: a build is never lost to it.
+      - name: Which ONNX Runtime to build
+        id: ort
+        run: |
+          v() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" gradle/libs.versions.toml; }
+          api=$(sed -n 's/^ *minSdk = \([0-9]*\)$/\1/p' app/build.gradle.kts | head -1)
+          echo "key=ort-android-$(v onnxruntime)-ndk$(v ndk)-cmake$(v cmake)-api$api" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the smaller ONNX Runtime
+        id: ort-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ort-repo
+          key: ${{ steps.ort.outputs.key }}-${{ hashFiles('tools/ci/ort/build.sh', 'tools/ci/ort/ops.config', 'tools/ci/ort/package_aar.py') }}
+
+      - name: Build the smaller ONNX Runtime
+        id: ort-build
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 240
+        run: bash tools/ci/ort/build.sh "${{ runner.temp }}/ort-repo"
+
+      - name: Keep the smaller ONNX Runtime for later builds
+        if: steps.ort-build.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ort-repo
+          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
+
+      - name: Say which ONNX Runtime goes in
+        run: |
+          if ls "${{ runner.temp }}"/ort-repo/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar >/dev/null 2>&1; then
+            echo "EV_ORT_ARG=-PevOrtRepo=${{ runner.temp }}/ort-repo" >> "$GITHUB_ENV"
+            echo "EV_ORT_KIND=smaller" >> "$GITHUB_ENV"
+            echo "EV_ORT=ONNX Runtime's own build of the same release, without the execution providers and operators no voice uses" >> "$GITHUB_ENV"
+          else
+            echo "::warning::the smaller ONNX Runtime could not be built; this build ships the official package"
+            echo "EV_ORT_ARG=" >> "$GITHUB_ENV"
+            echo "EV_ORT_KIND=official" >> "$GITHUB_ENV"
+            echo "EV_ORT=the official package (the smaller build was not available for this run)" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -157,7 +209,7 @@ jobs:
         # compile error exits on the first attempt.
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          bash tools/ci/gradle-retry.sh assembleRelease -PevAbiSplit
+          bash tools/ci/gradle-retry.sh assembleRelease -PevAbiSplit $EV_ORT_ARG
         env:
           # Read by defaultConfig.versionCode, so the Advanced tab's "Build number"
           # is this run's number rather than a frozen 1.
@@ -174,7 +226,7 @@ jobs:
       # Play makes the per-phone APKs from it. The build cache from the step
       # above is reused, so this costs about three minutes.
       - name: Build the Play bundle
-        run: bash tools/ci/gradle-retry.sh bundleRelease
+        run: bash tools/ci/gradle-retry.sh bundleRelease $EV_ORT_ARG
         env:
           EV_BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_PASSWORD: sachin96
@@ -219,6 +271,14 @@ jobs:
       # BEFORE publishing so a regression cannot reach the Releases page.
       - name: Check native exports
         run: bash tools/check/native-exports.sh "EasyVoice-${{ github.run_number }}.apk"
+
+      # The ONNX Runtime each APK really carries, against the one this run was
+      # given: a run that built the smaller one must not publish the official one.
+      - name: Check which ONNX Runtime is inside
+        run: |
+          for apk in EasyVoice-${{ github.run_number }}.apk EasyVoice-${{ github.run_number }}-arm64-v8a.apk EasyVoice-${{ github.run_number }}-armeabi-v7a.apk; do
+            bash tools/check/ort-inside.sh "$apk" "$EV_ORT_KIND"
+          done
 
       # 16 KB PAGES, NOW IN THE APK ITSELF (2026-10-13). The libraries are stored
       # uncompressed and mapped straight out of the APK (no legacy packaging), so
@@ -318,6 +378,7 @@ jobs:
             app kept in the repo for comparison and is not part of Easy Voice.
 
             Baseline profile: ${{ env.EV_PROFILE }}.
+            ONNX Runtime (the engine of the Piper voices): ${{ env.EV_ORT }}.
           files: |
             EasyVoice-${{ github.run_number }}.apk
             EasyVoice-${{ github.run_number }}-arm64-v8a.apk

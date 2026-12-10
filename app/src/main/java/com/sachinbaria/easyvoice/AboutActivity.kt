@@ -145,22 +145,6 @@ fun AboutScreen() {
             for (name in THANKS) SettingDescription(name)
             SectionHeader(stringResource(R.string.about_this_app_header))
             SettingDescription(stringResource(R.string.about_this_app))
-            Spacer(Modifier.height(8.dp))
-            // SIDE BY SIDE (owner, 2026-10-15: "upar niche nahin, agal-bagal"): the
-            // app's own pair shape (Share logs / Clear logs), each half the row.
-            // The Telegram label wraps to more lines than "Read user guide", so the
-            // row takes its tallest button's height (IntrinsicSize.Min) and both
-            // fill it: one even pair, not two buttons of different heights.
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                EvButton(ABOUT_TELEGRAM, Modifier.weight(1f).fillMaxHeight()) {
-                    openLink(context, CHANNEL_URL)
-                }
-                EvButton(stringResource(R.string.about_read_guide), Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
-            }
             // SUPPORT EASY VOICE (the donation, owner 2026-12-03; on this page
             // since 2026-12-09). Its own heading, so heading navigation reaches
             // it, then what the money does and how the button works, then the
@@ -178,6 +162,28 @@ fun AboutScreen() {
             Spacer(Modifier.height(8.dp))
             EvButton(stringResource(R.string.donate_button), Modifier.padding(horizontal = 16.dp)) {
                 openUpiApps(context, resources.getString(R.string.donate_chooser), resources.getString(R.string.toast_no_upi_app))
+            }
+            // EVERY BUTTON OF THE PAGE IS AT ITS FOOT, just above the copyright
+            // (owner, 2026-12-10: "user guide aur Telegram ... sabse niche ...
+            // donation ke niche ... copyright ke just upar"): Donate, then the
+            // Telegram / user guide pair. The facts above read first; the
+            // actions follow in one place.
+            //
+            // The pair is SIDE BY SIDE (owner, 2026-10-15: "upar niche nahin,
+            // agal-bagal"): the app's own pair shape (Share logs / Clear logs),
+            // each half the row. The Telegram label wraps to more lines than
+            // "Read user guide", so the row takes its tallest button's height
+            // (IntrinsicSize.Min) and both fill it: one even pair, not two
+            // buttons of different heights.
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EvButton(ABOUT_TELEGRAM, Modifier.weight(1f).fillMaxHeight()) {
+                    openLink(context, CHANNEL_URL)
+                }
+                EvButton(stringResource(R.string.about_read_guide), Modifier.weight(1f).fillMaxHeight()) { guideOpen = true }
             }
             Spacer(Modifier.height(8.dp))
             SettingDescription(ABOUT_COPYRIGHT)
