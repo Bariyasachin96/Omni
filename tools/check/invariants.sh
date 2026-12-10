@@ -483,10 +483,6 @@ printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDie
 # (their shared body, 2026-12-03, may not either)
 printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'restoreEngine(' \
   && fail29="$fail29 a-death-callback-restores;"
-# (nor their hop to the main looper, 2026-12-09: the callbacks arrive on their own
-# thread from Android 10 and hand the work over through keepAliveLost)
-printf '%s\n' "$svc" | sed -n '/private fun keepAliveLost(/,/^    }/p' | grep -q 'restoreEngine(' \
-  && fail29="$fail29 a-death-callback-restores;"
 [ -z "$fail29" ] \
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
@@ -743,8 +739,23 @@ ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
 [ "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')" = 1 ] || f36="$f36 the service calls it more than once (only onCreate may);"
+# Owner, 2026-12-10 ("kabhi phone mein ... kabhi speaker mein"): AOSP honours only
+# the newest communication request, so another app's later one hid ours and
+# nothing asked again. The communication-device and mode listeners make it again
+# -- never while a call or voice chat holds the route or another app talks, and a
+# device change alone only at the next playback (an app asks for its device just
+# before it talks). tools/verify/phoneroute proves it on AudioDeviceBroker's rules.
+w33=$(echo "$psr" | sed -n '/fun start() {/,/^        }/p')
+echo "$w33" | grep -q 'am.addOnCommunicationDeviceChangedListener(executor, comm)' || f36="$f36 nothing listens for the communication device;"
+echo "$w33" | grep -q 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 nothing listens for the end of a call;"
+re=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }/p')
+echo "$re" | grep -q 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
+echo "$re" | grep -q 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
+echo "$re" | grep -q 'if (!immediate) {' || f36="$f36 a device change is answered at once;"
+echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }' \
+  || f36="$f36 a device change is answered at once;"
 [ -z "$f36" ] \
-  && ok "#36 the phone speaker route's player stays empty; only the switch and onCreate call it" \
+  && ok "#36 the phone speaker route's player stays empty; only the switch and onCreate call it; the request comes back" \
   || bad "#36$f36"
 
 # --- 37. the screen reader is recalled only once Easy Voice holds its engines --
@@ -900,48 +911,38 @@ printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.o
   && ok "#41 a Piper chunk queued ahead is held until its turn, and taken back or stopped with it" \
   || bad "#41$f41"
 
-# --- 42. only the engines in use are held; the keep-alive binding's flags ---
-# Owner, 2026-12-09: "han Sabhi kar dijiye ... second wala nahin karna hai to mat
-# kariye" (the binding list). (1) An engine no language, app voice or Google mode
-# uses is DORMANT: not built, bound or started at a cold start, counted settled for
-# the walk, never woken by an event (rearmRestore, a package change), woken by a
-# need (recoverEngineNotReady, the load's wait). (3+4) The keep-alive binding is
-# BIND_AUTO_CREATE | BIND_IMPORTANT, plus BIND_INCLUDE_CAPABILITIES and its own
-# callback thread from Android 10, and its callbacks' work runs on the main
-# looper. (2) BIND_ABOVE_CLIENT is never used: it makes Easy Voice the one killed.
-# (5) The Piper bridge binds its three entry points in its own JNI_OnLoad.
-# docs/INVARIANTS.md #52; tools/verify/restore, coldstart and registernatives
-# prove the behaviour.
+# --- 42. every engine is held; the keep-alive binding is the plain one --------
+# Owner, 2026-12-10: "binding wala jo hai vah sahi tarike se nahin hua hai ...
+# application update ke bad Google TTS kam kar raha tha but ab ... fir se
+# gadbadi". Build 1042 left the engines no language used unheld (no client, no
+# keep-alive, no start) and gave the keep-alive BIND_INCLUDE_CAPABILITIES and its
+# own callback thread; Google went silent after an update again in the two
+# updates whose OLD process ran that code. All three are undone: the walk starts
+# the engines in use, then every other one (the second wave), each bound,
+# built and started (keepEngineStarted); the keep-alive binding is
+# bindService(intent, conn, BIND_AUTO_CREATE | BIND_IMPORTANT) on the main
+# looper. Never BIND_ABOVE_CLIENT (it makes Easy Voice the one killed). The
+# Piper bridge still binds its three entry points in its own JNI_OnLoad.
+# docs/INVARIANTS.md #52.
 f42=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
+code=$(printf '%s\n' "$svc" | grep -v '^ *//')
 walk=$(printf '%s\n' "$svc" | sed -n '/    private fun startNextInitEngine() {/,/^    }/p')
-printf '%s\n' "$walk" | grep -q 'for (myIndex in rest) { enginePool\[myIndex\].state = -1; enginePool\[myIndex\].dormant = true }' \
-  || f42="$f42 an-unused-engine-is-not-dormant;"
-printf '%s\n' "$walk" | grep -q 'initializingIndex = rest.size' || f42="$f42 the-walk-waits-for-dormant-engines;"
-printf '%s\n' "$walk" | grep -q 'for (myIndex in rest) startEngineClient' && f42="$f42 unused-engines-are-started-again;"
-printf '%s\n' "$svc" | sed -n '/    private fun rearmRestore(/,/^    }/p' | grep -q 'if (wrapper.dormant) return' \
-  || f42="$f42 an-event-wakes-a-dormant-engine;"
-printf '%s\n' "$svc" | sed -n '/    private fun recoverEngineNotReadyMain(/,/^    }/p' | grep -q 'if (wrapper.dormant) { wakeDormantMain(wrapper); return }' \
-  || f42="$f42 a-language-need-does-not-wake-it;"
-printf '%s\n' "$svc" | sed -n '/    private fun awaitEngineStarting(/,/^    }/p' | grep -q 'wakeIfDormant(rawPkg)' \
-  || f42="$f42 the-load-does-not-wake-it;"
-printf '%s\n' "$svc" | sed -n '/    private fun awaitEngineSettled(/,/^    }/p' | grep -q 'wrapper.state == 1 || wrapper.waking' \
-  || f42="$f42 the-wait-misses-a-wake-on-its-way;"
-bind=$(printf '%s\n' "$svc" | sed -n '/    private fun bindKeepAlive(/,/^    }/p')
-printf '%s\n' "$bind" | grep -q 'BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT' || f42="$f42 the-keep-alive-flags-changed;"
-printf '%s\n' "$svc" | grep -q 'bindService(intent, flags or android.content.Context.BIND_INCLUDE_CAPABILITIES, keepAliveExecutor, conn)' \
-  || f42="$f42 no-capabilities-or-own-thread-from-Android-10;"
-printf '%s\n' "$svc" | grep -v '^ *//' | grep -q 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
-printf '%s\n' "$svc" | grep -E 'override fun onServiceConnected' | grep -q 'keepAliveOnMain("onServiceConnected") { onKeepAliveConnected(pkg, service) }' \
-  || f42="$f42 the-connect-work-leaves-the-main-looper;"
-printf '%s\n' "$svc" | sed -n '/    private fun keepAliveLost(/,/^    }/p' | grep -q 'keepAliveOnMain(' \
-  || f42="$f42 the-death-work-leaves-the-main-looper;"
+printf '%s\n' "$walk" | grep -q 'secondWave = (0 until count).filter { it !in first }' \
+  || f42="$f42 the-unused-engines-are-not-the-second-wave;"
+printf '%s\n' "$svc" | sed -n '/    private fun initFinished() {/,/^    }/p' | grep -q 'for (myIndex in rest) startEngineClient(myIndex)' \
+  || f42="$f42 the-second-wave-is-never-started;"
+printf '%s\n' "$code" | grep -qE '\bdormant\b|wakeIfDormant|wakeDormantMain' && f42="$f42 an-engine-is-left-unheld-again;"
+printf '%s\n' "$code" | grep -q 'bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)' \
+  || f42="$f42 the-keep-alive-binding-is-not-the-plain-one;"
+printf '%s\n' "$code" | grep -qE 'BIND_INCLUDE_CAPABILITIES|keepAliveExecutor' && f42="$f42 the-keep-alive-has-capabilities-or-its-own-thread-again;"
+printf '%s\n' "$code" | grep -q 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
 bridge=$(cat app/src/main/cpp/piper_bridge.c)
 printf '%s\n' "$bridge" | sed -n '/JNIEXPORT jint JNICALL JNI_OnLoad(/,/^}/p' | grep -q 'RegisterNatives(env, cls, &methods\[i\], 1)' \
   || f42="$f42 the-Piper-bridge-binds-nothing-at-load;"
 grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-Piper-bridge-hides-JNI_OnLoad;"
 [ -z "$f42" ] \
-  && ok "#42 only the engines in use are held; the keep-alive's flags and thread; Piper binds at load" \
+  && ok "#42 every engine is held; the keep-alive binding is the plain one; Piper binds at load" \
   || bad "#42$f42"
 
 # --- 43. a Piper voice ONNX Runtime cannot open is never installed; the

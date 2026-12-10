@@ -91,6 +91,8 @@ class Svc {
     // two-wave start (2026-10-01): which engines a language uses; null = all
     var usedPkgs: Set<String>? = null
     fun usedEnginePkgs(): Set<String> = usedPkgs ?: walkList.map { normPkg(it) }.toSet()
+    var secondWave: List<Int> = emptyList()
+    var firstWaveSize = 0
     // clients whose init has not arrived (2026-11-21), and the screen reader
     // being asked back (recallScreenReader, a companion function in the app)
     val pendingClients = HashSet<TextToSpeech>()
@@ -109,9 +111,6 @@ class Svc {
         var processGone = false
         var restoreWanted = false
         var needRetryUsed = false
-        // not held (2026-12-09): woken when something needs it
-        var dormant = false
-        var waking = false
         fun stop() {}
         fun shutdown() { tts?.shutdown() }
         fun forgetClientState() {}
@@ -207,52 +206,30 @@ fun main() {
         s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
         check("S6 restored when it connects", TextToSpeech.built.size == 2)
     }
-    // S7: ONLY THE ENGINES IN USE ARE HELD (2026-12-09). The used engine starts; the
-    //     others are dormant: in the pool, -1, never built, bound or started, and the
-    //     startup walk ends when the used one has answered.
+    // S7: two waves. Only the used engine starts; the other starts when it answers.
     val X = "com.other.tts"
     val Y = "com.third.tts"
     scenario {
         val s = fresh(); s.walkList = arrayListOf(X, G, Y); s.usedPkgs = setOf(G); s.startNextInitEngine()
-        check("S7 only the used engine is built", TextToSpeech.built.size == 1 && TextToSpeech.built[0].pkg == G, "built=${TextToSpeech.built.map { it.pkg }}")
-        check("S7 only the used engine is bound", s.binds == listOf(G), "binds=${s.binds}")
-        check("S7 the rest are in the pool, dormant at -1", s.enginePool.size == 3 && s.enginePool[0].dormant && s.enginePool[0].state == -1 && s.enginePool[2].dormant && !s.enginePool[1].dormant)
+        check("S7 only the used engine is built at first", TextToSpeech.built.size == 1 && TextToSpeech.built[0].pkg == G, "built=${TextToSpeech.built.map { it.pkg }}")
+        check("S7 only the used engine is bound at first", s.binds == listOf(G), "binds=${s.binds}")
+        check("S7 every engine is in the pool, the rest at state 0", s.enginePool.size == 3 && s.enginePool[0].state == 0 && s.enginePool[2].state == 0)
         s.engineServiceBinders[X] = FakeBinder()                                      // its process happens to be up
-        s.rearmRestore(s.enginePool[0], "test", viaSystem = true)
-        s.enginePackageChanged(s.enginePool[0], "replaced")
-        s.easyVoiceChosen()
-        check("S7 no event wakes a dormant engine", TextToSpeech.built.size == 1 && s.binds == listOf(G) && s.enginePool[0].dormant, "built=${TextToSpeech.built.map { it.pkg }} binds=${s.binds}")
-        check("S7 no scan before the used engine answered", s.scanned == 0)
+        s.restoreEngineMain(s.enginePool[0].pkg, "test")
+        check("S7 a restore of a not-started engine builds nothing", TextToSpeech.built.size == 1)
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
-        check("S7 the walk ends when the used engine answered", s.scanned == 1 && s.recalls.size == 1, "scanned=${s.scanned} recalls=${s.recalls}")
-        check("S7 the dormant ones were never built or started", TextToSpeech.built.size == 1 && s.startCalls.isEmpty(), "starts=${s.startCalls}")
-    }
-    // S8: a language needs a dormant engine: it is woken -- bound, and one client built
-    //     through the system (state 1, waited for) -- and is held from then on.
-    scenario {
-        val s = fresh(); s.walkList = arrayListOf(G, X); s.usedPkgs = setOf(G); s.startNextInitEngine()
-        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
-        val x = s.enginePool[1]
-        check("S8 X dormant after the walk", x.dormant && TextToSpeech.built.size == 1)
-        s.recoverEngineNotReadyMain(X)                                                 // a language asks for it
-        check("S8 woken: bound and one client built", !x.dormant && s.binds.contains(X) && TextToSpeech.built.size == 2 && TextToSpeech.built[1].pkg == X)
-        check("S8 its start is waited for (state 1)", x.state == 1 && x.restoring)
-        s.recoverEngineNotReadyMain(X)
-        check("S8 a second ask builds nothing more", TextToSpeech.built.size == 2)
-        s.engineServiceBinders[X] = FakeBinder(); s.onKeepAliveConnected(X, FakeBinder())
-        check("S8 then started like the others", s.startCalls.contains(X))
+        check("S7 the rest start when the first wave answered", TextToSpeech.built.size == 3 && TextToSpeech.built.map { it.pkg }.toSet() == setOf(G, X, Y), "built=${TextToSpeech.built.map { it.pkg }}")
+        check("S7 no scan before the second wave answered", s.scanned == 0)
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
-        check("S8 ready", x.state == 2)
-        s.engineServiceBinders.remove(X); s.onEngineProcessGone(X)
-        s.engineServiceBinders[X] = FakeBinder(); s.onEngineProcessBack(X)
-        check("S8 and restored on its events from then on", TextToSpeech.built.size == 3)
+        TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
+        check("S7 all ready, walk finished once", s.enginePool.all { it.state == 2 } && s.scanned == 1, "scanned=${s.scanned}")
     }
-    // S8b: the used engine's first start never answers -> the watchdog still ends the walk
+    // S8: the first wave's engine never answers -> the watchdog still releases the second wave.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G, X); s.usedPkgs = setOf(G); s.startNextInitEngine()
-        check("S8b one built", TextToSpeech.built.size == 1)
+        check("S8 one built", TextToSpeech.built.size == 1)
         s.mainHandler.fireAll()
-        check("S8b the watchdog ends the walk; the dormant one stays unbuilt", s.scanned == 1 && TextToSpeech.built.none { it.pkg == X }, "built=${TextToSpeech.built.map { it.pkg }} scanned=${s.scanned}")
+        check("S8 watchdog releases the second wave", TextToSpeech.built.any { it.pkg == X }, "built=${TextToSpeech.built.map { it.pkg }}")
     }
     // S9: no configured engine installed -> everything starts at once, as before.
     scenario {
@@ -379,10 +356,9 @@ fun main() {
         val s = fresh(); s.walkList = arrayListOf(G, o); s.usedPkgs = setOf(s.normPkg(G)); s.startNextInitEngine()
         check("S17 the first wave's client is pending", TextToSpeech.built.size == 1 && s.pendingClients.contains(TextToSpeech.built[0]))
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
-        // No second wave since 2026-12-09: the other engine is dormant, so the walk
-        // ends with this init.
-        check("S17 its init ends it pending; nothing else starts", !s.pendingClients.contains(TextToSpeech.built[0]) && TextToSpeech.built.size == 1,
-            "clients=${TextToSpeech.built.size} pending=${s.pendingClients.size}")
+        check("S17 its init ends it pending; the second wave starts", !s.pendingClients.contains(TextToSpeech.built[0]) && TextToSpeech.built.size == 2 &&
+            s.pendingClients.contains(TextToSpeech.built[1]), "clients=${TextToSpeech.built.size} pending=${s.pendingClients.size}")
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S17 the walk's end scans and asks the screen reader back", s.scanned == 1 && s.recalls.size == 1 && s.pendingClients.isEmpty(),
             "scans=${s.scanned} recalls=${s.recalls}")
         val d = fresh(); d.walkList = arrayListOf(G, o); d.usedPkgs = setOf(d.normPkg(G)); d.startNextInitEngine()
@@ -391,7 +367,7 @@ fun main() {
         late.listener.onInit(TextToSpeech.SUCCESS)
         check("S17 destroyed: the late init's client is released", late.shut && d.pendingClients.isEmpty())
         check("S17 destroyed: no wrapper takes it", d.enginePool[0].tts == null && d.enginePool[0].state == 0)
-        check("S17 destroyed: nothing starts -- no scan, no recall",
+        check("S17 destroyed: nothing starts -- no second wave, no scan, no recall",
             TextToSpeech.built.size == 1 && d.scanned == 0 && d.recalls.isEmpty(), "clients=${TextToSpeech.built.size}")
     }
     // S18: a restore's client is pending too; destroyed before its init, the init

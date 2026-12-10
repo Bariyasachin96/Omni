@@ -5,8 +5,13 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.media.AudioRecordingConfiguration
 import android.media.AudioTrack
+import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 // THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21:
@@ -54,12 +59,40 @@ import androidx.core.content.getSystemService
 // built-in speaker is asked for; otherwise nothing is asked and Android routes as
 // it always does (wired headphones, a hearing aid, no Bluetooth: untouched).
 // Below Android 13 nothing can do this and the switch is not shown.
+//
+// ANOTHER APP'S REQUEST HID OURS, AND NOTHING ASKED AGAIN (owner, 2026-12-10:
+// "kabhi phone mein a jata hai kabhi speaker mein ... jyadatar TalkBack ka ...
+// speaker per chala jata hai"). Read in AOSP (AudioDeviceBroker, android13 to
+// android16-release and main): topCommunicationRouteClient honours, when no app
+// owns the audio mode (a call or a voice chat), ONLY the newest request --
+// mCommunicationRouteClients.get(0); addCommunicationRouteClient always puts a
+// request first -- and from Android 15 only while that newest one is active.
+// So any app that asked for a communication device after us (a voice note held
+// to the ear, a VoIP call, an app that never clears its request) put ours
+// behind it for as long as its process lives, and with an inactive request on
+// top Android routes as if nobody had asked: TalkBack back on Bluetooth. Ours
+// was asked once and never again. Now Android's own events decide it, with no
+// clock: the communication device changing, the audio mode changing, an
+// output coming or going (OnCommunicationDeviceChangedListener,
+// OnModeChangedListener, AudioDeviceCallback, on our own thread). When the
+// device is no longer the built-in speaker while our request stands, it is
+// made again -- which puts it first again -- unless someone is in a call or a
+// voice chat: the mode is not NORMAL, or a voice-communication player or
+// recording is active; then the end of that session is waited for (playback
+// and recording callbacks, registered only meanwhile). And a change of the
+// device alone is never answered at once -- an app asks for its device just
+// before it plays, and answering would put its voice note on the speaker --
+// but at the next playback change: a voice session then is waited out,
+// anything else (the screen reader's next sentence) makes the request again.
+// Every step is in the log when logging is on.
 object PhoneSpeakerRoute {
     private val lock = Any()
     private var requested = false
     private var watching = false
     private var appContext: Context? = null
     private var keeper: AudioTrack? = null
+    // The listeners and their thread (Android 13+ only, made when watching starts).
+    private var watch: Watch33? = null
 
     private val devices = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) { appContext?.let { sync(it) } }
@@ -81,10 +114,12 @@ object PhoneSpeakerRoute {
             if (on && !watching) {
                 appContext = app
                 watching = true
-                // Answers at once with the outputs connected now (onAudioDevicesAdded).
-                am.registerAudioDeviceCallback(devices, null)
+                // Answers at once with the outputs connected now (onAudioDevicesAdded),
+                // on the route's own thread.
+                watch = Watch33(am).also { it.start() }
             } else if (!on && watching) {
-                am.unregisterAudioDeviceCallback(devices)
+                watch?.stop()
+                watch = null
                 watching = false
             }
             // Bluetooth outputs that carry media (A2DP, LE audio). A hearing aid or
@@ -118,10 +153,152 @@ object PhoneSpeakerRoute {
         }
     }
 
+    // AN EVENT SAID THE ROUTE MAY HAVE MOVED (the route's own thread). `knownType`
+    // is the device the listener was handed; otherwise it is asked -- and
+    // AudioDeviceBroker.getCommunicationDevice waits while an update is pending
+    // (up to SET_COMMUNICATION_DEVICE_TIMEOUT_MS, 3 s), so never on the main
+    // thread and never under the lock.
+    // `immediate`: the event says a call, a voice chat or another app's voice
+    // session has just ENDED, so the request is made again now. A change of the
+    // communication device itself may be another app about to talk -- an app asks
+    // for its device first and plays after (a voice note held to the ear) -- so
+    // then the NEXT playback or recording change decides: a voice session is
+    // waited out, anything else (the screen reader's own next sentence) makes the
+    // request again. No clock: each request made again follows one of Android's
+    // events, and the next sentence is the moment it matters.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun recheck(app: Context, knownType: Int?, why: String, immediate: Boolean) {
+        try {
+            val am = app.getSystemService<AudioManager>() ?: return
+            synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
+            val type = knownType ?: am.communicationDevice?.type
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + ")" }
+            if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return
+            synchronized(lock) {
+                if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
+                if (am.mode != AudioManager.MODE_NORMAL) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: a call or voice chat has the route now -- asked again when it ends" }
+                    return
+                }
+                if (inVoiceSession(am)) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app is in a voice session -- asked again when it ends" }
+                    watch?.waitForPlayback(sessionEnd = true)
+                    return
+                }
+                if (!immediate) {
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app asked for " + deviceName(type) + " -- the next playback decides" }
+                    watch?.waitForPlayback(sessionEnd = false)
+                    return
+                }
+                val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startKeeper(speaker)
+                requested = am.setCommunicationDevice(speaker)
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
+            }
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())
+        }
+    }
+
+    // Someone talking: a voice-communication player, or a recording for one.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun inVoiceSession(am: AudioManager): Boolean =
+        am.activePlaybackConfigurations.any { voicePlayer(it) } || am.activeRecordingConfigurations.any { voiceRecording(it) }
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun voicePlayer(config: AudioPlaybackConfiguration): Boolean {
+        val usage = config.audioAttributes.usage
+        return usage == AudioAttributes.USAGE_VOICE_COMMUNICATION || usage == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING
+    }
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun voiceRecording(config: AudioRecordingConfiguration): Boolean =
+        config.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
+
+    private fun deviceName(type: Int?): String = when (type) {
+        null, NONE -> "no device"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "the phone speaker"
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "the earpiece"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "a Bluetooth headset for calls"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth audio"
+        AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth LE audio"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired headphones"
+        else -> "device type " + type
+    }
+
+    // THE LISTENERS AND THEIR THREAD (Android 13+; the API-31 listener types live
+    // only here, so this object still loads on older Androids). Started when the
+    // switch is on, stopped when it is turned off.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private class Watch33(val am: AudioManager) {
+        private val thread = HandlerThread("EasyVoiceRoute").also { it.start() }
+        private val handler = Handler(thread.looper)
+        private val executor = java.util.concurrent.Executor { handler.post(it) }
+        private val comm = AudioManager.OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }
+        private val mode = AudioManager.OnModeChangedListener { now -> if (now == AudioManager.MODE_NORMAL) again(null, "the call or voice chat ended", immediate = true) }
+        // Registered only while the next playback change, or the end of another
+        // app's voice session, is waited for.
+        private var waiting = false
+        private val playback = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) { sessionChanged() }
+        }
+        private val recording = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) { sessionChanged() }
+        }
+        fun start() {
+            am.registerAudioDeviceCallback(devices, handler)
+            am.addOnCommunicationDeviceChangedListener(executor, comm)
+            am.addOnModeChangedListener(executor, mode)
+        }
+        fun stop() {
+            try { am.unregisterAudioDeviceCallback(devices) } catch (_: Throwable) {}
+            try { am.removeOnCommunicationDeviceChangedListener(comm) } catch (_: Throwable) {}
+            try { am.removeOnModeChangedListener(mode) } catch (_: Throwable) {}
+            handler.post { endWait() }
+            thread.quitSafely()
+        }
+        // From recheck, under the lock: the next playback or recording change is
+        // the next event. Waiting for a session's END, it looks once more after
+        // registering, so a session that ended in between is not missed.
+        fun waitForPlayback(sessionEnd: Boolean) {
+            handler.post {
+                if (!waiting) {
+                    waiting = true
+                    am.registerAudioPlaybackCallback(playback, handler)
+                    am.registerAudioRecordingCallback(recording, handler)
+                }
+                if (sessionEnd && !inVoiceSession(am)) {
+                    endWait()
+                    again(null, "the other app's voice session ended", immediate = true)
+                }
+            }
+        }
+        private fun sessionChanged() {
+            if (!waiting || inVoiceSession(am)) return
+            endWait()
+            again(null, "a playback change with no voice session", immediate = true)
+        }
+        // The application context the route keeps (appContext), not one of its own:
+        // this object lives in a static field.
+        private fun again(knownType: Int?, why: String, immediate: Boolean) {
+            appContext?.let { recheck(it, knownType, why, immediate) }
+        }
+        private fun endWait() {
+            if (!waiting) return
+            waiting = false
+            try { am.unregisterAudioPlaybackCallback(playback) } catch (_: Throwable) {}
+            try { am.unregisterAudioRecordingCallback(recording) } catch (_: Throwable) {}
+        }
+    }
+    // The listener's "no communication device" (it may hand over null).
+    private const val NONE = -1
+
+    private fun keeperPlaying(): Boolean {
+        val old = keeper ?: return false
+        return old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING
+    }
+
     // Starts the empty player if it is not started already. It is never written to.
     private fun startKeeper(speaker: AudioDeviceInfo) {
-        val old = keeper
-        if (old != null && old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING) return
+        if (keeperPlaying()) return
         stopKeeper()
         val rate = 16000
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)

@@ -124,8 +124,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/restore/run.sh          # the service's restore state machine, lifted, 16 scenarios (S10-S14: an engine update
                                          #   whose keep-alive never comes back; S11, S15, S16: Easy Voice chosen in the system's
                                          #   TTS settings; EV_NEG=gate|noquiet|norefusal|nolive|nowait|nochosen|anychange|nowalk)
-                                         #   + unused engines dormant, woken by a need, never by an event (2026-12-09:
-                                         #   EV_NEG=holdall|eventwakes|noneedwake|nosettled FAIL)
+                                         #   (the dormant-engine scenarios of 2026-12-09 went with that change, undone 2026-12-10)
     tools/verify/fgquery/run.sh          # per-app voice's foreground-app lookup, HEAD vs tree: same answers, fewer system queries
     tools/verify/invert/run.sh           # Invert TTS: a failure moves a language's setting only for a lasting failure of its own
                                          #   engine; 29 scenarios + 13,968 combinations vs the rule (EV_NEG=always|noempty|nofeature|
@@ -160,7 +159,11 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   (EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|
                                          #   applyalways|openscans|noreturn FAIL)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
-                                         #   (and wakes a dormant engine it needs, 2026-12-09: EV_NEG=nowake|nowaking FAIL)
+    tools/verify/phoneroute/run.sh       # the phone-speaker request, the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a
+                                         #   model of AOSP's AudioDeviceBroker (Android 13-16: newest request first, the mode
+                                         #   owner's, the 15+ activity rule): the speaker held at every sentence, never asked
+                                         #   again during a call or another app's voice session, an app's ear request kept;
+                                         #   HEAD must show the bug (EV_NEG=nolisten|nomode|nosession|atonce FAIL)
     tools/verify/registernatives/run.sh  # the core's AND the Piper bridge's RegisterNatives tables vs the compiled classes,
                                          #   then both bound on a real JVM by JNI_OnLoad alone (EV_NEG=sig|noregister|
                                          #   piper-sig|piper-noregister FAIL; the Piper half needs tools/verify/piper/run.sh once)

@@ -1661,8 +1661,32 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
   the feature -- played only while a text was spoken, the request lapsed after 6 s of quiet and the next text
   began on Bluetooth. Only the switch and the service's onCreate call `PhoneSpeakerRoute.sync`.
 - The key `speech_on_phone_speaker` is named in LangStore.kt only (#4b) and written with the other flags.
+- **The request comes back after another app's hides it** (owner, 2026-12-10: *"kabhi phone mein a jata hai kabhi
+  speaker mein ... jyadatar TalkBack ka ... speaker per chala jata hai"*). AOSP AudioDeviceBroker (android13 to
+  android16-release): `topCommunicationRouteClient` honours, when no app owns the audio mode, ONLY the newest request
+  (`addCommunicationRouteClient` always puts one first), and from Android 15 only while that one is active. So any app
+  that asked for a communication device after us -- a voice note held to the ear, a VoIP call, an app that never
+  clears its request -- hid ours for as long as its process lived, and an inactive request on top meant routing as if
+  nobody had asked: TalkBack on Bluetooth. Ours was asked once and never again. Now Android's events decide, on the
+  route's own thread, with no clock: `OnCommunicationDeviceChangedListener`, `OnModeChangedListener`, the device
+  callback. When the communication device is not the built-in speaker while our request stands: during a call or
+  voice chat (mode not NORMAL) nothing is done and the mode's return to NORMAL asks again; while another app is in a
+  voice session (a voice-communication player, or a VOICE_COMMUNICATION recording) its end is waited for (playback and
+  recording callbacks, registered only meanwhile, looked at once more after registering); and a change of the device
+  ALONE is answered at the NEXT playback change, never at once -- an app asks for its device just before it talks, and
+  answering at once would put its voice note on the speaker. The screen reader's next sentence is such a change, so
+  the request is back for the sentence that needs it. Every step is in the log when logging is on.
 
 Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
+`tools/verify/phoneroute/run.sh`: the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a model of AudioDeviceBroker's
+rules, 20,000 random histories x 60 events (other apps' requests, clears, deaths, voice playback and recording, media,
+voice chats, calls, Bluetooth, the switch, 6 s passing, the screen reader's sentences), Android 13-16, one in five with
+the empty player not counted: at every sentence that should be on the speaker (switch on, Bluetooth media, mode
+NORMAL, nobody else talking, the player counted) the tree 4,590 of 4,590, HEAD 3,987 (603 on Bluetooth); 0 requests
+while someone talked, 0 app voice routes taken (18,844 "ask the earpiece, then talk"), 0 events asking twice, 0
+requests on an idle phone, every event settled, never two empty players; reported apart, a phone that does not count
+the empty player: 494 of 494 sentences on the speaker (HEAD 349). `EV_NEG=nolisten|nomode|nosession|atonce` FAIL
+(109 not held; 555 and 2,324 requests during a call / a session; 614 voice routes taken).
 
 
 ## 45. The screen reader is recalled only after Easy Voice holds its engines
@@ -2022,70 +2046,45 @@ against the tree's on plain scenarios 20,000 of 20,000 identical (callbacks with
 silence between chunks 1,562,547 -> 755,753 ms; tracks made 5,879 -> 3,773; silence added on Android 12: 0; seven
 negatives (`noheld|nocancel|nofailflush|nobroken|pad31|norate|nopoke`) FAIL.
 
-## 52. Only the engines in use are held; the keep-alive binding's flags and thread; Piper binds at load
+## 52. Every engine is held; the keep-alive binding is the plain one; Piper binds at load
 
-Owner, 2026-12-09, on the binding list given the day before: *"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka
-recommendments hai ki second wala nahin karna hai to mat kariye"* -- items 1, 3, 4 and 5 done, item 2 not.
+Owner, 2026-12-09, on the binding list given the day before: *"han Sabhi kar dijiye ... second wala nahin karna hai to
+mat kariye"* -- items 1, 3, 4 and 5 were done, item 2 not. Owner, 2026-12-10: *"binding wala jo hai vah sahi tarike se
+nahin hua hai ... application update ke bad Google TTS kam kar raha tha but ab ... fir se gadbadi ho gai hai"* --
+**items 1, 3 and 4 are UNDONE**; 2 stays not done, 5 stays done.
 
-**1. An engine nothing uses is not held (dormant).** At a cold start every installed engine used to be bound, built
-and started -- from 2026-10-01 the unused ones in a second wave -- and each was then held for the life of this
-process: our keep-alive binding and, from Android 12, the system's own session for our client
-(`TextToSpeechManagerPerUserService` binds the engine `BIND_AUTO_CREATE | BIND_SCHEDULE_LIKE_TOP_APP` and unbinds only
-when the client goes). Now `startNextInitEngine` starts the engines a language, an app voice (switch on) or Google mode
-is set up on, plus the phone language's (walk position 0, `usedEnginePkgs`); the rest are DORMANT: in the pool at -1,
-no client, no binding, no start, so Android may reclaim them. They count as settled for the startup walk (it ends when
-the engines in use have answered) and there is no second wave. One is woken the moment something NEEDS it -- a
-language or an app voice loading with it (`awaitEngineStarting` / `awaitAppEngineStarting` -> `wakeIfDormant`), the
-Test button (which now waits like an app voice), a language finding its engine not ready (`recoverEngineNotReadyMain`,
-which the backup search also uses) -- with restoreEngine's own client build through the system, its 30 s watchdog, and
-the keep-alive binding beside it; the load waits for it as for any engine starting (`waking` covers the hop to the main
-looper, the restore's state 1 the rest), and from then on it is held like the others. An EVENT about a dormant engine
-(a package change, Easy Voice chosen, `rearmRestore`, `enginePackageChanged`) wakes nothing: nothing of ours holds it.
-A scan that finds an engine the pool lacks adds it held only when something uses it, else dormant. Stated: the
-process-start scan still reads every engine's voices once, through its own short-lived client, and lets it go.
+**Why the regression showed in the last two updates and not the one before.** What decides whether an engine's
+service survives an update of Easy Voice is what the DYING process held: the install force-stops it, and AOSP
+`ActiveServices.killServicesLocked` takes every connection of that process away at once (#49). Build 1042 was the
+first whose process held only the engines a language used; it was the dying process for the first time in the update
+1042 -> 1043, and again in 1043 -> 1044 -- exactly the two updates after which Google went silent again. The engines
+it no longer held include other TTS apps that bind Google themselves (a router such as AutoTTS, installed on the
+owner's phone): through build 1041 our process bound them AND started them (keepEngineStarted, #49), so their own
+clients of Google outlived our death; with them unheld, Google's service lived only by its own started state. What
+breaks inside Google, and whether its started state holds, is its own closed code: no harness can show it, and none
+was written up as proof. The rule is the build that worked.
 
-**2. NOT done: `BIND_ABOVE_CLIENT`.** AOSP `ProcessServiceRecord.modifyRawOomAdj` makes the BINDING app one level less
-important (VISIBLE to PERCEPTIBLE) when it binds with that flag, so under memory pressure Easy Voice would be killed
-before its engines -- and a screen reader fails over to another engine when its own one dies (#43). Never used.
+1. **Every engine is bound, built and started again** -- the engines in use first, the rest in the second wave once
+   those have answered (`startNextInitEngine`, `initFinished`, 2026-10-01). No `dormant`, no wake on need.
+2. **Never `BIND_ABOVE_CLIENT`.** AOSP `ProcessServiceRecord.modifyRawOomAdj` makes the BINDING app one level less
+   important (VISIBLE to PERCEPTIBLE), so under memory pressure Easy Voice would be killed before its engines -- and
+   a screen reader fails over when its own engine dies (#43).
+3. **The keep-alive binding is `bindService(intent, conn, BIND_AUTO_CREATE | BIND_IMPORTANT)`** -- no
+   `BIND_INCLUDE_CAPABILITIES`, no executor: its four callbacks arrive on the main looper as they did through 1041.
+4. (The Test button still waits for an engine that is still starting, as an app voice does -- `awaitAppEngineStarting`
+   with its own note; it no longer wakes anything.)
+5. **The Piper bridge binds its entry points in its own `JNI_OnLoad`** (`RegisterNatives`, one method per call): ART no
+   longer looks the three symbols up by name at their first call. A signature that ever drifted costs only that
+   binding; the exported `Java_*` names stay as the fallback (`piper_exports.map` exports `JNI_OnLoad` beside them).
 
-**3. `BIND_INCLUDE_CAPABILITIES` (Android 10+).** The keep-alive binding is `BIND_AUTO_CREATE | BIND_IMPORTANT` as
-always (the engine as important as Easy Voice, with its scheduling group: OomAdjuster.computeServiceHostOomAdjLSP);
-from API 29 it also carries `BIND_INCLUDE_CAPABILITIES`, so the engine gets the capabilities Easy Voice has at that
-moment (Context.java: "the bound app to get the same capabilities, as long as it has the required permissions") --
-while a screen of ours is in front the while-in-use ones, while the persistent notification's foreground service runs
-the foreground audio control (`capability |= cstate.getCurCapability()`). Network access Android gives a bound process
-anyway.
-
-**4. The binding's callbacks on their own thread (Android 10+), their work on the main looper.**
-`bindService(intent, flags, executor, connection)` (API 29) delivers the four callbacks on `EasyVoiceKeepAlive`; a
-plain bindService posts them to the main looper as ORDINARY messages (LoadedApk.ServiceDispatcher), which wait behind a
-frame's sync barrier while a screen of ours draws. From the executor they are posted with our ASYNC main handler
-(`keepAliveOnMain`, `keepAliveLost`), which passes it; the work itself (`onKeepAliveConnected`, `onKeepAliveLost`, the
-rebind) runs on the main looper in the order it always did. Below Android 10: the plain bindService, as before.
-**Measured and NOT done: handling a death's utterance at once on that thread.** tools/verify/speakpipe with that order
-modelled: 200,000 scenarios, 0 hangs, 0 wrong voices, silences 30 s shorter in all -- and 3 in which a chunk was SAID
-TWICE (the engine died just after finishing a chunk, and the death was handled before that chunk's own onDone came in:
-they come from two processes with no order between them, so the finished chunk counted as the one to say again
-elsewhere); 82 more differed only in the log's reason. The main looper's hop keeps that order, so the death keeps it.
-
-**5. The Piper bridge binds its entry points in its own `JNI_OnLoad`** (`RegisterNatives`, one method per call, as the
-core has since 2026-10-07): ART no longer looks the three symbols up by name at their first call (dlsym over the
-library's dynamic table) -- the first Piper sound after a cold start. A signature that ever drifted costs only that
-binding; the exported `Java_*` names stay as the fallback (`piper_exports.map` exports `JNI_OnLoad` beside them).
-
-**Enforced:** `invariants.sh` #42 (the unused engines dormant and counted settled, never started at the walk; an event
-does not wake one, a need does, the load wakes it and the wait sees `waking`; the keep-alive flags, capabilities and
-own thread from API 29; no BIND_ABOVE_CLIENT outside comments; the connect and death work on the main looper; the Piper
-JNI_OnLoad registers and is exported), seven selftest negatives; #29 now also reads `keepAliveLost` (a restore made
-there would be a death callback's), with a negative of its own. **Proof:** `tools/verify/restore/run.sh` ALL PASS
-(S7/S8/S8b/S17 rewritten: an unused engine stays dormant, a language's need wakes it, an event does not, the walk ends
-without it), `EV_NEG=holdall|eventwakes|noneedwake|nosettled` FAIL; `tools/verify/coldstart/run.sh` 417 cases ALL PASS
-(a load that wakes a dormant engine waits for it), `EV_NEG=nowake|nowaking` FAIL; `tools/verify/speakpipe/run.sh`
-200,000 scenarios vs HEAD 0 differ, 0 hangs, silences identical; invert ALL PASS; `tools/verify/registernatives/run.sh`
--- the core 8/8 and the Piper bridge 3/3 IDENTICAL to the compiled class, both bound on a real JVM through
-RegisterNatives alone, `EV_NEG=piper-sig|piper-noregister` FAIL; `tools/check/native-exports.sh` checks
-libeasyvoicepiper.so too. On a phone only: how soon Android reclaims a dormant engine, and the first word after a
-dormant engine is woken (its own start, as at any cold start).
+**Enforced:** `invariants.sh` #42 (the second wave is made and started; nothing named dormant or woken; the keep-alive
+binding is the plain one, with neither capabilities nor its own thread; no BIND_ABOVE_CLIENT outside comments; the Piper
+JNI_OnLoad registers and is exported), five selftest negatives. **Proof:** the service is build 1041's (c6fd349) but
+for the Test wait; `tools/verify/restore/run.sh` and `coldstart/run.sh` are 1041's again and ALL PASS (restore 16
+scenarios; coldstart 413 cases); `tools/verify/speakpipe/run.sh` 200,000 scenarios vs HEAD 0 differ, 0 hangs, silences
+identical; invert ALL PASS; `tools/verify/registernatives/run.sh` keeps the Piper half. On a phone only: Google after
+the next update -- and if it ever goes silent again, the owner's log (logging on before the update) says whether
+Google's start was refused ("Keep-alive: ... not started yet") in the process that died.
 
 ## 53. A Piper voice ONNX Runtime cannot open is never installed; the release ships the smaller ONNX Runtime, checked
 

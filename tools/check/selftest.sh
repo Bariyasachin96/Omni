@@ -145,9 +145,7 @@ run "#29 gate the reconnect hand-back on state again" "#29" \
 run "#29 drop an event that arrives mid-restore" "#29" \
     "perl -0pi -e 's/\\{ wrapper\\.restoreWanted = true; return \\}/{ return }/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callback again" "#29" \
-    "perl -0pi -e 's/keepAliveLost\\(pkg, rebind = false\\) \\} catch/keepAliveLost(pkg, rebind = false); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
-run "#29 restore from the death callbacks' main-looper hop" "#29" \
-    "perl -0pi -e 's/            onKeepAliveLost\\(pkg\\)\\n            if \\(rebind\\)/            onKeepAliveLost(pkg)\\n            restoreEngine(pkg, pkg)\\n            if (rebind)/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/onKeepAliveLost\\(pkg\\) \\} catch/onKeepAliveLost(pkg); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callbacks' shared body" "#29" \
     "perl -0pi -e 's/        onEngineProcessGone\\(pkg\\)\\n    \\}/        onEngineProcessGone(pkg)\\n        restoreEngine(pkg, pkg)\\n    }/' $K/EasyVoiceTtsService.kt"
 run "#29 leave a dead process's wrapper selectable" "#29" \
@@ -196,6 +194,10 @@ run "#36 the request goes out before the empty player starts" "#36" \
     "sed -i '/try { startKeeper(speaker) }/d' $K/PhoneSpeakerRoute.kt"
 run "#36 the speaking path calls the feature" "#36" \
     "sed -i 's/^        try { nativeRewarmTables() } catch (_: Throwable) {}$/&\\n        PhoneSpeakerRoute.sync(applicationContext)/' $K/EasyVoiceTtsService.kt"
+run "#36 the request is made again during a call" "#36" \
+    "sed -i 's/                if (am.mode != AudioManager.MODE_NORMAL) {/                if (false) {/' $K/PhoneSpeakerRoute.kt"
+run "#36 a device change is answered at once" "#36" \
+    "sed -i 's/\"the communication device changed\", immediate = false)/\"the communication device changed\", immediate = true)/' $K/PhoneSpeakerRoute.kt"
 run "#38 the phone language's in-app voice becomes the first engine" "#38" \
     "sed -i 's/defaultEngine != \"Disable\" \&\& !InAppVoices.isInApp(defaultEngine))/defaultEngine != \"Disable\")/' $K/EasyVoiceTtsService.kt"
 run "#38 a restore may take an in-app voice into the pool" "#38" \
@@ -220,18 +222,14 @@ run "#40 the tab label is a fixed size again" "#40" \
     "sed -i 's/^            autoSize = WholeWordsAutoSize(minFontSize = 6.sp, maxFontSize = labelStyle.fontSize)$/            softWrap = true/' $K/MainActivity.kt"
 run "#40 the auto-size lets a word break across lines" "#40" \
     "sed -i 's/ \&\& laid.multiParagraph.intrinsics.minIntrinsicWidth <= constraints.maxWidth$//' $K/MainActivity.kt"
-run "#42 an unused engine is started again at a cold start" "#42" \
-    "sed -i 's/for (myIndex in rest) { enginePool\[myIndex\].state = -1; enginePool\[myIndex\].dormant = true }/for (myIndex in rest) startEngineClient(myIndex)/' $K/EasyVoiceTtsService.kt"
-run "#42 an event wakes a dormant engine" "#42" \
-    "sed -i '/^        \/\/ A dormant engine (not held, 2026-12-09) is woken only by a need for$/,+2{/^        if (wrapper.dormant) return$/d}' $K/EasyVoiceTtsService.kt"
-run "#42 a language's need does not wake a dormant engine" "#42" \
-    "sed -i '/^            if (wrapper.dormant) { wakeDormantMain(wrapper); return }$/d' $K/EasyVoiceTtsService.kt"
-run "#42 the wait misses a wake on its way" "#42" \
-    "sed -i 's/settling = wrapper.state == 0 || wrapper.state == 1 || wrapper.waking; break/settling = wrapper.state == 0 || wrapper.state == 1; break/' $K/EasyVoiceTtsService.kt"
+run "#42 an unused engine is left unheld again" "#42" \
+    "sed -i 's/        secondWave = (0 until count).filter { it !in first }/        secondWave = emptyList()/' $K/EasyVoiceTtsService.kt"
+run "#42 the second wave is never started" "#42" \
+    "sed -i 's/            for (myIndex in rest) startEngineClient(myIndex)$/            rest.size/' $K/EasyVoiceTtsService.kt"
 run "#42 BIND_ABOVE_CLIENT is used" "#42" \
-    "sed -i 's/val flags = android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT$/val flags = android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_ABOVE_CLIENT/' $K/EasyVoiceTtsService.kt"
-run "#42 no own callback thread from Android 10" "#42" \
-    "sed -i 's/bindService(intent, flags or android.content.Context.BIND_INCLUDE_CAPABILITIES, keepAliveExecutor, conn)/bindService(intent, conn, flags)/' $K/EasyVoiceTtsService.kt"
+    "sed -i 's/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_ABOVE_CLIENT)/' $K/EasyVoiceTtsService.kt"
+run "#42 the keep-alive gets capabilities again" "#42" \
+    "sed -i 's/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_INCLUDE_CAPABILITIES)/' $K/EasyVoiceTtsService.kt"
 run "#42 the Piper bridge binds nothing at load" "#42" \
     "sed -i 's/        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);/        (void) methods;/' app/src/main/cpp/piper_bridge.c"
 run "#43 a download installs a voice ONNX Runtime refuses" "#43" \

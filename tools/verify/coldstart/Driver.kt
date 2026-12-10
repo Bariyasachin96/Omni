@@ -12,8 +12,7 @@ object LangStore { val map = HashMap<String, String>(); fun engineFor(lang: Stri
 class FakePrefs { fun toIso3(s: String) = s }
 // the code since 2026-10-08 calls IsoCodes.kt's iso3OfCode; the same identity
 fun iso3OfCode(s: String) = s
-class EngineWrapper(raw: String) { val pkg = raw.replace("-", "").replace("_", ""); val rawPkg = raw; @Volatile var state = 0; @Volatile var dormant = false; @Volatile var waking = false }
-object InAppVoices { fun isInApp(p: String) = false }
+class EngineWrapper(raw: String) { val pkg = raw.replace("-", "").replace("_", ""); @Volatile var state = 0 }
 class Svc {
     val mayAwaitEngine = ThreadLocal<Boolean>()
     val prefs = FakePrefs()
@@ -24,19 +23,6 @@ class Svc {
     @Volatile var synthesisGeneration = 0
     @Volatile var destroyed = false
     val enginePool = ArrayList<EngineWrapper>()
-    // The main looper, for a dormant engine's wake (2026-12-09): the hop takes
-    // a while (mainDelay), then the start is made -- the restore in flight
-    // (state 1) -- or refused (wakeRefused: the engine stays -1).
-    @Volatile var mainDelay = 100L
-    @Volatile var wakeRefused = false
-    val wakes = java.util.concurrent.atomic.AtomicInteger()
-    fun onMainThread(block: () -> Unit) { val t = Thread { Thread.sleep(mainDelay); Looper.main.set(true); block() }; t.isDaemon = true; t.start() }
-    fun wakeDormantMain(wrapper: EngineWrapper) {
-        wakes.incrementAndGet()
-        if (wrapper.dormant) { wrapper.dormant = false; if (!wakeRefused) wrapper.state = 1 }
-        wrapper.waking = false
-        engineSettled()
-    }
 //LIFTED//
 }
 
@@ -85,40 +71,6 @@ fun main() {
     run { case(); val s = setup(mapOf("com.other" to 0)); check("11 not in pool", returned(waiter(s, "hin"), 1000)); check("11 empty lang", returned(waiter(s, ""), 1000)); check("11 no engine", returned(waiter(s, "xyz"), 1000)) }
     // 12. dead engine (state -1): no wait -- only a start or a restore is waited for
     run { case(); val s = setup(mapOf("com.google.tts" to -1)); check("12 dead engine, no wait", returned(waiter(s, "hin"), 1000)) }
-    // 14. a dormant engine (not held, 2026-12-09): the waiter wakes it and waits through
-    //     the hop to the main looper and the start, and returns when it is ready
-    run {
-        case(); val s = setup(mapOf("com.google.tts" to -1)); s.enginePool[0].dormant = true
-        val t = waiter(s, "hin")
-        check("14 waits for the wake", !returned(t, 60))
-        check("14 keeps waiting through the start", !returned(t, 150))
-        check("14 woken once", s.wakes.get() == 1)
-        s.enginePool[0].state = 2; s.engineSettled()
-        check("14 returns when it is ready", returned(t, 3000))
-    }
-    // 15. a dormant engine of another language: no wake, no wait
-    run {
-        case(); val s = setup(mapOf("com.google.tts" to 2, "com.elo_quence" to -1)); s.enginePool[1].dormant = true
-        check("15 other language's dormant engine, no wait", returned(waiter(s, "hin"), 1000))
-        Thread.sleep(150)
-        check("15 not woken", s.wakes.get() == 0 && s.enginePool[1].dormant)
-    }
-    // 16. the start is refused on the main looper: the waiter returns (the load then fails as before)
-    run {
-        case(); val s = setup(mapOf("com.google.tts" to -1)); s.enginePool[0].dormant = true; s.wakeRefused = true
-        val t = waiter(s, "hin")
-        check("16 returns when the start was refused", returned(t, 3000))
-    }
-    // 17. two languages on one dormant engine at once: one wake, both wait, both return
-    run {
-        case(); val s = setup(mapOf("com.google.tts" to -1)); s.enginePool[0].dormant = true
-        val a = waiter(s, "hin"); val b = waiter(s, "guj")
-        check("17 both wait", !returned(a, 60) && !returned(b, 10))
-        Thread.sleep(200)
-        check("17 one start", s.enginePool[0].state == 1 && !s.enginePool[0].dormant)
-        s.enginePool[0].state = 2; s.engineSettled()
-        check("17 both return", returned(a, 3000) && returned(b, 3000))
-    }
     // 13. random histories: several engines, waiters on random languages, random settle / fail /
     //     restore / interrupt / new-utterance / destroy events. Every waiter returns, and none
     //     returns while its own engine is still 0 or 1 with nothing else having ended the wait.

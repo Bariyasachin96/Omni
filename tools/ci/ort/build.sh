@@ -118,11 +118,21 @@ for abi in armeabi-v7a arm64-v8a; do
 done
 
 # The official package of the same release, checked against Maven Central's own
-# checksum, for its Java API, manifest and headers.
-base=https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION
+# checksum, for its Java API, manifest and headers. Maven Central rate-limits at
+# times (429); Google's mirror of Maven Central serves the same files and
+# checksums and is asked when Maven Central does not answer.
+fetch() {  # fetch <repository path> <destination>
+  local base
+  for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+    curl -fsSL --retry 3 -o "$2" "$base/$1" && return 0
+  done
+  return 1
+}
+path=com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION
 for ext in aar pom; do
-  curl -fsSL --retry 5 -o "$WORK/official.$ext" "$base.$ext"
-  want=$(curl -fsSL --retry 5 "$base.$ext.sha1" | cut -c1-40)
+  fetch "$path.$ext" "$WORK/official.$ext" && fetch "$path.$ext.sha1" "$WORK/official.$ext.sha1" ||
+    { echo "could not fetch the official $ext" >&2; exit 1; }
+  want=$(cut -c1-40 "$WORK/official.$ext.sha1")
   have=$(sha1sum "$WORK/official.$ext" | cut -c1-40)
   if [ "$want" != "$have" ]; then
     echo "official.$ext: sha1 $have, Maven Central says $want" >&2

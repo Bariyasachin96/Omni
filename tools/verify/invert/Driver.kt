@@ -82,8 +82,6 @@ class Svc {
         var refusedLasting = false
         var refusedIso3: String? = null
         var refusedWhy: String? = null
-        // not held (2026-12-09): appEngineUsable counts it as usable
-        var dormant = false
         fun stop() {}
         fun shutdown() {}
         fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }

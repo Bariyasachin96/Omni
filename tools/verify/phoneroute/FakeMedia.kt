@@ -1,0 +1,300 @@
+// android.media stand-ins plus Broker: a model of AOSP's AudioDeviceBroker
+// communication-route rules, read in frameworks/base services/core/java/com/
+// android/server/audio/AudioDeviceBroker.java (android13-release,
+// android14-release, android15-release, android16-release):
+//   * addCommunicationRouteClient puts a request FIRST (removing the same
+//     binder's old one); removeCommunicationRouteClient takes it out by binder.
+//   * topCommunicationRouteClient: the audio-mode owner's request if there is a
+//     mode owner (a call, a voice chat); else the FIRST request -- on Android 15+
+//     only while it is active (CommunicationRouteClient.isActive: privileged, or
+//     its uid plays or records); else none.
+//   * Android 15+: a request added while inactive, or one whose uid stops
+//     playing, is counted active for CHECK_CLIENT_STATE_DELAY_MS (6 s) and then
+//     looked at again (setForceCommunicationClientStateAndDelayedCheck).
+//   * getCommunicationDevice: the top request's device, else the phone
+//     strategy's own (the earpiece here).
+//   * a player counts while STARTED and not muted by its own volume
+//     (AudioPlaybackConfiguration.isActive); getActivePlaybackConfigurations
+//     hands an app only the active ones, anonymized (usage kept), and
+//     getActiveRecordingConfigurations keeps the audio source.
+// Every callback an app registered is posted to the one queue Q.
+@file:Suppress("unused", "UNUSED_PARAMETER")
+package android.media
+
+object Q {
+    private val queue = ArrayDeque<Runnable>()
+    fun post(r: Runnable) { queue.addLast(r) }
+    // Runs everything queued, and what that queues; false if it never settles.
+    fun drain(limit: Int = 100000): Boolean {
+        var n = 0
+        while (queue.isNotEmpty()) {
+            if (++n > limit) { queue.clear(); return false }
+            queue.removeFirst().run()
+        }
+        return true
+    }
+    fun clear() = queue.clear()
+}
+
+class AudioDeviceInfo(val type: Int) {
+    companion object {
+        const val TYPE_BUILTIN_EARPIECE = 1
+        const val TYPE_BUILTIN_SPEAKER = 2
+        const val TYPE_WIRED_HEADSET = 3
+        const val TYPE_WIRED_HEADPHONES = 4
+        const val TYPE_BLUETOOTH_SCO = 7
+        const val TYPE_BLUETOOTH_A2DP = 8
+        const val TYPE_BLE_HEADSET = 26
+        const val TYPE_BLE_SPEAKER = 27
+        const val TYPE_BLE_BROADCAST = 30
+    }
+}
+
+abstract class AudioDeviceCallback {
+    open fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {}
+    open fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {}
+}
+
+class AudioAttributes private constructor(val usage: Int, val contentType: Int) {
+    class Builder {
+        private var usage = 0
+        private var content = 0
+        fun setUsage(u: Int): Builder { usage = u; return this }
+        fun setContentType(c: Int): Builder { content = c; return this }
+        fun build() = AudioAttributes(usage, content)
+    }
+    companion object {
+        const val USAGE_MEDIA = 1
+        const val USAGE_VOICE_COMMUNICATION = 2
+        const val USAGE_VOICE_COMMUNICATION_SIGNALLING = 3
+        const val USAGE_ASSISTANCE_ACCESSIBILITY = 11
+        const val CONTENT_TYPE_SPEECH = 1
+    }
+}
+
+class AudioFormat private constructor() {
+    class Builder {
+        fun setEncoding(e: Int) = this
+        fun setSampleRate(r: Int) = this
+        fun setChannelMask(m: Int) = this
+        fun build() = AudioFormat()
+    }
+    companion object {
+        const val CHANNEL_OUT_MONO = 4
+        const val ENCODING_PCM_16BIT = 2
+    }
+}
+
+class AudioPlaybackConfiguration(val audioAttributes: AudioAttributes)
+class AudioRecordingConfiguration(val clientAudioSource: Int)
+
+class MediaRecorder {
+    class AudioSource { companion object { const val MIC = 1; const val VOICE_COMMUNICATION = 7 } }
+}
+
+// A player as AudioService's PlaybackActivityMonitor sees it.
+class Player(val uid: Int, val usage: Int) {
+    var started = false
+    // false: muted by its own volume or the like -- or an OEM that does not count
+    // a player that never plays a sample (Sim's `keeperCounted`)
+    var counted = true
+    fun active() = started && counted
+}
+class Recording(val uid: Int, val source: Int)
+
+// Our app's AudioTrack: a player of the app's uid. The keeper is the only one.
+class AudioTrack private constructor(val usage: Int) {
+    private val player = Player(Broker.APP_UID, usage)
+    var state = STATE_INITIALIZED
+    var playState = PLAYSTATE_STOPPED
+    fun setPreferredDevice(d: AudioDeviceInfo?): Boolean = true
+    fun play() {
+        playState = PLAYSTATE_PLAYING
+        player.counted = Broker.keeperCounted
+        player.started = true
+        Broker.players.add(player)
+        Broker.playbackChanged()
+    }
+    fun release() {
+        if (state == STATE_UNINITIALIZED) return
+        state = STATE_UNINITIALIZED
+        playState = PLAYSTATE_STOPPED
+        Broker.players.remove(player)
+        Broker.playbackChanged()
+        Broker.tracksReleased++
+    }
+    class Builder {
+        private var usage = 0
+        fun setAudioAttributes(a: AudioAttributes): Builder { usage = a.usage; return this }
+        fun setAudioFormat(f: AudioFormat) = this
+        fun setTransferMode(m: Int) = this
+        fun setBufferSizeInBytes(n: Int) = this
+        fun build(): AudioTrack { Broker.tracksMade++; return AudioTrack(usage) }
+    }
+    companion object {
+        const val STATE_UNINITIALIZED = 0
+        const val STATE_INITIALIZED = 1
+        const val PLAYSTATE_STOPPED = 1
+        const val PLAYSTATE_PLAYING = 3
+        const val MODE_STREAM = 1
+        fun getMinBufferSize(rate: Int, ch: Int, enc: Int) = 1280
+    }
+}
+
+object Broker {
+    const val APP_UID = 100
+    var version = 35
+    var keeperCounted = true
+    class Client(val cb: Any, val uid: Int, var device: Int, val privileged: Boolean) {
+        var playbackActive = false
+        var recordingActive = false
+        var forced = false
+        fun active(v: Int) = if (v < 35) true else (privileged || playbackActive || recordingActive || forced)
+    }
+    val clients = ArrayList<Client>()
+    val players = ArrayList<Player>()
+    val recordings = ArrayList<Recording>()
+    var mode = AudioManager.MODE_NORMAL
+    var modeOwnerUid = 0
+    val outputs = arrayListOf(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE), AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+    // the 6 s checks waiting (AudioDeviceBroker's MSG_CHECK_COMMUNICATION_ROUTE_CLIENT_STATE)
+    val pendingChecks = LinkedHashSet<Client>()
+    var lastDispatched: Int? = null
+    var tracksMade = 0
+    var tracksReleased = 0
+    // our process's AudioManager listeners
+    val deviceCallbacks = ArrayList<AudioDeviceCallback>()
+    val commListeners = ArrayList<AudioManager.OnCommunicationDeviceChangedListener>()
+    val modeListeners = ArrayList<AudioManager.OnModeChangedListener>()
+    val playbackCallbacks = ArrayList<AudioManager.AudioPlaybackCallback>()
+    val recordingCallbacks = ArrayList<AudioManager.AudioRecordingCallback>()
+    var ourRequests = 0
+    // Sim's look at each request our app makes (who asked, and while what).
+    var onOurRequest: () -> Unit = {}
+
+    fun reset(v: Int, counted: Boolean) {
+        version = v; keeperCounted = counted
+        clients.clear(); players.clear(); recordings.clear(); pendingChecks.clear()
+        mode = AudioManager.MODE_NORMAL; modeOwnerUid = 0
+        outputs.clear(); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)); outputs.add(AudioDeviceInfo(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        lastDispatched = null; tracksMade = 0; tracksReleased = 0; ourRequests = 0
+        deviceCallbacks.clear(); commListeners.clear(); modeListeners.clear(); playbackCallbacks.clear(); recordingCallbacks.clear()
+    }
+
+    fun top(): Client? {
+        if (modeOwnerUid != 0) return clients.firstOrNull { it.uid == modeOwnerUid }
+        val first = clients.firstOrNull() ?: return null
+        return if (first.active(version)) first else null
+    }
+    fun commDevice(): Int = top()?.device ?: AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+
+    // The communication device changed: every listener hears it.
+    fun routeChanged() {
+        val now = commDevice()
+        if (now == lastDispatched) return
+        lastDispatched = now
+        for (l in commListeners.toList()) Q.post { l.onCommunicationDeviceChanged(AudioDeviceInfo(now)) }
+    }
+
+    fun add(cb: Any, uid: Int, device: Int, privileged: Boolean) {
+        clients.removeAll { it.cb === cb }
+        val c = Client(cb, uid, device, privileged)
+        c.playbackActive = players.any { it.uid == uid && it.active() }
+        c.recordingActive = recordings.any { it.uid == uid }
+        clients.add(0, c)
+        if (version >= 35 && !c.active(version)) { c.forced = true; pendingChecks.add(c) }
+        routeChanged()
+    }
+    fun remove(cb: Any) {
+        val c = clients.firstOrNull { it.cb === cb } ?: return
+        clients.remove(c); pendingChecks.remove(c)
+        routeChanged()
+    }
+
+    // updateCommunicationRouteClientsActivity, on every playback change.
+    fun playbackChanged() {
+        if (version >= 35) for (c in clients) {
+            val was = c.active(version)
+            val now = players.any { it.uid == c.uid && it.active() }
+            c.playbackActive = now
+            if (now) { c.forced = false; pendingChecks.remove(c) }
+            else if (was && !c.active(version)) { c.forced = true; pendingChecks.add(c) }
+        }
+        routeChanged()
+        val configs = players.filter { it.active() }.map { AudioPlaybackConfiguration(AudioAttributes.Builder().setUsage(it.usage).build()) }.toMutableList()
+        for (cb in playbackCallbacks.toList()) Q.post { cb.onPlaybackConfigChanged(configs) }
+    }
+    fun recordingChanged() {
+        if (version >= 35) for (c in clients) {
+            val now = recordings.any { it.uid == c.uid }
+            c.recordingActive = now
+            if (now) { c.forced = false; pendingChecks.remove(c) }
+        }
+        routeChanged()
+        val configs = recordings.map { AudioRecordingConfiguration(it.source) }.toMutableList()
+        for (cb in recordingCallbacks.toList()) Q.post { cb.onRecordingConfigChanged(configs) }
+    }
+    // Six seconds pass: the forced activity of each waiting request is looked at again.
+    fun sixSeconds() {
+        for (c in pendingChecks.toList()) c.forced = false
+        pendingChecks.clear()
+        routeChanged()
+    }
+    fun setMode(uid: Int, m: Int) {
+        if (m == mode && (m == AudioManager.MODE_NORMAL || uid == modeOwnerUid)) return
+        mode = m
+        modeOwnerUid = if (m == AudioManager.MODE_NORMAL) 0 else uid
+        routeChanged()
+        for (l in modeListeners.toList()) Q.post { l.onModeChanged(m) }
+    }
+    fun bluetooth(on: Boolean) {
+        val has = outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        if (on == has) return
+        val bt = AudioDeviceInfo(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        if (on) outputs.add(bt) else outputs.removeAll { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+        for (cb in deviceCallbacks.toList()) Q.post { if (on) cb.onAudioDevicesAdded(arrayOf(bt)) else cb.onAudioDevicesRemoved(arrayOf(bt)) }
+    }
+}
+
+class AudioManager {
+    fun interface OnCommunicationDeviceChangedListener { fun onCommunicationDeviceChanged(device: AudioDeviceInfo?) }
+    fun interface OnModeChangedListener { fun onModeChanged(mode: Int) }
+    abstract class AudioPlaybackCallback { open fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {} }
+    abstract class AudioRecordingCallback { open fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {} }
+
+    val mode: Int get() = Broker.mode
+    val communicationDevice: AudioDeviceInfo? get() = AudioDeviceInfo(Broker.commDevice())
+    val availableCommunicationDevices: List<AudioDeviceInfo> get() = Broker.outputs.filter { it.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+    val activePlaybackConfigurations: List<AudioPlaybackConfiguration>
+        get() = Broker.players.filter { it.active() }.map { AudioPlaybackConfiguration(AudioAttributes.Builder().setUsage(it.usage).build()) }
+    val activeRecordingConfigurations: List<AudioRecordingConfiguration>
+        get() = Broker.recordings.map { AudioRecordingConfiguration(it.source) }
+    fun getDevices(flags: Int): Array<AudioDeviceInfo> = Broker.outputs.toTypedArray()
+    fun setCommunicationDevice(device: AudioDeviceInfo): Boolean {
+        Broker.ourRequests++
+        Broker.onOurRequest()
+        Broker.add(this, Broker.APP_UID, device.type, false)
+        return true
+    }
+    fun clearCommunicationDevice() { Broker.remove(this) }
+    fun registerAudioDeviceCallback(cb: AudioDeviceCallback, handler: android.os.Handler?) {
+        Broker.deviceCallbacks.add(cb)
+        val now = Broker.outputs.toTypedArray()
+        Q.post { cb.onAudioDevicesAdded(now) }
+    }
+    fun unregisterAudioDeviceCallback(cb: AudioDeviceCallback) { Broker.deviceCallbacks.remove(cb) }
+    fun addOnCommunicationDeviceChangedListener(executor: java.util.concurrent.Executor, l: OnCommunicationDeviceChangedListener) { Broker.commListeners.add(l) }
+    fun removeOnCommunicationDeviceChangedListener(l: OnCommunicationDeviceChangedListener) { Broker.commListeners.remove(l) }
+    fun addOnModeChangedListener(executor: java.util.concurrent.Executor, l: OnModeChangedListener) { Broker.modeListeners.add(l) }
+    fun removeOnModeChangedListener(l: OnModeChangedListener) { Broker.modeListeners.remove(l) }
+    fun registerAudioPlaybackCallback(cb: AudioPlaybackCallback, handler: android.os.Handler?) { Broker.playbackCallbacks.add(cb) }
+    fun unregisterAudioPlaybackCallback(cb: AudioPlaybackCallback) { Broker.playbackCallbacks.remove(cb) }
+    fun registerAudioRecordingCallback(cb: AudioRecordingCallback, handler: android.os.Handler?) { Broker.recordingCallbacks.add(cb) }
+    fun unregisterAudioRecordingCallback(cb: AudioRecordingCallback) { Broker.recordingCallbacks.remove(cb) }
+    companion object {
+        const val GET_DEVICES_OUTPUTS = 2
+        const val MODE_NORMAL = 0
+        const val MODE_IN_CALL = 2
+        const val MODE_IN_COMMUNICATION = 3
+    }
+}

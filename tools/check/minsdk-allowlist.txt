@@ -61,9 +61,24 @@ PhoneSpeakerRoute.kt:it
 # below it a short chunk is filled out with silence as before.
 InAppPlayer.kt:S
 InAppPlayer.kt:setStartThresholdInFrames
-# The keep-alive binding's capability flag and its callbacks on their own thread
-# (2026-12-09): Context.BIND_INCLUDE_CAPABILITIES and bindService(Intent, int,
-# Executor, ServiceConnection) are API 29, used only in bindKeepAlive29, its own
-# @RequiresApi(Q) method, reached only behind SDK_INT >= Build.VERSION_CODES.Q.
-EasyVoiceTtsService.kt:BIND_INCLUDE_CAPABILITIES
-EasyVoiceTtsService.kt:Q
+# The phone-speaker request made again when another app's request hides it
+# (2026-12-10): the communication-device and mode listeners (API 31), the
+# playback callback and configurations (API 26), the device Android uses for
+# communication (API 31) -- all in
+# PhoneSpeakerRoute's @RequiresApi(TIRAMISU) members (recheck, inVoiceSession,
+# voicePlayer, voiceRecording, Watch33), reached only through sync33 behind
+# SDK_INT >= TIRAMISU: the switch is not even shown below Android 13.
+PhoneSpeakerRoute.kt:AudioPlaybackCallback
+PhoneSpeakerRoute.kt:AudioPlaybackConfiguration
+PhoneSpeakerRoute.kt:OnCommunicationDeviceChangedListener
+PhoneSpeakerRoute.kt:OnModeChangedListener
+PhoneSpeakerRoute.kt:activePlaybackConfigurations
+PhoneSpeakerRoute.kt:addOnCommunicationDeviceChangedListener
+PhoneSpeakerRoute.kt:addOnModeChangedListener
+PhoneSpeakerRoute.kt:audioAttributes
+PhoneSpeakerRoute.kt:communicationDevice
+PhoneSpeakerRoute.kt:registerAudioPlaybackCallback
+PhoneSpeakerRoute.kt:removeOnCommunicationDeviceChangedListener
+PhoneSpeakerRoute.kt:removeOnModeChangedListener
+PhoneSpeakerRoute.kt:type
+PhoneSpeakerRoute.kt:unregisterAudioPlaybackCallback

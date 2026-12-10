@@ -23,10 +23,7 @@ def fun(name):
     if not m: sys.exit("no fun " + name)
     i = m.start(); head = text[i:text.index("\n", i)]
     return head if (head.rstrip().endswith("}") or "{" not in head) else block(i)
-NAMES = ["engineSettled", "awaitEngineStarting", "awaitEngineSettled", "normPkg"]
-# A dormant engine (not held, 2026-12-09) is woken by the waiter itself.
-if re.search(r"^[ \t]*(?:private )?fun wakeIfDormant\(", text, re.M): NAMES.append("wakeIfDormant")
-body = "\n".join(fun(n) for n in NAMES)
+body = "\n".join(fun(n) for n in ["engineSettled", "awaitEngineStarting", "awaitEngineSettled", "normPkg"])
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper").replace("android.os.SystemClock", "SystemClock")
 neg = os.environ.get("EV_NEG", "")
 def breaks(old, new):
@@ -38,9 +35,5 @@ if neg == "nostop": breaks("&& !isStopped ", "")
 if neg == "norestore": breaks("wrapper.state == 0 || wrapper.state == 1", "wrapper.state == 0")
 if neg == "nogate": breaks("mayAwaitEngine.get() != true || ", "")
 if neg == "nogeneration": breaks("generation == synthesisGeneration && ", "")
-# the waiter does not wake a dormant engine (2026-12-09)
-if neg == "nowake": breaks("        wakeIfDormant(rawPkg)\n        awaitEngineSettled(rawPkg, \"\")", "        awaitEngineSettled(rawPkg, \"\")")
-# the wait does not count a wake still on its way to the main looper
-if neg == "nowaking": breaks("wrapper.state == 0 || wrapper.state == 1 || wrapper.waking; break", "wrapper.state == 0 || wrapper.state == 1; break")
 with open(out, "w", encoding="utf-8") as f:
     f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body))

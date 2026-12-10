@@ -8,7 +8,47 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A SMALLER ONNX RUNTIME BUILT WITH ITS OWN TOOLS; A VOICE IT CANNOT OPEN IS NEVER INSTALLED; TAB "MODES"; SWIPE ONLY BETWEEN THE FOUR TABS; ABOUT'S BUTTONS AT ITS FOOT (owner, 2026-12-10, latest)
+## BUILD 1042'S BINDING UNDONE (GOOGLE AFTER AN UPDATE); THE PHONE-SPEAKER REQUEST COMES BACK; 1043 AND 1044 GREEN (owner, 2026-12-10, latest)
+*"last do update Mein ... binding wala Jo Hai vah Sahi tarike se nahin hua hai ... application update ke bad Google
+TTS kam kar raha tha but ab ... fir se gadbadi ho gai hai"*, and *"Bluetooth audio wala ... kabhi phone mein a Jata
+Hai Kabhi speaker Mein ... jyadatar ... TalkBack ka ... speaker per Chala Jata Hai"*. docs/INVARIANTS.md **#52**
+(rewritten) and **#44**, invariants.sh **#42** (rewritten) and **#36**.
+- **Builds 1043 and 1044 completed green and released** (the owner had asked why they had not: they were still in
+  their first ONNX Runtime build, ~1 h 20 min, CI's cache empty). Both carry ONNX Runtime's own smaller build -- its
+  Gradle AAR packaging ran on CI with the runner's JDK 17 (build.sh's `JAVA_HOME_17_X64`; AGP 7.4.2's jlink step
+  fails on JDK 21, measured here). 1044: arm64 37,860,477, armeabi-v7a 31,405,524, universal 57,997,576 bytes.
+  build.sh now fetches the official AAR/POM from Maven Central, else Google's mirror of it
+  (maven-central.storage-download.googleapis.com, the same files and .sha1), tested here through a real 429.
+- **The binding batch of 2026-12-09 is UNDONE (items 1, 3, 4)**: every installed engine is bound, built and started
+  again (two waves), the keep-alive is `bindService(intent, conn, BIND_AUTO_CREATE | BIND_IMPORTANT)` on the main
+  looper -- no dormant engines, no BIND_INCLUDE_CAPABILITIES, no executor. Kept: no BIND_ABOVE_CLIENT (item 2),
+  Piper's RegisterNatives (item 5), and the Test button waiting for a starting engine. The service is build 1041's
+  (c6fd349) but for that wait; restore/coldstart harnesses back to 1041's. **Why it showed in exactly the last two
+  updates:** whether an engine's service survives an update is decided by what the DYING process held (the install
+  force-stops it; ActiveServices.killServicesLocked drops all its connections), and 1042 was first the dying process
+  in 1042 -> 1043. Its unheld engines include other TTS apps that bind Google themselves (AutoTTS is on the owner's
+  phone); through 1041 our process bound AND started them, so their clients of Google outlived our death. Google's
+  own side is closed code: not proven, stated. If Google is ever silent after an update again, the log with logging
+  on BEFORE the update (the dying process's "Keep-alive: ... started as well / not started yet") is the next step.
+- **Phone-speaker route, the bug read in AOSP:** AudioDeviceBroker (android13-16) honours, with no mode owner, only
+  the NEWEST communication request (and from 15 only while active); any app asking after us (a voice note at the
+  ear, a VoIP call, an app that never clears) hid ours while its process lived, and ours was never asked again. Now
+  `PhoneSpeakerRoute` listens (OnCommunicationDeviceChangedListener, OnModeChangedListener, device callback, own
+  thread "EasyVoiceRoute") and asks again when the device is not the built-in speaker: never during a call/voice
+  chat (mode not NORMAL; the return to NORMAL asks), never while another app talks (voice-communication player or
+  recording; its end is waited for with playback/recording callbacks registered only meanwhile), and a device
+  change ALONE only at the next playback change (an app asks for its device just before it talks -- answering at
+  once would put its voice note on our speaker); the screen reader's next sentence is such a change. No clock.
+- **Proof:** NEW `tools/verify/phoneroute/run.sh` -- the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a model of
+  AudioDeviceBroker's rules (FakeMedia.kt), 20,000 histories x 60 events, Android 13-16: speaker held at 4,590 of
+  4,590 sentences (HEAD 3,987: 603 on Bluetooth), 0 requests while someone talked, 0 of 18,844 "ask the earpiece,
+  then talk" taken, 0 double or idle requests, all settled, one empty player at most; `EV_NEG=nolisten|nomode|
+  nosession|atonce` FAIL. Binding undo: restore 16 scenarios and coldstart 413 ALL PASS, speakpipe 200,000 vs HEAD
+  0 differ / 0 hangs / silences identical, invert ALL PASS. Gradle compile 0/0; minSdk: the API 26/29/31 route calls
+  are in `@RequiresApi(TIRAMISU)` members, allowlisted. On a phone only: Google after the next update; the route
+  with the owner's own apps.
+
+## A SMALLER ONNX RUNTIME BUILT WITH ITS OWN TOOLS; A VOICE IT CANNOT OPEN IS NEVER INSTALLED; TAB "MODES"; SWIPE ONLY BETWEEN THE FOUR TABS; ABOUT'S BUTTONS AT ITS FOOT (owner, 2026-12-10)
 The owner's `/goal` of 2026-12-10, seven points: *"Puri application ke andar ... Kuchh Bhi bag Mile Kuchh Bhi gap ...
 usko fix karna hai"*; *"configuration Mein Jaate Hain FIR Jo donon system voice Mein bich mein jo swiping Hoti Hai vah
 swiping nahin rakhni hai"*; *"cotton ko routine ki baat kar raha hun"*; *"jo native module se ho sakta hai vah sab Kuchh
@@ -114,6 +154,7 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
   file. On a phone only: the arm libraries' first Piper word (CI's emulator jobs use the official package).
 
 ## ONLY THE ENGINES IN USE ARE HELD; KEEP-ALIVE CAPABILITIES AND ITS OWN THREAD; PIPER BINDS AT LOAD; CONFIGURATION TAB WITH TWO TABS, DOWNLOAD VOICES TAB, DONATE IN ABOUT (owner, 2026-12-09)
+**ITEMS 1, 3 AND 4 BELOW WERE UNDONE ON 2026-12-10** (section at the top: Google silent after an update again). Item 5 and the UI stand.
 *"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka recommendments hai ki second wala nahin karna hai to mat kariye"*
 (the binding list of 2026-12-08: items 1, 3, 4, 5 done, item 2 not), *"donate wali screen alag se nahin about wali screen
 Mein Hi"*, *"download voiceis wala uska alag se tab rakhiye"*, *"Pura Ek tab Hona chahie configuration tab ... Upar ki
