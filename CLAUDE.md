@@ -4,7 +4,7 @@
 - **App name**: Easy Voice — Android TTS screen reader for 100% blind users
 - **Goal**: an accurate, fast multi-language TTS router of our OWN design (owner, 2026-11-03: *"auto TTS wala Tarika Kuchh Nahin apna hai"*). It began as a port of AutoTTS (com.vnspeak.autotts) and the sections below record that; matching AutoTTS is no longer the goal.
 - **Source**: real files under `app/`, checked in. Edit them directly.
-- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.2`** (since 2026-12-03: *"yah final release ... Play Store per update karne wala hun"*; it changes only on the owner's word)
+- **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.3`** (since 2026-12-10: *"varjan jo hai tu se three kar dena theek hai 1.3 kar dena"*; 1.2 from 2026-12-03; it changes only on the owner's word)
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
@@ -14,7 +14,9 @@ usko fix karna hai"*; *"configuration Mein Jaate Hain FIR Jo donon system voice 
 swiping nahin rakhni hai"*; *"cotton ko routine ki baat kar raha hun"*; *"jo native module se ho sakta hai vah sab Kuchh
 native Se Hi Kariye ... data store se bhi badhiya Koi native hai"*; *"application ki jo size hai vah bahut jyada ... koi
 bhi function Aisa Na Ho ki work na Karen ... file size bhi kam ho"*; About: *"user guide aur Telegram ... donation Ke
-Niche ... copyright ke just Upar"*; *"Modes rakhna hai"*. versionName stays **1.2**. docs/INVARIANTS.md **#53** (new)
+Niche ... copyright ke just Upar"*; *"Modes rakhna hai"*; and, later the same day, *"varjan ... 1.3 kar dena"* --
+**versionName 1.3** -- with *"aapane poochha hai to han bilkul ISI tarike se build karo"*: ONNX Runtime **without its
+telemetry** (`--no_telemetry`), the question this section asked. docs/INVARIANTS.md **#53** (new)
 and **#50**, invariants.sh **#43** (new) and **#40**.
 - **UI:** the first tab is **"Modes"** (`tab_modes`; its heading was already "Modes"). A swipe walks the FOUR main tabs
   only; Configuration's two tabs are chosen on its own row and the last one chosen is kept (`configTab`,
@@ -24,7 +26,8 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
 - **SIZE, measured on build 1042 (arm64 APK 55.0 MB):** `libonnxruntime.so` **36.3 MB** -- the official ONNX Runtime
   1.32.0 AAR carries NNAPI, XNNPACK and, since 1.24, WebGPU/Dawn, plus every operator (1.23 was 19.2 MB);
   `espeak-ng-data.zip` 9.6 MB (`ru_dict` alone 5.08 MB of it; the dictionaries no catalog voice uses today are 0.88 MB
-  and stay: the catalog is fetched at run time, and a new voice in another language would find none);
+  and stay: the catalog is fetched at run time, and a new voice in another language would find none; recompressed with
+  zopfli below);
   `libeasyvoice.so` 6.5 MB (CLD2's full tables, the owner's 2026-09-08 choice); dex 1.6 MB.
 - **`tools/ci/ort/`, ONNX Runtime's own tooling:** `build.sh` builds the catalog's ONNX Runtime release with its own
   `tools/ci_build/build.py` (Release, LTO, `--disable_ml_ops`, no NNAPI/XNNPACK/WebGPU, `--include_ops_by_config
@@ -36,8 +39,16 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
   settings.gradle.kts); CI caches it per ONNX Runtime/NDK/CMake/minSdk + the build's own files; if it cannot be built
   the APKs ship the official package and the release notes say so. `tools/check/ort-inside.sh` (CI, every APK):
   the official library exports `OrtSessionOptionsAppendExecutionProvider_Nnapi`, ours does not; wrong kind = FAIL.
-  **Measured: arm64 36,307,776 -> 21,434,304 bytes, armeabi-v7a 25,791,800 -> 14,545,100** (stored uncompressed: APKs
-  about arm64 55.0 -> 40.1 MB, armeabi-v7a 44.3 -> 33.1, universal 87.6 -> 61.5; CI's first run shows the real ones).
+  **Measured, with no telemetry (below): arm64 36,307,776 -> 19,658,016 bytes (-46%), armeabi-v7a 25,791,800 ->
+  13,354,652 (-48%)** (21,434,304 / 14,545,100 with telemetry compiled in).
+  **RELEASE APKs BUILT HERE, end to end** (both ABIs built with build.sh's exact flags, packed by package_aar.py, the
+  app's own `assembleRelease -PevAbiSplit -PevOrtRepo`, a throwaway key, deleted): **arm64 54,995,131 -> 37,811,325
+  bytes (-31%), armeabi-v7a 44,314,510 -> 31,356,358 (-29%), universal about 87.6 MB -> 57,981,179 (-34%)** --
+  the zopfli eSpeak data included; ort-inside "smaller" on all three, 16 KB alignment (ELF and APK offset) and the
+  native exports check pass; our JNI library exports the SAME 179 `Java_*` entry points as the official one and
+  imports only `OrtGetApiBase` and the CPU provider, which our runtime exports (`@@VERS_1.32.0`). The one step not
+  run here is ONNX Runtime's own Gradle AAR packaging, attached to its JNI target, which Maven Central rate-limits
+  (429) in this container: build.sh retries ONLY such transient network failures (gradle-retry.sh's rule).
   **Proof, RUN not only read: `tools/verify/ortreduced/run.sh`** builds the same operator set for this desktop (ONNX
   Runtime's build.py, Linux x86_64) and runs the app's own Piper code on it (`tools/verify/piper`, new `EV_ORT_NATIVE`
   = ONNX Runtime's `onnxruntime.native.path`): **ALL PASS with the official run's numbers** -- ids 21,567 pieces
@@ -48,10 +59,21 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
   Statically too: every node of the 7 signature models (every operator signature of the catalog ONNX Runtime opens;
   the 8th is haaniye's) has a kernel in the reduced registrations: 40,205 nodes, 0 missing (without CumSum: caught);
   Gradle merges ours with the property, the official without it, and an empty repository fails loudly; both arm64
-  libraries 16 KB aligned; our JNI library imports only OrtGetApiBase and the CPU provider. CI's first run (one to two
-  hours, then seconds from its cache) is the only place it is built end to end.
-  **Asked, NOT done: `--no_telemetry`** (0.3 MB) -- the build tooling refused it as needing the owner's word; question
-  in the report. Not possible: a minimal build (it loads only .ort models; downloads are .onnx).
+  libraries 16 KB aligned. CI's first run takes one to two hours more, then seconds from its cache.
+  **No telemetry either (`--no_telemetry`: 1.78 MB more on arm64, 1.19 MB on armeabi-v7a, measured)**: asked in the
+  report, because the build tooling had refused it as needing the owner's word; the owner answered *"han bilkul ISI
+  tarike se build karo"*. Read at the source first: on Android the telemetry is Microsoft's 1DS event SDK with a Java
+  `ai.onnxruntime.telemetry.HttpClient` whose eight natives live in libonnxruntime.so (`android_telemetry_jni.cc`); its
+  ONLY caller is ONNX Runtime's `TelemetryInitializer` provider, which the app's manifest has removed since 2026-11-25,
+  and `setTelemetry(false)` (the app's call) goes through the C API, present either way. So nothing the app runs
+  changes but the size -- and invariants #43 fails if the manifest ever lets that provider back while the build has no
+  telemetry (it would fail at the app's start). The desktop proof above ran with telemetry compiled in; telemetry is
+  no kernel, and `tools/verify/ortreduced` now builds without it, as CI does.
+  Not possible: a minimal build (it loads only .ort models; downloads are .onnx).
+- **eSpeak NG's data, recompressed with zopfli** (`tools/ci/espeak.sh`, `EV_ESPEAK_ZOPFLI=1` in CI's build job;
+  AdvanceCOMP's `advzip` from Ubuntu's archive): the same deflate format java.util.zip reads, **9,613,713 -> 9,168,606
+  bytes**, deterministic (same bytes twice); every one of the 373 entries unpacked by ZipInputStream -- the app's own
+  reader -- identical to the zlib zip's (a truncated copy fails). No advzip: the zlib zip ships and the run warns.
 - **BUG FOUND AND FIXED: a voice ONNX Runtime cannot open was offered, downloaded and never spoke.** The fp16
   collection's `fa_IR-haaniye-low` runs CumSum on float16 under opset 13 (whose CumSum takes no float16): ONNX Runtime
   1.32 refuses it, ORT_INVALID_GRAPH. Now a download asks ONNX Runtime to open the model before marking it installed
@@ -82,10 +104,14 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
   `currentRunRequest`); ALL PASS again on the official runtime with the documented numbers.
 - **Proof:** gradle-compile app + androidTest + baselineprofile 0/0; invariants ALL HOLD (#43 new: the download's open
   check before the marker and its ensureActive, the on-phone check on the split thread, the four refusal codes, both
-  release builds given `$EV_ORT_ARG`, ort-inside.sh run, the exclusive repository, the ops config used); selftest
-  EVERY CHECK FIRES (five new #43 negatives); check-all ALL PASS (lint No issues); the Piper code the harness lifts is
-  byte-identical to HEAD's. On a phone only: the arm builds themselves (CI's first run makes them; its emulator jobs
-  use the official package), and the first word of a Piper voice on them.
+  release builds given `$EV_ORT_ARG`, ort-inside.sh run, the exclusive repository, the ops config used, the
+  TelemetryInitializer kept out while there is no telemetry, the release's eSpeak data recompressed); selftest EVERY
+  CHECK FIRES (six new #43 negatives); check-all ALL PASS (lint No issues); the Piper code the harness lifts is
+  byte-identical to HEAD's. **Sweep of everything changed since the last bug hunt (4f01e3c..HEAD: the service,
+  player, Piper engine/voices/screens, About, the tabs, the bridge):** one bug (the voice above); checked and sound:
+  every activity the app starts is declared, the keep-alive executor shuts down after the unbinds, an engine's start
+  refusal is handled per cause, the sherpa-onnx adoption runs off the main thread and checks hashes before taking a
+  file. On a phone only: the arm libraries' first Piper word (CI's emulator jobs use the official package).
 
 ## ONLY THE ENGINES IN USE ARE HELD; KEEP-ALIVE CAPABILITIES AND ITS OWN THREAD; PIPER BINDS AT LOAD; CONFIGURATION TAB WITH TWO TABS, DOWNLOAD VOICES TAB, DONATE IN ABOUT (owner, 2026-12-09)
 *"han Sabhi kar dijiye Baki Jo aap bol rahe hain aapka recommendments hai ki second wala nahin karna hai to mat kariye"*

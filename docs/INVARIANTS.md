@@ -2112,11 +2112,17 @@ is removed (`PiperVoices.delete`: the rows change, a language on it moves at the
 WebGPU/Dawn compiled in, every operator of every domain; 1.23 was 19.2 MB), two thirds of the APK's native code. The
 app adds no execution provider and runs Piper's models on the CPU. CI's build job makes the same release with ONNX
 Runtime's own build script and operator reduction (`tools/ci/ort/build.sh`: `tools/ci_build/build.py`, Release, LTO,
-`--disable_ml_ops`, `--include_ops_by_config tools/ci/ort/ops.config`) and packs our two libraries into the official
-AAR (`package_aar.py`); the operators are every catalog model's (`scan_catalog_ops.py`, 398 models: 59 operators at
+`--disable_ml_ops`, `--no_telemetry`, `--include_ops_by_config tools/ci/ort/ops.config`) and packs our two libraries
+into the official AAR (`package_aar.py`); the operators are every catalog model's (`scan_catalog_ops.py`, 398 models: 59 operators at
 ai.onnx opsets 13/15/16/17/18 and com.microsoft Gelu) plus what the optimizer can create, at those opsets, and every
-other non-ML domain whole (`make_ops_config.py`). arm64 36,307,776 -> 21,434,304 bytes, armeabi-v7a 25,791,800 ->
-14,545,100. Gradle takes it with `-PevOrtRepo=<dir>`, from that repository ONLY (`exclusiveContent` in
+other non-ML domain whole (`make_ops_config.py`). arm64 36,307,776 -> 19,658,016 bytes, armeabi-v7a 25,791,800 ->
+13,354,652; the release APKs, built here end to end with it, arm64 54,995,131 -> 37,811,325 bytes and armeabi-v7a
+44,314,510 -> 31,356,358 (with eSpeak NG's data recompressed by zopfli, 9,613,713 -> 9,168,606, every entry unpacked by
+ZipInputStream identical). **No telemetry** (owner, 2026-12-10, asked first): ONNX Runtime's Android telemetry is the
+1DS SDK with `ai.onnxruntime.telemetry.HttpClient`, whose natives a `--no_telemetry` library does not have; their one
+caller is ONNX Runtime's `TelemetryInitializer` provider, which the manifest removes -- and must keep removing, or the
+app would fail at its start. Our JNI library exports the official one's 179 `Java_*` entry points exactly and imports
+only `OrtGetApiBase` and the CPU provider. Gradle takes it with `-PevOrtRepo=<dir>`, from that repository ONLY (`exclusiveContent` in
 settings.gradle.kts: a build that asked for it cannot quietly take the official one), for the APKs and the bundle
 alike; without the property (local builds, the emulator jobs) the official package comes from Maven Central. If it
 cannot be built the release ships the official package and its notes say which (`EV_ORT`). Every APK is checked for
@@ -2135,5 +2141,6 @@ libraries are 16 KB aligned; our JNI library imports only OrtGetApiBase and the 
 could not run would be refused at download by the check above (NOT_IMPLEMENTED), not fail at every word. **Enforced:**
 `invariants.sh` #43 (the download's check before the marker and its ensureActive; the on-phone check on the split
 thread; the four refusal codes; `$EV_ORT_ARG` on both release builds; ort-inside.sh run; the exclusive repository; the
-ops config used), five selftest negatives. On a phone only: the smaller library speaking every voice (CI's emulator
+ops config used; with no telemetry, the TelemetryInitializer still removed; the release's eSpeak data recompressed),
+six selftest negatives. On a phone only: the smaller library speaking every voice (CI's emulator
 jobs use the official package).

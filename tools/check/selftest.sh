@@ -244,6 +244,8 @@ run "#43 a missing kernel is no refusal" "#43" \
     "sed -i '/OrtErrorCode.ORT_NOT_IMPLEMENTED/d' $K/PiperEngine.kt"
 run "#43 the bundle ignores the smaller ONNX Runtime" "#43" \
     "sed -i 's/gradle-retry.sh bundleRelease \$EV_ORT_ARG/gradle-retry.sh bundleRelease/' .github/workflows/build.yml"
+run "#43 ONNX Runtime's telemetry provider is back while its natives are gone" "#43" \
+    "sed -i '/onnxruntime_telemetry_initializer/{n;s/tools:node=\"remove\"/tools:node=\"merge\"/}' app/src/main/AndroidManifest.xml"
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \

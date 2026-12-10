@@ -83,4 +83,18 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
 os.replace(tmp, dest)
 print("espeak-ng-data.zip: %d files, %d bytes" % (len(names), os.path.getsize(dest)))
 EOF
+# THE RELEASE'S DATA, RECOMPRESSED WITH ZOPFLI (owner, 2026-12-10: "file size bhi
+# kam ho"). EV_ESPEAK_ZOPFLI=1 (CI's build job) has AdvanceCOMP's advzip rewrite
+# every entry with zopfli: the same deflate format java.util.zip reads (the app
+# unpacks it with ZipInputStream), 4.6% smaller -- 9,613,713 -> 9,168,606 bytes,
+# measured; every one of the 373 entries unpacked by ZipInputStream identical --
+# and deterministic, so the zip stays reproducible. About a minute. Without
+# advzip the zlib zip above is kept and the run says so: a build is never lost to it.
+if [ "${EV_ESPEAK_ZOPFLI:-}" = 1 ]; then
+  if command -v advzip > /dev/null; then
+    advzip --recompress --shrink-insane --iter 15 "$ZIP"
+  else
+    echo "::warning::advzip is missing; the eSpeak NG data keeps zlib's compression (about 445 KB larger)"
+  fi
+fi
 echo "$COMMIT" > "$OUT/espeak-ng-data.version"

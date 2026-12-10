@@ -262,6 +262,8 @@ Central) in a Maven repository Gradle takes with `-PevOrtRepo=<dir>`, from there
 - `scan_catalog_ops.py` reads every catalog model's operators with range requests into `catalog-ops.txt`. Re-run it
   when the catalog gains a source; then `make_ops_config.py` writes `ops.config` (the catalog's operators and what
   the optimizer can create, at the catalog's opsets; every other non-ML domain whole).
+- `build.sh` retries ONNX Runtime's build only on a transient network failure (gradle-retry.sh's rule): ONNX
+  Runtime's own Gradle AAR packaging, attached to its JNI library, fetches from Maven Central.
 - `mirror_deps.py` (local only) git-clones the dependencies into ONNX Runtime's mirror layout
   (`ORT_DEPS_MIRROR`) where GitHub's archive downloads are refused, as in this container.
 - `ort-inside.sh` says which ONNX Runtime an APK carries (the official library exports

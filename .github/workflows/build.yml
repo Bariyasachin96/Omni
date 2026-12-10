@@ -88,7 +88,11 @@ jobs:
       # stops with "eSpeak NG is missing" and the assets check fails.
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
-        run: bash tools/ci/espeak.sh
+        # The release's data is recompressed with zopfli (tools/ci/espeak.sh,
+        # EV_ESPEAK_ZOPFLI): AdvanceCOMP's advzip from Ubuntu's own archive.
+        run: |
+          for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq advancecomp && break; sleep $((i * 10)); done
+          EV_ESPEAK_ZOPFLI=1 bash tools/ci/espeak.sh
 
       # THE SMALLER ONNX RUNTIME (owner, 2026-12-10: "native Optimisation ... koi
       # bhi function ... work na kare aisa na ho ... file size bhi kam ho").

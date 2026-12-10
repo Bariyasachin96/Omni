@@ -19,11 +19,14 @@
 #   * the operators of tools/ci/ort/ops.config: every operator of every voice
 #     model the app can download, the ones ONNX Runtime's optimizer can create
 #     from them, and every contrib / layout kernel (make_ops_config.py says why);
+#   * no telemetry (--no_telemetry; owner, 2026-12-10: "han bilkul ISI tarike se
+#     build karo"): the app switched it off at run time anyway
+#     (OrtEnvironment.setTelemetry(false)), so nothing it did is lost and its
+#     event SDK (cpp_client_telemetry) is no longer in the library;
 #   * everything else as the official package: Release, LTO, the CPU kernels,
-#     MLAS and KleidiAI, telemetry compiled in (the app switches it off at run
-#     time, OrtEnvironment.setTelemetry(false), as it always has).
-# Measured (2026-12-10, NDK 30): arm64-v8a 36,307,776 -> 21,434,304 bytes,
-# armeabi-v7a 25,791,800 -> 14,545,100. Every node of every catalog model, as
+#     MLAS and KleidiAI.
+# Measured (2026-12-10, NDK 30): arm64-v8a 36,307,776 -> 19,658,016 bytes,
+# armeabi-v7a 25,791,800 -> 13,354,652 (21,434,304 and 14,545,100 with telemetry). Every node of every catalog model, as
 # loaded and as ORT_ENABLE_ALL optimizes it, has a kernel in the reduced build
 # (40,205 nodes, 0 missing; a config without CumSum is caught).
 #
@@ -77,18 +80,38 @@ fi
 mirror=()
 if [ -n "${ORT_DEPS_MIRROR:-}" ]; then mirror=(--cmake_deps_mirror_dir "$ORT_DEPS_MIRROR"); fi
 
-for abi in armeabi-v7a arm64-v8a; do
-  echo "== ONNX Runtime $VERSION for $abi"
+# ONNX Runtime's own Java build ends each ABI with Gradle packaging ITS OWN AAR
+# (onnxruntime_java.cmake attaches that step to the JNI library, unconditionally
+# on Android), and that Gradle fetches its plugins from Maven Central. A
+# transient network failure there or in a dependency download (Maven Central's
+# 429, a reset connection) is retried, as tools/ci/gradle-retry.sh retries our
+# own Gradle; any other failure stops at once.
+TRANSIENT='Could not (find|resolve|GET|HEAD|download)|status code 429|Too Many Requests|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway|Failed to download|Could not resolve host|Couldn.t connect to server'
+build_abi() {
   (cd "$WORK/src" && "$WORK/venv/bin/python" tools/ci_build/build.py \
-    --build_dir "$WORK/build/$abi" --config Release \
+    --build_dir "$WORK/build/$1" --config Release \
     --android --android_sdk_path "$SDK" --android_ndk_path "$NDK" \
-    --android_abi "$abi" --android_api "$MIN_SDK" \
+    --android_abi "$1" --android_api "$MIN_SDK" \
     --build_shared_lib --build_java --skip_tests --parallel \
     --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto \
-    --disable_ml_ops --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
     --allow_running_as_root \
     --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
     ${mirror[@]+"${mirror[@]}"})
+}
+for abi in armeabi-v7a arm64-v8a; do
+  echo "== ONNX Runtime $VERSION for $abi"
+  log="$WORK/build-$abi.log"
+  for attempt in 1 2 3; do
+    if build_abi "$abi" 2>&1 | tee "$log"; then break; fi
+    if [ "$attempt" -lt 3 ] && grep -qE "$TRANSIENT" "$log"; then
+      echo "ONNX Runtime $abi: a transient network failure (attempt $attempt of 3), trying again"
+      sleep $((attempt * 30))
+      continue
+    fi
+    echo "ONNX Runtime $abi did not build" >&2
+    exit 1
+  done
   mkdir -p "$WORK/jni/$abi"
   cp "$WORK/build/$abi/Release/libonnxruntime.so" "$WORK/build/$abi/Release/libonnxruntime4j_jni.so" "$WORK/jni/$abi/"
   ls -l "$WORK/jni/$abi"

@@ -4,8 +4,9 @@
 #   tools/verify/ortreduced/run.sh
 #
 # Builds tools/ci/ort's operator set for this desktop (Linux x86_64) with ONNX
-# Runtime's own build.py -- the flags of tools/ci/ort/build.sh without the
-# Android ones and without LTO, which changes no kernel -- and then:
+# Runtime's own build.py -- the flags of tools/ci/ort/build.sh (no telemetry
+# included) without the Android ones and without LTO, which changes no kernel --
+# and then:
 #   1. the voices tools/verify/piper uses open on it, and an operator outside
 #      the set (Det) is refused with ORT_NOT_IMPLEMENTED: the library in use IS the
 #      reduced one;
@@ -13,8 +14,9 @@
 #      ids, whole-model sound, the split, the streamed chunks, fp16 latents --
 #      against Piper itself on the official runtime. Must be ALL PASS with the
 #      same numbers as on the official library.
-# Measured 2026-12-10: ALL PASS, sound IDENTICAL (hi rohan 4,195,328 samples, en
-# kathleen 2,941,440), split and streamed differences equal to the official run's.
+# Measured 2026-12-10 (on a build with telemetry still compiled in -- telemetry is
+# no kernel): ALL PASS, sound IDENTICAL (hi rohan 4,195,328 samples, en kathleen
+# 2,941,440), split and streamed differences equal to the official run's.
 #
 #   ORT_HOST_WORK=<dir>     where the build goes (default tools/.cache/ort-host);
 #                           an existing build is reused
@@ -42,7 +44,7 @@ LIB=$WORK/build/Release/libonnxruntime.so
 if [ ! -f "$LIB" ]; then
   (cd "$WORK/src" && "$PY" tools/ci_build/build.py --build_dir "$WORK/build" --config Release \
     --build_shared_lib --skip_tests --parallel --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" \
-    --disable_ml_ops --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
     --allow_running_as_root --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
     ${mirror[@]+"${mirror[@]}"})
 fi

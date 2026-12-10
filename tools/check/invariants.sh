@@ -972,6 +972,14 @@ printf '%s\n' "$wf" | grep -q 'tools/check/ort-inside.sh "\$apk" "\$EV_ORT_KIND"
 grep -q 'includeModule("com.microsoft.onnxruntime", "onnxruntime-android")' settings.gradle.kts \
   || f43="$f43 the-smaller-ONNX-Runtime-is-not-the-only-source;"
 grep -q -- '--include_ops_by_config "$ROOT/tools/ci/ort/ops.config"' tools/ci/ort/build.sh || f43="$f43 the-build-keeps-every-operator;"
+# Without telemetry the library has no ai.onnxruntime.telemetry.HttpClient
+# natives; their one caller is ONNX Runtime's TelemetryInitializer provider, which
+# the manifest must keep removing, or the app would fail at its start.
+if grep -q -- '--no_telemetry' tools/ci/ort/build.sh; then
+  grep -A3 'android:name="ai.onnxruntime.TelemetryInitializer"' app/src/main/AndroidManifest.xml | grep -q 'tools:node="remove"' \
+    || f43="$f43 the-telemetry-provider-is-back-but-its-natives-are-gone;"
+fi
+printf '%s\n' "$wf" | grep -q 'EV_ESPEAK_ZOPFLI=1 bash tools/ci/espeak.sh' || f43="$f43 the-release-eSpeak-data-is-not-recompressed;"
 [ -z "$f43" ] \
   && ok "#43 a Piper voice ONNX Runtime cannot open is never installed; the smaller ONNX Runtime ships, checked" \
   || bad "#43$f43"
