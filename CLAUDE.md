@@ -54,6 +54,30 @@ invariants.sh **#43** and **#44** (new).
   Configuration keeps its chosen sub-tab) and `aboutScreen` (Donate, then Telegram and User guide, then the copyright,
   by bounds) ran on CI's emulator in builds 1043 and 1044, both green; MainActivity.kt, AboutActivity.kt and the
   device tests have not changed since 7667078 (build 1043). No KVM here, so no emulator in this container.
+- **And then run HERE, on the JVM, through Robolectric 4.18.1** (SDK 35, native graphics; set up for the run and taken
+  out again, NOTHING committed): `AccessibilityChecksTest` **58 of 58** (the swipe, About's order, the user guide, the
+  tab widths, every one-node and two-scheme check), and a smoke run **16 of 16** -- every screen opened, rotated twice,
+  sent back and forth and closed (ModeSettings in all six modes and an unknown one, Voice setup at indexes -1..99 and
+  for an app, App configuration for a known, an unknown and no app); CheckVoiceData / GetSampleText with odd extras
+  (GetSampleText answers LANG_NOT_SUPPORTED, #39); AppUpdatedReceiver; every engine-facing question with odd input; 50
+  interrupts during 30 utterances; and 409 utterances in all six modes with NO engine installed, every one ending. **The
+  recipe:** append to app/build.gradle.kts `android { testOptions { unitTests { isIncludeAndroidResources = true; all {
+  it.systemProperty("java.library.path", "<dir of tools/verify/registernatives' host libeasyvoice.so>"); it.maxHeapSize
+  = "3g" } } } }` and `testImplementation` robolectric 4.18.1 + the androidTest libraries (compose BOM, ui-test-junit4,
+  -accessibility, test.ext.junit, test.runner); copy the test to app/src/test with `@Config(sdk = [35])` and
+  `@GraphicsMode(NATIVE)`; run `./gradlew :app:testDebugUnitTest --tests ... --no-configuration-cache`. **Two
+  Robolectric differences:** its AppOps answers MODE_ALLOWED for any op nobody set (so `perAppTab` fails unless the seed
+  sets OPSTR_GET_USAGE_STATS to MODE_DEFAULT, as an emulator has it -- both ways probed: off without access, on with
+  it), and its clock stands still, so the service's Handler watchdogs fire only if the test moves it (`idleFor`). ATF's
+  own checks are a no-op there; CI's emulator job stays the gate for them.
+- **The Test button's wait, measured and read in AOSP:** a Test of a voice whose engine is still starting waits for it
+  (2026-12-09); with an engine that never answers, the utterance ended at that engine's 30 s init watchdog (28.8 s
+  measured). Meanwhile TalkBack's speech queues behind it: AOSP `stopForApp` -> `maybeRemoveCurrentSpeechItem` stops
+  only the CALLER's own current item, and the Test is Easy Voice's own. Bounded, and ended at once by pressing Test
+  again or leaving Voice setup (`shutdown()` stops our item). Left as designed.
+- **Release-only JNI breakage ruled out:** the R8 release dex keeps `EasyVoiceTtsService`'s 8 and `PiperNative`'s 3
+  native methods under their names with descriptors identical to the two RegisterNatives tables; the C++ finds only
+  those two app classes by name and calls no Java method; the one reflection is AOSP's own `mCurrentEngine`.
 - **Builds 1045 and 1046 not read** (rule 10). Locally the tree passes check-all and a release build.
 - **DataStore vs MMKV re-checked, unchanged:** MMKV 2.4.3 adds 1,147,888 bytes per arm64 APK and has no armeabi-v7a;
   settings are read once per process, so nothing gets faster; moving a blind user's settings to another store risks
