@@ -22,6 +22,7 @@ class Svc {
     @Volatile var isFlushed = false
     @Volatile var synthesisGeneration = 0
     @Volatile var destroyed = false
+    @Volatile var engineEventsTicks = 0L
     val enginePool = ArrayList<EngineWrapper>()
 //LIFTED//
 }

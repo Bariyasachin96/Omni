@@ -8,7 +8,38 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## PIPER'S UNFINISHED VOICE FOLDERS DELETED; eSPEAK DATA IN XZ (-2.0 MB EVERY APK); DETEKT'S BUG RULES OVER THE APP (2026-12-11, latest)
+## THE TEST BUTTON NO LONGER HOLDS THE SCREEN READER; eSPEAK DATA PACKED TIGHTER (-97,780 BYTES EVERY APK); DOWNLOAD HASHES THROUGH THE PLATFORM AND OKIO (2026-12-11, latest)
+The same goal's Stop hook, again: every gap fixed, the size down, hand-written code swapped for library code.
+docs/INVARIANTS.md **#55** (new) and **#53**, invariants.sh **#45** (new).
+- **BUG FIXED: Voice setup's Test held the screen reader's speech.** Its utterance waited on the service's synthesis
+  thread for a voice whose engine was still starting -- and that thread is the screen reader's too: AOSP stops only the
+  CALLER's own current item on a flush (`stopForApp` -> `maybeRemoveCurrentSpeechItem`, read in AOSP main), so the
+  reader queued behind the Test, up to the engine's 30 s init watchdog (28.8 s measured on the JVM). Now Voice setup
+  waits on its own screen with coroutines (`testWhenReady`: its test client's init, then
+  `EasyVoiceTtsService.engineEvents.first { !engineStarting(pkg) }`, the StateFlow `engineSettled()` ticks) and says the
+  Test once the engine has answered; a new press replaces a kept Test, Previous/Next and leaving drop it; the bypass
+  branch never waits. Pressing Test before the screen's own client was up used to lose the Test; it is kept now too.
+- **SIZE: the eSpeak data packed tighter, 7,165,236 -> 7,067,456 bytes (-97,780 in every APK)**: the other files, then
+  the dictionaries, each by size; xz `lc=4,pb=0`; the dictionary still 8 MiB (no more unpack memory). Same 373 files
+  byte for byte (espeakdata vs the old data and an independent reading), same SHA-256 when rebuilt, unpack time the
+  same within noise. `espeak.sh` rebuilds when its packing changes (`app/espeak/espeak-ng-data.recipe`, outside the
+  assets); `espeak-ng-data.version` stays the commit, so phones do not unpack again. Local release build (official
+  ONNX Runtime, throwaway key, deleted): arm64 52,513,891 -> **52,416,125** (-97,766), armeabi-v7a 41,833,278 ->
+  **41,735,517** (-97,761), universal 85,120,628 -> **85,022,855** (-97,773); native exports and 16 KB alignment ok.
+- **Library for hand-written code, swept visibly:** `PiperVoices` hashed a download with a read loop of its own and
+  wrote the hex with `"%02x".format` per byte; now the platform's `DigestInputStream` feeds the digest (the download
+  loop stays for Cancel and progress), Kotlin's `copyTo` reads a file into Okio's `blackholeSink`, and Okio's
+  `ByteString.hex()` writes the hex (Okio was already declared). Proof, the REAL old and new functions lifted side by
+  side: 71 files (0 B to 2.5 MB, the 64 KiB edges) x MD5 / SHA-256 / git blob SHA-1 / upper-case / no size / no hash:
+  1,912 checks, 0 wrong (damaged and wrong-size copies refused; a wrong hash refused with the same message naming the
+  true hash); the new code with DigestInputStream taken out: 100 wrong. **Kept, with the reason:** the numbered
+  DataStore keys read in a loop (no library form), PiperSplit's protobuf varints (no protobuf runtime in the app; one
+  would cost size; proven equal to Piper's own split), the URL path already `Uri.encode`, the zip already `copyTo`.
+- **Proof of the round:** Robolectric (set up for the run, not committed): device tests 58 of 58, smoke 16 of 16,
+  Test-wait 3 of 3; coldstart 413 ALL PASS; speakpipe 40,000 vs the commit before 0 differ; restore and piperfiles ALL
+  PASS; check-all ALL PASS (compile 0/0, lint No issues); selftest EVERY CHECK FIRES (108, four new for #45).
+
+## PIPER'S UNFINISHED VOICE FOLDERS DELETED; eSPEAK DATA IN XZ (-2.0 MB EVERY APK); DETEKT'S BUG RULES OVER THE APP (2026-12-11)
 The 2026-12-10 goal, kept open by its Stop hook: *"Kuchh Bhi bag Mile Kuchh Bhi gap Mile ... file size bhi kam ho ...
 native library ... aapko Khud likhane ki jarurat Nahin Hai"*. docs/INVARIANTS.md **#53** (the data) and **#54** (new),
 invariants.sh **#43** and **#44** (new).
@@ -70,7 +101,8 @@ invariants.sh **#43** and **#44** (new).
   sets OPSTR_GET_USAGE_STATS to MODE_DEFAULT, as an emulator has it -- both ways probed: off without access, on with
   it), and its clock stands still, so the service's Handler watchdogs fire only if the test moves it (`idleFor`). ATF's
   own checks are a no-op there; CI's emulator job stays the gate for them.
-- **The Test button's wait, measured and read in AOSP:** a Test of a voice whose engine is still starting waits for it
+- **SUPERSEDED the same day -- the Test now waits on its own screen (section at the top).** The record as it was:
+  **The Test button's wait, measured and read in AOSP:** a Test of a voice whose engine is still starting waits for it
   (2026-12-09); with an engine that never answers, the utterance ended at that engine's 30 s init watchdog (28.8 s
   measured). Meanwhile TalkBack's speech queues behind it: AOSP `stopForApp` -> `maybeRemoveCurrentSpeechItem` stops
   only the CALLER's own current item, and the Test is Easy Voice's own. Bounded, and ended at once by pressing Test

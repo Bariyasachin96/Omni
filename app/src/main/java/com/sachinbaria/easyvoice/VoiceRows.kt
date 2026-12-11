@@ -236,18 +236,25 @@ object VoiceRows {
         testClient: TextToSpeech?,
         sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
         appPkg: String = "",
-        onNoSample: () -> Unit = {}
+        onNoSample: () -> Unit = {},
+        // THE WAIT FOR A STARTING ENGINE IS THE SCREEN'S (2026-12-11): given the
+        // engine's package and a retry, it answers true when it has kept the
+        // Test to say it once that engine has answered (VoiceSetupActivity's
+        // testWhenReady), false to speak now. Null speaks at once, as before.
+        whenReady: ((String, () -> Unit) -> Boolean)? = null
     ) {
         val row = rows.firstOrNull()
         if (testClient == null || row == null) return
         val voiceLocale = row.locale
         val qualityTag = variant
         val fromEngine = if (sampleProvider == null) "" else {
-            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample) }
+            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady) }
             sampleProvider(row.pkg, voiceLocale, retry) ?: return
         }
         if (fromEngine.isEmpty()) { onNoSample(); return }
         val spoken = "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + (if (appPkg.isNotEmpty()) ":" + appPkg else "") + "]" + fromEngine
+        if (whenReady != null && whenReady(row.pkg) {
+                speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady) }) return
         testClient.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test")
     }
 }

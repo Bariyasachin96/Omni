@@ -18,11 +18,16 @@
 #    "file size bhi kam ho"): 9,168,606 bytes as the zopfli zip, 7,165,244 as
 #    this -- 2.0 MB less in every APK, the same 373 files byte for byte.
 #
-# Reproducible: files in sorted order with one fixed timestamp, and xz run on
+# Reproducible: files in a fixed order with one fixed timestamp, and xz run on
 # one thread with fixed options, so the same commit always gives the same bytes.
-# The dictionary is 8 MiB (the decoder holds that much while it unpacks, once):
-# one as large as the data (18 MiB) saves 33 KB more. Used by all three CI jobs
-# and by tools/bootstrap.sh. Every network step has its own timeout and three
+# The order is the other files, then the dictionaries, each group by size and
+# then by name, so dictionaries of a size sit together; with lc=4 and pb=0 (the
+# literal coder reads more of the byte before, and no 4-byte alignment) that is
+# 97,780 bytes less than names in order at xz's defaults (2026-12-11, measured:
+# lc=4 -27,696, pb=0 -22,460, both -49,816, plus the order -97,780 in all). The
+# dictionary stays 8 MiB, which the decoder holds while it unpacks, once: one
+# as large as the data (24 MiB) saves 33 KB more for 16 MiB more memory.
+# Used by all three CI jobs and by tools/bootstrap.sh. Every network step has its own timeout and three
 # tries.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -30,6 +35,12 @@ COMMIT=724808c5a83f9ef95fdd0db886ba7ba537ff224a
 SRC="$ROOT/app/src/main/cpp/espeak_src"
 OUT="$ROOT/app/espeak/assets/piper"
 ZIP="$OUT/espeak-ng-data.zip.xz"
+# How the data is packed, beside the eSpeak commit: a change to either builds it
+# again. Kept OUTSIDE the assets folder, so the APK never carries it, and apart
+# from espeak-ng-data.version, which the app reads to know when to unpack again
+# (the files are the same whatever the packing, so a phone need not).
+RECIPE="stored zip, other files then dictionaries by size; xz preset=9e,dict=8MiB,lc=4,pb=0"
+RECIPE_FILE="$ROOT/app/espeak/espeak-ng-data.recipe"
 
 have_commit() { [ -f "$SRC/CMakeLists.txt" ] && [ "$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" = "$COMMIT" ]; }
 
@@ -48,7 +59,8 @@ fi
 
 # The zlib or zopfli zip of the builds before 2026-12-11 must not ship beside it.
 rm -f "$OUT/espeak-ng-data.zip"
-if [ -f "$ZIP" ] && [ "$(cat "$OUT/espeak-ng-data.version" 2>/dev/null)" = "$COMMIT" ]; then
+if [ -f "$ZIP" ] && [ "$(cat "$OUT/espeak-ng-data.version" 2>/dev/null)" = "$COMMIT" ] \
+   && [ "$(cat "$RECIPE_FILE" 2>/dev/null)" = "$RECIPE" ]; then
   echo "eSpeak NG data for $COMMIT is already built"
   exit 0
 fi
@@ -81,7 +93,8 @@ for dirpath, dirnames, filenames in os.walk(root):
     for f in sorted(filenames):
         full = os.path.join(dirpath, f)
         names.append(os.path.relpath(full, build))
-names.sort()
+# The other files first, then the dictionaries; by size, then name.
+names.sort(key=lambda n: (n.endswith("_dict"), os.path.getsize(os.path.join(build, n)), n))
 with zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED) as z:
     for name in names:
         info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
@@ -91,7 +104,8 @@ with zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED) as z:
             z.writestr(info, fh.read())
 print("espeak-ng-data.zip: %d files, %d bytes stored" % (len(names), os.path.getsize(dest)))
 EOF
-xz -T1 -c --format=xz --check=crc64 --lzma2=preset=9e,dict=8MiB "$BUILD/espeak-ng-data.zip" > "$ZIP.tmp"
+xz -T1 -c --format=xz --check=crc64 --lzma2=preset=9e,dict=8MiB,lc=4,pb=0 "$BUILD/espeak-ng-data.zip" > "$ZIP.tmp"
 mv "$ZIP.tmp" "$ZIP"
 echo "espeak-ng-data.zip.xz: $(wc -c < "$ZIP") bytes"
 echo "$COMMIT" > "$OUT/espeak-ng-data.version"
+echo "$RECIPE" > "$RECIPE_FILE"

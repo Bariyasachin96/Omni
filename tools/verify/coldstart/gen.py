@@ -25,6 +25,9 @@ def fun(name):
     return head if (head.rstrip().endswith("}") or "{" not in head) else block(i)
 body = "\n".join(fun(n) for n in ["engineSettled", "awaitEngineStarting", "awaitEngineSettled", "normPkg"])
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper").replace("android.os.SystemClock", "SystemClock")
+# The companion's StateFlow tick (Voice setup's Test waits on it, 2026-12-11) is
+# counted here instead: the driver has no coroutines on its classpath.
+body = body.replace("engineEventsFlow.update { it + 1 }", "engineEventsTicks++")
 neg = os.environ.get("EV_NEG", "")
 def breaks(old, new):
     global body

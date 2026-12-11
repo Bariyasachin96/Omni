@@ -2174,6 +2174,17 @@ unpacks (a dictionary as large as the data saves 33 KB more). Proof: `tools/veri
 unpack, lifted from ensureEspeak, gives the 373 files of the old zip byte for byte (and of an independent xz + zipfile
 reading); `EV_NEG=noxz` FAILS; `tools/verify/piper` and `registernatives` read the new data: ALL PASS / IDENTICAL.
 
+**Packed tighter the same day: 7,165,236 -> 7,067,456 bytes (-97,780 in every APK).** The zip holds the other files
+first, then the dictionaries, each group by size and then name (dictionaries of a size sit together), and xz takes
+`lc=4,pb=0` (the literal coder reads more of the byte before; no 4-byte alignment). Measured on the same data: `lc=4`
+-27,696, `pb=0` -22,460, both -49,816, the order -97,780 in all; the dictionary stays 8 MiB, so the unpack holds no
+more memory (24 MiB would save 33 KB more for 16 MiB more). Rebuilt twice, the same SHA-256; the app's real unpack
+gives the 373 files of the old data byte for byte (`tools/verify/espeakdata` with `EV_REFERENCE` = the old data
+unpacked) and of an independent reading; unpack time the same within noise (old 877/983/925 ms, new 858/933/952 on
+this desktop). `espeak.sh` keeps how it packed (`app/espeak/espeak-ng-data.recipe`, outside the assets, so the APK
+never carries it) and builds again when that changes; `espeak-ng-data.version` stays the eSpeak commit, so a phone
+that unpacked the data does not again -- its files are the same.
+
 ## 54. Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched
 
 2026-12-11, the owner's whole-app sweep (*"Kuchh Bhi bag Mile Kuchh Bhi gap Mile"*). A Piper voice lives in
@@ -2199,3 +2210,31 @@ files, a download registered either way), every folder kept or deleted exactly a
 registering while the clean-up runs: 4,800 downloads, none of their files deleted after registering.
 `EV_NEG=nolock` (183 files lost), `noregcheck` (1,057 wrong), `nosplit` (115 voices taken), `keepall` (8,291 left) all
 FAIL. `invariants.sh` #44 and five selftest negatives.
+
+## 55. The Test button waits for a starting engine on Voice setup, never on the synthesis thread
+
+2026-12-11, the owner's goal (*"Kuchh chhoti si jagah per Bhi Koi gap Mile ... usko fix karna hai"*), found by running
+the real service on the JVM (Robolectric) and read in AOSP before the fix.
+
+- **What was wrong.** Voice setup's Test speaks through Easy Voice's own `TextToSpeech` client, and its utterance waited
+  inside `onSynthesizeText` for a voice whose engine was still starting (2026-12-09: heard instead of dropped). That
+  thread is the screen reader's too, and AOSP stops only the CALLER's own current item on a flush
+  (`TextToSpeechService.stopForApp` -> `maybeRemoveCurrentSpeechItem`, read in AOSP main), so the screen reader's speech
+  queued behind the Test -- up to the engine's 30 s init watchdog when the engine never answered (28.8 s measured).
+- **Now.** `VoiceRows.speakTest` asks `whenReady(enginePkg, retry)` before it speaks; Voice setup answers it
+  (`testWhenReady`): speak now when its test client is up and the engine is not starting
+  (`EasyVoiceTtsService.engineStarting`, the same state 0/1 the service's own wait reads), else keep the Test and wait
+  with coroutines -- `testClientReady.first { it }` (the client's own init, any status), then
+  `engineEvents.first { !engineStarting(pkg) }` -- and say it (`retry`). `engineEvents` is a StateFlow ticked by
+  `engineSettled()`, the event the service's own waits wake on. One Test is kept at a time: a new press replaces it,
+  Previous/Next and leaving the screen drop it. The service's bypass branch never waits for a Test.
+- **Kept, by design:** a screen reader's OWN utterance still waits for its language's engine after a cold start
+  (2026-10-01): its next swipe flushes it, because that item is the reader's own.
+
+Proof, on the JVM through Robolectric 4.18.1 with the real service (set up for the run, not committed): kept while the
+test client and Google were starting, a second press replacing the first, said exactly once when Google answered (at
+its init watchdog, 29,870 Android ms), said at once when the engine was not starting; dropped by Next language and by
+leaving the screen (3 of 3). The service's smoke run: the Test text no longer waits (it took 28,800 Android ms
+before). `tools/verify/coldstart` 413 ALL PASS (its lift counts the new tick), `EV_NEG=nonotify` still FAILS;
+`tools/verify/speakpipe` vs the commit before: 40,000 scenarios, 0 differ, 0 hangs, silences identical;
+`tools/verify/restore` ALL PASS; device tests 58 of 58. `invariants.sh` #45 and four selftest negatives.

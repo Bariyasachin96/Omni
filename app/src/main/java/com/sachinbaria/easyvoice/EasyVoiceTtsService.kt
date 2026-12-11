@@ -25,6 +25,7 @@ import androidx.core.text.getSpans
 import androidx.core.text.toSpannable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
 data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, var forcedEngine: String? = null, var forcedLocale: String? = null, var forcedVariant: String? = null) {
     // toIso3(lang) worked out once per chunk (owner, 2026-10-06): the prefetch,
     // the queue-ahead, speakChunk and onDone each converted the same chunk's
@@ -133,7 +134,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  so they do not wait.
     // ==========================================================================
     private val mayAwaitEngine = java.lang.ThreadLocal<Boolean>()
-    private fun engineSettled() { synchronized(syncLock) { syncLock.notifyAll() } }
+    // An engine answered (init, restore, its watchdog, onDestroy): the waits on
+    // syncLock wake, and so does Voice setup's Test, which waits on its own
+    // screen for this same event (engineEvents) instead of on the synthesis
+    // thread (2026-12-11).
+    private fun engineSettled() {
+        synchronized(syncLock) { syncLock.notifyAll() }
+        engineEventsFlow.update { it + 1 }
+    }
+    // Whether the pool holds this engine and it is still starting (0) or being
+    // restored (1) -- the same test awaitEngineSettled waits on.
+    private fun engineIsStarting(rawPkg: String): Boolean {
+        val norm = normPkg(rawPkg)
+        for (index in 0 until enginePool.size) {
+            val wrapper = enginePool[index]
+            if (wrapper.pkg == norm) return wrapper.state == 0 || wrapper.state == 1
+        }
+        return false
+    }
     private fun awaitEngineStarting(langCode: String?) {
         if (mayAwaitEngine.get() != true || langCode.isNullOrEmpty()) return
         if (android.os.Looper.getMainLooper().isCurrentThread) return
@@ -189,8 +207,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // events, the same syncLock. Not on the main thread. Unlike the language
     // load it also runs on the speak thread's next-chunk step, which holds no
     // lock there, so a wait is safe.
-    // Also the Test button's engine (2026-12-09): a voice tried on an engine
-    // that is still starting is heard instead of dropped.
+    // NOT the Test button's engine any more (2026-12-11). The Test utterance is
+    // Easy Voice's OWN request, and AOSP stops only the caller's own current
+    // item on a flush (TextToSpeechService.stopForApp ->
+    // maybeRemoveCurrentSpeechItem), so while it waited here the screen
+    // reader's speech queued behind it -- up to the engine's 30 s init
+    // watchdog when the engine never answered (measured 28.8 s on the JVM).
+    // Voice setup now waits for the engine on its own screen
+    // (VoiceSetupActivity.testWhenReady, on engineEvents) and speaks once it
+    // has settled; this thread never waits for a Test.
     private fun awaitAppEngineStarting(rawPkg: String, note: String = " (app voice)") {
         if (rawPkg.isEmpty() || android.os.Looper.getMainLooper().isCurrentThread) return
         awaitEngineSettled(rawPkg, note)
@@ -5751,8 +5776,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if ((bypassed || chunkAppVoice != null) && (chunk.forcedEngine != null || chunk.forcedLocale != null) && !appLoadedAhead) {
                 // After a cold start the app's engine may still be starting, as a
                 // language's may: wait for it the same way (awaitEngineStarting).
+                // The Test (bypassed) never waits here: Voice setup has already
+                // waited for its engine on its own screen (2026-12-11).
                 if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: "")
-                else if (bypassed) awaitAppEngineStarting(chunk.forcedEngine ?: "", " (Test)")
                 val forcedLocale = parseVoiceNameAsLocale(chunk.forcedLocale ?: "") ?: localeOf("")
                 loadVoice(chunk.forcedEngine ?: "", forcedLocale, chunk.forcedVariant ?: "", false, exact = chunkAppVoice != null)
             }
@@ -6162,6 +6188,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // it never keeps the service alive (the 2026-09-10 appCtx leak was a
         // STRONG static reference to it).
         @Volatile private var running: java.lang.ref.WeakReference<EasyVoiceTtsService>? = null
+        // THE TEST BUTTON WAITS ON ITS OWN SCREEN (2026-12-11). Ticks every
+        // time an engine of the running service answers (engineSettled); Voice
+        // setup collects it with coroutines and asks engineStarting again on
+        // each tick, so a Test of a voice whose engine is still starting is
+        // spoken once that engine has answered, and the synthesis thread --
+        // which the screen reader shares -- never waits for it.
+        private val engineEventsFlow = kotlinx.coroutines.flow.MutableStateFlow(0L)
+        @JvmStatic val engineEvents: kotlinx.coroutines.flow.StateFlow<Long> get() = engineEventsFlow
+        @JvmStatic fun engineStarting(rawPkg: String): Boolean {
+            if (rawPkg.isEmpty()) return false
+            val svc = running?.get() ?: return false
+            return try { svc.engineIsStarting(rawPkg) } catch (_: Throwable) { false }
+        }
         // Each instance's serial (orderOf), rising for the life of the process.
         private val nextInstanceSerial = java.util.concurrent.atomic.AtomicInteger()
         // ADPF's required target for one utterance's work (see boostSynthesisThread):

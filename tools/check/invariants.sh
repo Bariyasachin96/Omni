@@ -1020,6 +1020,30 @@ sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () 
   && ok "#44 Piper's unfinished voice folders are deleted, never one being downloaded; a deleted voice waits for its split" \
   || bad "#44$f44"
 
+# --- 45. the Test button never waits on the synthesis thread (2026-12-11) ---
+# That thread is the screen reader's too, and AOSP stops only the CALLER's own
+# current item on a flush (TextToSpeechService.stopForApp), so a Test -- Easy
+# Voice's own request -- waiting there for a starting engine held the screen
+# reader's speech behind it, up to that engine's 30 s init watchdog (28.8 s
+# measured on the JVM). The wait is Voice setup's: speakTest asks whenReady
+# before it speaks, VoiceSetupActivity waits on engineEvents with coroutines,
+# and engineSettled ticks engineEvents.
+f45=""
+svc45=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
+printf '%s\n' "$svc45" | grep -qE 'bypassed.*await|await[A-Za-z]*\([^)]*\(Test\)' \
+  && f45="$f45 the-Test-waits-on-the-synthesis-thread-again;"
+printf '%s\n' "$svc45" | sed -n '/private fun engineSettled() {/,/^    }/p' | grep -q 'engineEventsFlow.update' \
+  || f45="$f45 engineSettled-does-not-tick-engineEvents;"
+sed 's://.*::' "$KT/VoiceRows.kt" | sed -n '/fun speakTest(/,/^    }/p' | grep -q 'whenReady(row.pkg)' \
+  || f45="$f45 speakTest-speaks-without-asking-whenReady;"
+vsa45=$(sed 's://.*::' "$KT/VoiceSetupActivity.kt")
+printf '%s\n' "$vsa45" | grep -q 'EasyVoiceTtsService.engineEvents.first' || f45="$f45 Voice-setup-does-not-wait-on-engineEvents;"
+printf '%s\n' "$vsa45" | grep -q 'testWhenReady = ' || f45="$f45 Voice-setup-does-not-pass-the-gate;"
+printf '%s\n' "$vsa45" | grep -q 'pendingTest?.cancel(); pendingTest = null' || f45="$f45 a-kept-Test-is-never-dropped;"
+[ -z "$f45" ] \
+  && ok "#45 the Test waits for its engine on Voice setup, never on the synthesis thread" \
+  || bad "#45$f45"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

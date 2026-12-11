@@ -15,9 +15,15 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 class VoiceSetupActivity : EvActivity() {
     private var testTts: android.speech.tts.TextToSpeech? = null
     // State now, not a local, so Previous/Next can move within this one screen.
@@ -40,6 +46,16 @@ class VoiceSetupActivity : EvActivity() {
     private var pendingSampleKey: String? = null
     private var pendingSampleRetry: (() -> Unit)? = null
     private var pendingSampleLocale: java.util.Locale? = null
+    // THE TEST WAITS HERE, ON ITS OWN SCREEN (2026-12-11), not on the service's
+    // synthesis thread: that thread is the screen reader's too, and AOSP stops
+    // only the CALLER's own current item on a flush (stopForApp), so a Test
+    // waiting there for a starting engine held the screen reader's speech
+    // behind it -- up to the engine's 30 s init watchdog. testClientReady is
+    // set by the test client's own init (any status: an ERROR then fails the
+    // speak exactly as before); pendingTest is the one Test kept, dropped by
+    // a new press, by Previous/Next and by leaving the screen.
+    private val testClientReady = MutableStateFlow(false)
+    private var pendingTest: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // This screen persists in onPause, so it must not run with unloaded
@@ -51,7 +67,7 @@ class VoiceSetupActivity : EvActivity() {
         // a pause before it -- when VoiceRows.load has not run yet -- writes none
         // of them over a configuration changed since.
         LangStore.currentVoiceRows = emptyList()
-        testTts = android.speech.tts.TextToSpeech(this, null, BuildConfig.APPLICATION_ID)
+        testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
         sampleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
@@ -92,8 +108,12 @@ class VoiceSetupActivity : EvActivity() {
         // second one during startup meant the screen introduced itself twice.
         setContent {
             EasyVoiceTheme {
+                val testScope = rememberCoroutineScope()
                 val goTo: (Int) -> Unit = { target ->
                     if (target >= 0 && target < total) {
+                        // A Test still waiting for its engine belongs to the
+                        // language being left: dropped, never said later.
+                        pendingTest?.cancel(); pendingTest = null
                         // MUST persist before switching. persistVoiceSetup
                         // writes this screen's rows -- the language's own
                         // key with row 0 -- and reads LangStore.currentVoiceRows,
@@ -140,7 +160,8 @@ class VoiceSetupActivity : EvActivity() {
                     // One screen for both: with an app it sets that app's voice
                     // for its languages (VoiceScreen's appPkg).
                     key(langIndex) {
-                        VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName) { testTts }
+                        VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName,
+                            testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) }) { testTts }
                     }
                 }
             }
@@ -189,6 +210,22 @@ class VoiceSetupActivity : EvActivity() {
             pendingSampleKey = null; pendingSampleRetry = null; pendingSampleLocale = null
             ""
         }
+    }
+    // Answers false to speak now; true when the Test is kept, to be said (retry)
+    // once the test client is up and the voice's engine is no longer starting
+    // -- asked again at every engine event, so an engine that goes from its
+    // start into a restore is waited for again.
+    private fun testWhenReady(scope: CoroutineScope, enginePkg: String, retry: () -> Unit): Boolean {
+        pendingTest?.cancel()
+        pendingTest = null
+        if (testClientReady.value && !EasyVoiceTtsService.engineStarting(enginePkg)) return false
+        pendingTest = scope.launch {
+            testClientReady.first { it }
+            EasyVoiceTtsService.engineEvents.first { !EasyVoiceTtsService.engineStarting(enginePkg) }
+            pendingTest = null
+            retry()
+        }
+        return true
     }
     // setTitle fires a window-state-changed event, which is what announces the
     // language you just moved to. See the CLAUDE.md note on why this is used
@@ -254,6 +291,7 @@ class VoiceSetupActivity : EvActivity() {
     // shutdown() on an already-dead client is harmless, and the field is
     // cleared so a late speakTest cannot reach a shut-down engine.
     override fun onDestroy() {
+        pendingTest?.cancel(); pendingTest = null
         try { testTts?.shutdown() } catch (_: Exception) { }
         testTts = null
         super.onDestroy()

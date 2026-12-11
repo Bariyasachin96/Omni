@@ -258,6 +258,14 @@ run "#44 a download registers outside the lock" "#44" \
     "sed -i 's/synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }/downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }/' $K/PiperVoices.kt"
 run "#44 a deleted voice's folder goes beside its split" "#44" \
     "sed -i 's/splitThread.post { then() }/then()/' $K/PiperEngine.kt"
+run "#45 the Test waits on the synthesis thread again" "#45" \
+    "sed -i 's/^                if (chunkAppVoice != null) awaitAppEngineStarting(chunk.forcedEngine ?: \"\")\$/&\\n                else if (bypassed) awaitAppEngineStarting(chunk.forcedEngine ?: \"\", \" (Test)\")/' $K/EasyVoiceTtsService.kt"
+run "#45 an engine's answer no longer reaches the screen" "#45" \
+    "sed -i '/^        engineEventsFlow.update { it + 1 }\$/d' $K/EasyVoiceTtsService.kt"
+run "#45 speakTest speaks without asking whenReady" "#45" \
+    "sed -i 's/if (whenReady != null \&\& whenReady(row.pkg) {/if (whenReady != null \&\& false \&\& whenReady.toString().isEmpty() {/' $K/VoiceRows.kt"
+run "#45 Voice setup passes no gate" "#45" \
+    "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \

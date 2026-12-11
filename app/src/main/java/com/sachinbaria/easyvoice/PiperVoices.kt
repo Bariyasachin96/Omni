@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okio.ByteString.Companion.toByteString
+import okio.blackholeSink
+import okio.buffer
 import org.json.JSONObject
 
 // ==========================================================================
@@ -619,7 +623,10 @@ object PiperVoices {
         var received = 0L
         val conn = connect(voice.url(info.path))
         try {
-            conn.inputStream.use { input ->
+            // The platform's DigestInputStream feeds the digest as the bytes pass
+            // (2026-12-11; a digest.update of our own did it in this loop). The
+            // loop itself stays: it honours Cancel and reports the progress.
+            DigestInputStream(conn.inputStream, digest).use { input ->
                 part.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var lastShown = 0L
@@ -628,7 +635,6 @@ object PiperVoices {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
                         received += read
                         if (received - lastShown >= 256 * 1024) {
                             lastShown = received
@@ -638,7 +644,7 @@ object PiperVoices {
                 }
             }
         } finally { conn.disconnect() }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        val hash = digest.digest().toByteString().hex()
         if ((info.size >= 0 && received != info.size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
             part.delete()
             throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)
@@ -668,11 +674,13 @@ object PiperVoices {
         val expected = expectedHash(info)
         if (expected.isEmpty()) return true
         val digest = digestFor(info)
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) { val read = input.read(buffer); if (read < 0) break; digest.update(buffer, 0, read) }
+        // The platform's DigestInputStream feeds the digest, Kotlin's copyTo reads
+        // the file through it into Okio's blackhole, and Okio's ByteString writes
+        // the hex (2026-12-11: a read loop and "%02x".format of our own did both).
+        DigestInputStream(file.inputStream(), digest).use { input ->
+            blackholeSink().buffer().outputStream().use { input.copyTo(it, 64 * 1024) }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
+        return digest.digest().toByteString().hex().equals(expected, ignoreCase = true)
     }
 
     // ----- voices downloaded with the sherpa-onnx build (2026-12-02) ---------

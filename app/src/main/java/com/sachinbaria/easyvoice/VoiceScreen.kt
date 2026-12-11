@@ -477,6 +477,7 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
 fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
                 appPkg: String? = null, appName: String = "",
+                testWhenReady: ((String, () -> Unit) -> Boolean)? = null,
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -606,9 +607,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                     // settings screen went down with it.
                     onClick = {
                         try {
-                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "") {
-                                Toast.makeText(context, resources.getString(R.string.toast_test_no_sample), Toast.LENGTH_SHORT).show()
-                            }
+                            VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "",
+                                onNoSample = {
+                                    Toast.makeText(context, resources.getString(R.string.toast_test_no_sample), Toast.LENGTH_SHORT).show()
+                                }, whenReady = testWhenReady)
                         } catch (_: Exception) {
                             Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }
