@@ -40,6 +40,20 @@ invariants.sh **#43** and **#44** (new).
   Collator is a RuleBasedCollator; an https connection is an HttpURLConnection; ORT's outputs are tensors), 3
   `paramsLocale!!` (set with `nameOwed`), 2 find-first loops, 1 suspend it could not resolve, 1 `"null"` utterance id
   (the design).
+- **NEW: the native core fuzzed** (`tools/verify/fuzzcore`, nothing like it before -- the other harnesses use fixed
+  texts): random text of every kind (all the scripts the core names, emoji and their sequences, marks alone, bidi and
+  zero-width controls, lone surrogates, U+0000 and controls, maths and fullwidth letters, any code point, labels to
+  4000-unit runs) under random enabled sets, hints and reading settings, through the REAL JNI entry points
+  (tools/pgo's driver over the fake JNIEnv) built with ASan+UBSan. Beside the sanitizers: every processDirect answer
+  whole records (Kotlin's forEachRecord stops at a broken one), the fold answer whole triples, every string handed to
+  NewStringUTF valid Modified UTF-8 as ART's CheckJNI reads it, no call over 250 ms. **200,000 texts (two seeds):
+  8,035,998 records, 6,059,424 detected spans -- 0 sanitizer reports, 0 broken answers, 0 bad strings**, slowest call
+  111.5 ms (a 4000-unit text under -O1 and sanitizers). `EV_NEG=utf|records` FAIL. Its own first draft divided by
+  zero (two independent picks of a range's ends) -- the sanitizer caught the harness, not the core.
+- **The goal's UI items were run on a device**: `mainScreenSwipeFollowsTheTabs` (a swipe walks the four tabs only and
+  Configuration keeps its chosen sub-tab) and `aboutScreen` (Donate, then Telegram and User guide, then the copyright,
+  by bounds) ran on CI's emulator in builds 1043 and 1044, both green; MainActivity.kt, AboutActivity.kt and the
+  device tests have not changed since 7667078 (build 1043). No KVM here, so no emulator in this container.
 - **Builds 1045 and 1046 not read** (rule 10). Locally the tree passes check-all and a release build.
 - **DataStore vs MMKV re-checked, unchanged:** MMKV 2.4.3 adds 1,147,888 bytes per arm64 APK and has no armeabi-v7a;
   settings are read once per process, so nothing gets faster; moving a blind user's settings to another store risks
