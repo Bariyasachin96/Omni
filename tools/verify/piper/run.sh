@@ -64,7 +64,7 @@ if [ ! -s "$HOSTLIB" ] || [ "$(cat "$CACHE/piper-host/stamp" 2>/dev/null)" != "$
   echo "$STAMP" > "$CACHE/piper-host/stamp"
 fi
 mkdir -p "$WORK/espeak"
-unzip -q "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip" -d "$WORK/espeak"
+xz -dc "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip.xz" > "$WORK/espeak-ng-data.zip" && unzip -q "$WORK/espeak-ng-data.zip" -d "$WORK/espeak"
 
 # --- Piper itself
 PY=${PIPER_PY:-$CACHE/piper-venv/bin/python}

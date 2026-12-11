@@ -244,6 +244,20 @@ run "#43 the bundle ignores the smaller ONNX Runtime" "#43" \
     "sed -i 's/gradle-retry.sh bundleRelease \$EV_ORT_ARG/gradle-retry.sh bundleRelease/' .github/workflows/build.yml"
 run "#43 ONNX Runtime's telemetry provider is back while its natives are gone" "#43" \
     "sed -i '/onnxruntime_telemetry_initializer/{n;s/tools:node=\"remove\"/tools:node=\"merge\"/}' app/src/main/AndroidManifest.xml"
+run "#43 the app reads the eSpeak data without XZ" "#43" \
+    "sed -i 's/ZipInputStream(XZInputStream(ctx.assets.open(\"piper\/espeak-ng-data.zip.xz\").buffered()).buffered(1 shl 16))/ZipInputStream(ctx.assets.open(\"piper\/espeak-ng-data.zip\").buffered())/' $K/PiperEngine.kt"
+run "#43 the APK deflates the xz data again" "#43" \
+    "sed -i '/androidResources { noCompress += \"xz\" }/d' app/build.gradle.kts"
+run "#44 unfinished Piper folders are never cleaned" "#44" \
+    "sed -i '/PiperVoices.deleteUnfinished(ctx)/d' $K/InAppVoices.kt"
+run "#44 the clean-up decides outside the lock" "#44" \
+    "sed -i 's/^            synchronized(filesLock) {$/            run {/; s/return@synchronized/return@run/' $K/PiperVoices.kt"
+run "#44 the clean-up may take a download" "#44" \
+    "sed -i 's/if (downloadsFlow.value.containsKey(key) || jobs/if (jobs/' $K/PiperVoices.kt"
+run "#44 a download registers outside the lock" "#44" \
+    "sed -i 's/synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }/downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }/' $K/PiperVoices.kt"
+run "#44 a deleted voice's folder goes beside its split" "#44" \
+    "sed -i 's/splitThread.post { then() }/then()/' $K/PiperEngine.kt"
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \

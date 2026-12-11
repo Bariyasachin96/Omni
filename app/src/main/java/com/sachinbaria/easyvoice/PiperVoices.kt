@@ -392,16 +392,43 @@ object PiperVoices {
         for (dir in dirs) {
             if (!dir.isDirectory) continue
             val key = dir.name
-            val marker = markerFile(ctx, key)
-            if (!marker.isFile || !configFile(ctx, key).isFile) continue
-            // The whole model, or the two halves it was split into.
-            if (!modelFile(ctx, key).isFile && splitInfo(ctx, key) == null) continue
-            val voice = try { parseEntry(JSONObject(marker.readText())) } catch (_: Exception) { null } ?: continue
+            if (!finished(ctx, key)) continue
+            val voice = try { parseEntry(JSONObject(markerFile(ctx, key).readText())) } catch (_: Exception) { null } ?: continue
             if (voice.key != key) continue
             out.add(voice)
         }
         out.sortBy { it.key }
         return out
+    }
+
+    // A voice's folder holds a voice that can be read: its entry (voice.json,
+    // written LAST by a download or a take-back), its config, and the whole model
+    // or the two halves it was split into. The list above and the clean-up below
+    // (deleteUnfinished) ask the same question.
+    private fun finished(ctx: Context, key: String): Boolean =
+        markerFile(ctx, key).isFile && configFile(ctx, key).isFile &&
+            (modelFile(ctx, key).isFile || splitInfo(ctx, key) != null)
+
+    // FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service
+    // starts (InAppVoices.deleteRemovedFiles): a download the process died in (its
+    // config and up to 60 MB of model left behind, with no voice.json), or a
+    // folder a split was still writing into while the voice was deleted. Such a
+    // folder was listed nowhere -- not on the Downloaded voices list, so no Delete
+    // could reach it -- and was never removed. A voice being downloaded right now
+    // is never touched: the decision and the deletion are one step under
+    // filesLock, which a download takes to register itself before its first file.
+    @JvmStatic fun deleteUnfinished(ctx: Context) {
+        val dirs = voicesDir(ctx).listFiles() ?: return
+        for (dir in dirs) {
+            if (!dir.isDirectory) continue
+            val key = dir.name
+            synchronized(filesLock) {
+                if (downloadsFlow.value.containsKey(key) || jobs[key]?.isActive == true || finished(ctx, key)) return@synchronized
+                val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+                dir.deleteRecursively()
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
+            }
+        }
     }
 
     @JvmStatic fun isInstalled(ctx: Context, key: String): Boolean = installed(ctx).any { it.key == key }
@@ -498,11 +525,17 @@ object PiperVoices {
     val failures: StateFlow<Map<String, Int>> = failuresFlow.asStateFlow()
     private val jobs = ConcurrentHashMap<String, Job>()
 
+    // Held while a download registers itself, and while the clean-up decides on
+    // and deletes a folder (deleteUnfinished): one never meets the other halfway.
+    private val filesLock = Any()
+
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
         if (jobs[voice.key]?.isActive == true) return
         failuresFlow.update { it - voice.key }
-        downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) }
+        // From here until the download ends (its finally) the clean-up leaves the
+        // voice's folder alone.
+        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
         val job = scope.launch {
             val dir = voiceDir(ctx, voice.key)
             try {
@@ -556,11 +589,14 @@ object PiperVoices {
 
     @JvmStatic fun cancel(key: String) { jobs[key]?.cancel() }
 
+    // The voice is unloaded first, and its folder is deleted after any split of
+    // it in flight (PiperEngine.forget): a split still writing its halves into the
+    // folder being deleted left a folder of tens of megabytes behind it.
     @JvmStatic fun delete(context: Context, key: String) {
         val ctx = context.applicationContext
-        scope.launch {
-            PiperEngine.forget(key)
-            voiceDir(ctx, key).deleteRecursively()
+        PiperEngine.forget(key) {
+            try { voiceDir(ctx, key).deleteRecursively() }
+            catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " delete: " + ex.toString()) }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice deleted: " + key }
             changed(ctx)
         }

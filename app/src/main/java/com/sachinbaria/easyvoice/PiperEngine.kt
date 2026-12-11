@@ -19,6 +19,7 @@ import java.nio.ShortBuffer
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
+import org.tukaani.xz.XZInputStream
 
 // eSpeak NG, which turns text into the phonemes a Piper voice reads
 // (app/src/main/cpp/piper_bridge.c). Loaded the first time a Piper voice speaks.
@@ -431,8 +432,10 @@ object PiperEngine {
         }
     }
 
-    // eSpeak NG's data comes with the app (assets/piper/espeak-ng-data.zip) and
-    // is unpacked into files/piper/espeak once per version of it.
+    // eSpeak NG's data comes with the app (assets/piper/espeak-ng-data.zip.xz: a
+    // zip of STORED entries compressed whole with xz, tools/ci/espeak.sh) and is
+    // unpacked into files/piper/espeak once per version of it, through XZ for
+    // Java's XZInputStream, which also checks the data's CRC64 as it reads.
     private fun ensureEspeak(ctx: Context): Boolean {
         if (espeakReady) return true
         val dir = File(ctx.filesDir, "piper/espeak")
@@ -442,7 +445,7 @@ object PiperEngine {
             dir.deleteRecursively()
             dir.mkdirs()
             val base = dir.canonicalPath + File.separator
-            ZipInputStream(ctx.assets.open("piper/espeak-ng-data.zip").buffered()).use { zip ->
+            ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz").buffered()).buffered(1 shl 16)).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     val out = File(dir, entry.name)
@@ -1027,13 +1030,18 @@ object PiperEngine {
         player.drop(request)
     }
 
-    // The voice was deleted: it is unloaded.
-    @JvmStatic fun forget(key: String) {
+    // The voice is being deleted: it is unloaded here, and `then` (the folder's
+    // deletion, PiperVoices.delete) runs on the split thread after any split of
+    // the voice in flight -- a split writes its two halves into the voice's
+    // folder, and one still writing while the folder was deleted left a folder
+    // of tens of megabytes that no list showed.
+    @JvmStatic fun forget(key: String, then: () -> Unit) {
         synthHandler.post {
             val index = loaded.indexOfFirst { it.key == key }
             if (index >= 0) loaded.removeAt(index).close()
             // Downloaded again later, it is split again.
             splitTried.remove(key)
+            splitThread.post { then() }
         }
     }
 

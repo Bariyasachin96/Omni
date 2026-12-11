@@ -8,7 +8,44 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE WHOLE APP SWEPT; MEDIA AND TALKBACK ON ONE OUTPUT READ IN AOSP; THE ROUTE'S LOG SAYS WHICH (owner, 2026-12-11, latest)
+## PIPER'S UNFINISHED VOICE FOLDERS DELETED; eSPEAK DATA IN XZ (-2.0 MB EVERY APK); DETEKT'S BUG RULES OVER THE APP (2026-12-11, latest)
+The 2026-12-10 goal, kept open by its Stop hook: *"Kuchh Bhi bag Mile Kuchh Bhi gap Mile ... file size bhi kam ho ...
+native library ... aapko Khud likhane ki jarurat Nahin Hai"*. docs/INVARIANTS.md **#53** (the data) and **#54** (new),
+invariants.sh **#43** and **#44** (new).
+- **BUG FOUND AND FIXED: a Piper download the process died in left its folder for ever** -- the config and up to 60 MB
+  of model or `.part`, no `voice.json` -- listed nowhere (so no Delete reached it) and never removed; a voice deleted
+  while its split still wrote its halves could leave one too. Now `PiperVoices.deleteUnfinished` runs as the service
+  starts, after the sherpa-onnx take-back: every folder that is not a voice (`finished`: voice.json + config + model or
+  checked split, the same question the list asks) is deleted, never one being downloaded (a download registers under
+  `filesLock` before its first file; the clean-up decides and deletes under it). A deleted voice's folder is deleted on
+  the split thread after any split of it in flight (`PiperEngine.forget(key) {...}`). Proof: NEW
+  `tools/verify/piperfiles` (REAL code on real folders): 4,000 random cases (13,992 folders) all as the rule says, 400
+  rounds of downloads registering during the clean-up with 0 files lost; `nolock|noregcheck|nosplit|keepall` FAIL.
+- **SIZE: the eSpeak NG data is a stored zip compressed with xz** (`tools/ci/espeak.sh`: `ZIP_STORED`, then
+  `xz -T1 --check=crc64 --lzma2=preset=9e,dict=8MiB`): 9,168,606 -> **7,165,236** bytes, the same 373 files, the same
+  SHA-256 when rebuilt; stored in the APK (`noCompress += "xz"`), the old zip refused beside it; read by the same
+  ZipInputStream through **XZ for Java 1.12** (`org.tukaani:xz`, 0BSD, Java 8 classes; its decoder about 16 KB of dex),
+  which checks the CRC64 (a damaged copy is refused). Local release build: **every APK 1,955,482 bytes smaller** (arm64
+  54,469,373 -> 52,513,891, armeabi-v7a 43,788,754 -> 41,833,278, universal 87,076,099 -> 85,120,628, all with the
+  official ONNX Runtime); on CI's smaller ONNX Runtime about 37.9 -> 35.9 MB arm64. The cost: unpacking takes about
+  0.7 s on this desktop (0.14 for deflate), once when the data's version (the eSpeak commit) changes -- not with this
+  change, so phones that unpacked it do not again. CI no longer installs advancecomp. Proof: NEW
+  `tools/verify/espeakdata` (the app's REAL unpack lifted from ensureEspeak: 373 files identical to the old zip's and to
+  an independent xz + zipfile reading; `noxz` FAILS); `tools/verify/piper` ALL PASS on the new data (ids 21,567 pieces
+  identical, sound identical); registernatives IDENTICAL.
+- **detekt 1.23.8 over all 31 Kotlin files** (its potential-bugs, coroutines and performance rules, with type
+  resolution; a one-off, nothing committed): 222 findings, NOT ONE a defect, each read: 106 PropertyUsedBeforeDeclaration
+  (uses inside functions; the two in initializers are `const val`s), 105 UnreachableCode (its Kotlin 2.0 analyzer
+  misreads `?: return` in Kotlin 2.5 code, e.g. `val tts = wrapper.tts ?: return`), 4 casts that cannot fail (ICU's
+  Collator is a RuleBasedCollator; an https connection is an HttpURLConnection; ORT's outputs are tensors), 3
+  `paramsLocale!!` (set with `nameOwed`), 2 find-first loops, 1 suspend it could not resolve, 1 `"null"` utterance id
+  (the design).
+- **Builds 1045 and 1046 not read** (rule 10). Locally the tree passes check-all and a release build.
+- **DataStore vs MMKV re-checked, unchanged:** MMKV 2.4.3 adds 1,147,888 bytes per arm64 APK and has no armeabi-v7a;
+  settings are read once per process, so nothing gets faster; moving a blind user's settings to another store risks
+  losing them, and the owner's 2026-10-13 rule keeps Preferences DataStore. Asked as a question in the report.
+
+## THE WHOLE APP SWEPT; MEDIA AND TALKBACK ON ONE OUTPUT READ IN AOSP; THE ROUTE'S LOG SAYS WHICH (owner, 2026-12-11)
 *"Jahan se kam Baki tha vahan se kam continue karo"* -- the 2026-12-10 goal, finished. docs/INVARIANTS.md **#44**.
 - **Build 1045 (2d93762) is listed as failed; its log was NOT read** (rule 10, and the session's classifier refused
   it as undermining oversight). The same tree passes here: check-all (Gradle compile 0/0, lint No issues) and a
@@ -150,7 +187,8 @@ and **#50**, invariants.sh **#43** (new) and **#40**.
   telemetry (it would fail at the app's start). The desktop proof above ran with telemetry compiled in; telemetry is
   no kernel, and `tools/verify/ortreduced` now builds without it, as CI does.
   Not possible: a minimal build (it loads only .ort models; downloads are .onnx).
-- **eSpeak NG's data, recompressed with zopfli** (`tools/ci/espeak.sh`, `EV_ESPEAK_ZOPFLI=1` in CI's build job;
+- **SUPERSEDED 2026-12-11: the data ships as a stored zip in xz, 7,165,236 bytes (section at the top).**
+  **eSpeak NG's data, recompressed with zopfli** (`tools/ci/espeak.sh`, `EV_ESPEAK_ZOPFLI=1` in CI's build job;
   AdvanceCOMP's `advzip` from Ubuntu's archive): the same deflate format java.util.zip reads, **9,613,713 -> 9,168,606
   bytes**, deterministic (same bytes twice); every one of the 373 entries unpacked by ZipInputStream -- the app's own
   reader -- identical to the zlib zip's (a truncated copy fails). No advzip: the zlib zip ships and the run warns.

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# PIPER'S VOICE FOLDERS (2026-12-11, the owner's whole-app sweep: "Kuchh Bhi bag
+# Mile Kuchh Bhi gap"). A download the process died in left its folder -- the
+# config and up to 60 MB of model, no voice.json -- listed nowhere and never
+# removed. PiperVoices.deleteUnfinished (as the service starts) deletes every
+# folder no voice will ever be read from, and never one being downloaded: the
+# decision and the deletion are one step under filesLock, which a download takes
+# to register itself before its first file. gen.py lifts the REAL code.
+#   run.sh [cases] [races]
+#   EV_NEG=nolock|noregcheck|nosplit|keepall breaks the lifted copy (must FAIL)
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-piperfiles${EV_NEG:+-$EV_NEG}
+source "$ROOT/tools/verify/libjar.sh"
+JSON=$ROOT/tools/.cache/android-json-0.0.20131108.vaadin1.jar
+if [ ! -s "$JSON" ]; then
+  curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
+    || { rm -f "$JSON"; echo "could not fetch AOSP's org.json"; exit 1; }
+fi
+CO=$(libjar coroutines https://repo1.maven.org/maven2 org/jetbrains/kotlinx kotlinx-coroutines-core-jvm)
+rm -rf "$WORK"; mkdir -p "$WORK"
+python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$WORK/PV.kt"
+cp "$WORK/PV.kt" "$WORK/PV.orig"
+case "${EV_NEG:-}" in
+  nolock)     sed -i 's/            synchronized(filesLock) {/            run {/; s/return@synchronized/return@run/; s/^\( *\)val bytes = /\1Thread.sleep(1); val bytes = /' "$WORK/PV.kt" ;;
+  noregcheck) sed -i 's/if (downloadsFlow.value.containsKey(key) || /if (/' "$WORK/PV.kt" ;;
+  nosplit)    sed -i 's/(modelFile(ctx, key).isFile || splitInfo(ctx, key) != null)/modelFile(ctx, key).isFile/' "$WORK/PV.kt" ;;
+  keepall)    sed -i 's/^\( *\)dir.deleteRecursively()$/\1Unit/' "$WORK/PV.kt" ;;
+  "") ;;
+  *) echo "unknown EV_NEG"; exit 1 ;;
+esac
+if [ -n "${EV_NEG:-}" ] && cmp -s "$WORK/PV.kt" "$WORK/PV.orig"; then echo "EV_NEG=$EV_NEG changed nothing"; exit 1; fi
+cp "$HERE/Driver.kt" "$WORK/Driver.kt"
+"$KOTLINC" -nowarn -cp "$JSON:$CO" "$WORK/PV.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+java -cp "$WORK/check.jar:$JSON:$CO" -Djava.io.tmpdir="$WORK" DriverKt "${1:-4000}" "${2:-400}" 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'

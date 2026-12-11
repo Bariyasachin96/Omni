@@ -980,10 +980,45 @@ if grep -q -- '--no_telemetry' tools/ci/ort/build.sh; then
   grep -A3 'android:name="ai.onnxruntime.TelemetryInitializer"' app/src/main/AndroidManifest.xml | grep -q 'tools:node="remove"' \
     || f43="$f43 the-telemetry-provider-is-back-but-its-natives-are-gone;"
 fi
-printf '%s\n' "$wf" | grep -q 'EV_ESPEAK_ZOPFLI=1 bash tools/ci/espeak.sh' || f43="$f43 the-release-eSpeak-data-is-not-recompressed;"
+# The eSpeak NG data ships as a stored zip compressed with xz (2026-12-11: 9.2 ->
+# 7.2 MB), stored in the APK as it is, read through XZInputStream; the old zip
+# never ships beside it.
+grep -q 'zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED)' tools/ci/espeak.sh && grep -q 'xz -T1 -c --format=xz --check=crc64' tools/ci/espeak.sh \
+  || f43="$f43 the-eSpeak-data-is-not-a-stored-zip-in-xz;"
+printf '%s\n' "$pe" | grep -q 'ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz")' || f43="$f43 the-app-does-not-read-the-xz-data;"
+grep -q 'noCompress += "xz"' app/build.gradle.kts || f43="$f43 the-APK-deflates-the-xz-data-again;"
+grep -q 'check(!old.asFile.exists())' app/build.gradle.kts || f43="$f43 the-old-eSpeak-zip-could-ship-beside-it;"
 [ -z "$f43" ] \
   && ok "#43 a Piper voice ONNX Runtime cannot open is never installed; the smaller ONNX Runtime ships, checked" \
   || bad "#43$f43"
+
+# --- 44. Piper's voice folders: nothing unfinished stays, nothing half-deleted -
+# (2026-12-11) A download the process died in left its folder (a config and up
+# to 60 MB of model, no voice.json) listed nowhere and never removed; a split
+# still writing while the voice was deleted left one too. The service's start
+# deletes every folder no voice will be read from, after the sherpa-onnx
+# take-back and never one being downloaded (the download registers under
+# filesLock, the clean-up decides and deletes under it); a deleted voice's
+# folder goes on the split thread, after any split of it in flight.
+# docs/INVARIANTS.md #54, tools/verify/piperfiles.
+f44=""
+pv=$(sed 's://.*::' "$KT/PiperVoices.kt")
+ia=$(sed 's://.*::' "$KT/InAppVoices.kt")
+del=$(printf '%s\n' "$ia" | sed -n '/fun deleteRemovedFiles(/,/^    }/p')
+adopt=$(printf '%s\n' "$del" | grep -n 'PiperVoices.adoptSherpaVoices(ctx)' | head -1 | cut -d: -f1)
+clean=$(printf '%s\n' "$del" | grep -n 'PiperVoices.deleteUnfinished(ctx)' | head -1 | cut -d: -f1)
+{ [ -n "$adopt" ] && [ -n "$clean" ] && [ "$adopt" -lt "$clean" ]; } || f44="$f44 unfinished-folders-are-not-cleaned-after-the-take-back;"
+du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
+printf '%s\n' "$du" | grep -q 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
+printf '%s\n' "$du" | grep -q 'downloadsFlow.value.containsKey(key) || jobs\[key\]?.isActive == true || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
+printf '%s\n' "$pv" | grep -q 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
+printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | grep -q 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
+printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String) {/,/^    }/p' | grep -q 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
+sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () -> Unit) {/,/^    }/p' | grep -q 'splitThread.post { then() }' \
+  || f44="$f44 the-folder-is-not-deleted-on-the-split-thread;"
+[ -z "$f44" ] \
+  && ok "#44 Piper's unfinished voice folders are deleted, never one being downloaded; a deleted voice waits for its split" \
+  || bad "#44$f44"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

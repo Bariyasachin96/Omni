@@ -10,19 +10,26 @@
 #    is built by running espeak-ng itself, which a cross build for Android
 #    cannot do -- eSpeak's own android/jni/CMakeLists.txt does the same nested
 #    host build).
-# 3. Writes app/espeak/assets/piper/espeak-ng-data.zip (gitignored), which
-#    app/build.gradle.kts adds to the app's assets. The app unpacks it into its
-#    own files the first time a Piper voice speaks.
+# 3. Writes app/espeak/assets/piper/espeak-ng-data.zip.xz (gitignored), which
+#    app/build.gradle.kts adds to the app's assets, stored: a zip whose entries
+#    are STORED, compressed whole with xz (LZMA2). The app unpacks it into its
+#    own files the first time a Piper voice speaks, with the same ZipInputStream
+#    as before, reading through XZ for Java's XZInputStream (owner, 2026-12-11:
+#    "file size bhi kam ho"): 9,168,606 bytes as the zopfli zip, 7,165,244 as
+#    this -- 2.0 MB less in every APK, the same 373 files byte for byte.
 #
-# The zip is reproducible: files in sorted order with one fixed timestamp, so
-# the same commit always gives the same bytes. Used by all three CI jobs and by
-# tools/bootstrap.sh. Every network step has its own timeout and three tries.
+# Reproducible: files in sorted order with one fixed timestamp, and xz run on
+# one thread with fixed options, so the same commit always gives the same bytes.
+# The dictionary is 8 MiB (the decoder holds that much while it unpacks, once):
+# one as large as the data (18 MiB) saves 33 KB more. Used by all three CI jobs
+# and by tools/bootstrap.sh. Every network step has its own timeout and three
+# tries.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 COMMIT=724808c5a83f9ef95fdd0db886ba7ba537ff224a
 SRC="$ROOT/app/src/main/cpp/espeak_src"
 OUT="$ROOT/app/espeak/assets/piper"
-ZIP="$OUT/espeak-ng-data.zip"
+ZIP="$OUT/espeak-ng-data.zip.xz"
 
 have_commit() { [ -f "$SRC/CMakeLists.txt" ] && [ "$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" = "$COMMIT" ]; }
 
@@ -39,6 +46,8 @@ if ! have_commit; then
   have_commit || { echo "::error::could not fetch eSpeak NG $COMMIT"; exit 1; }
 fi
 
+# The zlib or zopfli zip of the builds before 2026-12-11 must not ship beside it.
+rm -f "$OUT/espeak-ng-data.zip"
 if [ -f "$ZIP" ] && [ "$(cat "$OUT/espeak-ng-data.version" 2>/dev/null)" = "$COMMIT" ]; then
   echo "eSpeak NG data for $COMMIT is already built"
   exit 0
@@ -60,8 +69,9 @@ cmake --build "$BUILD" --target data -j "$(nproc 2>/dev/null || echo 2)" > "$BUI
   { tail -40 "$BUILD/build.log"; echo "::error::eSpeak NG data build failed"; exit 1; }
 [ -f "$BUILD/espeak-ng-data/phondata" ] || { echo "::error::eSpeak NG built no phondata"; exit 1; }
 
+command -v xz > /dev/null || { echo "::error::xz (xz-utils) is missing"; exit 1; }
 mkdir -p "$OUT"
-python3 -I - "$BUILD" "$ZIP" <<'EOF'
+python3 -I - "$BUILD" "$BUILD/espeak-ng-data.zip" <<'EOF'
 import os, sys, zipfile
 build, dest = sys.argv[1], sys.argv[2]
 root = os.path.join(build, "espeak-ng-data")
@@ -72,29 +82,16 @@ for dirpath, dirnames, filenames in os.walk(root):
         full = os.path.join(dirpath, f)
         names.append(os.path.relpath(full, build))
 names.sort()
-tmp = dest + ".tmp"
-with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED) as z:
     for name in names:
         info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
+        info.compress_type = zipfile.ZIP_STORED
         info.external_attr = 0o644 << 16
         with open(os.path.join(build, name), "rb") as fh:
-            z.writestr(info, fh.read(), compresslevel=9)
-os.replace(tmp, dest)
-print("espeak-ng-data.zip: %d files, %d bytes" % (len(names), os.path.getsize(dest)))
+            z.writestr(info, fh.read())
+print("espeak-ng-data.zip: %d files, %d bytes stored" % (len(names), os.path.getsize(dest)))
 EOF
-# THE RELEASE'S DATA, RECOMPRESSED WITH ZOPFLI (owner, 2026-12-10: "file size bhi
-# kam ho"). EV_ESPEAK_ZOPFLI=1 (CI's build job) has AdvanceCOMP's advzip rewrite
-# every entry with zopfli: the same deflate format java.util.zip reads (the app
-# unpacks it with ZipInputStream), 4.6% smaller -- 9,613,713 -> 9,168,606 bytes,
-# measured; every one of the 373 entries unpacked by ZipInputStream identical --
-# and deterministic, so the zip stays reproducible. About a minute. Without
-# advzip the zlib zip above is kept and the run says so: a build is never lost to it.
-if [ "${EV_ESPEAK_ZOPFLI:-}" = 1 ]; then
-  if command -v advzip > /dev/null; then
-    advzip --recompress --shrink-insane --iter 15 "$ZIP"
-  else
-    echo "::warning::advzip is missing; the eSpeak NG data keeps zlib's compression (about 445 KB larger)"
-  fi
-fi
+xz -T1 -c --format=xz --check=crc64 --lzma2=preset=9e,dict=8MiB "$BUILD/espeak-ng-data.zip" > "$ZIP.tmp"
+mv "$ZIP.tmp" "$ZIP"
+echo "espeak-ng-data.zip.xz: $(wc -c < "$ZIP") bytes"
 echo "$COMMIT" > "$OUT/espeak-ng-data.version"

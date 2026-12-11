@@ -111,7 +111,7 @@ POBJ="$ROOT/tools/.cache/piper-host/obj"
 ls "$POBJ"/*.o > /dev/null 2>&1 || { echo "no eSpeak NG host objects -- run tools/verify/piper/run.sh once"; exit 2; }
 ESRC="$ROOT/app/src/main/cpp/espeak_src"
 mkdir -p "$WORK/piper/espeak"
-unzip -q -o "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip" -d "$WORK/piper/espeak"
+xz -dc "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip.xz" > "$WORK/espeak-ng-data.zip" && unzip -q -o "$WORK/espeak-ng-data.zip" -d "$WORK/piper/espeak"
 cp "$PTMP" "$WORK/piper/piper_bridge.c"
 gcc -shared -fPIC -O2 -w -DLIBESPEAK_NG_EXPORT=1 -I"$JH/include" -I"$JH/include/linux" -I"$ESRC/src/include" \
     "$WORK/piper/piper_bridge.c" "$POBJ"/*.o -o "$WORK/piper/libeasyvoicepiper.so" -lm -lpthread \

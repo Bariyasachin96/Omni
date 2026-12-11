@@ -185,10 +185,13 @@ android {
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = libs.versions.cmake.get() } }
     // THE eSPEAK NG DATA THE INBUILT PIPER VOICES NEED (owner, 2026-11-25):
-    // espeak/assets/piper/espeak-ng-data.zip, written by tools/ci/espeak.sh (CI
+    // espeak/assets/piper/espeak-ng-data.zip.xz, written by tools/ci/espeak.sh (CI
     // runs it in all three jobs, before Gradle) and gitignored. The app unpacks it
-    // into its own files the first time a Piper voice speaks.
+    // into its own files the first time a Piper voice speaks. It is xz already, so
+    // the APK stores it as it is (noCompress): deflating it again saves nothing
+    // and costs a pass of inflate at every read.
     sourceSets.getByName("main").assets.srcDir("espeak/assets")
+    androidResources { noCompress += "xz" }
     signingConfigs {
         // The owner's release key (2026-10-14), restored from build.yml into
         // easyvoice-release.keystore (gitignored): a JKS file, which AGP's
@@ -363,6 +366,9 @@ dependencies {
     // a telemetry ContentProvider and ACCESS_NETWORK_STATE; the manifest removes
     // both (tools:node="remove") -- see the comment there.
     implementation(libs.onnxruntime.android)
+    // The eSpeak NG data's decoder (PiperEngine.ensureEspeak): the data ships as
+    // a stored zip compressed with xz, 2.0 MB smaller than a zip (2026-12-11).
+    implementation(libs.tukaani.xz)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
     // USED DIRECTLY, DECLARED DIRECTLY (owner, 2026-11-25: "missing dependency ...
@@ -551,10 +557,15 @@ dependencies {
 // An APK without the eSpeak NG data would install and then never speak a Piper
 // voice, so assembling one fails instead. Only the asset-merging tasks check it:
 // compiling Kotlin (tools/check/gradle-compile.sh) does not need the data.
-val espeakDataZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip")
+// And the zip of the builds before 2026-12-11 must not ship beside the xz one
+// (2.0 MB twice): tools/ci/espeak.sh deletes it; this says so if it is back.
+val espeakDataZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip.xz")
+val espeakOldZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip")
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
     val zip = espeakDataZip
+    val old = espeakOldZip
     doFirst {
         check(zip.asFile.isFile) { "eSpeak NG data is missing (" + zip.asFile + "): run tools/ci/espeak.sh" }
+        check(!old.asFile.exists()) { "an old eSpeak NG zip would ship twice (" + old.asFile + "): run tools/ci/espeak.sh" }
     }
 }

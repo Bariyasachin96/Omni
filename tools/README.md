@@ -163,7 +163,13 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   model of AOSP's AudioDeviceBroker (Android 13-16: newest request first, the mode
                                          #   owner's, the 15+ activity rule): the speaker held at every sentence, never asked
                                          #   again during a call or another app's voice session, an app's ear request kept;
-                                         #   HEAD must show the bug (EV_NEG=nolisten|nomode|nosession|atonce FAIL)
+                                         #   6625ddc must show the bug (EV_NEG=nolisten|nomode|nosession|atonce FAIL)
+    tools/verify/piperfiles/run.sh       # Piper's voice folders: the REAL PiperVoices folder code on random folders kept or
+                                         #   deleted as the rule says, never a download in progress, and downloads
+                                         #   registering while the clean-up runs (EV_NEG=nolock|noregcheck|nosplit|keepall FAIL)
+    tools/verify/espeakdata/run.sh       # the eSpeak NG data as it ships (a stored zip in xz): the app's REAL unpack gives
+                                         #   every file of an independent reading (or EV_REFERENCE=<dir>), a damaged copy
+                                         #   is refused (EV_NEG=noxz FAIL)
     tools/verify/registernatives/run.sh  # the core's AND the Piper bridge's RegisterNatives tables vs the compiled classes,
                                          #   then both bound on a real JVM by JNI_OnLoad alone (EV_NEG=sig|noregister|
                                          #   piper-sig|piper-noregister FAIL; the Piper half needs tools/verify/piper/run.sh once)

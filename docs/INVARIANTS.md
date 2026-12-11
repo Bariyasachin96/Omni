@@ -2156,6 +2156,46 @@ libraries are 16 KB aligned; our JNI library imports only OrtGetApiBase and the 
 could not run would be refused at download by the check above (NOT_IMPLEMENTED), not fail at every word. **Enforced:**
 `invariants.sh` #43 (the download's check before the marker and its ensureActive; the on-phone check on the split
 thread; the four refusal codes; `$EV_ORT_ARG` on both release builds; ort-inside.sh run; the exclusive repository; the
-ops config used; with no telemetry, the TelemetryInitializer still removed; the release's eSpeak data recompressed),
-six selftest negatives. On a phone only: the smaller library speaking every voice (CI's emulator
-jobs use the official package).
+ops config used; with no telemetry, the TelemetryInitializer still removed; the eSpeak data a stored zip in xz, stored
+in the APK, read through XZInputStream, the old zip never beside it), eight selftest negatives. On a phone only: the
+smaller library speaking every voice (CI's emulator jobs use the official package).
+
+**The eSpeak NG data in xz (2026-12-11, superseding the zopfli zip of 12-10).** `tools/ci/espeak.sh` writes a zip of
+STORED entries (sorted, one fixed timestamp) and compresses it whole with xz (`-T1 --check=crc64
+--lzma2=preset=9e,dict=8MiB`): 9,168,606 bytes as the zopfli zip, **7,165,236** as this, the same 373 files; rebuilt,
+the same SHA-256. Gradle stores it in the APK as it is (`noCompress += "xz"`) and refuses to package the old zip beside
+it. `PiperEngine.ensureEspeak` reads it with the same `ZipInputStream` as before, through XZ for Java 1.12's
+`XZInputStream` (0BSD; its Java 8 classes -- the Java 9 ones under META-INF/versions are not dexed), which checks the
+CRC64 as it reads: a damaged copy is refused (`CorruptedInputException`), never unpacked short. Measured: every APK
+1,955,482 bytes smaller (local release build; the decoder's own dex about 16 KB); unpacking 19 MB takes 650-750 ms on
+this desktop against 135-145 for the deflate zip -- once, when the data's version (the eSpeak commit) changes, which
+this change does not, so a phone that has unpacked it does not again. The decoder holds an 8 MiB dictionary while it
+unpacks (a dictionary as large as the data saves 33 KB more). Proof: `tools/verify/espeakdata/run.sh` -- the app's REAL
+unpack, lifted from ensureEspeak, gives the 373 files of the old zip byte for byte (and of an independent xz + zipfile
+reading); `EV_NEG=noxz` FAILS; `tools/verify/piper` and `registernatives` read the new data: ALL PASS / IDENTICAL.
+
+## 54. Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched
+
+2026-12-11, the owner's whole-app sweep (*"Kuchh Bhi bag Mile Kuchh Bhi gap Mile"*). A Piper voice lives in
+`files/piper/voices/<key>/`, and a folder is a voice only when its `voice.json` (written LAST), its config, and the
+whole model or a checked split are there (`PiperVoices.finished`, the one question the list and the clean-up ask).
+
+- **What was wrong.** A download the process died in (the phone off, the app cleared, a crash) left its folder: the
+  config and up to 60 MB of model or `.part`, no `voice.json`. It was listed nowhere -- not on the Downloaded voices
+  list, so no Delete could reach it -- and nothing ever removed it. A voice deleted while its split was still writing
+  its halves could leave a folder the same way (the split creates a file after the deletion has walked the folder).
+- **Now.** As the service starts, after the sherpa-onnx take-back (which also writes its `voice.json` last),
+  `PiperVoices.deleteUnfinished` deletes every folder that is not a voice -- never one being downloaded: a download
+  registers itself (`downloadsFlow`) under `filesLock` before its first file, and the clean-up decides and deletes each
+  folder under the same lock, so one never meets the other halfway. A deleted voice is unloaded on the synthesis
+  thread and its folder deleted on the split thread after any split of it in flight (`PiperEngine.forget(key) {...}`).
+- **Not done, on purpose:** a folder whose `voice.json` is there but unreadable is kept (it is not listed either), so a
+  file of another build is never thrown away by this one.
+
+Proof: `tools/verify/piperfiles/run.sh` -- the REAL code lifted from PiperVoices.kt (gen.py) on real folders: 4,000
+random cases (13,992 folders: voice.json, config, model, halves, split.json right, of another version or broken, .part
+files, a download registered either way), every folder kept or deleted exactly as the rule written out on its own says
+(5,701 kept, 2,815 of them downloads; 8,291 deleted; files beside the folders untouched); and 400 rounds of downloads
+registering while the clean-up runs: 4,800 downloads, none of their files deleted after registering.
+`EV_NEG=nolock` (183 files lost), `noregcheck` (1,057 wrong), `nosplit` (115 voices taken), `keepall` (8,291 left) all
+FAIL. `invariants.sh` #44 and five selftest negatives.

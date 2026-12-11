@@ -59,6 +59,12 @@ okio = "3.18.2"
 # 1.32.0 is the latest on Maven Central (maven-metadata <release>, 2026-11-25);
 # its aar is minSdk 24 (ours) and its .so files are 16 KB aligned (p_align 0x4000).
 onnxruntime = "1.32.0"
+# XZ for Java (Lasse Collin, Igor Pavlov; 0BSD): the eSpeak NG data ships as a
+# stored zip compressed with xz -- 7.2 MB instead of 9.2 MB (owner, 2026-12-11:
+# "file size bhi kam ho"); PiperEngine reads it through XZInputStream. 1.12 is
+# Maven Central's <release>; its classes are Java 8 (the Java 9 ones under
+# META-INF/versions are not used on Android).
+xz = "1.12"
 # --- the libraries nothing here declares, raised by constraints -------------
 annotationExperimental = "1.6.0"
 appcompatResources = "1.8.0"
@@ -89,6 +95,7 @@ androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-p
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 squareup-okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
+tukaani-xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
