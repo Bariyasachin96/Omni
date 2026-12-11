@@ -248,6 +248,16 @@ android {
     // it the same way from the bundle. The cost is a larger APK FILE when it is
     // downloaded outside Play, measured and stated in CLAUDE.md.
     // tools/check/native-pagesize.sh checks the 16 KB placement in the APK.
+    // THE GITHUB APKs COMPRESS THEM AGAIN (owner's goal, 2026-12-11: "application
+    // ki jo size hai vah bahut jyada ... file size bhi kam ho"). Since ONNX
+    // Runtime came in, the libraries are most of the file: measured on the arm64
+    // APK, 43.2 MB of libraries (official ONNX Runtime) deflate to 18.7 MB, so
+    // the downloaded APK is 24.5 MB smaller -- about 14 MB with CI's smaller
+    // ONNX Runtime. Android unpacks them on install (about 12 MB more on the
+    // phone); what runs, and how fast, is the same. ONLY for the APKs the
+    // release step builds (-PevAbiSplit, below): the Play bundle is built
+    // without it, stores them uncompressed, and Play compresses its own
+    // downloads. Back to the old balance: delete the useLegacyPackaging line.
     // THREE FILES NOTHING READS (owner, 2026-11-06), each checked first:
     //   DebugProbesKt.bin   kotlinx.coroutines' own README: "not required for the
     //                       coroutines to operate normally and is only used by the
@@ -265,7 +275,10 @@ android {
             excludes.add("DebugProbesKt.bin")
             excludes.add("**/*.kotlin_builtins")
         }
-        jniLibs { excludes.add("**/libdatastore_shared_counter.so") }
+        jniLibs {
+            excludes.add("**/libdatastore_shared_counter.so")
+            useLegacyPackaging = project.hasProperty("evAbiSplit")
+        }
     }
     // ANDROID LINT IS A GATE (owner, 2026-10-08: "library ke rule ke hisab se").
     // Lint is Android's own rule book plus the checks each AndroidX library ships

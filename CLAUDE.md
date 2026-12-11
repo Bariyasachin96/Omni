@@ -8,7 +8,43 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE TEST BUTTON NO LONGER HOLDS THE SCREEN READER; eSPEAK DATA PACKED TIGHTER (-97,780 BYTES EVERY APK); DOWNLOAD HASHES THROUGH THE PLATFORM AND OKIO (2026-12-11, latest)
+## THE GITHUB APKs COMPRESS THEIR NATIVE LIBRARIES (ABOUT -14 MB PER ARM64 APK ON CI); THE OWNER'S DAILY FLOWS RUN ON THE JVM (2026-12-11, latest)
+The same goal's Stop hook again: *"application ki jo size hai vah bahut jyada ... file size bhi kam ho ... koi bhi
+function Aisa Na Ho ki work na Karen"*.
+- **`jniLibs.useLegacyPackaging = project.hasProperty("evAbiSplit")`** (app/build.gradle.kts): the APKs the release
+  step builds (`-PevAbiSplit`) store the `.so` files deflated, and Android unpacks them on install (AGP writes
+  `extractNativeLibs=true` into their manifest). The Play bundle is built in its own Gradle run WITHOUT the property:
+  it keeps them stored and mapped from the APK, and Play compresses its own downloads. **This reverses 2026-10-08's
+  "no legacy packaging" for the GitHub APKs only**: that section measured +1.7 MB per ABI when the libraries were
+  6.5 MB; since ONNX Runtime came in, they are most of the file.
+- **Measured** (local release build, official ONNX Runtime, throwaway key, deleted): arm64 52,416,125 -> **27,859,177**
+  (-24,556,948), armeabi-v7a 41,735,517 -> **26,542,397** (-15,193,120), universal 85,022,855 -> **45,270,415**
+  (-39,752,440). The arm64 libraries 43,236,784 -> 18,726,870 bytes (libonnxruntime 0.378 of its size, libeasyvoice
+  0.738: CLD2's tables are near random). CI's smaller ONNX Runtime, ESTIMATED at the same ratio: libraries 26.6 ->
+  12.4 MB, about **-14.2 MB per arm64 APK** (about 35.8 -> 21.6 MB).
+- **The cost, stated:** the phone keeps the APK AND the unpacked libraries, so the installed size grows by the
+  libraries' compressed size (about 12.4 MB with CI's ONNX Runtime, 18.7 MB with the official one). What runs, and
+  how fast, is the same: the library is loaded from the unpacked file. Back to the old balance: delete the line.
+- **Checked on all three APKs:** `extractNativeLibs=true`, `zipalign -c -P 16`, native-exports, native-pagesize
+  (every library "compressed, extracted at install", ELF segments 16 KB aligned), ort-inside, apksigner.
+- **The owner's daily flows, end to end on the real screens, on the JVM through Robolectric (temporary, NOT
+  committed; the files are kept in the session scratchpad):** six flow tests. Voice setup: -/+ move 5 on speed, pitch
+  and volume, a voice picked for a language that had none, Next / Previous / leaving each save, Default resets and is
+  saved. Languages: a tick, Clear all keeping the mode's required languages, leaving saves. Mode settings: "Specific
+  language" for numbers and its language saved, punctuation untouched. Advanced: Keep alive, Smart number reading,
+  Group size 2 saved. Main screen: a mode radio, the Configuration tab, More actions -> Delete configuration cleared
+  in memory and on disk, the mode saved on leaving. App voice: an app chosen, its language, its voice and speed saved
+  under the app's keys, the main setup untouched, read back the same in a new process. **All pass; NO app bug found
+  in them.** Negatives FAIL as they must: persistAll without `putFlags`, setAppLanguages without its write. Every
+  failure on the way was the test's own: the list is rebuilt when a screen opens (read entries AFTER), numbers is a
+  radio group, DataStore and the statics are shared across tests, and no TTS app is installed under Robolectric so
+  MainActivity's scan emptied the list. Together with the accessibility 58, smoke 16 and Test-wait 3: **83 of 83**.
+- **Recipe additions for such tests:** per test, clear DataStore and the per-process caches
+  (`LangStore.write(ctx) { it.clear() }`, `EngineFinder.voiceWeights.clear()`, `perAppSetups = emptyMap()`); mark no
+  scan owed (`coveredSeq` = `changeSeq.get()`, by reflection) and one applied (the private `scanFlow`, `applied = 1`);
+  write the `_disabled` flags with the seeded list (`persistDisabled`), as a tap would.
+
+## THE TEST BUTTON NO LONGER HOLDS THE SCREEN READER; eSPEAK DATA PACKED TIGHTER (-97,780 BYTES EVERY APK); DOWNLOAD HASHES THROUGH THE PLATFORM AND OKIO (2026-12-11)
 The same goal's Stop hook, again: every gap fixed, the size down, hand-written code swapped for library code.
 docs/INVARIANTS.md **#55** (new) and **#53**, invariants.sh **#45** (new).
 - **BUG FIXED: Voice setup's Test held the screen reader's speech.** Its utterance waited on the service's synthesis
@@ -2748,7 +2784,8 @@ aata hai vah proto buffer mein"* -- the settings STAY Preferences DataStore (no 
   `tools/ci/install-sdk.sh` (used by all three jobs; success = package.xml/source.properties present, and only a
   HALF-installed package is ever removed: the first draft's cleanup deleted a COMPLETE NDK in a negative test);
   `tools/ci/clone-cld2.sh` likewise; Gradle through `./gradlew`.
-- **Native libraries without legacy packaging** (`useLegacyPackaging` removed, AGP's default): stored
+- **SUPERSEDED for the GitHub APKs on 2026-12-11 (they compress their libraries again; the Play bundle still does
+  what follows -- section at the top).** **Native libraries without legacy packaging** (`useLegacyPackaging` removed, AGP's default): stored
   uncompressed, 16 KB aligned, mapped straight from the APK, `extractNativeLibs=false`. Measured, release:
   arm64 APK 6,645,775 -> 8,375,343, armeabi-v7a 6,622,785 -> 8,295,701, universal 11,445,850 -> 14,865,938
   (download +1.7 MB per ABI); on the phone the extracted 6.5 MB copy is gone (~4.8 MB less in all). Play

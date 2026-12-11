@@ -84,8 +84,9 @@ done < <(find "$work/lib" -name '*.so' 2>/dev/null | sort)
 # AND WHERE THE LIBRARY SITS IN THE APK (2026-10-08). Since the legacy packaging
 # went, a library is stored UNCOMPRESSED and loaded straight out of the APK, so
 # its bytes must start on a 16 KB boundary of the file as well -- the same rule
-# `zipalign -P 16` enforces. A compressed library (an old build) is extracted at
-# install instead and is out of scope here, as is any 32-bit one.
+# `zipalign -P 16` enforces. A compressed library is extracted at install instead
+# and is out of scope here (the GitHub APKs since 2026-12-11; their ELF segments
+# are checked above), as is any 32-bit one.
 python3 - "$apk" <<'PY' || bad=$((bad + 1))
 import struct, sys, zipfile
 apk = sys.argv[1]

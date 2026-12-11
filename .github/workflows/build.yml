@@ -282,11 +282,13 @@ jobs:
             bash tools/check/ort-inside.sh "$apk" "$EV_ORT_KIND"
           done
 
-      # 16 KB PAGES, NOW IN THE APK ITSELF (2026-10-13). The libraries are stored
-      # uncompressed and mapped straight out of the APK (no legacy packaging), so
-      # a 64-bit library must start on a 16 KB boundary of the FILE as well as
-      # carry 16 KB ELF segments, or Android 16 runs it in compatibility mode and
-      # shows the user a dialog. Checked before publishing.
+      # 16 KB PAGES (2026-10-13). Every 64-bit library must carry 16 KB ELF
+      # segments, or Android 16 runs it in compatibility mode and shows the user
+      # a dialog. A library STORED in the APK is mapped straight out of it and
+      # must also start on a 16 KB boundary of the file; since 2026-12-11 these
+      # GitHub APKs compress their libraries (owner: "file size bhi kam ho"),
+      # which Android unpacks on install, so the script reports those as
+      # extracted and checks their segments. Checked before publishing.
       - name: Check 16 KB alignment
         run: |
           bash tools/check/native-pagesize.sh "EasyVoice-${{ github.run_number }}.apk"
