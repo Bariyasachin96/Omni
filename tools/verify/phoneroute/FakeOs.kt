@@ -9,6 +9,7 @@ object Build {
     }
 }
 class Looper
+object SystemClock { @JvmStatic fun elapsedRealtime(): Long = System.nanoTime() / 1_000_000 }
 open class Handler(val looper: Looper?) {
     fun post(r: Runnable): Boolean { android.media.Q.post(r); return true }
 }

@@ -1676,16 +1676,32 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
   ALONE is answered at the NEXT playback change, never at once -- an app asks for its device just before it talks, and
   answering at once would put its voice note on the speaker. The screen reader's next sentence is such a change, so
   the request is back for the sentence that needs it. Every step is in the log when logging is on.
+- **What no request changes: media and the screen reader on ONE output** (2026-12-11, read in AOSP
+  android14/15/16-release). `AudioPolicyManager::getNewOutputDevices` gives an output the device of the FIRST product
+  strategy in the engine's ordered list that is active on it, and an app's preferred device counts only while no
+  default-routing client is active there. Android 13 to 15 number the strategies in the config's order
+  (`HandleGenerator`, a `std::map`): PHONE, SONIFICATION, ENFORCED_AUDIBLE, ACCESSIBILITY, ..., MEDIA -- so where media
+  and the screen reader's voice share an output, media comes to the phone speaker while the screen reader talks.
+  Android 16 keys them by the fixed ids (`AudioProductStrategyType`: MEDIA 0 ... ACCESSIBILITY 7) -- so the screen
+  reader follows media to Bluetooth while media plays. They share one when media is not given the deep-buffer output
+  (`useDeepBufferForMedia`) or a media app asks for low latency (the screen reader's TTS asks FAST, FLAG_LOW_LATENCY).
+  Another app's player hides its device (`AudioPlaybackConfiguration.anonymizedCopy`), and no app chooses another
+  app's output: this is stated, not "fixed". The route's log line names the device Android uses, how long after our
+  request (about 6 s again and again, Android 15+, = the empty player is not counted on that phone) and whether media
+  (USAGE_MEDIA/USAGE_GAME) was playing; a shared output leaves no such line, because our request still holds.
+- The listeners' Executor is androidx's `ExecutorCompat.create(Handler)`. After `quitSafely()` it throws
+  RejectedExecutionException for a callback in flight; `ICommunicationDeviceDispatcher` and `IAudioModeDispatcher` are
+  `oneway` (android16-release), so Binder catches and logs it in our process and nothing reaches the system.
 
 Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
-`tools/verify/phoneroute/run.sh`: the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a model of AudioDeviceBroker's
+`tools/verify/phoneroute/run.sh`: the REAL PhoneSpeakerRoute.kt of 6625ddc and the tree on a model of AudioDeviceBroker's
 rules, 20,000 random histories x 60 events (other apps' requests, clears, deaths, voice playback and recording, media,
 voice chats, calls, Bluetooth, the switch, 6 s passing, the screen reader's sentences), Android 13-16, one in five with
 the empty player not counted: at every sentence that should be on the speaker (switch on, Bluetooth media, mode
-NORMAL, nobody else talking, the player counted) the tree 4,590 of 4,590, HEAD 3,987 (603 on Bluetooth); 0 requests
+NORMAL, nobody else talking, the player counted) the tree 4,590 of 4,590, 6625ddc 3,987 (603 on Bluetooth); 0 requests
 while someone talked, 0 app voice routes taken (18,844 "ask the earpiece, then talk"), 0 events asking twice, 0
 requests on an idle phone, every event settled, never two empty players; reported apart, a phone that does not count
-the empty player: 494 of 494 sentences on the speaker (HEAD 349). `EV_NEG=nolisten|nomode|nosession|atonce` FAIL
+the empty player: 494 of 494 sentences on the speaker (6625ddc 349). `EV_NEG=nolisten|nomode|nosession|atonce` FAIL
 (109 not held; 555 and 2,324 requests during a call / a session; 614 voice routes taken).
 
 

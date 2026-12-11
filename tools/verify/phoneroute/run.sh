@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The phone-speaker route (owner, 2026-12-10: "kabhi phone mein ... kabhi speaker
 # mein ... jyadatar TalkBack ka ... speaker per"). The REAL PhoneSpeakerRoute.kt
-# -- the tree's, and HEAD's (or EV_REF's) -- runs on a model of AOSP's
+# -- the tree's, and 6625ddc's (the last without the re-request; or EV_REF's) -- runs on a model of AOSP's
 # AudioDeviceBroker (FakeMedia.kt) through random histories (Sim.kt).
 #   run.sh               tree: ALL PASS; the reference must show the bug
 #   EV_NEG=<name>        breaks the tree's copy; must FAIL:
@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
-REF=${EV_REF:-HEAD}
+REF=${EV_REF:-6625ddc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-phoneroute${EV_NEG:+-$EV_NEG}
 N=${EV_HISTORIES:-20000}; S=${EV_STEPS:-60}
 rm -rf "$WORK"; mkdir -p "$WORK/tree" "$WORK/ref"
@@ -56,7 +56,7 @@ fail=""
 if [ -z "${EV_NEG:-}" ]; then
   build ref
   echo "--- $REF ---"
-  # HEAD's route has no recheck: the same histories, read for the speaker only.
+  # The reference's route has no recheck: the same histories, read for the speaker only.
   java -cp "$WORK/ref.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JAVA_OPTIONS | grep -E "sentences checked|does not count|RESULT" | tee "$WORK/ref.out"
   refnot=$(sed -n 's/^RESULT .* notheld=\([0-9]*\).*/\1/p' "$WORK/ref.out")
   [ "${refnot:-0}" -gt 0 ] || fail="$fail the-reference-shows-no-bug-(the-model-is-blind);"

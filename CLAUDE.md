@@ -8,7 +8,47 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## BUILD 1042'S BINDING UNDONE (GOOGLE AFTER AN UPDATE); THE PHONE-SPEAKER REQUEST COMES BACK; 1043 AND 1044 GREEN (owner, 2026-12-10, latest)
+## THE WHOLE APP SWEPT; MEDIA AND TALKBACK ON ONE OUTPUT READ IN AOSP; THE ROUTE'S LOG SAYS WHICH (owner, 2026-12-11, latest)
+*"Jahan se kam Baki tha vahan se kam continue karo"* -- the 2026-12-10 goal, finished. docs/INVARIANTS.md **#44**.
+- **Build 1045 (2d93762) is listed as failed; its log was NOT read** (rule 10, and the session's classifier refused
+  it as undermining oversight). The same tree passes here: check-all (Gradle compile 0/0, lint No issues) and a
+  local `assembleRelease -PevAbiSplit` (R8; throwaway key, deleted) with native exports, 16 KB alignment and the ORT
+  kind ok -- so no compile, lint, R8 or packaging error. The build.sh change forced a fresh ONNX Runtime build (its
+  cache key hashes build.sh). The owner's log decides; ask for it, do not go and read it.
+- **The whole app swept, not only what changed since 4f01e3c:** a one-off lint with every check on
+  (`checkAllWarnings`, restored after): no defect -- 58 SyntheticAccessor (R8 removes them), 4 DuplicateStrings
+  (separate keys on purpose), 2 TypographyQuotes (plain apostrophes), 2 IconExpectedSize (nodpi art), 1
+  ComposableLambdaParameterNaming (`topContent`, style). Greps over every Kotlin file: every outside startActivity
+  guarded, every register/bind paired, every `!!` safe, no unguarded parse or split index, the engine pool walked by
+  index or a copy, HttpURLConnection disconnected in finally, MediaPlayer released, runBlocking only in LangStore's
+  documented read/write. Read whole: InAppVoices, DownloadVoicesActivity, PiperVoices(+Activity), AboutActivity,
+  AdvancedScreen, MainActivity, AppUpdatedReceiver, EngineActivities, EvActivity, EngineFinder, LangStore. The
+  native core is unchanged since 2026-11-20 (the 11-21 hunt and PGO's ASan+UBSan covered it); piper_bridge.c was
+  proven 12-09. Nothing new found beyond the voice ONNX Runtime cannot open (12-10).
+- **The goal's UI items, in the code:** the first tab is `tab_modes` = "Modes"; a swipe changes only `currentPage`
+  (four tabs), `configTab` (rememberSaveable) only through the SecondaryTabRow; About = Donate, then Telegram and User
+  guide, then the copyright. Device tests `aboutScreen` (order by bounds) and `mainScreenSwipeFollowsTheTabs`; builds
+  1043 and 1044 green on every job.
+- **Size, measured on build 1044's arm64 APK (37,860,477 bytes):** libonnxruntime.so 19,627,088 stored (official
+  36,307,776), espeak-ng-data.zip 9,137,103, libeasyvoice.so 6,541,072 stored, dex 1,585,627 compressed (3,105,052
+  raw), resources.arsc 218,232. Levers left are the OWNER'S: the .so files compressed (legacy packaging, removed
+  2026-10-08) about -14.2 MB per arm64 APK and about +26.5 MB on the phone (Android extracts them); androidx's role
+  words filtered to English (`localeFilters`), which makes TalkBack say "Button"/"Switch" in English on a Hindi phone.
+- **Native instead of DataStore, checked:** MMKV 2.4.3 adds libmmkv.so (1,147,888 bytes arm64) and ships no
+  armeabi-v7a, which this app ships; settings are read once per process into statics. DataStore 1.3.0 (latest) stays.
+- **The phone-speaker route:** the listeners' Executor is androidx's `ExecutorCompat.create(Handler)` (was a hand
+  lambda); the route's log line now says how long after our request Android changed the device (about 6 s again and
+  again on Android 15+ = the empty player is not counted on that phone) and whether media was playing. **Read in AOSP
+  (android14/15/16-release): where media and TalkBack's voice share ONE output, the output takes the device of the
+  first active strategy in the engine's order -- Android 13-15 accessibility before media (media comes to the phone
+  speaker while TalkBack talks), Android 16 media (id 0) before accessibility (id 7: TalkBack follows media to
+  Bluetooth while media plays).** No app chooses another app's output; stated, not "fixed". Ask the owner for the
+  phone's Android version and a log taken while it happens.
+- **Proof:** phoneroute vs 6625ddc (the last commit without the re-request; HEAD has it) ALL PASS -- 4,590 of 4,590
+  sentences on the speaker vs 3,987, `nolisten|atonce` FAIL; check-all ALL PASS; selftest EVERY CHECK FIRES; the local
+  release build above.
+
+## BUILD 1042'S BINDING UNDONE (GOOGLE AFTER AN UPDATE); THE PHONE-SPEAKER REQUEST COMES BACK; 1043 AND 1044 GREEN (owner, 2026-12-10)
 *"last do update Mein ... binding wala Jo Hai vah Sahi tarike se nahin hua hai ... application update ke bad Google
 TTS kam kar raha tha but ab ... fir se gadbadi ho gai hai"*, and *"Bluetooth audio wala ... kabhi phone mein a Jata
 Hai Kabhi speaker Mein ... jyadatar ... TalkBack ka ... speaker per Chala Jata Hai"*. docs/INVARIANTS.md **#52**
@@ -39,9 +79,9 @@ Hai Kabhi speaker Mein ... jyadatar ... TalkBack ka ... speaker per Chala Jata H
   recording; its end is waited for with playback/recording callbacks registered only meanwhile), and a device
   change ALONE only at the next playback change (an app asks for its device just before it talks -- answering at
   once would put its voice note on our speaker); the screen reader's next sentence is such a change. No clock.
-- **Proof:** NEW `tools/verify/phoneroute/run.sh` -- the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a model of
+- **Proof:** NEW `tools/verify/phoneroute/run.sh` -- the REAL PhoneSpeakerRoute.kt of 6625ddc and the tree on a model of
   AudioDeviceBroker's rules (FakeMedia.kt), 20,000 histories x 60 events, Android 13-16: speaker held at 4,590 of
-  4,590 sentences (HEAD 3,987: 603 on Bluetooth), 0 requests while someone talked, 0 of 18,844 "ask the earpiece,
+  4,590 sentences (6625ddc 3,987: 603 on Bluetooth), 0 requests while someone talked, 0 of 18,844 "ask the earpiece,
   then talk" taken, 0 double or idle requests, all settled, one empty player at most; `EV_NEG=nolisten|nomode|
   nosession|atonce` FAIL. Binding undo: restore 16 scenarios and coldstart 413 ALL PASS, speakpipe 200,000 vs HEAD
   0 differ / 0 hangs / silences identical, invert ALL PASS. Gradle compile 0/0; minSdk: the API 26/29/31 route calls

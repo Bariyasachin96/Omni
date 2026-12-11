@@ -159,7 +159,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   (EV_NEG=nobump|noreask|nowalkreask|nostopapply|noowedcheck|norunning|nowalkcheck|
                                          #   applyalways|openscans|noreturn FAIL)
     tools/verify/coldstart/run.sh        # the cold-start waiter under real threads: returns on every event, never early
-    tools/verify/phoneroute/run.sh       # the phone-speaker request, the REAL PhoneSpeakerRoute.kt of HEAD and the tree on a
+    tools/verify/phoneroute/run.sh       # the phone-speaker request, the REAL PhoneSpeakerRoute.kt of 6625ddc and the tree on a
                                          #   model of AOSP's AudioDeviceBroker (Android 13-16: newest request first, the mode
                                          #   owner's, the 15+ activity rule): the speaker held at every sentence, never asked
                                          #   again during a call or another app's voice session, an app's ear request kept;

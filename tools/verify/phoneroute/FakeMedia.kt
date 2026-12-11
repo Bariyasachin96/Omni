@@ -65,6 +65,7 @@ class AudioAttributes private constructor(val usage: Int, val contentType: Int) 
     }
     companion object {
         const val USAGE_MEDIA = 1
+        const val USAGE_GAME = 14
         const val USAGE_VOICE_COMMUNICATION = 2
         const val USAGE_VOICE_COMMUNICATION_SIGNALLING = 3
         const val USAGE_ASSISTANCE_ACCESSIBILITY = 11

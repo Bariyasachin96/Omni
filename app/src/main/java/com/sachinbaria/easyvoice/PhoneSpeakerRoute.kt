@@ -88,6 +88,11 @@ import androidx.core.content.getSystemService
 object PhoneSpeakerRoute {
     private val lock = Any()
     private var requested = false
+    // When the request was last made (elapsedRealtime), for the log only: from
+    // Android 15 AudioDeviceBroker checks the requesting app's activity 6 s after a
+    // request (CHECK_CLIENT_STATE_DELAY_MS), so a route lost about 6 s after every
+    // request says the empty player is not counted on that phone.
+    @Volatile private var askedAt = 0L
     private var watching = false
     private var appContext: Context? = null
     private var keeper: AudioTrack? = null
@@ -137,6 +142,7 @@ object PhoneSpeakerRoute {
                         catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the empty player did not start: " + ex.toString()) }
                     }
                     requested = am.setCommunicationDevice(speaker)
+                    if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
                 }
                 if (!requested) stopKeeper()
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
@@ -172,7 +178,12 @@ object PhoneSpeakerRoute {
             val am = app.getSystemService<AudioManager>() ?: return
             synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
             val type = knownType ?: am.communicationDevice?.type
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + ")" }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                val at = askedAt
+                "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + "; " +
+                    (if (at == 0L) "no request made yet" else ((android.os.SystemClock.elapsedRealtime() - at) / 1000).toString() + " s after our request") +
+                    "; media playing: " + (if (mediaPlaying(am)) "yes" else "no") + ")"
+            }
             if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return
             synchronized(lock) {
                 if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
@@ -193,11 +204,26 @@ object PhoneSpeakerRoute {
                 val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startKeeper(speaker)
                 requested = am.setCommunicationDevice(speaker)
+                if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
             }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())
         }
+    }
+
+    // Media playing now (the log only). On a phone where media and the screen
+    // reader's voice play through ONE audio output, Android gives that output the
+    // device of the first of their strategies in its list (AudioPolicyManager.
+    // getNewOutputDevices): Android 14 and 15 number the strategies in the config's
+    // order, accessibility before media, so media comes to the phone speaker while
+    // the screen reader talks; Android 16 numbers them by their fixed ids, media 0
+    // and accessibility 7, so the screen reader follows media to Bluetooth while
+    // media plays. No app chooses another app's output, so no request changes that.
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun mediaPlaying(am: AudioManager): Boolean = am.activePlaybackConfigurations.any {
+        val usage = it.audioAttributes.usage
+        usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
     }
 
     // Someone talking: a voice-communication player, or a recording for one.
@@ -231,7 +257,12 @@ object PhoneSpeakerRoute {
     private class Watch33(val am: AudioManager) {
         private val thread = HandlerThread("EasyVoiceRoute").also { it.start() }
         private val handler = Handler(thread.looper)
-        private val executor = java.util.concurrent.Executor { handler.post(it) }
+        // androidx's own Executor over a Handler. After quitSafely() it throws
+        // RejectedExecutionException for a callback already in flight; both AOSP
+        // dispatchers are oneway (ICommunicationDeviceDispatcher,
+        // IAudioModeDispatcher, read at android16-release), so Binder catches and
+        // logs it on our side and nothing reaches the system.
+        private val executor = androidx.core.os.ExecutorCompat.create(handler)
         private val comm = AudioManager.OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }
         private val mode = AudioManager.OnModeChangedListener { now -> if (now == AudioManager.MODE_NORMAL) again(null, "the call or voice chat ended", immediate = true) }
         // Registered only while the next playback change, or the end of another
