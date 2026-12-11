@@ -266,6 +266,10 @@ run "#45 speakTest speaks without asking whenReady" "#45" \
     "sed -i 's/if (whenReady != null \&\& whenReady(row.pkg) {/if (whenReady != null \&\& false \&\& whenReady.toString().isEmpty() {/' $K/VoiceRows.kt"
 run "#45 Voice setup passes no gate" "#45" \
     "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
+run "#46 the process start no longer sets the log file" "#46" \
+    "sed -i '/^        EasyVoiceLogger.init(context)\$/d' $K/LangStore.kt"
+run "#46 init replaces a file already set" "#46" \
+    "sed -i '/^        if (logFile != null) return\$/d' $K/EasyVoiceLogger.kt"
 run "#40 Configuration has no fixed row of its own two tabs" "#40" \
     "sed -i 's/SecondaryTabRow(selectedTabIndex = configTab) {/PrimaryScrollableTabRow(selectedTabIndex = configTab) {/' $K/MainActivity.kt"
 run "#40 a swipe walks into Configuration's own tabs again" "#40" \

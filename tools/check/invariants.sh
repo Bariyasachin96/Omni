@@ -1044,6 +1044,20 @@ printf '%s\n' "$vsa45" | grep -q 'pendingTest?.cancel(); pendingTest = null' || 
   && ok "#45 the Test waits for its engine on Voice setup, never on the synthesis thread" \
   || bad "#45$f45"
 
+# --- 46. the log file is set as the process starts (2026-12-11) -------------
+# Only the TTS service's onCreate set it, so in a process a SCREEN started every
+# line the screens logged was dropped and Share logs answered "No log file to
+# share" with logging on (reproduced on the JVM, Robolectric). App Startup's
+# SettingsPreload runs first in every process; init keeps a file already set.
+f46=""
+sed 's://.*::' "$KT/LangStore.kt" | sed -n '/^class SettingsPreload /,/^}/p' | grep -q 'EasyVoiceLogger.init(context)' \
+  || f46="$f46 the-process-start-does-not-set-the-log-file;"
+sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^    }/p' | grep -q 'if (logFile != null) return' \
+  || f46="$f46 init-does-not-keep-a-file-already-set;"
+[ -z "$f46" ] \
+  && ok "#46 the log file is set as the process starts, whichever component starts it" \
+  || bad "#46$f46"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

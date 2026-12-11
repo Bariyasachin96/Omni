@@ -8,7 +8,7 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE GITHUB APKs COMPRESS THEIR NATIVE LIBRARIES (ABOUT -14 MB PER ARM64 APK ON CI); THE OWNER'S DAILY FLOWS RUN ON THE JVM (2026-12-11, latest)
+## THE GITHUB APKs COMPRESS THEIR NATIVE LIBRARIES (ABOUT -14 MB PER ARM64 APK ON CI); THE OWNER'S DAILY FLOWS RUN ON THE JVM; THE LOG FILE IS SET AT PROCESS START (2026-12-11, latest)
 The same goal's Stop hook again: *"application ki jo size hai vah bahut jyada ... file size bhi kam ho ... koi bhi
 function Aisa Na Ho ki work na Karen"*.
 - **`jniLibs.useLegacyPackaging = project.hasProperty("evAbiSplit")`** (app/build.gradle.kts): the APKs the release
@@ -39,6 +39,21 @@ function Aisa Na Ho ki work na Karen"*.
   failure on the way was the test's own: the list is rebuilt when a screen opens (read entries AFTER), numbers is a
   radio group, DataStore and the statics are shared across tests, and no TTS app is installed under Robolectric so
   MainActivity's scan emptied the list. Together with the accessibility 58, smoke 16 and Test-wait 3: **83 of 83**.
+- **A SECOND BATCH FOUND A REAL BUG, FIXED: the log file was set only by the TTS service's onCreate.** In a process a
+  SCREEN started (Easy Voice opened before the screen reader binds it, or not yet the phone's engine) every line the
+  screens and the scan logged was dropped, and **Share logs answered "No log file to share" with logging on**. Now
+  App Startup's `SettingsPreload.create` calls `EasyVoiceLogger.init(context)` (every process start, any component;
+  AutoTTS's logger is seeded by whichever touches it first), and `init` keeps a file already set. Proof: the
+  logging flow FAILS on the commit before with exactly that Toast and passes now (the switch's "Logging on" line
+  and a screen's line reach the shared file through the FileProvider; Clear logs empties it); logger harness 60/60
+  IDENTICAL; docs/INVARIANTS.md **#56**, invariants.sh **#46** + two selftest negatives. The rest of that batch
+  passed with no app change: Invert TTS on/off saved at once, Dedicated engines saved on leaving, an app's
+  Delete configuration (one language) and Remove app saved, About's Telegram link (`t.me/visionhacks`), Donate
+  (a Toast with no UPI app, the chooser with one), the user guide opens and closes, Show persistent notification
+  starts the service into the foreground (and asks for the permission) and switching it off stops the foreground.
+  All Robolectric tests together: **88 of 88**, including `mainScreenSwipeFollowsTheTabs` (a swipe walks only the
+  four tabs; Configuration keeps its chosen inner tab) and `aboutScreen` (Telegram and User guide between Donate
+  and the copyright, by bounds). check-all ALL PASS; selftest EVERY CHECK FIRES (110).
 - **Recipe additions for such tests:** per test, clear DataStore and the per-process caches
   (`LangStore.write(ctx) { it.clear() }`, `EngineFinder.voiceWeights.clear()`, `perAppSetups = emptyMap()`); mark no
   scan owed (`coveredSeq` = `changeSeq.get()`, by reflection) and one applied (the private `scanFlow`, `applied = 1`);

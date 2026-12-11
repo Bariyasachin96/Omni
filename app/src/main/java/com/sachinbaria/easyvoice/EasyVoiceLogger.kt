@@ -82,7 +82,12 @@ object EasyVoiceLogger {
     // an encrypted profile, a full or read-only data partition) and mkdirs() can
     // throw SecurityException. Logging is a diagnostic; it must never be the
     // reason the app cannot speak.
+    //
+    // ONCE PER PROCESS (2026-12-11): the process start sets it (SettingsPreload)
+    // and the service's onCreate asks again; a file already set is kept, and a
+    // start that could not set it is tried again by the next caller.
     @Synchronized fun init(ctx: Context) {
+        if (logFile != null) return
         try {
             val dir = File(ctx.applicationContext.filesDir, "logs")
             if (!dir.exists()) dir.mkdirs()

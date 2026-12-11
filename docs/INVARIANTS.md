@@ -2238,3 +2238,22 @@ leaving the screen (3 of 3). The service's smoke run: the Test text no longer wa
 before). `tools/verify/coldstart` 413 ALL PASS (its lift counts the new tick), `EV_NEG=nonotify` still FAILS;
 `tools/verify/speakpipe` vs the commit before: 40,000 scenarios, 0 differ, 0 hangs, silences identical;
 `tools/verify/restore` ALL PASS; device tests 58 of 58. `invariants.sh` #45 and four selftest negatives.
+
+## 56. The log file is set as the process starts, whichever component starts it
+
+`EasyVoiceLogger.logFile` was set only by the TTS service's `onCreate`. In a process a SCREEN started -- Easy Voice
+opened before the screen reader binds it, or before it is the phone's engine -- every line the screens and the scan
+logged was dropped (`writeLine`: `val file = logFile ?: return`), and **Share logs answered "No log file to share"
+with logging on**. Found on the JVM (Robolectric), by running the Advanced tab with no service: on the old code the
+test fails with exactly that Toast; on the new code the switch's "Logging on: Easy Voice ..." line and a screen's line
+reach the shared file through the FileProvider, and Clear logs empties it.
+
+AutoTTS's logger is a lazily made singleton seeded by whichever of the screens or the service touches it first
+(`c3.p.f(context)`). The earliest such moment for every component is the process start, so App Startup's
+`SettingsPreload.create` calls `EasyVoiceLogger.init(context)` before `LangStore.preload`, and `init` keeps a file
+already set (`if (logFile != null) return`): the service's own call then costs a lock and a null test, and a start
+that could not set the file (storage not ready) is tried again by the next caller.
+
+**Proof:** the logging flow test fails on the commit before and passes on this one; `tools/verify/logger` 60/60
+IDENTICAL (the harness calls `init` once per run, so the early return changes nothing there). `invariants.sh` #46 and
+two selftest negatives (the process start without the call; `init` without the early return).

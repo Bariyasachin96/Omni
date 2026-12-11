@@ -46,8 +46,20 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
 // screen, and it only starts LangStore.preload's background read. The class is
 // the Initializer contract itself (a public no-argument constructor named in the
 // manifest; startup-runtime's own R8 rules keep it), not a wrapper.
+//
+// THE LOG FILE IS SET HERE TOO (2026-12-11, found by running the Advanced tab
+// with no TTS service: Share logs answered "No log file to share" with logging
+// on). Only the service's onCreate set it, so in a process a SCREEN started --
+// Easy Voice opened before the screen reader binds it, or not yet the phone's
+// engine -- every line the screens and the scan logged was dropped, and Share
+// logs found nothing. AutoTTS's logger is a lazily made singleton seeded by
+// whichever of the screens or the service touches it first (c3.p.f(context));
+// the process start is the earliest such moment, for every component.
 class SettingsPreload : Initializer<Unit> {
-    override fun create(context: Context) = LangStore.preload(context)
+    override fun create(context: Context) {
+        EasyVoiceLogger.init(context)
+        LangStore.preload(context)
+    }
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
 }
 class LangEntry(
