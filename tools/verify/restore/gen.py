@@ -86,6 +86,8 @@ NEG = {
     "nopending": [("if (!done.get()) cell[0]?.let { pendingClients.add(it) }", "")],
     # the walk's end does not ask the screen reader back
     "norecall": [("; recallScreenReader(this, \"its engines are ready\")", "")],
+    # an engine missing before the walk has begun is added and restored
+    "noinitwait": [("if (!initDone || initializingIndex < walkList.size) return", "if (initializingIndex < walkList.size) return")],
 }
 neg = os.environ.get("EV_NEG", "")
 if neg:

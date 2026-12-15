@@ -8,7 +8,51 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE GITHUB APKs COMPRESS THEIR NATIVE LIBRARIES (ABOUT -14 MB PER ARM64 APK ON CI); THE OWNER'S DAILY FLOWS RUN ON THE JVM; THE LOG FILE IS SET AT PROCESS START (2026-12-11, latest)
+## THE REAL SERVICE SPEAKS ON THE JVM WITH FAKE ENGINES; A CLIENT LEAKED AT EVERY SERVICE START, FIXED; EVERY SCREEN RUN END TO END (2026-12-15, latest)
+The 2026-12-10 goal's Stop hook again (*"coverage is sampled flows, not every screen and function"*). docs/INVARIANTS.md
+**#57**, invariants.sh **#47** (+ two selftest negatives, 112 fire).
+- **BUG FIXED: one engine client leaked at every service start in a living process.** AOSP's
+  `TextToSpeechService.onCreate` ends with `onLoadLanguage(default locale)` INSIDE our `super.onCreate()`, before the
+  pool exists. With the language list already loaded (a screen opened first, or the service made again while the
+  process lives), `recoverEngineNotReadyMain` added the engine with a restore; `initAllEngines` then cleared the pool and
+  the restore's client landed in a wrapper nothing held, never shut down, not even by `onDestroy`. It now returns while
+  `initDone` is false (set just before the walk), which builds that engine itself. Proof: the JVM test fails on the old
+  code (3 clients for 2 engines, one open after `onDestroy`) and passes now; restore harness S23 + `EV_NEG=noinitwait`.
+- **The speaking path end to end on the JVM (temporary, NOT committed; copies in the scratchpad):** the real
+  `EasyVoiceTtsService`, the real native core (`/tmp/ev-verify-registernatives`), the real settings, and fake engines:
+  `RecordingTts`, a Robolectric shadow extending `ShadowTextToSpeech` (init answered on the main looper as AOSP's is;
+  `setLanguage` makes the locale's voice current; every `speak()` recorded with engine, text, language, rate, pitch,
+  volume; an engine can refuse or stay silent), keep-alive binds answered with a live `Binder` (Robolectric's default
+  null binder reads as parked, and its `unbindService` fires `onServiceDisconnected`, which Android never does), and the
+  request built as AOSP's `createSynthesisRequest` builds it (language, rate 100, pitch 100). **12 tests, all pass:**
+  mixed text to each language's own engine and voice; the language's sliders (rate 150 and volume 0.5 for English,
+  pitch 120 for Hindi); numbers with the text and in a specific language; dual, multilingual, auto, none; Google mode
+  (Google speaks a language by its code, "eng"/"hin" -- AutoTTS's mode 3); an app in front with its own Hindi voice and
+  speed, another app with the main voice; Invert TTS on (Hindi read by the other engine, the setting moved) and off;
+  the engine's process dying mid-sentence (the utterance ended in ~300 ms; restored on its return); an engine update
+  (old client shut, one new); the Test prefix; the empty interrupt; keep-alive; quick character; a LocaleSpan; 21
+  interrupts; and **1,800 characters of mixed text in five modes with not one character lost**. Emoji are left out of
+  that last one: HotSpot's `NewStringUTF` misreads the 4-byte UTF-8 that ART reads (`tools/verify/fuzzcore` checks
+  every string as ART's CheckJNI does).
+- **Every screen now run end to end, no app bug in them:** the Advanced tab's eight switches both ways on the real main
+  screen (shown, saved, read back), every mode's settings (dual, auto, multilingual; punctuation-in-flow locked on the
+  main screen), More options (TTS settings, About), the Download voices tab, Disable language (voice kept, required
+  language refused), a voice's variant (the one the speaking path loads), My languages, every button that opens a
+  screen (right screen, right language or app), the battery button, Add app tick/untick, App configuration's buttons,
+  Downloaded voices Delete, mix non-Latin preferred becoming required, Languages search and Select all, and the
+  Download Piper voices screen (the saved list, a download that cannot reach its file: message, folder removed,
+  Download again; a preview that cannot play: message; opening on the downloaded voice; Delete). **114 of 114**: 102
+  together, SpeakTest (12) in its own JVM -- a different `@Config` is a different classloader, and the desktop
+  `libeasyvoice.so` loads in one only.
+- **Recipe additions:** per test also reset `EngineFinder.rescanOnReturn` (an earlier test's TTS settings click owes a
+  scan, which with no engines installed rebuilds the list), the service's `fgPkgCache`/`usageAccessKnown`,
+  `backupLangs`, `perAppVoiceFlag`; call `EngineFinder.refreshBuiltInEngine()` after registering engines; answer binds
+  with `setComponentNameAndServiceForBindService(..., Binder())`.
+- **Not reachable on the JVM, stated:** Piper's own speech (ONNX Runtime's Android library), a real download, the
+  phone-speaker route's real audio, ATF's own checks (CI's emulator job). The hand-written sweep's verdicts stand
+  (2026-12-11, two sections down). check-all ALL PASS; selftest EVERY CHECK FIRES (112). f003088's CI not read (rule 10).
+
+## THE GITHUB APKs COMPRESS THEIR NATIVE LIBRARIES (ABOUT -14 MB PER ARM64 APK ON CI); THE OWNER'S DAILY FLOWS RUN ON THE JVM; THE LOG FILE IS SET AT PROCESS START (2026-12-11)
 The same goal's Stop hook again: *"application ki jo size hai vah bahut jyada ... file size bhi kam ho ... koi bhi
 function Aisa Na Ho ki work na Karen"*.
 - **`jniLibs.useLegacyPackaging = project.hasProperty("evAbiSplit")`** (app/build.gradle.kts): the APKs the release

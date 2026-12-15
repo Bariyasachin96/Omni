@@ -1058,6 +1058,23 @@ sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^ 
   && ok "#46 the log file is set as the process starts, whichever component starts it" \
   || bad "#46$f46"
 
+# --- 47. no engine is added to the pool before the startup walk (2026-12-15) --
+# AOSP's TextToSpeechService.onCreate loads the default language inside our
+# super.onCreate(), before initAllEngines builds the pool. With the language
+# list already loaded, that load added the engine with a restore, and the walk's
+# pool.clear() then orphaned the restore's client: never shut down, one more per
+# service start (found running the real service on the JVM with fake engines).
+f47=""
+sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | sed -n '/private fun recoverEngineNotReadyMain(/,/^    }/p' \
+  | grep -q 'if (!initDone || initializingIndex < walkList.size) return' \
+  || f47="$f47 an-engine-missing-before-the-walk-is-added;"
+sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | sed -n '/override fun onCreate() {/,/^    }/p' \
+  | awk '/initDone = true/{d=NR} /initAllEngines\(\)/{if(!d){print "early"}; if(d){print "ok"}; exit}' | grep -q '^ok$' \
+  || f47="$f47 initDone-is-not-set-before-the-walk;"
+[ -z "$f47" ] \
+  && ok "#47 no engine is added to the pool before the startup walk has built it" \
+  || bad "#47$f47"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

@@ -2257,3 +2257,26 @@ that could not set the file (storage not ready) is tried again by the next calle
 **Proof:** the logging flow test fails on the commit before and passes on this one; `tools/verify/logger` 60/60
 IDENTICAL (the harness calls `init` once per run, so the early return changes nothing there). `invariants.sh` #46 and
 two selftest negatives (the process start without the call; `init` without the early return).
+
+## 57. No engine is added to the pool before the startup walk has built it
+
+AOSP's own `TextToSpeechService.onCreate` ends with `onLoadLanguage(defaultLocale[0], [1], [2])`, i.e. INSIDE our
+`super.onCreate()`, before `loadAllSettings` and `initAllEngines` have run. In a process whose language list is already
+loaded -- a screen of Easy Voice opened first, or this service made again in a process that lives on (the statics
+survive the old service instance) -- that load found the phone language's engine missing from the still-empty pool,
+and `recoverEngineNotReadyMain` added it with a restore (`restoreEngine`, a new `TextToSpeech` client). Its guard,
+`initializingIndex < walkList.size`, meant "the walk is still running" and could not see "the walk has not started":
+both are 0 then. `initAllEngines`, a moment later, releases and CLEARS the pool, and the restore's client landed in a
+wrapper nothing held (`RestoreInitListener` keeps the wrapper object it was made for). That client was never shut
+down, not even by `onDestroy` (which walks the pool and `pendingClients`): one more client, and with it one more system
+TTS session and binding to the engine, for every service start in a living process.
+
+Found by running the REAL service on the JVM (Robolectric) with fake engines: three clients built for two engines, and
+after `onDestroy` one of them still open. `recoverEngineNotReadyMain` now returns while `initDone` is false (set in
+`onCreate` just before `initAllEngines`); the walk starts that engine itself a moment later, so nothing is lost.
+
+**Proof:** the JVM test (`serviceStartAndDestroyLeaveNoClient`: start, destroy, start again) fails on the old code
+("clients still open after onDestroy ... pool held 2 of 3") and passes on the new: one client per engine at each start,
+all shut down at each destroy. `tools/verify/restore` S23 (before the walk: nothing added, nothing built, nothing
+bound; the walk then builds the engine once) ALL PASS, and `EV_NEG=noinitwait` (the old guard) fails all three of its
+checks. `invariants.sh` #47 and two selftest negatives (the guard without `initDone`; the flag never set).

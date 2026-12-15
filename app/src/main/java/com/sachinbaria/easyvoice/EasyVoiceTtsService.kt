@@ -399,6 +399,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // be the emptiness of a scratch HashMap, and that was wrong twice -- see
     // initIsoMaps.
     @Volatile private var isoMapPushed = false
+    // Set in onCreate just before the startup walk begins (initAllEngines).
+    // recoverEngineNotReadyMain reads it: an engine missing from the pool before
+    // then is not missing, the walk has not built the pool yet.
     var initDone = false
     // AutoTtsService.w: set once the language list has actually been read.
     @Volatile private var languagesLoaded = false
@@ -1779,7 +1782,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
             var wrapper: EngineWrapper? = null
             for (index in 0 until enginePool.size) { if (enginePool[index].pkg.equals(normPkg, true)) { wrapper = enginePool[index]; break } }
             if (wrapper == null) {
-                if (initializingIndex < walkList.size) return
+                // NOT BEFORE THE STARTUP WALK HAS BEGUN (2026-12-15). AOSP's own
+                // TextToSpeechService.onCreate ends with onLoadLanguage(the default
+                // locale), i.e. inside our super.onCreate(), before initAllEngines
+                // has built the pool. In a process whose language list is already
+                // loaded -- a screen opened first, or this service made again in a
+                // living process -- that load found no engine, and this added it
+                // with a restore. initAllEngines, a moment later, clears the pool:
+                // the restore's client then landed in a wrapper nothing held and
+                // was never shut down, not even by onDestroy -- one more client to
+                // the engine per service start, for the life of the process. The
+                // walk starts that engine itself. Found running the real service on
+                // the JVM with fake engines: 3 clients for 2 engines, one left open.
+                if (!initDone || initializingIndex < walkList.size) return
                 if (!EngineFinder.isTtsEngine(this, rawPkg)) return
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " is configured but was not in the engine pool -- adding it")
                 val added = EngineWrapper(rawPkg)

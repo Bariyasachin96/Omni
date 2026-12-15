@@ -266,6 +266,10 @@ run "#45 speakTest speaks without asking whenReady" "#45" \
     "sed -i 's/if (whenReady != null \&\& whenReady(row.pkg) {/if (whenReady != null \&\& false \&\& whenReady.toString().isEmpty() {/' $K/VoiceRows.kt"
 run "#45 Voice setup passes no gate" "#45" \
     "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
+run "#47 an engine missing before the walk is added to the pool" "#47" \
+    "sed -i 's/if (!initDone || initializingIndex < walkList.size) return/if (initializingIndex < walkList.size) return/' $K/EasyVoiceTtsService.kt"
+run "#47 the walk-begun flag is never set" "#47" \
+    "sed -i 's/^        initDone = true\$//' $K/EasyVoiceTtsService.kt"
 run "#46 the process start no longer sets the log file" "#46" \
     "sed -i '/^        EasyVoiceLogger.init(context)\$/d' $K/LangStore.kt"
 run "#46 init replaces a file already set" "#46" \

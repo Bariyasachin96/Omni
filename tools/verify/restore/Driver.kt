@@ -45,6 +45,9 @@ class Svc {
     val enginePool = ArrayList<EngineWrapper>()
     var walkList = ArrayList<String>()
     var initializingIndex = 0
+    // The service's onCreate sets it just before the startup walk; every scenario
+    // but S23 models a service whose walk has begun.
+    var initDone = true
     val engineServiceBinders = HashMap<String, FakeBinder>()
     val mainHandler = FakeHandler()
     val applicationContext = Any()
@@ -436,6 +439,19 @@ fun main() {
         check("S22 the engine's update forgets the start", !s.engineServicesStarted.contains(G))
         s.onKeepAliveConnected(G, FakeBinder())
         check("S22 started again after the update", s.startCalls.size == 2 && s.engineServicesStarted.contains(G), "starts=${s.startCalls}")
+    }
+    // S23 (2026-12-15): AOSP's TextToSpeechService.onCreate loads the default
+    // language inside our super.onCreate(), before the walk has built the pool.
+    // A language asking for its engine then must not add it or restore it: the
+    // walk builds that engine a moment later, and a restore made now lands in a
+    // wrapper the walk throws away, its client never shut down.
+    scenario {
+        val s = fresh(); s.initDone = false
+        s.recoverEngineNotReadyMain(G)
+        check("S23 before the walk: nothing added to the pool", s.enginePool.isEmpty(), "pool=${s.enginePool.map { it.pkg }}")
+        check("S23 before the walk: no client built, nothing bound", TextToSpeech.built.isEmpty() && s.binds.isEmpty(), "built=${TextToSpeech.built.map { it.pkg }} binds=${s.binds}")
+        s.initDone = true; s.walkList = arrayListOf(G); s.startNextInitEngine()
+        check("S23 the walk builds the engine once", TextToSpeech.built.size == 1 && s.enginePool.size == 1, "built=${TextToSpeech.built.size}")
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
