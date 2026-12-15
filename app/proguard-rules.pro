@@ -89,4 +89,17 @@
 # looks its classes, constructors and fields up by name (FindClass/GetMethodID),
 # and the aar's consumer rules keep only its telemetry classes. Without this R8
 # full mode renames them and the first inference throws NoSuchMethodError.
--keep class ai.onnxruntime.** { *; }
+#
+# EXCEPT ITS TELEMETRY (2026-12-15): ai.onnxruntime.telemetry.* (1DS's HttpClient,
+# its requests, connectivity and power receivers) and TelemetryInitializer, the
+# provider that alone creates them -- and that the manifest removes. Nothing else
+# reaches them: libonnxruntime4j_jni names none of them (its strings, read in
+# the 1.32.0 aar), and libonnxruntime.so only exports their natives, bound when
+# Java calls them, with no FindClass of them; CI's ONNX Runtime is built without
+# telemetry at all. So they were dead code kept by name in every APK. The aar's
+# own rules for them are ignored in build.gradle.kts (keepRules.ignoreFrom).
+# Ten classes go (-8,500 dex bytes, -4.4 KB per APK, measured). HttpClient itself
+# and two classes in its native methods' descriptors stay: ONNX Runtime marks it
+# androidx's @Keep, and androidx.annotation's own rule (app-wide) keeps it --
+# R8's -whyareyoukeeping says so.
+-keep class !ai.onnxruntime.telemetry.**, !ai.onnxruntime.TelemetryInitializer, ai.onnxruntime.** { *; }

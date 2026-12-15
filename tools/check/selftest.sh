@@ -266,6 +266,8 @@ run "#45 speakTest speaks without asking whenReady" "#45" \
     "sed -i 's/if (whenReady != null \&\& whenReady(row.pkg) {/if (whenReady != null \&\& false \&\& whenReady.toString().isEmpty() {/' $K/VoiceRows.kt"
 run "#45 Voice setup passes no gate" "#45" \
     "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
+run "#48 the telemetry provider is left in the manifest" "#48" \
+    "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \
     "sed -i 's/if (!initDone || initializingIndex < walkList.size) return/if (initializingIndex < walkList.size) return/' $K/EasyVoiceTtsService.kt"
 run "#47 the walk-begun flag is never set" "#47" \

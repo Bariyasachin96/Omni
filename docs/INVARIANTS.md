@@ -2280,3 +2280,28 @@ after `onDestroy` one of them still open. `recoverEngineNotReadyMain` now return
 all shut down at each destroy. `tools/verify/restore` S23 (before the walk: nothing added, nothing built, nothing
 bound; the walk then builds the engine once) ALL PASS, and `EV_NEG=noinitwait` (the old guard) fails all three of its
 checks. `invariants.sh` #47 and two selftest negatives (the guard without `initDone`; the flag never set).
+
+## 58. ONNX Runtime's telemetry classes are not kept; its provider stays out of the manifest
+
+`proguard-rules.pro` keeps ONNX Runtime's Java API by name (`libonnxruntime4j_jni` looks its classes, constructors and
+fields up with FindClass/GetMethodID), and until 2026-12-15 the rule was the whole package, `ai.onnxruntime.**`, which
+also kept the 1DS telemetry: `TelemetryInitializer` and `ai.onnxruntime.telemetry.*` (an HttpClient, its requests,
+connectivity and power receivers). The aar's own `proguard.txt` is nothing but five keep lines for those same classes.
+
+They are dead in every build: the manifest removes `TelemetryInitializer` (`tools:node="remove"`), the one thing that
+creates the HttpClient; `libonnxruntime4j_jni` names none of them (its strings, read in the 1.32.0 aar: 13 class
+paths, none telemetry); the official `libonnxruntime.so` only EXPORTS their natives
+(`Java_ai_onnxruntime_telemetry_HttpClient_*`, bound when Java calls them), with no FindClass or RegisterNatives of
+them; and CI's ONNX Runtime is built without telemetry at all. So the rule now excludes them
+(`-keep class !ai.onnxruntime.telemetry.**, !ai.onnxruntime.TelemetryInitializer, ai.onnxruntime.** { *; }`) and the
+release build ignores the aar's five lines (`optimization { keepRules { ignoreFrom(...) } }`, AGP 9.5's KeepRules).
+
+**Measured** (local release build, official ONNX Runtime): kept ONNX Runtime classes 86 -> 76, the ten removed all
+telemetry, none added, every class the JNI library names still kept under its name; dex 2,975,868 -> 2,967,368 bytes
+(-8,500); every APK -4.4 KB (arm64 27,859,152 -> 27,854,754). `HttpClient` itself and two classes in its native
+methods' descriptors stay: ONNX Runtime marks it androidx's `@Keep`, whose app-wide rule keeps it (R8's
+`-whyareyoukeeping`). The binary manifest of the APK holds two providers (FileProvider, InitializationProvider).
+
+**The danger this guards:** a provider left in the manifest whose class R8 removed is a crash at every process start.
+`invariants.sh` #48 checks the keep rule, the ignored aar rules, and the provider's removal (comments stripped first);
+the selftest negative puts the provider back and #48 fails.

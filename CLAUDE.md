@@ -8,7 +8,38 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE REAL SERVICE SPEAKS ON THE JVM WITH FAKE ENGINES; A CLIENT LEAKED AT EVERY SERVICE START, FIXED; EVERY SCREEN RUN END TO END (2026-12-15, latest)
+## THE GOAL'S ITEMS SHOWN AGAIN WITH TESTS AND NEGATIVES; APK MEASURED; ONNX RUNTIME'S DEAD TELEMETRY CLASSES DROPPED; MMKV RE-MEASURED (2026-12-15, latest)
+The Stop hook asked for evidence in this session. docs/INVARIANTS.md **#58**, invariants.sh **#48** (+ a selftest
+negative, 113 fire).
+- **Modes / no swipe into Configuration's two tabs / About's order, re-run on the JVM:** `mainScreenSwipeFollowsTheTabs`,
+  `aboutScreen`, `mainScreenTabsFitEveryWidth` pass; and each catches its regression -- a swipe that moves between
+  Configuration's sub-tabs FAILS the swipe test, the Telegram/User guide pair moved above Donate FAILS `aboutScreen`
+  ("not between the Donate button and the copyright"). Code: `tab_modes` = "Modes"; the drag changes only
+  `currentPage`, `configTab` only through `SecondaryTabRow`; About = Donate (heading, text, button), then the pair,
+  then the copyright.
+- **APK measured (local release, official ONNX Runtime, throwaway key, deleted):** arm64 27,854,754, armeabi-v7a
+  26,537,977, universal 45,265,990 bytes. In the arm64 APK: libonnxruntime 13.74 MB compressed (CI's smaller build about
+  7.4), espeak-ng-data.zip.xz 7.07 MB, libeasyvoice (CLD2's full tables) 4.83 MB, dex 1.53 MB (classes kept: Compose
+  ~2,350, Easy Voice 260, DataStore 154, coroutines ~124, xz 43, window 54), resources.arsc 218 KB (stored: required
+  for targetSdk 30+), icons 226 KB, META-INF 45 KB (library LICENSE copies and .version files: kept).
+- **SIZE, the one lever left that needs nobody's word:** ONNX Runtime's 1DS telemetry classes were kept by our own
+  `ai.onnxruntime.**` rule and by the aar's five lines, and nothing can reach them (the manifest removes their
+  provider; the JNI library names none; CI's runtime has no telemetry). Excluded: 10 classes, -8,500 dex bytes, -4.4 KB
+  every APK, the dead network code gone. `HttpClient` stays (ONNX Runtime marks it `@Keep`).
+- **Levers that remain are the owner's, with numbers:** CLD2's compact tables (-4.9 MB raw per ABI, 183 -> 82
+  quadgram languages), eSpeak dictionaries only for today's catalog languages (-0.88 MB raw; a later voice in another
+  language would have none), androidx role words English-only (`localeFilters`, about -60 KB; TalkBack would say
+  "Button" in English on a Hindi phone).
+- **"Native, better than DataStore", re-measured:** MMKV **2.4.3 is the newest** (Maven Central); its aar carries
+  libmmkv.so for **arm64-v8a and x86_64 only -- no armeabi-v7a**, which this app ships (32-bit phones would lose their
+  settings), and +1,147,888 bytes raw (~372 KB deflated) per arm64 APK; settings are read once per process, so nothing
+  would get faster. DataStore 1.3.0 stays (and the owner's 2026-10-13 rule).
+- **Hand-written sweep, re-run:** the remaining `Thread`/`HandlerThread`/`wait` are where AOSP's TTS contract blocks
+  the synthesis thread or a thread priority is needed; JSON is the platform's org.json, HTTP the platform's
+  HttpURLConnection, hashing the platform's DigestInputStream + Okio; the "GlobalScope" and "String.format" hits are
+  comments. Nothing new to replace.
+
+## THE REAL SERVICE SPEAKS ON THE JVM WITH FAKE ENGINES; A CLIENT LEAKED AT EVERY SERVICE START, FIXED; EVERY SCREEN RUN END TO END (2026-12-15)
 The 2026-12-10 goal's Stop hook again (*"coverage is sampled flows, not every screen and function"*). docs/INVARIANTS.md
 **#57**, invariants.sh **#47** (+ two selftest negatives, 112 fire).
 - **BUG FIXED: one engine client leaked at every service start in a living process.** AOSP's

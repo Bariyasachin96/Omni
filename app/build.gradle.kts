@@ -218,6 +218,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // ONNX Runtime's aar keeps only its telemetry classes (five -keep
+            // lines, its whole proguard.txt); they are dead here (the manifest
+            // removes TelemetryInitializer, the one thing that creates them), and
+            // proguard-rules.pro keeps the rest of its Java API. See there.
+            optimization { keepRules { ignoreFrom("com.microsoft.onnxruntime:onnxruntime-android") } }
             signingConfig = signingConfigs.getByName("release")
             // DEX LAYOUT FROM A STARTUP PROFILE (owner, 2026-10-07): R8 puts the
             // classes in src/main/baselineProfiles/startup-prof.txt first in

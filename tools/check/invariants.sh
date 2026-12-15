@@ -1075,6 +1075,27 @@ sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | sed -n '/override fun onCreate() {
   && ok "#47 no engine is added to the pool before the startup walk has built it" \
   || bad "#47$f47"
 
+# --- 48. ONNX Runtime's dead telemetry classes are not kept (2026-12-15) ------
+# proguard-rules.pro keeps ONNX Runtime's Java API but not its telemetry
+# (TelemetryInitializer and ai.onnxruntime.telemetry.*), and the aar's own five
+# telemetry keep lines are ignored. That is only safe while the manifest removes
+# the TelemetryInitializer provider: a provider left in the manifest with its
+# class stripped is a crash at every process start.
+f48=""
+grep -q '^-keep class !ai.onnxruntime.telemetry.\*\*, !ai.onnxruntime.TelemetryInitializer, ai.onnxruntime.\*\* { \*; }' app/proguard-rules.pro \
+  || f48="$f48 the-ort-keep-rule-changed;"
+grep -q 'keepRules { ignoreFrom("com.microsoft.onnxruntime:onnxruntime-android") }' app/build.gradle.kts \
+  || f48="$f48 the-aar-telemetry-rules-are-not-ignored;"
+python3 - "$(cat app/src/main/AndroidManifest.xml)" <<'EOP' || f48="$f48 the-manifest-keeps-the-telemetry-provider;"
+import re, sys
+xml = re.sub(r'<!--.*?-->', '', sys.argv[1], flags=re.S)
+m = re.search(r'<provider\b[^>]*android:name="ai\.onnxruntime\.TelemetryInitializer"[^>]*>', xml, re.S)
+sys.exit(0 if m and 'tools:node="remove"' in m.group(0) else 1)
+EOP
+[ -z "$f48" ] \
+  && ok "#48 ONNX Runtime's telemetry classes are not kept, and its provider stays out of the manifest" \
+  || bad "#48$f48"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \
