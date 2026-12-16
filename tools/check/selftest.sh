@@ -282,6 +282,10 @@ run "#50 cancelAhead clears ahead outside the queue monitor" "#50" \
     "sed -i 's/val queued = synchronized(chunkQueue) {\$/val queued = run {/' $K/EasyVoiceTtsService.kt"
 run "#50 a retried chunk goes back after its utterance ended" "#50" \
     "sed -i '0,/synchronized(chunkQueue) { if (myGeneration == synthesisGeneration) chunkQueue.add(0, pair) }/s//synchronized(chunkQueue) { chunkQueue.add(0, pair) }/' $K/EasyVoiceTtsService.kt"
+run "#51 the APK is replaced without comparing its bytes" "#51" \
+    "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
+run "#51 the APKs are recompressed after the signature check" "#51" \
+    "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
 run "#48 the telemetry provider is left in the manifest" "#48" \
     "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \

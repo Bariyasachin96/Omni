@@ -38,6 +38,18 @@ docs/INVARIANTS.md **#60**, invariants.sh **#50** (+ four selftest negatives).
 - **Proof of the whole:** torture 8 seeds x 200 steps on the fixed code -- 988 utterances, 384 checked whole, 422
   interrupted, 64 engine deaths, 40 updates, 53 service restarts, **0 bugs**; speakpipe 200,000 scenarios vs the commit
   before: 0 differ, 0 hangs, silences identical; JVM suite 103 + SpeakTest 12 + race tests 4, all pass.
+- **SIZE, AND NO BYTE THE PHONE RUNS CHANGES: the GitHub APKs are recompressed by the SDK's `zipalign -z` (Zopfli)**
+  (`tools/ci/zopfli-apks.sh`, run before every APK check; docs/INVARIANTS.md **#61**, invariants.sh **#51**). Only the
+  deflated entries (native libraries, dex) are rewritten -- read in AOSP's zipalign: `addRecompress` keeps them
+  deflated with the source CRC, stored entries are copied -- then every APK is signed again (v1-v4) and its `.idsig`
+  replaced, after an entry-by-entry comparison (names, methods, bytes). Measured: universal 42,918,537 -> 41,892,765,
+  arm64 25,500,670 -> 24,840,704, armeabi-v7a 24,182,661 -> 23,747,082 bytes; all checks pass. `advzip` was measured
+  and is NOT usable (it deflated `resources.arsc`, which Android refuses at targetSdk 30+).
+- **The goal's UI items shown again with tests and negatives in this transcript** (`mainScreenSwipeFollowsTheTabs`,
+  `aboutScreen`, `mainScreenTabsFitEveryWidth` pass; a swipe moving the sub-tab, the pair above Donate, the tab
+  renamed each FAIL), 8 more torture seeds x 250 steps (1,218 utterances, 0 bugs) and 4 more monkey seeds (4,664
+  actions, 0 crashes). **Gradle served a test task from its build cache when only a params file changed: run
+  temporary tests with `--rerun`.**
 - **Harness lessons, for the next session:** (1) a fake `SynthesisCallback` must refuse `start()` once stopped, because
   AOSP's `stopImpl` calls `callback.stop()` BEFORE our `onStop()` -- without that, a stop in the reset window reads as a
   late stop and a silent engine hangs (a test artifact, not a bug); (2) a test that changes `modeInt` must call

@@ -271,6 +271,23 @@ jobs:
           cp app/build/outputs/bundle/release/app-release.aab "EasyVoice-${{ github.run_number }}.aab"
           ls -l EasyVoice-${{ github.run_number }}*.apk EasyVoice-${{ github.run_number }}*.idsig EasyVoice-${{ github.run_number }}.aab
 
+      # THE GITHUB APKs, SMALLER BY THE SAME BYTES (2026-12-16). The SDK's own
+      # zipalign -z rewrites only the deflated entries (the native libraries and
+      # the dex) with Zopfli: the same deflate format in fewer bytes, so the phone
+      # inflates exactly the same bytes; stored entries (resources.arsc, the
+      # eSpeak asset) are copied as they are. Every APK is then signed again with
+      # the release key, v1 to v4, and its .idsig replaced. Each APK is checked
+      # entry by entry (same names, methods and bytes) before it is replaced, and
+      # on any failure AGP's APK ships as built. Measured: arm64 about -660 KB,
+      # armeabi-v7a -436 KB, universal -1,026 KB (official ONNX Runtime). The
+      # checks below run on these final files; the Play bundle is not touched.
+      - name: Recompress the APKs with Zopfli and sign them again
+        run: bash tools/ci/zopfli-apks.sh EasyVoice-${{ github.run_number }}.apk EasyVoice-${{ github.run_number }}-arm64-v8a.apk EasyVoice-${{ github.run_number }}-armeabi-v7a.apk
+        env:
+          KEYSTORE_PASSWORD: sachin96
+          KEY_ALIAS: sachin
+          KEY_PASSWORD: sachin96
+
       # The native library must export only Java_* and JNI_OnLoad; build 945
       # exported 698 libc++ symbols, which kept dead code in every APK. Checked
       # BEFORE publishing so a regression cannot reach the Releases page.

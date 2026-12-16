@@ -2418,3 +2418,28 @@ client shut down after each of 53 service restarts. speakpipe (200,000 scenarios
 monitor (and no other `ahead.set`), `cancelAhead`'s one-step take-back, and every put-back on the queue guarded by the
 generation; the selftest's negatives drop the mark from the ending, from the pops, make `cancelAhead` two steps, and
 unguard a retry's put-back.
+
+## 61. The GitHub APKs are recompressed by the SDK's zipalign -z, compared entry by entry, and signed again
+
+AGP writes the APK's deflated entries -- the native libraries (deflated in the GitHub APKs since 2026-12-11) and the
+dex -- with ordinary zlib. `tools/ci/zopfli-apks.sh`, run by the release job right after the APKs are named and
+before every APK check, rewrites exactly those entries with the SDK's own `zipalign -z` (Zopfli): the same deflate
+format in fewer bytes, so the phone inflates the very same bytes. Read in AOSP's `tools/zipalign`: `copyAndAlign`
+recompresses only an entry that `isCompressed()`, and `ZipFile::addRecompress` writes it back `kCompressDeflated` with
+the source entry's CRC; a stored entry (`resources.arsc`, which Android requires stored for targetSdk 30+, the eSpeak
+asset, the baseline profile) goes through the ordinary aligned copy. AdvanceCOMP's `advzip -z`, measured first, is NOT
+usable: it turned `resources.arsc` from stored into deflated.
+
+The rewrite drops the APK signing block, so each APK is signed again with the release key, v1 to v4 as AGP signs it,
+and its `.idsig` is the new one. Before an APK is replaced the script checks every entry -- same names, same method,
+same bytes once inflated -- and verifies the new signature; anything that fails keeps AGP's APK and `.idsig` and says
+so, so a release is never lost to this step. The Play bundle is not touched (Play compresses its own downloads).
+
+Measured on the release APKs (official ONNX Runtime, throwaway key): universal 42,918,537 -> 41,892,765 bytes
+(-1,025,772), arm64-v8a 25,500,670 -> 24,840,704 (-659,966), armeabi-v7a 24,182,661 -> 23,747,082 (-435,579); all
+three verified with v1, v2, v3 and v4, `zipalign -c -P 16`, the native-exports, 16 KB and ONNX Runtime checks, and
+byte for byte the same entries as AGP's apart from the signature files. About 3.5 minutes on four cores.
+
+`invariants.sh` #51 checks the step runs before the export and signature checks, the SDK's `zipalign -z`, the
+entry-by-entry comparison, every signing scheme and the verification before the replacement; the selftest's
+negatives drop the byte comparison and move the step after the signature check.

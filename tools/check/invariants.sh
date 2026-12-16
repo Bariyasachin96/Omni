@@ -1166,6 +1166,25 @@ grep -B1 -F 'ahead.getAndSet(null)?.also {' $S50 | grep -qF 'val queued = synchr
   && ok "#50 a chunk queued ahead is never in neither place, and none goes back into the next utterance" \
   || bad "#50$f50"
 
+# --- 51. the GitHub APKs are recompressed by the SDK's zipalign -z ---------
+# Same deflate format, fewer bytes; the phone inflates the same bytes. The step
+# runs before every APK check (so they check the final files), the script
+# compares every entry (names, methods, bytes) before it replaces an APK,
+# verifies the new signature, and signs with every scheme. docs/INVARIANTS.md #61.
+f51=""
+Z51=tools/ci/zopfli-apks.sh
+awk '/tools\/ci\/zopfli-apks.sh EasyVoice-/{z=NR} /tools\/check\/native-exports.sh "EasyVoice-/{e=NR} /tools\/check\/release-signature.sh EasyVoice-/{r=NR} END{exit !(z && e && r && z<e && z<r)}' .github/workflows/build.yml \
+  || f51="$f51 the-APKs-are-not-recompressed-before-their-checks;"
+grep -qF '"$BT/zipalign" -f -P 16 -z 4' $Z51 || f51="$f51 not-the-SDK-zipalign--z;"
+grep -qF 'assert a.read(n) == b.read(n), n + ": bytes changed"' $Z51 && grep -qF 'assert i.compress_type == ib[n].compress_type, n + ": method changed"' $Z51 \
+  || f51="$f51 an-APK-is-replaced-without-the-entry-by-entry-comparison;"
+grep -qF -- '--v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled true' $Z51 \
+  || f51="$f51 not-signed-with-every-scheme;"
+grep -qF '"$BT/apksigner" verify --min-sdk-version 23 "$signed"' $Z51 || f51="$f51 the-new-signature-is-not-verified;"
+[ -z "$f51" ] \
+  && ok "#51 the GitHub APKs are recompressed by zipalign -z, compared entry by entry and signed again before their checks" \
+  || bad "#51$f51"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \
