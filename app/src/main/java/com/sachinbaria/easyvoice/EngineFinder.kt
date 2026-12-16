@@ -198,14 +198,15 @@ object EngineFinder {
         try { engineCalls.execute { try { client.shutdown() } catch (_: Exception) {} } }
         catch (_: Exception) { try { client.shutdown() } catch (_: Exception) {} }
     }
+    // A name for an engine with no label of its own, from its package: each part
+    // capitalised, joined by spaces, a leading com/org/net/io/ru/jp left out.
+    // Kotlin's own joinToString and replaceFirstChar (2026-12-16; was a
+    // StringBuilder loop of ours -- the same names for 1,000,000 inputs).
     fun friendlyName(pkg: String?): String {
-        if (pkg == null) return "Unknown"
-        if (pkg.isEmpty()) return "Unknown"
+        if (pkg.isNullOrEmpty()) return "Unknown"
         val parts = pkg.split(".")
         val start = if (parts.size > 1 && parts[0].lowercase(Locale.getDefault()) in setOf("com", "org", "net", "io", "ru", "jp")) 1 else 0
-        val pretty = StringBuilder()
-        for (wordIdx in start until parts.size) { val word = parts[wordIdx]; if (word.isEmpty()) continue; pretty.append(word[0].uppercaseChar()); if (word.length > 1) pretty.append(word.substring(1)); if (wordIdx < parts.size - 1) pretty.append(" ") }
-        return pretty.toString().trim()
+        return parts.drop(start).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }.trim()
     }
     // THE SCAN'S STATE IS PER SCAN, NOT SHARED (owner, 2026-09-09: "double
     // triple baar jab bhi application open karte hain to 2 3 4 5 6 7"): its

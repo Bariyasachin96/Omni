@@ -3,8 +3,12 @@
 # tree, and of a ref (default HEAD) as OldInAppPlayer, on an AOSP-shaped
 # AudioTrack and one virtual clock (Fakes.kt), driven by Driver.kt.
 #   run.sh [old-ref] [scenarios]        EV_NEG=<name> breaks the tree's player on purpose
+# The old side is the player from before held chunks (c6fd349, 2026-12-08):
+# Driver.kt's OldP implements THAT Item interface, so the default is c6fd349~1.
+# (Until 2026-12-16 the default was HEAD, which stopped compiling the day HEAD
+# had the held chunks too: a harness gone dark, found by the battery run.)
 set -euo pipefail
-REF=${1:-HEAD}
+REF=${1:-c6fd349~1}
 N=${2:-20000}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

@@ -8,7 +8,39 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE eSPEAK NG DICTIONARIES SHIP AS THEIR SOURCES, COMPILED ON THE PHONE INTO THE SAME FILES: -2.04 MB EVERY APK (2026-12-16, latest)
+## THE WHOLE APP RE-RUN IN ONE TRANSCRIPT: 114 JVM TESTS, LINT WITH EVERY CHECK, 54 HARNESS RUNS; A HARNESS GONE DARK FIXED; friendlyName ON THE STANDARD LIBRARY (2026-12-16, latest)
+The Stop hook again: the compacted transcript hid the earlier work, so every goal item was run again where it shows.
+- **UI items, with negatives:** `tab_modes` = "Modes"; the drag's `onDragStopped` changes only `currentPage`;
+  `configTab` changes only through `SecondaryTabRow`; About = Donate (heading, text, button), then the Telegram /
+  User guide pair, then the copyright. `mainScreenSwipeFollowsTheTabs`, `aboutScreen`, `mainScreenTabsFitEveryWidth`
+  pass; a swipe that moves Configuration's sub-tab FAILS the swipe test, the pair moved above Donate FAILS
+  `aboutScreen` ("not between the Donate button and the copyright"); code restored.
+- **Every screen and the speaking path on the tree with the eSpeak change:** Robolectric (temporary, not committed)
+  102 of 102 together + SpeakTest 12 of 12 alone = **114 of 114**.
+- **Lint with every check** (one-off `checkAllWarnings`, restored): 0 errors, 67 warnings, none a defect -- 58
+  SyntheticAccessor, 4 DuplicateStrings (separate keys on purpose), 2 TypographyQuotes, 2 IconExpectedSize (nodpi
+  art), 1 ComposableLambdaParameterNaming.
+- **54 harness runs** (all of tools/verify but the four run the same day and ortreduced; autottslog twice): 52 exit 0. `oldnew`'s
+  3,270 differ is its documented baseline (ae274b9 vs now). **`inappplayer` had gone dark:** its default ref was
+  HEAD, and its old side (Driver.kt's `OldP`) implements the Item interface from BEFORE held chunks (c6fd349), so it
+  stopped compiling once HEAD had them too; default now `c6fd349~1`: 40,000 runs, 0 failed checks, 20,000 of 20,000
+  identical, the documented numbers.
+- **Hand-written code inventory, every construct counted:** JSON org.json, HTTP HttpURLConnection, hashes
+  MessageDigest/DigestInputStream + Okio, archives ZipInputStream + XZ for Java, settings DataStore, caches
+  androidx LruCache, sorting ICU Collator, sound AudioTrack/MediaPlayer, coroutines/Flow for the UI and storage;
+  threads only where AOSP's TTS contract blocks the synthesis thread or a thread priority is needed; numbered
+  DataStore keys read in loops (the storage format). **Replaced:** `EngineFinder.friendlyName`'s StringBuilder loop
+  by Kotlin's `joinToString` + `replaceFirstChar` (old vs new lifted from HEAD and the tree: 1,000,013 inputs, 0
+  differ; without the empty-part filter 43,861 differ); enginefinder IDENTICAL after it. **Examined and not taken:**
+  `java.util.logging.FileHandler` for the log rotation -- its lock-file code differs across Android's libcore
+  versions (java.nio.file only from API 26), the current file would become `.0`, and no harness here can run
+  Android's implementation; the log is the owner's bug-report channel.
+- **Size levers left, each breaks a function** (the goal: *"koi bhi function Aisa Na Ho ki work na Karen"*): CLD2's
+  compact tables (about 100 languages lose detection; the owner chose the full set), androidx role words English-only
+  (TalkBack says "Button" in English on a Hindi phone), eSpeak dictionaries for today's catalog only (a later voice in
+  another language could not speak). ONNX Runtime type reduction would need ORT builds this container may not run.
+
+## THE eSPEAK NG DICTIONARIES SHIP AS THEIR SOURCES, COMPILED ON THE PHONE INTO THE SAME FILES: -2.04 MB EVERY APK (2026-12-16)
 The 2026-12-10 goal's Stop hook: *"the owner's request to shrink the application size substantially is not shown as
 complete"*. docs/INVARIANTS.md **#59**, invariants.sh **#49** (+ two selftest negatives).
 - **Measured first:** the eSpeak data was 7,067,456 bytes in every APK, 18.3 of its 19.1 MB unpacked the 118 compiled
