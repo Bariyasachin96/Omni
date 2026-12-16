@@ -89,7 +89,10 @@ jobs:
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
         # The data is a stored zip compressed with xz (tools/ci/espeak.sh;
-        # xz-utils is on every Ubuntu runner): 2.0 MB less in every APK.
+        # xz-utils is on every Ubuntu runner): 2.0 MB less in every APK. Since
+        # 2026-12-16 its dictionaries are their sources, which the phone compiles
+        # into the same files (2.04 MB less again); the script compiles them from
+        # the archive here first and stops the run if one is not as built.
         run: bash tools/ci/espeak.sh
 
       # THE SMALLER ONNX RUNTIME (owner, 2026-12-10: "native Optimisation ... koi

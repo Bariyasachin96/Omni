@@ -9,8 +9,9 @@
 #   EV_NEG=noregister JNI_OnLoad registers nothing (the JVM call must FAIL)
 #   EV_NEG=piper-sig  breaks one of the Piper bridge's signatures (must FAIL)
 #   EV_NEG=piper-noregister  the Piper bridge's JNI_OnLoad registers nothing (must FAIL)
-# The Piper bridge (libeasyvoicepiper.so, piper_bridge.c) registers its three
-# entry points the same way since 2026-12-09; its half runs after the core's.
+# The Piper bridge (libeasyvoicepiper.so, piper_bridge.c) registers its entry
+# points the same way since 2026-12-09 (four since 2026-12-16: espeakCompile);
+# its half runs after the core's.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -107,11 +108,12 @@ PY
 [ "${EV_NEG:-}" = piper-sig ] && exit 0
 # On a real JVM: the bridge + eSpeak NG (the objects tools/verify/piper/run.sh
 # builds for the host) as a library whose ONLY exported symbol is JNI_OnLoad.
-POBJ="$ROOT/tools/.cache/piper-host/obj"
-ls "$POBJ"/*.o > /dev/null 2>&1 || { echo "no eSpeak NG host objects -- run tools/verify/piper/run.sh once"; exit 2; }
+# The eSpeak NG objects (tools/verify/piperhost.sh) and the data as the phone
+# sets it up (espeaktree.sh: the tables and every dictionary compiled).
+POBJ="$(bash "$ROOT/tools/verify/piperhost.sh")/obj"
 ESRC="$ROOT/app/src/main/cpp/espeak_src"
-mkdir -p "$WORK/piper/espeak"
-xz -dc "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip.xz" > "$WORK/espeak-ng-data.zip" && unzip -q -o "$WORK/espeak-ng-data.zip" -d "$WORK/piper/espeak"
+mkdir -p "$WORK/piper"
+bash "$ROOT/tools/verify/espeaktree.sh" "$WORK/piper/espeak"
 cp "$PTMP" "$WORK/piper/piper_bridge.c"
 gcc -shared -fPIC -O2 -w -DLIBESPEAK_NG_EXPORT=1 -I"$JH/include" -I"$JH/include/linux" -I"$ESRC/src/include" \
     "$WORK/piper/piper_bridge.c" "$POBJ"/*.o -o "$WORK/piper/libeasyvoicepiper.so" -lm -lpthread \

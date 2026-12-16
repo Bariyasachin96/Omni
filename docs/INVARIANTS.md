@@ -2305,3 +2305,42 @@ methods' descriptors stay: ONNX Runtime marks it androidx's `@Keep`, whose app-w
 **The danger this guards:** a provider left in the manifest whose class R8 removed is a crash at every process start.
 `invariants.sh` #48 checks the keep rule, the ignored aar rules, and the provider's removal (comments stripped first);
 the selftest negative puts the provider back and #48 fails.
+
+## 59. The eSpeak NG dictionaries ship as their sources and the phone compiles them into the build's files
+
+Owner, 2026-12-10 goal: *"application ki jo size hai vah bahut jyada ... koi bhi function Aisa Na Ho ki work na
+Karen ... file size bhi kam ho"*. The eSpeak NG data in every APK was 7,067,456 bytes, and 18.3 of its 19.1 MB
+(unpacked) are the 118 compiled dictionaries. Their text SOURCES -- the very files eSpeak's own
+`cmake/data.cmake` compiles them from -- pack smaller (sorted text compresses better than hash tables), so the
+archive now carries the sources and the phone compiles them once, with eSpeak NG's own compiler. **5,023,984 bytes:
+2,043,472 less in every APK** (release APKs: arm64 27,854,754 -> 25,819,935, armeabi-v7a 26,537,977 ->
+24,501,921, universal 45,265,990 -> 43,237,793, the bridge +7.9 KB for the compiler; measured on the real archive; xz `lc=4,pb=0` still the smallest, measured again; the
+order -- the largest dictionary first, each dictionary's files together -- the smallest that can be compiled as it
+is read: all files by size alone packs 20 KB smaller but makes the phone hold every source first).
+
+**The phone ends with the same 373 files, byte for byte.** `PiperEngine.unpackEspeak` writes the tables, voices and
+language files as they are, starts eSpeak NG on them at the manifest, and compiles each dictionary the moment its
+last source is written -- `PiperNative.espeakCompile`, which is what `espeak-ng --compile=<name>` does (eSpeak NG's
+`src/espeak-ng.c`: the voice by name, by language when no voice has the name, then `espeak_ng_CompileDictionary`
+with the voice's own dictionary) -- then checks the file's size AND SHA-256 against the manifest the build wrote,
+deletes that dictionary's sources, and goes on. A dictionary not as built fails the whole setup: the version file is
+written only after it, so the next try starts again, and eSpeak NG never runs on a dictionary unlike Piper's. A
+phone that set up this data version before (the eSpeak commit, unchanged) keeps what it has. `PiperEngine.prepare`
+sets the data up right after a download, so the compile (about 1.3 s for all 118 on a desktop; Russian's needs about
+29 MB of memory meanwhile) is not waited for at a voice's first word.
+
+**Proven where the phone's code runs.** The compiler was read for anything platform-dependent: both of its sorts are
+total orders (`string_sorter` compares the whole rule, `rgroup_sorter` ends on the index), every number is written
+with `Write4Bytes`. Then measured (`tools/verify/espeakcompile`): the REAL `piper_bridge.c` + eSpeak NG from the
+app's own CMake source list, flags and bionic `config.h`, built by the NDK's clang as STATIC ANDROID executables --
+x86_64, x86_64 with `-funsigned-char` (arm64's char is unsigned, x86's signed), i686 with `-funsigned-char`
+(armeabi-v7a: 32-bit, unsigned char) -- each compiling all 118 in ONE process as the app does: every dictionary as
+the manifest says, and the whole tree the builds before's 373 files, file for file. Under valgrind (glibc): 0 errors,
+so no byte written was never set. `tools/verify/espeakdata` runs the app's REAL Kotlin (`unpackEspeak`, lifted, on
+the real bridge): 373 of 373 files as the builds before, in 2.2 s on a desktop; a damaged copy refused, and a valid
+archive with one changed source refused by the manifest's hash. Before the archive ships, `tools/ci/espeak.sh`
+compiles every dictionary from the archive alone with that build's espeak-ng and stops on any difference.
+
+`invariants.sh` #49 checks the manifest and the build's compile check, the phone's compile and its size + hash check
+before the sources go, the version written only after the setup, the data set up after a download, and the bridge's
+CLI-shaped compile and its registration; the selftest's negatives drop the hash check and the build's compile check.

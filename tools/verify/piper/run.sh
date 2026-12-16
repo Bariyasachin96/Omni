@@ -42,29 +42,13 @@ APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
 CPP="$ROOT/app/src/main/cpp"
 BASE=https://huggingface.co/rhasspy/piper-voices/resolve/main
 
-bash "$ROOT/tools/ci/espeak.sh" > /dev/null
 ESRC="$CPP/espeak_src"
 
 # --- the bridge and eSpeak NG for this machine, from CMakeLists.txt's own list
-HOSTLIB="$CACHE/piper-host/libpiperhost.so"
-STAMP="$(git -C "$ESRC" rev-parse HEAD) $(sha256sum "$CPP/piper_bridge.c" "$CPP/CMakeLists.txt" | sha256sum | cut -c1-16)"
-if [ ! -s "$HOSTLIB" ] || [ "$(cat "$CACHE/piper-host/stamp" 2>/dev/null)" != "$STAMP" ]; then
-  mkdir -p "$CACHE/piper-host/obj" "$CACHE/piper-host/cfg"
-  # glibc: <endian.h>, not bionic's <sys/endian.h>.
-  printf '#define HAVE_MKSTEMP 1\n#define HAVE_NBTOOL_CONFIG_H 0\n#define HAVE_DECL_OPTRESET 0\n#define HAVE_SYS_ENDIAN_H 0\n#define HAVE_ISWBLANK 1\n#define USE_ASYNC 0\n#define USE_KLATT 0\n#define USE_LIBPCAUDIO 0\n#define USE_LIBSONIC 0\n#define USE_MBROLA 0\n#define USE_SPEECHPLAYER 0\n#define PACKAGE_VERSION "1.52.0.1"\n' > "$CACHE/piper-host/cfg/config.h"
-  sed -n '/add_library(espeakng STATIC/,/^)/p' "$CPP/CMakeLists.txt" | grep '\.c$' |
-    sed -e "s|\${ESPEAK_LIB_DIR}|$ESRC/src/libespeak-ng|" -e "s|\${ESPEAK_UCD_DIR}|$ESRC/src/ucd-tools/src|" -e 's/^ *//' > "$WORK/sources"
-  [ "$(wc -l < "$WORK/sources")" -ge 30 ] || { echo "run.sh: could not read eSpeak's source list from CMakeLists.txt"; exit 1; }
-  JINC="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/include"
-  xargs -P "$(nproc)" -I{} sh -c 'gcc -c -O2 -fPIC -fwrapv -w -DLIBESPEAK_NG_EXPORT=1 -DN_PATH_HOME=512 -DPATH_ESPEAK_DATA="\"/nonexistent\"" \
-      -I"$0/cfg" -I"$1/src/include" -I"$1/src/include/compat" -I"$1/src/ucd-tools/src/include" "{}" -o "$0/obj/$(basename "{}" .c).o"' \
-      "$CACHE/piper-host" "$ESRC" < "$WORK/sources"
-  gcc -shared -fPIC -O2 -DLIBESPEAK_NG_EXPORT=1 -I"$JINC" -I"$JINC/linux" -I"$ESRC/src/include" \
-      "$CPP/piper_bridge.c" "$CACHE"/piper-host/obj/*.o -o "$HOSTLIB" -lm -lpthread
-  echo "$STAMP" > "$CACHE/piper-host/stamp"
-fi
-mkdir -p "$WORK/espeak"
-xz -dc "$ROOT/app/espeak/assets/piper/espeak-ng-data.zip.xz" > "$WORK/espeak-ng-data.zip" && unzip -q "$WORK/espeak-ng-data.zip" -d "$WORK/espeak"
+# (tools/verify/piperhost.sh), and the data as the phone sets it up: the tables
+# and every dictionary compiled from the asset's sources (espeaktree.sh).
+HOSTLIB="$(bash "$ROOT/tools/verify/piperhost.sh")/libpiperhost.so"
+bash "$ROOT/tools/verify/espeaktree.sh" "$WORK/espeak"
 
 # --- Piper itself
 PY=${PIPER_PY:-$CACHE/piper-venv/bin/python}

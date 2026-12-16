@@ -673,14 +673,18 @@ object PiperVoices {
         if (info.size >= 0 && file.length() != info.size) return false
         val expected = expectedHash(info)
         if (expected.isEmpty()) return true
-        val digest = digestFor(info)
-        // The platform's DigestInputStream feeds the digest, Kotlin's copyTo reads
-        // the file through it into Okio's blackhole, and Okio's ByteString writes
-        // the hex (2026-12-11: a read loop and "%02x".format of our own did both).
+        return hexDigest(file, digestFor(info)).equals(expected, ignoreCase = true)
+    }
+
+    // A file's digest as hex. The platform's DigestInputStream feeds the digest,
+    // Kotlin's copyTo reads the file through it into Okio's blackhole, and Okio's
+    // ByteString writes the hex (2026-12-11: a read loop and "%02x".format of our
+    // own did both). PiperEngine checks the eSpeak NG dictionaries with it.
+    @JvmStatic fun hexDigest(file: File, digest: MessageDigest): String {
         DigestInputStream(file.inputStream(), digest).use { input ->
             blackholeSink().buffer().outputStream().use { input.copyTo(it, 64 * 1024) }
         }
-        return digest.digest().toByteString().hex().equals(expected, ignoreCase = true)
+        return digest.digest().toByteString().hex()
     }
 
     // ----- voices downloaded with the sherpa-onnx build (2026-12-02) ---------

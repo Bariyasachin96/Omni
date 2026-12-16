@@ -16,6 +16,9 @@
  *                     clause with its terminator (. ? ! , : ;) and whether it
  *                     ends a sentence
  *
+ * and one of our own, espeakCompile: the data's dictionaries compiled on the
+ * phone from their sources, once (see it below).
+ *
  * Text goes in and phonemes come out as UTF-8 BYTES, never through
  * NewStringUTF/GetStringUTFChars: JNI's modified UTF-8 writes a character above
  * U+FFFF as two 3-byte halves, which eSpeak's UTF-8 reader would not decode.
@@ -29,6 +32,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <espeak-ng/espeak_ng.h>
 #include <espeak-ng/speak_lib.h>
 
 /* Piper's own values (espeakbridge.c), which are eSpeak NG's clause flags. */
@@ -97,6 +101,53 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice(JNIEnv *env, jclass cls, 
 }
 
 /*
+ * Compiles one eSpeak NG dictionary from its sources (2026-12-16, owner: "file
+ * size bhi kam ho"): the APK carries the dictionaries' SOURCES, 2.04 MB smaller
+ * after xz than the compiled files, and the phone compiles them once, with
+ * eSpeak NG's own compiler, into the same files byte for byte (the Kotlin side
+ * checks each against the SHA-256 the build wrote; tools/verify/espeakcompile
+ * proves it on bionic, 32- and 64-bit). This is what `espeak-ng --compile=<name>`
+ * does (eSpeak NG's src/espeak-ng.c, read at the pinned commit): the voice by
+ * name -- by language when no voice has that name -- then
+ * espeak_ng_CompileDictionary with that voice's own dictionary name, its sources
+ * read from `dir` (which ends with the separator) and the result written into
+ * the data directory espeakInit named. Its progress lines go to stderr, which is
+ * /dev/null in an app. 0 on success, a negative number otherwise.
+ */
+JNIEXPORT jint JNICALL
+Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(JNIEnv *env, jclass cls, jbyteArray dir, jbyteArray name) {
+    (void) cls;
+    char *source = bytes_to_cstr(env, dir);
+    char *dict = bytes_to_cstr(env, name);
+    if (source == NULL || dict == NULL) { free(source); free(dict); return -1; }
+    jint result;
+    pthread_mutex_lock(&g_lock);
+    if (g_data_dir == NULL) {
+        result = -3;
+    } else {
+        espeak_ng_STATUS status = espeak_ng_SetVoiceByName(dict);
+        if (status != ENS_OK) {
+            espeak_VOICE select;
+            memset(&select, 0, sizeof(select));
+            select.languages = dict;
+            status = espeak_ng_SetVoiceByProperties(&select);
+        }
+        if (status != ENS_OK) {
+            result = -4;
+        } else {
+            espeak_ng_ERROR_CONTEXT context = NULL;
+            status = espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context);
+            if (context != NULL) espeak_ng_ClearErrorContext(&context);
+            result = (status == ENS_OK) ? 0 : -5;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    free(source);
+    free(dict);
+    return result;
+}
+
+/*
  * The phonemes of `text`, clause by clause, as one UTF-8 byte array:
  *     phonemes 0x1F terminator 0x1F ('1' sentence end | '0') 0x1E   ...repeated
  * IPA never contains 0x1E or 0x1F. NULL when eSpeak NG is not initialized.
@@ -152,8 +203,8 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes(JNIEnv *env, jclass cl
 }
 
 /*
- * THE THREE ENTRY POINTS, BOUND ONCE AT LOAD (owner, 2026-12-09: "han Sabhi kar
- * dijiye", item 5 of the binding list). The core library has done this since
+ * THE FOUR ENTRY POINTS, BOUND ONCE AT LOAD (owner, 2026-12-09: "han Sabhi kar
+ * dijiye", item 5 of the binding list; espeakCompile joined them 2026-12-16). The core library has done this since
  * 2026-10-07 (tts_engine_core.cpp, registerNatives): without it ART looks each
  * Java_* symbol up by name the first time it is called. One method per
  * RegisterNatives call, so a signature that ever drifted from PiperNative's
@@ -174,6 +225,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"espeakInit", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakInit},
         {"espeakVoice", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice},
         {"espeakPhonemes", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes},
+        {"espeakCompile", "([B[B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile},
     };
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
         if ((*env)->RegisterNatives(env, cls, &methods[i], 1) != JNI_OK) (*env)->ExceptionClear(env);

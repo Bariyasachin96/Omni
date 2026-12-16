@@ -8,7 +8,48 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE GOAL'S ITEMS SHOWN AGAIN WITH TESTS AND NEGATIVES; APK MEASURED; ONNX RUNTIME'S DEAD TELEMETRY CLASSES DROPPED; MMKV RE-MEASURED (2026-12-15, latest)
+## THE eSPEAK NG DICTIONARIES SHIP AS THEIR SOURCES, COMPILED ON THE PHONE INTO THE SAME FILES: -2.04 MB EVERY APK (2026-12-16, latest)
+The 2026-12-10 goal's Stop hook: *"the owner's request to shrink the application size substantially is not shown as
+complete"*. docs/INVARIANTS.md **#59**, invariants.sh **#49** (+ two selftest negatives).
+- **Measured first:** the eSpeak data was 7,067,456 bytes in every APK, 18.3 of its 19.1 MB unpacked the 118 compiled
+  dictionaries. Their text SOURCES (the files eSpeak's own `cmake/data.cmake` copies into `dictsource` and compiles)
+  pack to **5,023,984** with the same xz: **-2,043,472 bytes in every APK**. Order measured: the largest dictionary
+  first, each dictionary's files together (rules, list, listx, emoji) -- smallest of the orders a phone can compile as
+  it reads (all files by size alone: 20 KB smaller, but every source held first); xz `lc=4,pb=0` still smallest on the
+  real `xz` (lc=3 +7.5 KB); a 16/32 MiB dictionary saves only 4-7 KB, so 8 MiB stays.
+- **The phone ends with the same 373 files byte for byte:** `PiperEngine.unpackEspeak` writes the tables as they are,
+  starts eSpeak NG at `dictsource/manifest`, compiles each dictionary the moment its last source is written with
+  `PiperNative.espeakCompile` (new JNI in piper_bridge.c, registered at load: exactly the CLI's `--compile` --
+  `espeak_ng_SetVoiceByName`, `SetVoiceByProperties` fallback, `espeak_ng_CompileDictionary(dir, NULL, ...)`),
+  checks size AND SHA-256 against the manifest (`PiperVoices.hexDigest`, the hash helper now shared), deletes that
+  dictionary's sources. Anything not as built fails the setup and the version is not written. Phones that set this
+  data version up before keep it (the version is still the eSpeak commit). `prepare` (after a download) sets the
+  data up, so a voice's first word does not wait for the compile.
+- **Cost, stated:** the first setup compiles all 118 (about 1.3 s on a desktop, the app's whole setup 2.2 s; a phone
+  slower), Russian's needs ~29 MB of memory for ~0.7 s, and disk holds Russian's 24.7 MB of sources for a moment
+  (it comes first). Once per install; then nothing differs.
+- **Proven where it runs:** `tools/verify/espeakcompile` (NEW): the REAL bridge + eSpeak NG from the app's CMake list,
+  flags and bionic config.h, static Android executables -- x86_64, x86_64 `-funsigned-char` (arm64's char), i686
+  `-funsigned-char` (armeabi-v7a) -- one process, all 118: every dictionary as the manifest says and the whole tree
+  373 of 373 the builds before's; valgrind 0 errors (no unset byte written); `EV_NEG=noemoji` (68 differ),
+  `addword` FAIL. `tools/verify/espeakdata` now runs the app's REAL `unpackEspeak` on the real bridge: 373 of 373 as
+  the builds before, damaged copy refused, a valid archive with one changed source refused by the hash;
+  `noxz|nocheck|keepsources` FAIL. `tools/ci/espeak.sh` compiles every dictionary from the archive alone before it
+  ships and stops on a difference. On the new data: `tools/verify/piper` ids 21,567 pieces over 183 voices IDENTICAL
+  to piper-tts 1.8.0, hi rohan 4,195,328 / en kathleen 2,941,440 samples IDENTICAL, split numbers unchanged;
+  registernatives: Piper bridge 4 declared, 4 registered, bound on a real JVM.
+- **APK measured** (local release build, official ONNX Runtime, throwaway key, deleted): arm64 27,854,754 ->
+  **25,819,935** (-2,034,819), armeabi-v7a 26,537,977 -> **24,501,921** (-2,036,056), universal 45,265,990 ->
+  **43,237,793** (-2,028,197); libeasyvoicepiper.so +7.9 KB compressed (the compiler now linked: 299,472 bytes raw
+  arm64). On CI's smaller ONNX Runtime, about 21.6 -> 19.6 MB arm64. All three: native-exports, 16 KB pages,
+  `zipalign -c -P 16`, apksigner, ort-inside ok; the release dex keeps PiperNative's four natives by name. The
+  archive rebuilt from scratch is the same bytes (SHA-256 5d03411f...). check-all ALL PASS (compile 0/0, lint No
+  issues); selftest EVERY CHECK FIRES (115).
+- **Harness plumbing:** `tools/verify/piperhost.sh` (the host bridge + eSpeak build, moved out of piper/run.sh) and
+  `tools/verify/espeaktree.sh <out>` (the data as the phone sets it up) are shared by piper, registernatives and
+  espeakdata.
+
+## THE GOAL'S ITEMS SHOWN AGAIN WITH TESTS AND NEGATIVES; APK MEASURED; ONNX RUNTIME'S DEAD TELEMETRY CLASSES DROPPED; MMKV RE-MEASURED (2026-12-15)
 The Stop hook asked for evidence in this session. docs/INVARIANTS.md **#58**, invariants.sh **#48** (+ a selftest
 negative, 113 fire).
 - **Modes / no swipe into Configuration's two tabs / About's order, re-run on the JVM:** `mainScreenSwipeFollowsTheTabs`,

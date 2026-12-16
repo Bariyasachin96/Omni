@@ -1096,6 +1096,36 @@ EOP
   && ok "#48 ONNX Runtime's telemetry classes are not kept, and its provider stays out of the manifest" \
   || bad "#48$f48"
 
+# --- 49. the eSpeak NG dictionaries ship as their sources (2026-12-16) -------
+# 2.04 MB less in every APK: the phone compiles them once with eSpeak NG's own
+# compiler into the build's files byte for byte. What keeps that true: the build
+# writes the manifest (each dictionary's SHA-256 and size) and compiles every
+# dictionary from the archive alone before it ships; the phone compiles with the
+# call `espeak-ng --compile` makes, checks size AND hash before it deletes the
+# sources, writes the version only after the whole setup, and sets the data up
+# after a download rather than at the first word.
+f49=""
+grep -q 'put("dictsource/manifest", manifest.encode("ascii"))' tools/ci/espeak.sh || f49="$f49 the-archive-has-no-manifest;"
+grep -q '"$BUILD/src/espeak-ng" --compile="$name"' tools/ci/espeak.sh && grep -q '\[ "$got" = "$hash" \]' tools/ci/espeak.sh \
+  || f49="$f49 the-build-does-not-compile-the-archive-before-it-ships;"
+ue=$(sed -n '/    private fun unpackEspeak(ctx: Context, dir: File) {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+printf '%s\n' "$ue" | grep -q 'PiperNative.espeakCompile(sourcePath, dictionary.name.toByteArray(Charsets.UTF_8))' || f49="$f49 the-phone-does-not-compile;"
+printf '%s\n' "$ue" | tr -d '\n' | grep -q 'if (status != 0 || made.length() != dictionary.size || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != dictionary.sha256)' \
+  || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
+printf '%s\n' "$ue" | grep -q 'if (compiled != wanted) throw' || f49="$f49 a-missing-dictionary-passes;"
+ee=$(sed -n '/    private fun ensureEspeak(ctx: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+printf '%s\n' "$ee" | tr -d '\n' | grep -q 'unpackEspeak(ctx, dir) *stamp.writeText(wanted)' || f49="$f49 the-version-is-written-before-the-setup-ends;"
+sed -n '/    @JvmStatic fun prepare(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt | grep -q 'ensureEspeak(ctx)' \
+  || f49="$f49 the-first-word-waits-for-the-compile;"
+br=$(sed -n '/^Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(/,/^}/p' app/src/main/cpp/piper_bridge.c)
+printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByProperties(&select)' \
+  && printf '%s\n' "$br" | grep -q 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
+grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile}' app/src/main/cpp/piper_bridge.c \
+  || f49="$f49 espeakCompile-is-not-registered;"
+[ -z "$f49" ] \
+  && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
+  || bad "#49$f49"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

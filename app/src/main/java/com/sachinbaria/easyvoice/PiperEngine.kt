@@ -13,9 +13,11 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.os.HandlerCompat
 import java.io.File
+import java.io.IOException
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.nio.ShortBuffer
+import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
@@ -28,6 +30,9 @@ object PiperNative {
     @JvmStatic external fun espeakInit(dir: ByteArray): Int
     @JvmStatic external fun espeakVoice(name: ByteArray): Int
     @JvmStatic external fun espeakPhonemes(text: ByteArray): ByteArray?
+    // One dictionary compiled from its sources in `dir` (ends with the separator)
+    // into the data directory espeakInit named: 0 on success (PiperEngine.unpackEspeak).
+    @JvmStatic external fun espeakCompile(dir: ByteArray, name: ByteArray): Int
 }
 
 // ==========================================================================
@@ -434,8 +439,8 @@ object PiperEngine {
 
     // eSpeak NG's data comes with the app (assets/piper/espeak-ng-data.zip.xz: a
     // zip of STORED entries compressed whole with xz, tools/ci/espeak.sh) and is
-    // unpacked into files/piper/espeak once per version of it, through XZ for
-    // Java's XZInputStream, which also checks the data's CRC64 as it reads.
+    // set up in files/piper/espeak once per version of it (unpackEspeak). A phone
+    // that set up this version before keeps what it has.
     private fun ensureEspeak(ctx: Context): Boolean {
         if (espeakReady) return true
         val dir = File(ctx.filesDir, "piper/espeak")
@@ -444,17 +449,7 @@ object PiperEngine {
         if (!stamp.isFile || stamp.readText().trim() != wanted) {
             dir.deleteRecursively()
             dir.mkdirs()
-            val base = dir.canonicalPath + File.separator
-            ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz").buffered()).buffered(1 shl 16)).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    val out = File(dir, entry.name)
-                    if (!out.canonicalPath.startsWith(base)) continue
-                    if (entry.isDirectory) { out.mkdirs(); continue }
-                    out.parentFile?.mkdirs()
-                    out.outputStream().use { zip.copyTo(it) }
-                }
-            }
+            unpackEspeak(ctx, dir)
             stamp.writeText(wanted)
         }
         val result = PiperNative.espeakInit(dir.absolutePath.toByteArray(Charsets.UTF_8))
@@ -465,6 +460,76 @@ object PiperEngine {
         espeakReady = true
         espeakVoiceSet = null
         return true
+    }
+
+    // THE DICTIONARIES COME AS THEIR SOURCES (2026-12-16, owner: "file size bhi
+    // kam ho"): 2.04 MB smaller in every APK than the compiled files, and the phone
+    // ends with the same files byte for byte. The data, read once, in order:
+    //   espeak-ng-data/...   the phoneme tables, voices and language files, as they
+    //                        are (all of them first);
+    //   dictsource/manifest  one line per dictionary: its name, the SHA-256 and the
+    //                        size of the file the build compiled, its source files;
+    //   dictsource/...       the sources, a dictionary's together, the largest first.
+    // eSpeak NG starts on the tables at the manifest, and each dictionary is
+    // compiled the moment its last source is written -- by eSpeak NG's own
+    // compiler, the call `espeak-ng --compile` makes (PiperNative.espeakCompile) --
+    // checked against the manifest, and its sources deleted, so the phone never
+    // holds more than one dictionary's sources (Russian's, 24.7 MB, the first). All
+    // 118 take about 1.3 s on a desktop, once per data version; the largest needs
+    // about 29 MB of memory meanwhile. A dictionary that does not come out as the
+    // build made it fails the whole setup (the version is not written, so the next
+    // try starts again): eSpeak NG never runs on a dictionary unlike Piper's.
+    // tools/verify/espeakdata runs this very code; tools/verify/espeakcompile
+    // proves the compiler gives the same bytes on bionic, 32- and 64-bit.
+    private class EspeakDictionary(val name: String, val sha256: String, val size: Long, val files: List<String>) {
+        var left = files.size
+    }
+
+    private fun unpackEspeak(ctx: Context, dir: File) {
+        val base = dir.canonicalPath + File.separator
+        val sources = File(dir, "dictsource")
+        val sourcePath = (sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8)
+        var dictionaries: List<EspeakDictionary>? = null
+        val byFile = HashMap<String, EspeakDictionary>()
+        var compiled = 0
+        ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz").buffered()).buffered(1 shl 16)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val out = File(dir, entry.name)
+                if (!out.canonicalPath.startsWith(base)) continue
+                if (entry.isDirectory) { out.mkdirs(); continue }
+                if (entry.name == "dictsource/manifest") {
+                    val list = zip.readBytes().decodeToString().lines().filter { it.isNotBlank() }.map { line ->
+                        val fields = line.trim().split(' ')
+                        if (fields.size < 4) throw IOException("eSpeak NG manifest line: " + line)
+                        EspeakDictionary(fields[0], fields[1], fields[2].toLong(), fields.subList(3, fields.size))
+                    }
+                    for (dictionary in list) for (file in dictionary.files) byFile[file] = dictionary
+                    dictionaries = list
+                    // Every table is on the phone by now: they come first.
+                    val started = PiperNative.espeakInit(dir.absolutePath.toByteArray(Charsets.UTF_8))
+                    if (started != 0) throw IOException("eSpeak NG did not start: " + started)
+                    sources.mkdirs()
+                    continue
+                }
+                out.parentFile?.mkdirs()
+                out.outputStream().use { zip.copyTo(it) }
+                if (!entry.name.startsWith("dictsource/")) continue
+                val dictionary = byFile[out.name] ?: throw IOException("eSpeak NG source not in the manifest: " + entry.name)
+                if (--dictionary.left > 0) continue
+                val status = PiperNative.espeakCompile(sourcePath, dictionary.name.toByteArray(Charsets.UTF_8))
+                val made = File(dir, "espeak-ng-data/" + dictionary.name + "_dict")
+                if (status != 0 || made.length() != dictionary.size ||
+                    PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != dictionary.sha256)
+                    throw IOException("eSpeak NG dictionary " + dictionary.name + " did not come out as built (" + status + ")")
+                for (file in dictionary.files) File(sources, file).delete()
+                compiled++
+            }
+        }
+        val wanted = dictionaries?.size ?: throw IOException("eSpeak NG data has no manifest")
+        if (compiled != wanted) throw IOException("eSpeak NG compiled " + compiled + " of " + wanted + " dictionaries")
+        sources.deleteRecursively()
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "eSpeak NG data set up: " + compiled + " dictionaries compiled" }
     }
 
     // ----- text to phonemes to ids (Piper's own steps) ----------------------
@@ -940,6 +1005,14 @@ object PiperEngine {
     @JvmStatic fun prepare(context: Context, key: String) {
         val ctx = context.applicationContext
         synthHandler.post {
+            // The eSpeak NG data is set up now, after the download, not at the
+            // voice's first word: on a phone that has never had it, its
+            // dictionaries are compiled first (unpackEspeak).
+            try {
+                if (configOf(ctx, key)?.phonemeType != "text") ensureEspeak(ctx)
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ", eSpeak NG data: " + ex.toString())
+            }
             try {
                 if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
                 // A voice whose split failed reads whole and is not split again;

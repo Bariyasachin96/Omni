@@ -171,12 +171,20 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   surrogates, U+0000, to 4000 units) and random settings through the core's REAL
                                          #   JNI entry points under ASan+UBSan; every answer whole, every string handed to
                                          #   NewStringUTF Modified UTF-8 as ART reads it (EV_NEG=utf|records FAIL)
-    tools/verify/espeakdata/run.sh       # the eSpeak NG data as it ships (a stored zip in xz): the app's REAL unpack gives
-                                         #   every file of an independent reading (or EV_REFERENCE=<dir>), a damaged copy
-                                         #   is refused (EV_NEG=noxz FAIL)
+    tools/verify/espeakdata/run.sh       # the eSpeak NG data as it ships (a stored zip in xz, its dictionaries as their
+                                         #   sources since 2026-12-16): the app's REAL unpackEspeak on the real bridge leaves
+                                         #   the tables of an independent reading + every dictionary as the manifest says (or
+                                         #   EV_REFERENCE=<dir>, file for file); a damaged copy and a changed source are
+                                         #   refused (EV_NEG=noxz|nocheck|keepsources FAIL)
+    tools/verify/espeakcompile/run.sh    # the dictionaries compiled as the phone compiles them: the REAL piper_bridge.c +
+                                         #   eSpeak NG from the app's CMake list and flags, as static bionic executables
+                                         #   (x86_64, x86_64 and i686 with ARM's unsigned char) and under valgrind, one process,
+                                         #   every dictionary as the manifest says (EV_REFERENCE=<dir>; EV_NEG=noemoji|addword FAIL)
+    tools/verify/piperhost.sh            # (shared) the bridge + eSpeak NG built for this machine, cached; prints its folder
+    tools/verify/espeaktree.sh <out>     # (shared) the data as the phone sets it up, for the harnesses that speak with it
     tools/verify/registernatives/run.sh  # the core's AND the Piper bridge's RegisterNatives tables vs the compiled classes,
                                          #   then both bound on a real JVM by JNI_OnLoad alone (EV_NEG=sig|noregister|
-                                         #   piper-sig|piper-noregister FAIL; the Piper half needs tools/verify/piper/run.sh once)
+                                         #   piper-sig|piper-noregister FAIL)
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
                                          #   (either processDirect shape; EV_NEG=reading FAILS; EV_LINES=n cuts the corpus)
     tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:
