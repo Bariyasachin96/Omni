@@ -8,7 +8,33 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A RESTART LOADS WHAT WAS SAVED: TWO SETTINGS A SCREEN-STARTED PROCESS LOST, FOUND BY A ROUND-TRIP TEST (2026-12-16, latest)
+## A SCREEN BROUGHT BACK INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16, latest)
+The goal's "every bug, every gap". docs/INVARIANTS.md **#63**, invariants.sh **#53** (+ three selftest negatives).
+- **The test (temporary, NOT committed; `$S/restore/RestoreTest.kt`):** every screen recreated as Android recreates it
+  after ending the app in the background -- a new process (statics at their declarations, `preloaded`/`listBuiltFrom`/
+  `languagesKnown`/`perAppLoaded` cleared), the screen's own intent, then left (onPause). Seven screens (Voice setup main
+  and app, Languages main and app, Mode settings, App voice configuration, the main screen) x four orders: the saved
+  scan's read applied AFTER onCreate (the usual order on a phone), before it, after with the service starting too, and
+  no saved scan.
+- **BUG: the screens built nothing and never looked again.** The saved scan reached memory only when the preload's post
+  ran, after the screen built its state: Voice setup "This mode has no voice settings.", Languages "No languages match
+  your search." with nothing typed, Mode settings' preferred languages blank, an app's voice "not found in the last
+  scan" -- until reopened. Now `LangStore.ensureLoaded` (every screen's first call) waits for the process's read
+  (`preloaded`, the preload's `Deferred`; started if none) and applies it at once (`EngineFinder.readMemory` off main /
+  `applyMemory` on main; `applyMemoryLater` is the preload's post, a no-op once applied).
+- **BUG: with no scan, no list or a list without names** (the file keeps codes; the service's list showed " (hin)").
+  With no scan known a screen holds the stored list (`loadLanguages`) and names it (`storedListName` =
+  `languageNames(localeOf(iso3)).listName`, computed outside the list monitor).
+- **The service loads with `LangStore.ensureSettings`** (the old ensureLoaded body: attach + statics once per process);
+  it never waits for the scan (its start is what a screen reader waits on). The Languages screen's empty-list message
+  is now `no_languages_found` ("No languages were found on this phone.").
+- **Proof:** restore test 28 of 28 (on the commit before: every "after" order wrong, blank names with the service's
+  list); negatives FAIL (saved-scan step removed: 18 problems; names dropped; stored list not loaded). JVM: 104 together
+  (screens, flows, PersistTest, RestoreTest), SpeakTest 12, RaceTest 4, torture, monkey 3 seeds 3,490 actions 0 bugs.
+- **Test lesson:** a negative must be the OLD code's shape -- removing only the apply left the wait in place, and in
+  Robolectric the preload's post then ran before the first frame, so that "negative" passed.
+
+## A RESTART LOADS WHAT WAS SAVED: TWO SETTINGS A SCREEN-STARTED PROCESS LOST, FOUND BY A ROUND-TRIP TEST (2026-12-16)
 The goal's "every bug, every gap", again. docs/INVARIANTS.md **#62**, invariants.sh **#52** (+ three selftest negatives).
 - **The test (temporary, NOT committed; `$S/persist/PersistTest.kt`, params in `$S/persist/params`):** every setting
   set the ways the app sets it (the statics the screens write, Voice setup's pick through `persistVoiceSetup`, the

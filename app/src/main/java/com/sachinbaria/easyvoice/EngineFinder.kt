@@ -657,24 +657,36 @@ object EngineFinder {
     // result always wins. The screens then show it at once (scanState), the
     // speaking path sets named voices from it, and the process-start scan still
     // runs once, in the background, to bring it up to date.
-    @JvmStatic fun restoreFromMemory(app: Context, text: String) {
-        val saved = ScanMemory.decode(text) ?: return
+    //
+    // In two steps (2026-12-16), so a SCREEN can take it before it draws: the
+    // read (readMemory, off the main thread, inside the preload) and the apply
+    // (applyMemory, on the main thread). The preload posts the apply; a screen
+    // that opens before that post has run waits for the read and applies it
+    // itself (LangStore.ensureLoaded) -- see there for why it must.
+    class Restored(val text: String, val engines: List<String>, val groups: List<ScanVoice>,
+                   val voices: Map<String, List<ScanMemory.SavedVoice>>)
+    @JvmStatic fun readMemory(app: Context, text: String): Restored? {
+        val saved = ScanMemory.decode(text) ?: return null
         val installed = saved.engines.filter { isInstalled(app, it) }.toHashSet()
         val engines = saved.engines.filter { it in installed }
         val groups = saved.groups.filter { it.pkg in installed }
             .map { ScanVoice(it.pkg, it.engineName, it.locale, ArrayList(it.variants)) }
         val voices = saved.voices.filterKeys { it in installed }
-        val inApp = InAppVoices.rows(app)
-        globalTimeoutHandler.post {
-            if (scanFlow.value.applied > 0) return@post
-            lastScanVoices = groups + inApp
-            lastScanEngines = engines
-            knownVoices = voices
-            lastSavedMemory = text
-            scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan from memory: " + engines.size + " engines, " + groups.size + " voice rows" }
-        }
+        return Restored(text, engines, groups + InAppVoices.rows(app), voices)
     }
+    // Main thread only. Nothing happens once a scan has been applied in this
+    // process -- a fresh result always wins, and a second apply of the same
+    // memory (the preload's post after a screen took it) changes nothing.
+    @JvmStatic fun applyMemory(restored: Restored) {
+        if (scanFlow.value.applied > 0) return
+        lastScanVoices = restored.groups
+        lastScanEngines = restored.engines
+        knownVoices = restored.voices
+        lastSavedMemory = restored.text
+        scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan from memory: " + restored.engines.size + " engines, " + restored.groups.size + " voice rows" }
+    }
+    @JvmStatic fun applyMemoryLater(restored: Restored) { globalTimeoutHandler.post { applyMemory(restored) } }
     // What the file holds now, so an unchanged result is not written again.
     @Volatile private var lastSavedMemory: String? = null
     // A LANGUAGE'S VOICE ROWS FROM AN INDEX (owner, 2026-11-20: "Ram mein ...").

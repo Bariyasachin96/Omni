@@ -125,6 +125,7 @@
     <string name="clear_search">Clear search</string>
     <string name="no_languages_selected">No languages are selected yet.</string>
     <string name="no_languages_match">No languages match your search.</string>
+    <string name="no_languages_found">No languages were found on this phone.</string>
     <string name="region_languages"><xliff:g id="country" example="India">%1$s</xliff:g> languages</string>
     <string name="all_languages">All languages</string>
 

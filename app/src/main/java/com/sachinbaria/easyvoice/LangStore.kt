@@ -15,8 +15,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.startup.Initializer
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -140,20 +142,28 @@ object LangStore {
     //
     // THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19: "Ram mein le jaane
     // layak"): the last scan's result -- engines, voice rows and every engine's
-    // voices -- is read from the same file here, off the main thread, and handed
-    // to EngineFinder.restoreFromMemory, so the screens and the speaking path
-    // have it before anything reads an engine. See ScanMemory.
+    // voices -- is read from the same file here, off the main thread
+    // (EngineFinder.readMemory), and applied on the main thread
+    // (EngineFinder.applyMemory), so the screens and the speaking path have it
+    // before anything reads an engine. See ScanMemory, and ensureLoaded for the
+    // screen that opens before the apply has run.
     private val preloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @JvmStatic
     fun preload(ctx: Context) {
         val app = ctx.applicationContext
-        preloads.launch {
+        val read = preloads.async {
             try {
                 val settings = app.settingsStore.data.first()
-                settings[stringPreferencesKey(SCAN_MEMORY_KEY)]?.let { EngineFinder.restoreFromMemory(app, it) }
-            } catch (_: Throwable) {}
+                settings[stringPreferencesKey(SCAN_MEMORY_KEY)]?.let { EngineFinder.readMemory(app, it) }
+            } catch (_: Throwable) { null }
         }
+        preloaded = read
+        preloads.launch { try { read.await()?.let { EngineFinder.applyMemoryLater(it) } } catch (_: Throwable) {} }
     }
+    // This process's read of the saved scan, the one a screen waits for when it
+    // opens before the read's apply has run (ensureLoaded). Set once per process
+    // by the preload; a screen that finds none starts it.
+    @Volatile private var preloaded: Deferred<EngineFinder.Restored?>? = null
     private const val SCAN_MEMORY_KEY = "scan_memory"
     // The scan's result as ScanMemory writes it; queued like every write, and
     // WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
@@ -939,8 +949,10 @@ object LangStore {
     // cost little; what it could do is worse: a change still on its way to the
     // file (writeLater) was overwritten in memory by the older copy. Every
     // screen and the service come through here, and only the first one reads.
+    // The service comes through ensureSettings; a screen through ensureLoaded,
+    // which is ensureSettings and what a screen shows besides.
     @JvmStatic
-    fun ensureLoaded(ctx: Context, given: Preferences? = null) {
+    fun ensureSettings(ctx: Context, given: Preferences? = null) {
         // Every screen reaches here, so every screen knows which engines are
         // the phone's built-in one and ours, even when the statics were loaded
         // earlier by another path.
@@ -954,6 +966,55 @@ object LangStore {
         loadFlags(ctx, settings)
         EasyVoiceLogger.setLoggingEnabled(loggingEnabled(settings))
     }
+    // A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED
+    // (2026-12-16, found by recreating every screen in a fresh process). Android
+    // ends the app in the background and, when the user returns, recreates the
+    // screen they were on, in a new process: nothing in memory but what that
+    // screen loads. Every screen comes through here first (onCreate), before it
+    // builds a list.
+    //
+    // 1. THE SAVED SCAN, BEFORE THE SCREEN DRAWS. Screens build their lists from
+    //    the scan (ensureList), and a new process has it only once the preload's
+    //    read is applied on the main thread -- which, on a phone, comes AFTER the
+    //    screen's onCreate: the screen's launch is already queued on the main
+    //    thread behind the process start, and reading and parsing the saved scan
+    //    takes longer. The screen then built nothing and never looked again:
+    //    Voice setup said "This mode has no voice settings.", the Languages list
+    //    "No languages match your search." with nothing typed, Mode settings
+    //    showed both preferred languages blank, an app's voice was "not found in
+    //    the last scan" -- until the screen was left and opened again. So a screen
+    //    waits for this process's read (the preload's, started at the process
+    //    start; one is started if none was) and applies it itself, now. Once a
+    //    scan is applied this costs one read of a field; the wait is at most what
+    //    remains of the read, once per process. The service does not come here:
+    //    it needs the scan only for named voices, and its start is what a screen
+    //    reader is waiting on.
+    // 2. NO SCAN AT ALL (none saved, or it could not be read): the list the file
+    //    holds, as the service holds it, named. The file keeps the codes, not the
+    //    names (a rebuild names them from the scan), so a list read from it showed
+    //    " (hin)" on every screen; such a list is named here the way the App voice
+    //    configuration names a code it has no entry for (appLanguageName).
+    @JvmStatic
+    fun ensureLoaded(ctx: Context) {
+        ensureSettings(ctx)
+        if (EngineFinder.scanState.value.applied == 0 && android.os.Looper.getMainLooper().isCurrentThread) {
+            val read = preloaded ?: run { preload(ctx); preloaded }
+            val restored = try { if (read == null) null else runBlocking { read.await() } } catch (_: Throwable) { null }
+            if (restored != null) EngineFinder.applyMemory(restored)
+        }
+        if (EngineFinder.scanState.value.applied == 0) {
+            val empty = synchronized(languages) { languages.isEmpty() }
+            if (empty) loadLanguages(prefs(ctx))
+            val unnamed = synchronized(languages) { languages.filter { it.displayName.isEmpty() } }
+            // Names worked out outside the list's monitor (ICU, the names
+            // table's own lock), only written under it.
+            val names = unnamed.map { it to storedListName(it.iso3) }
+            synchronized(languages) { for ((entry, name) in names) if (entry.displayName.isEmpty()) entry.displayName = name }
+        }
+    }
+    @JvmStatic
+    fun storedListName(iso3: String): String =
+        (try { languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }).ifEmpty { iso3 }
     // "Disable advanced language detection" arrives OFF (owner, 2026-09-02:
     // "already by default off hona chahie, hamare mein on rahata hai") -- the
     // `?: false` loadFlags reads it with. This is a DELIBERATE DEPARTURE:

@@ -1373,7 +1373,7 @@ there is one way to each answer.
 | the last scan (engines, voice rows, every voice of every engine) | `EngineFinder.lastScanEngines`, `lastScanVoices`, `knownVoices`; saved whole as `scan_memory` (`ScanMemory`, org.json, which Android carries) | by every applied scan; at process start from the saved scan (`LangStore.preload` -> `restoreFromMemory`, parsed off the main thread, applied on it only if no scan was applied yet; uninstalled engines left out) | the next applied scan |
 | a named voice for `setVoice` | `EngineFinder.knownVoice(pkg, name)` | from the scan's own read of the engine | with the scan. A voice the engine refuses (gone since the scan) falls to `setLanguage`; a dead client is found by `setVoiceFailed` |
 | the phone's launcher apps and their names | `AppNames` (per phone language) | the first open of Add app; a label when first shown | any package broadcast (`EngineFinder`'s receiver) |
-| the settings | the statics | once per process (`ensureLoaded`; the language list only when empty) | never re-read over memory: a re-read put back the file's older copy of an edit still queued for the disk |
+| the settings | the statics | once per process (`ensureSettings`, which every screen's `ensureLoaded` and the service's start go through; the language list only when empty) | never re-read over memory: a re-read put back the file's older copy of an edit still queued for the disk |
 | usage access | `usageAccessKnown` | on the first question, after `startWatchingMode` is in place | the AppOps watcher (`OnOpChangedListener`); an answer read while a change arrived is not kept; nothing is kept if the watch is refused |
 | a language's engine, locale, variant, sliders, availability, row position | the language index (`LangStore.indexed`) | built under the list monitor on the first lookup | `replaceAll` drops it; a written code, engine or disabled flag moves `listVersion`; every other field is read from the entry |
 | a language's names (voice name, three-letter code, row name) | `LangStore.languageNames` | once per language subtag | a change of the phone's (DISPLAY) language starts the table afresh |
@@ -2459,7 +2459,7 @@ SCREEN started:
   empty. A process a screen started (Easy Voice not the phone's TTS, so opening it starts no service; or a save before
   the service came up) showed the switch OFF on Voice setup, and its first save -- leaving any screen, the scan's
   publish, both through `putVoiceList` -- wrote false over the stored true. 10 of 20 such restarts lost it. It is
-  loaded by `LangStore.loadFlags` (ensureLoaded, once per process, in every process) and nowhere else; the service's
+  loaded by `LangStore.loadFlags` (ensureSettings, once per process, in every process) and nowhere else; the service's
   loader no longer reads it, which also stops it putting the stored copy over a change still on its way to the file.
   AutoTTS reads it in its service only (AutoTtsService:1421) and has the same hole.
 - **The language list was written whether or not the process held one.** Only the service loads the stored list
@@ -2480,3 +2480,46 @@ IDENTICAL. The JVM suite: 103 screen and flow tests together, SpeakTest 12, Race
 
 `invariants.sh` #52 checks the flag is loaded by loadFlags and that the service reads it nowhere, that replaceAll marks
 the list held and both writers check it; the selftest's negatives remove the loader's read and each writer's guard.
+
+## 63. A screen brought back into a new process shows what was saved
+
+Found by recreating every screen the way Android does after ending the app in the background: a new process, every
+static at its declaration, the screen opened with its own intent and nothing else -- with the saved scan read after the
+screen's onCreate (the usual order on a phone: the screen's launch is already queued on the main thread behind the
+process start, and reading and parsing the saved scan takes longer), before it, with the TTS service starting in the
+same process, and with no saved scan. Voice setup (a language's and an app's), Languages (main and an app's), Mode
+settings, App voice configuration and the main screen; each looked at, then left (its onPause save).
+
+- **The screens built nothing and never looked again.** Screens build their lists from the scan (`ensureList`), and the
+  saved scan reached memory only when the preload's post ran -- after the screen had built its state. Voice setup said
+  "This mode has no voice settings.", the Languages list "No languages match your search." with nothing typed, Mode
+  settings showed both preferred languages blank, an app's voice was "not found in the last scan" and none of the
+  language's other voices were offered -- until the screen was left and opened again. Now every screen's first call,
+  `LangStore.ensureLoaded`, waits for this process's read of the saved scan (`LangStore.preload`'s, started by App
+  Startup at the process start; it starts one if none was) and applies it on the spot (`EngineFinder.applyMemory`).
+  The read stays off the main thread (`EngineFinder.readMemory`); the screen waits at most for what remains of it,
+  once per process, and a later call costs one field read. `applyMemory` changes nothing once a scan is applied, so
+  the preload's own post after a screen took it is a no-op and a real scan's result always wins.
+- **With no scan at all, the screens had no list, or a list without names.** The file keeps the codes, not the names
+  (a rebuild names them from the scan); the service's stored list showed " (hin)" on every screen, and a process a
+  screen started held no list. With no scan known, a screen now holds the stored list -- as the service does -- and
+  names it as the App voice configuration names a code it has no entry for (`storedListName`,
+  `languageNames(...).listName`), worked out outside the list's monitor.
+- **The service never waits for the scan.** It loads with `LangStore.ensureSettings` (the settings statics, once per
+  process; `ensureLoaded` is that plus the above): it needs the scan only for named voices, and its start is what a
+  screen reader is waiting on.
+- The Languages screen's empty message for a list with nothing in it at all is "No languages were found on this
+  phone." (`no_languages_found`), not the search's.
+
+Proof: the restore test (temporary, on the JVM), 7 screens x 4 orders: on the commit before, the screens built from
+nothing in every "after" order and showed names like " (hin)" whenever the service's list was shown; now 28 of 28 show
+the right language, names and voices at open, and no stored key changes by opening and leaving a screen. The main
+screen with no saved scan shows its scanning page and runs the scan the process start owes, by design. Negatives
+FAIL: the whole saved-scan step removed (18 problems: screens open without the scan, the configured voice "not found
+in the last scan"), the stored list not named (" (hin)" on Voice setup, Languages, Mode settings), the stored list not
+loaded (empty screens with no saved scan). The JVM suite: 103 screen and flow tests + this one together, SpeakTest 12,
+RaceTest 4, the torture test, the UI monkey test (3 seeds, 3,490 actions, 0 bugs) all pass.
+
+`invariants.sh` #53 checks the screen load waits for and applies the saved scan and holds the stored list, named,
+when there is none; that the service loads with ensureSettings and never ensureLoaded; that applyMemory returns once a
+scan is applied. The selftest's negatives remove the apply, make the service wait, and drop the names.

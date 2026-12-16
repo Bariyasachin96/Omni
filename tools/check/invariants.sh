@@ -1190,7 +1190,7 @@ grep -qF '"$BT/apksigner" verify --min-sdk-version 23 "$signed"' $Z51 || f51="$f
 # loaded again) found two losses, both in a process a screen started:
 #  - "Use dedicated engines" was read only by the service's voice-list loader, so
 #    such a process showed it OFF and its first save wrote false over true. It is
-#    loaded by LangStore.loadFlags (ensureLoaded, every process) and only there.
+#    loaded by LangStore.loadFlags (ensureSettings, every process) and only there.
 #  - the language list was written whether or not the process held one, so a
 #    screen left before any list existed emptied the stored one. It is written
 #    only once replaceAll has given the process a list (languagesKnown).
@@ -1209,6 +1209,32 @@ grep -q '^        if (languagesKnown) putLanguages(editor, snapshot())$' $L52 ||
 [ -z "$f52" ] \
   && ok "#52 dedicated engines loaded with every setting; the language list written only once the process holds one" \
   || bad "#52$f52"
+
+# --- 53. a screen brought back into a new process shows what was saved ----
+# (2026-12-16) Android recreates the screen the user was on in a new process. The
+# saved scan's apply came after the screen's onCreate, so the screen built nothing:
+# Voice setup "This mode has no voice settings.", the Languages list empty, Mode
+# settings' preferred languages blank, a voice "not found in the last scan". A
+# screen (LangStore.ensureLoaded) waits for this process's read of the saved scan
+# and applies it itself; with no scan at all it holds the stored list, named. The
+# service loads with ensureSettings and never waits for the scan. applyMemory
+# changes nothing once a scan is applied. docs/INVARIANTS.md #63.
+f53=""
+L53=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+S53=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+E53=app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
+b53=$(awk '/fun ensureLoaded\(ctx: Context\) \{/{f=1} f && /^    }/{f=0} f' $L53)
+echo "$b53" | grep -q '^        ensureSettings(ctx)$' || f53="$f53 the-screen-load-skips-the-settings;"
+echo "$b53" | grep -qF 'runBlocking { read.await() }' || f53="$f53 the-screen-does-not-wait-for-the-saved-scan;"
+echo "$b53" | grep -q '^            if (restored != null) EngineFinder.applyMemory(restored)$' || f53="$f53 the-screen-does-not-apply-the-saved-scan;"
+echo "$b53" | grep -q '^            if (empty) loadLanguages(prefs(ctx))$' || f53="$f53 no-stored-list-without-a-scan;"
+echo "$b53" | grep -qF 'entry.displayName = name' || f53="$f53 the-stored-list-left-without-names;"
+grep -q 'LangStore\.ensureSettings(applicationContext, settings)' $S53 || f53="$f53 the-service-does-not-load-its-settings;"
+grep -q 'LangStore\.ensureLoaded(' $S53 && f53="$f53 the-service-waits-for-the-saved-scan;"
+awk '/fun applyMemory\(/{f=1;n=0} f{n++} f && n==2' $E53 | grep -q '^        if (scanFlow.value.applied > 0) return$' || f53="$f53 applyMemory-overwrites-an-applied-scan;"
+[ -z "$f53" ] \
+  && ok "#53 a screen takes the saved scan before it draws; with none, the stored list, named; the service never waits for it" \
+  || bad "#53$f53"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

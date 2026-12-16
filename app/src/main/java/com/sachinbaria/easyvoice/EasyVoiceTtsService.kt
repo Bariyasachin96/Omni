@@ -637,7 +637,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // settings read, and before DataStore that read could not throw.
         // ONE settings snapshot for the whole start (owner, 2026-11-20): the
         // logging flag, the engine order, the voice list, the language list and
-        // ensureLoaded's four loaders each took their own -- eight blocking reads.
+        // ensureSettings's four loaders each took their own -- eight blocking reads.
         val settings = try { LangStore.prefs(this) }
             catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the settings failed: " + ex.toString()); null }
         if (settings != null) {
@@ -3739,7 +3739,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val voice = stored[stringPreferencesKey("voice_$index")] ?: ""
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
                 // The terminator. "Use dedicated engines" stored beside it is read by
-                // LangStore.loadFlags (ensureLoaded, above in loadAllSettings) in every
+                // LangStore.loadFlags (ensureSettings, above in loadAllSettings) in every
                 // process; reading it again here put the stored copy over a change
                 // still on its way to the file (2026-12-16).
                 if (voice.isEmpty()) return
@@ -3939,14 +3939,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  statics hold what the user has just chosen.
     // ==========================================================================
     // ONE SNAPSHOT PER LOADER (2026-10-08): LangStore's loaders -- the same
-    // functions the screens load with (ensureLoaded), same keys, same defaults.
+    // functions the screens load with (ensureSettings), same keys, same defaults.
     //
     // ONCE PER PROCESS (owner, 2026-11-19: "Ram mein le jaane layak"). The mode
     // and the flags were read again here even when the app had loaded them, and
     // the language list was replaced by the file's: a change the app had made
     // but not yet saved (writeLater) went back to the older copy the moment the
     // service started -- the Test button starts it. What memory already holds
-    // is kept: ensureLoaded reads only in a process that has read nothing, and
+    // is kept: ensureSettings reads only in a process that has read nothing, and
     // the language list is read only when there is none. The engine order is
     // still built here (the device language's engine first), and the voice list
     // has always been read only when empty.
@@ -3955,7 +3955,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(settings) }
         languagesLoaded = true
         // The Backup TTS set is inside it (loadFlags).
-        LangStore.ensureLoaded(applicationContext, settings)
+        LangStore.ensureSettings(applicationContext, settings)
         // AFTER the languages, the mode and the built-in engine (2026-11-21).
         // buildEngineList puts the phone language's engine first (engineFor(
         // the device language, the mode)) and falls back to the built-in engine

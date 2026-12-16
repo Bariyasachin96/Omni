@@ -528,9 +528,12 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             // search field heard nothing at all and could not tell the filter
             // from a frozen screen. This is the only state on the screen with
             // nothing to perceive, so it gets a message.
+            // Nothing to list at all is its own state (2026-12-16): it read "No
+            // languages match your search." with nothing typed.
             if (visibleIdx.isEmpty()) {
                 Text(
-                    text = if (showSelectedOnly) stringResource(R.string.no_languages_selected)
+                    text = if (labels.isEmpty()) stringResource(R.string.no_languages_found)
+                           else if (showSelectedOnly) stringResource(R.string.no_languages_selected)
                            else stringResource(R.string.no_languages_match),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
