@@ -1,6 +1,10 @@
 package com.sachinbaria.easyvoice
 
 import android.content.Context
+import android.os.Build
+import android.os.storage.StorageManager
+import androidx.annotation.RequiresApi
+import androidx.core.content.getSystemService
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -566,6 +570,11 @@ object PiperVoices {
                 val config = voice.config ?: throw IOException("no config")
                 val model = voice.model ?: throw IOException("no model")
                 dir.mkdirs()
+                if (!roomFor(ctx, voice.downloadSize)) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_storage) }
+                    dir.deleteRecursively()
+                    return@launch
+                }
                 markerFile(ctx, voice.key).delete()
                 // The config first: it is small, and it says whether the voice can
                 // be spoken here at all, before 60 MB are fetched for nothing.
@@ -620,7 +629,11 @@ object PiperVoices {
                 // IOException is the Cancel, not a failed download.
                 if (!isActive) return@launch
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " download failed: " + ex.toString())
-                failuresFlow.update { it + (voice.key to if (ex is BadFileException) R.string.piper_failed_damaged else R.string.piper_failed_network) }
+                failuresFlow.update { it + (voice.key to when {
+                    ex is BadFileException -> R.string.piper_failed_damaged
+                    noSpace(ex) -> R.string.piper_failed_storage
+                    else -> R.string.piper_failed_network
+                }) }
             } finally {
                 downloadsFlow.update { it - voice.key }
                 jobs.remove(voice.key, coroutineContext[Job])
@@ -644,6 +657,45 @@ object PiperVoices {
     // off the caller's thread -- Cancel is a tap on the main thread, and an
     // implementation may wait in disconnect (the desktop JDK's waits for the read).
     // The connection is the one read here, never a later download's.
+    // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16). A phone without
+    // the space downloaded for minutes and failed at the end with "The download
+    // failed. Check the internet connection" -- the wrong advice, so a blind user
+    // tried again and again. Android's own pre-flight check is StorageManager's
+    // getAllocatableBytes (API 26: "best used as a pre-flight check, such as
+    // deciding if there is enough space to store an entire music album before you
+    // allocate space", read in AOSP), which counts the cache the system may clear,
+    // and allocateBytes, which clears it ("will cause the system to delete any
+    // cached files necessary to satisfy your request"). Below API 26, and when the
+    // volume cannot answer, the file system's usable space; no answer at all is no
+    // verdict, and the download goes on to meet the disk itself (noSpace).
+    private fun roomFor(ctx: Context, bytes: Long): Boolean {
+        if (bytes <= 0L) return true
+        val dir = root(ctx)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try { return allocate26(ctx, dir, bytes) } catch (_: Exception) { }
+        }
+        val free = try { dir.usableSpace } catch (_: Exception) { 0L }
+        return free == 0L || free >= bytes
+    }
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun allocate26(ctx: Context, dir: File, bytes: Long): Boolean {
+        val storage = ctx.getSystemService<StorageManager>() ?: throw IOException("no StorageManager")
+        val uuid = storage.getUuidForPath(dir)
+        if (storage.getAllocatableBytes(uuid) < bytes) return false
+        storage.allocateBytes(uuid, bytes)
+        return true
+    }
+    // A write that failed for want of space: ENOSPC, wherever it is in the causes
+    // (Android's FileOutputStream throws IOException caused by ErrnoException).
+    private fun noSpace(ex: Throwable): Boolean {
+        var at: Throwable? = ex
+        while (at != null) {
+            if (at is android.system.ErrnoException && at.errno == android.system.OsConstants.ENOSPC) return true
+            at = at.cause
+        }
+        return false
+    }
+
     @JvmStatic fun cancel(key: String) {
         jobs[key]?.cancel()
         val conn = connections[key] ?: return
@@ -706,6 +758,14 @@ object PiperVoices {
             }
         } finally { connections.remove(key, conn); conn.disconnect() }
         val hash = digest.digest().toByteString().hex()
+        // FEWER BYTES THAN PUBLISHED IS THE CONNECTION (2026-12-16): the body ended
+        // early -- the network dropped it -- and "The downloaded file was damaged"
+        // sent the user looking at the file instead of the connection. More bytes
+        // than published, or the right size with the wrong hash, is a damaged file.
+        if (info.size >= 0 && received < info.size) {
+            part.delete()
+            throw IOException(info.path + ": the connection ended after " + received + " of " + info.size + " bytes")
+        }
         if ((info.size >= 0 && received != info.size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
             part.delete()
             throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)

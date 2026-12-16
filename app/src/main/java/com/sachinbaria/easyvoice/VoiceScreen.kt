@@ -491,8 +491,11 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
         ResponsiveContent {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.voices_header))
+                // "This mode has no voice settings" is true only of mode none; in
+                // every other mode the language at this place is no longer in the
+                // list (2026-12-16).
                 Text(
-                    text = stringResource(R.string.voices_none),
+                    text = stringResource(if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
                 )

@@ -150,6 +150,7 @@
     <!-- Voice setup screen -->
     <string name="voices_header">Voices</string>
     <string name="voices_none">This mode has no voice settings.</string>
+    <string name="voices_language_gone">This language is no longer in the list. Go back and choose a language again.</string>
     <string name="language_voices"><xliff:g id="language" example="Hindi (hin)">%1$s</xliff:g> voices</string>
     <string name="voices_intro">Pick a voice for this language. Keeping to one engine per language makes switching quickest.</string>
     <string name="choose_voice">Choose a voice for language</string>
@@ -320,6 +321,7 @@
     <string name="piper_failed_setup">Easy Voice could not set up the speech data this voice needs, so it was not installed. Check that the phone has free storage and try again.</string>
     <string name="piper_downloaded">Downloaded. Choose it for its language in System voice configuration.</string>
     <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
+    <string name="piper_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
     <string name="piper_failed_unusable">This voice\'s file cannot be opened by Easy Voice\'s speech engine, so it was not installed.</string>

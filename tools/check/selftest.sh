@@ -286,6 +286,12 @@ run "#51 the APK is replaced without comparing its bytes" "#51" \
     "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
 run "#51 the APKs are recompressed after the signature check" "#51" \
     "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
+run "#55 a download starts with no room check" "#55" \
+    "sed -i 's/^                if (!roomFor(ctx, voice.downloadSize)) {$/                if (false) {/' $K/PiperVoices.kt"
+run "#55 a cut-short body said as damage" "#55" \
+    "sed -i 's/^        if (info.size >= 0 \&\& received < info.size) {$/        if (false) {/' $K/PiperVoices.kt"
+run "#55 the stored names keep the old phone language" "#55" \
+    "sed -i 's/^            val again = shownIn != storedNamesIn$/            val again = false/' $K/LangStore.kt"
 run "#54 Cancel leaves the read blocked" "#54" \
     "sed -i 's/        scope.launch { conn.disconnect() }/        conn.hashCode()/' $K/PiperVoices.kt"
 run "#54 the read's IOException after a Cancel said as a failure" "#54" \
@@ -297,7 +303,7 @@ run "#53 a screen opens without taking the saved scan" "#53" \
 run "#53 the service waits for the saved scan" "#53" \
     "sed -i 's/LangStore.ensureSettings(applicationContext, settings)/LangStore.ensureLoaded(applicationContext)/' $K/EasyVoiceTtsService.kt"
 run "#53 the stored list shown without names" "#53" \
-    "sed -i 's/if (entry.displayName.isEmpty()) entry.displayName = name/if (entry.displayName.isEmpty()) entry.toString()/' $K/LangStore.kt"
+    "sed -i 's/if (again || entry.displayName.isEmpty()) entry.displayName = name/if (again || entry.displayName.isEmpty()) entry.toString()/' $K/LangStore.kt"
 run "#52 dedicated engines read only by the service again" "#52" \
     "sed -i '/EasyVoiceTtsService.dedicatedEnginesFlag = (settings\\[booleanPreferencesKey(\"dedicated_engines\")\\] ?: false)/d' $K/LangStore.kt"
 run "#52 the language list written though never held" "#52" \

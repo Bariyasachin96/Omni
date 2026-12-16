@@ -8,7 +8,19 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A CANCELLED PIPER DOWNLOAD ENDS AT ONCE AND NEVER MEETS ANOTHER; THE GOAL'S UI ITEMS SHOWN AGAIN (2026-12-16, latest)
+## EVERY KNOWN GAP IN ONE BATCH: A FULL PHONE, A CUT-SHORT DOWNLOAD, A MISSING LANGUAGE, STORED NAMES (2026-12-16, latest)
+The owner: *"jitne bhi bag ... uski list ... ek sath sare fix kar dijiye"*. docs/INVARIANTS.md **#65**, invariants.sh **#55**.
+- Piper download: pre-flight room check (`roomFor`: StorageManager.getAllocatableBytes + allocateBytes from API 26,
+  `usableSpace` below/fallback; no answer = go on) and ENOSPC (`noSpace`) both say `piper_failed_storage`; fewer bytes
+  than published is the connection (IOException), not `BadFileException`.
+- Voice setup with no language at its place: `voices_language_gone` (voices_none only in mode none).
+- Stored-list names (no scan) renamed when the display locale changes (`storedNamesIn`).
+- Tests (temporary): DownloadTest "no room" (1 PB voice: storage message, 0 requests), "cut short" (internet message),
+  "wrong bytes" (damaged); RestoreTest `storedNamesAndAMissingLanguage`. Negatives fail. **Test isolation lesson:**
+  `PiperVoices.installedFlow` is a static; a test class that installs a voice leaks it into the next class's
+  `InAppVoices.rows` -- reset it in setUp.
+
+## A CANCELLED PIPER DOWNLOAD ENDS AT ONCE AND NEVER MEETS ANOTHER; THE GOAL'S UI ITEMS SHOWN AGAIN (2026-12-16)
 docs/INVARIANTS.md **#64**, invariants.sh **#54** (+ three selftest negatives; #44 updated).
 - **The test (temporary, NOT committed; `$S/download/DownloadTest.kt`):** PiperVoices.download against a local server:
   404, 500 page, 200 HTML page, cut short, one wrong byte, redirect, two presses -- all fine (nothing left, right message,

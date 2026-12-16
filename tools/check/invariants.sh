@@ -1257,6 +1257,32 @@ grep -q 'finally { connections.remove(key, conn); conn.disconnect() }' $P54 || f
   && ok "#54 one download per voice until it ends; Cancel closes its connection; a Cancel is no failure" \
   || bad "#54$f54"
 
+# --- 55. what a failure or an empty screen says is what is true -----------
+# (2026-12-16) A Piper download on a phone without room failed at its end with
+# "Check the internet connection"; a body the network cut short said "damaged";
+# Voice setup at a place no language holds said "This mode has no voice settings";
+# the stored list's names stayed in the old phone language with no scan known.
+# Now: a pre-flight room check (StorageManager.getAllocatableBytes/allocateBytes,
+# usableSpace below API 26) before anything is fetched, ENOSPC said as storage,
+# fewer bytes than published said as the connection, the missing language said as
+# such, the names given again when the phone language changes. docs/INVARIANTS.md #65.
+f55=""
+P55=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+V55=app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt
+L55=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+d55=$(awk '/fun download\(context: Context, voice: Voice\)/{f=1} f && /^    }/{f=0} f' $P55)
+r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | head -1 | cut -d: -f1)
+c=$(printf '%s\n' "$d55" | grep -n 'fetch(voice, config' | head -1 | cut -d: -f1)
+{ [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file;"
+grep -q 'if (storage.getAllocatableBytes(uuid) < bytes) return false' $P55 || f55="$f55 the-room-check-is-not-the-platforms;"
+grep -q '^                    noSpace(ex) -> R.string.piper_failed_storage$' $P55 || f55="$f55 a-full-disk-said-as-the-network;"
+grep -q '^        if (info.size >= 0 && received < info.size) {$' $P55 || f55="$f55 a-cut-short-body-said-as-damage;"
+grep -q 'if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone' $V55 || f55="$f55 voice-setup-misnames-a-missing-language;"
+grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 stored-names-keep-the-old-phone-language;"
+[ -z "$f55" ] \
+  && ok "#55 a full phone, a cut-short body, a missing language and stored names each say what is true" \
+  || bad "#55$f55"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

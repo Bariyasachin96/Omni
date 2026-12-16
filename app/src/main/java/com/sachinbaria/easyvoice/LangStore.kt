@@ -1005,13 +1005,19 @@ object LangStore {
         if (EngineFinder.scanState.value.applied == 0) {
             val empty = synchronized(languages) { languages.isEmpty() }
             if (empty) loadLanguages(prefs(ctx))
-            val unnamed = synchronized(languages) { languages.filter { it.displayName.isEmpty() } }
+            // Named in the phone's language of the moment; a change of it names
+            // them again (with a scan, ensureList's rebuild does that).
+            val shownIn = java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag()
+            val again = shownIn != storedNamesIn
+            val unnamed = synchronized(languages) { languages.filter { again || it.displayName.isEmpty() } }
             // Names worked out outside the list's monitor (ICU, the names
             // table's own lock), only written under it.
             val names = unnamed.map { it to storedListName(it.iso3) }
-            synchronized(languages) { for ((entry, name) in names) if (entry.displayName.isEmpty()) entry.displayName = name }
+            synchronized(languages) { for ((entry, name) in names) if (again || entry.displayName.isEmpty()) entry.displayName = name }
+            storedNamesIn = shownIn
         }
     }
+    @Volatile private var storedNamesIn = ""
     @JvmStatic
     fun storedListName(iso3: String): String =
         (try { languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }).ifEmpty { iso3 }

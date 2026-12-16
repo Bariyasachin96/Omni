@@ -2565,3 +2565,31 @@ harness (4,000 folder cases, 400 rounds of downloads during the clean-up) ALL PA
 caller's thread, the connection's registration and removal, and the Cancel not taken for a failure; #44 checks the
 clean-up's `jobs.containsKey(key)`. The selftest's negatives remove the disconnect, the Cancel check and the guard.
 
+## 65. What a failure or an empty screen says is what is true
+
+The owner asked for every known gap fixed in one batch (2026-12-16: "jitne bhi bag ... ek sath sare fix kar dijiye").
+Four, each shown by a test and its negative:
+
+- **A Piper download on a phone without room** downloaded for minutes and failed at its end with "The download failed.
+  Check the internet connection" -- wrong advice, so a blind user tries again and again. Now a pre-flight check before
+  anything is fetched: `StorageManager.getAllocatableBytes` (API 26: "best used as a pre-flight check, such as deciding
+  if there is enough space to store an entire music album before you allocate space") and `allocateBytes`, which makes
+  the system delete cached files to satisfy it (both read in AOSP); below API 26, and when the volume cannot answer,
+  `File.usableSpace`; no answer at all is no verdict. A write that still runs out (ENOSPC in the causes) says the same
+  message: `piper_failed_storage`, "There is not enough free storage on the phone for this voice. Free some space, then
+  try again."
+- **A body the network cut short** (fewer bytes than published) said "The downloaded file was damaged". It is the
+  connection's failure and says so now; more bytes than published, or the right size with the wrong hash, stays damage.
+- **Voice setup at a place no language holds** said "This mode has no voice settings." -- true only of mode none. It now
+  says "This language is no longer in the list. Go back and choose a language again." (`voices_language_gone`).
+- **The stored list's names with no scan known** (#63) stayed in the phone language they were first given in; a change
+  of the phone's language names them again (with a scan, ensureList's rebuild already does).
+
+Proof: the download test -- no room said as storage before any request (requests 0, no folder), a cut-short body said
+as the connection, a wrong byte as damage, a retry installs each time; the restore test -- the names go from "Hindi" to
+"हिन्दी" with the phone language, Voice setup at index 99 says the language is gone, 28 restores unchanged. Negatives
+FAIL: the room check removed (the network message after two requests), the early-end branch removed ("damaged"), the
+renaming removed ("Hindi" twice), the old Voice setup message. `invariants.sh` #55 checks the room check comes before
+the first file and is the platform's, ENOSPC and the early end mapped, Voice setup's message and the renaming; the
+selftest removes the room check, the early end and the renaming.
+

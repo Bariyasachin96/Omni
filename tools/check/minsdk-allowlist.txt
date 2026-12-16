@@ -82,3 +82,8 @@ PhoneSpeakerRoute.kt:removeOnCommunicationDeviceChangedListener
 PhoneSpeakerRoute.kt:removeOnModeChangedListener
 PhoneSpeakerRoute.kt:type
 PhoneSpeakerRoute.kt:unregisterAudioPlaybackCallback
+PiperVoices.kt:getUuidForPath                        # API 26, only in allocate26 (@RequiresApi),
+                                                     # called behind SDK_INT >= O in roomFor
+PiperVoices.kt:getAllocatableBytes                   # API 26, only in allocate26
+PiperVoices.kt:allocateBytes                         # API 26, only in allocate26
+PiperVoices.kt:O                                     # API 26's VERSION_CODES name, a compile-time constant
