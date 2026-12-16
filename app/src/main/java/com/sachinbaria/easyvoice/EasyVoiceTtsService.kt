@@ -4979,7 +4979,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 prefetchedLang = ""
                 prefetchedApp = null
                 retryCount++
-                synchronized(chunkQueue) { chunkQueue.add(0, pair) }
+                // Back at the head only while this utterance is the current one:
+                // the queue is shared, and the engine search above can take long
+                // enough for the reader to have moved on (see cancelAhead).
+                synchronized(chunkQueue) { if (myGeneration == synthesisGeneration) chunkQueue.add(0, pair) }
                 speakChunkRef(currentPairFirst)
                 return true
             }
@@ -4999,7 +5002,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             prefetchedLang = ""
             prefetchedApp = null
             retryCount++
-            synchronized(chunkQueue) { chunkQueue.add(0, pair) }
+            synchronized(chunkQueue) { if (myGeneration == synthesisGeneration) chunkQueue.add(0, pair) }
             speakChunkRef(currentPairFirst)
             return true
         }
@@ -5056,12 +5059,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
             @Synchronized fun takeTurn(): Pair<Int, String>? { promoted = true; return failure }
         }
         val ahead = java.util.concurrent.atomic.AtomicReference<AheadChunk?>(null)
+        // A CHUNK BETWEEN THE QUEUE AND `ahead` (2026-12-16). queueNextAhead and
+        // queuePiperAhead take the next chunk off chunkQueue and publish it in
+        // `ahead` only after building its listener and parameters. In between
+        // the queue is empty and nothing is ahead, and onDone's binder-thread
+        // ending read exactly that as "no more text": it ended the utterance,
+        // the chunk being queued was taken back after the end, and the rest of
+        // the text was never spoken (found by the JVM torture test: Gujarati
+        // then Hindi on one engine, the Hindi lost). Set with the pop and
+        // cleared with the publish, both under chunkQueue's monitor; onDone
+        // reads it under the same monitor and, while a hand-over is in flight,
+        // leaves the step to the speak thread, which runs after the hand-over.
+        var handingAhead = false
         var currentListener: UtteranceProgressListener? = null
         lateinit var queueNextAheadRef: () -> Unit
         // Puts the queued chunk back where it was, as if it had never been queued:
         // at the head of chunkQueue, with the counter and the prefetch it used.
         fun cancelAhead(stopEngine: Boolean) {
-            val queued = ahead.getAndSet(null) ?: return
+            // Taken out of `ahead` and put back at the head of the queue, with
+            // the counter it used, in one step, so onDone's ending never finds
+            // the chunk in neither place -- and only while this utterance is
+            // still the current one. The queue and the counter are shared: once
+            // the next utterance has begun they are its own, and a hand-over
+            // whose commit failed after an interrupt put this utterance's chunk
+            // in front of the next one's (the next element read with a piece of
+            // the last). The next utterance takes its generation before it
+            // clears and fills the queue under this same monitor, so a chunk
+            // put back here is either cleared by it or not put back at all.
+            val queued = synchronized(chunkQueue) {
+                ahead.getAndSet(null)?.also {
+                    if (myGeneration == synthesisGeneration) { chunkQueue.add(0, it.pair); chunkCounter = it.savedCounter }
+                }
+            } ?: return
             queued.takenBack = true
             val piper = queued.piperRequest
             if (piper != null) {
@@ -5074,8 +5103,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 try { queued.wrapper.tts?.setOnUtteranceProgressListener(currentListener) } catch (_: Exception) {}
             }
-            synchronized(chunkQueue) { chunkQueue.add(0, queued.pair) }
-            chunkCounter = queued.savedCounter
             prefetchedLang = queued.savedPrefetchLang
             prefetchedResult = queued.savedPrefetchResult
             prefetchedApp = queued.savedPrefetchApp
@@ -5284,9 +5311,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // its next utterance behind it) waits. Same checks, same
                     // ending, no hop. Nothing can refill the queue after this
                     // point: a pending queueNextAhead finds it empty, and a
-                    // retry only follows an error, not this onDone.
-                    if (myGeneration == synthesisGeneration && !isStopped && !isFlushed && ahead.get() == null &&
-                        synchronized(chunkQueue) { chunkQueue.isEmpty() }) {
+                    // retry only follows an error, not this onDone. A
+                    // queueNextAhead already past its pop holds handingAhead:
+                    // then the posted step below decides, after the hand-over.
+                    if (myGeneration == synthesisGeneration && !isStopped && !isFlushed &&
+                        synchronized(chunkQueue) { !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }) {
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "No more text to read." }
                         endSynthesis(callback, "7")
                         return
@@ -5596,6 +5625,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(chunkQueue) {
                 if (chunkQueue.firstOrNull() !== pair) return
                 chunkQueue.removeAt(0)
+                handingAhead = true
             }
             if (nextApp != null) prefetchedApp = null
             else if (loadLang.isNotEmpty()) prefetchedLang = ""
@@ -5619,7 +5649,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 held = true)
             queued.piperRequest = request
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + chunk.text }
-            ahead.set(queued)
+            synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }
             // Written as "live", not as the engine commit's line (selftest #30).
             val committed = synchronized(syncLock) {
                 val live = myGeneration == synthesisGeneration && !isStopped && !isFlushed
@@ -5681,6 +5711,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(chunkQueue) {
                 if (chunkQueue.firstOrNull() !== pair) return
                 chunkQueue.removeAt(0)
+                handingAhead = true
             }
             if (nextApp != null) prefetchedApp = null
             else if (loadLang.isNotEmpty()) prefetchedLang = ""
@@ -5720,7 +5751,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { tts.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) }
             }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "speak 2: " + chunk.text }
-            ahead.set(queued)
+            synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }
             // THE COMMIT, as speakChunk's (owner, 2026-11-04). An interrupt before
             // it: the chunk is taken back unspoken. After it: onStop stops this
             // engine (speakingPkg is it), and if that stop ran before the add

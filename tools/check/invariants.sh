@@ -1141,6 +1141,31 @@ sed -n '/    suspend fun awaitEspeak(context: Context): Boolean {/,/^    }/p' ap
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"
 
+# --- 50. a chunk on its way to an engine is always somewhere ---------------
+# queueNextAhead and queuePiperAhead take the next chunk off chunkQueue and
+# publish it in `ahead` only after building its listener; onDone's binder-thread
+# ending reads "queue empty, nothing ahead" as the end of the text. So the
+# hand-over is marked (handingAhead) from the pop to the publish under the
+# queue's monitor, that ending reads the mark, `ahead` and the queue under the
+# same monitor, cancelAhead takes the chunk out of `ahead` and puts it back in
+# one step, and a chunk goes back on the shared queue only while its utterance
+# is the current one. docs/INVARIANTS.md #60.
+S50=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+f50=""
+grep -qF 'synchronized(chunkQueue) { !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }' $S50 \
+  || f50="$f50 onDone-ends-without-the-hand-over-mark;"
+[ "$(grep -A1 -F 'chunkQueue.removeAt(0)' $S50 | grep -c '^ *handingAhead = true$')" = 2 ] \
+  || f50="$f50 a-queue-ahead-pop-does-not-mark-the-hand-over;"
+[ "$(grep -c 'ahead\.set(' $S50)" = 2 ] && [ "$(grep -cF 'synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }' $S50)" = 2 ] \
+  || f50="$f50 ahead-is-published-outside-the-queue-monitor;"
+grep -B1 -F 'ahead.getAndSet(null)?.also {' $S50 | grep -qF 'val queued = synchronized(chunkQueue) {' \
+  || f50="$f50 cancelAhead-clears-ahead-outside-the-queue-monitor;"
+[ "$(grep -c 'chunkQueue\.add(0' $S50)" = 3 ] && [ "$(grep 'chunkQueue\.add(0' $S50 | grep -vc 'if (myGeneration == synthesisGeneration)')" = 0 ] \
+  || f50="$f50 a-chunk-goes-back-on-the-shared-queue-after-its-utterance-ended;"
+[ -z "$f50" ] \
+  && ok "#50 a chunk queued ahead is never in neither place, and none goes back into the next utterance" \
+  || bad "#50$f50"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

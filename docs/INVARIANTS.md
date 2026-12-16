@@ -2378,3 +2378,43 @@ before the sources go, the version written only after the setup, the data set up
 CLI-shaped compile and its registration, the lines the cleaner keeps as they are, and a download awaiting the eSpeak
 setup on Piper's thread before its marker; the selftest's negatives drop the hash check, the build's compile check,
 the `.` exception, and the download's wait.
+
+## 60. A chunk on its way to an engine is always somewhere, and never goes back into the next utterance
+
+`queueNextAhead` (and `queuePiperAhead`, its twin for Piper) takes the next chunk off `chunkQueue` and publishes it in
+`ahead` only after building its listener and parameters. `onDone`'s ending on the engine's binder thread (2026-10-01,
+"no hop") reads "queue empty, nothing ahead" as the end of the text. Those two met in the gap: the chunk was in
+neither place, the utterance ended, the speak thread's commit then failed and the chunk was taken back into an
+utterance that was over. The rest of the text was never spoken. Found by a JVM torture test (Gujarati then Hindi on
+one engine, the Hindi lost) and measured with a focused race test that polls the main looper from a random point:
+**the original code lost text in 31 of 1,000 utterances; the fixed code in 0 of 1,000; the fix without its mark, 23 of
+1,000.**
+
+So:
+- **the hand-over is marked**: `handingAhead` is set with the pop and cleared with the publish, both under
+  `chunkQueue`'s monitor, and `onDone` reads the mark, `ahead` and the queue under that same monitor. While a hand-over
+  is in flight it leaves the step to the speak thread, which runs after the hand-over and handles every outcome
+  (published: promote; refused or not committed: the chunk is back on the queue);
+- **`cancelAhead` is one step**: it takes the chunk out of `ahead` and puts it back at the head of the queue (with the
+  counter it used) inside one critical section, so the chunk is never in neither place;
+- **a chunk goes back on the shared queue only while its utterance is the current one**. `chunkQueue` and
+  `chunkCounter` are statics, shared by every utterance; `ahead` and the rest belong to one. A hand-over whose commit
+  failed after an interrupt, and `retryChunkElsewhere` (whose engine search can take tens of milliseconds of binder
+  calls), put the old chunk at the head of the NEXT utterance's queue -- the next element read with a piece of the
+  last. The next utterance takes its generation (`++synthesisGeneration`) before it clears and fills the queue under
+  the same monitor, so a chunk put back under `myGeneration == synthesisGeneration` is either cleared by it or not put
+  back at all. Measured with the window widened as a busy phone widens it: the next utterance spoke the stopped one's
+  text in 97 of 1,000 swipes (hand-over) and 45 of 600 (retry) before, 0 after, both ways.
+
+Widened the same way, the old `cancelAhead` (clear, then put back later) made an utterance never end -- a parked
+synthesis thread, the phone silent; the fixed one, widened identically, 0 of 1,000. The torture test (8 seeds x 200
+steps: utterances, interrupts, engine deaths, returns, updates, refusals, silences, every mode and reading setting,
+Invert TTS, keep-alive, quick character, dedicated engines, per-app voices, service restarts, slow starts) runs clean
+on the fixed code: 988 utterances, 384 checked character for character, 422 interrupted, every one ended, every
+client shut down after each of 53 service restarts. speakpipe (200,000 scenarios against the commit before): 0 differ,
+0 hangs, silences identical -- it runs each step whole, so it cannot reach the window, and shows nothing else moved.
+
+`invariants.sh` #50 checks the mark in `onDone`'s ending, both pops setting it, both publishes clearing it under the
+monitor (and no other `ahead.set`), `cancelAhead`'s one-step take-back, and every put-back on the queue guarded by the
+generation; the selftest's negatives drop the mark from the ending, from the pops, make `cancelAhead` two steps, and
+unguard a retry's put-back.

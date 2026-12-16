@@ -274,6 +274,14 @@ run "#49 a download is marked installed before eSpeak is set up" "#49" \
     "sed -i 's/!PiperEngine.awaitEspeak(ctx)/false/' $K/PiperVoices.kt"
 run "#49 a rules .L line is cleaned like any other" "#49" \
     "sed -i 's/(kind == \"rules\" and (line/(kind == \"rulesX\" and (line/' tools/ci/espeak.sh"
+run "#50 onDone ends the utterance without the hand-over mark" "#50" \
+    "sed -i 's/synchronized(chunkQueue) { !handingAhead \&\& ahead.get() == null/synchronized(chunkQueue) { ahead.get() == null/' $K/EasyVoiceTtsService.kt"
+run "#50 a queue-ahead pop does not mark the hand-over" "#50" \
+    "sed -i 's/^                handingAhead = true\$//' $K/EasyVoiceTtsService.kt"
+run "#50 cancelAhead clears ahead outside the queue monitor" "#50" \
+    "sed -i 's/val queued = synchronized(chunkQueue) {\$/val queued = run {/' $K/EasyVoiceTtsService.kt"
+run "#50 a retried chunk goes back after its utterance ended" "#50" \
+    "sed -i '0,/synchronized(chunkQueue) { if (myGeneration == synthesisGeneration) chunkQueue.add(0, pair) }/s//synchronized(chunkQueue) { chunkQueue.add(0, pair) }/' $K/EasyVoiceTtsService.kt"
 run "#48 the telemetry provider is left in the manifest" "#48" \
     "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \

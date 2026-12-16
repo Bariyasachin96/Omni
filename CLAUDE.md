@@ -8,7 +8,44 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A PIPER DOWNLOAD SAYS "DOWNLOADED" ONLY ONCE THE VOICE CAN SPEAK; THE GOAL'S UI ITEMS AND 117 JVM TESTS RE-RUN (2026-12-16, latest)
+## A CHUNK QUEUED AHEAD COULD BE LOST, OR SPOKEN IN THE NEXT UTTERANCE: FOUND BY A JVM TORTURE TEST; DATASTORE STAYS (2026-12-16, latest)
+The goal's "every bug, every gap", after the owner's *"DataStore hi rehne do, aage ka kaam continue karo"*.
+docs/INVARIANTS.md **#60**, invariants.sh **#50** (+ four selftest negatives).
+- **DATASTORE STAYS -- THE OWNER'S DECISION (2026-12-16): "DataStore hi rehne do".** Measured against MMKV the same
+  day (section below: no armeabi-v7a in 2.4.3, +125-160 KB per APK in 1.3.17, nothing faster). Do not reopen it.
+- **Two new ways of hunting, both temporary (NOT committed; copies in the session scratchpad):**
+  a UI monkey test -- 16 screens x 3 seeds, random taps/typing/sliders/dropdowns/back/rotation/background, 2,619
+  actions, **0 crashes**; and a speaking-path torture test -- the real service and native core, SpeakTest's fake
+  engines, a seeded stream of events (utterances, interrupts, engine deaths and returns, updates, refusals,
+  silences, every mode and reading setting, Invert TTS, keep-alive, quick character, dedicated engines, per-app
+  voices, service restarts, slow starts) and four checks after each: every utterance ends, nothing throws, a
+  healthy uninterrupted utterance loses and repeats no character, every client is shut down after onDestroy. Each
+  check was shown to fail on a broken app (no wake on interrupt, last chunk dropped, no shutdown, no restore).
+- **THE BUG, real on a phone: `onDone`'s binder-thread ending met the speak thread's hand-over.**
+  `queueNextAhead`/`queuePiperAhead` take the next chunk off `chunkQueue` and publish it in `ahead` only after
+  building its listener; in that gap `onDone` read "queue empty, nothing ahead", ended the utterance, and the chunk
+  was taken back into an utterance that was over -- the rest of the text never spoken. Focused race test (main
+  looper polled from a random point): **original 31 of 1,000 utterances lost text, fixed 0 of 1,000, the fix without
+  its mark 23 of 1,000.** Fixed with a hand-over mark (`handingAhead`) set with the pop and cleared with the publish
+  under `chunkQueue`'s monitor, read by `onDone` under the same monitor; `cancelAhead` takes back in one step.
+- **ITS SIBLING: a chunk put back on the shared queue after its utterance ended.** `chunkQueue` and `chunkCounter` are
+  statics. A hand-over whose commit failed after an interrupt, and `retryChunkElsewhere` (an engine search of binder
+  calls), put the old chunk at the head of the NEXT utterance's queue -- the next element read with a piece of the
+  last. Now every put-back is under `myGeneration == synthesisGeneration` inside the queue's monitor (the next
+  utterance takes its generation before it clears and fills the queue there). Widened as a busy phone widens it: 97 of
+  1,000 (hand-over) and 45 of 600 (retry) next utterances spoke the stopped one's text before, **0 after**. The old
+  two-step `cancelAhead`, widened, made an utterance never end; the fixed one 0 of 1,000.
+- **Proof of the whole:** torture 8 seeds x 200 steps on the fixed code -- 988 utterances, 384 checked whole, 422
+  interrupted, 64 engine deaths, 40 updates, 53 service restarts, **0 bugs**; speakpipe 200,000 scenarios vs the commit
+  before: 0 differ, 0 hangs, silences identical; JVM suite 103 + SpeakTest 12 + race tests 4, all pass.
+- **Harness lessons, for the next session:** (1) a fake `SynthesisCallback` must refuse `start()` once stopped, because
+  AOSP's `stopImpl` calls `callback.stop()` BEFORE our `onStop()` -- without that, a stop in the reset window reads as a
+  late stop and a silent engine hangs (a test artifact, not a bug); (2) a test that changes `modeInt` must call
+  `LangStore.ensureList(ctx, mode)` as the Modes screen does, or the list stays the old mode's; (3) a fixture's Google
+  needs an English voice (Google mode lists Google's languages only); (4) races show with logging ON or a random poll
+  start -- the logger's lock widens the speak thread's windows.
+
+## A PIPER DOWNLOAD SAYS "DOWNLOADED" ONLY ONCE THE VOICE CAN SPEAK; THE GOAL'S UI ITEMS AND 117 JVM TESTS RE-RUN (2026-12-16)
 The goal's Stop hook again. docs/INVARIANTS.md **#59** (extended), invariants.sh **#49** (+ a selftest negative).
 - **GAP FIXED, found reading today's own code:** the first Piper voice on a phone compiles all 118 eSpeak dictionaries
   (b1859fc), and `PiperEngine.prepare` did that only AFTER `voice.json` marked the voice installed -- so the screen said
