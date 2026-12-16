@@ -1010,7 +1010,7 @@ clean=$(printf '%s\n' "$del" | grep -n 'PiperVoices.deleteUnfinished(ctx)' | hea
 { [ -n "$adopt" ] && [ -n "$clean" ] && [ "$adopt" -lt "$clean" ]; } || f44="$f44 unfinished-folders-are-not-cleaned-after-the-take-back;"
 du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
 printf '%s\n' "$du" | grep -q 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
-printf '%s\n' "$du" | grep -q 'downloadsFlow.value.containsKey(key) || jobs\[key\]?.isActive == true || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
+printf '%s\n' "$du" | grep -q 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
 printf '%s\n' "$pv" | grep -q 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
 printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | grep -q 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
 printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String) {/,/^    }/p' | grep -q 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
@@ -1235,6 +1235,27 @@ awk '/fun applyMemory\(/{f=1;n=0} f{n++} f && n==2' $E53 | grep -q '^        if 
 [ -z "$f53" ] \
   && ok "#53 a screen takes the saved scan before it draws; with none, the stored list, named; the service never waits for it" \
   || bad "#53$f53"
+
+# --- 54. a cancelled Piper download ends at once, and never meets another ---
+# (2026-12-16) Cancel did not touch the connection, so a download blocked on a
+# stalled network lived on until its read timed out (30 s); Download pressed again
+# meanwhile started a second download of the voice into the same folder, which the
+# first then deleted when it woke -- a voice said "Downloaded" and gone. Now one
+# job per voice from before it runs until its own finally removes it (only
+# itself); Cancel closes the read connection off the caller's thread; the read's
+# IOException after a Cancel is no failure. docs/INVARIANTS.md #64.
+f54=""
+P54=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
+grep -q 'val job = scope.launch(start = CoroutineStart.LAZY) {' $P54 || f54="$f54 the-job-runs-before-it-is-registered;"
+grep -q '^        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }$' $P54 || f54="$f54 a-second-download-of-a-voice-can-start;"
+grep -q '^                jobs.remove(voice.key, coroutineContext\[Job\])$' $P54 || f54="$f54 a-download-removes-another-ones-job;"
+grep -q '^                if (!isActive) return@launch$' $P54 || f54="$f54 a-cancel-is-taken-for-a-failure;"
+awk '/fun cancel\(key: String\)/{f=1} f && /^    }/{f=0} f' $P54 | grep -q 'scope.launch { conn.disconnect() }' || f54="$f54 cancel-leaves-the-read-blocked;"
+grep -q '^        connections\[key\] = conn$' $P54 || f54="$f54 the-read-connection-is-not-registered;"
+grep -q 'finally { connections.remove(key, conn); conn.disconnect() }' $P54 || f54="$f54 the-read-connection-stays-registered;"
+[ -z "$f54" ] \
+  && ok "#54 one download per voice until it ends; Cancel closes its connection; a Cancel is no failure" \
+  || bad "#54$f54"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

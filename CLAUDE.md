@@ -8,7 +8,29 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A SCREEN BROUGHT BACK INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16, latest)
+## A CANCELLED PIPER DOWNLOAD ENDS AT ONCE AND NEVER MEETS ANOTHER; THE GOAL'S UI ITEMS SHOWN AGAIN (2026-12-16, latest)
+docs/INVARIANTS.md **#64**, invariants.sh **#54** (+ three selftest negatives; #44 updated).
+- **The test (temporary, NOT committed; `$S/download/DownloadTest.kt`):** PiperVoices.download against a local server:
+  404, 500 page, 200 HTML page, cut short, one wrong byte, redirect, two presses -- all fine (nothing left, right message,
+  retry installs) -- and a stall mid-model then Cancel. It talks through `SocketConnection` (scheme `evtest://`, set with
+  `URL.setURLStreamHandlerFactory`), a tiny HTTP/1.1 client whose disconnect() closes the socket as Android's OkHttp does;
+  **the desktop JDK's HttpURLConnection.disconnect() WAITS for a blocked read** (measured: 20 s), so a plain http test
+  cannot show Android's Cancel.
+- **BUG (data loss):** Cancel left the read blocked up to the 30 s timeout; Download again meanwhile started a second
+  download into the same folder (guard was `isActive`); the first woke and deleted the folder -- the voice said
+  "Downloaded" and was gone; its finally removed the second's job and progress. **Fix:** LAZY job + `putIfAbsent` + own
+  removal only; `connections` registered before connect and checked after; `cancel` closes it via `scope.launch`;
+  `if (!isActive) return@launch` so a Cancel is no failure; clean-up checks `jobs.containsKey(key)`.
+- **Proof:** Cancel over in 16-17 ms, no failure, nothing left; negatives FAIL (no disconnect, Cancel as failure, old
+  guard). piperfiles ALL PASS; JVM 105 together.
+- **The goal's UI items, shown again in this transcript:** `mainScreenSwipeFollowsTheTabs`, `aboutScreen`,
+  `mainScreenTabsFitEveryWidth` pass; negatives FAIL -- the swipe moving Configuration's sub-tab ("Download voices" not
+  selected), the Telegram/User guide pair above Donate ("not between the Donate button and the copyright"), `tab_modes`
+  renamed ("Modes" tab not displayed). The native/library inventory again: threads only for audio priority or AOSP's
+  blocking contract, coroutines elsewhere (27 launch, 9 withContext, Flow, Compose effects), org.json, HttpURLConnection,
+  MessageDigest + Okio, ZipInputStream + XZ for Java, ICU Collator; no StringBuilder / String.format.
+
+## A SCREEN BROUGHT BACK INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16)
 The goal's "every bug, every gap". docs/INVARIANTS.md **#63**, invariants.sh **#53** (+ three selftest negatives).
 - **The test (temporary, NOT committed; `$S/restore/RestoreTest.kt`):** every screen recreated as Android recreates it
   after ending the app in the background -- a new process (statics at their declarations, `preloaded`/`listBuiltFrom`/

@@ -11,6 +11,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.toByteString
 import okio.blackholeSink
@@ -363,12 +365,18 @@ object PiperVoices {
         }
     }
 
-    private fun connect(url: String): HttpURLConnection {
+    private fun connect(url: String): HttpURLConnection = answered(open(url), url)
+    // Configured, not yet connected: the first call that needs the answer
+    // (responseCode, answered) connects.
+    private fun open(url: String): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 20_000
         conn.readTimeout = 30_000
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("Accept-Encoding", "identity")
+        return conn
+    }
+    private fun answered(conn: HttpURLConnection, url: String): HttpURLConnection {
         val code = conn.responseCode
         if (code !in 200..299) { conn.disconnect(); throw IOException("HTTP $code for $url") }
         return conn
@@ -427,7 +435,7 @@ object PiperVoices {
             if (!dir.isDirectory) continue
             val key = dir.name
             synchronized(filesLock) {
-                if (downloadsFlow.value.containsKey(key) || jobs[key]?.isActive == true || finished(ctx, key)) return@synchronized
+                if (downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)) return@synchronized
                 val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
                 dir.deleteRecursively()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
@@ -530,19 +538,29 @@ object PiperVoices {
     private val failuresFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
     val failures: StateFlow<Map<String, Int>> = failuresFlow.asStateFlow()
     private val jobs = ConcurrentHashMap<String, Job>()
+    // The connection a download is reading now, by voice, so Cancel can close it
+    // (cancel): a read blocked on a stalled network ends only with its socket.
+    private val connections = ConcurrentHashMap<String, HttpURLConnection>()
 
     // Held while a download registers itself, and while the clean-up decides on
     // and deletes a folder (deleteUnfinished): one never meets the other halfway.
     private val filesLock = Any()
 
+    // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16, found by a
+    // download against a stalled local server). The test used to be "a job that
+    // is still active": a cancelled download is not active, yet it lives on until
+    // its read returns -- and on a stalled network that read waited out its 30 s
+    // timeout, because Cancel did not touch the connection. Download pressed again
+    // meanwhile started a second download of the same voice into the same folder;
+    // the second finished and said "Downloaded", then the first woke, saw it was
+    // cancelled and deleted the folder: the voice was gone. Its finally also took
+    // the second one's progress and job off the maps. Now a voice's job is in the
+    // map from before it runs (LAZY, then start) until its own finally removes it
+    // -- only itself -- and no other download of that voice starts meanwhile; and
+    // Cancel closes the connection, so a cancelled download ends at once.
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
-        if (jobs[voice.key]?.isActive == true) return
-        failuresFlow.update { it - voice.key }
-        // From here until the download ends (its finally) the clean-up leaves the
-        // voice's folder alone.
-        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             val dir = voiceDir(ctx, voice.key)
             try {
                 val config = voice.config ?: throw IOException("no config")
@@ -597,18 +615,40 @@ object PiperVoices {
                 dir.deleteRecursively()
                 throw ex
             } catch (ex: Exception) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " download failed: " + ex.toString())
                 dir.deleteRecursively()
+                // Cancel closed the connection under a read (cancel): the read's
+                // IOException is the Cancel, not a failed download.
+                if (!isActive) return@launch
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " download failed: " + ex.toString())
                 failuresFlow.update { it + (voice.key to if (ex is BadFileException) R.string.piper_failed_damaged else R.string.piper_failed_network) }
             } finally {
                 downloadsFlow.update { it - voice.key }
-                jobs.remove(voice.key)
+                jobs.remove(voice.key, coroutineContext[Job])
             }
         }
-        jobs[voice.key] = job
+        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
+        failuresFlow.update { it - voice.key }
+        // From here until the download ends (its finally) the clean-up leaves the
+        // voice's folder alone.
+        synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
+        job.start()
     }
 
-    @JvmStatic fun cancel(key: String) { jobs[key]?.cancel() }
+    // The job first, then the connection: a fetch that registers its connection
+    // after this read the map finds the job cancelled when it checks, right after
+    // registering (fetch); one that registered before is closed. Android's
+    // HttpURLConnection is OkHttp's, whose disconnect() closes the raw socket
+    // (HttpEngine.cancel -> StreamAllocation.cancel -> RealConnection.cancel:
+    // "Close the raw socket so we don't end up doing synchronous I/O", read in
+    // AOSP external/okhttp), so the read blocked on it fails at once. It is done
+    // off the caller's thread -- Cancel is a tap on the main thread, and an
+    // implementation may wait in disconnect (the desktop JDK's waits for the read).
+    // The connection is the one read here, never a later download's.
+    @JvmStatic fun cancel(key: String) {
+        jobs[key]?.cancel()
+        val conn = connections[key] ?: return
+        scope.launch { conn.disconnect() }
+    }
 
     // The voice is unloaded first, and its folder is deleted after any split of
     // it in flight (PiperEngine.forget): a split still writing its halves into the
@@ -638,8 +678,12 @@ object PiperVoices {
         val digest = digestFor(info)
         val expected = expectedHash(info)
         var received = 0L
-        val conn = connect(voice.url(info.path))
+        val url = voice.url(info.path)
+        val conn = open(url)
+        connections[key] = conn
         try {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            answered(conn, url)
             // The platform's DigestInputStream feeds the digest as the bytes pass
             // (2026-12-11; a digest.update of our own did it in this loop). The
             // loop itself stays: it honours Cancel and reports the progress.
@@ -660,7 +704,7 @@ object PiperVoices {
                     }
                 }
             }
-        } finally { conn.disconnect() }
+        } finally { connections.remove(key, conn); conn.disconnect() }
         val hash = digest.digest().toByteString().hex()
         if ((info.size >= 0 && received != info.size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
             part.delete()

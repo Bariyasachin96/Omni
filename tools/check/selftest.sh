@@ -286,6 +286,12 @@ run "#51 the APK is replaced without comparing its bytes" "#51" \
     "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
 run "#51 the APKs are recompressed after the signature check" "#51" \
     "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
+run "#54 Cancel leaves the read blocked" "#54" \
+    "sed -i 's/        scope.launch { conn.disconnect() }/        conn.hashCode()/' $K/PiperVoices.kt"
+run "#54 the read's IOException after a Cancel said as a failure" "#54" \
+    "sed -i '/^                if (!isActive) return@launch$/d' $K/PiperVoices.kt"
+run "#54 a second download of a voice while the first lives" "#54" \
+    "sed -i 's/^        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }$/        if (jobs[voice.key]?.isActive == true) { job.cancel(); return }; jobs[voice.key] = job/' $K/PiperVoices.kt"
 run "#53 a screen opens without taking the saved scan" "#53" \
     "sed -i 's/^            if (restored != null) EngineFinder.applyMemory(restored)$//' $K/LangStore.kt"
 run "#53 the service waits for the saved scan" "#53" \

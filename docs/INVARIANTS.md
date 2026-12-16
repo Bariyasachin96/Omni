@@ -2523,3 +2523,45 @@ RaceTest 4, the torture test, the UI monkey test (3 seeds, 3,490 actions, 0 bugs
 `invariants.sh` #53 checks the screen load waits for and applies the saved scan and holds the stored list, named,
 when there is none; that the service loads with ensureSettings and never ensureLoaded; that applyMemory returns once a
 scan is applied. The selftest's negatives remove the apply, make the service wait, and drop the names.
+
+## 64. A cancelled Piper download ends at once, and never meets another download of the voice
+
+Found by downloading a Piper voice from a local server that misbehaves the ways a phone's network or a host can
+(temporary test on the JVM): a 404, a 500 with a page, a 200 with an HTML page, a body cut short, one wrong byte, a
+redirect, two presses at once -- all handled (nothing left, the right message, a retry installs the voice) -- and a
+stall in the middle of the model, then Cancel:
+
+- **Cancel did not touch the connection.** The job was cancelled, but its thread sat in a read on the stalled socket
+  until the 30 s read timeout; the screen kept showing the download meanwhile.
+- **Download pressed again in that window started a second download of the same voice into the same folder.** The
+  guard was "a job that is still active", and a cancelled job is not active although it lives on. The second download
+  finished and said "Downloaded"; then the first woke, saw it was cancelled and deleted the folder -- the voice was gone.
+  Its finally also removed the second one's progress and job from the maps (`jobs.remove(key)` took whichever job was
+  there).
+
+Now:
+- a voice's job is in `jobs` from before it runs (`CoroutineStart.LAZY`, `putIfAbsent`, then `start`) until its own
+  finally removes it -- only itself (`jobs.remove(key, coroutineContext[Job])`) -- and no other download of that voice
+  starts meanwhile (the screen shows the download, with Cancel, until then);
+- `fetch` registers the connection it reads (`connections`) before it connects, and checks for a Cancel right after;
+  `cancel` cancels the job, then closes that connection, off the caller's thread. Android's HttpURLConnection is
+  OkHttp's: `disconnect()` -> `HttpEngine.cancel` -> `StreamAllocation.cancel` -> `RealConnection.cancel` closes the raw
+  socket ("so we don't end up doing synchronous I/O", read in AOSP external/okhttp), so the blocked read fails at once.
+  The desktop JDK's `disconnect()` waits for the read instead -- the reason it is never done on the caller's thread,
+  and the reason the test talks through a small client with OkHttp's disconnect;
+- the read's IOException after a Cancel is the Cancel, not a failure (`if (!isActive) return@launch`): no "The download
+  failed" for a Cancel;
+- the clean-up of unfinished folders leaves alone any voice with a job, active or ending (`jobs.containsKey(key)`).
+
+Proof: the download test, fixed code, 0 problems -- Cancel during a stall over in 16-17 ms, no failure said, nothing
+left; Download again after Cancel installs and stays installed after the first one's socket would have woken; Cancel
+then Download at once never leaves a download of the voice in flight while the app shows none. On the commit before:
+Cancel took the stall's whole length and the second download's voice was deleted. Negatives FAIL: Cancel without the
+disconnect (over in 4 s+, the second press refused for the whole stall), the read's error after a Cancel taken for a
+failure (the message said), the old guard and removal (a download in flight with none shown, a failure). The piperfiles
+harness (4,000 folder cases, 400 rounds of downloads during the clean-up) ALL PASS; the JVM suite 105 together.
+
+`invariants.sh` #54 checks the lazy start and putIfAbsent, the removal of only itself, the Cancel's disconnect off the
+caller's thread, the connection's registration and removal, and the Cancel not taken for a failure; #44 checks the
+clean-up's `jobs.containsKey(key)`. The selftest's negatives remove the disconnect, the Cancel check and the guard.
+
