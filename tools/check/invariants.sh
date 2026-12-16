@@ -1185,6 +1185,31 @@ grep -qF '"$BT/apksigner" verify --min-sdk-version 23 "$signed"' $Z51 || f51="$f
   && ok "#51 the GitHub APKs are recompressed by zipalign -z, compared entry by entry and signed again before their checks" \
   || bad "#51$f51"
 
+# --- 52. what a restart loads is what was saved (2026-12-16) ----------------
+# A round-trip test (every setting set, saved, the process restarted three ways,
+# loaded again) found two losses, both in a process a screen started:
+#  - "Use dedicated engines" was read only by the service's voice-list loader, so
+#    such a process showed it OFF and its first save wrote false over true. It is
+#    loaded by LangStore.loadFlags (ensureLoaded, every process) and only there.
+#  - the language list was written whether or not the process held one, so a
+#    screen left before any list existed emptied the stored one. It is written
+#    only once replaceAll has given the process a list (languagesKnown).
+# docs/INVARIANTS.md #62.
+f52=""
+L52=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+S52=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+awk '/fun loadFlags\(/{f=1} f && /^    }/{f=0} f' $L52 | grep -qF 'EasyVoiceTtsService.dedicatedEnginesFlag = (settings[booleanPreferencesKey("dedicated_engines")] ?: false)' \
+  || f52="$f52 dedicated-engines-not-loaded-by-loadFlags;"
+grep -q 'dedicated_engines' $S52 && f52="$f52 the-service-reads-dedicated-engines-itself;"
+[ "$(grep -c 'booleanPreferencesKey("dedicated_engines")' $L52)" = 2 ] || f52="$f52 dedicated-engines-read-or-written-elsewhere;"
+awk '/fun replaceAll\(/{f=1} f && /^    }/{f=0} f' $L52 | grep -q '^        languagesKnown = true$' || f52="$f52 replaceAll-does-not-mark-the-list-held;"
+awk '/fun persistLanguages\(/{f=1;n=0} f{n++} f && n==2' $L52 | grep -q '^        if (!languagesKnown) return$' || f52="$f52 persistLanguages-writes-a-list-never-held;"
+grep -q '^        if (languagesKnown) putLanguages(editor, snapshot())$' $L52 || f52="$f52 persistAll-writes-a-list-never-held;"
+[ "$(grep -c 'putLanguages(' $L52)" = 3 ] || f52="$f52 putLanguages-called-somewhere-new;"
+[ -z "$f52" ] \
+  && ok "#52 dedicated engines loaded with every setting; the language list written only once the process holds one" \
+  || bad "#52$f52"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

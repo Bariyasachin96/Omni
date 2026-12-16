@@ -284,6 +284,7 @@ object LangStore {
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
         listBuiltFrom = null
+        languagesKnown = true
         val changed = synchronized(languages) {
             val differs = !sameDerivedContent(languages, fresh)
             for (entry in languages) entry.attached = false
@@ -487,8 +488,20 @@ object LangStore {
     // on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag on a
     // desktop with the real DataStore 1.3.0 (a phone's flash is slower), on
     // every tick of the Languages list.
+    // NO LIST IN THIS PROCESS, NOTHING TO WRITE (2026-12-16). Only the service
+    // loads the stored list (loadLanguages) and only a screen with a scan known
+    // builds one (ensureList); a process a SCREEN started holds an empty list
+    // until then. Writing it made language_0 the terminator: the main screen left
+    // while no scan was known yet (no saved scan, the scanning page showing), or a
+    // screen brought back straight after the process ended, emptied the stored
+    // list, and the next service start had no language at all -- every utterance
+    // silent until a scan rebuilt it. Measured by a round-trip test: 20 of 20
+    // such restarts lost all 12 languages; 0 with this guard. The engine and voice
+    // lists have had the same guard since 2026-09-23 (enginesToWrite).
+    @Volatile private var languagesKnown = false
     @JvmStatic
     fun persistLanguages(ctx: Context, later: Boolean = false) {
+        if (!languagesKnown) return
         val list = snapshot()
         if (later) writeLater(ctx) { putLanguages(it, list) } else write(ctx) { putLanguages(it, list) }
     }
@@ -986,6 +999,15 @@ object LangStore {
         EasyVoiceTtsService.smartNumberFlag = (settings[booleanPreferencesKey("smart_number_reading")] ?: false)
         EasyVoiceTtsService.smartNumberGroupSize = (settings[intPreferencesKey("smart_number_reading_group_size")] ?: 1)
         EasyVoiceTtsService.perAppVoiceFlag = (settings[booleanPreferencesKey("per_app_voice")] ?: false)
+        // "Use dedicated engines" is loaded HERE, with every other setting, once per
+        // process (2026-12-16). It was read only by the service's voice-list loader,
+        // and only when that list was still empty -- so a process a screen started
+        // (Easy Voice not the phone's TTS, or the service not started yet) showed the
+        // switch OFF on Voice setup, and the first save -- leaving any screen, the
+        // scan's publish -- wrote false over the stored true (putVoiceList writes it).
+        // A round-trip test lost it in 10 of 20 such restarts; 0 now. AutoTTS reads
+        // it in its service only too (AutoTtsService:1421) and carries the same hole.
+        EasyVoiceTtsService.dedicatedEnginesFlag = (settings[booleanPreferencesKey("dedicated_engines")] ?: false)
         // Loaded ONCE per process. Every change goes to the static and the file
         // together (the functions below), so the static is never older than the
         // file; reading the file again -- MainActivity and the service both call
@@ -1439,7 +1461,7 @@ object LangStore {
         val voices = voicesToWrite()?.also { putVoiceList(editor, it, EasyVoiceTtsService.dedicatedEnginesFlag) }
         if (withVoiceRows) putVoiceRows(ctx, editor)
         putModeLangs(editor)
-        putLanguages(editor, snapshot())
+        if (languagesKnown) putLanguages(editor, snapshot())
         putMode(editor)
         putFlags(editor)
         // QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the

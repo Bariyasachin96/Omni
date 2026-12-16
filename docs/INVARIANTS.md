@@ -2443,3 +2443,40 @@ byte for byte the same entries as AGP's apart from the signature files. About 3.
 `invariants.sh` #51 checks the step runs before the export and signature checks, the SDK's `zipalign -z`, the
 entry-by-entry comparison, every signing scheme and the verification before the replacement; the selftest's
 negatives drop the byte comparison and move the step after the signature check.
+
+## 62. What a restart loads is what was saved: dedicated engines with every setting, the language list only once held
+
+Found by a round-trip test (temporary, on the JVM): every setting set the ways the app sets it -- the statics the
+screens write, Voice setup's pick, the Languages ticks, Backup TTS, the App voice functions, the logging switch --
+saved by the app's own paths, then the process "restarted" (every static as a fresh process has it) and loaded again
+by the app's own loaders, four ways: the service starts the process; a screen starts it (ensureLoaded + the list for
+the mode); a screen starts it and is left at once, then the service starts the next one; the same with no scan known
+yet. Everything came back -- the flags, the mode and its languages, the three reading groups, Backup TTS, every
+language's sliders, variant, voice and tick, the App voice setups, logging -- but two things, both in a process a
+SCREEN started:
+
+- **"Use dedicated engines" was read only by the service's voice-list loader**, and only while that list was still
+  empty. A process a screen started (Easy Voice not the phone's TTS, so opening it starts no service; or a save before
+  the service came up) showed the switch OFF on Voice setup, and its first save -- leaving any screen, the scan's
+  publish, both through `putVoiceList` -- wrote false over the stored true. 10 of 20 such restarts lost it. It is
+  loaded by `LangStore.loadFlags` (ensureLoaded, once per process, in every process) and nowhere else; the service's
+  loader no longer reads it, which also stops it putting the stored copy over a change still on its way to the file.
+  AutoTTS reads it in its service only (AutoTtsService:1421) and has the same hole.
+- **The language list was written whether or not the process held one.** Only the service loads the stored list
+  (`loadLanguages`) and only a screen with a scan known builds one (`ensureList`); a process a screen started holds
+  an empty list until then. Leaving the main screen while no scan was known (no saved scan, the scanning page), or a
+  screen brought back straight after the process ended, wrote the empty list -- `language_0` became the terminator --
+  and the next service start had no language at all, every utterance silent until a scan rebuilt the list. 20 of 20
+  such restarts lost all twelve languages. `replaceAll` -- the one way a list reaches memory -- marks the list held
+  (`languagesKnown`), and `persistLanguages` / `persistAll` write it only then: the guard `enginesToWrite` has had for
+  the engine list since 2026-09-23.
+
+Proof: the round-trip test, fixed code, 400 restarts over three seeds: 0 lost; negatives FAIL -- the loader's read
+removed (every kind loses the flag), the list's guard removed (the list lost 10 of 10), and one misspelled key (a flag
+lost everywhere). `tools/verify/persist` gained "no list in this process": 2,000 saves, the stored list emptied by the
+old functions 2,000 times, by the new 0; `EV_NEG=noguard` FAILS; its 12,000 comparisons with a list held stay
+IDENTICAL. The JVM suite: 103 screen and flow tests together, SpeakTest 12, RaceTest 4, the torture test (4 seeds x
+200 steps, 29 service restarts) all pass.
+
+`invariants.sh` #52 checks the flag is loaded by loadFlags and that the service reads it nowhere, that replaceAll marks
+the list held and both writers check it; the selftest's negatives remove the loader's read and each writer's guard.

@@ -68,6 +68,8 @@ with open(out, "w", encoding="utf-8") as f:
     # field is all this harness needs of ensureList.
     f.write("object NewLS {\n val languages get() = Lists.languages\n val listVersion get() = Lists.listVersion\n" +
             " @Volatile var listBuiltFrom: Any? = null\n" +
+            # replaceAll marks the list as held (2026-12-16); persistLanguages reads it.
+            " @Volatile var languagesKnown = false\n" +
             re.search(r"    class LoadPlan\(.*?\)\n", new_text, re.S).group(0) +
             re.search(r"    private class Index\(.*?\)\n", new_text).group(0).replace("private class", "class") +
             re.search(r"    private var index: Index\? = null\n", new_text).group(0) +

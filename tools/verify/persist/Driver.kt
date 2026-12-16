@@ -196,6 +196,37 @@ fun main() {
         }
         histories++
     }
+    // NO LIST IN THIS PROCESS (2026-12-16): a process a screen started holds no
+    // language list until the service loads the stored one or a screen with a
+    // scan known builds one. Leaving a screen then -- persistAll, Voice setup's
+    // save, persistLanguages -- must leave the stored list as it is; the old
+    // functions wrote the empty list, so language_0 became the terminator and
+    // the next service start had no language at all.
+    var oldEmptied = 0; var newEmptied = 0; var noListCases = 0
+    repeat((System.getenv("EV_STEPS") ?: "2000").toInt()) {
+        val seed = LinkedHashMap<String, Any>()
+        val n = 1 + rnd.nextInt(isos.size)
+        for (k in 0 until n) seed["language_$k"] = isos[k]
+        seed["language_$n"] = ""
+        Lists.languages.clear(); currentVoiceRows = emptyList(); currentVoiceChosen = false
+        val how = rnd.nextInt(3)
+        for (side in listOf<Any>(OldP, NewP)) {
+            if (side === OldP && !OLD_DS) continue
+            freshStore(seed)
+            NewP.languagesKnown = false
+            when (how) {
+                0 -> if (side === OldP) OldP.persistAll(ctx) else NewP.persistAll(ctx)
+                1 -> if (side === OldP) OldP.persistLanguages(ctx) else NewP.persistLanguages(ctx)
+                else -> if (side === OldP) OldP.persistAll(ctx) else NewP.persistVoiceSetup(ctx)
+            }
+            val stored = dsMap()
+            if ((0..n).any { stored["language_$it"] != seed["language_$it"] }) { if (side === OldP) oldEmptied++ else newEmptied++ }
+        }
+        NewP.languagesKnown = true
+        noListCases++
+    }
+    println("no list in this process: $noListCases saves, the stored list emptied: old $oldEmptied, new $newEmptied")
+    if (newEmptied != 0) bad++
     println("after a visit: $histories histories, the later change undone: old $oldUndone, new $newUndone")
     println("persistAll's reads of the stored copy (new): $allReads")
     if (newUndone != 0 || allReads != 0) bad++

@@ -63,6 +63,15 @@ with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\n')
     f.write("\n".join(imports) + "\n")
     f.write("const val OLD_DS = " + ("true" if is_datastore(old_ls) else "false") + "\n")
-    f.write("object OldP {\n val languages get() = Lists.languages\n" + body(old_ls) + "\n}\n")
-    f.write("object NewP {\n val languages get() = Lists.languages\n" + body(new_ls) + "\n}\n")
+    # The list is written only once the process holds one (2026-12-16,
+    # languagesKnown); every comparison below holds one, so both sides start
+    # "known" -- a side from before the guard simply never reads the field.
+    known = " @Volatile var languagesKnown = true\n"
+    f.write("object OldP {\n val languages get() = Lists.languages\n" + known + body(old_ls) + "\n}\n")
+    new_body = body(new_ls)
+    # EV_NEG=noguard: the list written whatever the process holds (before 2026-12-16).
+    if __import__("os").environ.get("EV_NEG") == "noguard":
+        assert "if (!languagesKnown) return" in new_body and "if (languagesKnown) putLanguages" in new_body
+        new_body = new_body.replace("if (!languagesKnown) return", "").replace("if (languagesKnown) putLanguages", "putLanguages")
+    f.write("object NewP {\n val languages get() = Lists.languages\n" + known + new_body + "\n}\n")
     f.write(drv_text)

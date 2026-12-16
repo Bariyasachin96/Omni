@@ -286,6 +286,12 @@ run "#51 the APK is replaced without comparing its bytes" "#51" \
     "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
 run "#51 the APKs are recompressed after the signature check" "#51" \
     "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
+run "#52 dedicated engines read only by the service again" "#52" \
+    "sed -i '/EasyVoiceTtsService.dedicatedEnginesFlag = (settings\\[booleanPreferencesKey(\"dedicated_engines\")\\] ?: false)/d' $K/LangStore.kt"
+run "#52 the language list written though never held" "#52" \
+    "sed -i 's/^        if (languagesKnown) putLanguages(editor, snapshot())\$/        putLanguages(editor, snapshot())/' $K/LangStore.kt"
+run "#52 persistLanguages without its guard" "#52" \
+    "sed -i '/^        if (!languagesKnown) return\$/d' $K/LangStore.kt"
 run "#48 the telemetry provider is left in the manifest" "#48" \
     "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \

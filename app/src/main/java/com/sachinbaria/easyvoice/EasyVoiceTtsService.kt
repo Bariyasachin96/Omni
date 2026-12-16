@@ -18,7 +18,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.core.content.getSystemService
 import androidx.core.text.getSpans
@@ -3739,10 +3738,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             while (true) {
                 val voice = stored[stringPreferencesKey("voice_$index")] ?: ""
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
-                if (voice.isEmpty()) {
-                    dedicatedEnginesFlag = stored[booleanPreferencesKey("dedicated_engines")] ?: false
-                    return
-                }
+                // The terminator. "Use dedicated engines" stored beside it is read by
+                // LangStore.loadFlags (ensureLoaded, above in loadAllSettings) in every
+                // process; reading it again here put the stored copy over a change
+                // still on its way to the file (2026-12-16).
+                if (voice.isEmpty()) return
                 voiceList.add(voice)
                 index++
             }
@@ -6718,7 +6718,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmField val chunkQueue: ArrayList<Pair<Int, TextChunk>> = ArrayList()
         @Volatile @JvmField var engineList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var voiceList: ArrayList<String> = ArrayList()
-        @JvmField var dedicatedEnginesFlag = false
+        @Volatile @JvmField var dedicatedEnginesFlag = false
         // AutoTtsService's static `m0` (declared at :114, zeroed at :169), which
         // onLoadVoice assigns and NOTHING in the app ever reads -- do not confuse
         // it with the method `m0(String)` at :1503, which is a different member

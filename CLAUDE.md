@@ -8,7 +8,33 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A CHUNK QUEUED AHEAD COULD BE LOST, OR SPOKEN IN THE NEXT UTTERANCE: FOUND BY A JVM TORTURE TEST; DATASTORE STAYS (2026-12-16, latest)
+## A RESTART LOADS WHAT WAS SAVED: TWO SETTINGS A SCREEN-STARTED PROCESS LOST, FOUND BY A ROUND-TRIP TEST (2026-12-16, latest)
+The goal's "every bug, every gap", again. docs/INVARIANTS.md **#62**, invariants.sh **#52** (+ three selftest negatives).
+- **The test (temporary, NOT committed; `$S/persist/PersistTest.kt`, params in `$S/persist/params`):** every setting
+  set the ways the app sets it (the statics the screens write, Voice setup's pick through `persistVoiceSetup`, the
+  Languages ticks, `setBackup`, the App voice functions, `persistLogging`), saved by the app's own paths, then the
+  process "restarted" -- every static put back to its declaration, `perAppLoaded`/`languagesKnown` cleared -- and
+  loaded by the app's own loaders, four kinds: `service` (the real service's onCreate), `screen` (ensureLoaded +
+  ensureList), `screenSave` (a screen opened and left at once, then the service), `nothingKnown` (the same, no scan
+  known). Everything round-tripped but two things:
+- **BUG 1: "Use dedicated engines" was read only by the service's `loadVoiceList`** (and only while `voiceList` was
+  empty). A screen-started process (Easy Voice not the phone's TTS, so `recallWhenBound` starts nothing) showed it OFF
+  and its first `persistAll` wrote false over true (`putVoiceList`). 10 of 20 lost. Now `LangStore.loadFlags` loads it
+  (every process, once), the service's read is gone, the field is `@Volatile`. AutoTTS had the same hole.
+- **BUG 2: the language list was written whether or not the process held one.** Only the service loads it and only a
+  screen with a scan builds it; leaving the main screen while no scan was known (the scanning page), or a screen
+  restored straight, wrote `language_0 = ""` -- the next service start had NO language, silence until a scan rebuilt it.
+  20 of 20 lost all 12. Now `replaceAll` sets `languagesKnown` and `persistLanguages`/`persistAll` write only then
+  (the `enginesToWrite` guard's twin).
+- **Proof:** 400 restarts over three seeds on the fixed code, 0 lost; negatives FAIL (loader read removed, guard
+  removed, a misspelled key). `tools/verify/persist` gained "no list in this process" (old empties 2,000 of 2,000,
+  new 0; `EV_NEG=noguard` FAILS; 12,000 comparisons IDENTICAL); `tools/verify/langstore` taught the field (9,200,000
+  IDENTICAL). JVM: 103 together (screens, flows, PersistTest) + SpeakTest 12 + RaceTest 4 + torture 4x200 (476
+  utterances, 29 service restarts, 0 bugs). check-all ALL PASS, selftest EVERY CHECK FIRES (126).
+- **Test hygiene learned:** a test that randomizes statics must put them back in `@After` -- FlowsTest4 assumes
+  `localeSpansFlag` starts false and failed after PersistTest left it true (not an app bug).
+
+## A CHUNK QUEUED AHEAD COULD BE LOST, OR SPOKEN IN THE NEXT UTTERANCE: FOUND BY A JVM TORTURE TEST; DATASTORE STAYS (2026-12-16)
 The goal's "every bug, every gap", after the owner's *"DataStore hi rehne do, aage ka kaam continue karo"*.
 docs/INVARIANTS.md **#60**, invariants.sh **#50** (+ four selftest negatives).
 - **DATASTORE STAYS -- THE OWNER'S DECISION (2026-12-16): "DataStore hi rehne do".** Measured against MMKV the same
