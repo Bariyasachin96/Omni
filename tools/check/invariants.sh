@@ -1130,6 +1130,13 @@ grep -qF 'or (kind == "rules" and (line[:1] == b"." or line[:2] == b"\r."))' too
   || f49="$f49 a-rules-directive-line-is-cleaned;"
 grep -qF 'or (kind != "rules" and cut >= 0 and (b"(" in line[:cut] or b"$" in line[:cut]))):' tools/ci/espeak.sh \
   || f49="$f49 a-multi-word-or-keyword-list-line-is-cleaned;"
+# A download marks its voice installed only once eSpeak NG's data is set up (the
+# first one compiles the dictionaries), and that setup runs on Piper's own thread.
+sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
+  | awk '/PiperEngine.awaitEspeak\(ctx\)/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
+  || f49="$f49 a-voice-is-marked-installed-before-eSpeak-is-set-up;"
+sed -n '/    suspend fun awaitEspeak(context: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
+  | tr -d '\n' | grep -q 'synthHandler.post {.*ensureEspeak(ctx)' || f49="$f49 eSpeak-is-set-up-off-Piper's-thread;"
 [ -z "$f49" ] \
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"

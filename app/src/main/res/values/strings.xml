@@ -314,6 +314,9 @@
     <string name="piper_cancel">Cancel download</string>
     <string name="piper_delete">Delete</string>
     <string name="piper_downloading">Downloading: <xliff:g id="percent" example="40%">%1$s</xliff:g></string>
+    <!-- Shown once every byte of a voice is on the phone, while it is checked and its speech data is set up. -->
+    <string name="piper_preparing">Preparing the voice</string>
+    <string name="piper_failed_setup">Easy Voice could not set up the speech data this voice needs, so it was not installed. Check that the phone has free storage and try again.</string>
     <string name="piper_downloaded">Downloaded. Choose it for its language in System voice configuration.</string>
     <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>

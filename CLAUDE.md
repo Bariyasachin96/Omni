@@ -8,7 +8,29 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE eSPEAK SOURCES SHIP WITHOUT WHAT THE COMPILER NEVER READS: -321 KB EVERY APK; DATASTORE MEASURED AGAINST MMKV AND KEPT (2026-12-16, latest)
+## A PIPER DOWNLOAD SAYS "DOWNLOADED" ONLY ONCE THE VOICE CAN SPEAK; THE GOAL'S UI ITEMS AND 117 JVM TESTS RE-RUN (2026-12-16, latest)
+The goal's Stop hook again. docs/INVARIANTS.md **#59** (extended), invariants.sh **#49** (+ a selftest negative).
+- **GAP FIXED, found reading today's own code:** the first Piper voice on a phone compiles all 118 eSpeak dictionaries
+  (b1859fc), and `PiperEngine.prepare` did that only AFTER `voice.json` marked the voice installed -- so the screen said
+  "Downloaded" while that language stayed silent for the seconds the compile takes. Now `PiperVoices.download` awaits
+  the new `PiperEngine.awaitEspeak` (`ensureEspeak` posted to Piper's synthesis thread, `suspendCancellableCoroutine`)
+  before the marker; the screen says **"Preparing the voice"** from the last byte on (`Progress.preparing`, also during
+  the ONNX Runtime open check); Cancel ends the wait (the setup still finishes); a failed setup removes the voice with
+  `piper_failed_setup` ("Check that the phone has free storage and try again").
+- **Proof:** Robolectric with the REAL `awaitEspeak` on the real bridge (host `libpiperhost.so` copied as
+  `libeasyvoicepiper.so` into the `java.library.path` dir): true after 2,573 ms, 373 files, one SHA-256 over every path
+  and byte = the builds-before tree's (`fdb75567...`), again in 3 ms. New device tests `piperVoicesPreparing`,
+  `piperVoicesSetupFailed` pass (and fail with the line removed). All JVM tests: 105 together + SpeakTest 12 = **117 of
+  117**. check-all ALL PASS (compile 0/0, lint No issues). Temporary test setup removed, nothing of it committed.
+- **The goal's UI items, shown again in this transcript:** `mainScreenSwipeFollowsTheTabs`, `aboutScreen`,
+  `mainScreenTabsFitEveryWidth` pass; negatives fail -- a swipe moving Configuration's sub-tab ("Download voices" not
+  selected), the Telegram/User guide pair above Donate ("not between the Donate button and the copyright"), `tab_modes`
+  renamed ("Modes" tab not displayed). The swipe's code change itself is 7667078 (the drag lost
+  `if (currentPage == 1 && configTab == 0) configTab = 1`).
+- **NOTE for the next session -- two flow classes live inside other files:** `AdvancedFlowTest` is in FlowsTest.kt and
+  `LoggingFlowTest` in FlowsTest2.kt; a `--tests` list of file names misses them (100 instead of 102).
+
+## THE eSPEAK SOURCES SHIP WITHOUT WHAT THE COMPILER NEVER READS: -321 KB EVERY APK; DATASTORE MEASURED AGAINST MMKV AND KEPT (2026-12-16)
 The goal's Stop hook again: the size levers were "deferred" and DataStore "only examined". docs/INVARIANTS.md **#59**
 (extended), invariants.sh **#49** (+ a selftest negative).
 - **Read first, in eSpeak's `compiledict.c`:** a rules line comes through `fgets(buf1, 500)` and is cut at its first

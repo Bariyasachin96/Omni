@@ -1123,9 +1123,9 @@ class AccessibilityChecksTest {
             entry("hi_IN-rohan-medium", "rohan", "medium", "hi_IN", "hi", "Hindi", "India") + "}")
     }
     private fun piperScreen(catalog: List<PiperVoices.Voice>?, failed: Boolean = false, installed: Set<String> = emptySet(),
-                            downloads: Map<String, PiperVoices.Progress> = emptyMap()) {
+                            downloads: Map<String, PiperVoices.Progress> = emptyMap(), failures: Map<String, Int> = emptyMap()) {
         check {
-            PiperVoicesScreen(catalog, failed, installed, downloads, emptyMap(), null,
+            PiperVoicesScreen(catalog, failed, installed, downloads, failures, null,
                 onRetry = { }, onPreview = { _, _ -> }, onDownload = { }, onCancel = { }, onDelete = { })
         }
     }
@@ -1153,6 +1153,24 @@ class AccessibilityChecksTest {
         piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(50, 100)))
         rule.onNodeWithContentDescription("Cancel download").assertExists()
         rule.onNodeWithText("Downloading: " + java.text.NumberFormat.getPercentInstance().format(0.5)).assertExists()
+    }
+
+    // Every byte is on the phone and the voice is being made ready to speak (its
+    // open check, and eSpeak NG's dictionaries compiled on a phone that never had
+    // them, 2026-12-16): the line says so, not "100%", and Cancel stays.
+    @Test
+    fun piperVoicesPreparing() {
+        piperScreen(piperCatalog, downloads = mapOf("en_US-kathleen-low" to PiperVoices.Progress(100, 100, preparing = true)))
+        rule.onNodeWithContentDescription("Cancel download").assertExists()
+        rule.onNodeWithText("Preparing the voice").assertExists()
+    }
+
+    @Test
+    fun piperVoicesSetupFailed() {
+        piperScreen(piperCatalog, failures = mapOf("en_US-kathleen-low" to R.string.piper_failed_setup))
+        rule.onNodeWithContentDescription("Download").assertExists()
+        rule.onNodeWithText("Easy Voice could not set up the speech data this voice needs, so it was not installed. " +
+            "Check that the phone has free storage and try again.").assertExists()
     }
 
     // THE DOWNLOAD VOICES SCREEN (owner, 2026-11-25; Downloaded voices came on

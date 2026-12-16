@@ -2359,7 +2359,22 @@ x86_64 unsigned char, i686 unsigned char and valgrind (0 errors), 373 of 373 fil
 `tools/verify/espeakdata` (the app's real Kotlin): 373 of 373. Sources 38,689,868 -> 35,389,303 bytes, so the phone
 also holds less while it compiles.
 
+**A download says "Downloaded" only once its voice can speak (2026-12-16, later still).** The phone's first Piper
+voice compiles all 118 dictionaries (seconds on a slow phone), and `prepare` ran that only AFTER the voice was marked
+installed, so a voice the screen called downloaded stayed silent in its language until the compile ended. Now
+`PiperVoices.download` awaits `PiperEngine.awaitEspeak` -- `ensureEspeak` posted to Piper's own synthesis thread,
+where every use of eSpeak NG runs, and resumed with its answer -- BEFORE it writes `voice.json`; meanwhile the screen
+says "Preparing the voice" (`Progress.preparing`, set once every byte is here, through the open check too), Cancel
+still works (it ends the wait; the setup finishes and serves the next voice), and a setup that fails removes the
+voice with its own message (`piper_failed_setup`: free storage, then try again) instead of installing a voice that
+cannot speak. Proven on the JVM through Robolectric with the REAL code and the real bridge (built for this machine):
+`awaitEspeak` on a "phone" with no data answered true after 2.6 s with the 373 files byte for byte the builds
+before's (one SHA-256 over every path and byte, equal), and again in 3 ms; the new screen states
+(`piperVoicesPreparing`, `piperVoicesSetupFailed`, also CI's device tests) pass, and fail when the "Preparing" line
+is taken out.
+
 `invariants.sh` #49 checks the manifest and the build's compile check, the phone's compile and its size + hash check
 before the sources go, the version written only after the setup, the data set up after a download, the bridge's
-CLI-shaped compile and its registration, and the lines the cleaner keeps as they are; the selftest's negatives drop
-the hash check, the build's compile check, and the `.` exception.
+CLI-shaped compile and its registration, the lines the cleaner keeps as they are, and a download awaiting the eSpeak
+setup on Piper's thread before its marker; the selftest's negatives drop the hash check, the build's compile check,
+the `.` exception, and the download's wait.

@@ -20,6 +20,8 @@ import java.nio.ShortBuffer
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import org.tukaani.xz.XZInputStream
 
@@ -460,6 +462,26 @@ object PiperEngine {
         espeakReady = true
         espeakVoiceSet = null
         return true
+    }
+
+    // The eSpeak NG data set up for a download that is finishing
+    // (PiperVoices.download, 2026-12-16): on Piper's own synthesis thread, where
+    // every use of eSpeak NG runs, and awaited by the download, so a voice is
+    // marked installed only once it can speak. A Cancel ends the wait; the setup
+    // itself finishes and serves the next voice.
+    suspend fun awaitEspeak(context: Context): Boolean {
+        val ctx = context.applicationContext
+        return suspendCancellableCoroutine { waiting ->
+            synthHandler.post {
+                val ready = try {
+                    ensureEspeak(ctx)
+                } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG data could not be set up: " + ex.toString())
+                    false
+                }
+                waiting.resume(ready)
+            }
+        }
     }
 
     // THE DICTIONARIES COME AS THEIR SOURCES (2026-12-16, owner: "file size bhi

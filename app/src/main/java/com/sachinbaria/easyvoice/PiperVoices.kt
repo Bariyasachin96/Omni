@@ -519,8 +519,10 @@ object PiperVoices {
 
     // ----- downloading and deleting -----------------------------------------
 
-    // A download in progress: bytes received of the total.
-    class Progress(val done: Long, val total: Long)
+    // A download in progress: bytes received of the total, and whether every byte
+    // is here and the voice is being made ready to speak (its open check and, on
+    // a phone that never had it, eSpeak NG's data), which the screen says.
+    class Progress(val done: Long, val total: Long, val preparing: Boolean = false)
     private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
     // Why the last download of a voice failed (a string resource), until it is
@@ -557,6 +559,9 @@ object PiperVoices {
                     return@launch
                 }
                 fetch(voice, model, modelFile(ctx, voice.key), config.size.coerceAtLeast(0L))
+                // Every byte is here; what follows makes the voice ready to speak,
+                // and the screen says "Preparing the voice" rather than "100%".
+                downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
                 // And whether ONNX Runtime can open the model at all: a voice it
                 // refuses is not installed to fail at every word
                 // (PiperEngine.cannotOpen).
@@ -568,6 +573,18 @@ object PiperVoices {
                 // Opening it takes up to a second and asks nothing of the job: a
                 // Cancel pressed meanwhile is honoured here, before the voice is
                 // marked installed (CancellationException below removes it).
+                ensureActive()
+                // And eSpeak NG's data, without which a voice of eSpeak phonemes
+                // cannot speak (2026-12-16): on a phone that never had it, its
+                // dictionaries are compiled now (PiperEngine.unpackEspeak, seconds
+                // on a slow phone), so "Downloaded" is never said of a voice that
+                // cannot speak yet. It runs on Piper's own thread, as every use of
+                // eSpeak NG does; a Cancel stops this wait, not the setup.
+                if (type != "text" && !PiperEngine.awaitEspeak(ctx)) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
+                    dir.deleteRecursively()
+                    return@launch
+                }
                 ensureActive()
                 val tmp = File(dir, "voice.json.part")
                 tmp.writeText(voice.entry.toString())

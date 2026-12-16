@@ -287,6 +287,7 @@ private fun PiperChooser(
     }
     // What is happening to this voice, said once per change.
     val status = when {
+        progress?.preparing == true -> stringResource(R.string.piper_preparing)
         progress != null -> {
             val percent = if (progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
             // The phone's own way of writing a percentage ("40%", "٤٠٪").
