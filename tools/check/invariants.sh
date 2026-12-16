@@ -1122,6 +1122,14 @@ printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' 
   && printf '%s\n' "$br" | grep -q 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
 grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile}' app/src/main/cpp/piper_bridge.c \
   || f49="$f49 espeakCompile-is-not-registered;"
+# The sources ship without what the compiler never reads (later the same day),
+# and the lines that must stay as they are stay: a rules line that starts with
+# "." (compile_lettergroup reads past a cut ".L" line -- Catalan's L11 holds
+# "/" and "voiced" because of it), and a list line with "(" or "$" before "//".
+grep -qF 'or (kind == "rules" and (line[:1] == b"." or line[:2] == b"\r."))' tools/ci/espeak.sh \
+  || f49="$f49 a-rules-directive-line-is-cleaned;"
+grep -qF 'or (kind != "rules" and cut >= 0 and (b"(" in line[:cut] or b"$" in line[:cut]))):' tools/ci/espeak.sh \
+  || f49="$f49 a-multi-word-or-keyword-list-line-is-cleaned;"
 [ -z "$f49" ] \
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"

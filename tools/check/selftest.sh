@@ -270,6 +270,8 @@ run "#49 a compiled dictionary is not checked against the manifest" "#49" \
     "perl -0pi -e 's/ \\|\\| made\\.length\\(\\) != dictionary\\.size \\|\\|\\n\\s*PiperVoices\\.hexDigest\\(made, MessageDigest\\.getInstance\\(\"SHA-256\"\\)\\) != dictionary\\.sha256//' $K/PiperEngine.kt"
 run "#49 the build ships the archive without compiling it first" "#49" \
     "sed -i 's|\"\\\$BUILD/src/espeak-ng\" --compile=\"\\\$name\"|true|' tools/ci/espeak.sh"
+run "#49 a rules .L line is cleaned like any other" "#49" \
+    "sed -i 's/(kind == \"rules\" and (line/(kind == \"rulesX\" and (line/' tools/ci/espeak.sh"
 run "#48 the telemetry provider is left in the manifest" "#48" \
     "perl -0pi -e 's/(android:name=\"ai.onnxruntime.TelemetryInitializer\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#47 an engine missing before the walk is added to the pool" "#47" \

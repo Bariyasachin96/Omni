@@ -23,6 +23,19 @@
 #    before the archive ships, this script compiles every dictionary from the
 #    archive alone and compares (below). tools/verify/espeakcompile proves the
 #    compiler gives the same bytes on bionic, 32- and 64-bit.
+#    WHAT THE COMPILER NEVER READS IS LEFT OUT (2026-12-16, later): comments,
+#    blank lines and the white space that ends a line, read in eSpeak's own
+#    compiledict.c -- a rules line is cut at its first "//" (strstr) and ends at
+#    '\n', '\r' or NUL alike; a list/listx/emoji line treats "//" as its end
+#    unless a "(multi words)" group is open; white space before the end and a
+#    line of only white space give nothing (copy_rule_string returns on "", the
+#    list parser stays where it is). Kept AS THEY ARE: every rules line that
+#    starts with "." (.L/.group/.replace -- compile_lettergroup reads PAST the
+#    cut of ".L11 b d g m v l n r z j// voiced", Catalan's, into the comment, so
+#    its letter group really holds "/" and "voiced"), every list line with a "("
+#    or a "$" before its "//", and every line fgets would read in pieces (200
+#    bytes for a list line, 500 for a rules line). 5,023,984 -> 4,703,012 bytes;
+#    the check below proves every dictionary is still the build's, byte for byte.
 #
 # Reproducible: files in a fixed order with one fixed timestamp, and xz run on
 # one thread with fixed options, so the same commit always gives the same bytes.
@@ -47,7 +60,7 @@ ZIP="$OUT/espeak-ng-data.zip.xz"
 # again. Kept OUTSIDE the assets folder, so the APK never carries it, and apart
 # from espeak-ng-data.version, which the app reads to know when to unpack again
 # (the files are the same whatever the packing, so a phone need not).
-RECIPE="stored zip: other files by size, manifest, dictionary sources (rules list listx emoji) largest first; xz preset=9e,dict=8MiB,lc=4,pb=0"
+RECIPE="stored zip: other files by size, manifest, dictionary sources (rules list listx emoji) without what the compiler never reads, largest first; xz preset=9e,dict=8MiB,lc=4,pb=0"
 RECIPE_FILE="$ROOT/app/espeak/espeak-ng-data.recipe"
 
 have_commit() { [ -f "$SRC/CMakeLists.txt" ] && [ "$(git -C "$SRC" rev-parse HEAD 2>/dev/null)" = "$COMMIT" ]; }
@@ -109,6 +122,30 @@ for dirpath, dirnames, filenames in os.walk(data):
 # The other files first, by size, then name (2026-12-11: the order that packs
 # smallest).
 others.sort(key=lambda n: (os.path.getsize(os.path.join(build, n)), n))
+# A source without what eSpeak's compiler never reads (the header says what and
+# why). Nothing is guessed here: the check after the archive is built compiles
+# every dictionary from these bytes and compares it with the build's.
+WS = bytes(range(1, 33))            # eSpeak's isspace2() (common.c): 1..32
+def compiler_reads(raw, kind):
+    lines = raw.split(b"\n")
+    tail = lines.pop()               # bytes after the last newline, kept
+    room = 500 if kind == "rules" else 200   # fgets(buf, 500) / fgets(buf, 200)
+    out = []
+    for line in lines:
+        cut = line.find(b"//")
+        if (len(line) + 1 >= room
+                or (kind == "rules" and (line[:1] == b"." or line[:2] == b"\r."))
+                or (kind != "rules" and cut >= 0 and (b"(" in line[:cut] or b"$" in line[:cut]))):
+            out.append(line + b"\n")
+            continue
+        head = (line if cut < 0 else line[:cut]).rstrip(WS)
+        if head:
+            out.append(head + b"\n")
+    if tail:
+        out.append(tail)
+    return b"".join(out)
+read_bytes = 0
+sources = {}
 used = set()
 groups = []
 for rel in dicts:
@@ -118,8 +155,13 @@ for rel in dicts:
     if name + "_rules" not in files or name + "_list" not in files:
         sys.exit("espeak.sh: no rules or list for the dictionary %s" % name)
     used.update(files)
+    for f in files:
+        with open(os.path.join(src, f), "rb") as fh:
+            raw = fh.read()
+        read_bytes += len(raw)
+        sources[f] = compiler_reads(raw, f.rsplit("_", 1)[1])
     raw = open(os.path.join(build, rel), "rb").read()
-    total = sum(os.path.getsize(os.path.join(src, f)) for f in files)
+    total = sum(len(sources[f]) for f in files)
     groups.append((name, hashlib.sha256(raw).hexdigest(), len(raw), files, total))
 stray = sorted(set(os.listdir(src)) - used)
 if stray:
@@ -142,10 +184,9 @@ with zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED) as z:
     put("dictsource/manifest", manifest.encode("ascii"))
     for _, _, _, files, _ in groups:
         for f in files:
-            with open(os.path.join(src, f), "rb") as fh:
-                put("dictsource/" + f, fh.read())
-print("espeak-ng-data.zip: %d other files, %d dictionaries as %d source files, %d bytes stored"
-      % (len(others), len(groups), len(used), os.path.getsize(dest)))
+            put("dictsource/" + f, sources[f])
+print("espeak-ng-data.zip: %d other files, %d dictionaries as %d source files (%d bytes, %d as written), %d bytes stored"
+      % (len(others), len(groups), len(used), sum(map(len, sources.values())), read_bytes, os.path.getsize(dest)))
 EOF
 # The archive alone must make the same dictionaries: its tables in a fresh
 # directory, each dictionary compiled from its sources there by this build's

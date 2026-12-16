@@ -8,7 +8,45 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE WHOLE APP RE-RUN IN ONE TRANSCRIPT: 114 JVM TESTS, LINT WITH EVERY CHECK, 54 HARNESS RUNS; A HARNESS GONE DARK FIXED; friendlyName ON THE STANDARD LIBRARY (2026-12-16, latest)
+## THE eSPEAK SOURCES SHIP WITHOUT WHAT THE COMPILER NEVER READS: -321 KB EVERY APK; DATASTORE MEASURED AGAINST MMKV AND KEPT (2026-12-16, latest)
+The goal's Stop hook again: the size levers were "deferred" and DataStore "only examined". docs/INVARIANTS.md **#59**
+(extended), invariants.sh **#49** (+ a selftest negative).
+- **Read first, in eSpeak's `compiledict.c`:** a rules line comes through `fgets(buf1, 500)` and is cut at its first
+  `//` (`strstr`); `compile_rule` ends a line at `'\n'`, `'\r'` or NUL alike and `copy_rule_string` returns on an
+  empty token. A list/listx/emoji line comes through `fgets(buf, 200)`; `compile_line` treats `//` as its end unless
+  a `(multi words)` group is open, trailing white space leaves the parser where it is, a blank line returns 0. So
+  `tools/ci/espeak.sh` (`compiler_reads`) drops comments, blank lines and trailing white space, and keeps VERBATIM:
+  every rules line starting with `.`, every list line with `(` or `$` before `//`, every line fgets would split.
+- **The hash check found the one trap, and it is eSpeak's own bug:** the first version changed `ca_dict`. Catalan's
+  `.L11 b d g m v l n r z j// voiced` has no space before `//`, and `compile_lettergroup`'s `*p++ = 0` steps past the
+  cut, so eSpeak's L11 really holds "/" and "voiced". With directive lines kept: 118 of 118 identical.
+- **Measured:** archive 5,023,984 -> **4,703,012** bytes (-320,972; the entry is stored in the APK, so every APK
+  shrinks by exactly that); the sources 38,689,868 -> 35,389,303 (the phone holds less while compiling). The three
+  shapes measured: comments only, prefix exact 4,743,032; + the white space before a comment 4,706,548; + every line's
+  trailing white space 4,703,012 (taken). Build 1 m 57 s here. **Release APKs** (local, official ONNX Runtime,
+  throwaway key, deleted): arm64 25,819,935 -> **25,498,904**, armeabi-v7a 24,501,921 -> **24,180,890**, universal
+  43,237,793 -> **42,916,767** (-321 KB each); native-exports, 16 KB pages, `zipalign -c -P 16`, apksigner and
+  ort-inside ok on all three; the asset is stored at 4,703,012 bytes. Permissions unchanged.
+- **Proof:** the build's own check ("every dictionary compiled from the archive's sources matches the build's");
+  `tools/verify/espeakcompile` ALL PASS (bionic x86_64, x86_64 `-funsigned-char`, i686 `-funsigned-char`, valgrind 0
+  errors; 118 as built, 373 of 373 files the builds before's); `tools/verify/espeakdata` ALL PASS (the app's real
+  Kotlin `unpackEspeak`: 373 of 373 in 2.7 s, a damaged copy and a changed source refused -- give it
+  `EV_REFERENCE=<tree>/espeak-ng-data`; espeakcompile takes the tree itself); registernatives IDENTICAL, Piper bridge
+  4 of 4; `tools/verify/piper`: ids 21,567 pieces over 183 voices IDENTICAL, hi rohan 4,195,328 and en kathleen
+  2,941,440 samples identical, the split voices' numbers unchanged. check-all ALL PASS (compile 0/0, lint No issues).
+- **DataStore against native stores, MEASURED and KEPT:** MMKV **2.4.3** (newest) ships `libmmkv.so` for arm64-v8a and
+  x86_64 only -- no armeabi-v7a, which this app ships. MMKV **1.3.17** (newest of the LTS line that has it): arm64
+  589,272 bytes raw (212,598 deflated; 16 KB aligned; needs no libc++_shared), armeabi-v7a 368,788 (179,201
+  deflated), classes.jar 25,849. DataStore's WHOLE share of the release dex (apkanalyzer with the R8 mapping):
+  **106,036 bytes** (preferences 75,350 with its protobuf, core 30,686), about 54 KB in the APK (dex packs to 0.513).
+  So a swap makes the arm64 APK about +160 KB and armeabi-v7a about +125 KB BIGGER; carrying a blind user's settings
+  over needs both stores in the APK for the migration (+220 KB, no saving); and nothing gets faster -- settings are
+  read once per process into statics, and the speaking path never reads the store. The owner's 2026-10-13 rule stands.
+- **Hand-written sweep, again:** no StringBuilder left; files are read with `readText`/`readBytes`/`copyTo`;
+  formatting goes through ICU, NumberFormat and ListFormatter; the one read loop left is the download's (Cancel and
+  progress, which `copyTo` cannot give).
+
+## THE WHOLE APP RE-RUN IN ONE TRANSCRIPT: 114 JVM TESTS, LINT WITH EVERY CHECK, 54 HARNESS RUNS; A HARNESS GONE DARK FIXED; friendlyName ON THE STANDARD LIBRARY (2026-12-16)
 The Stop hook again: the compacted transcript hid the earlier work, so every goal item was run again where it shows.
 - **UI items, with negatives:** `tab_modes` = "Modes"; the drag's `onDragStopped` changes only `currentPage`;
   `configTab` changes only through `SecondaryTabRow`; About = Donate (heading, text, button), then the Telegram /

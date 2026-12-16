@@ -2341,6 +2341,25 @@ the real bridge): 373 of 373 files as the builds before, in 2.2 s on a desktop; 
 archive with one changed source refused by the manifest's hash. Before the archive ships, `tools/ci/espeak.sh`
 compiles every dictionary from the archive alone with that build's espeak-ng and stops on any difference.
 
+**What the compiler never reads is left out (2026-12-16, later): 5,023,984 -> 4,703,012 bytes, 320,972 less in
+every APK** (the archive is stored in the APK, so the APK shrinks by exactly that). Read in `compiledict.c` first:
+a rules line comes through `fgets(buf1, 500)` and is cut at its first `//` (`strstr`), and `compile_rule` ends a
+line at `'\n'`, `'\r'` or NUL alike, with `copy_rule_string` returning at once on an empty token -- so a comment,
+the white space at a line's end, and a line of only white space give nothing. A list/listx/emoji line comes
+through `fgets(buf, 200)`; `compile_line` treats `//` as the end of the line unless a `(multi words)` group is open,
+and white space at the end leaves its parser where it is; a blank line returns 0 ("blank line"). `tools/ci/espeak.sh`
+(`compiler_reads`) therefore drops comments, blank lines and trailing white space, and keeps AS THEY ARE: every
+rules line starting with `.`, every list line with `(` or `$` before its `//` (a `$keyword` scan runs past a `//`),
+and every line `fgets` would read in pieces. **The `.` rule was found by the hash check, not guessed:** the first
+version changed Catalan's dictionary -- `.L11 b d g m v l n r z j// voiced` has no space before `//`, so
+`compile_lettergroup` (`*p++ = 0`) steps past the cut into the rest of the line, and eSpeak's own Catalan letter
+group L11 really contains `/` and `voiced`. With directive lines kept, all 118 dictionaries come out the build's,
+byte for byte: the build's own check before the archive ships; `tools/verify/espeakcompile` on bionic x86_64,
+x86_64 unsigned char, i686 unsigned char and valgrind (0 errors), 373 of 373 files the builds before's;
+`tools/verify/espeakdata` (the app's real Kotlin): 373 of 373. Sources 38,689,868 -> 35,389,303 bytes, so the phone
+also holds less while it compiles.
+
 `invariants.sh` #49 checks the manifest and the build's compile check, the phone's compile and its size + hash check
-before the sources go, the version written only after the setup, the data set up after a download, and the bridge's
-CLI-shaped compile and its registration; the selftest's negatives drop the hash check and the build's compile check.
+before the sources go, the version written only after the setup, the data set up after a download, the bridge's
+CLI-shaped compile and its registration, and the lines the cleaner keeps as they are; the selftest's negatives drop
+the hash check, the build's compile check, and the `.` exception.
