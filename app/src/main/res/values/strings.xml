@@ -100,6 +100,11 @@
     <string name="smart_number_reading_description">Reads long numbers, like phone numbers and codes, in small groups of digits. A group size of one reads every digit on its own; two or three read them in pairs or threes, which is easier to follow for a long number.</string>
     <!-- Dropdown label: how many digits are read together. -->
     <string name="group_size">Group size</string>
+    <string name="announcements">Announcements from the developer</string>
+    <string name="announcements_description">Get a notification when the developer of Easy Voice shares news, such as a new version.</string>
+    <!-- The notification channel's name and description, shown in the phone's notification settings. -->
+    <string name="announcements_channel">Announcements</string>
+    <string name="announcements_channel_description">News from the developer of Easy Voice</string>
     <string name="persistent_notification">Show persistent notification</string>
     <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off.</string>
     <string name="disable_battery_optimization">Disable battery optimization</string>

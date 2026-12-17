@@ -241,7 +241,7 @@ run "#43 a voice on the phone is checked where speech waits" "#43" \
 run "#43 a missing kernel is no refusal" "#43" \
     "sed -i '/OrtErrorCode.ORT_NOT_IMPLEMENTED/d' $K/PiperEngine.kt"
 run "#43 the bundle ignores the smaller ONNX Runtime" "#43" \
-    "sed -i 's/gradle-retry.sh bundleRelease \$EV_ORT_ARG/gradle-retry.sh bundleRelease/' .github/workflows/build.yml"
+    "sed -i 's/gradle-retry.sh :app:bundleRelease \$EV_ORT_ARG/gradle-retry.sh :app:bundleRelease/' .github/workflows/build.yml"
 run "#43 ONNX Runtime's telemetry provider is back while its natives are gone" "#43" \
     "sed -i '/onnxruntime_telemetry_initializer/{n;s/tools:node=\"remove\"/tools:node=\"merge\"/}' app/src/main/AndroidManifest.xml"
 run "#43 the app reads the eSpeak data without XZ" "#43" \
@@ -286,6 +286,16 @@ run "#51 the APK is replaced without comparing its bytes" "#51" \
     "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
 run "#51 the APKs are recompressed after the signature check" "#51" \
     "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
+run "#56 Firebase starts with the process again" "#56" \
+    "perl -0pi -e 's/(android:name=\"com.google.firebase.provider.FirebaseInitProvider\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
+run "#56 the service starts announcements in onCreate too" "#56" \
+    "sed -i 's/^    private fun startupScan() {$/    private fun x56() { Announcements.refresh(applicationContext, \"onCreate\") }\n    private fun startupScan() {/' $K/EasyVoiceTtsService.kt"
+run "#56 Firebase starts though switched off" "#56" \
+    "sed -i '/^        if (!want \&\& applied == APPLIED_OFF) return$/d' $K/Announcements.kt"
+run "#56 the sender sends to another topic" "#56" \
+    "sed -i 's/const val TOPIC = \"announcements\"/const val TOPIC = \"news\"/' sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt"
+run "#56 shown without the notification permission" "#56" \
+    "sed -i 's/ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED/false/' $K/Announcements.kt"
 run "#55 a download starts with no room check" "#55" \
     "sed -i 's/^                if (!roomFor(ctx, voice.downloadSize)) {$/                if (false) {/' $K/PiperVoices.kt"
 run "#55 a cut-short body said as damage" "#55" \

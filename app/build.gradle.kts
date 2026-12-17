@@ -7,6 +7,14 @@ plugins {
     // and the build job drops the result into src/main/generated/baselineProfiles.
     alias(libs.plugins.androidx.baselineprofile)
 }
+// ANNOUNCEMENTS (owner, 2026-12-16): Google's google-services plugin turns the
+// owner's Firebase file, app/google-services.json, into the resources Firebase
+// starts from (google_app_id, gcm_defaultSenderId, project_id ...). Applied only
+// when the file is there: without it the plugin stops the build, and the app is
+// simply built without announcements (Announcements.configured is false, the
+// switch is not drawn, nothing of Firebase runs). The file is not secret --
+// Firebase's own documentation says it ships inside every app.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 android {
     namespace = "com.sachinbaria.easyvoice"
     compileSdk = 37
@@ -388,6 +396,13 @@ dependencies {
     // a stored zip compressed with xz, 2.0 MB smaller than a zip (2026-12-11).
     implementation(libs.tukaani.xz)
     implementation(libs.kotlinx.coroutines.android)
+    // Announcements from the developer: Firebase Cloud Messaging (Announcements.kt,
+    // AnnouncementService.kt). The BoM sets the Firebase versions together.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.common)
+    implementation(libs.play.services.tasks)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.activity.compose)
     // USED DIRECTLY, DECLARED DIRECTLY (owner, 2026-11-25: "missing dependency ...
     // complete kar dijiye"). Each of these is called by name in the app's own
@@ -537,6 +552,8 @@ dependencies {
         implementation(libs.androidx.window)
         implementation(libs.kotlinx.serialization.core)
         implementation(libs.jspecify)
+        implementation(libs.errorprone.annotations)
+        implementation(libs.androidx.fragment)
     }
 
     // Accessibility checks, run against the real screens on a real emulator.

@@ -2226,6 +2226,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     private fun startupScan() {
         EngineFinder.scanIfOwed(applicationContext, "the service's engines are ready")
+        // Firebase never starts with the process (the manifest removes its start-up
+        // provider); here, once the engines are ready, on its own background thread.
+        Announcements.refresh(applicationContext, "the service is ready")
     }
     private fun onScanFinished() {
         onMainThread {
@@ -6744,6 +6747,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var chunkCounter = 0
         @Volatile @JvmField var utteranceId = ""
         @Volatile @JvmField var showNotificationFlag = false
+        // Announcements from the developer (Announcements.kt): on unless switched off.
+        @Volatile @JvmField var announcementsFlag = true
         @Volatile @JvmField var localeSpansFlag = false
         // PER-APP VOICE (owner, 2026-11-10). When the master switch is ON and the
         // app in front has languages set up for it, those languages are read with

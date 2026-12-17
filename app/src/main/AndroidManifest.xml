@@ -55,11 +55,18 @@
          read in its classes.jar 1.32.0, loads libonnxruntime at EVERY process
          start and creates an HTTP client for Microsoft's telemetry. Both are
          removed here, and PiperEngine also turns ONNX
-         Runtime's telemetry off (OrtEnvironment.setTelemetry(false)). -->
+         Runtime's telemetry off (OrtEnvironment.setTelemetry(false)).
+         ANNOUNCEMENTS (owner, 2026-12-16; Announcements.kt) use INTERNET too,
+         through Google Play services and Firebase Cloud Messaging, and bring
+         three permissions of firebase-messaging's own manifest, all granted at
+         install with no dialog: ACCESS_NETWORK_STATE (no longer removed: the
+         SDK's topic and token syncs check for a connection with it and wait for
+         one, TopicsSyncTask/SyncTask, instead of retrying blind; ONNX Runtime's
+         telemetry provider, the reason it was removed, stays removed below),
+         WAKE_LOCK (holds the phone awake while an arriving announcement is
+         handed over, WakeLockHolder) and c2dm.permission.RECEIVE (what lets
+         Google Play services deliver the message). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
-    <!-- No WAKE_LOCK (2026-10-08): AutoTTS declares it and nothing here ever
-         took a wake lock, so it was a permission with no use. -->
     <!-- Two lint warnings are answered here rather than silenced blindly
          (2026-10-08). DataExtractionRules asks for android:fullBackupContent for
          API 24-30, but allowBackup="false" already turns every kind of backup off
@@ -101,6 +108,17 @@
         <!-- Easy Voice updated (2026-11-21): the update force-stops the app, and a
              screen reader that failed over to another engine meanwhile stays
              there. AppUpdatedReceiver brings it back and starts the service. -->
+        <!-- Where an announcement arrives (Announcements.kt). MESSAGING_EVENT at the
+             default priority, above firebase-messaging's own base service (-500),
+             so the SDK hands messages to this one. -->
+        <!-- FCM registers this installation by its Firebase installation id, the
+             SDK's current way (AnnouncementService.onRegistered). -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <service android:exported="false" android:name=".AnnouncementService">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <receiver android:exported="false" android:name=".AppUpdatedReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -150,6 +168,17 @@
                 android:name="com.sachinbaria.easyvoice.SettingsPreload"
                 android:value="androidx.startup" />
         </provider>
+        <!-- Firebase does NOT start with the process (Announcements.kt): its
+             start-up provider would start FirebaseApp, and with it the eager
+             FirebaseMessaging, on the main thread at every process start, in
+             front of the first word a screen reader asks for. Firebase starts
+             on Announcements' own background thread instead (Firebase's
+             documented way: FirebaseApp.initializeApp when the provider is
+             removed). -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"

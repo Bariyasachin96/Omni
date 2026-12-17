@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="app_name" translatable="false">Easy Voice Sender</string>
+    <string name="heading">Send an announcement to Easy Voice users</string>
+    <string name="key_heading">Firebase key</string>
+    <string name="key_none">No key is imported. Import the service account key file of the Easy Voice Firebase project.</string>
+    <!-- %1$s is the Firebase project id, %2$s the key's service account e-mail. -->
+    <string name="key_ready">Key for project <xliff:g id="project" example="easyvoice-12345">%1$s</xliff:g> imported (<xliff:g id="account" example="firebase-adminsdk@easyvoice-12345.iam.gserviceaccount.com">%2$s</xliff:g>).</string>
+    <string name="key_import">Import key file</string>
+    <string name="key_remove">Remove key</string>
+    <string name="key_removed">The key was removed.</string>
+    <!-- %1$s is the Firebase project id. -->
+    <string name="key_imported">Key for project <xliff:g id="project" example="easyvoice-12345">%1$s</xliff:g> imported.</string>
+    <!-- %1$s says what was wrong with the file. -->
+    <string name="key_import_failed">That file is not a usable service account key: <xliff:g id="reason" example="not a service account key">%1$s</xliff:g>. In the Firebase console open Project settings, Service accounts, and generate a new private key.</string>
+    <string name="message_heading">Announcement</string>
+    <string name="field_title">Title</string>
+    <string name="field_message">Message</string>
+    <string name="field_link">Link (optional)</string>
+    <string name="link_hint">A link must start with https://. A tap on the notification opens it.</string>
+    <string name="link_invalid">The link must start with https://</string>
+    <string name="send">Send to all users</string>
+    <string name="confirm_title">Send this announcement?</string>
+    <string name="confirm_text">Every phone with Easy Voice will get it as a notification.</string>
+    <string name="confirm_send">Send</string>
+    <string name="confirm_cancel">Cancel</string>
+    <string name="sending">Sending the announcement</string>
+    <!-- %1$s is the message id Firebase gave the announcement. -->
+    <string name="sent">Sent. Message id <xliff:g id="id" example="1700000000000000001">%1$s</xliff:g>.</string>
+    <!-- %1$s is Firebase's or Google's reason. -->
+    <string name="send_failed">Could not send: <xliff:g id="reason" example="UNAUTHENTICATED: Request had invalid authentication credentials">%1$s</xliff:g></string>
+</resources>

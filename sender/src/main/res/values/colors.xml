@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3's baseline background (ColorLightTokens.Background), so the
+         window and the Compose screen are one colour. -->
+    <color name="sender_background">#FFFEF7FF</color>
+    <color name="sender_icon_background">#FF6750A4</color>
+</resources>

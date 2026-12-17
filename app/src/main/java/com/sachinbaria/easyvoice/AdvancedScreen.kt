@@ -242,6 +242,7 @@ fun AdvancedScreen(
     var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
+    var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
     var disableAdvanced by remember { mutableStateOf(EasyVoiceTtsService.disableAdvancedFlag) }
     var quickCharacter by remember { mutableStateOf(EasyVoiceTtsService.quickCharacterFlag) }
     var punctuationInFlow by remember { mutableStateOf(EasyVoiceTtsService.punctuationInFlowFlag) }
@@ -370,6 +371,21 @@ fun AdvancedScreen(
                 }
             }
             OptionGap()
+            // ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt).
+            // Drawn only when the app was built with the owner's Firebase file: without
+            // it there is nothing for the switch to do.
+            if (Announcements.configured(context)) {
+                SettingOption(
+                    stringResource(R.string.announcements),
+                    stringResource(R.string.announcements_description),
+                    announcements
+                ) { picked ->
+                    announcements = picked
+                    LangStore.setAnnouncements(context, picked)
+                    Announcements.refresh(context, "the switch")
+                    if (picked) requestNotificationPermission()
+                }
+            }
             // THE LAST THREE ARE IN THE OWNER'S ORDER (2026-09-23: "persistent
             // notification aur battery optimization wala ... last mein ...
             // sabse last mein log wala, log ke upar battery wala, uske upar

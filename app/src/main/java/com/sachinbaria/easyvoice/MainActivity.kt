@@ -105,6 +105,20 @@ class MainActivity : EvActivity() {
     // lifecycle (EngineFinder.mainScreen) tells the scan when its result may be
     // applied and when the user came back from installing voices.
     private var modeRefresh by mutableIntStateOf(0)
+    // ANNOUNCEMENTS ARRIVE AS NOTIFICATIONS, and from Android 13 a notification needs
+    // POST_NOTIFICATIONS. Asked once per installation, the first time the main
+    // screen opens -- only when Firebase is configured and the switch is on, and
+    // never again after an answer (Advanced's switch asks again when turned on).
+    // Below 13 the launcher shows nothing (androidx removes the permission from
+    // the request, see requestNotificationPermission below).
+    private fun askForAnnouncementsOnce() {
+        if (!Announcements.configured(this) || !EasyVoiceTtsService.announcementsFlag) return
+        if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled() || LangStore.announcementsAsked(this)) return
+        LangStore.setAnnouncementsAsked(this)
+        @android.annotation.SuppressLint("InlinedApi")
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        try { notificationPermissionLauncher.launch(permission) } catch (_: Exception) {}
+    }
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             EasyVoiceLogger.debug("TTS") { "Notification permission granted" }
@@ -133,6 +147,12 @@ class MainActivity : EvActivity() {
         // holds it too (see recallWhenBound: recalling first is how a force stop
         // left Google TTS refusing every language).
         if (savedInstanceState == null) EasyVoiceTtsService.recallWhenBound(this, "app opened")
+        // Announcements (Announcements.kt): bring the topic in line with the switch,
+        // and ask once for the notification permission they need.
+        if (savedInstanceState == null) {
+            Announcements.refresh(this, "the main screen opened")
+            askForAnnouncementsOnce()
+        }
         setContent {
             // The scan's state, held in memory and collected only while this
             // screen is started (lifecycle-runtime-compose).

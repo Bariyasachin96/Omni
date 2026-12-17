@@ -230,8 +230,10 @@ jobs:
       # resources files found", measured), and a bundle needs no splits --
       # Play makes the per-phone APKs from it. The build cache from the step
       # above is reused, so this costs about three minutes.
+      # :app only -- Easy Voice Sender (the :sender module, built with the APKs
+      # above) is the owner's own app and never goes to Play.
       - name: Build the Play bundle
-        run: bash tools/ci/gradle-retry.sh bundleRelease $EV_ORT_ARG
+        run: bash tools/ci/gradle-retry.sh :app:bundleRelease $EV_ORT_ARG
         env:
           EV_BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_PASSWORD: sachin96
@@ -269,7 +271,12 @@ jobs:
           cp "$out/app-arm64-v8a-release.apk.idsig"    "EasyVoice-${{ github.run_number }}-arm64-v8a.apk.idsig"
           cp "$out/app-armeabi-v7a-release.apk.idsig"  "EasyVoice-${{ github.run_number }}-armeabi-v7a.apk.idsig"
           cp app/build/outputs/bundle/release/app-release.aab "EasyVoice-${{ github.run_number }}.aab"
-          ls -l EasyVoice-${{ github.run_number }}*.apk EasyVoice-${{ github.run_number }}*.idsig EasyVoice-${{ github.run_number }}.aab
+          # EASY VOICE SENDER (2026-12-16): the owner's app for sending
+          # announcements to every Easy Voice user (sender/build.gradle.kts),
+          # built by the same assembleRelease and signed with the same key.
+          cp sender/build/outputs/apk/release/sender-release.apk        "EasyVoiceSender-${{ github.run_number }}.apk"
+          cp sender/build/outputs/apk/release/sender-release.apk.idsig  "EasyVoiceSender-${{ github.run_number }}.apk.idsig"
+          ls -l EasyVoice-${{ github.run_number }}*.apk EasyVoice-${{ github.run_number }}*.idsig EasyVoice-${{ github.run_number }}.aab EasyVoiceSender-${{ github.run_number }}.apk*
 
       # THE GITHUB APKs, SMALLER BY THE SAME BYTES (2026-12-16). The SDK's own
       # zipalign -z rewrites only the deflated entries (the native libraries and
@@ -318,7 +325,7 @@ jobs:
       # carry its certificate: one signed with any other key would not install
       # over the app on the owner's phone.
       - name: Check the release signature
-        run: bash tools/check/release-signature.sh EasyVoice-${{ github.run_number }}*.apk "EasyVoice-${{ github.run_number }}.aab"
+        run: bash tools/check/release-signature.sh EasyVoice-${{ github.run_number }}*.apk "EasyVoiceSender-${{ github.run_number }}.apk" "EasyVoice-${{ github.run_number }}.aab"
 
       # THE EXACT SOURCE OF THIS BUILD, PUBLISHED BESIDE IT (owner, 2026-09-11:
       # "har build ke sath pura jo latest build ka source code hai vah bhi a jana
@@ -391,6 +398,10 @@ jobs:
             Android App Bundle, the file the Google Play Console takes. It is
             not installed on a phone directly.
 
+            **EasyVoiceSender-${{ github.run_number }}.apk** is the developer's own
+            app for sending announcements to every Easy Voice user. It works only
+            with the developer's Firebase key, which is not in it.
+
             Every APK is signed with v1, v2, v3 and v4 signatures. The v4
             signature is its own file, the **.apk.idsig** beside each APK; only
             `adb install --incremental` uses it, and a normal install does not
@@ -411,6 +422,8 @@ jobs:
             EasyVoice-${{ github.run_number }}-arm64-v8a.apk.idsig
             EasyVoice-${{ github.run_number }}-armeabi-v7a.apk.idsig
             EasyVoice-${{ github.run_number }}.aab
+            EasyVoiceSender-${{ github.run_number }}.apk
+            EasyVoiceSender-${{ github.run_number }}.apk.idsig
             EasyVoice-${{ github.run_number }}-source.zip
           make_latest: true
           fail_on_unmatched_files: true
@@ -595,7 +608,7 @@ jobs:
       - name: Lint (Android and AndroidX rules)
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          bash tools/ci/gradle-retry.sh lintDebug || { cat app/build/reports/lint-results-debug.txt 2>/dev/null; exit 1; }
+          bash tools/ci/gradle-retry.sh lintDebug || { cat app/build/reports/lint-results-debug.txt sender/build/reports/lint-results-debug.txt 2>/dev/null; exit 1; }
 
       - name: Run accessibility checks on an emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -626,7 +639,7 @@ jobs:
           disable-animations: true
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            bash tools/ci/gradle-retry.sh connectedDebugAndroidTest
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce

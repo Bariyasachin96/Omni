@@ -5,6 +5,7 @@
 /build/
 /app/build/
 /app/.cxx/
+/sender/build/
 /local.properties
 
 # Cloned by .github/workflows/build.yml at build time, never checked in. No

@@ -968,7 +968,7 @@ for code in ORT_INVALID_GRAPH ORT_NOT_IMPLEMENTED ORT_INVALID_PROTOBUF ORT_NO_MO
 done
 wf=$(grep -v '^ *#' .github/workflows/build.yml)
 printf '%s\n' "$wf" | grep -q 'gradle-retry.sh assembleRelease -PevAbiSplit \$EV_ORT_ARG' || f43="$f43 the-APKs-ignore-the-smaller-ONNX-Runtime;"
-printf '%s\n' "$wf" | grep -q 'gradle-retry.sh bundleRelease \$EV_ORT_ARG' || f43="$f43 the-bundle-ignores-the-smaller-ONNX-Runtime;"
+printf '%s\n' "$wf" | grep -q 'gradle-retry.sh :app:bundleRelease \$EV_ORT_ARG' || f43="$f43 the-bundle-ignores-the-smaller-ONNX-Runtime;"
 printf '%s\n' "$wf" | grep -q 'tools/check/ort-inside.sh "\$apk" "\$EV_ORT_KIND"' || f43="$f43 nothing-checks-which-ONNX-Runtime-is-inside;"
 grep -q 'includeModule("com.microsoft.onnxruntime", "onnxruntime-android")' settings.gradle.kts \
   || f43="$f43 the-smaller-ONNX-Runtime-is-not-the-only-source;"
@@ -1282,6 +1282,54 @@ grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 s
 [ -z "$f55" ] \
   && ok "#55 a full phone, a cut-short body, a missing language and stored names each say what is true" \
   || bad "#55$f55"
+
+# --- 56. announcements: Firebase never starts with the process --------------
+# (2026-12-16) The owner sends announcements from their own app (the :sender module)
+# through Firebase Cloud Messaging to the topic "announcements"; Easy Voice shows
+# them as notifications (Announcements.kt, AnnouncementService.kt). Firebase's
+# FirebaseInitProvider would start FirebaseApp -- and the eager FirebaseMessaging --
+# on the main thread at every process start, in front of the first word a screen
+# reader asks for: the manifest removes it, and Firebase starts only in
+# Announcements, on a background-priority thread, from the service's startupScan
+# (never onCreate), the main screen and the switch. Switched off with the topic
+# left, Firebase does not start at all. The topic state is recorded only after the
+# call, and only while the switch still agrees. show() obeys the switch, the
+# notification permission, opens https links only, and tags its notifications so
+# none replaces the persistent one. google-services is applied only when the
+# owner's file is there. The sender sends a HIGH-priority data message to the SAME
+# topic, and keeps its key out of every backup. docs/INVARIANTS.md #66.
+f56=""
+M56=app/src/main/AndroidManifest.xml
+A56=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
+S56=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+B56=app/build.gradle.kts
+F56=sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt
+SM56=sender/src/main/AndroidManifest.xml
+grep -A2 'android:name="com.google.firebase.provider.FirebaseInitProvider"' $M56 | grep -q 'tools:node="remove"' || f56="$f56 firebase-starts-with-the-process;"
+grep -A3 'android:name=".AnnouncementService"' $M56 | grep -q 'com.google.firebase.MESSAGING_EVENT' || f56="$f56 no-announcement-service;"
+grep -q 'android:name="firebase_messaging_installation_id_enabled" android:value="true"' $M56 || f56="$f56 not-registered-by-installation-id;"
+[ "$(grep -rl 'FirebaseApp.initializeApp' app/src/main/java | wc -l)" = 1 ] && grep -q 'FirebaseApp.initializeApp' $A56 || f56="$f56 firebase-started-outside-Announcements;"
+awk '/private fun startupScan\(\) \{/{f=1} f && /^    }/{f=0} f' $S56 | grep -q 'Announcements.refresh(applicationContext, "the service is ready")' || f56="$f56 the-service-does-not-start-announcements-when-ready;"
+[ "$(grep -c 'Announcements.refresh(' $S56)" = 1 ] || f56="$f56 the-service-starts-announcements-elsewhere;"
+grep -q 'Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)' $A56 || f56="$f56 not-on-a-background-priority-thread;"
+grep -q '^        if (!want && applied == APPLIED_OFF) return$' $A56 || f56="$f56 firebase-starts-though-switched-off;"
+a56=$(awk '/internal suspend fun applyChoice\(/{f=1} f && /^    }/{f=0} f' $A56)
+t=$(printf '%s\n' "$a56" | grep -n '^            topic(want)$' | head -1 | cut -d: -f1)
+w=$(printf '%s\n' "$a56" | grep -n 'if (LangStore.announcementsWanted(app) == want) LangStore.setAnnouncementsApplied(app, state)' | head -1 | cut -d: -f1)
+{ [ -n "$t" ] && [ -n "$w" ] && [ "$t" -lt "$w" ]; } || f56="$f56 the-topic-state-recorded-before-or-against-the-call;"
+grep -q '^        if (!LangStore.announcementsWanted(ctx)) {$' $A56 || f56="$f56 shown-though-switched-off;"
+grep -q 'ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED' $A56 || f56="$f56 shown-without-the-permission;"
+grep -q 'manager.notify(NOTIFICATION_TAG, id, notification)' $A56 || f56="$f56 announcements-not-tagged;"
+grep -q 'takeIf { it.startsWith("https://") }' $A56 || f56="$f56 a-link-not-https;"
+grep -q '^if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")$' $B56 || f56="$f56 google-services-applied-without-the-file;"
+t1=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $A56); t2=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $F56)
+{ [ -n "$t1" ] && [ "$t1" = "$t2" ]; } || f56="$f56 the-sender-sends-to-another-topic;"
+grep -q 'put("android", JSONObject().put("priority", "HIGH"))' $F56 || f56="$f56 the-sender-sends-at-normal-priority;"
+grep -q 'put("notification"' $F56 && f56="$f56 the-sender-sends-a-notification-message;"
+{ grep -q 'android:allowBackup="false"' $SM56 && grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' $SM56; } || f56="$f56 the-senders-key-can-be-backed-up;"
+[ -z "$f56" ] \
+  && ok "#56 announcements: Firebase never starts with the process; the topic follows the switch; the sender reaches the same topic" \
+  || bad "#56$f56"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)

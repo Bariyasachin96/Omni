@@ -4,11 +4,63 @@
 - **App name**: Easy Voice — Android TTS screen reader for 100% blind users
 - **Goal**: an accurate, fast multi-language TTS router of our OWN design (owner, 2026-11-03: *"auto TTS wala Tarika Kuchh Nahin apna hai"*). It began as a port of AutoTTS (com.vnspeak.autotts) and the sections below record that; matching AutoTTS is no longer the goal.
 - **Source**: real files under `app/`, checked in. Edit them directly.
+- **Second app**: `sender/` = "Easy Voice Sender" (`com.sachinbaria.easyvoice.sender`), the owner's own app that sends announcements to every Easy Voice user (2026-12-16; see the section below).
 - **Package / applicationId**: `com.sachinbaria.easyvoice` (was `com.tts.easyvoice` until 2026-09-23); **versionName `1.3`** (since 2026-12-10: *"varjan jo hai tu se three kar dena theek hai 1.3 kar dena"*; 1.2 from 2026-12-03; it changes only on the owner's word)
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## EVERY KNOWN GAP IN ONE BATCH: A FULL PHONE, A CUT-SHORT DOWNLOAD, A MISSING LANGUAGE, STORED NAMES (2026-12-16, latest)
+## ANNOUNCEMENTS FROM THE DEVELOPER: EASY VOICE RECEIVES THEM, EASY VOICE SENDER SENDS THEM (owner, 2026-12-16, latest)
+The owner: *"notification user ko bhej Sakun ... notification ko aani chahie ... notification bhejne ke liye ek alag Sa
+app banana hai ... iji voice Mein notification Mein bhej Sakun users ko"*. docs/INVARIANTS.md **#66**, invariants.sh
+**#56** (+ five selftest negatives).
+- **Carrier: Firebase Cloud Messaging, read at its source** (firebase-android-sdk on GitHub, firebase-messaging 26.0.3,
+  a sparse clone: the code is open, so no CFR). BOM 35.3.0, firebase-messaging 26.0.3, google-services plugin 4.6.0,
+  kotlinx-coroutines-play-services 1.11.0, all the latest stable. Constraints `error_prone_annotations` 2.54.0 and
+  `fragment` 1.9.2 settle the two androidTest consistent-resolution conflicts Firebase brought.
+- **Easy Voice:** topic `announcements`, a DATA message (no notification payload, so `AnnouncementService
+  .onMessageReceived` always runs); `Announcements.show` posts on its own channel "Announcements" (IMPORTANCE_DEFAULT,
+  BigTextStyle, tag `announcement`, so it never replaces the persistent notification); a tap opens Easy Voice, or the
+  link when it is https. Advanced switch "Announcements from the developer" (default ON, key `announcements`, static
+  `announcementsFlag`), drawn only when the app is configured; the notification permission is asked once at the first
+  open of the main screen (`announcements_asked`) and again by the switch.
+- **Nothing of Firebase at the process start.** The manifest removes `FirebaseInitProvider` (it starts FirebaseApp on
+  the main thread at every process start, and FirebaseMessaging is `alwaysEager`). Firebase starts only in
+  `Announcements`, on one background-priority thread, from the service's `startupScan` (after the startup walk, never
+  onCreate), the main screen's first open, the switch and `onRegistered`; switched off with the topic left, it never
+  starts. The topic call is recorded (`announcements_applied`) only after it ends and only while the switch still
+  agrees. A new installation id (`onRegistered`; `firebase_messaging_installation_id_enabled`; `onNewToken` is
+  deprecated in 26) joins the topic again ("topic subscriptions aren't carried over", Firebase).
+- **google-services is applied only when `app/google-services.json` exists.** Without it the app builds and none of this
+  is active (no switch, nothing starts). The file is not secret (Firebase ships it in every app).
+- **Sender: the `:sender` module, "Easy Voice Sender"** (`com.sachinbaria.easyvoice.sender`, minSdk 26, the app's own
+  release key, v1-v4): import the service-account key JSON (kept in its private files through `AtomicFile`, out of every
+  backup), write a title, a message and an optional https link, confirm, Send. It signs the JWT with platform APIs
+  only (RS256 through `java.security`, `java.util.Base64`, `HttpURLConnection`, org.json; google-auth-library was not
+  taken: it brings Guava, Gson, google-http-client and slf4j and states no Android support) and posts a HIGH-priority
+  data message to the same topic through FCM HTTP v1 (NORMAL waits on a sleeping phone). CI publishes it beside the APKs
+  as `EasyVoiceSender-<n>.apk` (+ `.idsig`) and checks its signature; the Play bundle step builds `:app:bundleRelease`
+  only.
+- **The owner's steps:** a Firebase project; add the Android app `com.sachinbaria.easyvoice`; download
+  `google-services.json` and commit it as `app/google-services.json`; Project settings, Service accounts, "Generate new
+  private key"; import that key in Easy Voice Sender (NEVER commit it); the Firebase Cloud Messaging API (V1) enabled.
+- **Costs, stated:** local release, universal APK 82,677,129 -> 83,011,054 bytes (+333,925): classes2.dex +361,556 raw,
+  resources.arsc +125,664 (mostly play-services-base's strings in about 90 locales; only `localeFilters` removes them,
+  and that makes TalkBack's role words English: the owner's call). New permissions, Firebase's own:
+  `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE`. Play Data safety: the Firebase
+  installation ID (Device or other IDs) is collected for app functionality. Phones without Google Play services cannot
+  receive announcements.
+- **Proof:** Robolectric (temporary, NOT committed; `$S/announce/AnnouncementsTest.kt`) 19 tests, ten negatives each
+  fail their test; `tools/verify/sender` ALL PASS (the REAL FcmSender against a local Google stand-in, the signature
+  also verified by openssl; six negatives fail). With Firebase on the classpath every JVM test still passes: 109
+  together (AccessibilityChecksTest 58 with the goal's UI tests, AnnouncementsTest 19, flows, PersistTest, RestoreTest,
+  DownloadTest, PiperScreenTest, SmokeTest, TestWaitTest), FlowsTest2-5 16, RaceTest 4 and SpeakTest 12 (each in its own
+  JVM), torture 4 seeds x 200 steps (483 utterances, 0 bugs), monkey 16 screens x 2 seeds (1,741 actions, 0 bugs). The
+  goal's UI items again: `mainScreenSwipeFollowsTheTabs`, `aboutScreen`, `mainScreenTabsFitEveryWidth` pass; a swipe
+  moving Configuration's sub-tab, the Telegram/User guide pair above Donate, and `tab_modes` renamed each FAIL.
+- **Test lesson, again:** RaceTest, SpeakTest and TortureTest carry another `@Config`; run each in its own Gradle run
+  (the desktop `libeasyvoice.so` loads in one classloader only; together they fail with UnsatisfiedLinkError).
+
+## EVERY KNOWN GAP IN ONE BATCH: A FULL PHONE, A CUT-SHORT DOWNLOAD, A MISSING LANGUAGE, STORED NAMES (2026-12-16)
 The owner: *"jitne bhi bag ... uski list ... ek sath sare fix kar dijiye"*. docs/INVARIANTS.md **#65**, invariants.sh **#55**.
 - Piper download: pre-flight room check (`roomFor`: StorageManager.getAllocatableBytes + allocateBytes from API 26,
   `usableSpace` below/fallback; no answer = go on) and ENOSPC (`noSpace`) both say `piper_failed_storage`; fewer bytes

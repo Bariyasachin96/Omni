@@ -45,3 +45,6 @@ dependencyResolutionManagement {
 rootProject.name = "EasyVoice"
 include(":app")
 include(":baselineprofile")
+// The owner's own app for sending announcements to every Easy Voice user
+// (2026-12-16); see sender/build.gradle.kts.
+include(":sender")

@@ -1,0 +1,203 @@
+package com.sachinbaria.easyvoice.sender
+
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.util.AtomicFile
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+// The one screen: the key, the announcement, Send. Built for TalkBack first --
+// headings to jump between the parts, every field named by its label, Send asks
+// once more before it goes, and what happened is said by a polite live region.
+class SenderActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Surface(Modifier.fillMaxSize()) { SenderScreen() }
+            }
+        }
+    }
+}
+
+// The imported service account key, kept in this app's private files only
+// (android.util.AtomicFile: a failed write never leaves half a key).
+object KeyFile {
+    private const val NAME = "service-account.json"
+    private const val MAX_BYTES = 64 * 1024
+
+    private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, NAME))
+
+    fun load(ctx: Context): ServiceAccount? = try {
+        val f = file(ctx)
+        if (f.baseFile.exists()) ServiceAccount.parse(f.readFully().decodeToString()) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    // Read, checked to be a usable key (ServiceAccount.parse builds the private
+    // key), then kept.
+    fun import(ctx: Context, uri: Uri): ServiceAccount {
+        val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalArgumentException("it could not be read")
+        require(bytes.size <= MAX_BYTES) { "it is too large for a key" }
+        val account = ServiceAccount.parse(bytes.decodeToString())
+        val f = file(ctx)
+        val out = f.startWrite()
+        try {
+            out.write(bytes)
+            f.finishWrite(out)
+        } catch (ex: Exception) {
+            f.failWrite(out)
+            throw ex
+        }
+        return account
+    }
+
+    fun remove(ctx: Context) = file(ctx).delete()
+}
+
+@Composable
+fun SenderScreen() {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    var account by remember { mutableStateOf(KeyFile.load(context)) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var body by rememberSaveable { mutableStateOf("") }
+    var link by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val linkOk = link.isBlank() || link.trim().startsWith("https://")
+    val ready = account != null && (title.isNotBlank() || body.isNotBlank()) && linkOk && !sending
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            status = try {
+                val imported = withContext(Dispatchers.IO) { KeyFile.import(context, uri) }
+                account = imported
+                resources.getString(R.string.key_imported, imported.projectId)
+            } catch (ex: Exception) {
+                resources.getString(R.string.key_import_failed, ex.message ?: ex.toString())
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(stringResource(R.string.heading), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+
+        Text(stringResource(R.string.key_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        val current = account
+        Text(if (current == null) stringResource(R.string.key_none) else stringResource(R.string.key_ready, current.projectId, current.clientEmail))
+        if (current == null) {
+            Button(onClick = { pick.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
+                Text(stringResource(R.string.key_import))
+            }
+        } else {
+            OutlinedButton(onClick = {
+                KeyFile.remove(context)
+                account = null
+                status = resources.getString(R.string.key_removed)
+            }) { Text(stringResource(R.string.key_remove)) }
+        }
+
+        Text(stringResource(R.string.message_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_title)) }, singleLine = true)
+        OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_message)) }, minLines = 4)
+        OutlinedTextField(
+            link, { link = it }, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.field_link)) },
+            supportingText = { Text(stringResource(if (linkOk) R.string.link_hint else R.string.link_invalid)) },
+            isError = !linkOk,
+            singleLine = true
+        )
+        Button(onClick = { confirming = true }, enabled = ready) { Text(stringResource(R.string.send)) }
+        if (status.isNotEmpty()) {
+            Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.confirm_title)) },
+            text = { Text(stringResource(R.string.confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    val key = account ?: return@TextButton
+                    sending = true
+                    status = resources.getString(R.string.sending)
+                    scope.launch {
+                        status = try {
+                            val id = withContext(Dispatchers.IO) { FcmSender.send(key, title.trim(), body.trim(), link.trim()) }
+                            title = ""
+                            body = ""
+                            link = ""
+                            resources.getString(R.string.sent, id)
+                        } catch (ex: Exception) {
+                            resources.getString(R.string.send_failed, ex.message ?: ex.toString())
+                        }
+                        sending = false
+                    }
+                }) { Text(stringResource(R.string.confirm_send)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.confirm_cancel)) }
+            }
+        )
+    }
+}

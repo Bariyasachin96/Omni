@@ -1052,6 +1052,40 @@ object LangStore {
         val joined = next.sorted().joinToString(",")
         writeLater(ctx) { it[stringPreferencesKey(BACKUP_KEY)] = joined }
     }
+    // ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The
+    // switch (on by default) is a static like every other setting and is also
+    // written at once, because an arriving announcement may start a process that
+    // loaded no settings; "applied" is what the topic was last brought to ("on",
+    // "off", or "" when nothing was applied yet), "asked" that the notification
+    // permission was asked once, "installation" the Firebase installation id.
+    const val ANNOUNCEMENTS_KEY = "announcements"
+    private const val ANNOUNCEMENTS_APPLIED_KEY = "announcements_applied"
+    private const val ANNOUNCEMENTS_ASKED_KEY = "announcements_asked"
+    private const val ANNOUNCEMENTS_INSTALLATION_KEY = "announcements_installation"
+    // The switch as this process knows it: the static once the settings are loaded
+    // (autoLang is set by the first load), else the file.
+    @JvmStatic
+    fun announcementsWanted(ctx: Context): Boolean =
+        if (EasyVoiceTtsService.autoLang.isNotEmpty()) EasyVoiceTtsService.announcementsFlag
+        else prefs(ctx)[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] ?: true
+    @JvmStatic
+    fun setAnnouncements(ctx: Context, on: Boolean) {
+        EasyVoiceTtsService.announcementsFlag = on
+        writeLater(ctx) { it[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] = on }
+    }
+    @JvmStatic
+    fun announcementsApplied(ctx: Context): String = prefs(ctx)[stringPreferencesKey(ANNOUNCEMENTS_APPLIED_KEY)] ?: ""
+    @JvmStatic
+    fun setAnnouncementsApplied(ctx: Context, state: String) = write(ctx) { it[stringPreferencesKey(ANNOUNCEMENTS_APPLIED_KEY)] = state }
+    @JvmStatic
+    fun announcementsAsked(ctx: Context): Boolean = prefs(ctx)[booleanPreferencesKey(ANNOUNCEMENTS_ASKED_KEY)] ?: false
+    @JvmStatic
+    fun setAnnouncementsAsked(ctx: Context) = writeLater(ctx) { it[booleanPreferencesKey(ANNOUNCEMENTS_ASKED_KEY)] = true }
+    // The Firebase installation id the topic was joined with (a new one has none).
+    @JvmStatic
+    fun announcementsInstallation(ctx: Context): String = prefs(ctx)[stringPreferencesKey(ANNOUNCEMENTS_INSTALLATION_KEY)] ?: ""
+    @JvmStatic
+    fun setAnnouncementsInstallation(ctx: Context, id: String) = write(ctx) { it[stringPreferencesKey(ANNOUNCEMENTS_INSTALLATION_KEY)] = id }
     @JvmStatic
     fun loadFlags(ctx: Context, settings: Preferences) {
         EasyVoiceTtsService.stripAudioAttrFlag = (settings[booleanPreferencesKey("strip_audio_attr")] ?: false)
@@ -1060,6 +1094,7 @@ object LangStore {
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
         EasyVoiceTtsService.showNotificationFlag = (settings[booleanPreferencesKey("show_notification")] ?: false)
+        EasyVoiceTtsService.announcementsFlag = (settings[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] ?: true)
         EasyVoiceTtsService.disableAdvancedFlag = (settings[booleanPreferencesKey("disable_advanced_detection")] ?: false)
         EasyVoiceTtsService.quickCharacterFlag = (settings[booleanPreferencesKey("quick_character_reading")] ?: false)
         EasyVoiceTtsService.punctuationInFlowFlag = (settings[booleanPreferencesKey("punctuation_with_sentence")] ?: true)
@@ -1453,6 +1488,7 @@ object LangStore {
         editor[booleanPreferencesKey("speech_on_phone_speaker")] = EasyVoiceTtsService.phoneSpeakerFlag
         editor[stringPreferencesKey(BACKUP_KEY)] = EasyVoiceTtsService.backupLangs.sorted().joinToString(",")
         editor[booleanPreferencesKey("show_notification")] = EasyVoiceTtsService.showNotificationFlag
+        editor[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] = EasyVoiceTtsService.announcementsFlag
         editor[booleanPreferencesKey("disable_advanced_detection")] = EasyVoiceTtsService.disableAdvancedFlag
         editor[booleanPreferencesKey("quick_character_reading")] = EasyVoiceTtsService.quickCharacterFlag
         editor[booleanPreferencesKey("punctuation_with_sentence")] = EasyVoiceTtsService.punctuationInFlowFlag

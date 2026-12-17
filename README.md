@@ -15,6 +15,7 @@ which is deliberately different.
 |---|---|
 | `app/src/main/java/com/sachinbaria/easyvoice/` | the service, the settings screens, the storage |
 | `app/src/main/cpp/tts_engine_core.cpp` | the segmenter, the script classifier and the CLD2 wrapper |
+| `sender/` | Easy Voice Sender: the owner's app that sends announcements (Firebase Cloud Messaging) to every Easy Voice user |
 | `docs/` | how it works, what it maps to, and the rules that must hold |
 | `tools/` | the checks and the two proof harnesses |
 | `autotts_reference/` | the decompiled AutoTTS releases this is checked against |

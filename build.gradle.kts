@@ -15,4 +15,8 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile) apply false
     // Ships with Kotlin, so it is the catalog's Kotlin version exactly.
     alias(libs.plugins.kotlin.compose) apply false
+    // Reads app/google-services.json (the owner's Firebase project) into the
+    // resources Firebase starts from; the app applies it only when that file
+    // is there, so the build works before it is.
+    alias(libs.plugins.google.services) apply false
 }

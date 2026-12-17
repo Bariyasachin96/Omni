@@ -87,3 +87,9 @@ PiperVoices.kt:getUuidForPath                        # API 26, only in allocate2
 PiperVoices.kt:getAllocatableBytes                   # API 26, only in allocate26
 PiperVoices.kt:allocateBytes                         # API 26, only in allocate26
 PiperVoices.kt:O                                     # API 26's VERSION_CODES name, a compile-time constant
+
+# Announcements.show (2026-12-16): the notification permission is checked only
+# behind SDK_INT >= TIRAMISU; both names are compile-time constants (a String and
+# an int) the compiler inlines, so nothing above API 24 is resolved at run time.
+Announcements.kt:POST_NOTIFICATIONS
+Announcements.kt:TIRAMISU

@@ -2593,3 +2593,45 @@ renaming removed ("Hindi" twice), the old Voice setup message. `invariants.sh` #
 the first file and is the platform's, ENOSPC and the early end mapped, Voice setup's message and the renaming; the
 selftest removes the room check, the early end and the renaming.
 
+## 66. Announcements: Firebase never starts with the process; the topic follows the switch
+
+The owner sends announcements to every Easy Voice user from their own app (2026-12-16: "notification user ko bhej
+sakun ... notification ko aani chahie ... notification bhejne ke liye ek alag sa app"). Firebase Cloud Messaging carries
+them: the sender (the `:sender` module) posts a data message to the topic `announcements` through FCM HTTP v1; Google
+Play services delivers it; `AnnouncementService` hands it to `Announcements.show`, which posts it on the
+"Announcements" channel, where a screen reader reads it.
+
+What holds, each read in the Firebase SDK's own source (firebase-android-sdk, firebase-messaging 26.0.3):
+- **Nothing of Firebase runs at the process start.** `FirebaseInitProvider` would start FirebaseApp on the main thread
+  at every process start, and `FirebaseMessaging` is an `alwaysEager` component -- in front of the first word a screen
+  reader asks for after it started Easy Voice's process. The manifest removes the provider (Firebase's documented
+  way: `FirebaseApp.initializeApp` then). Firebase starts only in `Announcements`, on its own background-priority
+  thread, from the service's `startupScan` (the engines are ready; never `onCreate`), the main screen and the switch;
+  switched off with the topic left it never starts.
+- **An arriving message needs no FirebaseApp**: the receiver, `FcmBroadcastProcessor` and the service's dispatch use
+  none, and its analytics are off unless the message asks (`google.c.a.e`, BigQuery export) -- the sender asks neither.
+- **The topic follows the installation id** (`TopicSubscriptionClient`: fcmregistrations/.../registrations/{FID}/
+  topicSubscriptions/...): joined once per installation and recorded (`announcements_applied`) only after the call,
+  and only while the switch still agrees (a change of mind records its own result, whichever call ends last). A new
+  installation id has no topics ("topic subscriptions aren't carried over", Firebase): `onRegistered` with a different
+  id clears the record and joins again. Registration is by installation id
+  (`firebase_messaging_installation_id_enabled`; `onNewToken` is deprecated in 26).
+- **`show` obeys** the switch (the static once settings are loaded, else the file: a message can start a process), the
+  notification permission (asked once at the first open of the main screen, and by the switch), opens only an `https`
+  link, and tags its notifications so none replaces the persistent notification.
+- **google-services is applied only when `app/google-services.json` exists**: without it the app builds with nothing of
+  this active (`configured()` false, no switch). The file is not secret (Firebase ships it in every app).
+- **The sender** signs a service-account JWT with the platform (RS256, `java.security`), exchanges it at the key's
+  `token_uri`, and sends a HIGH-priority data message (NORMAL waits on a sleeping phone) to the SAME topic; its key
+  stays in its private files and out of every backup.
+
+Proof: Robolectric (temporary) 19 tests -- shown with title, text, big text, channel, tag, icon, tap to Easy Voice or an
+https link; nothing when switched off, without text, without the permission; a fresh process reads the switch from the
+file; two announcements and an untagged notification all stay; the service shows what arrives; a new installation id
+joins again; the topic states (on, off, off and left = nothing, off before anything), a failure tried again, Firebase
+not starting, two requests = one call, a change of mind wins whichever call ends last; the switch drawn only when
+configured and saved at once; the setting round-trips. Ten negatives each fail their test. `tools/verify/sender`: the
+REAL FcmSender against a local Google stand-in -- JWT header and claims, signature verified in Java and by openssl,
+the form, the bearer, a data-only HIGH message to the topic, link only when given, Google's two error shapes, bad key
+files refused; six negatives fail. `invariants.sh` #56 (five selftest negatives).
+
