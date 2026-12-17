@@ -1331,6 +1331,26 @@ grep -q 'put("notification"' $F56 && f56="$f56 the-sender-sends-a-notification-m
   && ok "#56 announcements: Firebase never starts with the process; the topic follows the switch; the sender reaches the same topic" \
   || bad "#56$f56"
 
+# --- 57. logging never changes which voice is loaded (2026-12-17) ----------
+# loadVoiceImpl kept a voice-set marshal for logging on only (the old read, so
+# the log could name the voice): every *Default switch on a shared engine then
+# read the engine's whole voice list -- in the state the owner's delay reports
+# are taken in. The load decides the same way logging on or off, and the first
+# sound of a chunk spoken with QUEUE_FLUSH is timed only while logging is on.
+SVC57=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+f57=""
+lv57=$(awk '/^    private fun loadVoiceImpl\(/{on=1} on&&/^    \/\/ THE CONFIGURED ENGINE IS NOT READY/{on=0} on' $SVC57)
+[ -n "$lv57" ] || f57="$f57 loadVoiceImpl-not-found;"
+printf '%s\n' "$lv57" | grep -v '^ *//' | grep -qE 'loggingOn|isLoggingEnabled' && f57="$f57 the-load-path-depends-on-logging;"
+grep -q '^            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null$' $SVC57 || f57="$f57 first-sound-timed-with-logging-off;"
+sp57=$(grep -n 'firstSound?.set(System.nanoTime())' $SVC57 | head -1 | cut -d: -f1)
+tk57=$(grep -n 'tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)' $SVC57 | head -1 | cut -d: -f1)
+{ [ -n "$sp57" ] && [ -n "$tk57" ] && [ $((tk57 - sp57)) = 1 ]; } || f57="$f57 first-sound-not-stamped-at-the-speak;"
+grep -q 'override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }' $SVC57 || f57="$f57 the-routing-listener-drops-the-first-sound;"
+[ -z "$f57" ] \
+  && ok "#57 logging never changes which voice is loaded; the engine's first sound is timed only while logging is on" \
+  || bad "#57$f57"
+
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------
 size=$(wc -c < .github/workflows/build.yml)
 [ "$size" -lt 400000 ] && ok "#12 build.yml is $size bytes" \

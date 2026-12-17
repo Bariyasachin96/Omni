@@ -271,18 +271,54 @@ target_include_directories(espeakng PRIVATE
 # names the directory. -w: third-party warnings are not ours to fix.
 target_compile_definitions(espeakng PRIVATE
     LIBESPEAK_NG_EXPORT=1 N_PATH_HOME=512 "PATH_ESPEAK_DATA=\"/nonexistent\"")
+#
+# SMALLER WITHOUT BEING SLOWER (2026-12-17, the goal's "file size bhi kam ho"
+# beside the owner's "latency bilkul nahin"). Full LTO and identical-code
+# folding over the whole library, -O2 for the files a Piper voice's speech runs
+# through, -Oz for the rest. Measured with the NDK's clang and the toolchain's own
+# flags (read from this build's compile_commands.json): libeasyvoicepiper.so
+# arm64 299,424 -> 279,904 bytes, armeabi-v7a 242,176 -> 228,800. -Oz on
+# everything gave 242,304 / 199,796, but eSpeak then phonemized 6-14% slower; the
+# hot list below came from callgrind over Piper's own test sentences in 40
+# languages (MatchRule, utf8_in2, LoadDictionary, TranslateClauseWithTerminator,
+# InterpretPhoneme, IsLetterGroup ... are all in it), and with it the phonemizing
+# and the one-time dictionary compile both run as fast as before (x86_64 and i686
+# static bionic builds, minimum of three interleaved runs). The phonemes of every
+# test sentence and all 118 compiled dictionaries are byte for byte the same
+# (tools/verify/espeakcompile builds with exactly these per-file options).
+set(ESPEAK_SIZE_FIRST
+    ${ESPEAK_LIB_DIR}/mnemonics.c
+    ${ESPEAK_LIB_DIR}/error.c
+    ${ESPEAK_LIB_DIR}/ieee80.c
+    ${ESPEAK_LIB_DIR}/compiledata.c
+    ${ESPEAK_LIB_DIR}/compiledict.c
+    ${ESPEAK_LIB_DIR}/intonation.c
+    ${ESPEAK_LIB_DIR}/langopts.c
+    ${ESPEAK_LIB_DIR}/phoneme.c
+    ${ESPEAK_LIB_DIR}/setlengths.c
+    ${ESPEAK_LIB_DIR}/soundicon.c
+    ${ESPEAK_LIB_DIR}/spect.c
+    ${ESPEAK_LIB_DIR}/ssml.c
+    ${ESPEAK_LIB_DIR}/synthesize.c
+    ${ESPEAK_LIB_DIR}/tr_languages.c
+    ${ESPEAK_LIB_DIR}/wavegen.c
+    ${ESPEAK_LIB_DIR}/speech.c
+    ${ESPEAK_LIB_DIR}/espeak_api.c
+    ${ESPEAK_UCD_DIR}/tostring.c
+)
 target_compile_options(espeakng PRIVATE
-    -O2 -g0 -fwrapv -fvisibility=hidden -ffunction-sections -fdata-sections -w)
+    -O2 -flto -g0 -fwrapv -fvisibility=hidden -ffunction-sections -fdata-sections -w)
+set_source_files_properties(${ESPEAK_SIZE_FIRST} PROPERTIES COMPILE_OPTIONS "-Oz")
 
 add_library(easyvoicepiper SHARED piper_bridge.c)
 target_include_directories(easyvoicepiper PRIVATE ${ESPEAK_DIR}/src/include)
 target_compile_definitions(easyvoicepiper PRIVATE LIBESPEAK_NG_EXPORT=1)
-target_compile_options(easyvoicepiper PRIVATE -O2 -g0 -fvisibility=hidden -ffunction-sections -fdata-sections)
+target_compile_options(easyvoicepiper PRIVATE -Oz -flto -g0 -fvisibility=hidden -ffunction-sections -fdata-sections)
 target_link_libraries(easyvoicepiper espeakng ${log-lib} m)
 # The core's link rules, for the same reasons (see the long note above): only
 # the JNI names exported, the static eSpeak kept local, 16 KB pages stated.
 target_link_options(easyvoicepiper PRIVATE
-    "-Wl,--gc-sections" "-Wl,--strip-all" "-Wl,-O2"
+    "-Wl,--gc-sections" "-Wl,--strip-all" "-Wl,--icf=safe" "-flto" "-Wl,-O2"
     "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384"
     "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/piper_exports.map"
     "-Wl,--exclude-libs,ALL" "-Wl,--pack-dyn-relocs=android")

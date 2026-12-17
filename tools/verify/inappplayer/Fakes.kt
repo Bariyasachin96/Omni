@@ -105,6 +105,8 @@ abstract class UtteranceProgressListener {
     abstract fun onDone(id: String)
     @Deprecated("Deprecated in Java") abstract fun onError(id: String)
     open fun onError(id: String, errorCode: Int) { @Suppress("DEPRECATION") onError(id) }
+    // AOSP's own empty default (API 24): a copy of each audio buffer the engine plays.
+    open fun onAudioAvailable(id: String?, audio: ByteArray?) {}
 }
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"

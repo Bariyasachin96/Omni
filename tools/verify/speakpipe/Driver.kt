@@ -71,6 +71,8 @@ abstract class UtteranceProgressListener {
     @Deprecated("Deprecated in Java") abstract fun onError(id: String)
     open fun onError(id: String, errorCode: Int) { @Suppress("DEPRECATION") onError(id) }
     open fun onStop(id: String, interrupted: Boolean) {}
+    // AOSP's own empty default (API 24): a copy of each audio buffer the engine plays.
+    open fun onAudioAvailable(id: String?, audio: ByteArray?) {}
 }
 class TextToSpeech(val engine: FakeEngine) {
     companion object {

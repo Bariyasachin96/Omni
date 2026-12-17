@@ -56,9 +56,21 @@ opts = re.search(r'target_compile_options\(espeakng PRIVATE\n(.*?)\)', cm, re.S)
 # it is, quotes included.
 defs = ["-D" + (d[1:-1].replace('\\"', '"') if d.startswith('"') else d) for d in defs]
 open(work + "/flags", "w").write(" ".join(defs + opts) + "\n")
+# The files built for size (2026-12-17): their own -O level after the target's,
+# as CMake puts a source's COMPILE_OPTIONS last.
+m = re.search(r'set\(ESPEAK_SIZE_FIRST\n(.*?)\)', cm, re.S)
+size_first = [l.strip().split("/")[-1] for l in m.group(1).splitlines() if l.strip().endswith(".c")] if m else []
+props = re.search(r'set_source_files_properties\(\$\{ESPEAK_SIZE_FIRST\} PROPERTIES COMPILE_OPTIONS "([^"]*)"\)', cm)
+open(work + "/sizefirst", "w").write(" ".join(size_first) + "\n")
+open(work + "/sizeflags", "w").write((props.group(1) if props else "") + "\n")
+links = re.search(r'target_link_options\(easyvoicepiper PRIVATE\n(.*?)\)', cm, re.S).group(1)
+lto = [w.strip('"') for w in links.split() if w.strip('"') in ("-flto", "-Wl,--icf=safe")]
+open(work + "/linkflags", "w").write(" ".join(lto) + "\n")
 EOF
 FLAGS=$(cat "$WORK/flags")
+SIZEFIRST=$(cat "$WORK/sizefirst"); SIZEFLAGS=$(cat "$WORK/sizeflags"); LINKFLAGS=$(cat "$WORK/linkflags")
 echo "eSpeak NG as the app builds it: $(wc -l < "$WORK/sources") sources, $FLAGS"
+echo "  built for size ($SIZEFLAGS after those): $SIZEFIRST; linked with: $LINKFLAGS"
 
 # The asset, read by Python's zipfile: the tables, the manifest, the sources.
 xz -dc "$ASSET" > "$WORK/stored.zip"
@@ -121,9 +133,20 @@ run_one() {  # <label> <driver> [valgrind]
 INC="-I$ESRC/src/include -I$ESRC/src/include/compat -I$ESRC/src/ucd-tools/src/include"
 for v in "x86_64:" "x86_64:-funsigned-char" "i686:-funsigned-char"; do
   arch=${v%%:*}; extra=${v#*:}; label="bionic-$arch${extra:+-unsigned-char}"
+  # Each file as CMake compiles it: the target's flags, then a size-first file's
+  # own -O level; the bridge with its own target's flags; linked as the app's
+  # library is (full LTO, identical-code folding).
+  objdir="$WORK/obj-$label"; mkdir -p "$objdir"; objs=()
+  for src in $(cat "$WORK/sources") "$CPP/piper_bridge.c" "$HERE/driver.c"; do
+    base=$(basename "$src"); own=""
+    case " $SIZEFIRST " in *" $base "*) own=$SIZEFLAGS ;; esac
+    case "$base" in piper_bridge.c|driver.c) own="-Oz" ;; esac
+    # shellcheck disable=SC2086
+    "$CLANG" --target="$arch-linux-android24" $FLAGS $extra $own -I"$WORK/cfg-bionic" $INC -c "$src" -o "$objdir/${base%.c}.o" & objs+=("$objdir/${base%.c}.o")
+  done
+  wait
   # shellcheck disable=SC2086
-  "$CLANG" --target="$arch-linux-android24" -static $FLAGS $extra -I"$WORK/cfg-bionic" $INC \
-    $(cat "$WORK/sources") "$CPP/piper_bridge.c" "$HERE/driver.c" -o "$WORK/$label" -lm || { echo "could not build $label"; exit 1; }
+  "$CLANG" --target="$arch-linux-android24" -static $LINKFLAGS -Wl,--gc-sections "${objs[@]}" -o "$WORK/$label" -lm || { echo "could not build $label"; exit 1; }
   run_one "$label" "$WORK/$label"
 done
 if command -v valgrind > /dev/null; then

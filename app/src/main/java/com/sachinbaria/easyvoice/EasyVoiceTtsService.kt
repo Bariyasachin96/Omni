@@ -1604,9 +1604,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // on the same engine (Hindi on *Default, Gujarati on a named voice,
             // both on Google) no longer marshals Google's whole voice set first.
             // Same language: the name can matter, the old read stays.
+            //
+            // LOGGING ON TAKES THE SAME PATH (owner, 2026-12-17: "language
+            // switching ... voice switching ... usmein bhi thodi deri hai"). It
+            // used to keep the old read so the log could print the voice's name:
+            // with logging on -- the state the owner's delay reports are taken in
+            // -- every switch of a *Default language on a shared engine read the
+            // engine's WHOLE voice set (getVoice is AOSP's getVoices marshal, ~470
+            // voices on Google TTS) before its setLanguage, only to write a log
+            // line. The log now prints the locale the client's params hold; what
+            // is loaded is decided exactly as with logging off (tools/verify/
+            // voicenow compares both modes with the commit before).
             var nameOwed = false
             var paramsLocale: Array<String>? = null
-            if (wrapper.voiceName.isNotEmpty() && !wrapper.currentVoiceKnown && !EasyVoiceLogger.loggingOn) {
+            if (wrapper.voiceName.isNotEmpty() && !wrapper.currentVoiceKnown) {
                 val p = wrapper.paramLocale ?: wrapper.paramsLocaleNow()
                 if (p != null && (variant == "*Default" || languageDiffersFromParams(locale, p))) {
                     nameOwed = true; paramsLocale = p; wrapper.paramLocale = p
@@ -1614,6 +1625,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (nameOwed) {
                 // compared through localeMatchesParams; curLocale is not read
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " last " + paramsLocale!!.joinToString("_") + " (from the client's params)" }
             } else if (wrapper.voiceName.isNotEmpty()) {
                 // voiceNow(), not `wrapper.tts!!.voice` -- see the field for why that
                 // read is a full voice-set marshal and how this mirrors it exactly.
@@ -5247,7 +5259,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // `appVoice` is the app's voice the chunk is spoken with, or null: an
         // app's language has its OWN Backup TTS switch (see handOver).
         fun makeListener(wrapper: EngineWrapper, expectedId: String, mine: AheadChunk?, lang: String,
-                         appVoice: LangStore.AppLangVoice? = null): UtteranceProgressListener =
+                         appVoice: LangStore.AppLangVoice? = null,
+                         firstSound: java.util.concurrent.atomic.AtomicLong? = null): UtteranceProgressListener =
             object : UtteranceProgressListener() {
                 init { mine?.handOver = { code, n -> handOver(code, n) } }
                 override fun onStart(id: String) {
@@ -5599,6 +5612,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         "onStop " + id + " interrupted=" + interrupted +
                         " mine=" + (id == expectedId) + " parked=" + parked }
                 }
+                // THE ENGINE'S OWN TIME TO ITS FIRST SOUND, IN THE LOG (owner,
+                // 2026-12-17: "next element ... previous element ... Thode Se deri
+                // hoti hai ... language switching ya FIR voice switching ... usmein
+                // bhi Thodi deri hai"). Our side is measured -- request to speak()
+                // is a few tenths of a millisecond -- but no log could say how long
+                // the ENGINE then took: onStart only means the engine called
+                // start(). AOSP's PlaybackSynthesisCallback.audioAvailable hands
+                // every buffer it plays to the client too (dispatchOnAudioAvailable,
+                // a copy, for speak() as for synthesizeToFile), so the first one
+                // arriving is the moment the engine's sound exists. One line per
+                // chunk spoken with QUEUE_FLUSH, only while logging is on:
+                // firstSound is null otherwise, and a chunk queued ahead has none
+                // (its sound waits for the chunk in front, so the time would mean
+                // nothing).
+                override fun onAudioAvailable(id: String?, audio: ByteArray?) {
+                    if (firstSound == null || id != expectedId) return
+                    val at = firstSound.getAndSet(0L)
+                    if (at == 0L) return
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                        "first sound from " + wrapper.rawPkg + ": " + (System.nanoTime() - at) / 100_000 / 10.0 + " ms after speak " + id }
+                }
             }
         // A PIPER CHUNK QUEUED AHEAD (owner, 2026-12-08: "paper voices ki bhi
         // apni speak wali aur Hamara speakpipe wala Agar donon mix hota hai ...
@@ -5747,6 +5781,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 override fun onError(id: String) { @Suppress("DEPRECATION") route(id).onError(id) }
                 override fun onError(id: String, errorCode: Int) { route(id).onError(id, errorCode) }
                 override fun onStop(id: String, interrupted: Boolean) { route(id).onStop(id, interrupted) }
+                // The chunk in front's first sound, which usually comes after
+                // this routing listener is installed (it is queued the moment the
+                // engine accepts the chunk in front).
+                override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }
             })
             val params = buildParams(wrapper, finalVolume)
             wrapper.listenerSet = true
@@ -6009,7 +6047,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the framework; and every dispatchOn* sends getUtteranceId(). An
             // engine implementation overrides onSynthesizeText, never those.
             val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
-            val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice)
+            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null
+            val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice, firstSound)
             currentListener = listener
             tts.setOnUtteranceProgressListener(listener)
             val params = buildParams(wrapper, finalVolume)
@@ -6047,6 +6086,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // leaves this one alone (EngineWrapper.stop).
                     val speakResult = synchronized(wrapper.speakLock) {
                         wrapper.flushedGeneration = myGeneration
+                        firstSound?.set(System.nanoTime())
                         tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)
                     }
                     // WHOEVER COMES SECOND STOPS IT. An interrupt after the commit

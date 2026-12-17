@@ -296,6 +296,12 @@ run "#56 the sender sends to another topic" "#56" \
     "sed -i 's/const val TOPIC = \"announcements\"/const val TOPIC = \"news\"/' sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt"
 run "#56 shown without the notification permission" "#56" \
     "sed -i 's/ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED/false/' $K/Announcements.kt"
+run "#57 the load path depends on logging again" "#57" \
+    "sed -i 's/^            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown) {$/            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown \&\& !EasyVoiceLogger.loggingOn) {/' $K/EasyVoiceTtsService.kt"
+run "#57 the first sound is timed with logging off" "#57" \
+    "sed -i 's/^            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null$/            val firstSound: java.util.concurrent.atomic.AtomicLong? = java.util.concurrent.atomic.AtomicLong()/' $K/EasyVoiceTtsService.kt"
+run "#57 the routing listener drops the first sound" "#57" \
+    "sed -i '/override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }/d' $K/EasyVoiceTtsService.kt"
 run "#55 a download starts with no room check" "#55" \
     "sed -i 's/^                if (!roomFor(ctx, voice.downloadSize)) {$/                if (false) {/' $K/PiperVoices.kt"
 run "#55 a cut-short body said as damage" "#55" \

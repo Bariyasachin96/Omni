@@ -2635,3 +2635,53 @@ REAL FcmSender against a local Google stand-in -- JWT header and claims, signatu
 the form, the bearer, a data-only HIGH message to the topic, link only when given, Google's two error shapes, bad key
 files refused; six negatives fail. `invariants.sh` #56 (five selftest negatives).
 
+
+## 67. Logging never changes which voice is loaded; the engine's first sound is timed only while logging is on
+
+**Owner, 2026-12-17:** *"next element ya FIR previous element ... Thode Se deri hoti hai ... language switching ya FIR
+voice switching ... usmein bhi Thodi deri hai theek hai usko bhi Sahi karo"*, and the question how many pieces a swipe
+becomes.
+
+- **`loadVoiceImpl` decides the same way with logging on or off.** Its params path (the client's locale read from AOSP's
+  `getLanguage`, no service call) was gated on logging OFF since 2026-10-06, so the log could print the voice's name.
+  With logging on -- the state the owner's delay reports are taken in -- every switch of a `*Default` language on a
+  shared engine read the engine's WHOLE voice set (`getVoice` is AOSP's `getVoices` marshal, ~470 voices on Google
+  TTS) before its `setLanguage`, only to write a line. The line now prints the params' locale.
+- **"first sound from <engine>: N ms after speak <id>"** is logged for every chunk spoken with QUEUE_FLUSH while logging
+  is on: from our `speak()` to the first audio buffer AOSP hands back (`PlaybackSynthesisCallback.audioAvailable` ->
+  `dispatchOnAudioAvailable`, a copy, for `speak()` as for `synthesizeToFile`). That is the engine's own time, which no
+  log could show before (`onStart` only means the engine called `start()`). With logging off `firstSound` is null and
+  the callback returns at once; a chunk queued ahead has none (its sound waits for the chunk in front). The routing
+  listener of a chunk queued ahead forwards `onAudioAvailable`, or the chunk in front's line would be lost.
+
+What a swipe costs on OUR side, measured on the real service, native core and settings (Robolectric, desktop JVM, fake
+engines: English on one engine, Hindi and Gujarati on Google, mix mode), 15 TalkBack-shaped labels x 5 rounds:
+- **Pieces are cut only where the language changes, never by a character count.** One-language labels ("Settings",
+  "सेटिंग्स, बटन", "Battery 85 percent", "12:45", "નવો સંદેશ") are ONE piece; "Wi-Fi नेटवर्क" two; a chat row "Rahul
+  Sharma, नमस्ते भाई कैसे हो, 10:23 am" three (name, message, time). There is no pause anywhere in the speaking path:
+  no sleep, delay or timed wait (grep of the app and the native core; the only timed waits are the 30 s init
+  watchdogs and the keep-alive's `wait(100)`, off the speaking path).
+- **Request to our `speak()`: median 0.29-0.37 ms** (logging off), 0.47-0.70 ms (on).
+- **One call per language switch** on a shared engine: `setVoice` for a named voice; `setLanguage` for `*Default` (on a
+  phone four binder calls inside AOSP, one of them the engine's whole voice list). Different engines: none.
+
+Proof: `tools/verify/voicenow` (now in both logging modes): engines alive 400,000 cases, 0 differ; logging on 4,350,459
+-> 4,034,847 binder calls and 1,373,096 -> 1,057,484 voice-set marshals (equal to logging off); the owner's Hindi <->
+Gujarati on `*Default` with logging on: 5 calls / 2 marshals -> 4 / 1 per switch. The reported categories (an engine
+dead unnoticed, a voice uninstalled mid-run) differ only with logging on, and only in the two kinds accepted for
+logging off when the params path came in (2026-10-06): an unnoticed engine death found at the load instead of at the
+speak, and an uninstalled voice resolved to the engine's current default. speakpipe 40,000 scenarios 0 differ, 0 hangs, silences identical; SpeakTest 12/12; torture 4 seeds x 200 steps,
+483 utterances, 0 bugs; the swipe test (temporary) confirms the first-sound line with logging on and none with it off.
+`invariants.sh` #57 (three selftest negatives).
+
+## 68. eSpeak NG is built smaller without being slower
+
+`libeasyvoicepiper.so`: full LTO and identical-code folding over the whole library, `-O2` for the files a Piper voice's
+speech runs through, `-Oz` for the rest (`ESPEAK_SIZE_FIRST` in CMakeLists.txt). The hot list came from callgrind over
+Piper's test sentences in 40 languages; with it phonemizing and the one-time dictionary compile run as fast as before
+(x86_64 and i686 static bionic builds, minimum of three interleaved runs), where `-Oz` on everything was 6-14% slower.
+arm64 299,424 -> 279,904 bytes, armeabi-v7a 242,176 -> 228,800. The phonemes of every test sentence and all 118 compiled
+dictionaries are byte for byte the same on x86_64, x86_64 unsigned-char and i686; `tools/verify/espeakcompile` builds
+each file with exactly the app's options (target flags, then a size-first file's own) and links with LTO and ICF.
+Measured and NOT taken: PPMd for the eSpeak archive (best 4,740,887 bytes against xz's 4,703,012, decoding 3-4 s against
+0.7), bzip2 (5,917,158), zstd -22 --long (5,318,814).

@@ -9,7 +9,34 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## ANNOUNCEMENTS FROM THE DEVELOPER: EASY VOICE RECEIVES THEM, EASY VOICE SENDER SENDS THEM (owner, 2026-12-16, latest)
+## A SWIPE IS ONE PIECE PER LANGUAGE WITH NO PAUSE; LOGGING NO LONGER SLOWS A VOICE SWITCH; eSPEAK SMALLER (owner, 2026-12-17, latest)
+The owner: *"swipe ... kitne character Ke Tukde hote hain ... do Mili second ya FIR Ek Mili second wala Jo Rakha Hai POS
+wala ... vah aap Aisa mat rakho ... language switching ya FIR voice switching ... usmein bhi Thodi deri hai ... usko bhi
+Sahi karo ... fatafat"*. docs/INVARIANTS.md **#67**, **#68**, invariants.sh **#57** (+ three selftest negatives).
+- **Measured on the real service, native core and settings** (Robolectric swipe test, temporary, NOT committed;
+  `$S/swipe/SwipeTest.kt`): pieces are cut only where the LANGUAGE changes, never by a character count. One-language
+  labels are ONE piece ("Settings" 8 chars, "सेटिंग्स, बटन" 13, "Battery 85 percent" 18); "Wi-Fi नेटवर्क" two; a chat
+  row "Rahul Sharma, नमस्ते भाई कैसे हो, 10:23 am" three. **There is no pause anywhere on the speaking path**: no
+  sleep, delay or timed wait (the only timed waits are the 30 s init watchdogs and the keep-alive's `wait(100)`). The
+  "1 ms" of earlier reports was our processing time, never silence.
+- **Request to our `speak()`: median 0.29-0.37 ms** (logging off), 0.47-0.70 ms (on); a language switch on a shared
+  engine is ONE call (`setVoice` named, `setLanguage` `*Default` -- the latter is four binder calls inside AOSP, one of
+  them the engine's whole voice list: named voices are the fast way for languages that share an engine).
+- **FIXED: with logging ON a `*Default` switch read the engine's whole voice list first** (the old read, kept only so
+  the log could name the voice): 5 -> 4 binder calls and 2 -> 1 voice-set marshals per switch. `loadVoiceImpl` now
+  decides the same way logging on or off (voicenow: 400,000 cases 0 differ).
+- **NEW log line "first sound from <engine>: N ms after speak <id>"** (logging on only): our `speak()` to the first
+  audio buffer the engine hands back (`onAudioAvailable`). The rest of the delay is the engine's (its voice load,
+  synthesis, AudioTrack start); this line is how the owner's next log shows how much.
+- **eSpeak smaller without being slower** (#68): split -O2/-Oz + full LTO + ICF; same phonemes and dictionaries byte for
+  byte, same speed. PPMd/bzip2/zstd for the eSpeak archive measured and all worse than xz.
+- **Test lessons:** (1) Robolectric's TextToSpeech never connects, so the REAL `getLanguage()` answers null; a shadow
+  must answer AOSP's shape -- `Locale(iso3 language, iso3 country, variant)` -- or the params path is never taken (a
+  two-letter answer made it setLanguage every utterance); (2) the service reloads the logging switch from the settings
+  this JVM read once -- state it again after the service starts; (3) reset the log with `EasyVoiceLogger.clear()`:
+  deleting the folder leaves the held writer on the unlinked file.
+
+## ANNOUNCEMENTS FROM THE DEVELOPER: EASY VOICE RECEIVES THEM, EASY VOICE SENDER SENDS THEM (owner, 2026-12-16)
 The owner: *"notification user ko bhej Sakun ... notification ko aani chahie ... notification bhejne ke liye ek alag Sa
 app banana hai ... iji voice Mein notification Mein bhej Sakun users ko"*. docs/INVARIANTS.md **#66**, invariants.sh
 **#56** (+ five selftest negatives).
