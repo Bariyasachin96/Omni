@@ -1,35 +1,46 @@
 #!/usr/bin/env bash
-# FLOAT16 AGAINST FLOAT32, ON ONE DEVICE, IN ONE BOOT (draft, not run yet).
+# FLOAT16 AGAINST FLOAT32, ON ONE DEVICE, IN ONE BOOT.
 #
 #   tools/verify/ttslatency/fp16.sh [--serial emulator-5554] \
 #       [--app app/build/outputs/apk/debug/app-debug.apk] \
 #       [--test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk]
 #
-# It runs the existing latency test twice on the same device with the same
-# APKs and the same corpus, changing ONE thing between the runs: the voice file
-# on disk. Both runs use the voice the harness already prefers, en_US-amy-low,
-# because TtsLatencyTest.ensureVoice() takes any installed voice with that key.
+# It runs the existing latency test twice on the same device with the same APKs
+# and the same corpus, changing ONE thing between the runs: the voice model file
+# on disk. Both runs use en_US-amy-low, because TtsLatencyTest.ensureVoice()
+# prefers that key.
 #
 #   phase fp32  the file the app downloads today (rhasspy's en_US-amy-low)
 #   phase fp16  the same voice converted weight-only to float16 (fp16voice.py)
 #
-# The voice is installed the way a download would leave it: its folder under
-# files/piper/voices/<key>/ with the model, the config and voice.json, written
-# through `run-as` on a debug build. Nothing in the app is changed and the
-# catalog is not touched: this measures the file format, not a download path.
+# THE VOICE IS INSTALLED BY THE APP ITSELF (2026-12-23). The first version wrote
+# the voice folder with `run-as` and never let the app set up eSpeak NG's data,
+# so every utterance in both phases ended in onError -3 with "eSpeak NG has no
+# voice en-us (-4)" in logcat: a green run that measured nothing, and not an fp16
+# problem (fp32 failed identically). Now the app downloads one voice the way it
+# does for a user (TtsLatencyTest.installVoiceOnly -> PiperVoices.download), which
+# leaves eSpeak NG's data, the voice's config and its voice.json in place. The
+# phases then touch ONE file: the model. Between the phases the model and
+# everything derived from it (the two halves a split writes, split.json,
+# split.failed) are removed and the phase's own model is put in their place, so
+# each phase starts from the same state: the app's own voice folder, a whole
+# model, eSpeak NG's data ready, same boot, same APKs.
 #
 # WHAT IT REPORTS: cold ttfa (which carries the model load), the derived model
-# load, and the warm ttfa/total medians for the label, the sentence and the
-# paragraph, for both files, plus voice.bytes from each report so the two runs
-# cannot be confused. The numbers belong to this device only.
+# load, the warm ttfa/total medians for the label, the sentence and the
+# paragraph, for both files, voice.bytes from each report (the model plus its
+# config as they were when the run started) so the two runs cannot be confused,
+# and whether the voice ended split for streaming in that phase.
 #
-# AND IT DOES NOT MEASURE THE SOUND. This harness times the two files; it says
-# nothing about whether the fp16 voice still sounds like the fp32 one. A
-# weight-only conversion is expected to sound the same and the owner has already
-# heard an offline A/B he called identical, but that is not a device measurement
-# and this script is not evidence for it. A sample-for-sample comparison of the
-# two models, the way TtsMeasureTest compares two optimisation levels, is still
-# to be added; until it is, read every number here as speed only.
+# AND WHETHER THE SOUND CHANGED (2026-12-23). TtsFp16QualityTest loads the two
+# model files side by side and runs both on the SAME input ids with noise at
+# zero, then compares the samples one for one: it reports how many samples
+# differ and the worst difference between them. What that is NOT: a listening
+# test, and not the phonemes of a sentence -- the input is one fixed id
+# sequence (PiperEngine's phonemisation is private to the app), so it says the
+# two FILES agree on that input, not that the two voices read a paragraph
+# identically. The offline A/B on real text (identical length, SNR 25.5/32.8 dB,
+# correlation 0.9986/0.9997) is the other half of the evidence.
 #
 # NEEDS: adb, a booted device or emulator, the two APKs already built
 # (:app:assembleDebug :app:assembleDebugAndroidTest, with -PevLatencyX86 on an
@@ -45,6 +56,7 @@ WORK="${EV_FP16_WORK:-$ROOT/tools/.cache/fp16}"
 PKG=com.sachinbaria.easyvoice
 RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
 VOICE=en_US-amy-low
+VOICE_DIR="files/piper/voices/$VOICE"
 MODEL_URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/en_US-amy-low.onnx
 CONFIG_URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/en_US-amy-low.onnx.json
 
@@ -65,51 +77,64 @@ mkdir -p "$WORK"
 # --fail, AND A CHECK ON WHAT ARRIVED (2026-12-23): without it a 404 or an error page was written into
 # the model file and curl still exited 0, and the "[ -s ] ||" guard then skipped the download on every
 # later run - so the measurement failed inside the engine with no hint why. A downloaded model must be
-# a protobuf, not a page: an HTML body starts with '<', and a real voice is tens of megabytes.
+# a protobuf, not a page: an HTML body starts with '<', and a real voice is tens of megabytes. A file
+# that fails either check is DELETED, so the next run fetches it again instead of reusing it.
 fetch_once() {   # $1 = url, $2 = path, $3 = minimum bytes
   curl -sSL --fail --retry 3 -o "$2" "$1" || { echo "download failed: $1" >&2; rm -f "$2"; exit 1; }
-  if [ ! -s "$2" ] || [ "$(stat -c %s "$2")" -lt "$3" ]; then echo "downloaded file too small: $2" >&2; exit 1; fi
+  if [ ! -s "$2" ] || [ "$(stat -c %s "$2")" -lt "$3" ]; then echo "downloaded file too small: $2" >&2; rm -f "$2"; exit 1; fi
   if [ "$(head -c 1 "$2")" = "<" ]; then echo "downloaded file is HTML, not a model: $2" >&2; rm -f "$2"; exit 1; fi
 }
 [ -s "$WORK/$VOICE.fp32.onnx" ] || fetch_once "$MODEL_URL" "$WORK/$VOICE.fp32.onnx" 1000000
 [ -s "$WORK/$VOICE.onnx.json" ] || fetch_once "$CONFIG_URL" "$WORK/$VOICE.onnx.json" 100
 python3 "$HERE/fp16voice.py" "$WORK/$VOICE.fp32.onnx" "$WORK/$VOICE.fp16.onnx"
 
-# voice.json is the entry a finished download leaves behind; the fields
-# readInstalled() needs are key, language, quality and files.
-write_entry() {   # $1 = model bytes, $2 = where to write
-  python3 - "$1" "$(stat -c %s "$WORK/$VOICE.onnx.json")" "$2" <<'PY'
-import json, sys
-model_bytes, config_bytes, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-entry = {
-    "key": "en_US-amy-low", "name": "amy", "quality": "low", "num_speakers": 1, "speaker_id_map": {},
-    "language": {"code": "en_US", "family": "en", "region": "US", "name_native": "English",
-                 "name_english": "English", "country_english": "United States"},
-    "files": {"en_US-amy-low.onnx": {"size_bytes": model_bytes},
-              "en_US-amy-low.onnx.json": {"size_bytes": config_bytes}},
-}
-json.dump(entry, open(out, 'w'))
-PY
-}
+# The app's own files, as its own uid. A debug build only: run-as is the debug flag.
+as_app() { "${ADB[@]}" shell "run-as $PKG sh -c '$*'"; }
 
-install_voice() {   # $1 = model file
-  local model=$1
-  write_entry "$(stat -c %s "$model")" "$WORK/voice.json"
+install_apks() {
+  # Uninstalled first, so nothing of an earlier run is left in files/.
   "${ADB[@]}" uninstall $PKG >/dev/null 2>&1 || true
   "${ADB[@]}" install -r "$APP_APK" >/dev/null
   "${ADB[@]}" install -r "$TEST_APK" >/dev/null
-  "${ADB[@]}" push "$model" /data/local/tmp/voice.onnx >/dev/null
-  "${ADB[@]}" push "$WORK/$VOICE.onnx.json" /data/local/tmp/voice.onnx.json >/dev/null
-  "${ADB[@]}" push "$WORK/voice.json" /data/local/tmp/voice.json >/dev/null
-  "${ADB[@]}" shell "run-as $PKG mkdir -p files/piper/voices/$VOICE"
-  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.onnx > files/piper/voices/$VOICE/$VOICE.onnx'"
-  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.onnx.json > files/piper/voices/$VOICE/$VOICE.onnx.json'"
-  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.json > files/piper/voices/$VOICE/voice.json'"
+}
+
+# THE APP DOWNLOADS THE VOICE, AND NOTHING ELSE HAPPENS (2026-12-23). The download is what puts eSpeak
+# NG's data on the phone (PiperVoices.download -> PiperEngine.awaitLanguage); the model is then taken
+# out of the folder anyway, because each phase puts its own in.
+setup_voice() {
+  "${ADB[@]}" logcat -c || true
+  "${ADB[@]}" shell am instrument -w -e evInstallVoice 1 \
+    -e class $PKG.TtsLatencyTest#installVoiceOnly $RUNNER > "$WORK/setup.instrument.txt" 2>&1 || true
+  "${ADB[@]}" shell "run-as $PKG ls $VOICE_DIR" > "$WORK/setup.files.txt" 2>&1 || true
+  for f in voice.json "$VOICE.onnx.json"; do
+    grep -qx "$f" "$WORK/setup.files.txt" || {
+      echo "the app did not install the voice ($f missing from $VOICE_DIR): see $WORK/setup.instrument.txt" >&2
+      exit 1
+    }
+  done
+  "${ADB[@]}" shell "run-as $PKG ls files/piper/espeak/espeak-ng-data" > "$WORK/setup.espeak.txt" 2>&1 || true
+  [ -s "$WORK/setup.espeak.txt" ] || {
+    echo "eSpeak NG's data is not on the phone after the app's own download: see $WORK/setup.espeak.txt" >&2
+    exit 1
+  }
+}
+
+# One phase starts from a whole model and nothing derived from an older one: the two halves a split
+# writes, its marker, and its failure marker all go, so the model on disk is the only thing that can
+# decide what the phase speaks.
+reset_model() {
+  as_app "rm -f $VOICE_DIR/$VOICE.onnx $VOICE_DIR/$VOICE.encoder.onnx $VOICE_DIR/$VOICE.decoder.onnx $VOICE_DIR/split.json $VOICE_DIR/split.json.part $VOICE_DIR/split.failed"
+}
+
+push_model() {   # $1 = model file
+  "${ADB[@]}" push "$1" /data/local/tmp/voice.onnx >/dev/null
+  as_app "cat /data/local/tmp/voice.onnx > $VOICE_DIR/$VOICE.onnx"
 }
 
 measure() {   # $1 = tag
   "${ADB[@]}" logcat -c || true
-  "${ADB[@]}" shell am instrument -w -e evLatency 1 -e class $PKG.TtsLatencyTest $RUNNER \
+  "${ADB[@]}" shell am instrument -w -e evLatency 1 \
+    -e class $PKG.TtsLatencyTest#measureLatency $RUNNER \
     > "$WORK/$1.instrument.txt" 2>&1 || true
   # THE ENGINE'S OWN REASON, kept even when the report says nothing (run 51168121837: every utterance
   # failed with onError -3 and the artifact had no logcat to say why).
@@ -117,6 +142,9 @@ measure() {   # $1 = tag
     > "$WORK/$1.logcat.txt" || true
   "${ADB[@]}" shell "run-as $PKG cat files/tts-latency.json" > "$WORK/$1.json" || true
   [ -s "$WORK/$1.json" ] || { echo "no report for $1, see $WORK/$1.instrument.txt and $WORK/$1.logcat.txt" >&2; exit 1; }
+  # What the voice folder held when the phase ended: the halves when it split, the whole model when it
+  # could not (split.failed), which is evidence the report does not carry.
+  "${ADB[@]}" shell "run-as $PKG ls -l $VOICE_DIR" > "$WORK/$1.files.txt" 2>&1 || true
   # A MEASUREMENT THAT MEASURED NOTHING IS A FAILURE, not a green run (run 51168121837 was green with
   # every timing at -1).
   python3 - "$WORK/$1.json" "$1" <<'PYCHK'
@@ -131,8 +159,39 @@ print("%s: %d rows, all measured" % (sys.argv[2], len(r.get('rows', []))))
 PYCHK
 }
 
-install_voice "$WORK/$VOICE.fp32.onnx"; measure fp32
-install_voice "$WORK/$VOICE.fp16.onnx"; measure fp16
+# THE TWO FILES, THE SAME INPUT, SAMPLE FOR SAMPLE (2026-12-23). Both models are put where the test
+# reads them and the test does the comparison in one process, so nothing but the file differs.
+quality() {
+  "${ADB[@]}" shell "run-as $PKG mkdir -p files/fp16check"
+  "${ADB[@]}" push "$WORK/$VOICE.fp32.onnx" /data/local/tmp/q32.onnx >/dev/null
+  "${ADB[@]}" push "$WORK/$VOICE.fp16.onnx" /data/local/tmp/q16.onnx >/dev/null
+  as_app "cat /data/local/tmp/q32.onnx > files/fp16check/fp32.onnx"
+  as_app "cat /data/local/tmp/q16.onnx > files/fp16check/fp16.onnx"
+  "${ADB[@]}" shell am instrument -w -e evFp16Quality 1 \
+    -e class $PKG.TtsFp16QualityTest $RUNNER > "$WORK/quality.instrument.txt" 2>&1 || true
+  "${ADB[@]}" shell "run-as $PKG cat files/fp16check/quality.json" > "$WORK/quality.json" 2>/dev/null || true
+  [ -s "$WORK/quality.json" ] || {
+    echo "the quality comparison produced no report, see $WORK/quality.instrument.txt" >&2
+    grep -E 'EVFP16|FAILURES|Exception' "$WORK/quality.instrument.txt" >&2 || true
+    exit 1
+  }
+  python3 - "$WORK/quality.json" <<'PY'
+import json, sys
+q = json.load(open(sys.argv[1]))
+print("quality: %s" % q['verdict'])
+print("  fp32 %s B, %d samples, peak %d   fp16 %s B, %d samples, peak %d"
+      % (format(q['fp32Bytes'], ','), q['samples'], q['fp32Peak'],
+         format(q['fp16Bytes'], ','), q['samples'], q['fp16Peak']))
+print("  differing samples %d of %d, worst step %d at sample %d"
+      % (q['differing'], q['samples'], q['worstStep'], q['worstAt']))
+PY
+}
+
+install_apks
+setup_voice
+reset_model; push_model "$WORK/$VOICE.fp32.onnx"; measure fp32
+reset_model; push_model "$WORK/$VOICE.fp16.onnx"; measure fp16
+quality
 
 python3 - "$WORK/fp32.json" "$WORK/fp16.json" <<'PY'
 import json, sys
@@ -140,7 +199,7 @@ a, b = (json.load(open(p)) for p in sys.argv[1:3])
 def row(tag, r):
     s = r['summary']
     print(f"{tag:5s} bytes {r['voice']['bytes']:>10,}  cold ttfa {r['cold']['ttfa']:8.1f} ms  "
-          f"model load {r['derived']['modelLoadMs']:7.1f} ms  " +
+          f"model load {r['derived']['modelLoadMs']:7.1f} ms  split {str(r.get('split')):5s}  " +
           '  '.join(f"{k} ttfa {s[k]['ttfa']['median']:6.1f} / total {s[k]['total']['median']:7.1f}" for k in s))
 print(f"device {a['device']['model']} sdk {a['device']['sdkInt']}  voice {a['voice']['key']}")
 row('fp32', a); row('fp16', b)
