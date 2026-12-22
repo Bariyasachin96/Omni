@@ -32,10 +32,22 @@
 #     invalid rather than counted as a teardown.
 #   - logcat tag EasyVoice: the keep-alive lines are E, so they need no setting.
 #   - THE RECALL IS IN LOGCAT NOW (2026-12-23), at INFO: "asked the screen reader to
-#     use the default engine again (<why>)", with the update path naming itself as
-#     "Easy Voice was updated". That line is what makes the ORDERING visible rather
-#     than only its consequence: logcat carries timestamps, and logcat is cleared just
-#     before the install, so every keep-alive line in it belongs to the new process.
+#     use the default engine again (<why>)". That line is what makes the ORDERING
+#     visible rather than only its consequence: logcat carries timestamps, and logcat
+#     is cleared just before the install, so every keep-alive line in it belongs to the
+#     new process.
+#   - THE WHY AFTER AN UPDATE IS "its engines are ready", NOT "Easy Voice was updated"
+#     (run 8, 2026-12-23). The update's start reaches onStartCommand one looper message
+#     after onCreate, while the engine walk is still binder round trips deep, so
+#     recallWhenEveryEngineIsHeld defers - by design, so the reader is never called back
+#     before every engine is held - and the walk's own end recalls. A cold process
+#     therefore cannot log the update's why, and demanding that exact string made this
+#     check unsatisfiable: run 8 recalled correctly at 23:02:55.119 and was reported RED.
+#     What the line must match is the PREFIX; the why is printed, not required.
+#   - THE UPDATE PATH IS ESTABLISHED BY THE BROADCAST. logcat is cleared just before
+#     install -r, so a "Start proc ... for broadcast ...AppUpdatedReceiver" line in it can
+#     only belong to this update. The recall must come after that line and after a
+#     keep-alive start.
 #     The comparison is against the last keep-alive start BEFORE the recall, never the
 #     last one in the log - a build that is RIGHT holds the engines again afterwards.
 #     If the new process logged its keep-alive starts and the recall line is absent,
@@ -307,15 +319,28 @@ fi
 # default engine again (<why>)". That is what makes the ORDERING visible rather than only
 # its consequence - logcat's timestamps sort within a run, and logcat was cleared just
 # before the install, so every keep-alive line in it belongs to the new process.
-UPDATE_RECALL='asked the screen reader to use the default engine again (Easy Voice was updated)'
+# THE WHY IS PRINTED, NOT REQUIRED (run 8, 2026-12-23). The prefix is the whole match:
+# after an update the walk's end recalls, so the why is "its engines are ready" and the
+# update's own string can never appear on a cold process. What makes this the update path
+# is the AppUpdatedReceiver broadcast, which can only be in a logcat cleared just before
+# install -r.
+UPDATE_RECALL_PREFIX='asked the screen reader to use the default engine again ('
+UPDATE_BROADCAST='AppUpdatedReceiver'
 recall_evidence=""
-recall_line=$(grep -F "$UPDATE_RECALL" "$OUT/logcat-full-new.txt" 2>/dev/null | tail -1)
+recall_why=""
+recall_line=$(grep -F "$UPDATE_RECALL_PREFIX" "$OUT/logcat-full-new.txt" 2>/dev/null | tail -1)
 if [ -n "$recall_line" ]; then
   recall_evidence="logcat"
+  recall_why=$(printf '%s\n' "$recall_line" | sed 's/.*asked the screen reader to use the default engine again (\(.*\))$/\1/')
   recall_ts=$(printf '%s\n' "$recall_line" | cut -c1-18)
+  update_ts=$(grep -F "$UPDATE_BROADCAST" "$OUT/logcat-full-new.txt" 2>/dev/null |
+              grep -F 'for broadcast' | tail -1 | cut -c1-18)
   keep_ts=$(grep -F "Keep-alive: $GOOGLE started as well" "$OUT/logcat-full-new.txt" 2>/dev/null |
             awk -v r="$recall_ts" '{ t = substr($0, 1, 18); if (t <= r) last = t } END { print last }')
-  say "recall at $recall_ts (logcat), last keep-alive start before it: ${keep_ts:-none}"
+  say "recall at $recall_ts (logcat), why: ${recall_why:-unknown}, last keep-alive start before it: ${keep_ts:-none}"
+  if [ -z "$update_ts" ]; then
+    fails="$fails the-recall-is-there-but-the-AppUpdatedReceiver-broadcast-that-makes-it-the-update-path-is-not;"
+  fi
   if [ -z "$keep_ts" ]; then
     fails="$fails the-update-recall-ran-with-no-keep-alive-start-before-it;"
   fi
@@ -335,7 +360,7 @@ if [ -z "$recall_evidence" ] && [ "${new_trail:-0}" -gt 0 ]; then
   # construction and would satisfy an ordering check on any build at all; the
   # update path's line names itself (afterAppUpdated -> recallWhenBound ->
   # recallScreenReader), and it can only exist in the new process.
-  if grep -qF "$UPDATE_RECALL" "$OUT/trail-new.log"; then
+  if grep -qF "$UPDATE_RECALL_PREFIX" "$OUT/trail-new.log"; then
     recall_evidence="debug-trail"
     # THE RECALL MUST COME AFTER THE ENGINES WERE HELD: that ordering is the whole
     # fix. Two things about the comparison, both from review on 2026-12-23:
@@ -351,7 +376,9 @@ if [ -z "$recall_evidence" ] && [ "${new_trail:-0}" -gt 0 ]; then
       boundary=0
       notes="$notes the-trail-rotated-so-the-old-process-lines-could-not-be-excluded;"
     fi
-    recall_ln=$(grep -nF "$UPDATE_RECALL" "$OUT/trail-new.log" | tail -1 | cut -d: -f1)
+    recall_ln=$(grep -nF "$UPDATE_RECALL_PREFIX" "$OUT/trail-new.log" | tail -1 | cut -d: -f1)
+    recall_why=$(sed -n "${recall_ln}p" "$OUT/trail-new.log" |
+                 sed 's/.*asked the screen reader to use the default engine again (\(.*\))$/\1/')
     recall_ts=$(sed -n "${recall_ln}p" "$OUT/trail-new.log" | cut -c1-23)
     keep_ts=$(awk -v b="$boundary" -v r="$recall_ln" \
       'NR > b && NR < r && /Keep-alive: .* started as well/ { t = substr($0, 1, 23) } END { print t }' \
@@ -386,7 +413,7 @@ say "recall evidence: ${recall_evidence:-none}"
   echo "baseline: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-old.txt" || true) keep-alive-started=${baseline_started:-0} trail=${old_trail:-0}-lines"
   echo "series:  $(tr '\n' ' ' < "$OUT/dumpsys-series.txt")"
   echo "at +60 s: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-60s.txt" || true) keep-alive-started=${started:-0}"
-  echo "recall evidence: ${recall_evidence:-none}${notes:+  (${notes})}"
+  echo "recall evidence: ${recall_evidence:-none}${recall_why:+ why=${recall_why}}${notes:+  (${notes})}"
   echo "this proves the ordering and the teardown; whether Google then refuses every"
   echo "language is its own closed code, and only the owner's phone shows that."
   echo '```'
