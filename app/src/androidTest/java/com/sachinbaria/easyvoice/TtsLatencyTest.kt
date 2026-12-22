@@ -121,6 +121,21 @@ class TtsLatencyTest {
         PiperEngine.prepare(ctx, key)
         val warmup = speak(key, texts.getValue("label"), "warmup")
         check(warmup.await(WAIT_S))
+        // THE CUT IS ONE-OFF WORK TOO, AND THE COLD NUMBER WAITS FOR IT (2026-12-23).
+        // prepare() cuts the voice into the two halves the app speaks from and then
+        // DELETES the whole model (PiperEngine.splitVoice); the cut runs on its own
+        // thread while the warmup speaks. A measurement that started before it landed
+        // would load the whole model in one run and the halves in the next, and two
+        // cold numbers taken that way would be two different loads being compared. So
+        // the warmup is followed by a wait for the cut's own verdict -- split.json, or
+        // split.failed when the voice cannot be cut -- and only then is the engine
+        // emptied for the cold utterance. Both are written once per voice, so this
+        // waits on work that is already running, never on a later utterance.
+        val splitDir = PiperVoices.voiceDir(ctx, key)
+        val splitUntil = System.currentTimeMillis() + SPLIT_WAIT_MS
+        while (System.currentTimeMillis() < splitUntil &&
+            !File(splitDir, "split.json").isFile && !File(splitDir, "split.failed").isFile) Thread.sleep(200)
+        val split = PiperVoices.splitInfo(ctx, key) != null
         PiperEngine.trim()
         Thread.sleep(200)
 
@@ -164,6 +179,10 @@ class TtsLatencyTest {
             .put("voice", JSONObject().put("key", key).put("bytes", voiceBytes)
                 .put("quality", voice.quality))
             .put("rounds", ROUNDS)
+            // Whether this run spoke the split halves or the whole model: a voice that
+            // cannot be cut reads whole, and two runs on different paths are not a
+            // comparison of their files.
+            .put("split", split)
             .put("texts", JSONObject().also { o -> texts.forEach { (name, text) -> o.put(name, text) } })
             .put("cold", JSONObject().put("ttfa", coldTtfa).put("total", rows.first { it.phase == "cold" }.totalMs)
                 .put("audio", rows.first { it.phase == "cold" }.audioMs))
@@ -195,6 +214,25 @@ class TtsLatencyTest {
         // broken harness, not a fast one.
         assertTrue("the warmup utterance did not speak: ${warmup.error.get()}", warmup.error.get() == null)
         for (row in rows) assertTrue("${row.case}/${row.phase} did not speak: ${row.error}", row.error == null)
+    }
+
+    // THE VOICE, INSTALLED THE WAY THE APP INSTALLS IT, AND NOTHING ELSE (2026-12-23).
+    // tools/verify/ttslatency/fp16.sh needs eSpeak NG's data on the phone, and the app's
+    // own download is what puts it there (PiperVoices.download -> PiperEngine.awaitLanguage).
+    // An install written with `run-as` leaves that data out, which is why the first fp16
+    // run failed in both phases with "eSpeak NG has no voice en-us (-4)" and measured
+    // nothing. So the harness asks for this test first: it downloads one voice through
+    // the app, which leaves the eSpeak data, the config and voice.json in place, and the
+    // harness then swaps only the model file between its two phases.
+    @Test
+    fun installVoiceOnly() {
+        assumeTrue(
+            "SKIPPED, not passed: this run did not ask for a voice install " +
+                "(pass -e evInstallVoice 1)",
+            InstrumentationRegistry.getArguments().getString("evInstallVoice") == "1")
+        val voice = ensureVoice()
+        println("EVLATENCY voice installed by the app: " + voice.key)
+        android.util.Log.i("EVLATENCY", "voice installed by the app: " + voice.key)
     }
 
     // ----- one utterance -------------------------------------------------------
@@ -362,6 +400,9 @@ class TtsLatencyTest {
         // maximum of five numbers wearing its name.
         const val ROUNDS = 10
         const val WAIT_S = 90L
+        // Long enough for the cut of a 20 MB voice on an emulator (seconds, measured
+        // 2-20 s), short enough that a voice that never cuts does not hold the run.
+        const val SPLIT_WAIT_MS = 120_000L
         const val CATALOG_TIMEOUT_MS = 60_000L
         const val DOWNLOAD_TIMEOUT_MS = 300_000L
         const val MAX_DOWNLOAD_BYTES = 80_000_000L
