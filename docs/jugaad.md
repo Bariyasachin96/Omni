@@ -515,21 +515,44 @@ count of 2.
 latency branch: thread the locale, do not cache it; nothing here duplicates it)
 
 ### J-20 — The keep-alive loop polls every 100 ms
-**Where** `EasyVoiceTtsService.kt:6255-6262`
+**Where** `EasyVoiceTtsService.kt:6355-6367`
 **The workaround** with "Keep alive" on, a loop feeds 32 bytes of silence and then
 `synchronized(syncLock) { syncLock.wait(100) }`, waking ten times a second for as
 long as the utterance lasts. The comment beside it is AutoTTS's behaviour, byte
 for byte.
 **Why it is there** the callback needs a steady trickle to stay open, and AutoTTS
 polls.
-**If it is fixed** the callback's own `audioAvailable` return is the back-pressure
-signal already: feed until it refuses, then wait on the same monitor the rest of
-the file uses (`notifyAll` on utterance end and on stop), with the 100 ms as the
-timeout rather than the cadence. Speech is unchanged; the wake-ups drop from ten a
-second to the number of times the buffer actually drains.
-**Risk** medium: this is the path that keeps a screen reader's audio session open.
-Needs the latency harness and a device run with a long utterance.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** The first version of this
+entry said "wait on the monitor instead of the clock", and that is not enough: the
+wait would still time out every 100 ms because nothing notifies during a normal
+utterance. The real question is what the trickle is *for*, and the design has to
+answer it before the constant can move.
+1. **State the policy, do not imply it.** The loop writes one 32-byte block per
+   100 ms — 320 B/s, far below any audio rate — so the callback stays unfinished
+   without adding audible delay. That sentence belongs in the comment, because it
+   is the only thing that makes 100 ms defensible.
+2. **Measure the longest safe gap, on a device.** The bound is not ours to
+   reason about: it is how long the reader's own synthesis callback can go
+   unfed before the framework ends the utterance. Instrument a build with the
+   interval as a variable (1 s, 500 ms, 250 ms, 100 ms), read a long utterance
+   with each, and record whether the utterance ends early, whether speech is cut,
+   and the wake count. That measurement is the whole design; without it, any new
+   number is the same guess with a different value.
+3. **Then set the constant to a safe fraction of it**, keep `syncLock.wait(...)`
+   so a stop or an utterance end wakes the loop at once (those paths already
+   `notifyAll`: `:367`, `:571`, `:576`, `:3708`), and keep the interval as the
+   wait's *timeout* rather than its cadence.
+4. **One behaviour to fix on the way**: today any non-`SUCCESS` from
+   `audioAvailable` breaks out of the keep-alive for the rest of the utterance.
+   The callback being full is the one case where waiting is the right answer, so
+   the loop should distinguish "full, wait" from "gone, stop".
+**What could break** everything about a screen reader's audio session: this is the
+loop that keeps it open. That is why it is a device measurement first.
+**Test that would settle it** the latency harness (`tools/verify/ttslatency`) for
+the timings, plus a device run with keep-alive on, a 30-second utterance, and the
+wake count read from the log.
+**Risk** medium-high.
+**State** PROPOSAL — not coded; the measurement in step 2 needs a device.
 
 ### J-21 — A 30 s watchdog gives up on an engine's init
 **Where** `EasyVoiceTtsService.kt:2655-2672`
@@ -548,7 +571,7 @@ refuses to start.
 **State** OPEN
 
 ### J-22 — The scan gives an engine 30 s and one blind retry
-**Where** `EngineFinder.kt:1090` (`postDelayed(timeout, 30000L)`), `:1104-1115`
+**Where** `EngineFinder.kt:1084` (`postDelayed(timeout, 30000L)`), `:1098-1109`
 (`retryOrFail`)
 **The workaround** a scan step waits 30 s for `getVoices`, then drops the engine;
 any failure gets exactly one more attempt, with the same 30 s.
@@ -556,25 +579,61 @@ any failure gets exactly one more attempt, with the same 30 s.
 frozen engine, `SUCCESS` before the voice list is loaded) and the earlier defect
 (one failure removed the engine from the persisted list, so its languages went
 silent).
-**If it is fixed** the platform reports the two events this wait is guessing at:
-`TextToSpeech.OnInitListener` with `ERROR`/`SUCCESS`, and the connection state.
-A step should end on the event and keep the 30 s only as a bound; the retry then
-becomes "the engine said ERROR" rather than "something took too long".
-**Risk** medium: the scan decides which engines are bound and which languages are
-listed. Harness: the emulator matrix (`tools/ci/`) and a phone with a disabled
-engine.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** A step has four outcomes today
+and treats three of them the same way: `onInit` ERROR, `onInit` SUCCESS with an
+empty voice list, and no answer at all. The design separates them, because the
+platform already does:
+1. **`onInit` ERROR ends the step at once.** The engine has spoken: it is not
+   going to answer. No retry, one log line with the error, and the engine is
+   marked `notFound` for this scan — which the persisted list already knows how
+   to keep (that is what `notFound` is for).
+2. **`onInit` SUCCESS with an empty list gets a short bounded wait, not a
+   retry.** This is the "reports SUCCESS before its voices are loaded" case the
+   comment names; it is not a failure, so re-binding is the wrong tool. Poll
+   `getVoices()` at 250 ms up to 2 s, then treat it as failed for this scan.
+   Two seconds, not thirty: the engine has already answered.
+3. **No answer at all keeps the 30 s**, which is then an honest bound rather than
+   a guess, and the step logs that it was the bound that fired.
+4. **The retry becomes "the engine said ERROR"**, one attempt, with the reason
+   carried into the log line instead of the current "failed (why), retrying once".
+**What could break** the scan decides which engines are bound and which languages
+are listed, and a step that ends too early drops an engine whose languages then
+go silent until a later scan (the defect the retry was added for). The 250 ms/2 s
+numbers in step 2 are the only new guesses and they are bounded by measurement:
+log the delay each engine actually needed for a week of the owner's use, then set
+them.
+**Test that would settle it** the emulator matrix with an engine that (a) is
+disabled, (b) is installed but frozen (`adb shell am force-stop` on its package
+between scans), (c) answers SUCCESS with an empty list — plus the persist harness
+on the result, since a wrong outcome writes the wrong list.
+**Risk** medium.
+**State** PROPOSAL — not coded; needs the emulator matrix.
 
 ### J-23 — The scan's 180 s watchdog
-**Where** `EngineFinder.kt:837` (`ScanYield(..., 180000L, ...)`), `ScanYield.kt`
+**Where** `EngineFinder.kt:835` (`ScanYield(..., 180000L, ...)`), `ScanYield.kt`
 **The workaround** a wall-clock budget for the walk, paused while the walk yields
 to speech.
 **Why it is there** a stuck walk must end, and the watchdog is the only bound.
-**If it is fixed** with J-22 the walk's steps end on events, so the watchdog
-becomes a backstop rather than the mechanism; it can then be stated in terms of
-"steps that never answered" instead of a duration.
+**Proposal (design only, 2026-12-23 — not code).** The 180 s is not derived from
+anything: with seven engines at the per-step bound of 30 s (J-22), a legitimate
+walk can take 210 s and the watchdog cuts it at 180 — the walk is finalised with
+engines unread, and the list it persists is the one that loses them. That is the
+failure the retry in J-22 was added for, arriving through the watchdog instead.
+1. **Derive the budget**: `engines × per-step bound + slack`, computed when the
+   walk starts (7 engines × 30 s + 30 s = 240 s), so it cannot fire before a
+   legitimate walk could finish. It still pauses while the walk yields to speech
+   (that part is right and stays).
+2. **Report what was outstanding when it fires**: the engine and the reason, so a
+   fired watchdog is evidence rather than a silent truncation.
+3. **After J-22** most steps end on an event, so the budget is a backstop; the
+   derivation above is what makes it a correct one.
+**What could break** nothing if the derivation is right; if it is wrong the walk
+runs longer than today, which costs a scan's tail rather than a lost engine.
+**Test that would settle it** the scan harness with a deliberately stuck engine
+(`EngineFinder`'s own timeout path) and a walk of the largest real engine list,
+asserting every engine is either read or reported.
 **Risk** medium, and it goes with J-22.
-**State** OPEN
+**State** PROPOSAL — not coded; needs the scan harness.
 
 ### J-24 — An 800 ms cache of the foreground package
 **Where** `EasyVoiceTtsService.kt:6914` (`FG_CACHE_MS = 800L`), `:7037-7044`
