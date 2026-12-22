@@ -182,6 +182,13 @@ jobs:
           # written and never be found.
           cache-disabled: true
 
+      # THE UNIT TESTS RUN BEFORE THE BUILD (2026-12-22). A broken unit test
+      # should stop the run in seconds, not after a full native build. The
+      # script prints the counts per module and fails the step if any test
+      # failed, so a red test cannot reach the release below.
+      - name: Unit tests
+        run: bash tools/ci/unit-tests.sh
+
       # THE OWNER'S RELEASE KEY (2026-10-14: "aage se ... sabhi file ko naya wala
       # keyStore se"): alias sachin, CN=Sachin Baria, certificate SHA-256
       # 1E:37:9A:EF:...:E0:B6:81:9B. It lives here, as the previous key did, not

@@ -641,6 +641,9 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // UNIT TESTS (2026-12-22): JUnit 4, which Gradle's built-in
+    // testDebugUnitTest/testReleaseUnitTest run. The version lives in the catalog.
+    testImplementation(libs.junit)
     // Supplies the empty activity createAndroidComposeRule<ComponentActivity>()
     // launches; debug-only, so it never reaches the release APK.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
