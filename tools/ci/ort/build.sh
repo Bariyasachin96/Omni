@@ -39,6 +39,15 @@
 # loaded and as ORT_ENABLE_ALL optimizes it, has a kernel in the reduced build
 # (40,205 nodes, 0 missing; a config without CumSum is caught).
 #
+# PROVE IT: tools/verify/ortreduced/run.sh builds this operator set for the machine
+# it runs on (Linux x86_64, ONNX Runtime's own build.py, the same flags without the
+# Android ones and without LTO, which changes no kernel), opens the harness's voices
+# on it, refuses an operator outside the set (Det -> ORT_NOT_IMPLEMENTED), and runs
+# tools/verify/piper/run.sh on it (EV_ORT_NATIVE): the app's own Piper code against
+# Piper itself on the official runtime, sample for sample. Run tools/bootstrap.sh
+# and tools/verify/piper/run.sh once first, so the harness has its models. After a
+# change to ops.config or to this script that is the check, not a fresh APK.
+#
 # The result is a Maven repository holding the official coordinates
 # (package_aar.py: the official package with our two native libraries), which
 # Gradle takes when given -PevOrtRepo=<that dir> (settings.gradle.kts).
