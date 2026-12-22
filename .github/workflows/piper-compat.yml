@@ -28,8 +28,15 @@ name: Piper on the oldest Android
 # An arm64 API 24 image would need full CPU emulation and take longer than the
 # whole build, which is why the host ABI is built for this job alone. Nothing
 # here publishes, tags or uploads anything.
+# A workflow_dispatch workflow is only listed in the Actions tab once it exists
+# on the DEFAULT branch, and this one does not: main carries no app code, so the
+# work lives on instinct/integration and its branches. Until this file is on
+# main, a push to this one branch is what starts it -- which is also the right
+# trigger for what it proves, since it is about the code in that push.
 on:
   workflow_dispatch:
+  push:
+    branches: ['instinct/piper-compat']
 
 permissions:
   contents: read
