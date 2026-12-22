@@ -169,7 +169,12 @@ commit_seed() {
   local d k
   k=$(key)
   d=$PREBUILT/$k
-  [ -f "$PREBUILT/SEED" ] || { echo "commit-seed: no ${PREBUILT#"$ROOT"/}/SEED -- this run was not asked to seed" >&2; return 1; }
+  if [ ! -f "$PREBUILT/SEED" ]; then
+    # Every build runs this step (the workflow cannot ask it whether SEED is
+    # there without a guess), and almost every build has nothing to seed.
+    echo "commit-seed: no ${PREBUILT#"$ROOT"/}/SEED -- this run was not asked to seed anything"
+    return 0
+  fi
   : "${GITHUB_REF_NAME:?commit-seed runs in CI, where the branch is known}"
   verify "$d"
   rm -f "$PREBUILT/SEED"
