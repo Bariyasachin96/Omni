@@ -56,7 +56,7 @@ class PlaybackParams {
 }
 object Build {
     object VERSION { @JvmField var SDK_INT = 30 }
-    object VERSION_CODES { const val S = 31 }
+    object VERSION_CODES { const val S = 31; const val O = 26 }
 }
 object Process { const val THREAD_PRIORITY_AUDIO = -16 }
 annotation class RequiresApi(val api: Int)
@@ -140,6 +140,9 @@ object Heard {
 class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, val capacity: Int) {
     companion object {
         const val STATE_INITIALIZED = 1
+        // API 26, the mode the player asks for: the fake records nothing, it only
+        // has to exist for the real InAppPlayer to compile against it.
+        const val PERFORMANCE_MODE_LOW_LATENCY = 1
         const val PLAYSTATE_STOPPED = 1; const val PLAYSTATE_PAUSED = 2; const val PLAYSTATE_PLAYING = 3
         const val SUCCESS = 0
         const val MODE_STREAM = 1
@@ -155,6 +158,7 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
         fun setAudioFormat(x: AudioFormat.Format): Builder { f = x; return this }
         fun setBufferSizeInBytes(b: Int): Builder { size = b; return this }
         fun setTransferMode(m: Int) = this
+        fun setPerformanceMode(m: Int) = this
         fun build(): AudioTrack { created++; return AudioTrack(a, f.rate, size / 2).also { all.add(it) } }
     }
     interface OnPlaybackPositionUpdateListener {
@@ -176,6 +180,7 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
     private var listener: OnPlaybackPositionUpdateListener? = null
     private var handler: Handler? = null
     var paddedFrames = 0L                  // silence written by the player
+    var underrunMs = 0.0                   // time a playing track had nothing to play
     val bufferCapacityInFrames: Int get() = capacity
     val playbackHeadPosition: Int get() { advance(); return played.toInt() }
     var notificationMarkerPosition: Int
@@ -209,7 +214,7 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
                     t += dt; played += n; budget -= n; r[1] -= n
                     if (r[1] == 0L) runs.removeFirst()
                 }
-                if (runs.isEmpty()) frac = 0.0      // an underrun: nothing waits to be played
+                if (runs.isEmpty()) { frac = 0.0; if (filled) underrunMs += (now - lastT) }   // an underrun: nothing waits to be played
             }
         }
         lastT = now

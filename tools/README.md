@@ -83,8 +83,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/langcodes/run.sh        # ~5 s,    283 CLD2 language codes
     tools/verify/speechtext/run.sh [cases.tsv]  # ~15 s, what Hindi and English SOUND like through Piper:
                                          #   the app's chunks phonemised by eSpeak NG at the APK's commit, before
-                                         #   and after piper_text.h (abbreviations, dates, the rupee sign, the
-                                         #   Hindi decimal)
+                                         #   and after PiperText.prepare (abbreviations, dates, the rupee sign,
+                                         #   the Hindi decimal), whose cases.tsv third column is what the
+                                         #   emulator test PiperTextTest asserts
     tools/verify/streamsched/run.sh [n] [ref]  # ~1 min, the stream clock's chunk sizes, ref (libpiper's rule) vs tree,
     tools/verify/audiofocus/run.sh         # ~15 s,  the app's own sound on a model of AOSP's focus stack: duck,
                                            #   pause for a call, resume, give the audio back; 20,000 histories per sound

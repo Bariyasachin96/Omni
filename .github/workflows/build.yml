@@ -434,7 +434,12 @@ jobs:
 
           This is every tracked file at that commit, straight out of git, so it
           builds the APK published in the same release. Build it with:
-            ./gradlew assembleRelease -PevAbiSplit
+            EV_BUILD_NUMBER=$n ./gradlew assembleRelease -PevAbiSplit
+          EV_BUILD_NUMBER is that APK's versionCode, and it is this build's run
+          number, written above. A release build refuses to run without it
+          (2026-12-23): the fallback is 1, and a versionCode 1 cannot install
+          over a build already on the phone. For a local build any number above
+          the one installed works.
           INFO
           git archive --format=zip -9 \
             --prefix="EasyVoice-$n-source/" \

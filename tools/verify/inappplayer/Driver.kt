@@ -239,6 +239,14 @@ class OldP(val run: () -> Run) : P {
         override val pitch = c.pitch
         override val volume = c.volume
         override val speed = 1f
+        // The Item interface grew these two with the held chunks (2026-12-08); the
+        // old player here never holds one and is never taken back, so they answer
+        // as an item that is always its own turn and never cancelled. They exist so
+        // the harness can compare the tree against a ref that already has them
+        // (2026-12-22: the default ref c6fd349~1 predates them, and comparing
+        // against HEAD is what a before/after run of the same tree needs).
+        override val released = true
+        override val cancelled = false
     }
     val items = HashMap<Chunk, It>()
     fun of(c: Chunk) = items.getOrPut(c) { It(c) }
@@ -251,7 +259,7 @@ class OldP(val run: () -> Run) : P {
 }
 
 class Result(val recs: List<Rec>, val heard: Map<Int, Heard.Span>, val order: List<Int>, val silence: Long,
-             val created: Int, val padded: Long, val errors: Int)
+             val created: Int, val padded: Long, val underrunMs: Double, val errors: Int)
 
 fun runIt(sc: Scn, newCode: Boolean): Result {
     Clock.reset(); Heard.reset()
@@ -267,7 +275,7 @@ fun runIt(sc: Scn, newCode: Boolean): Result {
     // the last frames heard: let every track play out
     for (t in AudioTrack.all) t.playbackHeadPosition
     return Result(run.recs, Heard.spans.mapValues { Heard.Span(it.value.first, it.value.last, it.value.frames) },
-        ArrayList(Heard.order), Heard.silence, AudioTrack.created, AudioTrack.all.sumOf { it.paddedFrames }, EasyVoiceLogger.errors.size)
+        ArrayList(Heard.order), Heard.silence, AudioTrack.created, AudioTrack.all.sumOf { it.paddedFrames }, AudioTrack.all.sumOf { it.underrunMs }, EasyVoiceLogger.errors.size)
 }
 
 fun check(sc: Scn, res: Result, run: Run? = null): String? {
@@ -335,6 +343,7 @@ fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 20000
     var bad = 0; var cases = 0; var equal = 0; var compared = 0
     var heldHeard = 0; var gapOld = 0.0; var gapNew = 0.0; var paddedOld = 0L; var paddedNew = 0L
+    var underOld = 0.0; var underNew = 0.0
     var tracksOld = 0; var tracksNew = 0
     for (seed in 1..n) {
         for (sdk in listOf(30, 31)) {
@@ -351,7 +360,7 @@ fun main(args: Array<String>) {
             if (!Clock.runUntilIdle()) { bad++; println("seed $seed sdk $sdk: runaway"); continue }
             for (t in AudioTrack.all) t.playbackHeadPosition
             val res = Result(runRef.recs, HashMap(Heard.spans), ArrayList(Heard.order), Heard.silence, AudioTrack.created,
-                AudioTrack.all.sumOf { it.paddedFrames }, EasyVoiceLogger.errors.size)
+                AudioTrack.all.sumOf { it.paddedFrames }, AudioTrack.all.sumOf { it.underrunMs }, EasyVoiceLogger.errors.size)
             cases++
             heldHeard += sc.chunks.count { it.held && res.heard.containsKey(it.n) }
             val why = check(sc, res, runRef)
@@ -388,6 +397,8 @@ fun main(args: Array<String>) {
                 val s4o = Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 30)
                 val s4n = Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 31)
                 paddedOld += runIt(s4o, true).padded; paddedNew += runIt(s4n, true).padded
+                underOld += runIt(Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 30), false).underrunMs
+                underNew += runIt(Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 31), true).underrunMs
             }
         }
     }
@@ -397,5 +408,6 @@ fun main(args: Array<String>) {
     println("  silence between the chunks of an utterance, handed when the one before ended vs queued ahead: %.0f ms vs %.0f ms".format(gapOld, gapNew))
     println("  tracks made over the same scenarios with two voice rates: old player $tracksOld, new player $tracksNew")
     println("  silence added after short chunks (one rate): Android 11 $paddedOld frames, Android 12 $paddedNew frames")
+    println("  underrun time (a playing track with nothing to play, same scenarios): old %.0f ms, new %.0f ms".format(underOld, underNew))
     if (bad > 0) kotlin.system.exitProcess(1)
 }

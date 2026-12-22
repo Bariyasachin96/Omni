@@ -764,10 +764,17 @@ echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(de
 # failed-over Google client at once (FailoverTextToSpeech.setTtsEngine ->
 # attemptTtsShutdown) while nothing of ours was bound to Google yet, so Google's
 # service was destroyed mid-sentence and re-created by our bind. Every recall
-# is made by the service itself (`this`), which runs only after onCreate has
-# bound the engines: onStartCommand (the start's EXTRA_RECALL, or Android's
-# restart) and the end of the startup walk. Screens and the update receiver go
-# through recallWhenBound, which starts the service. Comments are stripped.
+# is made by the service itself (`this`). Screens and the update receiver go
+# through recallWhenBound, which starts the service.
+#
+# Owner, 2026-12-23: "jaise hi main application ko update karta hun ... turant
+# Google TTS mar jata hai". A start used to recall straight from onStartCommand,
+# which runs right after onCreate -- and onCreate binds only the first wave, so
+# every engine outside it had no binding and no started service at that instant
+# and the recall tore it down. A start now asks recallWhenEveryEngineIsHeld,
+# which recalls only once the walk has held every engine (its end does), and the
+# empty-walk branch no longer recalls either: it holds nothing. Comments are
+# stripped.
 f37=""
 for f in $KT/*.kt; do
   [ "$(basename "$f")" = EasyVoiceTtsService.kt ] && continue
@@ -776,8 +783,22 @@ done
 svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 other=$(echo "$svc" | grep 'recallScreenReader(' | grep -v 'fun recallScreenReader(' | grep -v 'recallScreenReader(this, ' || true)
 [ -z "$other" ] || f37="$f37 a recall from outside the running service: $(echo "$other" | head -1 | sed 's/^ *//');"
-echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }' \
-  || f37="$f37 onStartCommand does not make the recall it is asked for;"
+# onStartCommand ASKS for the recall; it does not make it. The walk's end does.
+echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' \
+  || f37="$f37 onStartCommand does not ask for the recall it is asked for;"
+osc=$(echo "$svc" | sed -n '/override fun onStartCommand/,/^    }/p')
+printf '%s\n' "$osc" | grep -q 'recallScreenReader(' \
+  && f37="$f37 onStartCommand-recalls-the-reader-before-the-engines-are-held;"
+# The gate itself: nothing before the walk has held every engine, nothing for an empty pool.
+echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
+  | grep -q 'if (initializingIndex < walkList.size || enginePool.isEmpty())' \
+  || f37="$f37 the-recall-does-not-wait-for-the-walk;"
+# And the walk's own end is still where it is made.
+echo "$svc" | grep -q 'recallScreenReader(this, "its engines are ready")' \
+  || f37="$f37 the-walk's-end-does-not-recall-the-reader;"
+# The empty walk recalls nothing: it holds nothing.
+echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | grep -q 'recallScreenReader(' \
+  && f37="$f37 the-empty-walk-still-recalls-the-reader;"
 [ -z "$f37" ] \
   && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
   || bad "#37$f37"
@@ -1380,6 +1401,21 @@ buildstray=$(cat app/src/main/cpp/CMakeLists.txt .github/workflows/build.yml |
 [ -z "$buildstray" ] \
   && ok "no CLD3 or protobuf input in CMakeLists or build.yml" \
   || bad "a CLD3/protobuf build input is back: $buildstray"
+# --- 59. no numbered copy of a file in the tree -----------------------------
+# "EasyVoiceTtsService (2).kt" compiles BESIDE the original: the copy declares the
+# same class and the build stops on the redeclaration, while the real file keeps
+# the old body -- so the change looks made and is not. It has cost three red runs
+# (AudioFocus (2)/(3).kt, then EasyVoiceTtsService (2).kt and PiperText (2).kt on
+# 2026-12-23). tools/check/stray-copies.sh reads TRACKED files only, so build
+# output and harness downloads cannot trip it; an untracked copy cannot break a
+# build either.
+if copies=$(bash tools/check/stray-copies.sh 2>&1); then
+  ok "#59 $(echo "$copies" | tail -1 | sed 's/^  //')"
+else
+  bad "#59 a numbered copy of a file is in the tree -- it compiles beside the original"
+  echo "$copies" | sed 's/^/        /'
+fi
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

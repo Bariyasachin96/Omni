@@ -364,8 +364,12 @@ run "#37 opening the app recalls the reader before Easy Voice holds its engines"
     "sed -i 's/EasyVoiceTtsService.recallWhenBound(this, \"app opened\")/EasyVoiceTtsService.recallScreenReader(this, \"app opened\")/' $K/MainActivity.kt"
 run "#37 the update recalls the reader before the service starts" "#37" \
     "sed -i 's/^            recallWhenBound(app, \"Easy Voice was updated\")$/            recallScreenReader(app, \"Easy Voice was updated\")\\n&/' $K/EasyVoiceTtsService.kt"
+run "#37 the recall no longer waits for the walk" "#37" \
+    "sed -i 's/if (initializingIndex < walkList.size || enginePool.isEmpty()) {/if (false) {/' $K/EasyVoiceTtsService.kt"
+run "#37 the empty walk recalls the reader with nothing held" "#37" \
+    "sed -i 's/^            startupScan()$/            startupScan(); recallScreenReader(this, \"its engines are ready\")/' $K/EasyVoiceTtsService.kt"
 run "#37 the asked-for recall is never made" "#37" \
-    "sed -i 's/intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }/intent?.getStringExtra(EXTRA_RECALL)/' $K/EasyVoiceTtsService.kt"
+    "sed -i 's/intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }/intent?.getStringExtra(EXTRA_RECALL)/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

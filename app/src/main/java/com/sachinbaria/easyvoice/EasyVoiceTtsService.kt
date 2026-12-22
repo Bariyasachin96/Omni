@@ -911,18 +911,56 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (intent == null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Android restarted Easy Voice after its process was killed")
-                recallScreenReader(this, "restarted after a kill")
+                recallWhenEveryEngineIsHeld("restarted after a kill")
             }
-            // After onCreate, so our keep-alive bindings to the engines are in
-            // place before the reader lets go of the one it failed over to
-            // (recallWhenBound).
-            intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }
+            intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStartCommand: " + ex.toString())
         }
         return START_STICKY
     }
-    override fun onTaskRemoved(rootIntent: android.content.Intent?) { super.onTaskRemoved(rootIntent) }
+    // THE RECALL WAITS FOR THE WHOLE WALK, NOT FOR onCreate (owner, 2026-12-23:
+    // "jaise hi main application ko update karta hun ... turant Google TTS mar
+    // jata hai, vo bind hi nahin ho pata").
+    //
+    // onCreate binds only the FIRST wave: the engines a language is set up on
+    // (startNextInitEngine -> startEngineClient). Every other installed engine
+    // is bound later, and only once EVERY first-wave init has landed
+    // (initFinished -> startEngineClient, when initializingIndex reaches
+    // firstWaveSize). onCreate and onStartCommand are back-to-back messages on
+    // the main looper (handleCreateService, then handleServiceArgs), and each
+    // first-wave init is a binder round trip through the system's TTS manager,
+    // so the second wave is certainly not bound when the start's recall runs.
+    //
+    // What that costs is docs/INVARIANTS.md #45 and #49, read in AOSP: the recall
+    // (notifyChange of TTS_DEFAULT_SYNTH) reaches TalkBack's
+    // FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine, whose first act is
+    // attemptTtsShutdown on the client it failed over to; and ActiveServices
+    // brings a service that is neither STARTED nor bound down at once
+    // (bringDownServiceIfNeededLocked -> isServiceNeededLocked). The engine torn
+    // down mid-sentence is the one that comes back refusing every language and
+    // never answering -- the reported symptom, on every engine the walk had not
+    // reached yet.
+    //
+    // So a start does not recall by itself: the walk's own end does, and it is
+    // the first moment every engine the walk knows is bound. A warm process (the
+    // walk long over) recalls at once, which is what a screen opening the app
+    // needs. An empty pool recalls nothing: calling the reader back with no
+    // engine of ours behind it is the same teardown with nothing to lose.
+    //
+    // THE TRADE, stated: an engine whose init never lands holds the recall back
+    // until its own 30 s watchdog gives up (startEngineClient's postDelayed), so
+    // a reader that failed over can wait that much longer than it used to. That
+    // is the price of never calling it back before we hold anything, and it is
+    // the right way round: late speech is recoverable, an engine torn down under
+    // its own sentence is not.
+    private fun recallWhenEveryEngineIsHeld(why: String) {
+        if (initializingIndex < walkList.size || enginePool.isEmpty()) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "the walk has not held every engine yet -- no recall (" + why + ")" }
+            return
+        }
+        recallScreenReader(this, why)
+    }
 
     // ==========================================================================
     //  THE ENGINE POOL
@@ -2152,7 +2190,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         secondWave = (0 until count).filter { it !in first }
         firstWaveSize = first.size
         for (myIndex in first) startEngineClient(myIndex)
-        if (count == 0) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan(); recallScreenReader(this, "its engines are ready") }
+        if (count == 0) {
+            // No engine to hold: the scan is asked for, the reader is NOT called
+            // back (recallWhenEveryEngineIsHeld). A reader told to come back with
+            // nothing of ours behind it is the teardown that silences the engine
+            // it leaves -- the same rule, at the one branch that had no engine to
+            // point at. startupScan's result can fill the pool later, and the
+            // walk's end recalls then.
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }
+            startupScan()
+        }
     }
     // Indices of walk to start first: every engine a language is set up on,
     // in walk order. None of them installed -> all of them, the old behaviour.
@@ -3549,7 +3596,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onLoadVoice(name: String?): Int {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onLoadVoice " + name }
-        lastLoadedVoiceName = name ?: ""
         val locale = parseVoiceNameAsLocale(name)
         if (locale == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -error" }; return TextToSpeech.ERROR }
         val iso3Lang = localeIso3(locale)
@@ -3773,12 +3819,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val rebuiltEngineList = ArrayList<String>()
             val isGoogleMode = modeInt == 3
             val defaultEngine = LangStore.engineFor(localeIso3(), if (isGoogleMode) 3 else 0)
-            var index = 0
-            while (true) {
-                val pkg = stored[stringPreferencesKey("engine_$index")] ?: ""
-                if (pkg.isEmpty() || pkg == "end") break
+            for (pkg in LangStore.storedList(stored, "engine_", "end")) {
                 if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)
-                index++
             }
             // NEVER A CLIENT FOR AN IN-APP VOICE (2026-11-25). The phone language set
             // up on a Piper voice made it the "default engine" here,
@@ -3802,18 +3844,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(this) {
             if (!voiceList.isEmpty()) return
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoices" }
-            var index = 0
-            while (true) {
-                val voice = stored[stringPreferencesKey("voice_$index")] ?: ""
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
-                // The terminator. "Use dedicated engines" stored beside it is read by
-                // LangStore.loadFlags (ensureSettings, above in loadAllSettings) in every
-                // process; reading it again here put the stored copy over a change
-                // still on its way to the file (2026-12-16).
-                if (voice.isEmpty()) return
-                voiceList.add(voice)
-                index++
-            }
+            // The terminator is the empty value. "Use dedicated engines" stored
+            // beside it is read by LangStore.loadFlags (ensureSettings, above in
+            // loadAllSettings) in every process; reading it again here put the
+            // stored copy over a change still on its way to the file (2026-12-16).
+            val voices = LangStore.storedList(stored, "voice_", "")
+            for (voice in voices) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
+            voiceList.addAll(voices)
         }
     }
     // Per utterance. Detect sets only -- pushing the hints from here was a
@@ -6387,8 +6424,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         // Each instance's serial (orderOf), rising for the life of the process.
         private val nextInstanceSerial = java.util.concurrent.atomic.AtomicInteger()
-        // ADPF's required target for one utterance's work (see boostSynthesisThread):
-        // under it the scheduler eases off, over it it raises the CPU floor.
+        // ADPF's target for one utterance's work (see boostSynthesisThread): under
+        // it the scheduler eases off, over it it raises the CPU floor.
+        //
+        // 1 ms IS A CHOSEN TARGET, NOT A MEASURED ONE AND NOT A PLATFORM CONSTANT
+        // (2026-12-23). The session's work is measured from entering
+        // onSynthesizeText to the first speak() the engine accepts, and nothing
+        // waits on this number - it only decides how eagerly the scheduler helps.
+        // The app already reports each utterance's actual duration back
+        // (reportWork31); nothing reads those reports out or compares them with
+        // this target, and that comparison is what would settle the value.
         const val HINT_TARGET_NANOS = 1_000_000L
         // True while onSynthesizeText runs (there is one synthesis thread).
         @Volatile @JvmStatic var synthesizingNow = false
@@ -6857,13 +6902,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var engineList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var voiceList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var dedicatedEnginesFlag = false
-        // AutoTtsService's static `m0` (declared at :114, zeroed at :169), which
-        // onLoadVoice assigns and NOTHING in the app ever reads -- do not confuse
-        // it with the method `m0(String)` at :1503, which is a different member
-        // with the same letter. Written here for the same reason: it is dead in
-        // AutoTTS, so it stays dead here rather than being deleted or given a
-        // reader we invented.
-        @JvmField var lastLoadedVoiceName = ""
         // @Volatile ADDED ON THE OWNER'S OVERRIDE (2026-09-10). This file used
         // to record it as "left alone deliberately" because AutoTTS's K is a
         // plain static and rule 5 forbids a "defensive" change. The owner has

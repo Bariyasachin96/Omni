@@ -48,11 +48,6 @@ object PiperNative {
     // into the data directory espeakInit named: 0 on success
     // (PiperEngine.ensureLanguage).
     @JvmStatic external fun espeakCompile(dir: ByteArray, name: ByteArray): Int
-    // The text espeakPhonemes is given, with the Piper path's own rules applied
-    // (app/src/main/cpp/piper_text.h): an abbreviation is a word and not a full
-    // stop, a numeric date is a date, ₹ is rupees, and the Hindi decimal is
-    // दशमलव. null: nothing in this text needed changing.
-    @JvmStatic external fun prepareText(text: ByteArray): ByteArray?
 }
 
 // ==========================================================================
@@ -398,7 +393,7 @@ object PiperEngine {
     private fun scheduleSplit(ctx: Context, key: String, config: Config) {
         if (PiperVoices.splitFailed(ctx, key) || !splitTried.add(key)) return
         val ids = try {
-            pieces(config, phonemize(ctx, config, PiperVoices.calibrationText(ctx, key))).firstOrNull()
+            pieces(config, phonemize(ctx, config, PiperVoices.calibrationText(ctx, key), key)).firstOrNull()
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper split " + key + ": " + ex.toString())
             null
@@ -758,7 +753,27 @@ object PiperEngine {
     }
 
     // Phonemes grouped by sentence (Piper's PiperVoice.phonemize).
-    private fun phonemize(ctx: Context, config: Config, text: String): List<List<String>> {
+    // The locale a chunk is written out in: the voice's own, from its key
+    // ("hi_IN-rohan-medium" -> hi_IN), else its eSpeak voice's language.
+    private fun localeOfVoice(key: String, config: Config): java.util.Locale {
+        val code = key.substringBefore('-')
+        if (code.contains('_')) {
+            // Locale.Builder, not the two-argument constructor: that one is
+            // deprecated and CI compiles with -Werror (run #1135 caught it).
+            val parts = code.split('_')
+            val region = parts.getOrElse(1) { "" }
+            try {
+                val builder = java.util.Locale.Builder().setLanguage(parts[0])
+                if (region.isNotEmpty()) builder.setRegion(region)
+                return builder.build()
+            } catch (_: java.util.IllformedLocaleException) {
+                // A malformed key falls through to the eSpeak voice's language.
+            }
+        }
+        return java.util.Locale.forLanguageTag(config.espeakVoice.ifEmpty { "en" })
+    }
+
+    private fun phonemize(ctx: Context, config: Config, text: String, key: String = ""): List<List<String>> {
         if (config.phonemeType == "text") return listOf(codePoints(Normalizer.normalize(text, Normalizer.Form.NFD)))
         if (!ensureEspeak(ctx)) throw IllegalStateException("eSpeak NG is not ready")
         if (espeakVoiceSet != config.espeakVoice) {
@@ -767,14 +782,13 @@ object PiperEngine {
             espeakVoiceSet = config.espeakVoice
         }
         // A NUL would end the C string early.
-        val spoken = text.replace('\u0000', ' ').toByteArray(Charsets.UTF_8)
+        val spoken = text.replace('\u0000', ' ')
         // WHAT eSPEAK NG IS GIVEN (owner, 2026-12-22: "Hindi aur English theek se
-        // bole"): the text with piper_text.h's rules applied -- an abbreviation
-        // read as a word instead of ending the sentence, a date instead of the
-        // word "slash", ₹ read as rupees, the Hindi decimal read as दशमलव. null
-        // means nothing in it needed changing and these bytes go as they are.
-        val prepared = PiperNative.prepareText(spoken) ?: spoken
-        val bytes = PiperNative.espeakPhonemes(prepared)
+        // bole"): an abbreviation read as a word instead of ending the sentence,
+        // a date instead of the word "slash", ₹ read as rupees, the Hindi
+        // decimal read as दशमलव -- in the voice's own locale, by PiperText.
+        val prepared = PiperText.prepare(spoken, localeOfVoice(key, config))
+        val bytes = PiperNative.espeakPhonemes(prepared.toByteArray(Charsets.UTF_8))
             ?: throw IllegalStateException("eSpeak NG gave no phonemes")
         val all = ArrayList<List<String>>()
         var sentence = ArrayList<String>()
@@ -1248,7 +1262,7 @@ object PiperEngine {
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
-            val pieces = pieces(voice.config, phonemize(ctx, voice.config, request.text))
+            val pieces = pieces(voice.config, phonemize(ctx, voice.config, request.text, voice.key))
             for ((index, piece) in pieces.withIndex()) {
                 if (dead(request)) return
                 if (voice.decoder != null) {

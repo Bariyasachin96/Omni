@@ -74,16 +74,36 @@ object KeyFile {
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, NAME))
 
-    fun load(ctx: Context): ServiceAccount? = try {
-        val f = file(ctx)
-        if (f.baseFile.exists()) ServiceAccount.parse(f.readFully().decodeToString())
-        // The key the build put inside the APK (assets/service-account.json),
-        // written there by CI from the repository's secret, so the app works on
-        // a fresh phone with nothing to import. A key imported on the phone
-        // above wins over it: that is how a key is replaced without a rebuild.
-        else bundled(ctx)?.let { ServiceAccount.parse(it) }
-    } catch (_: Exception) {
-        null
+    // WHAT THE SCREEN MUST BE ABLE TO TELL APART (2026-12-23). "No key" and "a key
+    // that is there and cannot be used" used to be the same null: a corrupt or
+    // half-imported file showed the fresh-phone sentence, said nothing about why
+    // sending was impossible, and read as if the key had never been imported.
+    sealed class Loaded {
+        class Key(val account: ServiceAccount) : Loaded()
+        object Absent : Loaded()
+        class Unreadable(val why: String) : Loaded()
+    }
+
+    fun load(ctx: Context): Loaded {
+        val text = try {
+            val f = file(ctx)
+            if (f.baseFile.exists()) f.readFully().decodeToString()
+            // The key the build put inside the APK (assets/service-account.json),
+            // written there by CI from the repository's secret, so the app works on
+            // a fresh phone with nothing to import. A key imported on the phone
+            // above wins over it: that is how a key is replaced without a rebuild.
+            else bundled(ctx) ?: return Loaded.Absent
+        } catch (ex: Exception) {
+            return Loaded.Unreadable(ex.message ?: ex.toString())
+        }
+        // The parse is the second failure, and it is the one a hand-edited or
+        // truncated file hits: ServiceAccount.parse builds the private key, so a
+        // key that is present but unusable is caught here.
+        return try {
+            Loaded.Key(ServiceAccount.parse(text))
+        } catch (ex: Exception) {
+            Loaded.Unreadable(ex.message ?: ex.toString())
+        }
     }
 
     private fun bundled(ctx: Context): String? = try {
@@ -118,7 +138,10 @@ fun SenderScreen() {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var account by remember { mutableStateOf(KeyFile.load(context)) }
+    // The loaded state, not just the account: an unreadable key has to be
+    // shown as that, not as an empty phone (KeyFile.Loaded).
+    var loaded by remember { mutableStateOf(KeyFile.load(context)) }
+    val account = (loaded as? KeyFile.Loaded.Key)?.account
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var link by rememberSaveable { mutableStateOf("") }
@@ -132,7 +155,7 @@ fun SenderScreen() {
         if (uri != null) scope.launch {
             status = try {
                 val imported = withContext(Dispatchers.IO) { KeyFile.import(context, uri) }
-                account = imported
+                loaded = KeyFile.Loaded.Key(imported)
                 resources.getString(R.string.key_imported, imported.projectId)
             } catch (ex: Exception) {
                 resources.getString(R.string.key_import_failed, ex.message ?: ex.toString())
@@ -152,7 +175,14 @@ fun SenderScreen() {
 
         Text(stringResource(R.string.key_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         val current = account
-        Text(if (current == null) stringResource(R.string.key_none) else stringResource(R.string.key_ready, current.projectId, current.clientEmail))
+        val unreadable = loaded as? KeyFile.Loaded.Unreadable
+        Text(
+            when {
+                current != null -> stringResource(R.string.key_ready, current.projectId, current.clientEmail)
+                unreadable != null -> stringResource(R.string.key_unreadable, unreadable.why)
+                else -> stringResource(R.string.key_none)
+            }
+        )
         if (current == null) {
             Button(onClick = { pick.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
                 Text(stringResource(R.string.key_import))
@@ -160,7 +190,7 @@ fun SenderScreen() {
         } else {
             OutlinedButton(onClick = {
                 KeyFile.remove(context)
-                account = null
+                loaded = KeyFile.Loaded.Absent
                 status = resources.getString(R.string.key_removed)
             }) { Text(stringResource(R.string.key_remove)) }
         }

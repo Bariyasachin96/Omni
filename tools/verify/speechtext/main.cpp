@@ -15,7 +15,11 @@
 // espeak_TextToPhonemesWithTerminator), in the voice that chunk's language
 // selects.
 //
-// --raw skips piper_text.h, which is what the app did before 2026-12-22; run.sh
+// The prepared text is NOT computed here: the rules live in Kotlin now
+// (PiperText.kt, on android.icu), and cases.tsv's third column carries what they
+// produce -- the same value app/src/androidTest/.../PiperTextTest.kt asserts on
+// an emulator. This harness phonemises column 2 (the text before the rules) and
+// column 3 (the text after them), so the sound of both is what it proves; run.sh
 // runs both and check.py holds the difference.
 //
 // A sentence break is printed as "|" inside the IPA, because that is what the
@@ -33,7 +37,6 @@
 #include <map>
 
 #include "core.inc"                 // the app's own buildMixChunks
-#include "piper_text.h"             // the app's own text rules
 
 // The eSpeak NG voice each chunk language is spoken by on the phone (a Piper
 // voice's config carries its eSpeak voice name; these are the ones the voices
@@ -73,7 +76,9 @@ int main(int argc, char** argv){
 
     FILE* f = fopen(argv[2], "r");
     if (!f) { fprintf(stderr, "no %s\n", argv[2]); return 2; }
-    std::vector<std::pair<std::string, std::string>> cases;
+    // id, the raw text, and what PiperText.prepare makes of it (empty: unchanged).
+    struct Case { std::string id, raw, prepared; };
+    std::vector<Case> cases;
     char line[16384];
     while (fgets(line, sizeof line, f)) {
         std::string s(line);
@@ -81,7 +86,12 @@ int main(int argc, char** argv){
         if (s.empty() || s[0] == '#') continue;
         size_t tab = s.find('\t');
         if (tab == std::string::npos) continue;
-        cases.push_back({s.substr(0, tab), s.substr(tab + 1)});
+        std::string id = s.substr(0, tab);
+        std::string rest = s.substr(tab + 1);
+        size_t tab2 = rest.find('\t');
+        std::string raw = tab2 == std::string::npos ? rest : rest.substr(0, tab2);
+        std::string prepared = tab2 == std::string::npos ? "" : rest.substr(tab2 + 1);
+        cases.push_back({id, raw, prepared});
     }
     fclose(f);
 
@@ -105,13 +115,9 @@ int main(int argc, char** argv){
     modes.emojiSpecific = "E";
 
     for (auto& c : cases) {
-        std::string prepared = c.second;
-        if (!raw) {
-            char* rewritten = piper_prepare_text(c.second.c_str());
-            if (rewritten != NULL) { prepared = rewritten; free(rewritten); }
-        }
-        printf("CASE %s | %s\n", c.first.c_str(), c.second.c_str());
-        if (prepared != c.second) printf("  TEXT | %s\n", prepared.c_str());
+        std::string prepared = raw || c.prepared.empty() ? c.raw : c.prepared;
+        printf("CASE %s | %s\n", c.id.c_str(), c.raw.c_str());
+        if (prepared != c.raw) printf("  TEXT | %s\n", prepared.c_str());
         std::vector<std::string> sentences{prepared};
         std::vector<ChunkResult> chunks = buildMixChunks(sentences, "eng", "hin", modes, "eng", 1, false, false);
         for (auto& chunk : chunks) {

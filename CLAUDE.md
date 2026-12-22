@@ -10,31 +10,41 @@
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
 ## THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22)
-The owner asked for the Piper engine to be properly good on Android, and for the reading itself to be right in Hindi and
-English. A Piper voice reads eSpeak NG's phonemes and there is no engine after it to repair anything, so the text is the
-last place a pronunciation can be fixed -- and the phonemes are where a defect can be *proved* instead of argued about.
+The owner asked for the Piper engine to be properly good on Android and for the reading itself to be right in Hindi and
+English, then for a library to do the job wherever one already does it: *"wherever a library or component already does
+the job, use it instead of hand-written code, and adding a new dependency is allowed if it removes hand-written code."*
+A Piper voice reads eSpeak NG's phonemes and there is no engine after it to repair anything, so the text is the last place
+a pronunciation can be fixed -- and the phonemes are where a defect can be *proved* instead of argued about.
 
-- **The harness that measures it: `tools/verify/speechtext/run.sh`.** It slices the REAL `tts_engine_core.cpp`
-  (`make_core_inc.py --until buildMixChunks`) and runs the REAL eSpeak NG at the commit the APK carries, through the same
-  three calls `piper_bridge.c` makes, in the voice each chunk's language selects. It prints the IPA of every chunk, runs
-  the cases twice -- with and without the rules below -- and `check.py` holds what each case must sound like AND asserts
-  that the run without the rules gets it wrong. 20 cases, about 15 s including eSpeak NG's own build.
-- **Three defects it found, each with the IPA beside it.** (1) *An abbreviation's full stop ends the sentence*:
-  "डॉ. शर्मा आए।" came out as `ɖˈɔ` + a sentence end + `ʃˈʌrmaː ˈaːeː` -- a name read as a sentence of its own -- and
-  "कि.मी." as `kˈɪ` and `mˈi`; in English "No. 5" is `nˈoʊ` + a full stop + `fˈaɪv`, "Rd." is the letters R D, and even
-  "Dr.", which eSpeak pronounces, ends the sentence after it. (2) *A numeric date is read as the word "slash"*:
-  "तारीख 22/12/2026 है।" was `bˈaːis (en)slˈaʃ(hi) bˈaːɾəh (en)slˈaʃ(hi) ...` -- English words inside a Hindi sentence,
-  and nothing saying it is a date. (3) *₹ is silent*: "₹500" was read "five hundred" with no currency at all, and
-  eSpeak's own Hindi decimal word is `dˌəsəmlo` instead of दशमलव (`dˈʌʃəmˌələʋ`).
-- **Where the fix lives: `app/src/main/cpp/piper_text.h`,** included by `piper_bridge.c` and called from
-  `PiperEngine.phonemize` (`PiperNative.prepareText`) on every chunk before `espeakPhonemes`. It is in the PIPER library,
-  so the detector core's PGO profile and every harness that links it are untouched. Rules: 16 Devanagari and 14 English
-  entries, each abbreviation expanded to the word it stands for (with the mark), dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy and yyyy-mm-dd
-  written out as day, month name in the text's own script, year, ₹ as रुपये/rupees, and a Devanagari decimal as
-  `12 दशमलव 5`. Nothing is rewritten that eSpeak already reads correctly: "$500" ("five hundred dollars"), "12.5" in
-  English, "10:30", "1,00,000" ("ek lakh"), "%", and the danda are all left alone, and the harness keeps them so.
-- **The cost is one JNI crossing per chunk** and nothing else: `prepareText` returns NULL when nothing in the text
-  needed changing, which is the common case, and the bytes go to eSpeak as they already were.
+- **The three defects, each with the IPA beside it** (`tools/verify/speechtext`, which prints the app's own chunks through
+  the real eSpeak NG at the commit the APK carries). (1) *An abbreviation's full stop ends the sentence*: "डॉ. शर्मा आए।"
+  came out as `ɖˈɔ` + a sentence end + `ʃˈʌrmaː ˈaːeː`, "कि.मी." as `kˈɪ` and `mˈi`; in English "No. 5" is `nˈoʊ` + a
+  full stop + `fˈaɪv`, "Rd." the letters R D, and even "Dr." ends the sentence after it. (2) *A numeric date is read as
+  the word "slash"*: "तारीख 22/12/2026 है।" was `bˈaːis (en)slˈaʃ(hi) bˈaːɾəh (en)slˈaʃ(hi) ...`. (3) *₹ is silent and
+  eSpeak's Hindi decimal word is wrong*: "₹500" was "five hundred" with no currency, and "12.5" was `dˌəsəmlo` instead
+  of दशमलव (`dˈʌʃəmˌələʋ`).
+- **Where the fix lives: `app/src/main/java/com/sachinbaria/easyvoice/PiperText.kt`, in KOTLIN, because android.icu is
+  the platform's locale data and ICU4C is not in the NDK's public API.** `PiperEngine.phonemize` calls
+  `PiperText.prepare(text, localeOfVoice(key, config))` before `espeakPhonemes`, in the voice's own locale ("hi_IN-rohan-
+  medium" -> hi_IN), so a Marathi, Gujarati or Bengali voice gets ITS month names. The native side takes plain text again:
+  `piper_bridge.c` no longer rewrites anything and the C header this started as is deleted.
+- **What android.icu does, and what it cannot.** Dates: `SimpleDateFormat` parses dd/mm/yyyy (and dd-mm-yyyy,
+  dd.mm.yyyy, yyyy-mm-dd) and writes "d MMMM yyyy", with Latin digits forced by `ULocale.setKeywordValue("numbers",
+  "latn")` because every eSpeak voice reads those. Currency and decimals: `NumberFormat` formats the amount in the
+  locale's own grouping and digits. Word starts: `BreakIterator`, so an abbreviation after a danda, an em dash or a quote
+  still starts a word. What NO library does: recognise a date inside free text, expand an abbreviation for speech, or give
+  the *spoken* word for a currency or a decimal point -- ICU formats "₹500.00" and 12.5, it does not say "रुपये" or
+  "दशमलव". Those three stay ours: the 30-entry abbreviation table (16 Devanagari, 14 English), the two currency words,
+  and the one decimal word.
+- **Nothing eSpeak already reads correctly is rewritten**, and the harness keeps a case for each: "$500" ("five hundred
+  dollars"), "12.5" in English, "10:30", "1,00,000" ("ek lakh"), "%", the danda, "3/4" and "10-12" (not dates), and
+  "no." at the end of a sentence.
+- **Proved twice, and the two cannot drift.** `app/src/androidTest/.../PiperTextTest.kt` runs the rules on an emulator in
+  CI (the accessibility job's `connectedDebugAndroidTest`) and holds the exact text each case must produce, because
+  android.icu only exists on a device. `tools/verify/speechtext` then phonemises BOTH the raw text and that same expected
+  text with the real eSpeak NG and asserts the raw run gets the same cases wrong -- 22 cases, about 50 s including
+  eSpeak NG's own build. Its `cases.tsv` third column IS the emulator test's expectation, so a change to one without the
+  other fails.
 
 ## THE APP'S OWN SOUND TAKES AUDIO FOCUS; A CALL OR ANOTHER APP NO LONGER PLAYS OVER IT (owner, 2026-12-22)
 The owner's request: the Piper engine must behave like a proper Android engine -- audio focus, stream and usage
@@ -3682,7 +3692,7 @@ Twelve items, all done, each proven.
   TextToSpeechService.java, main). `boostSynthesisThread()` raises it to THREAD_PRIORITY_AUDIO once (ThreadLocal).
 - **2 ADPF (API 31+):** `PerformanceHintManager.createHintSession([synthesis tid, speak thread tid],
   HINT_TARGET_NANOS = 1 ms)`; each utterance reports entering onSynthesizeText -> first speak() accepted
-  (`reportSynthesisWork`). The target is ADPF's required parameter, nothing waits. Null session = unsupported, no-op.
+  (`reportSynthesisWork`). The target is ADPF's required parameter, nothing waits. Null session = unsupported, no-op. **The 1 ms is a chosen target, not a measured one** (2026-12-23): the actual durations are reported back and never read out, so the constant says so rather than implying a measurement.
   Closed in onDestroy. minsdk allowlist has the four API-31 names (@RequiresApi(S) methods behind SDK_INT >= S).
 - **3+4 image_warm.h rewritten:** one detached worker: at load WILLNEED (128 KB pieces) then MADV_POPULATE_READ
   (22, Linux 5.14+, EINVAL on older = step 1 stands); then it waits on a condvar. `nativeRewarmTables()` (new JNI,
@@ -4563,7 +4573,7 @@ Hindi ... test button ... English bol raha hai."*
   background restriction; "Pause app activity if unused" (`PackageManagerCompat.getUnusedAppRestrictionsStatus`,
   a ListenableFuture read with the main executor; fix `IntentCompat.createManageUnusedAppRestrictionsIntent`
   launched FOR RESULT, as its docs require); persistent notification (off -> "Turn on persistent
-  notification" action: flag, `persistFlags`, POST_NOTIFICATIONS request; on but blocked on 33+ ->
+  notification" action: flag, `putFlags` (through persistEverything), POST_NOTIFICATIONS request; on but blocked on 33+ ->
   `ACTION_APP_NOTIFICATION_SETTINGS`, app info below 26); **Auto-start** when this phone has the screen.
   `TroubleshootFix` has `intent` / `forResult` / `action`.
 - **Auto-start table = AutoStarter 1.1.0's components** (Xiaomi, Letv, Asus, Huawei/Honor, Oppo, Vivo,
@@ -7241,8 +7251,9 @@ sixteen settings accessors, negative-tested in `selftest.sh`. Written up as
 
 ### What the AOSP read produced, so it is not redone
 `TextToSpeechService.java` and `TextToSpeech.java` were read against our service
-method by method. **The override surface matches AutoTTS exactly**: fourteen
-overrides including `onTaskRemoved` (both just call super) and all five
+method by method. **The override surface matches AutoTTS but for one**: thirteen
+overrides -- `onTaskRemoved` was the fourteenth and is gone (2026-12-23: it only
+called super, and dead code goes on the owner's word) -- and all five
 `UtteranceProgressListener` members including the API-21 `onError(id, code)` and
 `onStop(id, interrupted)`; `onGetFeaturesForLanguage` is overridden by neither.
 `onStartCommand` returns 1 = START_STICKY in both.
@@ -7264,10 +7275,11 @@ Four contracts checked and clean, so **do not re-audit**:
   `n3 == 1` / `n3 == 2` blocks already recorded: `onIsLanguageAvailable` answers
   only 0 or −2.
 
-Two more pieces of AutoTTS dead code confirmed and left dead on purpose:
+One more piece of AutoTTS dead code confirmed and left dead on purpose:
 `AutoTtsService`'s static field **`m0`** (assigned by `onLoadVoice`, read
-nowhere — not to be confused with the *method* `m0(String)` at :1503) is our
-`lastLoadedVoiceName`, now carrying that explanation; and `k0.h` is
+nowhere — not to be confused with the *method* `m0(String)` at :1503) was mirrored
+here as `lastLoadedVoiceName` until 2026-12-23, when it went with the rest of the
+dead code on the owner's word; and `k0.h` is
 `wrapper.audioAttrSet`, one-shot per engine under `if (!Y || h) break`, which is
 byte for byte our `if (isForceAccessibility && !wrapper.audioAttrSet)`.
 
@@ -9786,9 +9798,10 @@ ever shows a ClassCastException out of loadAllSettings, that is the moment.**
   parse goes through `parseVoiceNameAsLocale` which answers null rather than
   throwing, and `onLoadLanguage`'s voice load is wrapped. An exception on a binder
   thread is a process death, so this is the surface that matters most.
-- **the override surface is complete**: fourteen overrides, the five abstract
-  members plus `onStartCommand` (START_STICKY) and `onTaskRemoved`, matching the
-  AOSP read already recorded.
+- **the override surface is complete**: thirteen overrides, the five abstract
+  members plus `onStartCommand` (START_STICKY); `onTaskRemoved` was the fourteenth
+  and was removed on 2026-12-23 (it only called super), matching the AOSP read
+  already recorded.
 - **`SimpleDateFormat` is shared and that is safe** -- it is touched only inside
   `writeLine`, which is `@Synchronized`.
 - **`lateinit`**: three in the app, and after `appCtx` went, both remaining ones

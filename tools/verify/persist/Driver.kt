@@ -129,8 +129,11 @@ fun main() {
         val runs = listOf<(Any) -> Unit>(
             { o -> if (o === OldP) OldP.persistLanguages(ctx) else NewP.persistLanguages(ctx) },
             { o -> if (o === OldP) OldP.persistDisabled(ctx) else NewP.persistDisabled(ctx) },
-            { o -> if (o === OldP) OldP.persistEngines(ctx) else NewP.persistEngines(ctx) },
-            { o -> if (o === OldP) OldP.persistVoiceList(ctx) else NewP.persistVoiceList(ctx) },
+            // persistEngines and persistVoiceList were compared here until
+            // 2026-12-23: they had no caller in the app, so they were removed and
+            // the new side has nothing to compare. The keys they wrote are still
+            // covered -- persistAll writes engines and voice list through
+            // putEngines/putVoiceList, which the two runs below exercise.
             // persistAll writes everything but Voice setup's rows (2026-11-20), and
             // reads nothing: the old one with no rows on screen is what it must equal.
             { o -> if (o === OldP) { val keep = currentVoiceRows; currentVoiceRows = emptyList(); OldP.persistAll(ctx); currentVoiceRows = keep }
