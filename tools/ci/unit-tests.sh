@@ -10,15 +10,31 @@
 # --continue is what makes BOTH modules report: without it a failure in :app
 # stops :sender before it runs, and the log would say nothing about it.
 #
+# ZERO RESULTS IS A FAILURE, NOT A PASS (2026-12-22, learned on run 1124): the
+# first version summed the XML files and printed "every test passed" when there
+# were none at all, which is exactly what a test-source COMPILE error looks
+# like. A run that produced no results now says so and fails.
+#
+# WHY THE ::error:: LINES: the job log is only readable inside GitHub's own
+# viewer. An annotation is readable through the API by anything that can read
+# the repository, so the reason a red run is red travels with the check run.
+#
 #   tools/ci/unit-tests.sh
 set -uo pipefail
 LOG=${EV_UNIT_TEST_LOG:-unit-tests.log}
 ./gradlew :app:testDebugUnitTest :sender:testDebugUnitTest --continue --console=plain 2>&1 | tee "$LOG"
 gradle=${PIPESTATUS[0]}
 
+if [ "$gradle" -ne 0 ]; then
+  echo "Gradle exited $gradle -- its own errors, as annotations:"
+  grep -E '^(e: |w: .*error|FAILURE:|> Task .* FAILED|.*error: )' "$LOG" | head -8 |
+    while IFS= read -r line; do echo "::error::gradle: $line"; done
+fi
+
 python3 - <<'PY' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 import glob, os, xml.etree.ElementTree as ET
 bad = 0
+total = 0
 for module in ('app', 'sender'):
     files = glob.glob(os.path.join(module, 'build', 'test-results', 'testDebugUnitTest', '*.xml'))
     tests = failures = errors = skipped = 0
@@ -31,7 +47,13 @@ for module in ('app', 'sender'):
     print('%-8s %4d tests, %d failed, %d errors, %d skipped (%d classes)'
           % (module + ':', tests, failures, errors, skipped, len(files)))
     bad += failures + errors
-print('unit tests: %d failed across both modules' % bad if bad else 'unit tests: every test passed')
+    total += tests
+if total == 0:
+    print('unit tests: NO RESULTS -- Gradle produced no JUnit XML, so nothing ran; '
+          'a test source probably did not compile')
+    raise SystemExit(1)
+print('unit tests: %d run, %d failed' % (total, bad) if bad
+      else 'unit tests: %d run, every test passed' % total)
 raise SystemExit(1 if bad else 0)
 PY
 tests=$?
