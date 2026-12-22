@@ -278,11 +278,29 @@ languages are checked first, then `LangStore.engineFor` is called and its answer
 compared with `""` and `"Disable"`.
 **Why it is there** the app-routed case was added later and did not fit
 `engineFor`'s signature.
-**If it is fixed** move the app-routed check into `LangStore.engineFor`, so one
-function answers "which engine speaks this language" for every caller.
-**Risk** low, but it is on the speaking path: the two answers must agree for
-every language, and nothing currently asserts that they do.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** The duplication is wider than
+this one function: the same "is this language routed to an app's own voice" test
+is written out three times — `:3767` (inside `hasEngineForLang`), `:3973`
+(`languageForDetectedRun`) and `:4738` (the auto branch) — each with the same
+`appRoutedLangs.isNotEmpty() && contains(iso3OfCode(...))` shape. One predicate,
+`appRoutesLanguage(iso3): Boolean`, owned by the same object that owns
+`appRoutedLangs`, replaces all three; `hasEngineForLang` then becomes
+`appRoutesLanguage(lang) || LangStore.engineFor(lang, modeInt)` answered once and
+not `""`/`"Disable"`.
+**What changes if it is done** nothing, if the predicate is exactly the three
+current tests. What must be watched is the ordering: `engineFor` is called with
+two different `modeInt` values at `:3775` (Google mode asks with 3), so folding
+the routed check into `engineFor` itself would make Google mode answer a routed
+language with an app voice — a behaviour change. That is why the proposal keeps
+the predicate beside `engineFor` rather than inside it.
+**Test that would settle it** a unit test over a language list with routed and
+non-routed languages, asserting all four call sites answer the same thing before
+and after; then the persist harness and a restart, because `appRoutedLangs` is
+rebuilt from the stored per-app setups.
+**Risk** medium: speaking path.
+**State** PROPOSAL — not coded, by the main agent's instruction (it changes who
+answers "which engine speaks this language", and that wants the persist harness
+plus a restart test).
 
 ### J-12 — `knownEngines()` unions three sources
 **Where** `EngineFinder.kt:798-812`
@@ -294,11 +312,30 @@ different loss (a scan that ran mid-update, a process restored onto a sub-screen
 a stored list that outlived its scan).
 **If it stays** three sources can disagree, and only one of them is written by
 `persistAll`; a reader cannot tell which is authoritative.
-**If it is fixed** one owner (the stored list, written by `persistAll`, published
-to the service), with the live list as a cache and the scan as its writer.
-**Risk** medium: this is the list that decides which engines are bound at
-startup, so it needs the persist harness and a restart test.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** One owner: the stored
+`engine_N` list, written by `persistAll` from the scan's result and published to
+the service by `publishEngines`. Then:
+1. `lastScanEngines` becomes the scan's *result* only, never a second source of
+   truth, and `EasyVoiceTtsService.engineList` stays the published copy the
+   service holds.
+2. `previousEngines` stops being a union. It reads the stored list, and the scan
+   result wins where the two disagree — which is the case the union was added
+   for, stated as precedence rather than as an append.
+3. The three losses the union exists to prevent stay covered, each by a test:
+   a scan that ran while an engine was mid-update (the engine is in the stored
+   list and not in the scan's), a process restored onto a sub-screen (the stored
+   list is the only source), and a stored list that outlived its scan (the scan
+   result is newer and wins).
+**What could break** the ordering: the service reads `engineList` at startup
+before any scan, so the stored list must be read first and the scan's result
+merged when it lands. Today the union hides that ordering by appending; the
+proposal makes it explicit, which is the point.
+**Test that would settle it** `tools/verify/persist/run.sh` for the file, plus a
+restart test that kills the process with an engine mid-update and asserts the
+engine is still bound after the restart.
+**Risk** medium-high: this decides which engines are bound at startup, which is
+which languages can speak at all.
+**State** PROPOSAL — not coded, by the main agent's instruction.
 
 ### J-13 — `PiperVoices.ENGINE` is a hand-typed package name
 **Where** `PiperVoices.kt:59` (`"com.sachinbaria.easyvoice.piper"`)
