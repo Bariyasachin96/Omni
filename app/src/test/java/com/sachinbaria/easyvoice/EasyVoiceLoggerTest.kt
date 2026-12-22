@@ -4,6 +4,7 @@ import android.content.Context
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -14,22 +15,35 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-// THE LOG THE OWNER SENDS BACK, LINE BY LINE.
+// THE LOG THE OWNER SENDS BACK, CHECKED AS BEHAVIOUR.
 //
 // EasyVoiceLogger is the only diagnostic the owner has: "Share" sends this file,
-// and the bug reports in CLAUDE.md were read out of it. Three things about it are
+// and the bug reports in CLAUDE.md were read out of it. Four things about it are
 // behaviour rather than implementation, and a change to any of them makes an old
 // report unreadable or a new one empty:
 //   1. one line per call, "<yyyy-MM-dd HH:mm:ss.SSS> [D|E] <tag>: <message>";
-//   2. nothing at all while logging is off -- the app ships with it off, and the
-//      speaking path calls debug() about 150 times per utterance;
+//   2. nothing built and nothing written while logging is off -- the app ships
+//      with it off and the speaking path calls debug() about 150 times per
+//      utterance, so the message lambda must not even run;
 //   3. clear() empties the current file AND removes the rotated parts and the
 //      joined copy Share makes; "Clear logs" that left them behind was a real bug
-//      (2026-11-21).
+//      (2026-11-21);
+//   4. with nothing logged there is nothing to share, so Share must say so rather
+//      than hand the owner an empty file.
 //
-// Android's own classes on the JVM: a real Context (filesDir), android.util.Log
+// ONE TEST METHOD, ON PURPOSE. EasyVoiceLogger caches its file on the first
+// init() and never re-reads it (it is a process-wide object, which is the point),
+// while Robolectric builds a fresh temp data directory when it sets up the
+// application state for each test method. With four methods the second one asked
+// for a path the logger had stopped writing to -- run 1141 failed exactly there,
+// with FileNotFoundException on the read, while the other three checks passed in
+// the same run. So the four checks are sequential steps here, and the file is
+// asked for through the logger's own shareFileOrNull() instead of being built
+// from a path this test assumes.
+//
+// Android's own classes on the JVM -- a real Context (filesDir), android.util.Log
 // and android.icu.text.SimpleDateFormat. That is what Robolectric is for, and why
-// this test can exist at all -- the same checks were written by hand and deleted
+// this test can exist at all: the same checks were written by hand and deleted
 // after each session while it was not a dependency.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -51,68 +65,47 @@ class EasyVoiceLoggerTest {
         EasyVoiceLogger.clear()
     }
 
-    private fun logFile(): File = File(File(ctx.filesDir, "logs"), "easy_voice.log")
-
-    // One call, one line, in the format the owner's reports are read in. The
-    // writer is closed (logging off) before the file is read: it is held open on
-    // purpose, and every line is flushed as it is written, which is the other half
-    // of what this pins.
     @Test
-    fun oneLinePerCallInTheFormatTheReportsAreReadIn() {
-        EasyVoiceLogger.setLoggingEnabled(true)
-        EasyVoiceLogger.debug("EasyVoice") { "first line" }
-        EasyVoiceLogger.error("EasyVoice", "second line")
-        EasyVoiceLogger.setLoggingEnabled(false)
-        val lines = logFile().readLines()
-        assertEquals(2, lines.size)
-        assertTrue(
-            lines[0],
-            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[D] EasyVoice: first line$""").matches(lines[0])
-        )
-        assertTrue(
-            lines[1],
-            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[E] EasyVoice: second line$""").matches(lines[1])
-        )
-    }
-
-    // The message lambda must not even be evaluated while logging is off: about
-    // 150 call sites on the speaking path build strings, and this is the switch
-    // that keeps them free.
-    @Test
-    fun nothingIsWrittenOrBuiltWhileLoggingIsOff() {
+    fun theLogTheOwnerSendsBackBehaves() {
+        // 1. Logging off: nothing is written, and the message lambda is not even
+        //    evaluated (about 150 call sites on the speaking path depend on it).
         var built = 0
         EasyVoiceLogger.debug("EasyVoice") {
             built++
             "must not appear"
         }
         EasyVoiceLogger.error("EasyVoice", "must not appear either")
-        assertEquals(0, built)
-        assertFalse(logFile().exists() && logFile().length() > 0L)
-    }
+        assertEquals("the message lambda must not run while logging is off", 0, built)
+        assertNull("nothing to share when nothing was logged", EasyVoiceLogger.shareFileOrNull())
 
-    // "Clear logs" means all of it: the current file, the rotated parts and the
-    // joined copy that Share sends.
-    @Test
-    fun clearEmptiesTheFileAndTheRotatedParts() {
+        // 2. One line per call, in the format every report here is read in.
         EasyVoiceLogger.setLoggingEnabled(true)
-        EasyVoiceLogger.error("EasyVoice", "before clear")
+        EasyVoiceLogger.debug("EasyVoice") { "first line" }
+        EasyVoiceLogger.error("EasyVoice", "second line")
         EasyVoiceLogger.setLoggingEnabled(false)
-        val dir = requireNotNull(logFile().parentFile) { "the log directory must exist after a line was written" }
+        val file = EasyVoiceLogger.shareFileOrNull()
+        assertNotNull("a line was written, so there must be something to share", file)
+        val lines = requireNotNull(file).readLines()
+        assertEquals(2, lines.size)
+        assertTrue(
+            "the debug line must carry the timestamp, the level, the tag and the message: " + lines[0],
+            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[D] EasyVoice: first line$""").matches(lines[0])
+        )
+        assertTrue(
+            "the error line must carry the timestamp, the level, the tag and the message: " + lines[1],
+            Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[E] EasyVoice: second line$""").matches(lines[1])
+        )
+
+        // 3. "Clear logs" means all of it: the current file, the rotated parts and
+        //    the joined copy that Share sends.
+        val dir = requireNotNull(requireNotNull(file).parentFile)
         val rotated = File(dir, "easy_voice.log.1")
         val joined = File(dir, "easy_voice_share.log")
         rotated.writeText("an older rotation\n")
         joined.writeText("the copy Share made\n")
-        assertTrue(logFile().length() > 0L)
         EasyVoiceLogger.clear()
-        assertEquals(0L, logFile().length())
-        assertFalse(rotated.exists())
-        assertFalse(joined.exists())
-    }
-
-    // With nothing logged there is nothing to share, and Share must say so rather
-    // than hand the owner an empty file.
-    @Test
-    fun nothingToShareWhenNothingWasLogged() {
-        assertNull(EasyVoiceLogger.shareFileOrNull())
+        assertEquals("clear() must empty the current log", 0L, requireNotNull(file).length())
+        assertFalse("clear() must remove the rotated parts", rotated.exists())
+        assertFalse("clear() must remove the copy Share made", joined.exists())
     }
 }
