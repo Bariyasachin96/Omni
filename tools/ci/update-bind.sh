@@ -25,6 +25,11 @@
 #     samples can both miss the teardown: the update path runs when TalkBack next
 #     binds us, which may be well after three seconds, and by sixty it may have
 #     re-bound.
+#     AN EMPTY READ IS ADB, NOT THE SERVICE (review, 2026-12-23). A service that
+#     really is gone still prints the whole dumpsys body with no ServiceRecord in
+#     it, so a zero-byte sample is a hiccup right after the install. Every read
+#     below is retried once and a sample that is still empty is recorded as
+#     invalid rather than counted as a teardown.
 #   - logcat tag EasyVoice, level E only: EasyVoiceLogger writes E and W to
 #     logcat, never D. The keep-alive lines are E, so they need no setting.
 #   - THE RECALL ITSELF IS NOT IN LOGCAT, AND IS NOT IN THE DEBUG TRAIL BY
@@ -36,6 +41,12 @@
 #     recall is a notifyChange on TTS_DEFAULT_SYNTH, which is what makes TalkBack
 #     re-evaluate its default engine. A green run whose recall evidence is missing
 #     is reported as exactly that, never as "the recall was proven".
+#     THE ORDERING IS COMPARED AGAINST THE LAST KEEP-ALIVE START BEFORE THE RECALL,
+#     and inside this process's part of the trail (review, 2026-12-23). The trail
+#     is appended, never truncated at a process start, so the old build's lines are
+#     still in it; and on a build that is RIGHT the engines are held again after a
+#     recall, so the file's last keep-alive line can come after it. Either one taken
+#     as the reference reads as the bug on a build that is correct.
 #
 # THE HONEST LIMIT, printed in the output too: whether Google then comes back
 # refusing every language is its own closed code. This proves the ordering and the
@@ -65,6 +76,20 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 say() { printf '%s\n' "$*"; }
 fails=""
 notes=""
+
+# ONE READ OF GOOGLE'S SERVICE RECORDS, WITH ONE RETRY ON AN EMPTY ANSWER.
+# A torn-down service still prints the dumpsys body, so zero bytes means adb did
+# not answer -- a hiccup in the seconds right after an install, which must not be
+# read as the teardown this run is looking for. Returns non-zero when the second
+# read is empty too, so the caller can say "unknown" instead of "torn down".
+dumpsys_services() {
+  adb shell dumpsys activity services "$GOOGLE" > "$1" 2>/dev/null || true
+  if [ ! -s "$1" ]; then
+    sleep 1
+    adb shell dumpsys activity services "$GOOGLE" > "$1" 2>/dev/null || true
+  fi
+  [ -s "$1" ]
+}
 
 adb wait-for-device
 n=0
@@ -126,13 +151,17 @@ sleep 5
 
 # ---- 4. baseline: the keep-alive start reached every engine ----------------
 adb logcat -d -s EasyVoice:E > "$OUT/logcat-old.txt" 2>/dev/null || true
-adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-old.txt" 2>/dev/null || true
+dumpsys_services "$OUT/dumpsys-old.txt" || true
 say "baseline, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-old.txt" | sed 's/^/  /' || true
 baseline_started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-old.txt" || true)
 say "baseline keep-alive 'started as well' lines: ${baseline_started:-0}"
 [ "${baseline_started:-0}" -gt 0 ] || fails="$fails baseline-has-no-keep-alive-start;"
-grep -q 'startRequested=true' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-started;"
+if [ -s "$OUT/dumpsys-old.txt" ]; then
+  grep -q 'startRequested=true' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-started;"
+else
+  fails="$fails the-baseline-read-came-back-empty-twice;"
+fi
 
 # Was the debug trail there at all on the old build? It is the only place the
 # recall is written, and only when the owner has logging on.
@@ -150,20 +179,27 @@ adb install -r -t "$NEW" || { echo "the NEW apk did not install over the old one
 # A series, not two samples: the recall runs when TalkBack next binds us, and one
 # sample can land before it and the next after the engine has re-bound.
 : > "$OUT/dumpsys-series.txt"
+invalid=0
 i=0
 while [ "$i" -lt 20 ]; do
   i=$((i + 1))
-  adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-sample.txt" 2>/dev/null || true
-  started=$(grep -c 'startRequested=true' "$OUT/dumpsys-sample.txt" || true)
-  record=$(grep -c 'ServiceRecord' "$OUT/dumpsys-sample.txt" || true)
-  printf '+%02ds record=%s started=%s\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
-  if [ "${record:-0}" -eq 0 ] || [ "${started:-0}" -eq 0 ]; then
-    cp "$OUT/dumpsys-sample.txt" "$OUT/dumpsys-teardown-at-${i}s.txt" 2>/dev/null || true
+  if dumpsys_services "$OUT/dumpsys-sample.txt"; then
+    started=$(grep -c 'startRequested=true' "$OUT/dumpsys-sample.txt" || true)
+    record=$(grep -c 'ServiceRecord' "$OUT/dumpsys-sample.txt" || true)
+    printf '+%02ds record=%s started=%s\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
+    if [ "${record:-0}" -eq 0 ] || [ "${started:-0}" -eq 0 ]; then
+      cp "$OUT/dumpsys-sample.txt" "$OUT/dumpsys-teardown-at-${i}s.txt" 2>/dev/null || true
+    fi
+  else
+    # Two empty reads in a row: adb, not the service. Not counted either way.
+    invalid=$((invalid + 1))
+    printf '+%02ds invalid=1\n' "$i" >> "$OUT/dumpsys-series.txt"
   fi
   sleep 1
 done
 say "Google's service, second by second after the update:"
 cat "$OUT/dumpsys-series.txt" | sed 's/^/  /'
+[ "$invalid" -gt 0 ] && say "  (${invalid} of 20 samples came back empty twice and are not counted: adb, not the service)"
 # THE BUG: a sample where the record is gone or no longer started. The fixed build
 # holds it started through the whole window.
 if grep -qE 'record=0|started=0' "$OUT/dumpsys-series.txt"; then
@@ -171,12 +207,16 @@ if grep -qE 'record=0|started=0' "$OUT/dumpsys-series.txt"; then
 fi
 
 sleep 40
-adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-60s.txt" 2>/dev/null || true
+dumpsys_services "$OUT/dumpsys-60s.txt" || true
 adb logcat -d > "$OUT/logcat-full-new.txt" 2>/dev/null || true
 adb logcat -d -s EasyVoice:E > "$OUT/logcat-new.txt" 2>/dev/null || true
 say "at +60 s, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-60s.txt" | sed 's/^/  /' || true
-grep -q 'startRequested=true' "$OUT/dumpsys-60s.txt" || fails="$fails google-service-not-started-at-60s;"
+if [ -s "$OUT/dumpsys-60s.txt" ]; then
+  grep -q 'startRequested=true' "$OUT/dumpsys-60s.txt" || fails="$fails google-service-not-started-at-60s;"
+else
+  fails="$fails the-60s-read-came-back-empty-twice-so-the-settled-state-is-unknown;"
+fi
 
 say "keep-alive lines in the new process:"
 grep 'Keep-alive' "$OUT/logcat-new.txt" | sed 's/^/  /' || true
@@ -196,14 +236,39 @@ say "debug trail in the new process: ${new_trail:-0} lines"
 recall_evidence=""
 if [ "${new_trail:-0}" -gt 0 ]; then
   adb shell run-as "$PKG" cat files/logs/easy_voice.log > "$OUT/trail-new.log" 2>/dev/null || true
-  if grep -q 'asked the screen reader to use the default engine again' "$OUT/trail-new.log"; then
+  # THE UPDATE'S OWN RECALL, BY NAME. The trail also carries "its engines are
+  # ready" from the startup walk, which comes after the keep-alives by
+  # construction and would satisfy an ordering check on any build at all; the
+  # update path's line names itself (afterAppUpdated -> recallWhenBound ->
+  # recallScreenReader), and it can only exist in the new process.
+  UPDATE_RECALL='asked the screen reader to use the default engine again (Easy Voice was updated)'
+  if grep -qF "$UPDATE_RECALL" "$OUT/trail-new.log"; then
     recall_evidence="debug-trail"
-    # The recall must come AFTER the last keep-alive start: that ordering is the
-    # whole fix. Timestamps are on every line, so compare the two.
-    recall_ts=$(grep 'asked the screen reader to use the default engine again' "$OUT/trail-new.log" | tail -1 | cut -c1-23)
-    keep_ts=$(grep 'Keep-alive: .* started as well' "$OUT/trail-new.log" | tail -1 | cut -c1-23)
-    say "recall at $recall_ts, last keep-alive start at $keep_ts"
-    [ -n "$keep_ts" ] && [ "$recall_ts" \< "$keep_ts" ] && fails="$fails recall-before-the-engines-were-held;"
+    # THE RECALL MUST COME AFTER THE ENGINES WERE HELD: that ordering is the whole
+    # fix. Two things about the comparison, both from review on 2026-12-23:
+    #   - the reference is the last keep-alive start BEFORE the recall, not the
+    #     last one in the file: a build that is RIGHT holds the engines again
+    #     after a recall, so the file's last keep-alive can come after it and
+    #     would read as the bug;
+    #   - and it has to be this process's keep-alive: the trail is appended, never
+    #     truncated at a process start, so the old build's lines are still in the
+    #     file and one of those would satisfy the check for the wrong reason.
+    boundary=${old_trail:-0}
+    if [ "${new_trail:-0}" -lt "$boundary" ]; then
+      boundary=0
+      notes="$notes the-trail-rotated-so-the-old-process-lines-could-not-be-excluded;"
+    fi
+    recall_ln=$(grep -nF "$UPDATE_RECALL" "$OUT/trail-new.log" | tail -1 | cut -d: -f1)
+    recall_ts=$(sed -n "${recall_ln}p" "$OUT/trail-new.log" | cut -c1-23)
+    keep_ts=$(awk -v b="$boundary" -v r="$recall_ln" \
+      'NR > b && NR < r && /Keep-alive: .* started as well/ { t = substr($0, 1, 23) } END { print t }' \
+      "$OUT/trail-new.log")
+    say "update recall at $recall_ts, last keep-alive start before it: ${keep_ts:-none}"
+    if [ -z "$keep_ts" ]; then
+      fails="$fails the-update-recall-ran-with-no-keep-alive-start-before-it;"
+    elif [ "$recall_ts" \< "$keep_ts" ]; then
+      fails="$fails recall-before-the-engines-were-held;"
+    fi
   fi
 fi
 if [ -z "$recall_evidence" ]; then

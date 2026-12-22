@@ -7,7 +7,8 @@ name: "Update path: engines after install -r"
 # hote hain, vo acche se bind nahin ho pa rahe". This job installs an OLD build,
 # launches it once, makes Easy Voice the default engine, then installs the build
 # under test over it with `adb install -r` and reads what the system does to
-# Google's engine service in the three seconds after the update.
+# Google's engine service: every second for the first twenty seconds, and again
+# once it has settled a minute later.
 #
 # DISPATCH ONLY, AND ITS OWN BRANCH. It boots an emulator for about ten minutes
 # and builds two APKs, so it must never fire on a push and never compete with a
@@ -20,9 +21,12 @@ name: "Update path: engines after install -r"
 # tree changes, and the ONNX Runtime comes from Maven Central (its aar carries
 # x86_64) rather than the phone-only prebuilt.
 #
-# WHAT GREEN MEANS: three seconds after the update, Google's engine service still
-# exists with startRequested=true, and the new process logs a keep-alive start for
-# every engine. RED means the update tore an engine down -- which is the bug.
+# WHAT GREEN MEANS: through that whole window, and at +60 s, Google's engine
+# service still exists with startRequested=true, and the new process logs a
+# keep-alive start for every engine. RED means the update tore an engine down --
+# which is the bug. A sample adb never answered is recorded as invalid, not as a
+# teardown, and a read that stays empty says the state is unknown rather than
+# claiming either.
 # The honest limit is printed by the script itself: whether Google then refuses
 # every language is its own closed code, and only the owner's phone shows that.
 
