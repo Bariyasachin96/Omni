@@ -61,16 +61,24 @@ import androidx.core.os.HandlerCompat
 //   - A Piper chunk's first sound is one decoder chunk, 32 latent frames x 256
 //     = 8,192 samples (371 ms at 22,050 Hz, 512 ms at 16,000 Hz), written at
 //     once: it fills any buffer below that, so the buffer size does not delay
-//     the first word. The buffer is AOSP's minimum, raised to 100 ms (kept
-//     from 2026-11-25), so one late write of the synthesis thread does not
-//     underrun.
-//   - A chunk SHORTER than the start threshold never starts by itself. Up to
-//     Android 11 it is filled out with silence to the buffer (up to 100 ms more
-//     before its end); from Android 12 (setStartThresholdInFrames, API 31) the
-//     threshold is lowered to the chunk instead, and no silence is added. AOSP's
-//     own BlockingAudioTrack stop()s a short utterance instead, which this
-//     track cannot do: stop() pauses AudioTrack's callback thread, and the
-//     chunk's end marker would never come.
+//     the first word. The buffer is now exactly what the platform's own
+//     getMinBufferSize answers for this rate, mono 16-bit -- the smallest buffer
+//     the platform will play without underrunning (owner, 2026-12-22: "buffer
+//     bahut problem hota hai" ... "jitna chhota ho sake"). AOSP's 100 ms floor
+//     stands only where the platform refuses to answer (a negative minimum), so
+//     a device that cannot answer still speaks. PERFORMANCE_MODE_LOW_LATENCY is
+//     asked for on API 26+, which lets the framework pick the mixer's low-latency
+//     path; it changes no sample and no rate.
+//   - A chunk SHORTER than the start threshold never starts by itself, so the
+//     threshold is set ONCE, when the track is made: the smaller of the buffer
+//     and 10 ms of the rate, through setStartThresholdInFrames (API 31+).
+//     begin() no longer raises it per chunk, and on Android 12+ nothing is
+//     padded: a short chunk starts as soon as its frames are written. Below API
+//     31 there is no such setter, so a short chunk is still filled out with
+//     silence to the buffer (finish()), and that is the only place silence is
+//     added. AOSP's own BlockingAudioTrack stop()s a short utterance instead,
+//     which this track cannot do: stop() pauses AudioTrack's callback thread,
+//     and the chunk's end marker would never come.
 //   - It can never be a FAST track (FastMixer): Threads.cpp createTrack_l
 //     requires the output's own sample rate, and a Piper voice is 16,000 or
 //     22,050 Hz.
