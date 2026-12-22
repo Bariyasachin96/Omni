@@ -90,6 +90,34 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakInit(JNIEnv *env, jclass cls, j
     return result;
 }
 
+/*
+ * Reads eSpeak NG's data directory again, so a language installed on the phone
+ * after eSpeak NG started can be spoken without restarting the process
+ * (2026-12-22). espeak_SetVoiceByName tries <data>/voices/<name> and
+ * <data>/lang/<name> as files first, and only then looks in the voice list --
+ * which it builds once and keeps for the life of the process
+ * (voices.c: "if (n_voices_list == 0) espeak_ListVoices(NULL)"). Nearly every
+ * language lives in a group subdirectory of lang/ (35 groups against three
+ * top-level files), so the file lookup cannot see it and that cached list is
+ * the only route: without this, the SECOND language installed on a phone in one
+ * process is invisible to eSpeak NG, and the dictionary compile inside the
+ * install fails before it can write anything.
+ *
+ * espeak_ListVoices(NULL) is eSpeak NG's own way to do it: it frees the list
+ * (FreeVoiceList, which resets the count) and walks <data>/voices and
+ * <data>/lang recursively again. 0 on success, -3 when eSpeak NG is not started.
+ */
+JNIEXPORT jint JNICALL
+Java_com_sachinbaria_easyvoice_PiperNative_espeakReload(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    jint result;
+    pthread_mutex_lock(&g_lock);
+    result = (g_data_dir == NULL) ? -3 : (espeak_ListVoices(NULL) != NULL ? 0 : -1);
+    pthread_mutex_unlock(&g_lock);
+    return result;
+}
+
 /* 0 when eSpeak NG has the voice (Piper's "espeak": {"voice": ...}). */
 JNIEXPORT jint JNICALL
 Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice(JNIEnv *env, jclass cls, jbyteArray name) {
@@ -255,6 +283,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"espeakVoice", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice},
         {"espeakPhonemes", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes},
         {"espeakCompile", "([B[B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile},
+        {"espeakReload", "()I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakReload},
         {"prepareText", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_prepareText},
     };
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
