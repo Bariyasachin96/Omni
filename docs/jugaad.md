@@ -1,0 +1,659 @@
+# Jugaad inventory
+
+The owner's instruction (2026-12-23): the whole application has too many jugaad
+patterns, they must be integrated properly, and the list is to be kept.
+
+This file is that list. It is written against `instinct/integration` at
+**d2c87423** and every entry names the file and line where the workaround is, so
+an entry can be checked without trusting this document.
+
+Written by the jugaad-inventory agent (its own branch never reached origin; the
+file was relayed through main and committed here unchanged except for the one
+redaction noted in the commit that added it), against `instinct/integration`
+**d2c87423**.
+
+## How an entry is judged
+
+A **jugaad** here is a place where the code gets the right answer by a route it
+should not need: a fixed wait standing in for an event, a guess where a fact is
+available, a value copied by hand where one source could own it, a retry that
+hides a failure, a vestige kept because removing it felt like a change, or a
+piece of code that works around another app's or a device's behaviour with
+nothing recording why.
+
+Three rules decide where an entry lands:
+
+1. **A workaround is only a jugaad if a proper route exists or is reachable.**
+   Where the platform leaves no alternative (a deprecated constructor with no
+   replacement below Android 16, a hidden API with no public form), the entry
+   goes to *Not a jugaad* with the reason, so nobody "tidies" it later.
+2. **The comments and the docs are the specification.** `CLAUDE.md`,
+   `docs/INVARIANTS.md` and `docs/AUTOTTS_MAP.md` say what the code must do and
+   why. A fix that changes behaviour moves the comment and the doc in the same
+   commit; an entry here never overrides them silently.
+3. **One item, one commit.** Items are independent unless an entry says
+   otherwise; unrelated fixes are not batched.
+
+## Classes
+
+| class | meaning | needs |
+|---|---|---|
+| **A** | a real workaround with a proper route, no behaviour change expected | unit tests / the file's own harness |
+| **B** | a real workaround on the speaking path or the scan, where the fix changes timing | a device or emulator run, and the named harness |
+| **C** | a copied AutoTTS quirk: the code is deliberate, and the new instruction conflicts with the old rule | the owner's decision |
+| **D** | not a jugaad: deliberate and correct, with the reason | nothing; do not "fix" |
+| **E** | a lead not yet verified | reading before it becomes an entry |
+
+State per entry: **OPEN**, **IN FLIGHT** (another branch is already changing
+it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
+
+## The list at a glance
+
+| class | count | entries |
+|---|---|---|
+| A | 18 | J-01 … J-18 |
+| B | 9 | J-19 … J-27 (J-26 and J-27 are platform tricks, kept here so they are never "cleaned up") |
+| C | 5 | J-28 … J-32 |
+| D | 9 | J-33 … J-41 |
+| E | 6 | J-42 … J-47 |
+
+---
+
+# A. Real workarounds, fix without a device run
+
+### J-01 — The release keystore's passwords are hardcoded as the fallback
+**Where** `app/build.gradle.kts:231-233`, `sender/build.gradle.kts:30-32`
+**The workaround** `storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "<the fallback literal, see app/build.gradle.kts>"`
+and the same for the key password. A build without the environment silently signs
+with a password that is in the repository.
+**Why it is there** convenience: a local build and CI produce the same signed APK
+without setting anything.
+**If it stays** the signing secret is in version control and in every fork and
+clone, and a CI job that loses its secret still produces a "signed" release that
+looks normal until a device refuses the update.
+**If it is fixed** require the three values for a release build and fail with a
+sentence naming the missing variable; keep the fallback for `debug` only, where
+it costs nothing.
+**Risk** low for the code, medium for the pipeline: `build.yml` already passes
+all three, so only a local release build changes.
+**State** OPEN
+
+### J-02 — Five persist functions nothing calls
+**Where** `LangStore.kt:1396` (`persistEngines`), `:1426` (`persistVoiceList`),
+`:1445` (`persistModeLangs`), `:1465` (`persistMode`), `:1477` (`persistFlags`)
+**The workaround** the parts of `persistAll` left behind when `persistAll` became
+one commit (`persistEverything`, `:1526`). Their private helpers (`putEngines`,
+`putVoiceList`, `putModeLangs`, `putMode`, `putFlags`) are all still used by
+`persistAll`, so deleting the five orphans nothing and breaks no build.
+**Why it is there** they were the API before 2026-10-01, and a reader cannot tell
+which of the two routes a screen is supposed to use.
+**If it stays** two ways to write the settings, one of them unreachable, and the
+next screen written against the wrong one compiles.
+**If it is fixed** five deletions; the comment at `:390` that mentions
+`persistEngines` moves to `persistAll`.
+**Risk** none: no reader, and `allWarningsAsErrors` is satisfied because the
+helpers stay referenced.
+**State** OPEN
+
+### J-03 — `googleEngineIndex` is written and never read
+**Where** `EasyVoiceTtsService.kt:382`, written at `:2480`
+**The workaround** a companion field holding an index into the engine list that
+nothing reads. Its own comment (`:370-381`) already argues for removal: it is the
+vestige of AutoTTS's instance field `h`, moved into the companion during the
+port, where it is a static that would pin the `Service` object for the life of
+the process if it held one.
+**If it stays** a reader assumes something reads it, and the next person to touch
+the walk keeps it in step by hand.
+**If it is fixed** delete the field and the one assignment; the walk already has
+`initializingIndex` and `walkList`.
+**Risk** none. The assignment is inside the walk, so removing it cannot change
+which engine is constructed.
+**State** OPEN
+
+### J-04 — `lastLoadedVoiceName` is dead on purpose
+**Where** `EasyVoiceTtsService.kt:6866`, written at `:3552`
+**The workaround** a `@JvmField` that mirrors AutoTTS's dead static `m0`; its
+comment says it "stays dead here rather than being deleted or given a reader we
+invented".
+**Why it is there** parity with AutoTTS, and the standing rule against improving
+a copied quirk (INVARIANTS #13).
+**If it is fixed** delete both lines; nothing reads them.
+**Risk** none technically. This is the smallest instance of the C-class conflict
+below, so it is the cheapest one to settle the rule with.
+**State** OPEN (owner decision recorded with J-28)
+
+### J-05 — A no-op `onTaskRemoved` override
+**Where** `EasyVoiceTtsService.kt:925`
+**The workaround** `override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent) }`
+— an override whose whole body is the call it overrides.
+**Why it is there** AutoTTS has the same override, and `AUTOTTS_MAP.md` records
+"both just call super".
+**If it is fixed** delete the line and the documents that describe it
+(`CLAUDE.md:7245` and `:9790`, `docs/AUTOTTS_MAP.md:263`), in the same commit.
+**Risk** none: the framework's default is the same call.
+**State** OPEN
+
+### J-06 — The engine list is stored as numbered keys with an `"end"` sentinel
+**Where** `LangStore.kt:1442` (`putEngines`), read back by a `while (true)` loop at
+`EngineFinder.kt:800-810`
+**The workaround** `engine_0`, `engine_1`, … and `engine_<n> = "end"`, parsed by a
+loop that stops on a missing key or on the literal `"end"`. The voice list does
+the same with an empty string (`putVoiceList`, `:1439-1451`).
+**Why it is there** it is AutoTTS's storage shape, and the keys are shared with
+saved installations, so the shape cannot simply change.
+**If it stays** every reader of the list carries its own parser, and a malformed
+or half-written list is indistinguishable from a short one.
+**If it is fixed** keep the on-disk shape for compatibility but give it one owner:
+a single `parseList(prefs, prefix, terminator)` used by the reader, with the
+sentinel written only by the writer. A new shape would need a migration, which is
+a separate entry if the owner wants it.
+**Risk** medium-low: the parser is on the startup path, and
+`tools/verify/persist/run.sh` already compares the stored file.
+**State** OPEN
+
+### J-07 — The legacy per-app key sweep is a regular expression over every key
+**Where** `LangStore.kt:1382-1394` (`deleteAppSetup`)
+**The workaround** deleting an app's setup walks every stored key and matches a
+regex built from the package name, including "the six keys of the first
+one-voice-per-app design (`app_<pkg>_engine`, `_locale`, `_variant`, `_speed`,
+`_volume`, `_pitch`)".
+**Why it is there** the first design's keys have no other way to be found, since
+nothing enumerates them.
+**If it is fixed** one function that lists the key shapes the app has ever
+written, so the next retired shape is added in one place instead of growing the
+regex.
+**Risk** low: it runs only when the user deletes an app's setup, and the regex is
+anchored so `com.x` does not match `com.x_y`.
+**State** OPEN
+
+### J-08 — Google's engine is found by a package prefix
+**Where** `EngineFinder.kt:506` (`GOOGLE_NAMESPACE = "com.google."`), used at `:519`
+**The workaround** the engine that "Google TTS mode" reads with is the first
+installed engine whose package starts with `com.google.`, system image first,
+then by the intent filter's priority.
+**Why it is there** the owner's instruction that Google's TTS must be found on
+every phone, including phones whose maker's engine outranks it. The comment says
+the prefix is deliberate so a renamed Google engine is still found.
+**If it stays** a vendor can publish `com.google.something` and win the mode; and
+a Google engine that moves off the prefix is missed.
+**If it is fixed** ask the package manager for the engine's signer and compare it
+with Google's signing certificate — the app already has `checkSignatures`
+(`:484-489`) for its own package, and `PackageManager.getPackageInfo(GET_SIGNING_CERTIFICATES)`
+is public. The prefix stays as the fallback for an engine whose signer cannot be
+read.
+**Risk** medium: it decides which engine Google mode uses on every phone, so it
+needs the scan harness and a phone with both engines.
+**State** OPEN
+
+### J-09 — Two silent catches around the built-in engine
+**Where** `EngineFinder.kt:519` (`catch (_: Exception) { }` in
+`refreshBuiltInEngine`), `AppUpdatedReceiver.kt:17`
+**The workaround** a failure leaves `builtInEngine` at its previous value with
+nothing in the log, and a failed post-update restore leaves no trace at all.
+**Why it is there** both run where a crash is worse than a stale answer.
+**If it is fixed** log at error level with the exception, as the rest of the file
+does, and keep the behaviour: the answer stays what it was.
+**Risk** none: a log line changes no decision.
+**State** OPEN
+
+### J-10 — A corrupt service-account key reads as "no key"
+**Where** `SenderActivity.kt:77-92` (`KeyFile.load`)
+**The workaround** `catch (_: Exception) { null }` around both the imported file
+and the bundled asset, so a key that exists but cannot be parsed shows the same
+screen as a phone with no key at all.
+**Why it is there** the screen must render whatever happens.
+**If it is fixed** return a result that says *why* (absent / unreadable /
+not a service account) and show it, as the import path already does
+(`:97-110`).
+**Related** the bundled fallback (`bundled`, `:89`) has no producer in this tree:
+no step in `.github/workflows/build.yml` writes `sender/src/main/assets/service-account.json`,
+and the release notes say the key "is not in it". So the fallback is dead code
+that reads as a feature.
+**Risk** low.
+**State** OPEN
+
+### J-11 — `hasEngineForLang` re-implements `LangStore.engineFor`
+**Where** `EasyVoiceTtsService.kt:3766-3772`
+**The workaround** the same question answered a second way: the app-routed
+languages are checked first, then `LangStore.engineFor` is called and its answer
+compared with `""` and `"Disable"`.
+**Why it is there** the app-routed case was added later and did not fit
+`engineFor`'s signature.
+**If it is fixed** move the app-routed check into `LangStore.engineFor`, so one
+function answers "which engine speaks this language" for every caller.
+**Risk** low, but it is on the speaking path: the two answers must agree for
+every language, and nothing currently asserts that they do.
+**State** OPEN
+
+### J-12 — `knownEngines()` unions three sources
+**Where** `EngineFinder.kt:798-812`
+**The workaround** the engines the app knows are the union of the last scan, the
+service's live list and the stored `engine_N` keys, with the stored read wrapped
+in `catch (_: Exception) { }`.
+**Why it is there** the three were added at different times, each to stop a
+different loss (a scan that ran mid-update, a process restored onto a sub-screen,
+a stored list that outlived its scan).
+**If it stays** three sources can disagree, and only one of them is written by
+`persistAll`; a reader cannot tell which is authoritative.
+**If it is fixed** one owner (the stored list, written by `persistAll`, published
+to the service), with the live list as a cache and the scan as its writer.
+**Risk** medium: this is the list that decides which engines are bound at
+startup, so it needs the persist harness and a restart test.
+**State** OPEN
+
+### J-13 — `PiperVoices.ENGINE` is a hand-typed package name
+**Where** `PiperVoices.kt:59` (`"com.sachinbaria.easyvoice.piper"`)
+**The workaround** the in-app engine's name is spelled out, while the app's own
+package is `BuildConfig.APPLICATION_ID`.
+**If it is fixed** `BuildConfig.APPLICATION_ID + ".piper"`, so an applicationId
+change cannot leave the Piper rows pointing at a name that no longer matches.
+**Risk** low, with one trap: the literal is stored in users' settings as the
+engine of a language, so the derived value must produce the same string, and a
+test should assert it.
+**State** OPEN
+
+### J-14 — `HINT_TARGET_NANOS` is a bare 1 ms
+**Where** `EasyVoiceTtsService.kt:6392`
+**The workaround** the ADPF session's target work duration is `1_000_000L` with a
+one-line comment.
+**Why it is there** it is the target the session needs, and the comment says what
+happens either side of it.
+**If it is fixed** name the quantity (one utterance's synthesis work) and say
+where the number comes from — measurement or a platform default — instead of
+leaving a constant whose value cannot be argued with.
+**Risk** none if only the name and the comment change.
+**State** OPEN
+
+### J-15 — A failed ISO map is repaired by the next utterance
+**Where** `EasyVoiceTtsService.kt:3756-3764` (`initIsoMaps`)
+**The workaround** if `setIsoMap` throws, the flag stays false and the map is
+pushed again on the next `onSynthesizeText`; the log line says "will retry".
+**Why it is there** it is strictly better than the defect it replaced (the flag
+used to be set before the work, so one failure left the native side empty for the
+life of the process — the comment at `:3727-3755` records that).
+**If it stays** a failure that is not transient costs one JNI call and one log
+line per utterance, and nothing tells the user their languages are not resolving.
+**If it is fixed** retry once immediately, and if it fails again say so where the
+user can see it (the About page's diagnostics), rather than logging forever.
+**Risk** low.
+**State** OPEN
+
+### J-16 — The switch announcement leans on androidx's private strings
+**Where** `AdvancedScreen.kt:87-90`
+**The workaround** `@SuppressLint("PrivateResource")` plus
+`androidx.compose.ui.R.string.state_on/state_off`, so Compose emits
+`STATE_DESCRIPTION` (which Samsung's TalkBack speaks) instead of
+`CONTENT_CHANGE_TYPE_CHECKED` (which it drops).
+**Why it is there** the alternative is hand-typing "On"/"Off" in every language,
+which the comment at `:70-86` rejects on principle. If a future Compose drops the
+resource the build fails to compile, so the suppression cannot fail quietly on a
+phone.
+**If it is fixed** the proper route is a state description of the app's own
+(`Modifier.semantics { stateDescription = ... }`) with the app's own translated
+strings — the same event, no private resource. It costs two strings per language.
+**Risk** low-medium: it is the announcement every switch in the app makes.
+**State** OPEN
+
+### J-17 — `versionCode` falls back to 1
+**Where** `app/build.gradle.kts:60`, `sender/build.gradle.kts:22`
+**The workaround** `(System.getenv("EV_BUILD_NUMBER") ?: "1").toInt()`.
+**Why it is there** CI supplies the run number; a local build needs a number.
+**If it stays** a locally built release APK claims versionCode 1 and cannot be
+installed over anything, and nothing says why.
+**If it is fixed** default to a value that is obviously local (for example the
+epoch seconds) and print the number the build used.
+**Risk** low.
+**State** OPEN
+
+### J-18 — A `while (true)` walk over preference keys
+**Where** `EngineFinder.kt:800-810`
+**The workaround** the loop that reads `engine_$idx` until a key is missing or
+says `"end"`, inside a `try` whose `catch` returns whatever was collected.
+**Why it is there** it is the reader for J-06's shape.
+**If it is fixed** it goes with J-06, in the same commit: one parser, with a
+bound on how many entries it will read, so a corrupt file cannot loop.
+**Risk** low.
+**State** OPEN
+
+---
+
+# B. Real workarounds whose fix changes timing, on the speaking path or the scan
+
+Every entry from J-19 to J-25 is a fixed wait, a retry or a cache standing where
+an event exists or could exist. Each one needs the harness named in the entry
+before and after the change, because the failure mode is "speech is late" or
+"speech is lost", not a compile error. J-26 and J-27 are the two places where
+the platform leaves no alternative at all; they sit here rather than in D because
+they are the app's largest platform workarounds and a reader looking for "the
+hacks" should meet them.
+
+### J-19 — `getLanguage()` reads back a locale the app already knows
+**Where** `EasyVoiceTtsService.kt:1119-1126` (`paramsLocaleNow`), used at `:1676`
+**The workaround** the load path asks the engine for the locale in its params with
+`TextToSpeech.getLanguage()` — a deprecated call — because the app does not keep
+the value it set.
+**Why it is there** the value arrives from the client and was never held.
+**If it is fixed** thread the locale from the call site that knows it (the
+`setLanguage` path and the request's own params) into `loadVoiceImpl`, and keep
+the one case the value genuinely differs (a named voice in another language, where
+the load's own `locale` argument is the request's language, not the params').
+**Risk** medium: it is the voice-switching decision. Harness:
+`tools/verify/voicenow/run.sh` — binder calls and voice-set marshals must stay at
+or below the pre-change baseline, and the deprecated-API check must pass at its
+count of 2.
+**State** IN FLIGHT (the owner's answer of 2026-12-23 is already with the TTS
+latency branch: thread the locale, do not cache it; nothing here duplicates it)
+
+### J-20 — The keep-alive loop polls every 100 ms
+**Where** `EasyVoiceTtsService.kt:6255-6262`
+**The workaround** with "Keep alive" on, a loop feeds 32 bytes of silence and then
+`synchronized(syncLock) { syncLock.wait(100) }`, waking ten times a second for as
+long as the utterance lasts. The comment beside it is AutoTTS's behaviour, byte
+for byte.
+**Why it is there** the callback needs a steady trickle to stay open, and AutoTTS
+polls.
+**If it is fixed** the callback's own `audioAvailable` return is the back-pressure
+signal already: feed until it refuses, then wait on the same monitor the rest of
+the file uses (`notifyAll` on utterance end and on stop), with the 100 ms as the
+timeout rather than the cadence. Speech is unchanged; the wake-ups drop from ten a
+second to the number of times the buffer actually drains.
+**Risk** medium: this is the path that keeps a screen reader's audio session open.
+Needs the latency harness and a device run with a long utterance.
+**State** OPEN
+
+### J-21 — A 30 s watchdog gives up on an engine's init
+**Where** `EasyVoiceTtsService.kt:2655-2672`
+**The workaround** after constructing the restore client, `postDelayed(watchdog, 30000L)`
+declares the init lost, shuts the client down and reports `restoreFailed("no answer in 30 s")`.
+**Why it is there** an engine can hang, and the alternative is a wrapper stuck in
+`restoring` for the life of the process (INVARIANTS #31).
+**If it is fixed** the honest bound is the platform's own: a bind that never
+connects can be detected by the `ServiceConnection` never arriving plus the
+package's state, and a connected engine that never answers can be asked again
+once. The 30 s stays as the outer bound; what changes is that the common case
+(no connection at all) is answered in milliseconds instead of half a minute.
+**Risk** medium-high: the restore path decides whether a language speaks at all.
+Needs `tools/verify/restore/` (if present) or a device test with an engine that
+refuses to start.
+**State** OPEN
+
+### J-22 — The scan gives an engine 30 s and one blind retry
+**Where** `EngineFinder.kt:1090` (`postDelayed(timeout, 30000L)`), `:1104-1115`
+(`retryOrFail`)
+**The workaround** a scan step waits 30 s for `getVoices`, then drops the engine;
+any failure gets exactly one more attempt, with the same 30 s.
+**Why it is there** the comment lists the real causes (an engine mid-update, a
+frozen engine, `SUCCESS` before the voice list is loaded) and the earlier defect
+(one failure removed the engine from the persisted list, so its languages went
+silent).
+**If it is fixed** the platform reports the two events this wait is guessing at:
+`TextToSpeech.OnInitListener` with `ERROR`/`SUCCESS`, and the connection state.
+A step should end on the event and keep the 30 s only as a bound; the retry then
+becomes "the engine said ERROR" rather than "something took too long".
+**Risk** medium: the scan decides which engines are bound and which languages are
+listed. Harness: the emulator matrix (`tools/ci/`) and a phone with a disabled
+engine.
+**State** OPEN
+
+### J-23 — The scan's 180 s watchdog
+**Where** `EngineFinder.kt:837` (`ScanYield(..., 180000L, ...)`), `ScanYield.kt`
+**The workaround** a wall-clock budget for the walk, paused while the walk yields
+to speech.
+**Why it is there** a stuck walk must end, and the watchdog is the only bound.
+**If it is fixed** with J-22 the walk's steps end on events, so the watchdog
+becomes a backstop rather than the mechanism; it can then be stated in terms of
+"steps that never answered" instead of a duration.
+**Risk** medium, and it goes with J-22.
+**State** OPEN
+
+### J-24 — An 800 ms cache of the foreground package
+**Where** `EasyVoiceTtsService.kt:6914` (`FG_CACHE_MS = 800L`), `:7037-7044`
+**The workaround** the answer to "which app is in front" is kept for 800 ms and
+otherwise asked of `UsageStatsManager` with a query window that starts at the last
+answer.
+**Why it is there** the query is on the synthesis path and the owner asked for it
+to be fast; the 800 ms stops a burst of short utterances from repeating it.
+**If it is fixed** the value changes on an event, and Android publishes one
+(`UsageStatsManager` has no callback, but the app already watches AppOps for the
+usage-access switch at `:6952`). The honest fix is a short in-flight guard (one
+query at a time, shared by the callers waiting on it) instead of a time window,
+so a real switch is seen at once and a burst still costs one query.
+**Risk** medium: app-routed voices depend on this answer. Needs a device test
+switching apps mid-sentence.
+**State** OPEN
+
+### J-25 — Which engine a client is really bound to is read by reflection
+**Where** `EngineFinder.kt:562-590` (`mCurrentEngine`, `boundEngineOf`)
+**The workaround** `TextToSpeech::class.java.getDeclaredField("mCurrentEngine")`,
+read once per process, because AOSP's 3-argument constructor falls back to the
+default engine (which is Easy Voice itself) when the requested one is missing.
+**Why it is there** AOSP says in its own source that the API cannot tell the
+caller which engine it is connected to. The read is guarded and degrades to "the
+engine we asked for".
+**If it is fixed** the fallback can be detected without reflection: construct the
+client, and treat `onInit` `SUCCESS` plus an empty `getVoices()` as the signal
+that the engine is not the one asked for (the fallback engine answers with its own
+voices, which are never the requested engine's). That is a behaviour question,
+not an obvious improvement, so it needs the scan harness to prove the two agree on
+a phone with a missing engine.
+**Risk** medium. Reflection is the only route the platform documents no
+alternative to, so leaving it with its comment is defensible; the entry exists so
+the alternative is on record.
+**State** OPEN
+
+### J-26 — "Screen reader on the phone" keeps an empty AudioTrack playing
+**Where** `PhoneSpeakerRoute.kt:40-75` and `:120-190`
+**The workaround** from Android 14 the communication-device request only counts
+while the app is playing, so the app starts an `AudioTrack` and never writes a
+sample to it, to be counted as playing without making a sound.
+**Why it is there** read out of AOSP, documented at the top of the file, and it
+is the only way the platform offers to keep the accessibility strategy on the
+speaker while media stays on Bluetooth.
+**If it is fixed** there is no public API that asks for "accessibility on the
+speaker". The entry stays open only as a watch: if a future Android exposes the
+strategy route, this file goes.
+**Risk** high to touch (it is the owner's feature), low to leave.
+**State** NOT A JUGAAD TODAY — kept here so the trick is never "cleaned up"
+
+### J-27 — The Test sentence is read through a hidden activity intent
+**Where** `VoiceRows.kt:274-300`, `VoiceSetupActivity.kt:63`
+**The workaround** `ACTION_GET_SAMPLE_TEXT` is an activity action AOSP itself
+marks as a hidden private API, so the sentence is fetched with
+`startActivityForResult` and cached per engine+locale.
+**Why it is there** there is no binder call for an engine's own sample sentence.
+**If it is fixed** nothing to fix; the caching already removes the window change
+from every press after the first.
+**Risk** n/a.
+**State** NOT A JUGAAD (recorded so the cache is not removed as "unnecessary")
+
+---
+
+# C. Copied AutoTTS quirks: the code is deliberate, and the new instruction disagrees
+
+This is the one place where the new instruction and the project's own rule point
+in opposite directions, so these are the owner's decision, not the author's.
+
+The standing rule, `docs/INVARIANTS.md` #13 ("Do not 'improve' a copied AutoTTS
+quirk"): Easy Voice matches AutoTTS 5.7.7.26 everywhere except the user
+interface, and a divergence is a bug. `docs/AUTOTTS_MAP.md` repeats it: "the
+project rule is that its behaviour matches AutoTTS exactly".
+
+The new instruction: the whole application has too many jugaad patterns and they
+must be integrated properly.
+
+### J-28 — Dead code kept only because AutoTTS has it
+**Where** `EasyVoiceTtsService.kt:6866` (J-04), `:382` (J-03), `:925` (J-05), and
+the discarded `LangStore.engineFor` call on the dead `onDone` path
+(`AUTOTTS_MAP.md`, "AutoTTS code that must NEVER be ported")
+**The question** these cost nothing at runtime and removing them makes the code
+say what it does. Removing them is a divergence from AutoTTS in form only, never
+in behaviour, so the parity rule does not really apply — but the rule as written
+does not distinguish form from behaviour.
+**Recommendation** treat "dead in AutoTTS, dead here" as removable, and amend
+INVARIANTS #13 to say so: parity governs behaviour, not vestiges. That single
+amendment unlocks J-03, J-04, J-05 and the rest of the dead layer.
+**State** NEEDS OWNER
+
+### J-29 — Five mode branches, copied block for block
+**Where** `EasyVoiceTtsService.kt`, `onSynthesizeText` (the five mode blocks)
+**The question** the branches differ in real ways (mixed and multilingual treat a
+locale span differently, dual never runs the detector), so they cannot be merged
+without proving each difference; the duplication is AutoTTS's shape.
+**If it is left** five places to change for one behaviour change, which is how
+several of the bugs in `CLAUDE.md` happened.
+**If it is merged** the segmenter's 163,296-case proof covers the chunking, but
+nothing yet proves the mode dispatch, so a merge needs its own harness first.
+**State** NEEDS OWNER (and a harness before any merge)
+
+### J-30 — Java's `HashSet` order is emulated in C++
+**Where** `tts_engine_core.cpp` (`javaStringHash`, `javaHashSetOrder`),
+`AUTOTTS_MAP.md` "Script families"
+**The question** the native code reproduces Android's libcore iteration order
+because that order decides which language a script family falls back to. It is a
+workaround for a data structure, not for a device, and it is proven over all
+1,114,112 code points for 45 language sets.
+**If it is fixed** the fallback would have to be specified as an ordered list
+rather than "whatever the set yields", which changes behaviour on phones where
+the order differs — a real divergence, not a tidy-up.
+**State** NOT A JUGAAD (proven, and the alternative changes behaviour)
+
+### J-31 — A module boundary that exists for one screen
+**Where** `sender/` — a second application with its own manifest, signing config,
+theme and launcher icon, 769 lines including tests, to send one announcement.
+**The question** the owner asked for "a separate app" for sending, so the
+boundary is his. What is not his is the duplicated signing block, the duplicated
+lint configuration and the duplicated theme that came with it (J-01, J-17, D-09).
+**If it is fixed** nothing about the module moves; only the duplicated
+configuration is shared through the version catalog and a root-level signing
+block.
+**State** NEEDS OWNER (only the duplication is in scope, not the module)
+
+### J-32 — The license and signature carve-out
+**Where** `AUTOTTS_MAP.md`, "not ported — licence and signature checks"
+**The question** AutoTTS's `c3.l0` license gate and its signature checks are
+deliberately not ported, and `googleEngineIndex` exists only because AutoTTS's
+`h` feeds that gate.
+**State** NOT A JUGAAD (a legal carve-out); J-03 is the part that can go
+
+---
+
+# D. Not a jugaad, with the reason
+
+Each of these looks like a workaround to a scan and is deliberate. They are here
+so a future tidy-up does not undo them.
+
+### J-33 — The 3-argument `Locale` constructor
+**Where** `IsoCodes.kt:110-117`
+`Locale.of` on Android 16+, the deprecated constructor below it, because
+`Locale.Builder` rejects what engines actually send (three-letter countries).
+Verified by `tools/verify/toiso3` over every code the app meets. No alternative
+exists below API 36.
+
+### J-34 — The deprecated `PackageManager` overloads
+**Where** `PerAppScreens.kt:137`, `:158`
+`queryIntentActivities(intent, 0)` and `getApplicationInfo(pkg, 0)` below API 33,
+the flag forms above it. minSdk is 24 (`docs/android-floor.md`), so the old
+overloads are the only ones that exist on the phones the app supports.
+
+### J-35 — The deprecated `onError(String)` overrides
+**Where** `EasyVoiceTtsService.kt:5541`, `:5849-5850`, `VoiceSetupActivity.kt:110`
+`UtteranceProgressListener.onError(String)` is deprecated and abstract: not
+overriding it means the framework's default runs, so the override is required,
+not chosen.
+
+### J-36 — The legacy audio-focus and stream-type calls
+**Where** `AudioFocus.kt:241`, `:266`
+`AudioFocusRequest` (API 26) and `STREAM_MUSIC` are the only forms an API 24
+phone has. `tools/check/minsdk-api.sh` records the guard.
+
+### J-37 — The player's sample bound and buffer
+**Where** `InAppPlayer.kt:106` (`MAX_QUEUED_SAMPLES = 1048576L`), the 100 ms
+buffer
+Measured, not guessed: `tools/verify/playerstress` held 47 MB of PCM before the
+bound existed, in the process a screen reader depends on. The number is 47 s of
+speech at 22,050 Hz and is stated that way in the comment.
+
+### J-38 — Piper's stream tuning constants
+**Where** `PiperEngine.kt` (`STREAM_*`, `KEEP_LOADED = 6`, `MAX_IDS = 300`)
+Tuning values with the reasoning beside them; none of them is a substitute for an
+event or a fact the code could ask for.
+
+### J-39 — The removed engines' tombstones
+**Where** `InAppVoices.kt:27-46`
+Supertonic, MMS and Ninada are named so a language still set up on one is moved
+to a real voice instead of going silent. The names must stay until no installation
+can hold them.
+
+### J-40 — Commented code that is a quotation
+**Where** `ComposeTheme.kt:368`, `:500`, `MainActivity.kt:678`,
+`EasyVoiceTtsService.kt:2505`, `:4140`, `:5915`, `:6056-6057`
+Every one is AOSP's or AutoTTS's source quoted to explain why the code below it
+is shaped that way — not code that was disabled. Deleting them deletes the
+evidence.
+
+### J-41 — The version-currency lint disables in `sender`
+**Where** `sender/build.gradle.kts:47-60`
+`GradleDependency`, `NewerVersionAvailable` and `AndroidGradlePluginVersion` are
+off, with the reason: under `warningsAsErrors` an upstream release turns the job
+red without a line changing, and the owner's rule is that no dependency version
+moves to make CI green. Every check that looks at code stays an error.
+
+---
+
+# E. Leads, not yet verified
+
+These were found by scanning and are not yet entries; each needs reading before
+it can be classified.
+
+### J-42 — Piper's download path
+`PiperVoices.kt`, `PiperEngine.kt` (`DOWNLOAD_TIMEOUT = 30_000`, the `.part`
+files, `adoptSherpaVoices`, `deleteUnfinished`). The timeout and the
+take-back need the same treatment as J-22 (an event where one exists), and the
+adoption of sherpa-onnx's folder is a migration that should be retired once no
+installation can hold it.
+
+### J-43 — Per-app routing
+`PerAppScreens.kt`, `LangStore.perAppSetups`, the `app_<pkg>_*` keys. The
+one-voice-per-app design's keys are still read (J-07); whether the whole route is
+still needed, and whether it duplicates the per-language list, is unread.
+
+### J-44 — The engine result activities
+`EngineActivities.kt` (`CheckVoiceData`, `GetSampleText`) keep
+`CHECK_VOICE_DATA_PASS` on every path, with a comment explaining it. Unverified
+whether the "always pass" answer hides a real failure.
+
+### J-45 — The permission asks on the main screen
+`MainActivity.kt` asks for `POST_NOTIFICATIONS` once per installation and the
+usage-access setting for app routing. Whether the ask is tied to the switch that
+needs it, and what happens when it is refused, is unread.
+
+### J-46 — The native core's own workarounds
+`tts_engine_core.cpp` (3,643 lines): the segmenter, the detectors and the Java
+emulation. The two proven harnesses cover the segmenter and the script families;
+anything outside those two areas is unread.
+
+### J-47 — The build's asset dependency
+`app/build.gradle.kts:692` (`espeakCoreZip`) and the comment at `:217-218`: the
+eSpeak data is generated by `tools/ci/espeak-data.py`, gitignored, and an APK
+without it fails the build.
+Whether a developer can build from a clean clone without running the script is
+unverified.
+
+---
+
+# Order of work
+
+1. **The dead layer first** (J-02, J-03, J-04, J-05, and J-12's first half):
+   no behaviour, and it settles the C-class question with the smallest possible
+   change. One commit each.
+2. **The silent failures** (J-09, J-10): log lines and one honest return value.
+3. **The storage and identity items** (J-06/J-18 together, J-13, J-07, J-08),
+   each with the persist harness or a scan harness.
+4. **The timing items** (J-19 is already in flight; then J-22/J-23 together,
+   J-20, J-21, J-24), each with the harness named in its entry, and none of them
+   merged without a device run.
+5. **The owner decisions** (J-28 to J-32) before anything in C is touched.
+
+Nothing in this list is merged without the owner's go-ahead, and no item is
+marked FIXED here until the harness or the device run named in it has been
+recorded in the same commit.
