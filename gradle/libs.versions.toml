@@ -16,7 +16,8 @@
 # warningsAsErrors: they failed CI's lint from build 1034 on); everything else current,
 # and every entry again on 2026-12-22: androidx.core 1.19.1 -> 1.20.0 and androidx.activity
 # 1.13.0 -> 1.13.1 (each artifact's maven-metadata <release> that day) and
-# org.tukaani:xz 1.12 -> 1.13.
+# org.tukaani:xz 1.12 -> 1.13, and CMake 4.1.2 -> 4.4.5 (Google's own
+# repository2-3.xml, channel 0, the current stable CMake package).
 
 [versions]
 # --- toolchain -------------------------------------------------------------
@@ -30,9 +31,15 @@ agp = "9.5.3"
 # compiler plugin ships with Kotlin and must match it exactly.
 kotlin = "2.5.0"
 # The NDK, CMake and build-tools the native core and the APK are built with.
-# CI installs exactly these (tools/ci/install-sdk.sh reads them from here).
+# CI installs exactly these (tools/ci/install-sdk.sh reads them from here), and
+# app/build.gradle.kts hands the CMake one to AGP as externalNativeBuild's
+# version. NDK 30.0.16248370 stays: 31.0.16996043 is on the beta channel and the
+# rule here is stable only. build-tools 37.0.0 stays: 38.0.0 is an rc. CMake
+# 4.4.5 is channel 0 in repository2-3.xml (2026-12-22) and AGP 9.5.3 takes the
+# version from the catalog, so the native core and the reduced ONNX Runtime are
+# both built with it (tools/ci/ort/build.sh reads the same key).
 ndk = "30.0.16248370"
-cmake = "4.1.2"
+cmake = "4.4.5"
 buildTools = "37.0.0"
 baselineprofile = "1.5.0"
 # --- libraries -------------------------------------------------------------
