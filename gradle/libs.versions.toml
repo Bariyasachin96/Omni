@@ -15,7 +15,8 @@
 # NewerVersionAvailable and AndroidGradlePluginVersion are errors under
 # warningsAsErrors: they failed CI's lint from build 1034 on); everything else current,
 # and every entry again on 2026-12-22: androidx.core 1.19.1 -> 1.20.0 and androidx.activity
-# 1.13.0 -> 1.13.1 (each artifact's maven-metadata <release> that day).
+# 1.13.0 -> 1.13.1 (each artifact's maven-metadata <release> that day) and
+# org.tukaani:xz 1.12 -> 1.13.
 
 [versions]
 # --- toolchain -------------------------------------------------------------
@@ -67,10 +68,11 @@ okio = "3.18.2"
 onnxruntime = "1.32.0"
 # XZ for Java (Lasse Collin, Igor Pavlov; 0BSD): the eSpeak NG data ships as a
 # stored zip compressed with xz -- 7.2 MB instead of 9.2 MB (owner, 2026-12-11:
-# "file size bhi kam ho"); PiperEngine reads it through XZInputStream. 1.12 is
-# Maven Central's <release>; its classes are Java 8 (the Java 9 ones under
-# META-INF/versions are not used on Android).
-xz = "1.12"
+# "file size bhi kam ho"); PiperEngine reads it through XZInputStream. 1.13 is
+# Maven Central's <release> (2026-12-22); its classes are Java 8 (major 52, the
+# Java 9+ ones under META-INF/versions are not used on Android) exactly as
+# 1.12's were, and XZInputStream's own API is unchanged between them.
+xz = "1.13"
 # ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16: "notification user ko
 # bhej sakun ... notification ko aani chahie"). Firebase Cloud Messaging is
 # Android's push service: Google Play services keeps one connection open for
