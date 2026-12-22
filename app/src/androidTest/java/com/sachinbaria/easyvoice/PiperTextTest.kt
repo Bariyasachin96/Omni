@@ -3,6 +3,7 @@ package com.sachinbaria.easyvoice
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -39,6 +40,20 @@ class PiperTextTest {
     // every eSpeak voice reads.
     @Test fun date() = check("तारीख 22 दिसंबर 2026 है।", "तारीख 22/12/2026 है।")
     @Test fun dateWithDashes() = check("तारीख 22 दिसंबर 2026 है।", "तारीख 22-12-2026 है।")
+    // 2024 is a leap year, so 29 February is a real date and is rewritten. The
+    // month's WORD is ICU's and is deliberately not pinned here; what matters is
+    // that a real date is recognised, in the Gregorian calendar the digits mean.
+    @Test fun leapDay() {
+        val prepared = PiperText.prepare("तारीख 29/02/2024 है।", hindi)
+        assertTrue(prepared, prepared.startsWith("तारीख 29 "))
+        assertTrue(prepared, prepared.endsWith(" 2024 है।"))
+        assertTrue(prepared, !prepared.contains('/'))
+    }
+    // 2023 is not: 29 February does not exist, so the text is left exactly as it
+    // is rather than invented into a date.
+    @Test fun commonYear29February() = check("तारीख 29/02/2023 है।", "तारीख 29/02/2023 है।")
+    // 31 February is not a date either.
+    @Test fun thirtyFirstOfFebruary() = check("तारीख 31/02/2026 है।", "तारीख 31/02/2026 है।")
 
     // ---- ₹ is rupees --------------------------------------------------------
     @Test fun rupees() = check("मेरे पास 500 रुपये हैं।", "मेरे पास ₹500 हैं।")
