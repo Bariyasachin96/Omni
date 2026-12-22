@@ -204,25 +204,6 @@ jobs:
             echo "::warning::no generated baseline profile; shipping the hand-written one only"
             echo "EV_PROFILE=hand-written only (no earlier run left a generated one)" >> "$GITHUB_ENV"
           fi
-      # THE SENDER'S SERVICE ACCOUNT KEY (owner, 2026-12-22). The sender app has
-      # to work on a fresh phone with nothing imported, so the key travels
-      # inside the APK. It is NOT in git: it comes from the repository secret
-      # FIREBASE_SERVICE_ACCOUNT and is written into the app here, on the
-      # runner, BEFORE the build, for this build only: written after it would miss
-      # the APK. No secret, no key: the app builds exactly
-      # as before and the key is imported on the phone instead.
-      - name: Put the sender's service account key in the app
-        env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -n "$SA" ]; then
-            mkdir -p sender/src/main/assets
-            printf '%s' "$SA" > sender/src/main/assets/service-account.json
-            echo "the sender carries the service account key from the repository secret"
-          else
-            echo "no FIREBASE_SERVICE_ACCOUNT secret: the sender builds without a key inside"
-          fi
-
       - name: Build APK
         # tools/ci/gradle-retry.sh, not an inline function: this same retry was
         # written inline first and broke the accessibility job, because the
