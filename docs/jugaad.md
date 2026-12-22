@@ -189,7 +189,13 @@ written, so the next retired shape is added in one place instead of growing the
 regex.
 **Risk** low: it runs only when the user deletes an app's setup, and the regex is
 anchored so `com.x` does not match `com.x_y`.
-**State** OPEN
+**State** FIXED in this branch: the alternation is `LangStore.APP_KEY_SHAPES`, one
+entry per shape with the generation that wrote it in the comment beside it, and
+`appSetupKeys(pkg)` builds the anchored pattern from the list. Evidence: the old
+and new patterns were run side by side over 22 probe keys (every shape, a
+four-letter code, a suffix that does not exist, a trailing underscore, a package
+that is a prefix of another, and a key with the wrong case) and agreed on all 22 -
+14 matched, 8 did not. CI: compile and lint; no harness covers the delete path.
 
 ### J-08 — Google's engine is found by a package prefix
 **Where** `EngineFinder.kt:506` (`GOOGLE_NAMESPACE = "com.google."`), used at `:519`
