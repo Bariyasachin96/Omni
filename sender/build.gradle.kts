@@ -90,4 +90,10 @@ dependencies {
         // the app's own constraint, for the same reason.
         implementation(libs.androidx.core.ktx)
     }
+    // The JVM unit tests in sender/src/test: FcmSender's service-account parsing
+    // and its signed JWT, checked on a key pair the test generates (no device,
+    // no network, no real key). org.json is here because the android.jar a unit
+    // test compiles against only stubs it.
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
