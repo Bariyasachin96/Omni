@@ -44,16 +44,26 @@ for module in ('app', 'sender'):
         failures += int(root.get('failures', 0))
         errors += int(root.get('errors', 0))
         skipped += int(root.get('skipped', 0))
-    print('%-8s %4d tests, %d failed, %d errors, %d skipped (%d classes)'
-          % (module + ':', tests, failures, errors, skipped, len(files)))
+    line = ('%-8s %4d tests, %d failed, %d errors, %d skipped (%d classes)'
+            % (module + ':', tests, failures, errors, skipped, len(files)))
+    print(line)
+    # A NOTICE IS THE ONLY PLACE THE NUMBERS SURVIVE OUTSIDE THE LOG VIEWER
+    # (2026-12-22): a step summary is not exposed by the API at all -- measured
+    # on run 1137, whose check run came back with an empty output.summary -- but
+    # a notice annotation is, through /check-runs/<id>/annotations. So the
+    # counts go out both ways: printed for a human reading the log, and as a
+    # notice for anything that can read the repository.
+    print('::notice title=unit tests %s::%s' % (module, line))
     bad += failures + errors
     total += tests
 if total == 0:
     print('unit tests: NO RESULTS -- Gradle produced no JUnit XML, so nothing ran; '
           'a test source probably did not compile')
     raise SystemExit(1)
-print('unit tests: %d run, %d failed' % (total, bad) if bad
-      else 'unit tests: %d run, every test passed' % total)
+line = ('unit tests: %d run, %d failed' % (total, bad) if bad
+        else 'unit tests: %d run, every test passed' % total)
+print(line)
+print('::notice title=unit tests::' + line)
 raise SystemExit(1 if bad else 0)
 PY
 tests=$?
