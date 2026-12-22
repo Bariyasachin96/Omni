@@ -1,4 +1,4 @@
-# FLOAT16 AGAINST FLOAT32 ON ONE EMULATOR, ONE BOOT (draft, not pushed).
+# FLOAT16 AGAINST FLOAT32 ON ONE EMULATOR, ONE BOOT (2026-12-23).
 #
 # Same shape as .github/workflows/tts-latency.yml, and for the same reasons: a
 # measurement of its own, never part of build.yml; the build happens outside the
@@ -6,8 +6,12 @@
 # android-emulator-runner kills the emulator when its script ends; and the
 # script is ONE line because the action runs each line as its own `sh -c`.
 #
-# The only difference from the existing harness: fp16.sh installs the voice
-# itself, twice, so the two runs differ in nothing but the model file.
+# The only difference from the existing harness: fp16.sh lets the app download
+# the voice itself -- which is what leaves eSpeak NG's data on the phone, and
+# what the first version of this workflow got wrong -- then swaps the model file
+# between the two phases, so the runs differ in nothing but that file. It also
+# compares the two files' output sample for sample (TtsFp16QualityTest), because
+# a timing table says nothing about whether the voice still sounds the same.
 name: TTS latency fp16
 
 on:
@@ -99,6 +103,8 @@ jobs:
           path: |
             tools/.cache/fp16/fp32.json
             tools/.cache/fp16/fp16.json
+            tools/.cache/fp16/quality.json
+            tools/.cache/fp16/*.files.txt
             tools/.cache/fp16/*.instrument.txt
             tools/.cache/fp16/*.logcat.txt
           retention-days: 14
