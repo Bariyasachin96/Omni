@@ -46,6 +46,11 @@ EXPECT = {
     # "तारीख 22/12/2026 है।": December, and no English "slash" inside Hindi.
     "hi-date": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
     "hi-date-dash": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
+    # A date that does not exist is NOT invented: 29 February in a common year and
+    # 31 February stay as written, so the slash is still read. These are here so a
+    # rule cannot quietly start producing a date that was never on the page.
+    "hi-date-invalid": ({"contains": ["sl"], "sentences": 1}, False),
+    "hi-date-feb-31": ({"contains": ["sl"], "sentences": 1}, False),
     # "मेरे पास ₹500 हैं।": the amount says rupees.
     "hi-currency": ({"contains": ["ɾˈʊpj"], "sentences": 1}, True),
     # Already right before: 500 rupees written out, lakh grouping, a clock time,
