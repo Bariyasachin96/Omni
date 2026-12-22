@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioTrack
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -184,7 +185,31 @@ class TtsMeasureTest {
 
     // ----- 2. what a label costs before it is heard -------------------------
 
-    private fun speakAndTime(text: String, id: String): Triple<Long, Long, Int> {
+    // A UTTERANCE, AND WHAT THE TRACK ITSELF DID WITH IT.
+    //
+    // onStart is the TTS service's CALLBACK timestamp: it says the engine handed the first piece of
+    // sound over, not that a frame left the speaker. So beside it this reads the playing track's own
+    // evidence, from the InAppPlayer the utterance runs on (the player whose buffer this branch
+    // changed): the first moment its playback head is past zero is the first frame actually rendered,
+    // to the test's 25 ms polling, and AudioTrack.getUnderrunCount() is the platform's own count of
+    // times that track ran dry. headFrames at the end is what the track rendered, against the frames
+    // the buffer was asked to hold, so terminal silence is visible as a head that stops rather than as
+    // a starvation.
+    private class Spoken(val startCbMs: Long, val firstHeadMs: Long, val endCbMs: Long,
+                         val underruns: Int, val headFrames: Int, val rate: Int, val bufferFrames: Int)
+
+    // PiperEngine's own player, and its track: the utterance is played on it (Request.sink is null
+    // here), so this is the buffer under test. Reflection keeps the production class untouched.
+    private fun playingTrack(): AudioTrack? = try {
+        val f = PiperEngine::class.java.getDeclaredField("player")
+        f.isAccessible = true
+        val player = f.get(PiperEngine)
+        val t = player.javaClass.getDeclaredField("track")
+        t.isAccessible = true
+        t.get(player) as? AudioTrack
+    } catch (_: Throwable) { null }
+
+    private fun speakAndTime(text: String, id: String): Spoken {
         val started = AtomicLong(0)
         val ended = AtomicLong(0)
         val error = AtomicInteger(-1)
@@ -197,29 +222,65 @@ class TtsMeasureTest {
             override fun onError(utteranceId: String?) { error.set(TextToSpeech.ERROR); done.countDown() }
             override fun onError(utteranceId: String?, errorCode: Int) { error.set(errorCode); done.countDown() }
         }
+        val firstHead = AtomicLong(0)
+        val underruns = AtomicInteger(0)
+        val head = AtomicInteger(0)
+        val rate = AtomicInteger(0)
+        val bufferFrames = AtomicInteger(0)
+        val poller = Thread {
+            while (done.count > 0L) {
+                val t = playingTrack()
+                if (t != null) {
+                    try {
+                        if (rate.get() == 0) { rate.set(t.sampleRate); bufferFrames.set(t.bufferSizeInFrames) }
+                        val u = t.underrunCount
+                        if (u > underruns.get()) underruns.set(u)
+                        val h = t.playbackHeadPosition
+                        if (h > 0 && firstHead.get() == 0L) firstHead.set(System.nanoTime())
+                        if (h > head.get()) head.set(h)
+                    } catch (_: Throwable) { }
+                }
+                try { Thread.sleep(25) } catch (_: InterruptedException) { return@Thread }
+            }
+        }
+        poller.isDaemon = true
+        poller.start()
         PiperEngine.speak(ctx, PiperEngine.Request(voiceKey, text, 1f, 1f, 1f,
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             1L, id, listener))
         assertTrue("$id did not finish in two minutes", done.await(2, TimeUnit.MINUTES))
+        poller.join(500)
         assertEquals("$id reported an error instead of speaking", -1, error.get())
-        val first = if (started.get() == 0L) -1L else (started.get() - t0) / 1_000_000
-        val end = (ended.get() - t0) / 1_000_000
-        return Triple(first, end, 0)
+        val startCb = if (started.get() == 0L) -1L else (started.get() - t0) / 1_000_000
+        val headMs = if (firstHead.get() == 0L) -1L else (firstHead.get() - t0) / 1_000_000
+        val endCb = (ended.get() - t0) / 1_000_000
+        return Spoken(startCb, headMs, endCb, underruns.get(), head.get(), rate.get(), bufferFrames.get())
     }
 
     @Test
     fun whatALabelAndASentenceCost() {
         ensureVoice()
+        // THE PATH: PiperEngine.speak with no sink plays through its own InAppPlayer, which is the player
+        // this branch changed (buffer = the platform minimum, start threshold set once). The service's
+        // DIRECT callback path (EasyVoiceTtsService, callbackDirect) hands the PCM to the platform TTS
+        // service's own AudioTrack instead and is NOT measured here: that track's buffer is not ours to
+        // set. Said here so these numbers are never read as the direct path's.
+        log("path: PiperEngine -> InAppPlayer (the buffer this branch changed); direct callback path not measured")
         // Alternated, repeated: the same shape as the level measurement, so a first-run effect cannot be
         // read as the label being cheap or expensive.
         for (round in 1..2) {
             val label = speakAndTime("Settings", "label-$round")
             val sentence = speakAndTime("Easy Voice speaks this sentence on the phone.", "sentence-$round")
-            log("round=$round label: firstAudio=${label.first}ms end=${label.second}ms")
-            log("round=$round sentence: firstAudio=${sentence.first}ms end=${sentence.second}ms")
-            assertTrue("the label produced no audio at all", label.first >= 0)
-            assertTrue("the sentence produced no audio at all", sentence.first >= 0)
+            for ((what, s2) in listOf("label" to label, "sentence" to sentence)) {
+                val bufferMs = if (s2.rate > 0) s2.bufferFrames * 1000.0 / s2.rate else -1.0
+                log("round=$round $what: onStartCallback=${s2.startCbMs}ms firstPresentedFrame=${s2.firstHeadMs}ms" +
+                    " onDoneCallback=${s2.endCbMs}ms renderedFrames=${s2.headFrames} rate=${s2.rate}" +
+                    " trackBufferFrames=${s2.bufferFrames} trackBufferMs=" + String.format("%.1f", bufferMs) +
+                    " underruns=${s2.underruns}")
+                assertTrue("$what produced no audio at all", s2.startCbMs >= 0)
+                assertTrue("$what never rendered a frame on its track", s2.firstHeadMs >= 0)
+            }
         }
         PiperEngine.release(1L)
     }
