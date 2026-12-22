@@ -51,7 +51,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | class | count | entries |
 |---|---|---|
-| A | 18 | J-01 … J-18 |
+| A | 19 | J-01 … J-18, J-49 (the update-path harness) |
 | B | 10 | J-19 … J-27 and J-48 (J-26, J-27 and J-48 are the platform tricks and the native cache; all of B needs a device or a harness run) |
 | C | 5 | J-28 … J-32 |
 | D | 9 | J-33 … J-41 |
@@ -61,7 +61,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-11, J-12 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
@@ -451,6 +451,39 @@ bound on how many entries it will read, so a corrupt file cannot loop.
 **State** FIXED in this branch, with J-06. The `while (true)` and its catch are
 gone from `EngineFinder.previousEngines`; the loop could only ever throw on a
 mistake, so the catch was hiding the compiler's opinion rather than a failure.
+
+### J-49 — A harness named a default that could never test what it exists to test
+**Where** `.github/workflows/update-bind.yml`, the `old_ref` input and the ref
+fallback beside it.
+**The workaround** the update-path harness shipped with a default old build of
+`c746337d`, the build-1066 release commit, described as the last public release whose
+source is rebuilt for the emulator because the release asset is arm-only.
+**Why it is one** that commit is not this application, so the run it named could never
+have been an update. Two facts make it real, and both were found on the first run the
+workflow ever did:
+- `c746337d`'s `build.gradle.kts` - written inline by that commit's own workflow - sets
+  `applicationId = "com.easyvoice.tts"`, and the app has been
+  `com.sachinbaria.easyvoice` since `15452308`. Installing one over the other is two
+  applications side by side: no force-stop of our process, no
+  `ACTION_MY_PACKAGE_REPLACED`, and none of the path the harness exists to measure.
+- `c746337d` has no `tools/` directory at all, so the run died at "Old: install NDK,
+  CMake and build-tools" with `bash: tools/ci/install-sdk.sh: No such file or
+  directory` - before anyone could have seen the package difference.
+**Why nobody noticed** the workflow could not be started at all until 2026-12-23: a
+`workflow_dispatch` event only fires for a workflow that exists on the default branch,
+and `main` carries nothing but `build.yml`, so every dispatch answered 404. It was
+un-dispatchable from the day it was written, and an un-runnable check is not a check.
+**If it is fixed** the default is `e807f04d`, the build delivered in run #1145: the
+same `applicationId`, a build that was in the owner's hands, with the tooling, and no
+ONNX Runtime source build because the x86_64 emulator build takes the official Maven
+aar rather than the arm-only prebuilt. Anything older than the package rename can
+never serve. The job also refuses to continue unless both APKs report the same
+`applicationId`, read out of the APKs with `aapt2` rather than from the gradle files -
+the same-commit guard added with the push trigger would not have caught this, because
+these were different commits.
+**Risk** low: the workflow publishes nothing, holds `contents: read`, and both builds
+are debug-signed.
+**State** FIXED in this branch.
 
 ---
 
