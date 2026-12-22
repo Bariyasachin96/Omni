@@ -207,14 +207,32 @@ every phone, including phones whose maker's engine outranks it. The comment says
 the prefix is deliberate so a renamed Google engine is still found.
 **If it stays** a vendor can publish `com.google.something` and win the mode; and
 a Google engine that moves off the prefix is missed.
-**If it is fixed** ask the package manager for the engine's signer and compare it
-with Google's signing certificate — the app already has `checkSignatures`
-(`:484-489`) for its own package, and `PackageManager.getPackageInfo(GET_SIGNING_CERTIFICATES)`
-is public. The prefix stays as the fallback for an engine whose signer cannot be
-read.
-**Risk** medium: it decides which engine Google mode uses on every phone, so it
-needs the scan harness and a phone with both engines.
-**State** OPEN
+**The alternative, worked out 2026-12-23** an engine is Google's when its signer
+matches the signer of a package Google cannot rename, and the package prefix
+stays as the fallback:
+
+    pm.checkSignatures(engine.pkg, "com.google.android.gms") == SIGNATURE_MATCH
+
+`checkSignatures(String, String)` is already used in this file for the app's own
+package (`:484-489`) and carries no deprecation suppression there, so the call is
+available at compileSdk 37 and costs one package-manager query, cached like
+`selfCache`. The pinned-certificate version of this idea is worse: a digest rots
+when Google rotates a key, and its failure is silent. Play services is the right
+anchor because it is on every phone that has Google's TTS from Play, and it
+cannot be published under that name by anyone else.
+**Why it is not done blind** it decides which engine Google mode reads with on
+every phone, and the failure it would introduce is exactly the one the owner
+reported - Google mode naming the maker's engine. Two facts cannot be established
+from here: whether Google's TTS and Play services are signed with the same
+certificate on the phones that matter, and what happens on a phone with Google's
+TTS and no Play services (the fallback covers it, but that is reasoning, not a
+measurement).
+**The test that proves it** a phone with a maker's engine ranked above Google's
+(the owner's Samsung), where Google mode must name Google's engine before and
+after; and an emulator image with Google's TTS but no Play services, where the
+prefix must still answer.
+**Risk** medium-high for that reason.
+**State** OPEN — moved to class B: it needs a device run, not a reading.
 
 ### J-09 — Two silent catches around the built-in engine
 **Where** `EngineFinder.kt:519` (`catch (_: Exception) { }` in
