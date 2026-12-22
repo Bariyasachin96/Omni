@@ -100,11 +100,20 @@ class EngineCompatTest {
             val voice = PiperVoices.catalog.value?.first { it.key == voiceKey }
             assertNotNull("the catalogue does not list $voiceKey", voice)
 
-            PiperVoices.download(ctx, voice!!)
-            awaitTrue("the voice download", timeoutMs = 20 * 60 * 1000) {
-                val failed = PiperVoices.failures.value[voiceKey]
-                if (failed != null) throw AssertionError("the voice download failed (string id $failed)")
-                PiperVoices.isInstalled(ctx, voiceKey)
+            // A DOWNLOAD THAT FAILS MUST SAY WHY. Run 51101002444 failed here with
+            // "string id 2131493114", which is a resource id and nothing a person
+            // can act on; the app already records the reason, so name it. A network
+            // failure is retried once -- an emulator that has just booted can lose
+            // the first connection it makes -- and every other reason fails at once,
+            // because it is a fact about the device, not a hiccup.
+            var attempt = 0
+            while (true) {
+                PiperVoices.download(ctx, voice!!)
+                val reason = awaitDownload(timeoutMs = 20 * 60 * 1000)
+                if (reason == null) break
+                if (reason != "network" || attempt >= 1) throw AssertionError("the voice download failed: $reason")
+                attempt++
+                Thread.sleep(5000)
             }
         }
         assertTrue("$voiceKey is not installed", PiperVoices.isInstalled(ctx, voiceKey))
@@ -135,6 +144,29 @@ class EngineCompatTest {
         assertTrue("Piper did not finish the sentence in five minutes", done.await(5, TimeUnit.MINUTES))
         assertEquals("Piper reported an error instead of speaking", -1, error.get())
         PiperEngine.release(1L)
+    }
+
+    // null when the voice is installed, else the app's own reason for the failure.
+    private fun awaitDownload(timeoutMs: Long): String? {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            PiperVoices.failures.value[voiceKey]?.let { return reason(it) }
+            if (PiperVoices.isInstalled(ctx, voiceKey)) return null
+            Thread.sleep(250)
+        }
+        throw AssertionError("timed out waiting for the voice download")
+    }
+
+    // PiperVoices' failures are string resources (its screens show them); a test
+    // needs the words.
+    private fun reason(id: Int): String = when (id) {
+        R.string.piper_failed_storage -> "not enough storage"
+        R.string.piper_failed_network -> "network"
+        R.string.piper_failed_damaged -> "the downloaded file did not match its sha256"
+        R.string.piper_failed_unsupported -> "the voice's phoneme type is not supported"
+        R.string.piper_failed_unusable -> "ONNX Runtime refused the model"
+        R.string.piper_failed_setup -> "eSpeak NG's data could not be set up"
+        else -> "string id " + id
     }
 
     private fun awaitTrue(what: String, timeoutMs: Long = 10 * 60 * 1000, poll: () -> Boolean) {
