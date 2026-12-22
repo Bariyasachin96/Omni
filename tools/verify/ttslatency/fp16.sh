@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# FLOAT16 AGAINST FLOAT32, ON ONE DEVICE, IN ONE BOOT (draft, not run yet).
+#
+#   tools/verify/ttslatency/fp16.sh [--serial emulator-5554] \
+#       [--app app/build/outputs/apk/debug/app-debug.apk] \
+#       [--test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk]
+#
+# It runs the existing latency test twice on the same device with the same
+# APKs and the same corpus, changing ONE thing between the runs: the voice file
+# on disk. Both runs use the voice the harness already prefers, en_US-amy-low,
+# because TtsLatencyTest.ensureVoice() takes any installed voice with that key.
+#
+#   phase fp32  the file the app downloads today (rhasspy's en_US-amy-low)
+#   phase fp16  the same voice converted weight-only to float16 (fp16voice.py)
+#
+# The voice is installed the way a download would leave it: its folder under
+# files/piper/voices/<key>/ with the model, the config and voice.json, written
+# through `run-as` on a debug build. Nothing in the app is changed and the
+# catalog is not touched: this measures the file format, not a download path.
+#
+# WHAT IT REPORTS: cold ttfa (which carries the model load), the derived model
+# load, and the warm ttfa/total medians for the label, the sentence and the
+# paragraph, for both files, plus voice.bytes from each report so the two runs
+# cannot be confused. The numbers belong to this device only.
+#
+# NEEDS: adb, a booted device or emulator, the two APKs already built
+# (:app:assembleDebug :app:assembleDebugAndroidTest, with -PevLatencyX86 on an
+# x86_64 emulator), curl, and python3 with onnx.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+SERIAL=""
+APP_APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+WORK="${EV_FP16_WORK:-$ROOT/tools/.cache/fp16}"
+PKG=com.sachinbaria.easyvoice
+RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
+VOICE=en_US-amy-low
+MODEL_URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/en_US-amy-low.onnx
+CONFIG_URL=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/en_US-amy-low.onnx.json
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --serial) SERIAL=$2; shift 2 ;;
+    --app) APP_APK=$2; shift 2 ;;
+    --test) TEST_APK=$2; shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+ADB=(adb)
+[ -n "$SERIAL" ] && { ADB=(adb -s "$SERIAL"); export ANDROID_SERIAL=$SERIAL; }
+"${ADB[@]}" get-state >/dev/null
+for f in "$APP_APK" "$TEST_APK"; do [ -s "$f" ] || { echo "missing APK: $f" >&2; exit 2; }; done
+
+mkdir -p "$WORK"
+[ -s "$WORK/$VOICE.fp32.onnx" ] || curl -sSL --retry 3 -o "$WORK/$VOICE.fp32.onnx" "$MODEL_URL"
+[ -s "$WORK/$VOICE.onnx.json" ] || curl -sSL --retry 3 -o "$WORK/$VOICE.onnx.json" "$CONFIG_URL"
+python3 "$HERE/fp16voice.py" "$WORK/$VOICE.fp32.onnx" "$WORK/$VOICE.fp16.onnx"
+
+# voice.json is the entry a finished download leaves behind; the fields
+# readInstalled() needs are key, language, quality and files.
+write_entry() {   # $1 = model bytes, $2 = where to write
+  python3 - "$1" "$(stat -c %s "$WORK/$VOICE.onnx.json")" "$2" <<'PY'
+import json, sys
+model_bytes, config_bytes, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+entry = {
+    "key": "en_US-amy-low", "name": "amy", "quality": "low", "num_speakers": 1, "speaker_id_map": {},
+    "language": {"code": "en_US", "family": "en", "region": "US", "name_native": "English",
+                 "name_english": "English", "country_english": "United States"},
+    "files": {"en_US-amy-low.onnx": {"size_bytes": model_bytes},
+              "en_US-amy-low.onnx.json": {"size_bytes": config_bytes}},
+}
+json.dump(entry, open(out, 'w'))
+PY
+}
+
+install_voice() {   # $1 = model file
+  local model=$1
+  write_entry "$(stat -c %s "$model")" "$WORK/voice.json"
+  "${ADB[@]}" uninstall $PKG >/dev/null 2>&1 || true
+  "${ADB[@]}" install -r "$APP_APK" >/dev/null
+  "${ADB[@]}" install -r "$TEST_APK" >/dev/null
+  "${ADB[@]}" push "$model" /data/local/tmp/voice.onnx >/dev/null
+  "${ADB[@]}" push "$WORK/$VOICE.onnx.json" /data/local/tmp/voice.onnx.json >/dev/null
+  "${ADB[@]}" push "$WORK/voice.json" /data/local/tmp/voice.json >/dev/null
+  "${ADB[@]}" shell "run-as $PKG mkdir -p files/piper/voices/$VOICE"
+  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.onnx > files/piper/voices/$VOICE/$VOICE.onnx'"
+  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.onnx.json > files/piper/voices/$VOICE/$VOICE.onnx.json'"
+  "${ADB[@]}" shell "run-as $PKG sh -c 'cat /data/local/tmp/voice.json > files/piper/voices/$VOICE/voice.json'"
+}
+
+measure() {   # $1 = tag
+  "${ADB[@]}" shell am instrument -w -e evLatency 1 -e class $PKG.TtsLatencyTest $RUNNER \
+    > "$WORK/$1.instrument.txt" 2>&1 || true
+  "${ADB[@]}" shell "run-as $PKG cat files/tts-latency.json" > "$WORK/$1.json"
+  [ -s "$WORK/$1.json" ] || { echo "no report for $1, see $WORK/$1.instrument.txt" >&2; exit 1; }
+}
+
+install_voice "$WORK/$VOICE.fp32.onnx"; measure fp32
+install_voice "$WORK/$VOICE.fp16.onnx"; measure fp16
+
+python3 - "$WORK/fp32.json" "$WORK/fp16.json" <<'PY'
+import json, sys
+a, b = (json.load(open(p)) for p in sys.argv[1:3])
+def row(tag, r):
+    s = r['summary']
+    print(f"{tag:5s} bytes {r['voice']['bytes']:>10,}  cold ttfa {r['cold']['ttfa']:8.1f} ms  "
+          f"model load {r['derived']['modelLoadMs']:7.1f} ms  " +
+          '  '.join(f"{k} ttfa {s[k]['ttfa']['median']:6.1f} / total {s[k]['total']['median']:7.1f}" for k in s))
+print(f"device {a['device']['model']} sdk {a['device']['sdkInt']}  voice {a['voice']['key']}")
+row('fp32', a); row('fp16', b)
+PY
