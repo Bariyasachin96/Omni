@@ -78,6 +78,10 @@ jobs:
         with:
           cache-disabled: true
 
+      # THE TWO ARGUMENTS ARE TWO -P FLAGS, NOT ONE COMMA LIST (run 51148665822): AGP splits the
+      # `class` argument's value on commas, so "class=...TtsMeasureTest,evMeasure=true" ran the tests
+      # WITHOUT the opt-in (both skipped) and then tried to load a class called "evMeasure=true".
+      #
       # x86_64 on top of the two shipped ABIs, for this build only: without it the engine's own
       # libraries are not in the APK on an x86_64 device and the test could not run at all.
       - name: Build the debug APK with the host ABI
@@ -99,7 +103,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest,evMeasure=true; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
+            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest -Pandroid.testInstrumentationRunnerArguments.evMeasure=true; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
 
       - name: Show the test results
         if: always()
