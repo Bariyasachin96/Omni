@@ -15,4 +15,7 @@ git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.
 python3 "$HERE/gen.py" "$WORK/OldVoiceRows.kt" "$SRC/VoiceRows.kt" "$SRC/EngineFinder.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -jar "$WORK/check.jar" 2>&1 | grep -v -e JAVA_TOOL -e _JAVA_OPTIONS

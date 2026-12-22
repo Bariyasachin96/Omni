@@ -46,6 +46,9 @@ openssl pkey -in "$WORK/key.pem" -pubout -out "$WORK/pub.pem"
 "$KOTLINC" -cp "$JSON" -d "$WORK/out" "$f" "$HERE/Harness.kt" 2>&1 | grep -v "^warning:" || true
 [ -f "$WORK/out/HarnessKt.class" ] || { echo "compile failed"; exit 1; }
 status=0
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/out:$JSON:$STDLIB" HarnessKt "$WORK" || status=1
 if [ -f "$WORK/jwt-sig.bin" ]; then
   if openssl dgst -sha256 -verify "$WORK/pub.pem" -signature "$WORK/jwt-sig.bin" "$WORK/jwt-input.txt" >/dev/null 2>&1; then

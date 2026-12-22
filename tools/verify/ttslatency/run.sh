@@ -59,6 +59,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# COMPILE ONLY, AND THIS HARNESS HAS NOTHING TO BUILD (tools/ci/harness-compile.sh):
+# the Kotlin it drives is the app's own androidTest sources, compiled by build.yml's
+# gate, and everything else here is shell. It stops before the device check, because a
+# runner has no phone - which is not a compile failure.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 ADB=(adb)
 [ -n "$SERIAL" ] && { ADB=(adb -s "$SERIAL"); export ANDROID_SERIAL="$SERIAL"; }
 

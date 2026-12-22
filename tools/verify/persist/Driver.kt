@@ -31,6 +31,9 @@ object EasyVoiceTtsService {
     var backupLangs: Set<String> = setOf("hin", "eng")
     var showNotificationFlag = false; var disableAdvancedFlag = false; var quickCharacterFlag = true; var punctuationInFlowFlag = true
     var smartNumberFlag = false; var smartNumberGroupSize = 2
+    // the announcements toggle, added with Announcements.kt (2026-12-23): persistFlags
+    // writes it, so the stand-in has to hold it.
+    var announcementsFlag = true
 }
 object EngineFinder {
     class ScanVoice(val pkg: String, val locale: java.util.Locale)

@@ -32,6 +32,12 @@ VERSION=$(catalog onnxruntime)
 CMAKE_BIN=$CACHE/android-sdk/cmake/$(catalog cmake)/bin
 WORK=${ORT_HOST_WORK:-$CACHE/ort-host}
 PY=$CACHE/piper-venv/bin/python   # tools/verify/piper's venv: it has flatbuffers
+# COMPILE ONLY, AND THIS HARNESS BUILDS A RUNTIME RATHER THAN A HARNESS
+# (tools/ci/harness-compile.sh): it compiles ONNX Runtime itself with the NDK's cmake
+# and needs a python venv for flatbuffers, so it stops before either. bash -n covers
+# the script, and the Java it drives is compiled by the javac below when it runs.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 [ -x "$CMAKE_BIN/cmake" ] && [ -x "$PY" ] || { echo "run tools/bootstrap.sh and tools/verify/piper/run.sh once first"; exit 1; }
 export PATH=$CMAKE_BIN:$PATH
 "$PY" -c "import flatbuffers" 2>/dev/null || "$PY" -m pip install --quiet "flatbuffers==25.12.19"

@@ -35,4 +35,7 @@ if [ -n "${EV_NEG:-}" ] && cmp -s "$WORK/PV.kt" "$WORK/PV.orig"; then echo "EV_N
 cp "$HERE/Driver.kt" "$WORK/Driver.kt"
 "$KOTLINC" -nowarn -cp "$JSON:$CO" "$WORK/PV.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/check.jar:$JSON:$CO" -Djava.io.tmpdir="$WORK" DriverKt "${1:-4000}" "${2:-400}" 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'

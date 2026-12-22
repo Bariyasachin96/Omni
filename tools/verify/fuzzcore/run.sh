@@ -40,6 +40,9 @@ for f in $SRCS; do case "$f" in */tts_engine_core.cpp) echo "$CORE" ;; *) echo "
   xargs -P "$(nproc)" -I{} sh -c 'g++ -c -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -std=c++17 -w -Wno-narrowing -I"$0/include" -I"$0/include/linux" $1 {} -o "$2/$(basename {}).o" || exit 255' "$JH" "$INC -I$CPP" "$WORK/o"
 g++ -c -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -std=c++17 -w -I"$JH/include" -I"$JH/include/linux" -I"$ROOT/tools/pgo" "$HERE/fuzz.cpp" -o "$WORK/o/fuzz.o"
 g++ -fsanitize=address,undefined "$WORK/o"/*.o -o "$WORK/fuzz"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "$WORK/fuzz" "${1:-20000}" "${2:-20261211}" 2> "$WORK/fuzz.log" || {
   grep -E "ERROR|SUMMARY|runtime error|#[0-5] |BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -20; echo "FAILED"; exit 1; }
 grep -E "BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -5 || true

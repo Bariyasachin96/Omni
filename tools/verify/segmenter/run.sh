@@ -89,6 +89,9 @@ echo "4/4  running both"
 # AutoTTS's d0.t as it is, and the same with OUR deliberate departures written
 # into it independently (java/d0.java, evClock): under "Auto language" a clock
 # time that ends a text is read with the Latin text. Ours is compared with the second.
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out"
 java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
 "$WORK/diffharness" < "$WORK/cases.tsv" > "$WORK/ours.out"

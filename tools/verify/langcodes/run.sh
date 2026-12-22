@@ -60,5 +60,8 @@ if [ ! -f "$out/LangCodes.class" ]; then
 fi
 
 echo "3/3  sweeping every CLD2 language code"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$out" LangCodes "$ISO" "$HERE/codes.txt" 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS'
 exit "${PIPESTATUS[0]}"

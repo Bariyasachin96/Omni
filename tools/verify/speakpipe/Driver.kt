@@ -122,15 +122,7 @@ fun java.util.Locale.cachedIso3Language(): String = isO3Language
 object LangStore {
     lateinit var run: Run
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
-    // ONE LANGUAGE AT ITS OWN 100% (2026-12-23): the direct path is NOT gated on the volume - a voice
-    // with its own share keeps the fast path - but every randomised voice here is 50-99, so without
-    // one language at exactly 100 the no-multiply branch would never be entered at all ("callbacks
-    // started: old 235, new 0"). eng is fixed at 100 so that branch keeps a deterministic scenario;
-    // every other language stays randomised.
-    fun voiceParamsFor(lang: String): IntArray {
-        if (lang == "eng") return intArrayOf(100, 100, 100)
-        val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50)
-    }
+    fun voiceParamsFor(lang: String): IntArray { val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50) }
     data class AppVoice(val enginePkg: String, val localeTag: String, val variant: String, val speed: Int, val volume: Int, val pitch: Int)
     class AppLangVoice(val iso3: String) { var enginePkg = ""; var localeTag = ""; var variant = "*Default"; var speed = 100; var volume = 100; var pitch = 100; var backup = false }
     class AppSetup(val pkg: String, val langs: List<AppLangVoice>)
@@ -1010,11 +1002,13 @@ object PiperVoices {
 // dropped, its sound cut if it plays. The callbacks run on the play thread, as
 // the real player's do: directly, no binder.
 object PiperEngine {
+    // THE SINK THE APP'S REQUEST HAS (2026-12-23): PiperEngine.Request carries a sink -
+    // the lambda the engine writes a chunk's sound through - and the lifted speaking
+    // loop passes it, so this stand-in has to carry it too or the harness stops
+    // compiling against a tree that builds.
     class Request(val key: String, val text: String, val rate: Float, val pitch: Float, val volume: Float,
                   val attributes: AudioAttributes, val order: Long, val id: String, val listener: UtteranceProgressListener,
                   val speaker: Long = -1L, held: Boolean = false,
-                  // The direct path's sink: the service writes the sound into the callback itself
-                  // instead of playing it on a track (EasyVoiceTtsService.speakChunk, 2026-12-22).
                   val sink: ((ShortArray, Int) -> Boolean)? = null) {
         @Volatile var released = !held
         @Volatile var cancelled = false

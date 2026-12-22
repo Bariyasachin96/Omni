@@ -2,7 +2,9 @@
 // ---- hand-written driver; everything above is lifted verbatim ----
 object BuildConfig { const val APPLICATION_ID = "com.sachinbaria.easyvoice" }
 object TextToSpeech { object Engine { const val INTENT_ACTION_TTS_SERVICE = "android.intent.action.TTS_SERVICE" } }
-object EasyVoiceLogger { const val TAG = "t"; fun errorWithStack(t: String, m: String, e: Throwable) {} }
+// The app's logger has both of these; the lift calls error() since the engine
+// started reporting a failed package-manager query (2026-12-23).
+object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {}; fun errorWithStack(t: String, m: String, e: Throwable) {} }
 data class ScanVoice(val pkg: String, val engineName: String)
 object Shared { var lastScanVoices: List<ScanVoice> = emptyList() }
 class Intent(val action: String) { var pkg: String? = null; fun setPackage(p: String?): Intent { pkg = p; return this } }

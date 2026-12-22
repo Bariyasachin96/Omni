@@ -58,4 +58,7 @@ sys.stdout.write(t)' > "$WORK/Old.kt"
 cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
 "$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/New.kt" "$WORK/Old.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL | grep -v '_JAVA_OPTIONS'

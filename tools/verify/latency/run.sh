@@ -94,4 +94,7 @@ g++ -o "$WORK/latency" "$WORK/obj/main.o" $objs \
 
 echo "3/3  running"
 echo
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 "$WORK/latency"

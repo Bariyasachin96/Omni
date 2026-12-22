@@ -35,6 +35,10 @@ def body(path):
     # DataStore (2026-10-07): the new file names its settings key once.
     m = re.search(r"^[ \t]*private val ENGINE_FALLBACK = .*$", text, re.M)
     if m: parts.append(m.group(0).strip().replace("private ", ""))
+    # THE KEY THE ANNOUNCEMENTS FLAG IS WRITTEN UNDER (2026-12-23): persistFlags began
+    # writing it, and the lift copied the writer without the constant it names.
+    m = re.search(r"^[ \t]*const val ANNOUNCEMENTS_KEY = .*$", text, re.M)
+    if m: parts.append(m.group(0).strip())
     m = re.search(r"^[ \t]*private class Persisted\(.*$", text, re.M)
     if m: parts.append(m.group(0).strip().replace("private ", ""))
     names = [n for n in FUNS if n == "voiceRowKey" or ("fun " + n + "(") in text] \

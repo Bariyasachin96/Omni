@@ -1,0 +1,7 @@
+# The python packages modelfmt reads a Piper voice with, pinned so a PyPI release
+# cannot turn the compile gate red for a reason unrelated to the tree (2026-12-23).
+# These are the versions the harness was measured with (see its header): the python
+# reader only has to open the file the way ONNX Runtime does, and moving it silently
+# would change the numbers under a comment that states them.
+onnx==1.23.2
+onnxruntime==1.23.2

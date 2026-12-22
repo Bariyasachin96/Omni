@@ -44,6 +44,9 @@ if git -C "$ROOT" cat-file -e "$REF:app/src/main/cpp/tts_engine_core.cpp" 2>/dev
 int main(){ for(int cp=0; cp<0x110000; cp++){ if(cp>=0xD800&&cp<=0xDFFF) continue;
   printf("%X\t%X\t%d\t%d\t%s\n", cp, normalizeFancyCodepoint(cp), isEmoji(cp)?1:0, isLetterCodepoint(cp)?1:0, familyForCp(cp).primary); } }
 CPP
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
     "$WORK/dump-old" > "$WORK/old.tsv"; OLD="$WORK/old.tsv"
   fi
 fi

@@ -39,6 +39,9 @@ cp "$HERE"/cpp/sweep.cpp "$WORK/"
 (cd "$WORK" && g++ ${EV_CXXFLAGS:--O2} -std=c++17 -I. -o sweep sweep.cpp)
 
 echo "3/3  sweeping all 1,114,112 code points"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/java" Norm 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
 "$WORK/sweep" > "$WORK/ours.out"
 

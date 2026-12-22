@@ -47,4 +47,7 @@ PY
 cat "$HERE/Driver.kt" >> "$WORK/Lifted.kt"
 "$KOTLINC" -nowarn "$WORK/Lifted.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL

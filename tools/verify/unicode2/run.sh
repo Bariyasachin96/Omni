@@ -30,4 +30,7 @@ javac -d "$WORK" "$HERE/Check.java"
 # The Kotlin side: UnicodeTables.scriptOf against Character.UnicodeScript.
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 "$KOTLINC" -nowarn "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt" "$HERE/ScriptCheck.kt" -include-runtime -d "$WORK/script.jar" 2>&1 | grep -v '^warning' || true
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/script.jar" ScriptCheckKt ${EV_NEG:+$([ "$EV_NEG" = script ] && echo neg)} 2>&1 | grep -v JAVA_TOOL

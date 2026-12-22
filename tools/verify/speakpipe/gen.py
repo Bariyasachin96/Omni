@@ -56,22 +56,29 @@ def lift(path, cls):
     # 2026-10-14, which also STARTED it) or by finishCallback (done() alone)
     end_fn = "finishCallback" if "    private fun finishCallback(" in t else "startAndFinish"
     funs = [fun(t, "    private fun startCallback("), fun(t, "    private fun " + end_fn + "("),
-            fun(t, "    private fun writeToCallback("),
             fun(t, "    private fun endSynthesis("), fun(t, "    private fun unlockSynthesis("),
             fun(t, "    private fun onEngineProcessGone("), fun(t, "    override fun onStop() {"),
             fun(t, "    inner class EngineWrapper(")]
+    # writeToCallback is where the sound actually reaches the callback (2026-12-23):
+    # the loop calls it, and it is the function whose 100% branch the volume change
+    # touched, so the lift has to carry it.
+    if "    private fun writeToCallback(" in t:
+        funs.append(fun(t, "    private fun writeToCallback("))
     one = re.search(r"    private fun normPkg\(pkg: String\): String = .*\n", t).group(0)
     two = re.search(r"    private fun isSameEnginePkg\(one: String, other: String\): Boolean =\n.*\n", t).group(0)
-    # THE DIRECT-PATH STATE (2026-12-23): startCallback and writeToCallback read these three, and the
-    # harness never lifted them, so the whole harness stopped compiling the moment the direct path
-    # landed on integration.
-    fields = "".join(re.search(r"    @Volatile private var " + n + r".*\n", t).group(0)
-                     for n in ("callbackRate", "callbackDirect", "callbackCarriesAudio"))
-    members = fields + "\n".join(funs) + "\n" + one + two
+    members = "\n".join(funs) + "\n" + one + two
     members = members.replace("override fun onStop() {", "fun svcOnStop() {")
     members = re.sub(r"val stopExec: java\.util\.concurrent\.ThreadPoolExecutor =.*?prestartCoreThread\(\) \}\n",
                      "val stopExec = SimExec(this@" + cls + ", pkg)\n", members, flags=re.S)
     if "stopExec: java" in members: sys.exit("stopExec not replaced in " + path)
+    # THE CALLBACK'S OWN STATE IS A CLASS FIELD THE LIFT DOES NOT COPY (2026-12-23):
+    # the announcements work moved callbackRate, callbackDirect and
+    # callbackCarriesAudio into the class body, so the lifted region used them
+    # without declaring them and the harness stopped compiling. Lift the field as
+    # the app declares it (the same shape, minus `private`), rather than inventing one.
+    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio"):
+        m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
+        if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     body = prelude + "\n        //REST//\n" + region
     for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"),
                  ("android.util.Log.w", "FakeLog.w"), ("android.media.AudioFormat.ENCODING_PCM_16BIT", "2"),
