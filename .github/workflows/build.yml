@@ -95,49 +95,69 @@ jobs:
         # the archive here first and stops the run if one is not as built.
         run: bash tools/ci/espeak.sh
 
-      # THE SMALLER ONNX RUNTIME (owner, 2026-12-10: "native Optimisation ... koi
-      # bhi function ... work na kare aisa na ho ... file size bhi kam ho").
+      # THE SMALLER ONNX RUNTIME: BUILT ONCE, REUSED, NOT REBUILT EVERY RUN
+      # (owner, 2026-12-10: "native Optimisation ... koi bhi function ... work na
+      # kare aisa na ho ... file size bhi kam ho" -- and 2026-12-22: the same
+      # library was being compiled again and again, and a run that had to do it
+      # spent 50 to 70 minutes on this step alone).
+      #
       # tools/ci/ort/build.sh builds the ONNX Runtime release the catalog names
       # with ONNX Runtime's own build script, without the NNAPI, XNNPACK and
       # WebGPU execution providers and the operators no voice uses (arm64
-      # 36.3 -> 21.4 MB, armeabi-v7a 25.8 -> 14.5 MB, measured). It is cached:
-      # built once per ONNX Runtime release, NDK, CMake, minSdk or change to the
-      # build's own files, and restored in seconds by every later run (a cache
-      # written on this branch is read by this branch's later runs). If it
-      # cannot be built, the APKs are made with the official package exactly as
-      # before and the release notes say so: a build is never lost to it.
-      - name: Which ONNX Runtime to build
+      # 36.3 -> 21.4 MB, armeabi-v7a 25.8 -> 14.5 MB, measured). The result now
+      # lives IN THE REPOSITORY under a key made from the inputs that decide it
+      # (tools/ci/ort/key.sh): build.sh uses the artifact when the key matches,
+      # after verifying the sha256 of every file in it, and only compiles when
+      # there is none for this key or a file does not match. Either way it prints
+      # which path it took and how many seconds it cost.
+      #
+      # The actions/cache steps that used to hold this are gone with it. A cache
+      # is scoped to a branch, so every new branch paid the hour again, and a 35 MB
+      # build product that must be identical for every branch belongs in the
+      # branch. tools/ci/ort/prebuilt/README.md is the whole procedure.
+      #
+      # TO SEED IT, once per change to the ORT inputs: commit
+      # tools/ci/ort/prebuilt/SEED and dispatch. The run builds from source,
+      # commits the artifact back to this branch with its own token (no release,
+      # no tag, nothing published), and then times the prebuilt path in the same
+      # run, so one run's log carries both numbers. The commit removes SEED, so
+      # it happens once. If the smaller one cannot be built at all, the APKs are
+      # made with the official package exactly as before and the release notes
+      # say so: a build is never lost to it.
+      - name: Which ONNX Runtime this build uses
         id: ort
-        run: |
-          v() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" gradle/libs.versions.toml; }
-          api=$(sed -n 's/^ *minSdk = \([0-9]*\)$/\1/p' app/build.gradle.kts | head -1)
-          echo "key=ort-android-$(v onnxruntime)-ndk$(v ndk)-cmake$(v cmake)-api$api" >> "$GITHUB_OUTPUT"
+        run: echo "key=$(bash tools/ci/ort/key.sh)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the smaller ONNX Runtime
-        id: ort-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/ort-repo
-          key: ${{ steps.ort.outputs.key }}-${{ hashFiles('tools/ci/ort/build.sh', 'tools/ci/ort/ops.config', 'tools/ci/ort/package_aar.py') }}
-
-      - name: Build the smaller ONNX Runtime
+      - name: The smaller ONNX Runtime, the prebuilt for this key or a source build
         id: ort-build
-        if: steps.ort-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         timeout-minutes: 240
         run: bash tools/ci/ort/build.sh "${{ runner.temp }}/ort-repo"
 
-      - name: Keep the smaller ONNX Runtime for later builds
+      # ONE RUN CARRIES BOTH NUMBERS. On the run that seeds the artifact the step
+      # above paid the 50-70 minutes, and the artifact it wrote is in the working
+      # tree, so this runs the same script again against it: the same verification,
+      # the same audit, the same Maven repository, and its seconds in the log and
+      # in this run's summary. On every later run the step above IS this path.
+      - name: Time the prebuilt path (the run that seeds it only)
         if: steps.ort-build.outcome == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/ort-repo
-          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
+        run: |
+          if [ ! -f tools/ci/ort/prebuilt/SEED ]; then
+            echo "no SEED in this branch: this run reused the artifact, so there is no second path to time"
+            exit 0
+          fi
+          start=$SECONDS
+          bash tools/ci/ort/build.sh "${{ runner.temp }}/ort-repo-prebuilt"
+          echo "the prebuilt path took $((SECONDS - start))s" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Say which ONNX Runtime goes in
         run: |
-          if ls "${{ runner.temp }}"/ort-repo/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar >/dev/null 2>&1; then
-            echo "EV_ORT_ARG=-PevOrtRepo=${{ runner.temp }}/ort-repo" >> "$GITHUB_ENV"
+          repo=${{ runner.temp }}/ort-repo
+          if ls "${{ runner.temp }}"/ort-repo-prebuilt/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar >/dev/null 2>&1; then
+            repo=${{ runner.temp }}/ort-repo-prebuilt
+          fi
+          if ls "$repo"/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar >/dev/null 2>&1; then
+            echo "EV_ORT_ARG=-PevOrtRepo=$repo" >> "$GITHUB_ENV"
             echo "EV_ORT_KIND=smaller" >> "$GITHUB_ENV"
             echo "EV_ORT=ONNX Runtime's own build of the same release, without the execution providers and operators no voice uses" >> "$GITHUB_ENV"
           else
@@ -485,6 +505,19 @@ jobs:
           # 2026-10-14 (build 971 could upload nothing); all were deleted then.
           retention-days: 7
           if-no-files-found: warn
+
+      # THE ARTIFACT GOES BACK INTO THE BRANCH, ONCE, WHEN IT IS ASKED FOR
+      # (2026-12-22). Last on purpose: the source archive above is `git archive
+      # HEAD` of the commit this run compiled, and until this step the artifact is
+      # an untracked directory, so the archive stays 1 MB instead of 35. It is a
+      # commit on the branch that ran -- no release, no tag, no package, nothing
+      # published -- made with the token the job already has (contents: write).
+      # continue-on-error: a branch whose artifact cannot be pushed is still a
+      # build that produced its APKs, and this must not turn it red.
+      - name: Seed the prebuilt ONNX Runtime (only when SEED was committed)
+        if: always()
+        continue-on-error: true
+        run: bash tools/ci/ort/prebuilt.sh commit-seed
 
   # Google's Accessibility Test Framework over every screen -- labels, colour
   # contrast, touch target size, traversal order. See

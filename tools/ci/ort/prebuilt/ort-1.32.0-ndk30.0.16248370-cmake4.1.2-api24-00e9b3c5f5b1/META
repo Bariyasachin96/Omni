@@ -1,0 +1,7 @@
+key=ort-1.32.0-ndk30.0.16248370-cmake4.1.2-api24-00e9b3c5f5b1
+built=2026-12-22T14:44:26Z
+run=https://github.com/Bariyasachin96/Omni/actions/runs/51077306543
+onnxruntime=1.32.0
+ndk=30.0.16248370
+cmake=4.1.2
+api=24

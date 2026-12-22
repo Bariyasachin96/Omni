@@ -5,6 +5,27 @@
 # bhi Rahe aur file size bhi kam ho").
 #
 #   bash tools/ci/ort/build.sh <maven repo dir>
+#   bash tools/ci/ort/build.sh --plan          what would be built, and the key
+#
+# THE SAME LIBRARIES ARE NOT BUILT TWICE (2026-12-22). A build of this is 50 to
+# 70 minutes, and until now every run whose cache key changed paid it again --
+# and a cache is branch-scoped, so a new branch paid it again too. The result of
+# this build depends on nothing but the inputs tools/ci/ort/key.sh names, so the
+# result is now kept IN THE REPOSITORY under that key
+# (tools/ci/ort/prebuilt/<key>/, its README is the whole procedure) and this
+# script uses it:
+#   * the prebuilt for the current key is there and every one of its files
+#     matches its recorded sha256 -> the libraries are copied out, the audit is
+#     run on them, and NOTHING IS COMPILED. Seconds, not hours.
+#   * there is no prebuilt for this key, or a file's sha256 does not match -> the
+#     source build below runs exactly as it always did, and its result is written
+#     into the prebuilt directory so the next run is fast (EV_ORT_WRITE_PREBUILT).
+#   * EV_ORT_PREBUILT=off forces the source build and writes the prebuilt too.
+# Which path was taken is the first line this script prints, and both paths print
+# their own seconds. Every check still runs on the prebuilt path: the audit
+# re-reads the source list and the flags RECORDED when the artifact was made and
+# checks the stored libraries themselves (tools/ci/ort/audit.sh --prebuilt), and
+# the APK checks in .github/workflows/build.yml never knew the difference.
 #
 # The official Android package (com.microsoft.onnxruntime:onnxruntime-android) is
 # built with NNAPI, XNNPACK and -- since 1.24 -- WebGPU (Dawn) compiled in, plus
@@ -103,22 +124,163 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-REPO=${1:?usage: build.sh <maven repo dir>}
 TOML=$ROOT/gradle/libs.versions.toml
 catalog() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$TOML"; }
 VERSION=$(catalog onnxruntime)
 NDK_VERSION=$(catalog ndk)
 CMAKE_VERSION=$(catalog cmake)
 MIN_SDK=$(sed -n 's/^ *minSdk = \([0-9]*\)$/\1/p' "$ROOT/app/build.gradle.kts" | head -1)
-SDK=${ANDROID_HOME:?ANDROID_HOME is not set}
-NDK=$SDK/ndk/$NDK_VERSION
-CMAKE_BIN=$SDK/cmake/$CMAKE_VERSION/bin
-if [ -z "$VERSION" ] || [ -z "$MIN_SDK" ] || [ ! -d "$NDK" ] || [ ! -x "$CMAKE_BIN/cmake" ]; then
-  echo "need ONNX Runtime's version, minSdk, NDK $NDK_VERSION and CMake $CMAKE_VERSION (tools/ci/install-sdk.sh)" >&2
+PREBUILT_ROOT=$ROOT/tools/ci/ort/prebuilt
+
+# THE ONE DEFINITION OF THE build.py COMMAND LINE, for both ABIs and for the key.
+# The key (tools/ci/ort/key.sh) is a hash of what `--plan` prints, so this
+# function is the only place a flag is written: anything added here reaches the
+# key on the next run, and nothing outside it can change a library without
+# changing the key. Paths that differ between machines (the SDK, the NDK, CMake,
+# the build dir, and this checkout's own path) are printed as placeholders by
+# --plan so a prebuilt made on a maintainer's machine and one made on a runner
+# have the same key; none of them changes what is compiled.
+build_args() {  # build_args <abi> <build dir>
+  printf '%s\n' \
+    --build_dir "$2" \
+    --config Release \
+    --android --android_sdk_path "$SDK" --android_ndk_path "$NDK" \
+    --android_abi "$1" --android_api "$MIN_SDK" \
+    --build_shared_lib --build_java --skip_tests --parallel \
+    --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto --disable_rtti \
+    --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --enable_reduced_operator_type_support --disable_generation_ops \
+    --allow_running_as_root \
+    --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
+    "CMAKE_C_FLAGS_INIT=-ffunction-sections -fdata-sections" \
+    "CMAKE_CXX_FLAGS_INIT=-ffunction-sections -fdata-sections" \
+    "CMAKE_SHARED_LINKER_FLAGS_INIT=-Wl,-O2 -Wl,--pack-dyn-relocs=android" \
+    onnxruntime_DISABLE_DEVICE_DISCOVERY=ON \
+    onnxruntime_DISABLE_STREAM=ON \
+    onnxruntime_DISABLE_SPARSE_TENSORS=ON \
+    onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
+    onnxruntime_DISABLE_FLOAT8_TYPES=ON \
+    onnxruntime_DISABLE_FLOAT4_TYPES=ON \
+    onnxruntime_DISABLE_STRING_TYPE=ON
+}
+
+# --plan: the complete command line for both ABIs plus the inputs that are not on
+# it, and nothing built. tools/ci/ort/key.sh hashes this output, so it must not
+# carry a path, a time or anything else that differs between two machines.
+if [ "${1:-}" = --plan ]; then
+  if [ -z "$VERSION" ] || [ -z "$MIN_SDK" ] || [ -z "$NDK_VERSION" ] || [ -z "$CMAKE_VERSION" ]; then
+    echo "plan: need ONNX Runtime's version, NDK, CMake and minSdk (gradle/libs.versions.toml, app/build.gradle.kts)" >&2
+    exit 1
+  fi
+  SDK='<sdk>'; NDK='<ndk>'; CMAKE_BIN='<cmake-bin>'
+  printf '%s\n' \
+    'ort-prebuilt-plan 1' \
+    "onnxruntime=$VERSION" \
+    "ndk=$NDK_VERSION" \
+    "cmake=$CMAKE_VERSION" \
+    "api=$MIN_SDK" \
+    'pip=flatbuffers==25.12.19' \
+    "ops.config=$(sha256sum "$ROOT/tools/ci/ort/ops.config" | cut -d' ' -f1)" \
+    "make_ops_config.py=$(sha256sum "$ROOT/tools/ci/ort/make_ops_config.py" | cut -d' ' -f1)"
+  for abi in armeabi-v7a arm64-v8a; do
+    printf '%s\n' "abi=$abi"
+    build_args "$abi" "<build>/$abi" | sed "s|^$ROOT/|<repo>/|"
+  done
+  exit 0
+fi
+
+REPO=${1:?usage: build.sh <maven repo dir>}
+if [ -z "$VERSION" ] || [ -z "$MIN_SDK" ]; then
+  echo "need ONNX Runtime's version and minSdk (gradle/libs.versions.toml, app/build.gradle.kts)" >&2
   exit 1
 fi
 WORK=${ORT_WORK:-${RUNNER_TEMP:-/tmp}/ort-build}
 mkdir -p "$WORK"
+started=$SECONDS
+
+
+# THE PREBUILT FOR THIS KEY, IF THE REPOSITORY HAS ONE. Everything that decides
+# what the libraries contain is in the key (tools/ci/ort/key.sh), so an artifact
+# filed under the current key was made by exactly the command line `--plan`
+# prints, and using it is not a shortcut around a check -- it is the same build,
+# made once. prebuilt.sh verify refuses it unless every file's sha256 matches the
+# MANIFEST.sha256 committed beside it and the recorded plan is this plan; a
+# refusal is not fatal, it just means this run builds from source.
+key=$(bash "$ROOT/tools/ci/ort/key.sh")
+pdir=$PREBUILT_ROOT/$key
+
+# The official package of the same release, checked against Maven Central's own
+# checksum, for its Java API, manifest and headers. Maven Central rate-limits at
+# times (429); Google's mirror of Maven Central serves the same files and
+# checksums and is asked when Maven Central does not answer. Both paths end here:
+# our two libraries in the official package's own layout, under the official
+# coordinates (package_aar.py).
+make_package() {
+  fetch() {  # fetch <repository path> <destination>
+    local base
+    for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+      curl -fsSL --retry 3 -o "$2" "$base/$1" && return 0
+    done
+    return 1
+  }
+  local path=com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION ext want have
+  for ext in aar pom; do
+    fetch "$path.$ext" "$WORK/official.$ext" && fetch "$path.$ext.sha1" "$WORK/official.$ext.sha1" ||
+      { echo "could not fetch the official $ext" >&2; exit 1; }
+    want=$(cut -c1-40 "$WORK/official.$ext.sha1")
+    have=$(sha1sum "$WORK/official.$ext" | cut -c1-40)
+    if [ "$want" != "$have" ]; then
+      echo "official.$ext: sha1 $have, Maven Central says $want" >&2
+      exit 1
+    fi
+  done
+  python3 -I "$ROOT/tools/ci/ort/package_aar.py" "$VERSION" "$WORK/official.aar" "$WORK/official.pom" "$WORK/jni" "$REPO"
+}
+
+prebuilt_ok=no
+if [ "${EV_ORT_PREBUILT:-on}" != off ] && [ -d "$pdir" ]; then
+  echo "== ONNX Runtime $VERSION: THE PREBUILT FOR THIS KEY IS IN THE REPOSITORY -- CHECKING IT, NOT BUILDING"
+  echo "   key $key"
+  echo "   in  ${pdir#"$ROOT"/}"
+  if bash "$ROOT/tools/ci/ort/prebuilt.sh" verify "$pdir"; then
+    prebuilt_ok=yes
+  fi
+fi
+
+if [ "$prebuilt_ok" = yes ]; then
+  for abi in armeabi-v7a arm64-v8a; do
+    mkdir -p "$WORK/jni/$abi"
+    cp "$pdir/$abi/libonnxruntime.so" "$pdir/$abi/libonnxruntime4j_jni.so" "$WORK/jni/$abi/"
+    ls -l "$WORK/jni/$abi"
+  done
+  # The audit still runs, on the same two halves it always had: the source list
+  # and the flags RECORDED by the build that made these bytes, and the libraries
+  # themselves -- size, sections, stripping, packed relocations, no NNAPI export.
+  bash "$ROOT/tools/ci/ort/audit.sh" --prebuilt "$pdir"
+  make_package
+  echo "== ONNX Runtime $VERSION: PREBUILT PATH took $((SECONDS - started))s (a source build is 50-70 minutes)"
+  exit 0
+fi
+
+if [ -d "$pdir" ]; then
+  echo "== ONNX Runtime $VERSION: that prebuilt did NOT verify (above) -- BUILDING FROM SOURCE, and writing a good one"
+elif [ "${EV_ORT_PREBUILT:-on}" = off ]; then
+  echo "== ONNX Runtime $VERSION: EV_ORT_PREBUILT=off -- BUILDING FROM SOURCE (50-70 minutes)"
+else
+  echo "== ONNX Runtime $VERSION: NO PREBUILT FOR THIS KEY ($key) -- BUILDING FROM SOURCE (50-70 minutes)"
+fi
+echo "   how to make the next run fast: tools/ci/ort/prebuilt/README.md"
+
+# The SDK is asked for HERE, not at the top: the prebuilt path compiles nothing,
+# so it needs no NDK, no CMake and no JDK, and a machine without them can still
+# make the Maven repository from the artifact the repository already holds.
+SDK=${ANDROID_HOME:?ANDROID_HOME is not set -- the source build needs the SDK (tools/ci/install-sdk.sh); the prebuilt path does not}
+NDK=$SDK/ndk/$NDK_VERSION
+CMAKE_BIN=$SDK/cmake/$CMAKE_VERSION/bin
+if [ ! -d "$NDK" ] || [ ! -x "$CMAKE_BIN/cmake" ]; then
+  echo "need NDK $NDK_VERSION and CMake $CMAKE_VERSION (tools/ci/install-sdk.sh)" >&2
+  exit 1
+fi
 # Ninja comes with the SDK's CMake package.
 export PATH=$CMAKE_BIN:$PATH
 export ANDROID_HOME=$SDK ANDROID_NDK_HOME=$NDK
@@ -137,9 +299,6 @@ fi
 # Its operator-reduction tool reads the config through the flatbuffers module.
 [ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet "flatbuffers==25.12.19"
-
-mirror=()
-if [ -n "${ORT_DEPS_MIRROR:-}" ]; then mirror=(--cmake_deps_mirror_dir "$ORT_DEPS_MIRROR"); fi
 
 # ONNX Runtime's own Java build ends each ABI with Gradle packaging ITS OWN AAR
 # (onnxruntime_java.cmake attaches that step to the JNI library, unconditionally
@@ -171,30 +330,15 @@ TRANSIENT='Could not (find|resolve|GET|HEAD|download)|status code 429|Too Many R
 # for this desktop and runs the app's own Piper code on it (sound IDENTICAL to
 # Piper), and CI's build prints both ABIs' sizes.
 build_abi() {
-  (cd "$WORK/src" && "$WORK/venv/bin/python" tools/ci_build/build.py \
-    --build_dir "$WORK/build/$1" --config Release \
-    --android --android_sdk_path "$SDK" --android_ndk_path "$NDK" \
-    --android_abi "$1" --android_api "$MIN_SDK" \
-    --build_shared_lib --build_java --skip_tests --parallel \
-    --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto --disable_rtti \
-    --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
-    --enable_reduced_operator_type_support --disable_generation_ops \
-    --allow_running_as_root \
-    --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
-      "CMAKE_C_FLAGS_INIT=-ffunction-sections -fdata-sections" \
-      "CMAKE_CXX_FLAGS_INIT=-ffunction-sections -fdata-sections" \
-      "CMAKE_SHARED_LINKER_FLAGS_INIT=-Wl,-O2 -Wl,--pack-dyn-relocs=android" \
-      onnxruntime_DISABLE_DEVICE_DISCOVERY=ON \
-      onnxruntime_DISABLE_STREAM=ON \
-      onnxruntime_DISABLE_SPARSE_TENSORS=ON \
-      onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
-      onnxruntime_DISABLE_FLOAT8_TYPES=ON \
-      onnxruntime_DISABLE_FLOAT4_TYPES=ON \
-      onnxruntime_DISABLE_STRING_TYPE=ON \
-    ${mirror[@]+"${mirror[@]}"})
+  local args
+  mapfile -t args < <(build_args "$1" "$WORK/build/$1")
+  if [ -n "${ORT_DEPS_MIRROR:-}" ]; then args+=(--cmake_deps_mirror_dir "$ORT_DEPS_MIRROR"); fi
+  (cd "$WORK/src" && "$WORK/venv/bin/python" tools/ci_build/build.py "${args[@]}")
 }
+mkdir -p "$WORK/audit"
 for abi in armeabi-v7a arm64-v8a; do
   echo "== ONNX Runtime $VERSION for $abi"
+  abi_started=$SECONDS
   log="$WORK/build-$abi.log"
   for attempt in 1 2 3; do
     if build_abi "$abi" 2>&1 | tee "$log"; then break; fi
@@ -206,36 +350,27 @@ for abi in armeabi-v7a arm64-v8a; do
     echo "ONNX Runtime $abi did not build" >&2
     exit 1
   done
+  echo "== ONNX Runtime $VERSION for $abi: built in $((SECONDS - abi_started))s"
   mkdir -p "$WORK/jni/$abi"
   cp "$WORK/build/$abi/Release/libonnxruntime.so" "$WORK/build/$abi/Release/libonnxruntime4j_jni.so" "$WORK/jni/$abi/"
   ls -l "$WORK/jni/$abi"
   # What this ABI actually compiled, and what it produced: the phone-only
   # claim and the size, from the build itself (tools/ci/ort/audit.sh). It
   # prints the size before it judges anything, so a failed check still says
-  # what was built.
-  bash "$ROOT/tools/ci/ort/audit.sh" "$WORK/src" "$WORK/build/$abi"
+  # what was built. The third argument is where the EVIDENCE IS KEPT: the source
+  # list and the flags are what a run that uses the prebuilt re-reads, so they go
+  # into the artifact with the libraries, and the whole audit into its log.
+  bash "$ROOT/tools/ci/ort/audit.sh" "$WORK/src" "$WORK/build/$abi" "$WORK/audit" 2>&1 |
+    tee "$WORK/audit/$abi.log"
 done
 
-# The official package of the same release, checked against Maven Central's own
-# checksum, for its Java API, manifest and headers. Maven Central rate-limits at
-# times (429); Google's mirror of Maven Central serves the same files and
-# checksums and is asked when Maven Central does not answer.
-fetch() {  # fetch <repository path> <destination>
-  local base
-  for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
-    curl -fsSL --retry 3 -o "$2" "$base/$1" && return 0
-  done
-  return 1
-}
-path=com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION
-for ext in aar pom; do
-  fetch "$path.$ext" "$WORK/official.$ext" && fetch "$path.$ext.sha1" "$WORK/official.$ext.sha1" ||
-    { echo "could not fetch the official $ext" >&2; exit 1; }
-  want=$(cut -c1-40 "$WORK/official.$ext.sha1")
-  have=$(sha1sum "$WORK/official.$ext" | cut -c1-40)
-  if [ "$want" != "$have" ]; then
-    echo "official.$ext: sha1 $have, Maven Central says $want" >&2
-    exit 1
-  fi
-done
-python3 -I "$ROOT/tools/ci/ort/package_aar.py" "$VERSION" "$WORK/official.aar" "$WORK/official.pom" "$WORK/jni" "$REPO"
+# WHAT THIS BUILD MADE, KEPT UNDER ITS KEY (2026-12-22). Written here, by the
+# build that made it, so nothing can be filed under a key it was not built for.
+# prebuilt.sh verifies it, writes MANIFEST.sha256 over every file and prints the
+# one command that commits it. EV_ORT_WRITE_PREBUILT=off skips it, for a build
+# that only wants the libraries.
+if [ "${EV_ORT_WRITE_PREBUILT:-on}" != off ]; then
+  bash "$ROOT/tools/ci/ort/prebuilt.sh" record "$WORK/jni" "$WORK/audit"
+fi
+make_package
+echo "== ONNX Runtime $VERSION: FROM-SOURCE PATH took $((SECONDS - started))s (the prebuilt path is about a minute)"

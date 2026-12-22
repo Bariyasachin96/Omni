@@ -12,69 +12,113 @@
 # anything but Android fails the step, so the claim is re-checked on every
 # build instead of being trusted from this comment.
 #
-#   bash tools/ci/ort/audit.sh <onnxruntime source> <build dir of one ABI>
+#   bash tools/ci/ort/audit.sh <onnxruntime source> <build dir of one ABI> [record dir]
+#   bash tools/ci/ort/audit.sh --prebuilt <prebuilt dir>
 #
 # <build dir> is the --build_dir ONNX Runtime's build.py was given for that ABI
 # ($WORK/build/<abi>); a Ninja build writes build.ninja in Release/ under it.
 #
+# THE THIRD ARGUMENT is where the evidence is KEPT (build.sh passes $WORK/audit):
+# the compiled source list and the flags that were found, one file per ABI, which
+# then travel with the prebuilt artifact (tools/ci/ort/prebuilt/<key>/audit/).
+#
+# --prebuilt RUNS THE SAME CHECKS ON AN ARTIFACT (2026-12-22). A run that reuses
+# the libraries build.sh made earlier has no ninja file, so it reads the source
+# list and the flags RECORDED when those libraries were built, and it runs every
+# library check on the stored bytes. Nothing is skipped: the areas, the
+# providers, every forbidden source, every flag, the size and sections, the
+# stripping, the packed relocations and the NNAPI export are all re-judged on
+# every run, from evidence that is itself hashed in the artifact's MANIFEST.
+#
 # The order matters: the library's size and sections are printed BEFORE the
 # checks, so a run whose checks fail still reports what it built.
 set -uo pipefail
-src=${1:?usage: audit.sh <onnxruntime source> <build dir of one ABI>}
-build=${2:?usage: audit.sh <onnxruntime source> <build dir>}
 
-ninja=$(ls "$build/build.ninja" "$build/Release/build.ninja" 2>/dev/null | head -1)
-if [ -z "$ninja" ]; then
-  echo "audit: no build.ninja under $build -- the source list cannot be read" >&2
-  exit 1
+if [ "${1:-}" = --prebuilt ]; then
+  MODE=prebuilt
+  PDIR=${2:?usage: audit.sh --prebuilt <prebuilt dir>}
+  SRC= BUILD= RECORD=
+else
+  MODE=source
+  SRC=${1:?usage: audit.sh <onnxruntime source> <build dir of one ABI> [record dir]}
+  BUILD=${2:?usage: audit.sh <onnxruntime source> <build dir>}
+  RECORD=${3:-}
+  PDIR=
 fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+bad=0
 
-# Every source file the build compiles, once each. A ninja file names each one
-# twice -- as the source of a build edge and inside the object path CMake
-# generates for it -- so object paths (CMakeFiles/) and CMake's own bookkeeping
-# files are dropped, and what is left is the sources the compiler read.
-grep -oE '/[^[:space:]:]+\.(cc|cpp|cxx|c|S|s|asm)' "$ninja" |
-  grep -v '/CMakeFiles/' | grep -v 'CTestTestfile' | sort -u > "$work/sources"
-total=$(wc -l < "$work/sources")
-# A real ORT build compiles thousands of files. Fewer than 200 means this read
-# the wrong file, and a check that cannot see its subject must not report a
-# pass: it says so and stops instead.
-if [ "$total" -lt 200 ]; then
-  echo "audit: only $total source files in $ninja -- not the build's list, nothing checked" >&2
-  exit 1
-fi
-sed "s|^$src/||" "$work/sources" > "$work/rel"
-
-echo "== what this ABI's build compiles: $total source files"
+# THE FLAGS THIS BUILD ADDS, and why each is here. Two of them are this
+# repository's; -DANDROID and -fexceptions are the NDK's, and they are checked
+# too because the flags this build adds are given as CMAKE_<X>_FLAGS_INIT, which
+# is APPENDED to. Setting the plain CMAKE_<X>_FLAGS would have replaced the
+# Android module's own value instead -- quietly putting RTTI back and dropping
+# the ABI's flags -- and this line is what would catch that.
+flag_defs() {
+  printf '%s\t%s\n' \
+    -DANDROID                    "the NDK's own" \
+    -fexceptions                 "the NDK's own: the app catches ORT's errors" \
+    -fno-rtti                    "this build: no typeid/dynamic_cast needed" \
+    -ffunction-sections          "this build: so --gc-sections can collect" \
+    -fdata-sections              "this build: so --gc-sections can collect" \
+    -Wl,-O2                      "this build: lld string tail merging" \
+    --pack-dyn-relocs=android    "this build: packed .rela.dyn"
+}
 
 # WHERE THE BYTES COME FROM: every file lands in one area, so the report says
 # what the library is made of as well as what it is not.
-area() {  # area <label> <grep pattern>
-  local n
-  n=$(grep -cE "$2" "$work/rel")
-  printf '   %-36s %6s\n' "$1" "$n"
+sources_report() {  # sources_report <file of paths relative to the ORT tree>
+  local rel=$1 total
+  total=$(wc -l < "$rel")
+  # A real ORT build compiles thousands of files. Fewer than 200 means this read
+  # the wrong file (or a truncated record), and a check that cannot see its
+  # subject must not report a pass: it says so and stops instead.
+  if [ "$total" -lt 200 ]; then
+    echo "audit: only $total source files in $rel -- not the build's list, nothing checked" >&2
+    return 1
+  fi
+  echo "== what this ABI's build compiles: $total source files"
+  area() {  # area <label> <grep pattern>
+    local n
+    n=$(grep -cE "$2" "$rel")
+    printf '   %-36s %6s\n' "$1" "$n"
+  }
+  area "graph / framework / session"      '^onnxruntime/core/(graph|framework|session|common|util)/'
+  area "kernels + registrations"          '^onnxruntime/core/providers/'
+  area "platform layer"                   '^onnxruntime/core/platform/'
+  area "graph optimizer"                  '^onnxruntime/core/optimizer/'
+  area "MLAS (the CPU kernels)"           '^onnxruntime/core/mlas/'
+  area "Java API / JNI"                   '^onnxruntime/java/|^cmake/onnxruntime_java'
+  area "protobuf + ONNX (model format)"   '_deps/(protobuf|onnx)-|^cmake/external/(protobuf|onnx)/'
+  area "abseil / flatbuffers / eigen"     '_deps/(abseil|flatbuffers|eigen)'
+  area "TOTAL"                            '^'
+
+  echo "== execution providers compiled in (directory: files)"
+  grep -oE '^onnxruntime/core/providers/[^/]+/' "$rel" | cut -d/ -f4 | sort | uniq -c | sort -rn | sed 's/^/   /'
 }
-area "graph / framework / session"      '^onnxruntime/core/(graph|framework|session|common|util)/'
-area "kernels + registrations"          '^onnxruntime/core/providers/'
-area "platform layer"                   '^onnxruntime/core/platform/'
-area "graph optimizer"                  '^onnxruntime/core/optimizer/'
-area "MLAS (the CPU kernels)"           '^onnxruntime/core/mlas/'
-area "Java API / JNI"                   '^onnxruntime/java/|^cmake/onnxruntime_java'
-area "protobuf + ONNX (model format)"   '_deps/(protobuf|onnx)-|^cmake/external/(protobuf|onnx)/'
-area "abseil / flatbuffers / eigen"     '_deps/(abseil|flatbuffers|eigen)'
-area "TOTAL"                            '^'
 
-echo "== execution providers compiled in (directory: files)"
-grep -oE '^onnxruntime/core/providers/[^/]+/' "$work/rel" | cut -d/ -f4 | sort | uniq -c | sort -rn | sed 's/^/   /'
+# THE FLAGS, from the counts the build recorded (or, on a source build, from the
+# ninja file it just read). One file, one renderer, so the two paths print the
+# same table and judge it the same way.
+flag_report() {  # flag_report <file of "<count> <flag>" lines>
+  local flags=$1 flag why count
+  echo "== the flags this ABI was compiled and linked with"
+  while IFS=$'\t' read -r flag why; do
+    count=$(awk -v f="$flag" '$2 == f { print $1; found = 1 } END { if (!found) print 0 }' "$flags")
+    if [ "${count:-0}" -gt 0 ]; then
+      printf '   %-28s used (%-5s %s)\n' "$flag" "$count" "$why"
+    else
+      printf '   %-28s MISSING (%s)\n' "$flag" "$why"
+      bad=$((bad + 1))
+    fi
+  done < <(flag_defs)
+}
 
-bad=0
-
-# THE LIBRARY ITSELF, BEFORE THE CHECKS, so its size is reported either way.
-for lib in "$build"/Release/libonnxruntime.so "$build"/Release/libonnxruntime4j_jni.so; do
-  [ -f "$lib" ] || continue
+lib_report() {  # lib_report <path to a built library>
+  local lib=$1
+  [ -f "$lib" ] || return 0
   echo "== $(basename "$lib"): $(wc -c < "$lib") bytes"
   objdump -h "$lib" | awk '$1 ~ /^[0-9]+$/ && $3 ~ /^[0-9a-f]+$/ {print $2, $3}' |
     while read -r name sizehex; do printf '   %-24s %10d\n' "$name" "$((16#$sizehex))"; done |
@@ -142,67 +186,118 @@ for lib in "$build"/Release/libonnxruntime.so "$build"/Release/libonnxruntime4j_
     echo "   NNAPI: exported -- this is the OFFICIAL package, not this build" >&2
     bad=1
   fi
-done
-
-# THE FLAGS. Two of them are this repository's (below); -DANDROID and
-# -fexceptions are the NDK's, and they are checked too because the flags this
-# build adds are given as CMAKE_<X>_FLAGS_INIT, which is APPENDED to. Setting
-# the plain CMAKE_<X>_FLAGS would have replaced the Android module's own value
-# instead -- quietly putting RTTI back and dropping the ABI's flags -- and this
-# line is what would catch that.
-echo "== the flags this ABI was compiled and linked with"
-flagcheck() {  # flagcheck <flag> <why>
-  local n
-  n=$(grep -c -- "$1" "$ninja")
-  if [ "$n" -gt 0 ]; then
-    printf '   %-28s used (%-5s %s)\n' "$1" "$n" "$2"
-  else
-    printf '   %-28s MISSING (%s)\n' "$1" "$2"
-    bad=$((bad + 1))
-  fi
 }
-flagcheck -DANDROID              "the NDK's own"
-flagcheck -fexceptions           "the NDK's own: the app catches ORT's errors"
-flagcheck -fno-rtti              "this build: no typeid/dynamic_cast needed"
-flagcheck -ffunction-sections    "this build: so --gc-sections can collect"
-flagcheck -fdata-sections        "this build: so --gc-sections can collect"
-flagcheck -Wl,-O2                "this build: lld string tail merging"
-flagcheck --pack-dyn-relocs=android "this build: packed .rela.dyn"
 
-echo "== what must NOT be compiled in"
-# Three third-party files are compiled on every platform and carry no code on
-# Android; they are named here rather than silently passing, because a check
-# that hides what it skipped is worth nothing:
-#   * abseil's win32_waiter.cc and protobuf's io_win32.cc: their bodies are
-#     #ifdef _WIN32, so the object is empty. They are those projects'
-#     portability shims, not Windows support.
-#   * ONNX's defs/training/defs.cc: the SCHEMAS of the ai.onnx.preview.training
-#     domain, part of the ONNX library ORT links to read a model. It registers
-#     no kernel and trains nothing; ORT's own training (orttraining/,
-#     ENABLE_TRAINING_OPS) is off and is checked separately below.
-INERT='absl/synchronization/internal/win32_waiter\.cc|google/protobuf/io/io_win32\.cc|onnx/defs/training/defs\.cc'
-forbid() {  # forbid <what> <pattern>
-  local n
-  n=$(grep -E "$2" "$work/rel" | grep -vcE "$INERT")
-  if [ "$n" = "0" ]; then
-    printf '   %-52s none\n' "$1"
-  else
-    printf '   %-52s %s FOUND\n' "$1" "$n"
-    grep -E "$2" "$work/rel" | grep -vE "$INERT" | head -5 | sed 's/^/      /'
-    bad=$((bad + 1))
-  fi
+forbid_report() {  # forbid_report <file of paths relative to the ORT tree>
+  local rel=$1
+  echo "== what must NOT be compiled in"
+  # Three third-party files are compiled on every platform and carry no code on
+  # Android; they are named here rather than silently passing, because a check
+  # that hides what it skipped is worth nothing:
+  #   * abseil's win32_waiter.cc and protobuf's io_win32.cc: their bodies are
+  #     #ifdef _WIN32, so the object is empty. They are those projects'
+  #     portability shims, not Windows support.
+  #   * ONNX's defs/training/defs.cc: the SCHEMAS of the ai.onnx.preview.training
+  #     domain, part of the ONNX library ORT links to read a model. It registers
+  #     no kernel and trains nothing; ORT's own training (orttraining/,
+  #     ENABLE_TRAINING_OPS) is off and is checked separately below.
+  local INERT='absl/synchronization/internal/win32_waiter\.cc|google/protobuf/io/io_win32\.cc|onnx/defs/training/defs\.cc'
+  forbid() {  # forbid <what> <pattern>
+    local n
+    n=$(grep -E "$2" "$rel" | grep -vcE "$INERT")
+    if [ "$n" = "0" ]; then
+      printf '   %-52s none\n' "$1"
+    else
+      printf '   %-52s %s FOUND\n' "$1" "$n"
+      grep -E "$2" "$rel" | grep -vE "$INERT" | head -5 | sed 's/^/      /'
+      bad=$((bad + 1))
+    fi
+  }
+  forbid "Windows"                          '(^|/)(win|windows|winapi)/|windows\.(cc|c|h)$|_win32\.|win32_'
+  forbid "macOS / iOS / Apple / CoreML"     '(^|/)(darwin|apple|ios|objc|objcxx|macos|coreml)/|_apple\.|_objc\.'
+  forbid "WebAssembly / Emscripten"         '(wasm|webassembly|emscripten)'
+  forbid "desktop CPU (x86/x64/AVX/SSE/Power/RVV)" '^onnxruntime/core/mlas/lib/(x86|x64|amd64|power|rvv)/|_(avx|avx2|avx512|sse|sse2|sse4|power10|rvv)\.'
+  forbid "CUDA / TensorRT / ROCm"           '(cuda|tensorrt|rocm)/|_cuda\.|_tensorrt\.'
+  forbid "desktop EPs (DNNL/OpenVINO/MIGraphX/CANN/Azure)" '/providers/(dnnl|openvino|migraphx|cann|azure|vitisai|rknpu|snpe)/'
+  forbid "mobile EPs this app does not use" '/providers/(nnapi|xnnpack|webgpu|qnn|coreml)/'
+  forbid "training / ORTModule"             '(^|/)(orttraining|training)/|_training\.'
+  forbid "tests and benchmarks"             '(^|/)(test|tests)/|_test\.(cc|cpp|c)$|/unittests?/|/perftest/'
+  forbid "Python / Node / C# / Objective-C API" '(^|/)(pybind|python|nodejs|node|csharp|objectivec)/|pybind11'
+  forbid "Microsoft's telemetry SDK (1DS)"  'telemetry_1ds|android_telemetry_jni|telemetry_jni'
 }
-forbid "Windows"                          '(^|/)(win|windows|winapi)/|windows\.(cc|c|h)$|_win32\.|win32_'
-forbid "macOS / iOS / Apple / CoreML"     '(^|/)(darwin|apple|ios|objc|objcxx|macos|coreml)/|_apple\.|_objc\.'
-forbid "WebAssembly / Emscripten"         '(wasm|webassembly|emscripten)'
-forbid "desktop CPU (x86/x64/AVX/SSE/Power/RVV)" '^onnxruntime/core/mlas/lib/(x86|x64|amd64|power|rvv)/|_(avx|avx2|avx512|sse|sse2|sse4|power10|rvv)\.'
-forbid "CUDA / TensorRT / ROCm"           '(cuda|tensorrt|rocm)/|_cuda\.|_tensorrt\.'
-forbid "desktop EPs (DNNL/OpenVINO/MIGraphX/CANN/Azure)" '/providers/(dnnl|openvino|migraphx|cann|azure|vitisai|rknpu|snpe)/'
-forbid "mobile EPs this app does not use" '/providers/(nnapi|xnnpack|webgpu|qnn|coreml)/'
-forbid "training / ORTModule"             '(^|/)(orttraining|training)/|_training\.'
-forbid "tests and benchmarks"             '(^|/)(test|tests)/|_test\.(cc|cpp|c)$|/unittests?/|/perftest/'
-forbid "Python / Node / C# / Objective-C API" '(^|/)(pybind|python|nodejs|node|csharp|objectivec)/|pybind11'
-forbid "Microsoft's telemetry SDK (1DS)"  'telemetry_1ds|android_telemetry_jni|telemetry_jni'
+
+if [ "$MODE" = source ]; then
+  ninja=$(ls "$BUILD/build.ninja" "$BUILD/Release/build.ninja" 2>/dev/null | head -1)
+  if [ -z "$ninja" ]; then
+    echo "audit: no build.ninja under $BUILD -- the source list cannot be read" >&2
+    exit 1
+  fi
+
+  # Every source file the build compiles, once each. A ninja file names each one
+  # twice -- as the source of a build edge and inside the object path CMake
+  # generates for it -- so object paths (CMakeFiles/) and CMake's own bookkeeping
+  # files are dropped, and what is left is the sources the compiler read.
+  grep -oE '/[^[:space:]:]+\.(cc|cpp|cxx|c|S|s|asm)' "$ninja" |
+    grep -v '/CMakeFiles/' | grep -v 'CTestTestfile' | sort -u > "$work/sources"
+  total=$(wc -l < "$work/sources")
+  if [ "$total" -lt 200 ]; then
+    echo "audit: only $total source files in $ninja -- not the build's list, nothing checked" >&2
+    exit 1
+  fi
+  sed "s|^$SRC/||" "$work/sources" > "$work/rel"
+
+  sources_report "$work/rel" || exit 1
+  for lib in "$BUILD"/Release/libonnxruntime.so "$BUILD"/Release/libonnxruntime4j_jni.so; do
+    lib_report "$lib"
+  done
+
+  # The counts the flags were found with, recorded the same way a prebuilt run
+  # reads them back.
+  : > "$work/flags"
+  while IFS=$'\t' read -r flag why; do
+    printf '%s %s\n' "$(grep -c -- "$flag" "$ninja")" "$flag" >> "$work/flags"
+  done < <(flag_defs)
+  flag_report "$work/flags"
+  forbid_report "$work/rel"
+
+  if [ -n "$RECORD" ]; then
+    abi=$(basename "$BUILD")
+    mkdir -p "$RECORD"
+    cp "$work/rel" "$RECORD/$abi.sources"
+    cp "$work/flags" "$RECORD/$abi.flags"
+    echo "== recorded $RECORD/$abi.sources and $abi.flags for the prebuilt artifact"
+  fi
+else
+  if [ ! -d "$PDIR" ]; then
+    echo "audit: no prebuilt directory $PDIR" >&2
+    exit 1
+  fi
+  echo "== the source list and the flags below are the ones RECORDED when this artifact was built"
+  echo "   ($PDIR/audit/); the libraries are the stored bytes, checked here"
+  found=0
+  for d in "$PDIR"/*/; do
+    abi=$(basename "$d")
+    [ "$abi" = audit ] && continue
+    found=$((found + 1))
+    echo "== $abi"
+    for f in sources flags; do
+      if [ ! -f "$PDIR/audit/$abi.$f" ]; then
+        echo "audit: $PDIR/audit/$abi.$f is missing -- nothing checked for $abi" >&2
+        exit 1
+      fi
+    done
+    sources_report "$PDIR/audit/$abi.sources" || exit 1
+    for lib in "$d"libonnxruntime.so "$d"libonnxruntime4j_jni.so; do
+      lib_report "$lib"
+    done
+    flag_report "$PDIR/audit/$abi.flags"
+    forbid_report "$PDIR/audit/$abi.sources"
+  done
+  if [ "$found" -eq 0 ]; then
+    echo "audit: no ABI directories in $PDIR -- nothing checked" >&2
+    exit 1
+  fi
+fi
 
 if [ "$bad" != "0" ]; then
   echo "audit: $bad of the checks above failed -- this is not the phone-only build" >&2
