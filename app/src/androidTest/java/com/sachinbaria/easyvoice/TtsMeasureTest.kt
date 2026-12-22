@@ -6,7 +6,6 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioTrack
-import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -233,8 +232,8 @@ class TtsMeasureTest {
         val listener = object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) { started.compareAndSet(0, System.nanoTime()) }
             override fun onDone(utteranceId: String?) { ended.compareAndSet(0, System.nanoTime()); done.countDown() }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { error.set(TextToSpeech.ERROR); done.countDown() }
+            // The current callback only: UtteranceProgressListener.onError(String) is deprecated and the
+            // framework has called onError(String, int) since API 21, well below this app's minSdk 24.
             override fun onError(utteranceId: String?, errorCode: Int) { error.set(errorCode); done.countDown() }
         }
         val firstHead = AtomicLong(0)
