@@ -560,15 +560,37 @@ wake count read from the log.
 declares the init lost, shuts the client down and reports `restoreFailed("no answer in 30 s")`.
 **Why it is there** an engine can hang, and the alternative is a wrapper stuck in
 `restoring` for the life of the process (INVARIANTS #31).
-**If it is fixed** the honest bound is the platform's own: a bind that never
-connects can be detected by the `ServiceConnection` never arriving plus the
-package's state, and a connected engine that never answers can be asked again
-once. The 30 s stays as the outer bound; what changes is that the common case
-(no connection at all) is answered in milliseconds instead of half a minute.
-**Risk** medium-high: the restore path decides whether a language speaks at all.
-Needs `tools/verify/restore/` (if present) or a device test with an engine that
-refuses to start.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** The 30 s is one number for
+three different silences, and only one of them is the engine's fault:
+1. **The constructor threw** — already handled separately (`catch (Throwable)`
+   around it), so nothing changes.
+2. **The bind never connected**: `onServiceConnected` never arrives. The platform
+   gives no callback for this, so a clock is the only signal — but the clock does
+   not have to be the answer. When it fires, ask the package manager whether the
+   engine is installed at all, and report which of the two it was: "not installed
+   any more" fails the restore immediately and marks the wrapper so no later
+   restore retries it; "installed but never connected" is the engine's own
+   failure and stays a timeout.
+3. **Connected but `onInit` never answered**: an engine hung in its own
+   `onCreate`. Nothing in the framework reports this, so a bound is honest — but
+   it should be the bound the owner's own logs justify, not 30 s chosen once.
+   The measurement: log the time from bind to `onInit` for every restore for a
+   week (the data is already available at the same place the watchdog is armed),
+   then set the bound above the slowest legitimate answer.
+4. **`onInit` answers ERROR**: end the restore at once, with the error code in
+   the message — today the watchdog is the only thing that can end it, so a
+   refused engine costs 30 s of silence for a language that could be moved to
+   another engine immediately.
+**What could break** the restore path decides whether a language speaks at all,
+and the wrapper must never be left in `restoring` (INVARIANTS #31) — so every new
+exit has to go through the same `engineSettled()` + `restoreFailed()` pair the
+watchdog uses today.
+**Test that would settle it** `tools/verify/restore/run.sh`, which lifts this
+state machine verbatim from the service and drives it through what an update
+produces; plus a device run with an engine force-stopped between the restore's
+bind and its init.
+**Risk** medium-high.
+**State** PROPOSAL — not coded; needs `tools/verify/restore` and a device.
 
 ### J-22 — The scan gives an engine 30 s and one blind retry
 **Where** `EngineFinder.kt:1084` (`postDelayed(timeout, 30000L)`), `:1098-1109`
@@ -602,10 +624,13 @@ go silent until a later scan (the defect the retry was added for). The 250 ms/2 
 numbers in step 2 are the only new guesses and they are bounded by measurement:
 log the delay each engine actually needed for a week of the owner's use, then set
 them.
-**Test that would settle it** the emulator matrix with an engine that (a) is
-disabled, (b) is installed but frozen (`adb shell am force-stop` on its package
-between scans), (c) answers SUCCESS with an empty list — plus the persist harness
-on the result, since a wrong outcome writes the wrong list.
+**Test that would settle it** `tools/verify/enginefinder/run.sh`, which already
+lifts EngineFinder and drives it over random engine sets, screens opening, scans
+and package changes — the four outcomes are exactly its inputs — plus the emulator
+matrix with an engine that (a) is disabled, (b) is installed but frozen (`adb
+shell am force-stop` on its package between scans), (c) answers SUCCESS with an
+empty list, and the persist harness on the result, since a wrong outcome writes
+the wrong list.
 **Risk** medium.
 **State** PROPOSAL — not coded; needs the emulator matrix.
 
@@ -617,7 +642,12 @@ to speech.
 **Proposal (design only, 2026-12-23 — not code).** The 180 s is not derived from
 anything: with seven engines at the per-step bound of 30 s (J-22), a legitimate
 walk can take 210 s and the watchdog cuts it at 180 — the walk is finalised with
-engines unread, and the list it persists is the one that loses them. That is the
+engines unread, and the list it persists is the one that loses them. **The
+watchdog can produce the symptom the owner reported: an engine that is installed,
+present and working, missing after an update** — the update makes the scan slow,
+the watchdog finalises early, and the list written from that scan has no entry for
+it, so the service stops binding it and every language set up on it goes quiet
+until some later scan happens to succeed. That is the
 failure the retry in J-22 was added for, arriving through the watchdog instead.
 1. **Derive the budget**: `engines × per-step bound + slack`, computed when the
    walk starts (7 engines × 30 s + 30 s = 240 s), so it cannot fire before a
@@ -629,9 +659,11 @@ failure the retry in J-22 was added for, arriving through the watchdog instead.
    derivation above is what makes it a correct one.
 **What could break** nothing if the derivation is right; if it is wrong the walk
 runs longer than today, which costs a scan's tail rather than a lost engine.
-**Test that would settle it** the scan harness with a deliberately stuck engine
-(`EngineFinder`'s own timeout path) and a walk of the largest real engine list,
-asserting every engine is either read or reported.
+**Test that would settle it** `tools/verify/scanyield/run.sh`, which compiles
+`ScanYield.kt` itself against a virtual clock and is therefore the harness for
+exactly this budget, driven with a deliberately stuck engine (`EngineFinder`'s own
+timeout path) and the largest real engine list, asserting every engine is either
+read or reported; `tools/verify/enginefinder/run.sh` covers the walk around it.
 **Risk** medium, and it goes with J-22.
 **State** PROPOSAL — not coded; needs the scan harness.
 
@@ -642,14 +674,32 @@ otherwise asked of `UsageStatsManager` with a query window that starts at the la
 answer.
 **Why it is there** the query is on the synthesis path and the owner asked for it
 to be fast; the 800 ms stops a burst of short utterances from repeating it.
-**If it is fixed** the value changes on an event, and Android publishes one
-(`UsageStatsManager` has no callback, but the app already watches AppOps for the
-usage-access switch at `:6952`). The honest fix is a short in-flight guard (one
-query at a time, shared by the callers waiting on it) instead of a time window,
-so a real switch is seen at once and a burst still costs one query.
-**Risk** medium: app-routed voices depend on this answer. Needs a device test
-switching apps mid-sentence.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** 800 ms is a compromise between
+two things that are not the same question: *how long may an answer be reused* and
+*how many queries may a burst cost*. The design separates them.
+1. **One query in flight, shared.** A latch (or a single-slot future) that every
+   caller waits on: the first caller runs the query, the rest take its answer.
+   That is what actually protects the synthesis path from a burst — today a
+   second utterance 801 ms later pays a full query again.
+2. **Reuse the answer until something says it changed.** The app already watches
+   the usage-access switch through AppOps (`:7098`); the same event stream is
+   the only cheap signal available, so the cache is dropped on it. A foreground
+   change with no event cannot be seen — `UsageStatsManager` publishes no
+   callback — which is why the answer must keep its existing "read only what
+   happened since the last answer" window: that window is what makes a stale
+   answer correct rather than stale.
+3. **Then the 800 ms can go**, because the two things it was standing in for are
+   answered explicitly: the latch bounds the burst, the window bounds the age.
+**What could break** app-routed voices: a wrong answer routes a sentence to the
+wrong voice for that app. The window semantics must not change with the latch.
+**Test that would settle it** `tools/verify/fgquery/run.sh [ref] [histories]`,
+which already lifts this exact lookup from the service and compares the old code
+against the new over 20,000 random histories with a fake `UsageStatsManager`
+whose events land seconds late — including its own negative switches
+(`EV_NEG=noslack|nokeep`), which are exactly the two failure modes this design
+has to avoid. Then a device run switching apps mid-sentence.
+**Risk** medium.
+**State** PROPOSAL — not coded; needs `tools/verify/fgquery` and a device.
 
 ### J-25 — Which engine a client is really bound to is read by reflection
 **Where** `EngineFinder.kt:562-590` (`mCurrentEngine`, `boundEngineOf`)
@@ -659,16 +709,36 @@ default engine (which is Easy Voice itself) when the requested one is missing.
 **Why it is there** AOSP says in its own source that the API cannot tell the
 caller which engine it is connected to. The read is guarded and degrades to "the
 engine we asked for".
-**If it is fixed** the fallback can be detected without reflection: construct the
-client, and treat `onInit` `SUCCESS` plus an empty `getVoices()` as the signal
-that the engine is not the one asked for (the fallback engine answers with its own
-voices, which are never the requested engine's). That is a behaviour question,
-not an obvious improvement, so it needs the scan harness to prove the two agree on
-a phone with a missing engine.
-**Risk** medium. Reflection is the only route the platform documents no
-alternative to, so leaving it with its comment is defensible; the entry exists so
-the alternative is on record.
-**State** OPEN
+**Proposal (design only, 2026-12-23 — not code).** Three routes, in the order
+they should be tried:
+1. **Ask whether a fallback is even possible, first.** AOSP's 3-argument
+   constructor falls back to the *default* engine, so the fallback can only land
+   on us when `TextToSpeech.getDefaultEngine()` is our own package. That is one
+   public call, it is already read elsewhere in the file, and when the answer is
+   "no" the reflection is not needed at all — which is most phones most of the
+   time, because the app is the default only while the user has chosen it.
+2. **When it can land on us, identify the client by its voices.** Our own
+   engine's voice rows are known (the scan produces them), so a client that
+   answers with our package's voices is the fallback, not the engine asked for.
+   That comparison is a `getVoices()` call, which is the marshal this app has
+   spent two branches removing from the speaking path — so it belongs on the
+   bind/scan path only, never per chunk.
+3. **Keep the reflection as the last answer**, with its comment: it is the only
+   route that works when the engine is installed, connected and simply not the
+   one asked for.
+**What could break** every decision that depends on knowing which engine a client
+is bound to — the guard against driving our own service from inside a synthesis
+(recursion), and the scan's "we read the engine we asked for". A wrong answer
+either loses an engine or recurses into ourselves, and the second is a silent
+phone.
+**Test that would settle it** `tools/verify/enginefinder/run.sh` for the scan's
+use of it, plus a device with an engine uninstalled but still configured on a
+language — the case the reflection exists for — asserting the same answer before
+and after.
+**Risk** medium. Reflection is the one route the platform documents no alternative
+to, so leaving it with its comment is defensible; the entry exists so the cheaper
+routes are on record first.
+**State** PROPOSAL — not coded; needs a phone with a missing engine.
 
 ### J-26 — "Screen reader on the phone" keeps an empty AudioTrack playing
 **Where** `PhoneSpeakerRoute.kt:40-75` and `:120-190`
