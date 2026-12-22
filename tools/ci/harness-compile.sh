@@ -35,6 +35,17 @@ fail=0
 built=0
 ran=0
 skipped=0
+# THE FAILURE LIST HAS TO BE READABLE WITHOUT THE JOB LOG (2026-12-23). The job
+# log needs admin rights to download, so a red run said only "exit code 1" and a
+# person had to open the browser to learn WHICH harness broke. GitHub surfaces a
+# ::error line as an annotation, and annotations are readable from the commit
+# itself, so the failures are collected here and reported once at the end.
+fails=()
+first_error() {  # the line that says why, not the harness's own noise
+  printf '%s\n' "$1" | grep -m1 -E 'error:|did not compile|cannot find|not found|No such file' ||
+    printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1
+}
+esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}'; }
 
 wanted() { [ -z "$FILTER" ] || case "$1" in *"$FILTER"*) true ;; *) false ;; esac; }
 
@@ -42,7 +53,7 @@ echo "== shell: every harness script parses"
 while IFS= read -r s; do
   wanted "$s" || continue
   ran=$((ran + 1))
-  bash -n "$s" || { echo "FAIL parse   $s"; fail=1; }
+  bash -n "$s" || { echo "FAIL parse   $s"; fail=1; fails+=("$s: does not parse (bash -n)"); }
 done < <(find tools/verify -name '*.sh' | sort)
 
 echo "== python: every harness script compiles"
@@ -51,7 +62,7 @@ trap 'find tools/verify -name __pycache__ -type d -prune -exec rm -rf {} + 2>/de
 while IFS= read -r s; do
   wanted "$s" || continue
   ran=$((ran + 1))
-  python3 -m py_compile "$s" || { echo "FAIL python  $s"; fail=1; }
+  python3 -m py_compile "$s" || { echo "FAIL python  $s"; fail=1; fails+=("$s: does not compile (py_compile)"); }
 done < <(find tools/verify -name '*.py' | sort)
 
 # A HARNESS THAT IGNORES THE FLAG BREAKS THE GATE'S PREMISE SILENTLY (2026-12-23).
@@ -65,6 +76,7 @@ for r in tools/verify/*/run.sh; do
   ran=$((ran + 1))
   if ! grep -q 'EV_COMPILE_ONLY' "$r"; then
     fail=1
+    fails+=("$r: no EV_COMPILE_ONLY guard, so the gate would RUN it")
     echo "FAIL guard   $r"
     echo "             no EV_COMPILE_ONLY line: the gate would RUN this harness, not build it."
     echo "             Add, after the build and before the run:"
@@ -92,6 +104,7 @@ for r in tools/verify/*/run.sh; do
     fi
   else
     fail=1
+    fails+=("$r: $(first_error "$out")")
     echo "FAIL build   $r"
     printf '%s\n' "$out" | tail -30
   fi
@@ -99,6 +112,11 @@ done
 
 echo
 echo "$built harnesses built, $skipped skipped, $ran checks run, fail=$fail"
+if [ "$fail" != 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
+  msg=""
+  for f in "${fails[@]}"; do msg="${msg:+$msg$'\n'}$f"; done
+  echo "::error title=harness compile: ${#fails[@]} red of $ran::$(esc "$msg")"
+fi
 # A GATE THAT FINDS NOTHING MUST FAIL: a filter that matches no harness, or a
 # tree whose harnesses all skip, must not report success.
 if [ "$built" -eq 0 ] || [ "$ran" -eq 0 ]; then
