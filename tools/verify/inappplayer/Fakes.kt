@@ -62,7 +62,7 @@ object Process { const val THREAD_PRIORITY_AUDIO = -16 }
 annotation class RequiresApi(val api: Int)
 class Looper
 class HandlerThread(val name: String, val prio: Int) { fun start() {}; val looper = Looper() }
-class Handler {
+class Handler(val looper: Looper) {
     // A thread's message queue: each message runs a moment (0.05 ms) after it was
     // posted and after the one before. A blocking AudioTrack.write keeps the
     // thread busy until the frames it wrote fit in the buffer (block), so the
@@ -98,7 +98,10 @@ class Handler {
         }
     }
 }
-object HandlerCompat { fun createAsync(l: Looper) = Handler() }
+// The real HandlerCompat.createAsync builds a Handler on that Looper, and the
+// real Handler's no-argument constructor is deprecated since API 30, so the fake
+// takes the Looper the same way the platform's current constructor does.
+object HandlerCompat { fun createAsync(l: Looper) = Handler(l) }
 object TextToSpeech { const val ERROR_SYNTHESIS = -3 }
 abstract class UtteranceProgressListener {
     abstract fun onStart(id: String)
