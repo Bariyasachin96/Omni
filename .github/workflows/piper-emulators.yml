@@ -1,0 +1,475 @@
+name: Piper on Android emulators
+
+# DOES THE PIPER ENGINE REALLY SPEAK ON ANDROID, AT EVERY API LEVEL IT INSTALLS ON
+# (owner, 2026-12-22: "verify everything on simulators/emulators across Android
+# versions ... include old ones").
+#
+# WHAT RUNS, AND WHY IT IS SHAPED THIS WAY
+#   1. build  - one debug APK, x86_64 ONLY, plus its instrumentation APK. The app
+#      ships armeabi-v7a and arm64-v8a; an x86_64 emulator can only run those
+#      through ARM translation, which the emulator images only carry from API 30,
+#      so an arm-only APK would say nothing about Android 7 or 8. The native core,
+#      eSpeak NG and the ONNX Runtime all build for x86_64, so the emulator gets a
+#      REAL x86_64 build of the same sources -- same code, same tests, no
+#      translation layer in between.
+#   2. speak  - one emulator per API level, from the app's own minSdk (24) up. Each
+#      installs the APK, runs PiperSpeakTest, and the test speaks through
+#      PiperEngine with a real Piper voice, downloaded from the voice's own
+#      published files on the device. A run that "passes" here has loaded the
+#      native libraries, unpacked the eSpeak NG data, compiled an English
+#      dictionary, run ONNX inference and played the sound on that Android version.
+#   3. report - one table of which API levels passed, from the artifacts, whether
+#      or not the matrix went green.
+#
+# NOTHING HERE PUBLISHES, TAGS OR TOUCHES A RELEASE: read-only permissions, a
+# dispatch only, no secrets, and no step that writes to the repository.
+on:
+  # A push to this workflow's own branch runs it: the Run workflow button only
+  # exists for a workflow on the DEFAULT branch, and this file lives on a feature
+  # branch until it is reviewed. workflow_dispatch stays for when it is merged.
+  push:
+    branches: ["instinct/piper-emulators"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: piper-emulators-${{ github.ref }}
+  # A newer push supersedes an older run: while this harness is being proven a
+  # second commit would otherwise queue behind a full build it already replaces.
+  cancel-in-progress: true
+
+env:
+  # A small English voice from rhasspy's published set, the same catalog the app
+  # downloads from (PiperVoices): the test fetches these two files and writes the
+  # voice.json the app reads beside them.
+  VOICE_KEY: en_US-amy-low
+  VOICE_DIR: en/en_US/amy/low
+
+jobs:
+  build:
+    name: Build the x86_64 debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # The same command-line tools and the same reason as build.yml: from
+          # 23.0 sdkmanager calls itself deprecated, and the action's own default
+          # once asked for a package Google has deleted. platform-tools only --
+          # the emulator jobs need adb, not a system image.
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      # The versions are the version catalog's, and the script fails HERE if a
+      # package never lands.
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+
+      # eSpeak NG, fetched at the commit Piper's own build pins, its data compiled
+      # into app/espeak/assets -- the APK carries the core tables, and the test
+      # downloads the language files the way a voice download does.
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # As in build.yml: setup-gradle writes its cache only on the default
+          # branch and every run here is a dispatch on a feature branch.
+          cache-disabled: true
+
+      # THE ONE BUILD-SIDE DIFFERENCE FROM A PHONE APK: the ABI. app/build.gradle.kts
+      # pins armeabi-v7a and arm64-v8a; this init script replaces that set with
+      # x86_64 for THIS build only, so the emulator runs the same sources natively
+      # instead of through ARM translation. Nothing in the repository changes, and
+      # the ONNX Runtime comes from Maven Central (its aar carries x86_64), not the
+      # phone-only prebuilt, because this APK is a test harness, never shipped.
+      - name: Build the debug APK and its test APK, x86_64 only
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          # AFTER the build script, not when the plugin is applied: the first
+          # version of this ran in plugins.withId, and app/build.gradle.kts's own
+          # `ndk { abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a")) }` ran
+          # afterwards and put both phone ABIs straight back -- the "x86_64" APK
+          # was 144 MB with three ABIs in it. afterEvaluate is registered here,
+          # during init, so it is queued before AGP's own and runs after the build
+          # file has finished: the clear then sticks.
+          #
+          # THE REPOSITORY HAS ITS OWN PROPERTY FOR THIS (-PevEmulatorAbis=x86_64,
+          # app/build.gradle.kts) and it is not what this uses: it ADDS the host ABI
+          # to the two phone ones, so the APK carries three and weighs 144 MB, and
+          # the emulator only ever loads one of them. This job wants x86_64 ALONE,
+          # which the property cannot express, and the ABI check below enforces it.
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # SAID OUT LOUD, BECAUSE A SILENT FALLBACK WOULD POISON EVERY RESULT BELOW: an
+      # APK without x86_64 libraries would install on the emulator and then fail to
+      # load its engine, which looks exactly like a Piper bug.
+      - name: Say which ABIs the APK carries
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK: $apk"
+          unzip -l "$apk" | grep -E 'lib/[^/]+/.*\.so$' || true
+          for lib in libeasyvoice.so libeasyvoicepiper.so libonnxruntime.so libonnxruntime4j_jni.so; do
+            if ! unzip -l "$apk" | grep -q "lib/x86_64/$lib"; then
+              echo "::error::$apk has no lib/x86_64/$lib -- the emulator could not load this engine"
+              exit 1
+            fi
+          done
+          # AND NOTHING ELSE. ARM libraries cannot load on an x86_64 emulator, and
+          # they are tens of MB of APK the small API 24/25 images have to find room
+          # for.
+          if unzip -l "$apk" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86)/' ; then
+            echo "::error::$apk carries libraries for another ABI as well as x86_64"
+            exit 1
+          fi
+          echo "the APK carries x86_64 libraries and nothing else"
+
+      # THE TWO APKs ARE STAGED UNDER NAMES THIS FILE OWNS. upload-artifact keeps
+      # each file under the least common ancestor of the paths it is given, so the
+      # artifact's internal tree depends on where Gradle wrote them -- and the
+      # emulator job then has to find them again. One flat directory with one name
+      # each removes that guess entirely.
+      - name: Stage the two APKs
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*.apk dist/app-debug.apk
+          cp app/build/outputs/apk/androidTest/debug/*.apk dist/app-debug-androidTest.apk
+          ls -l dist
+
+      - name: Upload the APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apks
+          path: dist/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh || true
+
+  speak:
+    name: API ${{ matrix.api }} -- Piper speaks
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        # THE OLDEST FIRST: EVERY API level from the app's own minSdk to the newest
+        # that has an x86_64 google_apis system image -- 24 through 36, except 27,
+        # which Google publishes no x86_64 image for at all (checked against its own
+        # sys-img repository index). 24 is the floor because that is minSdk; nothing
+        # below it can install the app.
+        #
+        # 37 (ANDROID 17) IS NOT HERE BECAUSE IT DOES NOT EXIST YET, checked on
+        # 2026-12-22 the same way 27 was: dl.google.com's sys-img indexes (google_apis
+        # sys-img2-1/2/3, google_apis_playstore sys-img2-3, and the AOSP android
+        # index) all end at android-36, with zero entries for system-images;android-37
+        # on any tag or ABI. The app compiles and targets 37 already -- what is missing
+        # is an emulator image to run it on. Add the row here the day one appears.
+        include:
+          - api: 24
+            profile: pixel_2
+          - api: 25
+            profile: pixel_2
+          - api: 26
+            profile: pixel_2
+          - api: 28
+            profile: pixel_2
+          - api: 29
+            profile: pixel_2
+          - api: 30
+            profile: pixel_2
+          - api: 31
+            profile: pixel_6
+          - api: 32
+            profile: pixel_6
+          - api: 33
+            profile: pixel_6
+          - api: 34
+            profile: pixel_6
+          - api: 35
+            profile: pixel_6
+          - api: 36
+            profile: pixel_6
+    steps:
+      # THE JOB RUNS A SCRIPT FROM THE REPOSITORY (tools/ci/piper-speak.sh), so the
+      # repository has to be here. Run 51109668804 proved the cost of forgetting it:
+      # the emulator step failed on a missing file, no instrument log was written at
+      # all, and every row of the table came back empty.
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Android SDK (adb)
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same reclaiming as build.yml: the hosted image keeps growing while the
+      # emulator's userdata partition stays 7.2 GB, and runs 795-797 died on
+      # "Not enough space to create userdata partition" with everything after it
+      # buried in adb noise.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      - name: Download the APKs
+        uses: actions/download-artifact@v7
+        with:
+          name: emulator-apks
+          path: apks
+
+      # NAMED HERE, IN BASH, AND HANDED TO THE EMULATOR SCRIPT THROUGH THE
+      # ENVIRONMENT. The action runs its script under /usr/bin/sh, one line at a
+      # time, so a $(...) lookup there is the wrong place to be clever: the first
+      # run's every API level said INSTRUMENTATION_FAILED because the test APK
+      # was never found to install. This step fails loudly instead, and prints what
+      # it found where the run summary can be read without the log.
+      - name: Find the APKs and say what was found
+        run: |
+          echo "what arrived:"; ls -lR apks
+          app=$(ls apks/app-debug.apk 2>/dev/null || true)
+          test_apk=$(ls apks/app-debug-androidTest.apk 2>/dev/null || true)
+          echo "APP_APK=$app" >> "$GITHUB_ENV"
+          echo "TEST_APK=$test_apk" >> "$GITHUB_ENV"
+          {
+            echo "### API ${{ matrix.api }}: APKs"
+            echo '```'
+            ls -lR apks || true
+            echo "app: ${app:-MISSING}"
+            echo "test: ${test_apk:-MISSING}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$app" ] || [ -z "$test_apk" ]; then
+            echo "::error::the artifact did not contain both APKs"
+            exit 1
+          fi
+
+      # AUDIO STAYS ON. The emulator action's default options include -noaudio,
+      # and the point of this job is that the sound reaches an AudioTrack and plays
+      # for as long as the audio lasts: with audio off there is nothing to prove.
+      - name: Boot the emulator and make Piper speak
+        id: speak
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          # THE WORK IS IN A SCRIPT FILE, NOT HERE. The action runs this block one
+          # LINE at a time in a fresh /usr/bin/sh, so shell state does not survive a
+          # line and a status captured on one line is empty on the next. That is how
+          # run 51101107027 reported twelve green jobs over twelve failed test runs.
+          # tools/ci/piper-speak.sh is one bash process: it installs, runs the test,
+          # keeps the status, and writes everything the verdict needs.
+          script: |
+            bash tools/ci/piper-speak.sh ${{ matrix.api }} "$APP_APK" "$TEST_APK"
+
+      # THE STEP ABOVE CANNOT FAIL THE JOB ON ITS OWN. The emulator action runs its
+      # script line by line and does not pass the script's exit status through, so a
+      # run where every test failed still showed a green job -- run 51101107027 did
+      # exactly that on all twelve API levels. This step reads the status the script
+      # wrote and fails the job with it.
+      - name: Fail this job if the tests failed
+        if: always()
+        run: |
+          api=${{ matrix.api }}
+          status=$(cat exit-api$api.txt 2>/dev/null || echo "missing")
+          echo "instrument exit status: $status"
+          if [ "$status" != "0" ]; then
+            echo "::error::the Piper speak test failed on API $api (instrument status $status)"
+            exit 1
+          fi
+          if ! grep -qE '^OK \([0-9]+ tests?\)' instrument-api$api.log 2>/dev/null; then
+            echo "::error::no OK line in the instrument output for API $api"
+            exit 1
+          fi
+
+      - name: Write this API level's result
+        if: always()
+        run: |
+          api=${{ matrix.api }}
+          if grep -qE '^OK \([0-9]+ tests?\)' instrument-api$api.log 2>/dev/null; then
+            verdict=pass
+          else
+            verdict=fail
+          fi
+          {
+            echo "### API $api: $verdict"
+            echo
+            echo '```'
+            grep -E 'PIPER-EMULATOR|^OK \(|^FAILURES|^[0-9]+\) |Tests run:|INSTRUMENTATION|Error' instrument-api$api.log 2>/dev/null || echo "(no matching lines in the instrument log)"
+            echo '```'
+            if [ "$verdict" != pass ]; then
+              echo
+              echo "last 40 lines of the instrument log:"
+              echo '```'
+              tail -40 instrument-api$api.log 2>/dev/null || echo "(no instrument log at all)"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - "$api" "$verdict" <<'PY'
+          import json, os, sys
+          api, verdict = sys.argv[1], sys.argv[2]
+          out = {"api": int(api), "verdict": verdict}
+          path = f"result-api{api}.json"
+          if os.path.exists(path):
+              try:
+                  out.update(json.load(open(path)))
+              except Exception as exc:
+                  out["result_error"] = str(exc)
+          log = f"instrument-api{api}.log"
+          if os.path.exists(log):
+              out["instrument_tail"] = open(log, errors="replace").read()[-4000:]
+          json.dump(out, open(f"api-{api}-verdict.json", "w"), indent=2)
+          PY
+
+      - name: Upload this API level's evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-${{ matrix.api }}
+          path: |
+            api-${{ matrix.api }}-verdict.json
+            instrument-api${{ matrix.api }}.log
+            logcat-api${{ matrix.api }}.txt
+            audio-flinger-api${{ matrix.api }}.txt
+            result-api${{ matrix.api }}.json
+            exit-api${{ matrix.api }}.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+  report:
+    name: Which API levels pass
+    needs: speak
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Collect every API level's result
+        uses: actions/download-artifact@v7
+        with:
+          pattern: api-*
+          path: results
+          merge-multiple: true
+
+      # The table is the deliverable: one row per API level, the verdict, and the
+      # numbers the test itself measured (native load, eSpeak, voice size, how long
+      # each utterance took to play). A missing artifact is a row that says so, not
+      # a silently shorter table.
+      - name: Build the table
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+
+          # Every API level this workflow promises to check. A level whose job never
+          # wrote a verdict is a gap in the answer, so it fails the run too.
+          EXPECTED = 12
+          rows = []
+          for path in sorted(glob.glob("results/api-*-verdict.json")):
+              try:
+                  rows.append(json.load(open(path)))
+              except Exception as exc:
+                  rows.append({"api": "?", "verdict": "unreadable", "result_error": str(exc)})
+          rows.sort(key=lambda r: (r.get("api") if isinstance(r.get("api"), int) else 999))
+
+          header = ["API", "Android", "verdict", "native", "eSpeak", "voice MB",
+                    "warmup ms", "short ms", "long ms", "service WAV", "notes"]
+          names = {24: "7.0", 25: "7.1", 26: "8.0", 28: "9", 29: "10", 30: "11",
+                   31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16"}
+          lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+          for r in rows:
+              api = r.get("api")
+              def g(key, default=""):
+                  value = r.get(key, default)
+                  return "" if value is None else str(value)
+              note = g("failure") or g("result_error") or ""
+              if not note and r.get("verdict") != "pass":
+                  tail = g("instrument_tail")
+                  for line in tail.splitlines():
+                      if "Error" in line or "Exception" in line or "FAILED" in line:
+                          note = line.strip()[:160]
+                          break
+              lines.append("| " + " | ".join([
+                  str(api), names.get(api, ""), g("verdict"), g("native_load"),
+                  g("espeak"), g("voice_mb"), g("warmup_ms"), g("short_ms"),
+                  g("long_ms"), g("service_wav"), note,
+              ]) + " |")
+
+          passed = [r for r in rows if r.get("verdict") == "pass"]
+          failed = [r for r in rows if r.get("verdict") != "pass"]
+          summary = "\n".join(lines)
+          print(summary)
+          print()
+          print(f"passed: {len(passed)}   failed: {len(failed)}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("## Piper on Android emulators\n\n")
+              out.write(summary + "\n\n")
+              out.write(f"passed: {len(passed)}   failed: {len(failed)}\n\n")
+              out.write("Each row is one emulator, one real Piper voice, one "
+                        "spoken sentence set through PiperEngine. The logs, the "
+                        "test's own JSON and AudioFlinger's view are in that "
+                        "level's artifact (`api-<level>`).\n")
+          if failed:
+              print(f"::error::{len(failed)} API level(s) did not speak: " +
+                    ", ".join(str(r.get("api")) for r in failed))
+              # THE RUN'S COLOUR IS THE ANSWER, not a decoration on it: a table of
+              # twelve failures under a green badge is exactly what this workflow
+              # exists to stop.
+              raise SystemExit(1)
+          if len(rows) != EXPECTED:
+              print(f"::error::{len(rows)} API level(s) reported, {EXPECTED} expected: "
+                    "a missing artifact is a missing verdict, not a pass")
+              raise SystemExit(1)
+          PY

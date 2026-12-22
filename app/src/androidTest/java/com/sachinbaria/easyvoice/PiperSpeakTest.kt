@@ -1,0 +1,471 @@
+package com.sachinbaria.easyvoice
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.os.Build
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+
+// DOES PIPER REALLY SPEAK ON THIS ANDROID VERSION (owner, 2026-12-22: "verify
+// everything on simulators/emulators across Android versions ... include old
+// ones"). Run by .github/workflows/piper-emulators.yml on one emulator per API
+// level, from the app's own minSdk upwards.
+//
+// This is the engine's own path, not a mock: a real voice's published files are
+// downloaded onto the device, the eSpeak NG language data is fetched and its
+// English dictionary compiled on the phone (PiperEngine.awaitLanguage), and then
+// PiperEngine.speak runs the same code the screen reader's utterance runs --
+// eSpeak phonemes, ONNX inference, the player's AudioTrack -- and the test waits
+// for the utterance's own onDone.
+//
+// WHAT MAKES A PASS MEAN SOMETHING
+//   * the native libraries load (an ABI or linker problem on that Android
+//     version fails here, by name);
+//   * eSpeak gives phonemes for "Hello world" (the native engine and its data
+//     work on that Android version);
+//   * a short sentence and a long one both reach onDone, and the long one takes
+//     measurably longer: onDone is fired when the sound has PLAYED OUT, so a
+//     duration that scales with the text is the audio actually going through
+//     AudioTrack at real time. A silent engine cannot satisfy that.
+// The fourth test asks our own TTS service for a client's audio and MEASURES it.
+// It asserts nothing about the audio on purpose: whether the app routes a
+// client's utterance to Piper depends on its language configuration, which this
+// test does not set up, and the service's keep-alive path can write a silent WAV.
+// Failing an API level over that would read as "Piper does not speak" when the
+// engine demonstrably did in the third test. Its numbers go in the table as
+// information; the verdict rests on the engine tests above.
+//
+// THE NUMBERS LIVE IN A COMPANION OBJECT, NOT AN INSTANCE FIELD. JUnit4 makes a
+// NEW instance of this class for every test method, so an instance field would
+// hand the workflow only the last test's keys -- a table full of blanks beside a
+// green run. The companion is the process's, and the file is rewritten after
+// every test, so the last write carries everything the earlier tests recorded.
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class PiperSpeakTest {
+
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // OPT-IN, BECAUSE THE ROUTINE TEST JOB MUST NOT PAY FOR THIS. app/src/androidTest
+    // is run whole by :app:connectedDebugAndroidTest, which the accessibility job in
+    // build.yml runs on every build -- and that job builds the debug APK with the two
+    // PHONE ABIs, so the native engine is not in the APK it installs and this class
+    // could only fail there. It would also download 60 MB of voice and synthesize for
+    // twenty seconds on every one of those runs. So every test here is skipped unless
+    // the run asks for it by name:
+    //     adb shell am instrument -e evPiperSpeak 1 ...
+    // which is exactly what .github/workflows/piper-emulators.yml does (through
+    // tools/ci/piper-speak.sh). A skipped test is reported as ignored and the run is
+    // still OK, so the routine job is untouched.
+    @Before
+    fun onlyWhenTheMatrixAsks() {
+        val asked = InstrumentationRegistry.getArguments().getString("evPiperSpeak")
+        assumeTrue(
+            "PiperSpeakTest runs only when a run asks for it: -e evPiperSpeak 1 " +
+                "(this run passed evPiperSpeak=$asked)",
+            asked == "1"
+        )
+    }
+
+    @Test
+    fun t1_theNativeLibrariesLoad() {
+        val loaded = ArrayList<String>()
+        // The three the app itself loads: the detector core, the eSpeak NG bridge and
+        // the ONNX Runtime's JNI. libonnxruntime.so is loaded BY the JNI library, so a
+        // direct load of it is reported but never fails this test -- its own loader is
+        // the path that matters.
+        for (lib in listOf("easyvoice", "easyvoicepiper", "onnxruntime4j_jni")) {
+            try {
+                System.loadLibrary(lib)
+                loaded.add(lib)
+            } catch (ex: Throwable) {
+                results.put("native_load", "failed at $lib: ${ex.javaClass.simpleName}: ${ex.message}")
+                note("native libraries: $loaded loaded, $lib FAILED: ${ex.javaClass.simpleName}: ${ex.message}")
+                throw AssertionError("lib$lib does not load on API ${Build.VERSION.SDK_INT}", ex)
+            }
+        }
+        val direct = try { System.loadLibrary("onnxruntime"); "ok" } catch (ex: Throwable) { "${ex.javaClass.simpleName}: ${ex.message}" }
+        results.put("onnxruntime_direct", direct)
+        results.put("native_load", "ok")
+        results.put("abi", Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+        note("native libraries loaded: ${loaded.joinToString(", ")} on ${Build.SUPPORTED_ABIS.joinToString(", ")}; libonnxruntime.so direct load: $direct")
+    }
+
+    // THE VOICE'S OWN LANGUAGE, SET UP THE WAY A DOWNLOAD SETS IT UP, AND BEFORE
+    // ANYTHING ELSE TOUCHES eSPEAK. The app's order is PiperVoices.download ->
+    // PiperEngine.awaitLanguage(<the name in the voice's own config>) -> speak, and
+    // the order matters: eSpeak NG reads its language files when it initialises, so
+    // a language installed after that is not in its voice list until the process
+    // starts again. The first version of this test set up "en" here and the voice's
+    // own "en-us" later, in the same process -- eSpeak was already up, "en-us" was
+    // not in its list, and every API level failed with the engine reporting -4.
+    @Test
+    fun t2_theVoicesLanguageIsReady() {
+        val voice = installVoice()
+        results.put("voice_mb", "%.1f".format(voice.length() / (1024.0 * 1024.0)))
+
+        val config = JSONObject(PiperVoices.configFile(ctx, VOICE_KEY).readText())
+        val espeakVoice = config.optJSONObject("espeak")?.optString("voice") ?: ESPEAK_VOICE
+        results.put("voice_language", espeakVoice)
+
+        val ready = runBlocking { PiperEngine.awaitLanguage(ctx, espeakVoice) }
+        results.put("espeak", if (ready) "ok" else "not ready")
+        note("eSpeak language for the voice ($espeakVoice) ready: $ready")
+        if (!ready) {
+            // WHY, because the boolean does not say: what is on the device, and how
+            // much room is left for a dictionary compile.
+            val dir = File(ctx.filesDir, "piper/espeak")
+            note("eSpeak dir ${dir.absolutePath}: exists=${dir.isDirectory}, " +
+                "files=" + (dir.listFiles()?.take(20)?.joinToString { "${it.name}(${it.length()})" } ?: "none"))
+            note("free space in filesDir: ${ctx.filesDir.usableSpace} bytes")
+        }
+        assertTrue("eSpeak NG's data for the voice's own language ($espeakVoice) is not ready", ready)
+
+        val set = PiperNative.espeakVoice(espeakVoice.toByteArray(Charsets.UTF_8))
+        results.put("espeak_voice", "$espeakVoice (set=$set)")
+        note("eSpeak takes the voice's own name \"$espeakVoice\": $set")
+        assertEquals("eSpeak NG does not take the voice's own name ($espeakVoice)", 0, set)
+
+        val phonemes = PiperNative.espeakPhonemes("Hello world".toByteArray(Charsets.UTF_8))
+        assertNotNull("eSpeak NG gave no phonemes for \"Hello world\"", phonemes)
+        assertTrue("eSpeak NG gave empty phonemes for \"Hello world\"", (phonemes?.size ?: 0) > 4)
+        note("eSpeak phonemes for \"Hello world\": ${phonemes?.size} bytes")
+    }
+
+    @Test
+    fun t3_piperSpeaksShortAndLong() {
+        // t2 has already put the voice on the device and set up its language, in the
+        // order the app does it. What is left is the part a screen reader meets.
+        val voice = PiperVoices.modelFile(ctx, VOICE_KEY)
+        val config = JSONObject(PiperVoices.configFile(ctx, VOICE_KEY).readText())
+        val split = PiperVoices.splitInfo(ctx, VOICE_KEY)
+        val cannotOpen = PiperEngine.cannotOpen(voice)
+        results.put("split", if (split == null) "no" else "yes")
+        results.put("opens", if (cannotOpen) "no" else "yes")
+        note("voice $VOICE_KEY: split=${split != null}, ONNX Runtime opens the model=${!cannotOpen}, " +
+            "phoneme type=${config.optString("phoneme_type", "espeak")}")
+
+        // The first utterance pays for everything a first word pays for: the model
+        // load, the streaming split, the dictionary. It is not measured.
+        val warmup = speak(SHORT, "warmup", 300)
+        results.put("warmup_ms", warmup.first.toString())
+        results.put("warmup_error", warmup.second.toString())
+        assertEquals("the first Piper utterance reported an error: ${warmup.second}", 0, warmup.second)
+
+        val short = speak(SHORT, "short", 180)
+        results.put("short_ms", short.first.toString())
+        results.put("short_error", short.second.toString())
+        assertEquals("the short Piper utterance reported an error: ${short.second}", 0, short.second)
+
+        val long = speak(LONG, "long", 300)
+        results.put("long_ms", long.first.toString())
+        results.put("long_error", long.second.toString())
+        assertEquals("the long Piper utterance reported an error: ${long.second}", 0, long.second)
+
+        // onDone is fired when the sound has finished playing, so the long
+        // utterance must take materially longer than the short one. A run where
+        // nothing reached AudioTrack finishes both in about the same time.
+        assertTrue(
+            "the long utterance played in ${long.first} ms against ${short.first} ms for " +
+                "a tenth of the text: no audio was played",
+            long.first >= short.first + 1000
+        )
+        note("Piper spoke: short ${short.first} ms, long ${long.first} ms (warmup ${warmup.first} ms)")
+    }
+
+    // A TTS CLIENT'S VIEW, WHICH IS A SCREEN READER'S VIEW: the platform asks our
+    // engine to synthesize and writes the audio to a file, which is then measured.
+    // Measured and recorded, never asserted -- see the note at the top.
+    @Test
+    fun t4_aTtsClientGetsAudio() {
+        results.put("service_asserted", "no (informational: routing depends on app language config)")
+        val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "client-speech.wav")
+        if (file.exists()) file.delete()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val error = intArrayOf(0)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, ctx.packageName)
+        try {
+            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
+                results.put("service_wav", "engine did not initialise ($status)")
+                note("a TTS client could not initialise the engine: $status")
+                return
+            }
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { done.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { error[0] = -1; done.countDown() }
+                override fun onError(utteranceId: String?, errorCode: Int) { error[0] = errorCode; done.countDown() }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { done.countDown() }
+            })
+            val started = System.currentTimeMillis()
+            val queued = tts.synthesizeToFile(SHORT, android.os.Bundle(), file, "client-1")
+            if (queued != TextToSpeech.SUCCESS) {
+                results.put("service_wav", "synthesizeToFile refused ($queued)")
+                note("synthesizeToFile refused the request: $queued")
+                return
+            }
+            if (!done.await(120, TimeUnit.SECONDS)) {
+                results.put("service_wav", "no callback within 120 s")
+                note("the engine never called back for a client's utterance")
+                return
+            }
+            val elapsed = System.currentTimeMillis() - started
+            val wav = readWav(file)
+            if (wav == null) {
+                results.put("service_wav", "no audio (error ${error[0]}, ${elapsed} ms)")
+                note("a TTS client got no audio: error ${error[0]}, ${elapsed} ms, " +
+                    "file ${if (file.exists()) "${file.length()} bytes" else "absent"}")
+                return
+            }
+            val silent = wav.rms <= 1.0
+            results.put("service_wav", "%.2f s, rms %.0f%s".format(wav.seconds, wav.rms, if (silent) " (silent)" else ""))
+            note("a TTS client got %.2f s of audio (rms %.0f, %d Hz, %d ch, %d bit) in %d ms"
+                .format(wav.seconds, wav.rms, wav.sampleRate, wav.channels, wav.bits, elapsed))
+        } finally {
+            tts.shutdown()
+        }
+    }
+
+    @org.junit.After
+    fun writeResult() {
+        results.put("api", Build.VERSION.SDK_INT)
+        results.put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        val out = File(dir, "piper-emulator-result.json")
+        out.writeText(results.toString(2))
+        // AND THE SAME JSON IN THE LOG, as one line, because a file is not always
+        // reachable from outside: API 30's emulator gave up neither the external
+        // copy nor the one inside the app in run 51124481086, so its row arrived
+        // with no numbers while its tests had passed. logcat is always there.
+        note("PIPER-RESULT " + results.toString())
+        note("result written to ${out.absolutePath}: ${results.keys().asSequence().toList()}")
+    }
+
+    // ---- speaking -----------------------------------------------------------
+
+    /** Returns (elapsed milliseconds, the error code the listener reported, 0 for none). */
+    private fun speak(text: String, id: String, waitSeconds: Long): Pair<Long, Int> {
+        val finished = CountDownLatch(1)
+        val error = intArrayOf(0)
+        val listener = object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { finished.countDown() }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { error[0] = -1; finished.countDown() }
+            override fun onError(utteranceId: String?, errorCode: Int) { error[0] = errorCode; finished.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { error[0] = -2; finished.countDown() }
+        }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val request = PiperEngine.Request(
+            key = VOICE_KEY,
+            text = text,
+            rate = 1f,
+            pitch = 1f,
+            volume = 1f,
+            attributes = attributes,
+            order = ORDER.incrementAndGet(),
+            id = id,
+            listener = listener,
+        )
+        val started = System.currentTimeMillis()
+        PiperEngine.speak(ctx, request)
+        if (!finished.await(waitSeconds, TimeUnit.SECONDS)) {
+            PiperEngine.stop(request.order)
+            throw AssertionError("\"${text.take(24)}\" never reached onDone in $waitSeconds s")
+        }
+        return (System.currentTimeMillis() - started) to error[0]
+    }
+
+    // ---- the voice ----------------------------------------------------------
+
+    // The app's own layout (PiperVoices.voiceDir): <key>/<key>.onnx, its config,
+    // and voice.json -- the catalog entry, written last, which is what makes the
+    // app see a voice as installed. The files are the voice's published ones.
+    private fun installVoice(): File {
+        val dir = PiperVoices.voiceDir(ctx, VOICE_KEY)
+        dir.mkdirs()
+        val model = PiperVoices.modelFile(ctx, VOICE_KEY)
+        val config = PiperVoices.configFile(ctx, VOICE_KEY)
+        if (!model.isFile || model.length() < 1_000_000) download("$VOICE_DIR/$VOICE_KEY.onnx", model)
+        if (!config.isFile) download("$VOICE_DIR/$VOICE_KEY.onnx.json", config)
+        val marker = File(dir, "voice.json")
+        if (!marker.isFile) marker.writeText(voiceEntry())
+        val bytes = model.length() + config.length()
+        note("voice $VOICE_KEY installed: model ${model.length()} bytes, config ${config.length()} bytes")
+        assertTrue("the voice model did not download (${model.length()} bytes)", model.length() > 1_000_000)
+        assertTrue("the voice config did not download (${config.length()} bytes)", config.length() > 100)
+        results.put("voice_bytes", bytes.toString())
+        return model
+    }
+
+    // The catalog entry PiperVoices.parseEntry reads: key, language, files. The
+    // same shape rhasspy's voices.json carries for this voice.
+    private fun voiceEntry(): String = JSONObject()
+        .put("key", VOICE_KEY)
+        .put("name", "amy")
+        .put("quality", "low")
+        .put("num_speakers", 1)
+        .put("language", JSONObject()
+            .put("code", "en_US")
+            .put("family", "en")
+            .put("name_english", "English")
+            .put("name_native", "English")
+            .put("country_english", "United States"))
+        .put("files", JSONObject()
+            .put("$VOICE_DIR/$VOICE_KEY.onnx", JSONObject().put("size_bytes", -1))
+            .put("$VOICE_DIR/$VOICE_KEY.onnx.json", JSONObject().put("size_bytes", -1)))
+        .toString()
+
+    // THREE TRIES, BECAUSE AN EMULATOR'S FIRST DNS ANSWER IS NOT RELIABLE. Run
+    // 51117373895 lost API 34 to "Unable to resolve host huggingface.co" and that is
+    // the runner's DNS, not the app: a retry a few seconds later answers. A real
+    // failure -- a 404, a wrong size -- still fails all three times and says so.
+    private fun download(path: String, dest: File) {
+        var last: Throwable? = null
+        for (attempt in 1..3) {
+            try {
+                downloadOnce(path, dest)
+                return
+            } catch (ex: Throwable) {
+                last = ex
+                note("download attempt $attempt for $path failed: ${ex.javaClass.simpleName}: ${ex.message}")
+                if (attempt < 3) Thread.sleep(3000L * attempt)
+            }
+        }
+        throw AssertionError("could not download $path after 3 attempts", last)
+    }
+
+    private fun downloadOnce(path: String, dest: File) {
+        val url = URL(VOICE_BASE + path.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") })
+        note("downloading $url")
+        var conn = url.openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 30_000
+        conn.readTimeout = 120_000
+        try {
+            var code = conn.responseCode
+            var hop = 0
+            while (code in 300..399 && hop < 5) {
+                val next = conn.getHeaderField("Location") ?: break
+                conn.disconnect()
+                conn = (URL(next).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 30_000
+                    readTimeout = 120_000
+                }
+                code = conn.responseCode
+                hop++
+            }
+            assertEquals("HTTP $code for $url", 200, code)
+            val part = File(dest.absolutePath + ".part")
+            conn.inputStream.use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+            if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    // ---- reading the client's audio -----------------------------------------
+
+    private class Wav(val sampleRate: Int, val channels: Int, val bits: Int, val seconds: Double, val rms: Double)
+
+    private fun readWav(file: File): Wav? {
+        if (!file.isFile || file.length() < 44) return null
+        val bytes = file.readBytes()
+        if (String(bytes, 0, 4) != "RIFF" || String(bytes, 8, 4) != "WAVE") return null
+        var pos = 12
+        var sampleRate = 0
+        var channels = 0
+        var bits = 0
+        var dataAt = -1
+        var dataLen = 0
+        while (pos + 8 <= bytes.size) {
+            val id = String(bytes, pos, 4)
+            val size = le32(bytes, pos + 4)
+            val body = pos + 8
+            when (id) {
+                "fmt " -> {
+                    channels = le16(bytes, body + 2)
+                    sampleRate = le32(bytes, body + 4)
+                    bits = le16(bytes, body + 14)
+                }
+                "data" -> {
+                    dataAt = body
+                    dataLen = minOf(size, bytes.size - body)
+                }
+            }
+            if (size < 0) break
+            pos = body + size + (size and 1)
+        }
+        if (dataAt < 0 || dataLen <= 0 || sampleRate <= 0 || channels <= 0) return null
+        var sum = 0.0
+        var count = 0
+        if (bits == 16) {
+            var i = dataAt
+            while (i + 1 < dataAt + dataLen) {
+                val sample = le16(bytes, i).toShort().toInt()
+                sum += sample.toDouble() * sample
+                count++
+                i += 2
+            }
+        }
+        val rms = if (count == 0) 0.0 else Math.sqrt(sum / count)
+        val seconds = dataLen.toDouble() / (sampleRate * channels * (bits / 8).coerceAtLeast(1))
+        return Wav(sampleRate, channels, bits, seconds, rms)
+    }
+
+    private fun le16(b: ByteArray, at: Int): Int =
+        (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
+
+    private fun le32(b: ByteArray, at: Int): Int =
+        (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8) or
+            ((b[at + 2].toInt() and 0xFF) shl 16) or ((b[at + 3].toInt() and 0xFF) shl 24)
+
+    private fun note(line: String) {
+        android.util.Log.i(TAG, line)
+        println("$TAG $line")
+    }
+
+    private companion object {
+        const val TAG = "PIPER-EMULATOR"
+        const val VOICE_KEY = "en_US-amy-low"
+        const val VOICE_DIR = "en/en_US/amy/low"
+        const val ESPEAK_VOICE = "en"
+        const val VOICE_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+        val ORDER = java.util.concurrent.atomic.AtomicLong(1)
+        // THE ONE COPY THE WHOLE CLASS SHARES (see the note at the top): JUnit4
+        // builds a new instance per test, so this is what carries t1's and t2's
+        // facts into the file t4's @After writes.
+        val results = JSONObject()
+        const val SHORT = "Settings. Battery 87 percent."
+        const val LONG = "This is a longer English sentence, read by the Piper engine on this " +
+            "Android version, with numbers like 1,250 and 3.5, and enough words that the sound " +
+            "cannot be over in the same moment it started."
+    }
+                     }
