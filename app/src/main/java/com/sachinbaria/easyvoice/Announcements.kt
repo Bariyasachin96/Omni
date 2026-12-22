@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Process
@@ -180,7 +181,12 @@ object Announcements {
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
                 .setName(ctx.getString(R.string.announcements_channel))
                 .setDescription(ctx.getString(R.string.announcements_channel_description))
-                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+                .setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build())
                 .build())
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         val open = if (link != null) Intent(Intent.ACTION_VIEW, link.toUri())
