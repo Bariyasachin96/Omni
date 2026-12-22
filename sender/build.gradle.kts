@@ -86,7 +86,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.material3)
     constraints {
-        // activity 1.13.0 still asks for core-ktx 1.18.0, which is not empty;
+        // activity 1.13.1 still asks for core-ktx 1.18.0, which is not empty;
         // the app's own constraint, for the same reason.
         implementation(libs.androidx.core.ktx)
     }

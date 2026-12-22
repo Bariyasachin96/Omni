@@ -1,0 +1,55 @@
+# WEEKLY DEPENDENCY UPDATES (2026-12-22). The version catalog is the one place
+# every version lives (gradle/libs.versions.toml), and until now the only thing
+# that noticed a new release was lint's version-currency checks -- which are
+# disabled, because all they can do is turn a green build red with no change in
+# this app (app/build.gradle.kts, "VERSION CURRENCY IS NOT A RULE"). Dependabot
+# is the mechanism that keeps the catalog current instead: it opens a pull
+# request that MOVES the version and runs the same CI, so the answer to "does
+# the new release work here" arrives as a run rather than as a red build.
+#
+# TARGET BRANCH: the app is not on the default branch. `main` carries only the
+# workflow and manage_testers.lua; the tree this builds is
+# claude/yaml-file-nk3czh, so the updates are raised against that branch.
+# This file has to sit on the DEFAULT branch to be read at all (GitHub reads
+# .github/dependabot.yml from the default branch only).
+version: 2
+updates:
+  # The version catalog: AGP, Kotlin, Compose, every AndroidX and Google
+  # library, ONNX Runtime, xz, okio, Firebase, the test and benchmark tooling.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    target-branch: "claude/yaml-file-nk3czh"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    # One pull request per family, so a Compose or Firebase release train moves
+    # as the single unit it is rather than as a dozen PRs that cannot merge
+    # alone. Everything else gets its own, which is what makes a break
+    # attributable to one library.
+    groups:
+      androidx:
+        patterns: ["androidx.*"]
+      firebase-and-play-services:
+        patterns: ["com.google.firebase*", "com.google.android.gms*"]
+      kotlin-and-coroutines:
+        patterns: ["org.jetbrains.kotlin*", "org.jetbrains.kotlinx*"]
+    commit-message:
+      prefix: "deps"
+    labels: ["dependencies"]
+
+  # The actions the workflow runs (checkout, setup-java, cache, upload-artifact,
+  # gradle/actions, action-gh-release, setup-android, the emulator runner).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "claude/yaml-file-nk3czh"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    commit-message:
+      prefix: "ci"
+    labels: ["dependencies"]
