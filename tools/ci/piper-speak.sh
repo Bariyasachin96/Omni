@@ -60,8 +60,30 @@ if [ "$app_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
   exit 1
 fi
 
+# THE GATE FIRST: the same class, run the way the routine test job runs it -- no
+# evPiperSpeak argument -- must do nothing at all. If it ever starts downloading a
+# voice and synthesizing on every build's connectedDebugAndroidTest, this says so
+# here instead of someone noticing the bill.
 adb logcat -c || true
-adb shell am instrument -w -r -e class com.sachinbaria.easyvoice.PiperSpeakTest "$runner" > "instrument-api$api.log" 2>&1
+adb shell am instrument -w -r -e class com.sachinbaria.easyvoice.PiperSpeakTest "$runner" > "gate-api$api.log" 2>&1
+gate_status=$?
+gate_lines=$(grep -c 'PIPER-EMULATOR' "gate-api$api.log" || true)
+echo "gate: instrument status $gate_status, PIPER-EMULATOR lines $gate_lines (both must be 0)"
+{
+  echo "### API $api: gate"
+  echo '```'
+  echo "without -e evPiperSpeak 1: instrument status $gate_status, PIPER-EMULATOR lines $gate_lines"
+  tail -3 "gate-api$api.log" || true
+  echo '```'
+} >> "$summary"
+if [ "$gate_status" -ne 0 ] || [ "$gate_lines" -ne 0 ]; then
+  echo "1" > "exit-api$api.txt"
+  echo "::error::PiperSpeakTest ran without being asked on API $api -- the routine test job would pay for it"
+  exit 1
+fi
+
+# AND NOW THE REAL RUN, which is asked for.
+adb shell am instrument -w -r -e evPiperSpeak 1 -e class com.sachinbaria.easyvoice.PiperSpeakTest "$runner" > "instrument-api$api.log" 2>&1
 status=$?
 echo "$status" > "exit-api$api.txt"
 cat "instrument-api$api.log"
