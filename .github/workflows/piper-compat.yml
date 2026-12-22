@@ -138,9 +138,17 @@ jobs:
           # No -noaudio: the engine's last step writes to an AudioTrack, and a
           # silent emulator is not the thing this test is meant to exercise.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          # THE APP'S OWN LOG, CAPTURED BEFORE THE EMULATOR DIES. A failed
+          # instrumented test says what the test asserted; only logcat says what
+          # the engine did -- PiperEngine logs "eSpeak NG did not start: <n>" or
+          # "eSpeak NG data for <lang>: <exception>" and the utterance's own error
+          # code, and none of that reaches the Gradle log. The emulator is
+          # terminated when this step ends, so it is read here, on ONE line: the
+          # action runs each line with dash, so a variable set on one line is not
+          # there on the next.
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.EngineCompatTest
+            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.EngineCompatTest; s=$?; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -400; echo "== logcat: disk"; adb shell df -h /data; exit $s'
 
       # THE FAILURE IN THE LOG, not only inside the artifact. Run #4 failed at the
       # emulator step and the log said only "There were failing tests": which test
