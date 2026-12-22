@@ -18,7 +18,16 @@
 #   * --disable_ml_ops (ai.onnx.ml, traditional ML: no voice uses it);
 #   * the operators of tools/ci/ort/ops.config: every operator of every voice
 #     model the app can download, the ones ONNX Runtime's optimizer can create
-#     from them, and every contrib / layout kernel (make_ops_config.py says why);
+#     from them, and only the contrib / layout kernels the CPU provider's own
+#     transformers can produce (make_ops_config.py says which, and why) -- not the
+#     training, generation, MoE, MatMulNBits and quantized-LLM kernels the domain
+#     also holds (2026-12-22);
+#   * only the data types a voice model carries (float, float16, int8, uint8,
+#     int32, int64, bool: the config's last line), so ONNX Runtime does not
+#     compile a kernel per type for double, bfloat16 and the float8 types
+#     (--enable_reduced_operator_type_support, 2026-12-22);
+#   * no generation kernels at all (--disable_generation_ops: BeamSearch,
+#     WhisperBeamSearch, GreedySearch, Sampling -- no voice is a seq2seq model);
 #   * no telemetry (--no_telemetry; owner, 2026-12-10: "han bilkul ISI tarike se
 #     build karo"): the app switched it off at run time anyway
 #     (OrtEnvironment.setTelemetry(false)), so nothing it did is lost and its
@@ -95,6 +104,7 @@ build_abi() {
     --build_shared_lib --build_java --skip_tests --parallel \
     --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --enable_reduced_operator_type_support --disable_generation_ops \
     --allow_running_as_root \
     --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
     ${mirror[@]+"${mirror[@]}"})
