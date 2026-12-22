@@ -138,8 +138,7 @@ class TtsLatencyTest {
                 .put("model", Build.MODEL)
                 .put("device", Build.DEVICE)
                 .put("sdkInt", Build.VERSION.SDK_INT)
-                .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
-                .put("pageSize", pageSize()))
+                .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList())))
             .put("engine", "PiperEngine direct (no TTS service, no other engine)")
             .put("voice", JSONObject().put("key", key).put("bytes", voiceBytes)
                 .put("quality", voice.quality))
@@ -301,12 +300,6 @@ class TtsLatencyTest {
         out.add(String.format(Locale.US, "cold ttfa %.1f ms (model load %.1f ms)",
             coldTtfa, coldTtfa - summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")))
         return out
-    }
-
-    private fun pageSize(): Int = try {
-        android.system.Os.sysconf(android.system.OsConstants.SC_PAGESIZE).toInt()
-    } catch (_: Throwable) {
-        0
     }
 
     private fun check(ok: Boolean) {

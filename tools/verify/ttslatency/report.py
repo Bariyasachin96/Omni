@@ -32,8 +32,7 @@ def main(argv):
         print("not a tts-latency report (%s): %s" % (path, ex), file=sys.stderr)
         return 2
 
-    print("device   %s (sdk %s, %s, page %s)"
-          % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
+    print("device   %s (sdk %s, %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"])))
     print("voice    %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
     print("engine   %s" % r["engine"])
     print("measured %s, %d rounds" % (r["measuredAt"], r["rounds"]))
