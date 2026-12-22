@@ -44,7 +44,8 @@
 #
 # NEEDS: adb, a booted device or emulator, the two APKs already built
 # (:app:assembleDebug :app:assembleDebugAndroidTest, with -PevLatencyX86 on an
-# x86_64 emulator), curl, and python3 with onnx.
+# x86_64 emulator), curl, and python3 with onnx AND numpy (fp16voice.py imports
+# both; the workflow installs both).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -89,6 +90,9 @@ fetch_once() {   # $1 = url, $2 = path, $3 = minimum bytes
 python3 "$HERE/fp16voice.py" "$WORK/$VOICE.fp32.onnx" "$WORK/$VOICE.fp16.onnx"
 
 # The app's own files, as its own uid. A debug build only: run-as is the debug flag.
+# Every argument is joined into one sh -c string, so a path with a space or a quote in it would
+# break silently. Everything passed here today is a fixed path under the app's files dir; anything
+# that stops being fixed needs quoting thought through, not another argument.
 as_app() { "${ADB[@]}" shell "run-as $PKG sh -c '$*'"; }
 
 install_apks() {
@@ -132,6 +136,14 @@ push_model() {   # $1 = model file
 }
 
 measure() {   # $1 = tag
+  # THE REPORT ON THE PHONE GOES FIRST (2026-12-23). `run-as cat` returns whatever file is there, and
+  # nothing else removes it between phases: install_apks uninstalls once at the start, reset_model
+  # touches only the voice folder, and the phases run back to back. An instrumentation that failed to
+  # start would therefore hand back the OTHER phase's report, the all-measured check would pass on it,
+  # and the table would print two identical rows for two different files -- the same shape as the
+  # green run that measured nothing, which this file's header records fixing once. A phase now has to
+  # produce its own report or fail.
+  as_app "rm -f files/tts-latency.json"
   "${ADB[@]}" logcat -c || true
   "${ADB[@]}" shell am instrument -w -e evLatency 1 \
     -e class $PKG.TtsLatencyTest#measureLatency $RUNNER \
@@ -167,14 +179,25 @@ quality() {
   "${ADB[@]}" push "$WORK/$VOICE.fp16.onnx" /data/local/tmp/q16.onnx >/dev/null
   as_app "cat /data/local/tmp/q32.onnx > files/fp16check/fp32.onnx"
   as_app "cat /data/local/tmp/q16.onnx > files/fp16check/fp16.onnx"
+  as_app "rm -f files/fp16check/quality.json"
+  local code=0
   "${ADB[@]}" shell am instrument -w -e evFp16Quality 1 \
-    -e class $PKG.TtsFp16QualityTest $RUNNER > "$WORK/quality.instrument.txt" 2>&1 || true
+    -e class $PKG.TtsFp16QualityTest $RUNNER > "$WORK/quality.instrument.txt" 2>&1 || code=$?
   "${ADB[@]}" shell "run-as $PKG cat files/fp16check/quality.json" > "$WORK/quality.json" 2>/dev/null || true
+  # THE TEST'S OWN VERDICT IS THIS RUN'S VERDICT (2026-12-23). The test writes quality.json BEFORE it
+  # asserts its bound, so a report on disk says nothing about whether the comparison passed; its exit
+  # code does, and so does worstStep below. Without this, a comparison that failed its own bound left
+  # the harness green with a printed verdict.
   [ -s "$WORK/quality.json" ] || {
     echo "the quality comparison produced no report, see $WORK/quality.instrument.txt" >&2
     grep -E 'EVFP16|FAILURES|Exception' "$WORK/quality.instrument.txt" >&2 || true
     exit 1
   }
+  if [ "$code" -ne 0 ]; then
+    echo "the quality comparison failed (am instrument exited $code): see $WORK/quality.instrument.txt" >&2
+    grep -E 'EVFP16|FAILURES|junit|Exception' "$WORK/quality.instrument.txt" >&2 || true
+    exit 1
+  fi
   python3 - "$WORK/quality.json" <<'PY'
 import json, sys
 q = json.load(open(sys.argv[1]))
@@ -184,6 +207,10 @@ print("  fp32 %s B, %d samples, peak %d   fp16 %s B, %d samples, peak %d"
          format(q['fp16Bytes'], ','), q['samples'], q['fp16Peak']))
 print("  differing samples %d of %d, worst step %d at sample %d"
       % (q['differing'], q['samples'], q['worstStep'], q['worstAt']))
+# The test's bound, checked here too: this file is the run's script, so its exit code is the run's.
+if q['worstStep'] > 3277:
+    print("FAILED: the two files differ by more than a tenth of full scale", file=sys.stderr)
+    sys.exit(1)
 PY
 }
 
