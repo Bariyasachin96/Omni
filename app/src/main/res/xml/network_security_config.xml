@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- THE eSPEAK NG DATA'S HOST, FOR ANDROID 7.0 ONLY, AND WHY THIS FILE EXISTS
+     (2026-12-22).
+
+     PiperEngine.install fetches a language's eSpeak NG file and its dictionary
+     sources from https://raw.githubusercontent.com/espeak-ng/espeak-ng/<commit>/.
+     On Android 7.0 (API 24, this app's own minSdk) that handshake fails:
+
+       javax.net.ssl.SSLHandshakeException:
+         java.security.cert.CertPathValidatorException:
+           Trust anchor for certification path not found.
+
+     Not the network and not the URL: raw.githubusercontent.com serves a chain
+     that is now Let's Encrypt (*.github.io, Let's Encrypt YR2, ISRG Root YR,
+     ISRG Root X1: read off the live chain on 2026-12-22). Android's trust store
+     gained ISRG Root X1 in 7.1.1; on 7.0 the chain ends at a root the phone does
+     not have, and the cross signature that used to bridge it (DST Root CA X3)
+     expired in September 2021. So the language never installs, and every Piper
+     utterance on Android 7.0, the oldest phone this app installs on, fails with
+     no voice at all. Android 7.1.1 and later complete the same handshake, and
+     the voice itself downloads from HuggingFace on 7.0, whose chain 7.0 does
+     trust: that is how the failure was narrowed to this host.
+
+     THE SMALLEST SAFE FIX is to give the app that one root, for that one host.
+     The certificate is ISRG Root X1 itself, self signed, valid to 2035, and its
+     SHA-256 fingerprint is the one Let's Encrypt publishes:
+
+       96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6
+
+     It is scoped to raw.githubusercontent.com and its subdomains, it is added
+     BESIDE the system anchors rather than replacing them, and it changes nothing
+     on any Android that already has the root: 1.9 KB of certificate and 0.6 KB
+     of XML in the APK.
+
+     THE ALTERNATIVES, and why they are worse. Bundling the eSpeak NG data would
+     add about 2 MB to the APK and would have to grow with every language (it is
+     the 2.04 MB the app stopped carrying on 2026-12-22, owner: "डेटा हमें ऐप में
+     नहीं रखना है"). Serving the files from a host Android 7.0 trusts means
+     mirroring espeak-ng's repository somewhere we own and keeping the pinned
+     commit's files there, which is more moving parts than one certificate, and
+     the catalogue's SHA-256 checks would have to be re-pointed.
+
+     WHAT WOULD MAKE THIS FILE OBSOLETE: the day the app fetches this data from a
+     host whose chain 7.0 trusts, or the day minSdk rises to 25. Both are worth
+     taking, and both delete this file rather than add to it. -->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="true">raw.githubusercontent.com</domain>
+        <trust-anchors>
+            <!-- The phone's own store first: this only ADDS an anchor. -->
+            <certificates src="system" />
+            <!-- ISRG Root X1, for the Let's Encrypt chain 7.0 cannot complete. -->
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
