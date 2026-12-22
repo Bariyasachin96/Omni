@@ -45,6 +45,64 @@
 # from the NDK, so it runs against a release asset as well as inside CI.
 set -euo pipefail
 
+# A CHECK THAT CANNOT FAIL IS NOT A CHECK, so the check proves itself on every
+# run: one library is patched three ways in a scratch copy and the check must
+# reject each of them, and pass the untouched one.
+#
+#   tools/check/native-compat.sh --selftest EasyVoice-1066-arm64-v8a.apk
+#
+# The three defects are the ones this file exists for, and each is invisible to
+# the build: an API level above minSdk, a NEEDED on a library that is public but
+# newer than minSdk (libft2, API 26), and a relative relocation table
+# (DT_ANDROID_RELR) that only API 30+ can read.
+if [ "${1:-}" = "--selftest" ]; then
+  src="${2:-}"
+  [ -n "$src" ] && [ -e "$src" ] || { echo "usage: $0 --selftest <apk-or-.so>"; exit 2; }
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  if [ "${src##*.}" = "apk" ]; then
+    unzip -o -q "$src" 'lib/*' -d "$work/x" || true
+    # A library that needs liblog.so, because one of the three planted defects
+    # renames that NEEDED to libft2.so (same length, public, API 26). Every one of
+    # this app's own libraries needs it; the androidx one does not.
+    one=""
+    for f in $(find "$work/x" -name '*.so' | sort); do
+      if grep -qa 'liblog\.so' "$f"; then one=$f; break; fi
+    done
+    [ -n "$one" ] || { echo "selftest: no library in $src needs liblog.so"; exit 2; }
+  else
+    one=$src
+  fi
+  [ -n "$one" ] || { echo "selftest: no .so found in $src"; exit 2; }
+
+  python3 "$(dirname "$0")/native-compat-selftest.py" "$one" "$work" || exit 2
+
+  bad=0
+  if bash "$0" "$one" > "$work/good.txt" 2>&1; then
+    echo "  ok    the untouched library passes"
+  else
+    echo "  FAIL  the untouched library does not pass"; sed -n '2,$p' "$work/good.txt"; bad=1
+  fi
+  for case in "api28.so:linked for API 28" "newer-needed.so:libft2.so is API 26" "relr.so:DT_RELR/DT_ANDROID_RELR present"; do
+    f=${case%%:*}; want=${case#*:}
+    if bash "$0" "$work/$f" > "$work/$f.txt" 2>&1; then
+      echo "  FAIL  $f was accepted; the check is not catching it"; bad=1
+    elif grep -qF "$want" "$work/$f.txt"; then
+      echo "  ok    $f is rejected, and says why: $want"
+    else
+      echo "  FAIL  $f was rejected but not for the expected reason"; sed -n '2,$p' "$work/$f.txt"; bad=1
+    fi
+  done
+  echo
+  if [ "$bad" = 0 ]; then
+    echo "native-compat --selftest: the check rejects all three planted defects and passes the real library"
+  else
+    echo "native-compat --selftest: FAILED"
+  fi
+  exit "$bad"
+fi
+
+
 target="${1:-}"
 [ -n "$target" ] && [ -e "$target" ] || { echo "usage: $0 <apk-or-directory-or-.so>"; exit 2; }
 
@@ -64,10 +122,23 @@ case "$target" in
 esac
 [ -n "$list" ] || { echo "no .so files found in $target"; exit 2; }
 
-# The libraries that are part of Android itself, from the NDK's stable API set:
-# the C/C++ runtime, the log, the graphics and audio stacks and the Java/native
-# bridges. Anything else has to be a library the APK itself ships.
-public='libc.so libm.so libdl.so liblog.so libz.so libandroid.so libjnigraphics.so libEGL.so libGLESv2.so libGLESv1_CM.so libOpenSLES.so libOpenMAXAL.so libmediandk.so libcamera2ndk.so libvulkan.so libnativewindow.so libaaudio.so libneuralnetworks.so libstdc++.so libc++_shared.so libc++_static.so libc++abi.so libharfbuzz_ng.so libft2.so libpng.so'
+# THE LIBRARIES THAT EXIST ON THE OLDEST PHONE, and only those. A NEEDED that
+# resolves on the build machine and not at API 24 is the same defect as a library
+# linked for a newer API: it loads here and not there. So the list is the NDK's
+# stable set AS IT WAS AT API 24 -- libmediandk is API 21, libcamera2ndk and
+# libvulkan are 24, the rest are older -- and nothing that arrived later.
+#
+# libc++_shared is NOT here on purpose: it is not a platform library, it ships
+# with an app that uses it. This app links the C++ runtime statically
+# (-DANDROID_STL=c++_static), so a NEEDED on it would mean a library in the APK
+# is missing.
+public24='libc.so libm.so libdl.so liblog.so libz.so libandroid.so libjnigraphics.so libEGL.so libGLESv1_CM.so libGLESv2.so libOpenSLES.so libOpenMAXAL.so libmediandk.so libcamera2ndk.so libvulkan.so libRS.so'
+
+# PUBLIC, BUT NEWER THAN minSdk: named with the API that introduced them, so the
+# failure says why rather than calling a real platform library private.
+# (libaaudio/libnativewindow/libharfbuzz_ng/libft2 are API 26, libneuralnetworks
+# 27 -- read off the NDK's own stable-API table.)
+newer='libaaudio.so:26 libnativewindow.so:26 libharfbuzz_ng.so:26 libft2.so:26 libneuralnetworks.so:27'
 
 # The APK's own libraries, by file name: one may need another (the ONNX Runtime
 # JNI library needs libonnxruntime.so, both shipped beside it).
@@ -77,11 +148,12 @@ fail=0
 count=0
 for so in $list; do
   count=$((count + 1))
-  if out=$(python3 - "$so" "$minsdk" "$public" "$shipped" <<'PY'
+  if out=$(python3 - "$so" "$minsdk" "$public24" "$shipped" "$newer" <<'PY'
 import struct, sys
 
 path, minsdk = sys.argv[1], int(sys.argv[2])
 public = sys.argv[3].split() + sys.argv[4].split()
+later = dict((n, int(a)) for n, a in (x.split(':') for x in sys.argv[5].split()))
 
 d = open(path, 'rb').read()
 if d[:4] != b'\x7fELF':
@@ -178,9 +250,20 @@ if needed and strtab is not None:
             break
 
 for n in needed:
-    if n not in public:
-        problems.append("DT_NEEDED %s is neither an NDK public library nor a library in this APK" % n)
-if any(t in tags for t in (0x24, 0x6fffff00, 0x6fffff01)):
+    if n in public:
+        continue
+    if n in later:
+        problems.append("DT_NEEDED %s is API %d, above minSdk %d: it does not exist on Android %d"
+                        % (n, later[n], minsdk, minsdk))
+    else:
+        problems.append("DT_NEEDED %s is neither an API-%d public library nor a library in this APK"
+                        % (n, minsdk))
+# DT_RELR is 36 in the generic ELF headers and 0x6fffe000 in bionic's elf.h
+# (DT_ANDROID_RELR, with DT_ANDROID_RELRSZ 0x6fffe001 and DT_ANDROID_RELRENT
+# 0x6fffe003). Relative relocation tables are API 30+; the earlier draft of this
+# check looked for 0x6fffff00, which is nothing, and would have passed exactly the
+# thing it was written to catch.
+if any(t in tags for t in (36, 0x6fffe000, 0x6fffe001, 0x6fffe003)):
     problems.append("DT_RELR/DT_ANDROID_RELR present: relative relocation tables are API 30+")
 if 22 in tags:                # DT_TEXTREL
     problems.append("DT_TEXTREL present: the loader refuses a text relocation on a modern Android")
