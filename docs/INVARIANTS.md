@@ -2699,13 +2699,13 @@ speaks every language exactly as with it; the same finding as `instinct/piper-as
 are eSpeak NG's own BUILD PRODUCTS -- they exist in no directory of its repository, only in a build -- and
 `espeak_Initialize` reads them before anything can speak. That is the whole of the fallback: no language data is bundled.
 
-**What leaves: 4,379,672 bytes.** 143 `lang/<group>/<code>` files (15,778 raw) and 118 dictionaries as their sources
+**What leaves: 4,379,524 bytes.** 143 `lang/<group>/<code>` files (15,778 raw) and 118 dictionaries as their sources
 (35,400,821 raw) plus the manifest, which xz packed into the rest of the old archive.
 
-**Where a language comes from.** `assets/piper/espeak-languages.txt.xz` (24,960 bytes) is the catalogue the build writes:
+**Where a language comes from.** `assets/piper/espeak-languages.txt.xz` (25,108 bytes) is the catalogue the build writes:
 one `L` line per language -- its code, its language file, its dictionary, that dictionary's SHA-256 and size as the build
-compiled it, its source files -- and one `F` line per downloadable file with its path in eSpeak NG's repository, its
-SHA-256 and size. A voice download calls `PiperEngine.ensureLanguage`, which fetches the voice's language file and its
+compiled it, its source files -- and one `F` line per downloadable file with its path in eSpeak NG's repository
+(`espeak-ng-data/lang/<group>/<code>`, `dictsource/<name>`), its SHA-256 and size. A voice download calls `PiperEngine.ensureLanguage`, which fetches the voice's language file and its
 dictionary's sources from `raw.githubusercontent.com/espeak-ng/espeak-ng/<commit>/<path>` (the commit the APK was built
 against, `espeak-ng-data.version`), checks every byte against the `F` line, compiles the dictionary on the phone with
 eSpeak NG's own compiler (`espeakCompile`, the call `espeak-ng --compile` makes), checks the result against the `L`

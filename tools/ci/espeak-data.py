@@ -142,7 +142,7 @@ def main():
         dirnames.sort()
         for f in sorted(filenames):
             path = os.path.join(dirpath, f)
-            rel = os.path.relpath(path, data)                    # lang/<group>/<code>
+            rel = os.path.relpath(path, build)                   # espeak-ng-data/lang/<group>/<code>
             code = f
             props = fields(path)
             language = first(props.get("language"))
@@ -183,7 +183,7 @@ def main():
                 if name in seen:
                     continue
                 seen.add(name)
-                local = os.path.join(data, name) if not name.startswith("dictsource/") \
+                local = os.path.join(build, name) if not name.startswith("dictsource/") \
                     else os.path.join(src, name)
                 lines.append("F %s %s %d" % (name, sha256_file(local), os.path.getsize(local)))
             languages.append((code, rel, dictname, dict_hash, dict_size, sources))
@@ -234,12 +234,16 @@ def main():
         full = data
         differ = []
         for code, rel, dictname, dict_hash, dict_size, sources in languages:
+            # The catalogue names the file by its path in eSpeak NG's repository
+            # (espeak-ng-data/lang/<group>/<code>); ESPEAK_DATA_PATH is the data
+            # directory itself, so the check's tree drops that first part.
+            inside = rel[len("espeak-ng-data/"):]
             mini = os.path.join(verify, "mini", code)
             shutil.rmtree(mini, ignore_errors=True)
-            os.makedirs(os.path.join(mini, os.path.dirname(rel)), exist_ok=True)
+            os.makedirs(os.path.join(mini, os.path.dirname(inside)), exist_ok=True)
             for name in CORE_ROOT:
                 shutil.copy(os.path.join(data, name), mini)
-            shutil.copy(os.path.join(data, rel), os.path.join(mini, rel))
+            shutil.copy(os.path.join(build, rel), os.path.join(mini, inside))
             for need in {dictname, ALWAYS}:
                 if need == "-":
                     continue
@@ -249,7 +253,7 @@ def main():
                 elif need == dictname:
                     sys.exit("espeak-data.py: %s needs %s_dict, which the build has not"
                              % (code, need))
-            props = fields(os.path.join(data, rel))
+            props = fields(os.path.join(build, rel))
             name = first(props.get("name"))
             # Seven languages have no dictionary in eSpeak NG itself (xex, ltg, fo, nb's
             # is "no", hyw, ps, kaa): the full data speaks their Latin text only because

@@ -22,10 +22,10 @@
 #      app/espeak/assets/piper/espeak-languages.txt.xz   the catalogue: per language
 #          its language file, its dictionary, that dictionary's SHA-256 and size as
 #          this build compiled it, and per downloadable file its path in eSpeak
-#          NG's repository with its SHA-256 and size (24,960 bytes, 146 languages).
+#          NG's repository with its SHA-256 and size (25,108 bytes, 146 languages).
 #      app/espeak/assets/piper/espeak-ng-data.version    the eSpeak NG commit.
 #    The rest of the data -- 143 language files and 118 dictionaries as their
-#    sources, 4,398,932 bytes of the 4,703,012 the whole archive took -- is no
+#    sources, 4,379,524 bytes of the 4,703,012 the whole archive took -- is no
 #    longer in the APK: a voice download fetches its language's files from
 #    eSpeak NG's own repository at this commit, checks each against the catalogue,
 #    and compiles the dictionary on the phone (PiperEngine.ensureLanguage).
