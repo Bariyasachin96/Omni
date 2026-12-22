@@ -6378,8 +6378,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         // Each instance's serial (orderOf), rising for the life of the process.
         private val nextInstanceSerial = java.util.concurrent.atomic.AtomicInteger()
-        // ADPF's required target for one utterance's work (see boostSynthesisThread):
-        // under it the scheduler eases off, over it it raises the CPU floor.
+        // ADPF's target for one utterance's work (see boostSynthesisThread): under
+        // it the scheduler eases off, over it it raises the CPU floor.
+        //
+        // 1 ms IS A CHOSEN TARGET, NOT A MEASURED ONE AND NOT A PLATFORM CONSTANT
+        // (2026-12-23). The session's work is measured from entering
+        // onSynthesizeText to the first speak() the engine accepts, and nothing
+        // waits on this number - it only decides how eagerly the scheduler helps.
+        // The app already reports each utterance's actual duration back
+        // (reportWork31); nothing reads those reports out or compares them with
+        // this target, and that comparison is what would settle the value.
         const val HINT_TARGET_NANOS = 1_000_000L
         // True while onSynthesizeText runs (there is one synthesis thread).
         @Volatile @JvmStatic var synthesizingNow = false

@@ -326,7 +326,12 @@ happens either side of it.
 where the number comes from — measurement or a platform default — instead of
 leaving a constant whose value cannot be argued with.
 **Risk** none if only the name and the comment change.
-**State** OPEN
+**State** FIXED in this branch. The honest answer turned out to be "neither": the
+comment now says the target is a chosen one, not a measurement and not a platform
+constant, that nothing waits on it, and that the app already reports each
+utterance's actual duration back (`reportWork31`) and never reads those reports
+out — which is exactly the comparison that would settle the number. CLAUDE.md's
+ADPF line says the same, so the doc and the code moved together.
 
 ### J-15 — A failed ISO map is repaired by the next utterance
 **Where** `EasyVoiceTtsService.kt:3756-3764` (`initIsoMaps`)
