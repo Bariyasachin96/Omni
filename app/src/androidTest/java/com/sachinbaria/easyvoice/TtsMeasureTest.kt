@@ -363,7 +363,7 @@ class TtsMeasureTest {
                     " onStartCallback=" + s2.startCbMs + "ms onDoneCallback=" + s2.endCbMs + "ms")
             }
         }
-        player.bufferFramesForTest = 0
+        player!!.bufferFramesForTest = 0
         PiperEngine.release(1L)
     }
 
