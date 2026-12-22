@@ -46,6 +46,11 @@ EXPECT = {
     # "तारीख 22/12/2026 है।": December, and no English "slash" inside Hindi.
     "hi-date": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
     "hi-date-dash": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
+    # A date that does not exist is NOT invented: 29 February in a common year and
+    # 31 February stay as written, so the slash is still read. These are here so a
+    # rule cannot quietly start producing a date that was never on the page.
+    "hi-date-invalid": ({"contains": ["sl"], "sentences": 1}, False),
+    "hi-date-feb-31": ({"contains": ["sl"], "sentences": 1}, False),
     # "मेरे पास ₹500 हैं।": the amount says rupees.
     "hi-currency": ({"contains": ["ɾˈʊpj"], "sentences": 1}, True),
     # Already right before: 500 rupees written out, lakh grouping, a clock time,
@@ -56,6 +61,11 @@ EXPECT = {
     "hi-question": ({"contains": ["hˈaːl"], "sentences": 1}, False),
     # eSpeak's own Hindi decimal word is "dəsəmlo"; the written word is right.
     "hi-decimal": ({"contains": ["dˈʌʃəm"], "absent": ["dˌəsəml"], "sentences": 1}, True),
+    # A decimal inside a Latin run in a Hindi sentence: the chunker keeps the run
+    # apart, so it is read by the English voice as "point", never with the Hindi
+    # word for the point. Pinned so a chunk-agnostic decimal rule cannot creep in.
+    "hi-mixed-decimal": ({"chunks": 2, "langs": ["eng", "hin"], "contains": ["pɔɪnt"],
+                          "absent": ["dˈʌʃəm"]}, False),
     # An English word inside a Hindi sentence keeps its own voice.
     "hi-mixed": ({"chunks": 3, "langs": ["hin", "eng", "hin"]}, False),
     # Text with no sentence end stays one chunk.
@@ -63,6 +73,11 @@ EXPECT = {
     # ---- English -----------------------------------------------------------
     # "Meeting on 22/12/2026.": a date, not "slash".
     "en-date": ({"contains": ["dᵻsˈɛmbɚ"], "absent": ["slˈæʃ"], "sentences": 1}, True),
+    # The other order, yyyy-mm-dd, with the sentence's full stop right after the
+    # year. Run #1150 proved the old rule refused that full stop and left the date
+    # as written; this case and its Kotlin twin pin it.
+    "en-date-iso": ({"contains": ["dᵻsˈɛmbɚ"], "sentences": 1}, True),
+    "hi-date-iso": ({"contains": ["dɪsˈʌmbəɾ"], "sentences": 1}, True),
     # "Dr. Smith arrived at 10:30 a.m.": no sentence ends after the title.
     "en-abbrev": ({"contains": ["dˈɑːktɚ"], "absent": ["dˈɑːktɚ|"], "sentences": 1}, True),
     # "No. 5 is ready.": number, not "no" and a full stop.
