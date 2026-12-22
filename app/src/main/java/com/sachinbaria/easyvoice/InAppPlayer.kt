@@ -249,13 +249,21 @@ class InAppPlayer(threadName: String) {
             track = null
             held?.let { try { it.release() } catch (_: Throwable) {} }
         }
-        val made = AudioTrack.Builder()
+        val builder = AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(bufferFrames(rate) * 2)
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        // ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22: "Android ka buffer
+        // size aur encoding ... taki latency bahut kam aaye"). PERFORMANCE_MODE_
+        // LOW_LATENCY is API 26: the framework then picks the mixer's low-latency
+        // path when the rate allows one and sizes the track's own buffer small,
+        // and the buffer asked for above is what it may not exceed. The encoding
+        // is the one Android plays natively and the only one a TTS callback can
+        // carry: 16-bit PCM, mono. It changes no sample and no rate.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        val made = builder.build()
         made.setPlaybackPositionUpdateListener(markerListener, playHandler)
         synchronized(trackLock) { track = made }
         trackRate = rate
@@ -275,6 +283,34 @@ class InAppPlayer(threadName: String) {
     private fun bufferFrames(rate: Int): Int =
         maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT) / 2, rate / 10)
 
+    // THE RATE, THE PITCH AND THE SPEED GO TO THE TRACK IN ONE CALL (owner,
+    // 2026-12-22: "pitch ... automatically low ho jata hai" when the sound goes
+    // out through the service). AudioTrack keeps the sample rate in the same
+    // field PlaybackParams writes: a playbackParams write that does NOT name a
+    // rate puts the track back on the rate it was CREATED with. So a chunk of
+    // another voice's rate -- 16,000 Hz against a 22,050 Hz track, or the other
+    // way round -- played on the track reused for it with setPlaybackRate was
+    // pulled back to the created rate the moment any item set a pitch or a speed,
+    // and a rate pulled that way is a pitch pulled with it: 22,050 played as
+    // 16,000 is 0.73 of the speed and the same 0.73 of the pitch. Naming the
+    // rate in the same call keeps all three as the item asked for them.
+    private fun applyParams(t: AudioTrack, rate: Int, pitch: Float, speed: Float) {
+        val p = pitch.coerceIn(0.25f, 4f)
+        val s = speed.coerceIn(0.25f, 4f)
+        if (rate == trackRate && p == trackPitch && s == trackSpeed) return
+        try {
+            t.playbackParams = PlaybackParams().setSampleRate(rate).setSpeed(s).setPitch(p)
+            trackRate = rate
+            trackPitch = p
+            trackSpeed = s
+        } catch (ex: Throwable) {
+            // A device that refuses the combination keeps the rate it was given
+            // (trackFor's setPlaybackRate) and no pitch or speed change, which
+            // is the state before this call rather than a wrong pitch.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice rate/pitch/speed: " + ex.toString())
+        }
+    }
+
     // A chunk starts: on an idle track (the chunk before ended at its marker, or
     // was stopped and flushed). False when it could not, its error already told.
     private fun begin(item: Item, rate: Int): Boolean {
@@ -290,13 +326,7 @@ class InAppPlayer(threadName: String) {
                 playingOrder = item.order
                 if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
             }
-            if (item.pitch != trackPitch || item.speed != trackSpeed) {
-                try {
-                    t.playbackParams = PlaybackParams().setSpeed(item.speed.coerceIn(0.25f, 4f)).setPitch(item.pitch.coerceIn(0.25f, 4f))
-                    trackPitch = item.pitch
-                    trackSpeed = item.speed
-                } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice pitch/speed: " + ex.toString()) }
-            }
+            applyParams(t, rate, item.pitch, item.speed)
             t.setVolume(item.volume.coerceIn(0f, 1f))
             playing = item
             playBase = t.playbackHeadPosition
