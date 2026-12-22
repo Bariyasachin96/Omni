@@ -2616,6 +2616,10 @@ What holds, each read in the Firebase SDK's own source (firebase-android-sdk, fi
   installation id has no topics ("topic subscriptions aren't carried over", Firebase): `onRegistered` with a different
   id clears the record and joins again. Registration is by installation id
   (`firebase_messaging_installation_id_enabled`; `onNewToken` is deprecated in 26).
+- **`show` arrives as a heads-up notification** (owner, 2026-12-22: "the notification that appears on screen as a
+  heads-up, high priority"): the "Announcements" channel is IMPORTANCE_HIGH with the device's own notification
+  sound, and the notification carries PRIORITY_HIGH and the default sound for Android 7 and older, where the
+  channel does not exist. The tag still keeps it from replacing the persistent notification.
 - **`show` obeys** the switch (the static once settings are loaded, else the file: a message can start a process), the
   notification permission (asked once at the first open of the main screen, and by the switch), opens only an `https`
   link, and tags its notifications so none replaces the persistent notification.

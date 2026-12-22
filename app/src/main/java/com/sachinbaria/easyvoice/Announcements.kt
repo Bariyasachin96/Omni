@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Process
 import androidx.core.app.NotificationChannelCompat
@@ -164,10 +166,27 @@ object Announcements {
             return
         }
         val manager = NotificationManagerCompat.from(ctx)
+        // HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that
+        // comes to the top of the screen). IMPORTANCE_HIGH is what makes a
+        // notification a heads-up one: it drops over whatever is on screen and
+        // rings, instead of waiting silently in the shade for the next pull-down.
+        // The sound is the device's own notification sound, so it is the one the
+        // user already knows; nothing here picks a sound of its own.
+        //
+        // The channel is created the first time an announcement arrives, so this
+        // level is the one every installation gets; Android does not let an app
+        // raise a channel's importance after the user has seen it, which is why
+        // the level belongs here rather than being changed later.
         manager.createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
                 .setName(ctx.getString(R.string.announcements_channel))
                 .setDescription(ctx.getString(R.string.announcements_channel_description))
+                .setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build())
                 .build())
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         val open = if (link != null) Intent(Intent.ACTION_VIEW, link.toUri())
@@ -182,7 +201,11 @@ object Announcements {
             .apply { if (body.isNotEmpty()) setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body)) }
             .setContentIntent(tap)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            // The same level for Android 7 and older, where the channel does not
+            // exist and the notification's own priority decides the heads-up
+            // appearance; the sound comes from the defaults there.
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .build()
         manager.notify(NOTIFICATION_TAG, id, notification)
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement shown: " + shownTitle }

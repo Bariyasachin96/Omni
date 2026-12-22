@@ -1320,6 +1320,8 @@ w=$(printf '%s\n' "$a56" | grep -n 'if (LangStore.announcementsWanted(app) == wa
 grep -q '^        if (!LangStore.announcementsWanted(ctx)) {$' $A56 || f56="$f56 shown-though-switched-off;"
 grep -q 'ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED' $A56 || f56="$f56 shown-without-the-permission;"
 grep -q 'manager.notify(NOTIFICATION_TAG, id, notification)' $A56 || f56="$f56 announcements-not-tagged;"
+grep -q 'NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)' $A56 || f56="$f56 announcements-channel-not-high-importance;"
+grep -q '.setPriority(NotificationCompat.PRIORITY_HIGH)' $A56 || f56="$f56 announcements-not-high-priority;"
 grep -q 'takeIf { it.startsWith("https://") }' $A56 || f56="$f56 a-link-not-https;"
 grep -q '^if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")$' $B56 || f56="$f56 google-services-applied-without-the-file;"
 t1=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $A56); t2=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $F56)

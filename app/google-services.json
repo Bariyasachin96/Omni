@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "52658031074",
+    "project_id": "easy-voice-e53f0",
+    "storage_bucket": "easy-voice-e53f0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:52658031074:android:41314524da1e7a20f611bb",
+        "android_client_info": {
+          "package_name": "com.sachinbaria.easyvoice"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "52658031074-4096h9qu4or21458d45k9g8bfb9ho57d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB0f3IdSvu2bmX0q3os58iDBCIFMaKdR1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "52658031074-4096h9qu4or21458d45k9g8bfb9ho57d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

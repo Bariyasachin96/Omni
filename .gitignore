@@ -35,3 +35,8 @@ hs_err_pid*.log
 # tools/ci/espeak.sh (CI and tools/bootstrap.sh), never checked in.
 /app/src/main/cpp/espeak_src
 /app/espeak/
+
+# The sender's Firebase service account key. It is written into the app at build
+# time from the repository secret FIREBASE_SERVICE_ACCOUNT, and it must never be
+# committed: a key in git is a key in every clone, fork and backup.
+/sender/src/main/assets/service-account.json

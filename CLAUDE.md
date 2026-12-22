@@ -90,8 +90,10 @@ app banana hai ... iji voice Mein notification Mein bhej Sakun users ko"*. docs/
   kotlinx-coroutines-play-services 1.11.0, all the latest stable. Constraints `error_prone_annotations` 2.54.0 and
   `fragment` 1.9.2 settle the two androidTest consistent-resolution conflicts Firebase brought.
 - **Easy Voice:** topic `announcements`, a DATA message (no notification payload, so `AnnouncementService
-  .onMessageReceived` always runs); `Announcements.show` posts on its own channel "Announcements" (IMPORTANCE_DEFAULT,
-  BigTextStyle, tag `announcement`, so it never replaces the persistent notification); a tap opens Easy Voice, or the
+  .onMessageReceived` always runs); `Announcements.show` posts on its own channel "Announcements" (IMPORTANCE_HIGH with the
+  device's notification sound, so it arrives as a heads-up notification; PRIORITY_HIGH and the default
+  sound for Android 7 and older; BigTextStyle, tag `announcement`, so it never replaces the persistent
+  notification); a tap opens Easy Voice, or the
   link when it is https. Advanced switch "Announcements from the developer" (default ON, key `announcements`, static
   `announcementsFlag`), drawn only when the app is configured; the notification permission is asked once at the first
   open of the main screen (`announcements_asked`) and again by the switch.
