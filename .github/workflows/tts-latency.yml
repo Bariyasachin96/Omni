@@ -106,23 +106,24 @@ jobs:
           adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json \
             tools/.cache/tts-latency.json || true
           if [ -f tools/.cache/tts-latency.json ]; then
-            python3 - <<'PY'
-import json
-r = json.load(open("tools/.cache/tts-latency.json"))
-d = r["device"]
-print("device %s (sdk %s, %s, page %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
-print("voice  %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
-print("%-10s %8s %10s %10s %10s" % ("case", "phase", "ttfa ms", "total ms", "audio ms"))
-for row in r["rows"]:
-    print("%-10s %8s %10.1f %10.1f %10.1f" % (row["case"], row["phase"], row["ttfaMs"], row["totalMs"], row["audioMs"]))
-for case, s in r["summary"].items():
-    print("%-10s warm ttfa median %7.1f ms (min %.1f, p90 %.1f)  total median %8.1f ms"
-          % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"], s["total"]["median"]))
-print("cold ttfa %.1f ms, model load %.1f ms" % (r["cold"]["ttfa"], r["derived"]["modelLoadMs"]))
-PY
+            python3 - <<'PYREPORT'
+          import json
+          r = json.load(open("tools/.cache/tts-latency.json"))
+          d = r["device"]
+          print("device %s (sdk %s, %s, page %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
+          print("voice  %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
+          print("%-10s %8s %10s %10s %10s" % ("case", "phase", "ttfa ms", "total ms", "audio ms"))
+          for row in r["rows"]:
+              print("%-10s %8s %10.1f %10.1f %10.1f" % (row["case"], row["phase"], row["ttfaMs"], row["totalMs"], row["audioMs"]))
+          for case, s in r["summary"].items():
+              print("%-10s warm ttfa median %7.1f ms (min %.1f, p90 %.1f)  total median %8.1f ms"
+                    % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"], s["total"]["median"]))
+          print("cold ttfa %.1f ms, model load %.1f ms" % (r["cold"]["ttfa"], r["derived"]["modelLoadMs"]))
+          PYREPORT
           else
             echo "no report: the test did not reach its first measurement"
           fi
+
 
       - name: Upload the latency report
         if: always()
