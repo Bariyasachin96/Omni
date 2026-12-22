@@ -1,0 +1,45 @@
+# EVERY @Suppress("DEPRECATION") IN THE TREE, AND WHY IT IS THERE
+# (owner, 2026-12-23: "never use a deprecated API; use the current one everywhere")
+#
+# tools/check/deprecated.sh fails on a suppression this file does not name, and on
+# a file with more suppressions than its line allows. Fewer than it allows is only
+# a note, so fixing one never waits on this file.
+#
+# A line is:  path|count|why
+#
+# What may be on it, and nothing else:
+#   * an API whose replacement does not exist on minSdk 24, used BEHIND an SDK
+#     check that takes the current call where it exists;
+#   * a method that is abstract AND deprecated, so it has to be implemented;
+#   * a framework class a tools/verify driver stands in for.
+#
+# NOT on it, on purpose: the ten overrides annotated @Deprecated("Deprecated in
+# Java") (UtteranceProgressListener.onError(String)). They are annotated, not
+# suppressed, so the compiler is satisfied and this check never sees them; the
+# annotation is the documented way to override a deprecated abstract method.
+
+# --- an API that does not exist on Android 7.0 (minSdk 24) -------------------
+
+app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt|1|localeOf(): Locale.of() is API 36; below it the deprecated three-argument constructor is the ONLY way to build a Locale from the ISO parts engines send (Locale.Builder rejects the three-letter country codes they use). Guarded by SDK_INT >= BAKLAVA, which takes the current call.
+
+app/src/main/java/com/sachinbaria/easyvoice/PerAppScreens.kt|2|the PackageManager flags overloads (queryIntentActivities, getApplicationInfo) are API 33; below it the legacy int-flags calls are the only ones that exist. Both guarded by an SDK check that takes the current overload above it.
+
+app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt|2|requestAudioFocus(listener, stream, gain) and abandonAudioFocus(listener) are deprecated in API 26 by AudioFocusRequest, which does not exist on API 24/25. The API 26+ path uses AudioFocusRequest; this is the fallback below it.
+
+# --- a method that is abstract AND deprecated --------------------------------
+
+app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt|3|THREE, each justified and each narrow. (1) the deprecated onError(String) of UtteranceProgressListener is abstract and deprecated at once: it must be implemented, and it is the only way to hear an error from an engine that reports the old way. (2) TRIM_MEMORY_RUNNING_CRITICAL and TRIM_MEMORY_COMPLETE are deprecated in API 35 and stopped being delivered in API 34, but they still arrive BELOW 34, so the legacy branch reads them only under Build.VERSION.SDK_INT < 34 while the current levels -- onLowMemory() and TRIM_MEMORY_RUNNING_MODERATE -- are what Android 14+ uses; the memory-release hook fires again on Android 14+. (3) paramsLocaleNow() keeps TextToSpeech.getLanguage(), deprecated since API 21, because its replacement getVoice() marshals the engine's whole voice set (about 470 voices on Google TTS) on the load path the 2026-12-17 commit cleared that marshal from, and answers null where getLanguage answered the params' locale; the call site says so and tools/verify/voicenow/run.sh fails on any increase in the marshal count.
+
+# --- a framework class a verify driver stands in for ------------------------
+
+tools/verify/audiofocus/Fakes.kt|2|a fake AudioManager: requestAudioFocus(listener, stream, gain) and abandonAudioFocus(listener) are the signatures the real class declares below API 26, and the harness has to model them.
+
+tools/verify/inappplayer/Fakes.kt|1|the fake UtteranceProgressListener's deprecated onError(String), which the real class declares abstract.
+
+tools/verify/speakpipe/Driver.kt|1|the same fake listener's deprecated onError(String).
+
+tools/verify/isocache/Driver.kt|1|a harness that lifts the app's own locale code, so it carries the app's guarded fallback (see IsoCodes.kt).
+
+tools/verify/scanmemory/Driver.kt|1|the harness's copy of localeOf, the same guarded fallback.
+
+tools/verify/scanmerge/Driver.kt|2|the same: the harness's copy of localeOf and the lifted main that builds locales through it.
