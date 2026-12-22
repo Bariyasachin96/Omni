@@ -49,14 +49,21 @@ import org.json.JSONObject
 //
 //  IN THE LANGUAGE LIST a downloaded voice is a voice row of the engine ENGINE
 //  (rows): one row per language and country, its voices as the row's variants,
-//  exactly as an engine's voices are. ENGINE is not a package, and that is the
-//  point: no TextToSpeech client may ever be built for it -- AOSP's initTts
+//  exactly as an engine's voices are. ENGINE is not a package (it is this app's
+//  own id plus ".piper", a name and nothing more), and that is the point: no TextToSpeech client may ever be built for it -- AOSP's initTts
 //  binds the DEFAULT engine, Easy Voice itself, when the one asked for is not
 //  installed -- so it never enters the engine list, the engine pool or a scan's
 //  engine list, only the voice rows. The service speaks it itself (PiperEngine).
 // ==========================================================================
 object PiperVoices {
-    const val ENGINE = "com.sachinbaria.easyvoice.piper"
+    // DERIVED FROM THE APP'S OWN ID (2026-12-23). It is still not a package: it is
+    // a NAME in the voice rows, and no TextToSpeech client is ever built for it
+    // (see the header). Typed out by hand it would survive an applicationId change
+    // and leave every language set up on Piper pointing at a name the code no
+    // longer writes, so it is built from the one value that defines the app. The
+    // exact string must not change - it is stored in users' settings as a
+    // language's engine - and PiperVoicesTest pins it.
+    val ENGINE: String = BuildConfig.APPLICATION_ID + ".piper"
     const val ENGINE_NAME = "Piper"
 
     // EVERY PIPER VOICE, EACH ONCE (owner, 2026-11-25: "Gujarati ki bhi voice

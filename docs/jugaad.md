@@ -260,7 +260,12 @@ change cannot leave the Piper rows pointing at a name that no longer matches.
 **Risk** low, with one trap: the literal is stored in users' settings as the
 engine of a language, so the derived value must produce the same string, and a
 test should assert it.
-**State** OPEN
+**State** FIXED in this branch: `PiperVoices.ENGINE` is now
+`BuildConfig.APPLICATION_ID + ".piper"`, the header comment says it is the app's
+own id and still not a package, and `PiperVoicesTest` pins both the exact string
+users have stored and the derivation. The constant became a `val`; every use is
+an equality comparison (checked across `app/src`), so nothing needs it to be a
+compile-time constant. CI's compile, unit tests and lint are the gate.
 
 ### J-14 — `HINT_TARGET_NANOS` is a bare 1 ms
 **Where** `EasyVoiceTtsService.kt:6392`
