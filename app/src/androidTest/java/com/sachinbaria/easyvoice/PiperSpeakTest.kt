@@ -18,6 +18,8 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +64,27 @@ import org.junit.runners.MethodSorters
 class PiperSpeakTest {
 
     private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // OPT-IN, BECAUSE THE ROUTINE TEST JOB MUST NOT PAY FOR THIS. app/src/androidTest
+    // is run whole by :app:connectedDebugAndroidTest, which the accessibility job in
+    // build.yml runs on every build -- and that job builds the debug APK with the two
+    // PHONE ABIs, so the native engine is not in the APK it installs and this class
+    // could only fail there. It would also download 60 MB of voice and synthesize for
+    // twenty seconds on every one of those runs. So every test here is skipped unless
+    // the run asks for it by name:
+    //     adb shell am instrument -e evPiperSpeak 1 ...
+    // which is exactly what .github/workflows/piper-emulators.yml does (through
+    // tools/ci/piper-speak.sh). A skipped test is reported as ignored and the run is
+    // still OK, so the routine job is untouched.
+    @Before
+    fun onlyWhenTheMatrixAsks() {
+        val asked = InstrumentationRegistry.getArguments().getString("evPiperSpeak")
+        assumeTrue(
+            "PiperSpeakTest runs only when a run asks for it: -e evPiperSpeak 1 " +
+                "(this run passed evPiperSpeak=$asked)",
+            asked == "1"
+        )
+    }
 
     @Test
     fun t1_theNativeLibrariesLoad() {
@@ -445,4 +468,4 @@ class PiperSpeakTest {
             "Android version, with numbers like 1,250 and 3.5, and enough words that the sound " +
             "cannot be over in the same moment it started."
     }
-}
+                     }
