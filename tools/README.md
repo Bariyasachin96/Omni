@@ -237,6 +237,18 @@ be worth proving:
 
 ## Measuring, not proving
 
+## How long a Piper utterance takes to be heard (2026-12-22)
+
+    tools/verify/ttslatency/run.sh       # build, install, measure, print, compare to baseline.json
+
+Time to first audio, the whole utterance, cold and warm, through the real
+`PiperEngine` on a phone or an emulator: `speak()` -> `onStart` (the moment the
+first sound arrives and the track starts), `speak()` -> `onDone`, and the
+utterance's own length. The first baseline, its device and what moves it are in
+`tools/verify/ttslatency/README.md`. CI runs the same harness on an x86_64
+emulator: `.github/workflows/tts-latency.yml`.
+
+
     tools/verify/latency/run.sh          # ~1 min first run, then seconds
 
 The odd one out: it asserts nothing. It links the real `tts_engine_core.cpp`

@@ -159,6 +159,13 @@ android {
                 ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
             abiFilters.addAll(hostAbis)
         }
+        // THE LATENCY HARNESS'S OWN ABI (2026-12-22). tools/verify/ttslatency runs
+        // the REAL Piper engine on an emulator, and CI's emulators are x86_64:
+        // without this ABI the test APK installs with no native library and the
+        // numbers would describe some other engine. Opt-in only (-PevLatencyX86),
+        // so no build that ships anything is affected -- the release step never
+        // passes it and the APK stays the two arm ABIs.
+        if (project.hasProperty("evLatencyX86")) ndk { abiFilters.add("x86_64") }
     }
     // ONE ABI PER DOWNLOAD (owner, 2026-09-09: "complete full CLD2 rahe aur file
     // size bhi kam ho jayegi"). This is the change that answers that, and it is
