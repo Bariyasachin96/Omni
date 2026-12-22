@@ -25,6 +25,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 class VoiceSetupActivity : EvActivity() {
+    // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus). The
+    // client below is ours and nobody else asks it to speak, so nothing else
+    // took the audio for it: before this a ringing call, a navigation prompt or
+    // another app's speech played over the Test, and a call that arrived while
+    // it spoke was read over. Now the sentence takes the audio while it is said,
+    // stops when a call or another app takes it, and is said again from its start
+    // when the audio comes back.
+    //
+    // `inFront` is the answer to "is this still the screen the user is on": a
+    // sentence is said again only here, never into whatever the user moved on to.
+    private var inFront = false
+    private val sentence by lazy {
+        AudioFocus.Sentence(
+            say = { text ->
+                try { testTts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test") }
+                catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test again: " + ex.toString()) }
+            },
+            stop = { try { testTts?.stop() } catch (_: Exception) { } },
+            inFront = { inFront }
+        )
+    }
+    private val testFocus by lazy { AudioFocus(this, AppSpeech.accessibility, sentence) }
     private var testTts: android.speech.tts.TextToSpeech? = null
     // State now, not a local, so Previous/Next can move within this one screen.
     private var langIndex by mutableIntStateOf(-1)
@@ -68,6 +90,31 @@ class VoiceSetupActivity : EvActivity() {
         // of them over a configuration changed since.
         LangStore.currentVoiceRows = emptyList()
         testTts = android.speech.tts.TextToSpeech(this, { testClientReady.value = true }, BuildConfig.APPLICATION_ID)
+        // THE TEST SPEAKS WITH THE READER'S OWN ATTRIBUTES (2026-12-22). A client
+        // that asks for none speaks on the MEDIA route, so the Test was heard on
+        // Bluetooth while the screen reader's own voice was on the phone (the
+        // exact setup the phone-speaker switch exists for), and the volume keys
+        // it followed were the music's. Asking for accessibility speech puts the
+        // Test where the reader's voice goes, at the level set for it -- and the
+        // service reads the same request: readerAsksAccessibility sees these, so
+        // the "force" switch no longer has to stand in for them.
+        try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
+        catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
+        // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, and it is given back on
+        // every ending -- done, error, or this screen leaving -- because a request
+        // that outlives its sound keeps the next app's music ducked.
+        try {
+            testTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { sentence.started() }
+                override fun onDone(utteranceId: String?) { sentence.finished(); testFocus.abandon() }
+                @Suppress("DEPRECATION")
+                override fun onError(utteranceId: String?) { sentence.finished(); testFocus.abandon() }
+                override fun onError(utteranceId: String?, errorCode: Int) { sentence.finished(); testFocus.abandon() }
+                // Stopped from here (an interruption, or this screen leaving): the
+                // audio is given back by whoever stopped it.
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { sentence.finished() }
+            })
+        } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client listener: " + ex.toString()) }
         sampleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
@@ -161,7 +208,8 @@ class VoiceSetupActivity : EvActivity() {
                     // for its languages (VoiceScreen's appPkg).
                     key(langIndex) {
                         VoiceScreen(langIndex, total, goTo, ::engineSample, appPkg = appPkg, appName = appName,
-                            testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) }) { testTts }
+                            testWhenReady = { enginePkg, retry -> testWhenReady(testScope, enginePkg, retry) },
+                            onTestSpeak = { text -> testSpoken(text) }) { testTts }
                     }
                 }
             }
@@ -254,7 +302,28 @@ class VoiceSetupActivity : EvActivity() {
         val iso3 = EasyVoiceTtsService.perAppSetups[forApp]?.langs?.getOrNull(langIndex)?.iso3 ?: return
         LangStore.persistAppLangVoice(this, forApp, iso3)
     }
+    // THE TEST IS ABOUT TO BE SAID: the audio is asked for FIRST, so the sentence
+    // is the newest request and whatever is playing ducks for it instead of being
+    // talked over. Called from VoiceScreen's Test button, through
+    // VoiceRows.speakTest's beforeSpeak, on the way to the client's speak().
+    private fun testSpoken(text: String) {
+        sentence.spoken(text)
+        testFocus.request()
+    }
+    override fun onResume() {
+        super.onResume()
+        inFront = true
+    }
+    // Leaving the screen ends the Test and gives the audio back: a sentence of
+    // this screen's is never said into another screen, and a request that
+    // outlives its sound keeps the next app's music ducked.
+    override fun onStop() {
+        sentence.ended()
+        testFocus.abandon()
+        super.onStop()
+    }
     override fun onPause() {
+        inFront = false
         persistCurrent()
         // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
         // unticked here, a voice set to *Disabled, a language picked for the mode:
@@ -292,6 +361,9 @@ class VoiceSetupActivity : EvActivity() {
     // cleared so a late speakTest cannot reach a shut-down engine.
     override fun onDestroy() {
         pendingTest?.cancel(); pendingTest = null
+        // The audio, before the client it was taken for (onStop has usually done
+        // this already; a screen destroyed without stopping still gives it back).
+        testFocus.abandon()
         try { testTts?.shutdown() } catch (_: Exception) { }
         testTts = null
         super.onDestroy()
