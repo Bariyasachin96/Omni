@@ -1,5 +1,12 @@
 // THE REAL InAppPlayer, DRIVEN ON THE JVM, WITH EVERY SAMPLE IT HANDS THE TRACK
-// KEPT. InAppPlayer.kt is lifted unmodified by run.sh (its package and imports
+// KEPT.
+//
+// WHAT THE PLATFORM BELOW IS, AND IS NOT. It is a MODEL of AOSP, read from the
+// source lines named where each piece is defined, and written so the player meets
+// what it meets on a phone. It cannot check AOSP for itself, so a run here proves
+// the APP is right under this model; it does not settle what a phone does. Where
+// the model matters to a measurement, the comment says so and names the line it
+// came from. InAppPlayer.kt is lifted unmodified by run.sh (its package and imports
 // dropped) and compiled against the platform below: an AudioTrack that records
 // the format it was built with and every frame written to it, and consumes what
 // it is given at once (playbackHeadPosition follows the writes), so a chunk's
@@ -37,11 +44,11 @@ object AudioFormat {
 class PlaybackParams {
     var speed = 1f
     var pitch = 1f
-    // Naming a rate here does NOT move the track's data rate: AudioTrack's JNI
-    // reads speed, pitch, the fallback mode and the stretch mode out of
-    // PlaybackParams and nothing else (android_media_AudioTrack.cpp:839-864), and
-    // the rate a track plays at is the one setSampleRate() set -- setPlaybackRate
-    // (int) (AudioTrack.cpp:1200). Kept so the call is accepted, as on a phone.
+    // Naming a rate here does not move the track's data rate, in this model: the
+    // JNI reads speed, pitch, the fallback mode and the stretch mode out of
+    // PlaybackParams and nothing else (android_media_AudioTrack.cpp:839-864), so
+    // the rate a track plays at stays the one setPlaybackRate(int) set. Kept so
+    // the call is accepted, as it is on a phone.
     var sampleRate = 0
     fun setSpeed(s: Float): PlaybackParams { speed = s; return this }
     fun setPitch(p: Float): PlaybackParams { pitch = p; return this }
@@ -127,9 +134,11 @@ class AudioTrack private constructor(val format: AudioFormat.Format, val capacit
     }
     val state = STATE_INITIALIZED
     // The data rate the track is playing at: the one it was built with, moved by
-    // setPlaybackRate(int) -- which AOSP's JNI turns into AudioTrack::setSampleRate
-    // (frameworks/base/core/jni/android_media_AudioTrack.cpp:810), and that sets
-    // mSampleRate (frameworks/av/media/libaudioclient/AudioTrack.cpp:1200).
+    // setPlaybackRate(int). The model comes from AOSP's own path for that call --
+    // the JNI's native_set_playback_rate to AudioTrack::setSampleRate
+    // (android_media_AudioTrack.cpp:810), which assigns mSampleRate
+    // (libaudioclient/AudioTrack.cpp:1200) -- and is a model: a phone that moved
+    // the rate another way would not be caught here.
     var dataRate = format.rate
     var paramsWrites = 0
     var playState = PLAYSTATE_STOPPED
@@ -137,13 +146,13 @@ class AudioTrack private constructor(val format: AudioFormat.Format, val capacit
     var frames = 0                     // frames written since creation or flush
     var flushes = 0
     val samples = ArrayList<Short>()   // every frame written, in order
-    // A PlaybackParams write re-reads the track's CURRENT data rate:
-    // android_media_AudioTrack_set_playback_params does a read-modify-write of
-    // speed/pitch and calls AudioTrack::setPlaybackRate, whose effective rate is
-    // adjustSampleRate(mSampleRate, pitch) -- mSampleRate, the rate setPlaybackRate
-    // (int) last set, NOT the rate the track was built with (AudioTrack.cpp:1325).
-    // RESET_ON_PARAMS models the opposite claim, so the harness can be shown to
-    // catch it (EV_NEG=paramsreset).
+    // A PlaybackParams write leaves the data rate where setPlaybackRate(int) put
+    // it. That is the model, taken from AOSP: android_media_AudioTrack_set_playback_params
+    // does a read-modify-write of speed/pitch and calls AudioTrack::setPlaybackRate,
+    // whose effective rate is adjustSampleRate(mSampleRate, pitch) -- mSampleRate,
+    // the rate the last setSampleRate set, not the one the track was built with
+    // (AudioTrack.cpp:1325). RESET_ON_PARAMS is the opposite model, kept so the
+    // harness can be shown to catch that bug (EV_NEG=paramsreset).
     var playbackParams = PlaybackParams()
         set(v) {
             field = v
@@ -277,11 +286,12 @@ fun main(args: Array<String>) {
     //  * the player reuses a track only when its buffer holds 100 ms at the new
     //    rate (InAppPlayer.trackFor), so 22,050 -> 16,000 reuses and 16,000 ->
     //    22,050 builds a second track;
-    //  * AOSP's JNI re-reads the CURRENT data rate in a PlaybackParams write
-    //    (adjustSampleRate(mSampleRate, pitch), AudioTrack.cpp:1325), and
-    //    setPlaybackRate(int) has already set mSampleRate to the new voice's rate
-    //    (AudioTrack.cpp:1200) -- so a reused track keeps playing the second
-    //    voice at the second voice's rate.
+    //  * in this model a PlaybackParams write keeps the rate setPlaybackRate(int)
+    //    last set (from adjustSampleRate(mSampleRate, pitch), AudioTrack.cpp:1325),
+    //    and that call has already moved mSampleRate to the new voice's rate
+    //    (AudioTrack.cpp:1200) -- so a reused track keeps playing the second voice
+    //    at the second voice's rate. Whether a phone does the same is what the
+    //    model assumes, not what this harness proves.
     // EV_NEG=paramsreset makes the write reset the rate to the creation rate
     // instead, and the run must FAIL.
     fun reuseCase(tag: String, rateA: Int, rateB: Int, fixA: String, fixB: String) {
