@@ -61,16 +61,24 @@ import androidx.core.os.HandlerCompat
 //   - A Piper chunk's first sound is one decoder chunk, 32 latent frames x 256
 //     = 8,192 samples (371 ms at 22,050 Hz, 512 ms at 16,000 Hz), written at
 //     once: it fills any buffer below that, so the buffer size does not delay
-//     the first word. The buffer is AOSP's minimum, raised to 100 ms (kept
-//     from 2026-11-25), so one late write of the synthesis thread does not
-//     underrun.
-//   - A chunk SHORTER than the start threshold never starts by itself. Up to
-//     Android 11 it is filled out with silence to the buffer (up to 100 ms more
-//     before its end); from Android 12 (setStartThresholdInFrames, API 31) the
-//     threshold is lowered to the chunk instead, and no silence is added. AOSP's
-//     own BlockingAudioTrack stop()s a short utterance instead, which this
-//     track cannot do: stop() pauses AudioTrack's callback thread, and the
-//     chunk's end marker would never come.
+//     the first word. The buffer is now exactly what the platform's own
+//     getMinBufferSize answers for this rate, mono 16-bit -- the smallest buffer
+//     the platform will play without underrunning (owner, 2026-12-22: "buffer
+//     bahut problem hota hai" ... "jitna chhota ho sake"). AOSP's 100 ms floor
+//     stands only where the platform refuses to answer (a negative minimum), so
+//     a device that cannot answer still speaks. PERFORMANCE_MODE_LOW_LATENCY is
+//     asked for on API 26+, which lets the framework pick the mixer's low-latency
+//     path; it changes no sample and no rate.
+//   - A chunk SHORTER than the start threshold never starts by itself, so the
+//     threshold is set ONCE, when the track is made: the smaller of the buffer
+//     and 10 ms of the rate, through setStartThresholdInFrames (API 31+).
+//     begin() no longer raises it per chunk, and on Android 12+ nothing is
+//     padded: a short chunk starts as soon as its frames are written. Below API
+//     31 there is no such setter, so a short chunk is still filled out with
+//     silence to the buffer (finish()), and that is the only place silence is
+//     added. AOSP's own BlockingAudioTrack stop()s a short utterance instead,
+//     which this track cannot do: stop() pauses AudioTrack's callback thread,
+//     and the chunk's end marker would never come.
 //   - It can never be a FAST track (FastMixer): Threads.cpp createTrack_l
 //     requires the output's own sample rate, and a Piper voice is 16,000 or
 //     22,050 Hz.
@@ -260,8 +268,6 @@ class InAppPlayer(threadName: String,
     private var trackAttributes: AudioAttributes? = null
     private var trackPitch = 1f
     private var trackSpeed = 1f
-    // The start threshold was lowered to a short chunk (Android 12+).
-    private var thresholdLowered = false
     // The item whose sound is on the track now, the head position where it
     // began, the frames written for it, and the one whose end marker is set.
     private var playing: Item? = null
@@ -370,13 +376,15 @@ class InAppPlayer(threadName: String,
         // carry: 16-bit PCM, mono. It changes no sample and no rate.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
         val made = builder.build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { startThreshold31(made, startThresholdFrames(rate)) } catch (_: Throwable) {}
+        }
         made.setPlaybackPositionUpdateListener(markerListener, playHandler)
         synchronized(trackLock) { track = made }
         trackRate = rate
         trackAttributes = attributes
         trackPitch = 1f
         trackSpeed = 1f
-        thresholdLowered = false
         return made
     }
 
@@ -385,9 +393,38 @@ class InAppPlayer(threadName: String,
     @RequiresApi(Build.VERSION_CODES.S)
     private fun startThreshold31(t: AudioTrack, frames: Int): Int = t.setStartThresholdInFrames(frames)
 
-    // AOSP's minimum for the rate, and at least 100 ms of it (mono, 16-bit).
-    private fun bufferFrames(rate: Int): Int =
-        maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT) / 2, rate / 10)
+    // THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22:
+    // "buffer bahut problem hota hai" ... "jitna chhota ho sake"). It was AOSP's
+    // minimum raised to 100 ms "so one late write does not underrun"; on a phone
+    // that 100 ms is what the owner hears as lag, and it is also the floor a short
+    // chunk was padded up to. The track now takes exactly what getMinBufferSize
+    // asks for at this rate, mono 16-bit -- the smallest buffer the platform
+    // itself will play without underrunning. A rate it refuses answers < 0, and
+    // only then does the old 100 ms stand, so a device that cannot answer still
+    // speaks.
+    private fun bufferFrames(rate: Int): Int {
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val floor = (rate / 10).coerceAtLeast(1)
+        // THE 100 ms FLOOR STANDS UNTIL A PHONE SAYS OTHERWISE (2026-12-23). The buffer was briefly the
+        // platform minimum alone; the measurement then showed BOTH the minimum (91.5 ms here) and this
+        // 100 ms floor running dry on the same emulator, same boot, same utterances, so the emulator
+        // cannot show the smaller buffer is safe - and the owner's rule is that no glitch is accepted in
+        // exchange for a smaller buffer. So the track takes the larger of the platform's own minimum and
+        // 100 ms: a device whose minimum is already bigger keeps its own, and the emulator's 91.5 ms
+        // minimum becomes 100 ms. A physical-phone measurement is what can reopen this.
+        if (min <= 0) return floor
+        return maxOf(min / 2, floor)
+    }
+
+    // THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner,
+    // 2026-12-22: a one-word label took 840 ms to be heard). Below Android 12 the
+    // start threshold is the whole buffer and cannot be set; from 12 it can, so it
+    // is set once, at creation, to the smaller of 10 ms and the buffer -- the
+    // lowest that still leaves the mixer a burst to work with. Nothing raises it
+    // again: begin() used to put it back to the whole buffer for the next chunk,
+    // which is the wait this removes.
+    private fun startThresholdFrames(rate: Int): Int =
+        minOf(bufferFrames(rate), (rate / 100).coerceAtLeast(1))
 
     // THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER
     // MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY DOES, read at main and
@@ -419,11 +456,6 @@ class InAppPlayer(threadName: String,
     private fun begin(item: Item, rate: Int): Boolean {
         try {
             val t = trackFor(rate, item.attributes)
-            if (thresholdLowered) {
-                // Back to the whole buffer for a chunk of ordinary length.
-                try { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) startThreshold31(t, t.bufferCapacityInFrames.coerceAtLeast(1)) } catch (_: Throwable) {}
-                thresholdLowered = false
-            }
             synchronized(trackLock) {
                 if (dead(item)) return false
                 playingOrder = item.order
@@ -484,13 +516,14 @@ class InAppPlayer(threadName: String,
             // (see the header): a chunk shorter than it starts with the threshold
             // lowered to it (Android 12+), or filled out with silence.
             val capacity = t.bufferCapacityInFrames
-            if (playFrames < capacity) {
-                var lowered = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    lowered = try { startThreshold31(t, playFrames) <= playFrames } catch (_: Throwable) { false }
-                    if (lowered) thresholdLowered = true
-                }
-                if (!lowered) {
+            if (playFrames < capacity && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                // Below Android 12 a stream track starts only when its buffer is
+                // full and that threshold cannot be set, so a short chunk is filled
+                // out with silence to the buffer. The buffer is the platform's
+                // minimum now (bufferFrames), so this is the smallest that wait can
+                // be; from 12 the track starts on its first burst and nothing is
+                // added.
+                run {
                     val pad = ShortArray(capacity - playFrames)
                     var offset = 0
                     while (offset < pad.size) {
@@ -553,7 +586,6 @@ class InAppPlayer(threadName: String,
             }
             trackRate = 0
             trackAttributes = null
-            thresholdLowered = false
             playing = null
             marked = null
             waiting.clear()

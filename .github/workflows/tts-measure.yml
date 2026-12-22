@@ -1,0 +1,126 @@
+name: TTS measurement on an emulator
+
+# THE MEASUREMENT THE OWNER'S COLD-START AND BUFFER NOTES NEED (2026-12-23), AND NOTHING ELSE.
+#
+# It runs ONE instrumented test, TtsMeasureTest, on an API 34 x86_64 emulator, and prints numbers:
+#   - ONNX Runtime session creation at BASIC_OPT and at ALL_OPT on the same model, interleaved and
+#     repeated, with the PCM of the two levels compared sample for sample (output equivalence);
+#   - the time a one-word label and a sentence take to their first audio and to their end, through the
+#     real PiperEngine.
+#
+# WHAT IT IS NOT. It changes no production behaviour, no page warming and no preload; it publishes,
+# tags and uploads nothing but its own test report. Its numbers are EMULATOR EVIDENCE, not a phone.
+#
+# WHY A PUSH TO ONE BRANCH STARTS IT. A workflow_dispatch workflow is only listed in the Actions tab
+# once it exists on the default branch, and main carries no app code; piper-compat.yml has the same
+# constraint and the same answer. The branch is the opt-in.
+# THE BRANCH IS FINISHED (2026-12-23): the measurements it needed are recorded, so this workflow no
+# longer starts on a push. It stays dispatchable for whoever runs the next measurement deliberately.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Free disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /usr/local/share/powershell /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          df -h / | tail -1
+
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # THE TWO ARGUMENTS ARE TWO -P FLAGS, NOT ONE COMMA LIST (run 51148665822): AGP splits the
+      # `class` argument's value on commas, so "class=...TtsMeasureTest,evMeasure=true" ran the tests
+      # WITHOUT the opt-in (both skipped) and then tried to load a class called "evMeasure=true".
+      #
+      # x86_64 on top of the two shipped ABIs, for this build only: without it the engine's own
+      # libraries are not in the APK on an x86_64 device and the test could not run at all.
+      - name: Build the debug APK with the host ABI
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :app:assembleDebug -PevEmulatorAbis=x86_64
+
+      # 34: the API every other emulator job in this repository uses, so the numbers sit beside the
+      # latency work already measured at 34. The emulator keeps its audio: the label's timing is the
+      # point, and a silent emulator is not the path being measured.
+      - name: Measure on an API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: |
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest -Pandroid.testInstrumentationRunnerArguments.evMeasure=true; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
+
+      - name: Show the test results
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in app/build/outputs/androidTest-results/connected/debug/*.xml; do
+            echo "== $f"
+            sed -n '1,300p' "$f"
+          done
+
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
+
+      - name: Upload the test report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: tts-measure-report-${{ github.run_number }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          retention-days: 7
+          if-no-files-found: warn
