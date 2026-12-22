@@ -12,6 +12,13 @@ the pitch of what came out -- so "the pitch is right" is a number, not a claim.
   audio.py measure <dir> <emit.json> <outdir>
                                      the emitted streams against their source
 
+THE FIXTURES ARE THE STANDARD LIBRARY'S, ON PURPOSE. The compile gate builds
+every harness with no dependency installed, and it must be able to run this
+file's fixtures: an import of numpy at the top made the gate fail with a
+traceback that said nothing about the harness. The MEASUREMENT still uses numpy
+(the autocorrelation is not worth writing by hand), and says so plainly when it
+is not there.
+
 PITCH is estimated by autocorrelation on 40 ms frames with a 10 ms hop, the
 median over the frames that carry energy. A correct path gives the source's own
 F0 (ratio 1.000). A stream declared at the wrong rate gives the source's F0
@@ -22,47 +29,55 @@ automatically low ho jata hai").
 import json
 import math
 import os
-import struct
 import sys
-
-import numpy as np
+from array import array
 
 
 # ---------------------------------------------------------------- fixtures
-def write_pcm(path, x, rate):
-    x = np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2")
-    x.tofile(path)
-    return rate
+def write_pcm(path, samples):
+    """samples: floats in [-1, 1]; written as little-endian signed 16-bit."""
+    a = array("h", [max(-32768, min(32767, int(round(v * 32767.0)))) for v in samples])
+    if sys.byteorder != "little":
+        a.byteswap()
+    with open(path, "wb") as f:
+        a.tofile(f)
 
 
 def tone(rate, seconds, f0, peak=0.5, harmonics=6):
-    t = np.arange(int(rate * seconds)) / rate
-    x = np.zeros_like(t)
-    for h in range(1, harmonics + 1):
-        x += (1.0 / h) * np.sin(2 * math.pi * f0 * h * t)
-    x *= peak / np.max(np.abs(x))
-    return x
+    n = int(rate * seconds)
+    raw = []
+    for i in range(n):
+        t = i / rate
+        s = 0.0
+        for h in range(1, harmonics + 1):
+            s += (1.0 / h) * math.sin(2.0 * math.pi * f0 * h * t)
+        raw.append(s)
+    top = max(abs(v) for v in raw) or 1.0
+    return [v * peak / top for v in raw]
 
 
 def vowel(rate, seconds, f0_from=180.0, f0_to=220.0, peak=0.9):
     """Speech-shaped: an F0 glide, three formants, and syllables."""
     n = int(rate * seconds)
-    t = np.arange(n) / rate
-    f0 = f0_from + (f0_to - f0_from) * (t / seconds)
-    phase = 2 * math.pi * np.cumsum(f0) / rate
-    x = np.zeros(n)
-    for h in range(1, 24):
-        f = f0 * h
-        # three formant bumps, the way a vowel's spectrum is shaped
-        gain = np.zeros_like(f)
-        for fc, bw, amp in ((700, 130, 1.0), (1220, 150, 0.5), (2600, 250, 0.25)):
-            gain += amp * np.exp(-((f - fc) ** 2) / (2.0 * bw ** 2))
-        x += (gain + 1e-3) * np.sin(h * phase) / h
-    # syllables: a 4 Hz envelope with short gaps, so voiced frames are speech-like
-    env = np.clip(np.sin(2 * math.pi * 2.0 * t) * 1.6 + 0.55, 0.0, 1.0)
-    x = x * env
-    x *= peak / np.max(np.abs(x))
-    return x
+    formants = ((700.0, 130.0, 1.0), (1220.0, 150.0, 0.5), (2600.0, 250.0, 0.25))
+    raw = []
+    phase = 0.0
+    for i in range(n):
+        t = i / rate
+        f0 = f0_from + (f0_to - f0_from) * (t / seconds)
+        phase += 2.0 * math.pi * f0 / rate
+        s = 0.0
+        for h in range(1, 24):
+            f = f0 * h
+            gain = 0.0
+            for fc, bw, amp in formants:
+                gain += amp * math.exp(-((f - fc) ** 2) / (2.0 * bw * bw))
+            s += (gain + 1e-3) * math.sin(h * phase) / h
+        # syllables: a 2 Hz envelope with short gaps, so voiced frames are speech-like
+        env = min(1.0, max(0.0, math.sin(2.0 * math.pi * 2.0 * t) * 1.6 + 0.55))
+        raw.append(s * env)
+    top = max(abs(v) for v in raw) or 1.0
+    return [v * peak / top for v in raw]
 
 
 def fixtures(dest):
@@ -79,17 +94,22 @@ def fixtures(dest):
     tail = tone(22050, 0.4, 220.0, peak=0.5)
     tail[-1] = 0.9999
     made.append(("tail22050", tail, 22050, 220.0))
-    for name, x, rate, f0 in made:
-        write_pcm(os.path.join(dest, name + ".pcm"), x, rate)
+    for name, samples, rate, f0 in made:
+        write_pcm(os.path.join(dest, name + ".pcm"), samples)
         print("%s\t%d\t%.1f" % (name, rate, f0))
 
 
 # ---------------------------------------------------------------- measurement
-def read_pcm(path):
-    return np.fromfile(path, dtype="<i2")
+def numpy_or_say_so():
+    try:
+        import numpy
+    except ImportError:
+        sys.exit("audioemit: the measurement needs numpy (pip install numpy). "
+                 "The fixtures and the build do not, so the compile gate never needs it.")
+    return numpy
 
 
-def f0_of(x, rate, frame=0.040, hop=0.010):
+def f0_of(np, x, rate, frame=0.040, hop=0.010):
     """Median F0 over the frames that carry energy, by autocorrelation."""
     x = x.astype(np.float64)
     if x.size < rate * frame:
@@ -136,6 +156,8 @@ def measure(fixdir, emit_path, outdir):
     if not os.path.exists(emit_path):
         print("audioemit: no emit file at %s -- the driver did not run, nothing was measured" % emit_path)
         return 3
+    np = numpy_or_say_so()
+    read_pcm = lambda p: np.fromfile(p, dtype="<i2")
     cases = json.load(open(emit_path))
     rows, failures = [], []
     # A case with "items" is the reuse scenario: one track, more than one voice,
@@ -147,8 +169,8 @@ def measure(fixdir, emit_path, outdir):
                 fix = fixture_of_rate.get(it["sourceRate"], "tone22050")
                 src = read_pcm(os.path.join(fixdir, fix + ".pcm"))
                 out = read_pcm(os.path.join(outdir, it["name"] + "-emitted.pcm"))
-                src_f0, _ = f0_of(src, it["sourceRate"])
-                out_f0, _ = f0_of(out, it["dataRate"])
+                src_f0, _ = f0_of(np, src, it["sourceRate"])
+                out_f0, _ = f0_of(np, out, it["dataRate"])
                 # The platform under the player does not emulate a pitch setting
                 # (AOSP's Sonic does, and that is the platform's business, not the
                 # app's). The item's pitch is here only to make the PlaybackParams
@@ -183,8 +205,8 @@ def measure(fixdir, emit_path, outdir):
         track = c["tracks"][0] if c["tracks"] else {"rate": 0, "encoding": 0, "channels": 0}
         declared = track["rate"]
         src_rate = c["sourceRate"]
-        src_f0, _ = f0_of(src, src_rate)
-        out_f0, voiced = f0_of(out, declared)
+        src_f0, _ = f0_of(np, src, src_rate)
+        out_f0, voiced = f0_of(np, out, declared)
         # the emitted stream is the source, sample for sample, up to any silence
         # the short-chunk path pads on Android 11 and below
         body = out[:src.size]
@@ -194,7 +216,7 @@ def measure(fixdir, emit_path, outdir):
         clipped_in = int(np.count_nonzero(np.abs(src.astype(np.int32)) >= 32767))
         clipped_out = int(np.count_nonzero(np.abs(out.astype(np.int32)) >= 32767))
         ratio = (out_f0 / src_f0) if (src_f0 > 0 and out_f0 > 0) else 0.0
-        row = {
+        rows.append({
             "name": name, "sourceRate": src_rate, "declared": declared,
             "encoding": track["encoding"], "channels": track["channels"],
             "sourceFrames": int(src.size), "emittedFrames": int(out.size),
@@ -204,9 +226,8 @@ def measure(fixdir, emit_path, outdir):
             "voicedFraction": round(voiced, 3),
             "clippedIn": clipped_in, "clippedOut": clipped_out,
             "peakOut": int(np.max(np.abs(out.astype(np.int32)))) if out.size else 0,
-        }
-        rows.append(row)
-        def fail(why): failures.append("%s: %s" % (name, why))
+        })
+        def fail(why, n=name): failures.append("%s: %s" % (n, why))
         if declared != src_rate: fail("the track's rate is %d, the voice's is %d" % (declared, src_rate))
         if track["encoding"] != 2: fail("encoding %d is not ENCODING_PCM_16BIT" % track["encoding"])
         if track["channels"] != 4: fail("channel mask %d is not mono" % track["channels"])
