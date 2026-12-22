@@ -30,6 +30,27 @@ name: "Update path: engines after install -r"
 # The honest limit is printed by the script itself: whether Google then refuses
 # every language is its own closed code, and only the owner's phone shows that.
 
+# WHAT THE OLD BUILD IS, AND WHY IT IS THAT ONE (2026-12-23). It is e807f04d - the
+# build delivered to the owner in run #1145. Three things make it the right control and
+# every one of them was learned the hard way on the first run this workflow ever did:
+#
+#   - it is the SAME APPLICATION. The default this file shipped with was c746337d, the
+#     build-1066 release commit, and that is not this app at all: its build.gradle.kts
+#     sets applicationId "com.easyvoice.tts", and the app has been
+#     com.sachinbaria.easyvoice since 15452308. Installing one over the other is two
+#     apps side by side, not an update - no force-stop of our process, no
+#     ACTION_MY_PACKAGE_REPLACED, and none of the path this harness exists to measure.
+#     ANYTHING OLDER THAN THE PACKAGE RENAME CAN NEVER SERVE, whatever else it has.
+#   - it is a build that was in his hands, so "updated from what he has" means what it
+#     says.
+#   - it has the tooling (c746337d has no tools/ directory at all, which is where that
+#     first run died) and it needs no ONNX Runtime source build: the x86_64 emulator
+#     build takes the official Maven aar, not the arm-only prebuilt.
+#
+# The job now also refuses to continue unless both APKs report the same applicationId,
+# read out of the APKs themselves rather than the gradle files, because the whole
+# harness rests on that and a default cannot be trusted to keep it.
+#
 # A PUSH TRIGGER, ON THIS BRANCH ONLY (2026-12-23, owner's go-ahead). A
 # workflow_dispatch event only fires for a workflow that exists on the DEFAULT
 # branch, and main carries nothing but build.yml - the API answered 404 for this
@@ -59,11 +80,13 @@ on:
     inputs:
       old_ref:
         description: >-
-          The build to update FROM. Default is the commit of the last public
-          release, build-1066 (tag build-1066). Its own source is checked out and
-          built for x86_64 here, because the release asset is arm-only.
+          The build to update FROM. Default is e807f04d, the build delivered in
+          run #1145: the same applicationId as the build under test, and a build that
+          was in the owner's hands. Its own source is checked out and built for
+          x86_64 here. Anything older than the package rename (15452308) is a
+          different application and cannot be an update target.
         required: false
-        default: c746337d3f18302f71e071d5459dd9a80eb68acc
+        default: e807f04d3b28501a9f45249509de1a47f0494bee
   push:
     branches: ["instinct/update-bind"]
 
@@ -90,8 +113,9 @@ jobs:
         with:
           path: old
           # On a push there is no input, and an empty ref would check out the
-          # pushed commit - the build under test - and compare it with itself.
-          ref: ${{ inputs.old_ref || 'c746337d3f18302f71e071d5459dd9a80eb68acc' }}
+          # pushed commit - the build under test - and compare it with itself. This
+          # must stay the same commit as the input default above.
+          ref: ${{ inputs.old_ref || 'e807f04d3b28501a9f45249509de1a47f0494bee' }}
 
       - name: The two builds must not be the same commit
         run: |
@@ -216,6 +240,29 @@ jobs:
           cp old/app/build/outputs/apk/debug/*.apk dist/old.apk
           cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
           ls -l dist
+
+      # THE INVARIANT THE WHOLE HARNESS RESTS ON: an update is one application
+      # replacing another. Read from the APKs, not from the gradle files - the first
+      # default this workflow shipped with named a commit whose applicationId was
+      # com.easyvoice.tts, and a gradle-file check would have had to read a file that
+      # commit writes at build time to notice.
+      - name: The two APKs must be the same application
+        run: |
+          AAPT2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          [ -n "$AAPT2" ] || { echo "::error::no aapt2 in the SDK; cannot read the APKs' applicationIds"; exit 1; }
+          pkg() { "$AAPT2" dump packagename "$1" 2>/dev/null | tr -d '\r' | head -1; }
+          old=$(pkg dist/old.apk)
+          new=$(pkg dist/new.apk)
+          echo "old package: ${old:-<none>}"
+          echo "new package: ${new:-<none>}"
+          [ -n "$old" ] && [ -n "$new" ] || {
+            echo "::error::could not read an applicationId out of one of the APKs"
+            exit 1
+          }
+          [ "$old" = "$new" ] || {
+            echo "::error::the two APKs are different applications ($old vs $new): installing one over the other is not an update, and this run would prove nothing"
+            exit 1
+          }
 
       # ONE line: reactivecircus/android-emulator-runner runs each line of its
       # script as its own `sh -c`, so an if/then across lines is a syntax error.
