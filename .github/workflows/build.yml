@@ -140,8 +140,12 @@ jobs:
       # the same audit, the same Maven repository, and its seconds in the log and
       # in this run's summary. On every later run the step above IS this path.
       - name: Time the prebuilt path (the run that seeds it only)
-        if: hashFiles('tools/ci/ort/prebuilt/SEED') != '' && steps.ort-build.outcome == 'success'
+        if: steps.ort-build.outcome == 'success'
         run: |
+          if [ ! -f tools/ci/ort/prebuilt/SEED ]; then
+            echo "no SEED in this branch: this run reused the artifact, so there is no second path to time"
+            exit 0
+          fi
           start=$SECONDS
           bash tools/ci/ort/build.sh "${{ runner.temp }}/ort-repo-prebuilt"
           echo "the prebuilt path took $((SECONDS - start))s" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -511,7 +515,7 @@ jobs:
       # continue-on-error: a branch whose artifact cannot be pushed is still a
       # build that produced its APKs, and this must not turn it red.
       - name: Seed the prebuilt ONNX Runtime (only when SEED was committed)
-        if: always() && hashFiles('tools/ci/ort/prebuilt/SEED') != '' && steps.ort-build.outcome == 'success'
+        if: always()
         continue-on-error: true
         run: bash tools/ci/ort/prebuilt.sh commit-seed
 
