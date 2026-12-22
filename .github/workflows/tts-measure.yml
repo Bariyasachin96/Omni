@@ -14,15 +14,10 @@ name: TTS measurement on an emulator
 # WHY A PUSH TO ONE BRANCH STARTS IT. A workflow_dispatch workflow is only listed in the Actions tab
 # once it exists on the default branch, and main carries no app code; piper-compat.yml has the same
 # constraint and the same answer. The branch is the opt-in.
+# THE BRANCH IS FINISHED (2026-12-23): the measurements it needed are recorded, so this workflow no
+# longer starts on a push. It stays dispatchable for whoever runs the next measurement deliberately.
 on:
   workflow_dispatch:
-  push:
-    branches: ['instinct/tts-fast']
-    # A push that only touches the harness under tools/verify or a document changes nothing this
-    # workflow measures, and every push to this branch otherwise starts a 20-minute emulator run.
-    paths-ignore:
-      - 'tools/verify/**'
-      - '**.md'
 
 permissions:
   contents: read
