@@ -57,6 +57,26 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
+      # THE TREE'S OWN GATES RUN BEFORE ANYTHING EXPENSIVE (2026-12-23). A gate no
+      # workflow runs is decoration: tools/check/invariants.sh, and the
+      # stray-copies gate it calls (#59), were tested against planted defects, and
+      # until now only a person running them locally ever saw the answer. They need
+      # nothing but the checkout - no SDK, no NDK, no Gradle - so the step sits
+      # straight after it, and a tree that breaks an invariant fails in seconds
+      # instead of after the ONNX Runtime and the APK.
+      #
+      # THROUGH gradle-retry.sh, the wrapper every other command uses: one log, and
+      # a retry ONLY on a transient repository failure, so a real gate failure exits
+      # on its first attempt and names the invariant it broke. EV_GRADLE is that
+      # wrapper's "the command to run" variable; the gate script is executable with
+      # its own bash shebang, so it goes there directly and a failure is reported as
+      # "invariants.sh failed" rather than as bash. A red gate on a clean tree is a
+      # defect in the gate, not in the tree, and the step comes out of this workflow
+      # rather than being worked around.
+      - name: The tree's invariants and the stray-copies gate
+        timeout-minutes: 5
+        run: EV_GRADLE=tools/check/invariants.sh bash tools/ci/gradle-retry.sh
+
       - name: Setup Java 21
         uses: actions/setup-java@v6
         with:
