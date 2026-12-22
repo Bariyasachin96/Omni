@@ -883,3 +883,7 @@ what was checked by reading and what the CI job has to prove: the compile step,
 lint (with `warningsAsErrors`), `tools/check/minsdk-api.sh` and whichever harness
 the entry names. Nothing is called verified until that job is green on the
 commit.
+
+One harness measures the path beside the one under test: `tools/verify/speakpipe`'s
+fake engine plays every chunk through the player and its fake callback discards the
+bytes, so it does not exercise `writeToCallback` at all.
