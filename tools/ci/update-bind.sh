@@ -83,12 +83,21 @@ notes=""
 # read as the teardown this run is looking for. Returns non-zero when the second
 # read is empty too, so the caller can say "unknown" instead of "torn down".
 dumpsys_services() {
-  adb shell dumpsys activity services "$GOOGLE" > "$1" 2>/dev/null || true
-  if [ ! -s "$1" ]; then
-    sleep 1
+  local attempt=0
+  while [ "$attempt" -lt 2 ]; do
+    attempt=$((attempt + 1))
     adb shell dumpsys activity services "$GOOGLE" > "$1" 2>/dev/null || true
-  fi
-  [ -s "$1" ]
+    # A NON-EMPTY BODY IS NOT NECESSARILY AN ANSWER (review, 2026-12-23): adb writes
+    # its own failures to stdout - "error: closed", "Can't find service: activity" -
+    # and a body like that has no ServiceRecord in it, so the sample loop would read it
+    # as the teardown this run is looking for and turn a correct build red. Only a body
+    # that does not look like an adb or dumpsys error counts as a read.
+    if [ -s "$1" ] && ! grep -qiE "^error:|^exception|can't find service|error: closed|unknown command|service not found" "$1"; then
+      return 0
+    fi
+    [ "$attempt" -lt 2 ] && sleep 1
+  done
+  return 1
 }
 
 adb wait-for-device
@@ -167,13 +176,21 @@ adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
 sleep 5
 
 # ---- 4. baseline: the keep-alive start reached every engine ----------------
-adb logcat -d -s EasyVoice:E > "$OUT/logcat-old.txt" 2>/dev/null || true
+# A FAILED READ IS NOT AN EMPTY LOG (review, 2026-12-23). With `|| true` a read that
+# adb refused left an empty file, `grep -c` answered 0, and the run failed the
+# keep-alive checks for something it never observed.
+old_log_ok=0
+if adb logcat -d -s EasyVoice:E > "$OUT/logcat-old.txt" 2>/dev/null; then old_log_ok=1; fi
 dumpsys_services "$OUT/dumpsys-old.txt" || true
 say "baseline, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-old.txt" | sed 's/^/  /' || true
 baseline_started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-old.txt" || true)
 say "baseline keep-alive 'started as well' lines: ${baseline_started:-0}"
-[ "${baseline_started:-0}" -gt 0 ] || fails="$fails baseline-has-no-keep-alive-start;"
+if [ "$old_log_ok" -eq 1 ]; then
+  [ "${baseline_started:-0}" -gt 0 ] || fails="$fails baseline-has-no-keep-alive-start;"
+else
+  fails="$fails the-old-process-logcat-could-not-be-read;"
+fi
 if [ -s "$OUT/dumpsys-old.txt" ]; then
   grep -q 'startRequested=true' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-started;"
 else
@@ -232,8 +249,9 @@ fi
 
 sleep 40
 dumpsys_services "$OUT/dumpsys-60s.txt" || true
+new_log_ok=0
+if adb logcat -d -s EasyVoice:E > "$OUT/logcat-new.txt" 2>/dev/null; then new_log_ok=1; fi
 adb logcat -d > "$OUT/logcat-full-new.txt" 2>/dev/null || true
-adb logcat -d -s EasyVoice:E > "$OUT/logcat-new.txt" 2>/dev/null || true
 say "at +60 s, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-60s.txt" | sed 's/^/  /' || true
 if [ -s "$OUT/dumpsys-60s.txt" ]; then
@@ -246,10 +264,14 @@ say "keep-alive lines in the new process:"
 grep 'Keep-alive' "$OUT/logcat-new.txt" | sed 's/^/  /' || true
 started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-new.txt" || true)
 say "new process keep-alive 'started as well' lines: ${started:-0}"
-[ "${started:-0}" -gt 0 ] || fails="$fails new-process-has-no-keep-alive-start;"
-for bad in "not started yet (its app is in the background)" "could not be started (no such service)" "may not be started"; do
-  grep -qF "$bad" "$OUT/logcat-new.txt" 2>/dev/null && fails="$fails new-process-says-$(printf '%s' "$bad" | tr ' ()' '---');"
-done
+if [ "$new_log_ok" -eq 1 ]; then
+  [ "${started:-0}" -gt 0 ] || fails="$fails new-process-has-no-keep-alive-start;"
+  for bad in "not started yet (its app is in the background)" "could not be started (no such service)" "may not be started"; do
+    grep -qF "$bad" "$OUT/logcat-new.txt" 2>/dev/null && fails="$fails new-process-says-$(printf '%s' "$bad" | tr ' ()' '---');"
+  done
+else
+  fails="$fails the-new-process-logcat-could-not-be-read;"
+fi
 
 # ---- 7. the recall: its own effect, and the trail when it exists -----------
 # The recall is a notifyChange on TTS_DEFAULT_SYNTH. TalkBack's own logcat is what
@@ -297,7 +319,12 @@ if [ "${new_trail:-0}" -gt 0 ]; then
 fi
 if [ -z "$recall_evidence" ]; then
   # TalkBack re-evaluating its engine is the recall's visible effect.
-  if grep -qiE 'talkback|FailoverTextToSpeech|updateDefaultEngine|setTtsEngine' "$OUT/logcat-full-new.txt" 2>/dev/null; then
+  # NOT THE BARE WORD (review, 2026-12-23): "talkback" appears in essentially every
+  # log on a device with TalkBack installed, so matching it made recall_evidence always
+  # set and the "no recall evidence" note unreachable - the promise the header makes was
+  # defeated by its own fallback. Only the class names that mean TalkBack re-evaluated
+  # its engine count.
+  if grep -qE 'FailoverTextToSpeech|updateDefaultEngine|setTtsEngine' "$OUT/logcat-full-new.txt" 2>/dev/null; then
     recall_evidence="talkback-logcat"
   fi
 fi

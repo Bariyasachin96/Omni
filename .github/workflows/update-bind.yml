@@ -30,26 +30,34 @@ name: "Update path: engines after install -r"
 # The honest limit is printed by the script itself: whether Google then refuses
 # every language is its own closed code, and only the owner's phone shows that.
 
-# WHAT THE OLD BUILD IS, AND WHY IT IS THAT ONE (2026-12-23). It is e807f04d - the
-# build delivered to the owner in run #1145. Three things make it the right control and
-# every one of them was learned the hard way on the first run this workflow ever did:
+# WHAT THE OLD BUILD IS, AND WHY IT IS THAT ONE (2026-12-23, corrected on review).
+# It is 34da4eba, and it has to satisfy TWO bounds at once - each one was learned the
+# hard way, and a default that breaks either is worthless:
 #
-#   - it is the SAME APPLICATION. The default this file shipped with was c746337d, the
-#     build-1066 release commit, and that is not this app at all: its build.gradle.kts
-#     sets applicationId "com.easyvoice.tts", and the app has been
+#   - IT MUST PREDATE THE FIX THIS HARNESS EXISTS TO DEMONSTRATE. bb8bda9f "Recall the
+#     screen reader only after Easy Voice holds its engines" (2026-11-24) IS the fix.
+#     The first default chosen here, e807f04d, already contained it - `git merge-base
+#     --is-ancestor bb8bda9f e807f04d` is true - so an update from it to the build
+#     under test would only have shown that two already-fixed builds leave the engines
+#     bound. 34da4eba is bb8bda9f's own parent: the newest commit that is before the
+#     fix.
+#   - IT MUST BE THE SAME APPLICATION. The default this file first shipped with was
+#     c746337d, the build-1066 release commit, and that is not this app at all: its
+#     build.gradle.kts sets applicationId "com.easyvoice.tts", and the app has been
 #     com.sachinbaria.easyvoice since 15452308. Installing one over the other is two
 #     apps side by side, not an update - no force-stop of our process, no
 #     ACTION_MY_PACKAGE_REPLACED, and none of the path this harness exists to measure.
 #     ANYTHING OLDER THAN THE PACKAGE RENAME CAN NEVER SERVE, whatever else it has.
-#   - it is a build that was in his hands, so "updated from what he has" means what it
-#     says.
-#   - it has the tooling (c746337d has no tools/ directory at all, which is where that
-#     first run died) and it needs no ONNX Runtime source build: the x86_64 emulator
-#     build takes the official Maven aar, not the arm-only prebuilt.
 #
-# The job now also refuses to continue unless both APKs report the same applicationId,
-# read out of the APKs themselves rather than the gradle files, because the whole
-# harness rests on that and a default cannot be trusted to keep it.
+# 34da4eba is both: bb8bda9f^, and a descendant of 15452308. It is also a commit with
+# the tooling (install-sdk.sh, clone-cld2.sh, gradle-retry.sh), and its build predates
+# tools/ci/espeak.sh, so that step is skipped for the old tree rather than failing on a
+# script that did not exist yet. The x86_64 emulator build needs no ONNX Runtime source
+# build: it takes the official Maven aar, not the arm-only prebuilt.
+#
+# The job refuses to continue unless both APKs report the same applicationId, read out
+# of the APKs themselves rather than the gradle files, and prints both APKs' sha256 so
+# "these are two different builds" is visible rather than inferred.
 #
 # A PUSH TRIGGER, ON THIS BRANCH ONLY (2026-12-23, owner's go-ahead). A
 # workflow_dispatch event only fires for a workflow that exists on the DEFAULT
@@ -80,13 +88,14 @@ on:
     inputs:
       old_ref:
         description: >-
-          The build to update FROM. Default is e807f04d, the build delivered in
-          run #1145: the same applicationId as the build under test, and a build that
-          was in the owner's hands. Its own source is checked out and built for
-          x86_64 here. Anything older than the package rename (15452308) is a
-          different application and cannot be an update target.
+          The build to update FROM. Default is 34da4eba: bb8bda9f's parent, so it
+          predates the recall fix this harness exists to demonstrate, and a descendant
+          of 15452308, so it is the same applicationId as the build under test. Its
+          own source is checked out and built for x86_64 here. A commit after
+          bb8bda9f already contains the fix, and anything older than the package
+          rename is a different application: neither can serve.
         required: false
-        default: e807f04d3b28501a9f45249509de1a47f0494bee
+        default: 34da4ebaa216a2522adaadd29210e6a26fbc70fd
   push:
     branches: ["instinct/update-bind"]
 
@@ -115,7 +124,7 @@ jobs:
           # On a push there is no input, and an empty ref would check out the
           # pushed commit - the build under test - and compare it with itself. This
           # must stay the same commit as the input default above.
-          ref: ${{ inputs.old_ref || 'e807f04d3b28501a9f45249509de1a47f0494bee' }}
+          ref: ${{ inputs.old_ref || '34da4ebaa216a2522adaadd29210e6a26fbc70fd' }}
 
       - name: The two builds must not be the same commit
         run: |
@@ -172,7 +181,15 @@ jobs:
         timeout-minutes: 30
         run: |
           bash tools/ci/clone-cld2.sh
-          bash tools/ci/espeak.sh
+          # THE OLD TREE'S BUILD IS WHATEVER IT WAS (2026-12-23): 34da4eba predates
+          # tools/ci/espeak.sh, and its app has no eSpeak data to make. Running a script
+          # that does not exist there would fail the old build for a reason that has
+          # nothing to do with the update path.
+          if [ -f tools/ci/espeak.sh ]; then
+            bash tools/ci/espeak.sh
+          else
+            echo "this old build predates tools/ci/espeak.sh; nothing to build for eSpeak"
+          fi
 
       - name: "Old: build the x86_64 debug APK"
         working-directory: old
@@ -240,6 +257,10 @@ jobs:
           cp old/app/build/outputs/apk/debug/*.apk dist/old.apk
           cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
           ls -l dist
+          # TWO BUILDS, VISIBLY (2026-12-23): the commit check says the refs differ and
+          # the package check says they are the same application; the hashes say the two
+          # files really are different builds, rather than leaving it to be inferred.
+          sha256sum dist/old.apk dist/new.apk | tee dist/SHA256SUMS.txt
 
       # THE INVARIANT THE WHOLE HARNESS RESTS ON: an update is one application
       # replacing another. Read from the APKs, not from the gradle files - the first
