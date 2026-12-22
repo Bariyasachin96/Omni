@@ -9,6 +9,40 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## THE APP'S OWN SOUND TAKES AUDIO FOCUS; A CALL OR ANOTHER APP NO LONGER PLAYS OVER IT (owner, 2026-12-22)
+The owner's request: the Piper engine must behave like a proper Android engine -- audio focus, stream and usage
+attributes, routing to the phone speaker / wired headset / Bluetooth, interruption and ducking when a call or another
+app takes the audio, and resuming afterwards. Branch `instinct/audio-focus-routing`, based on `instinct/integration`
+at d2baff7; nothing merged into another branch and nothing published.
+- **What was wrong, and it was not theory.** The TTS service correctly asks for no focus (2026-10-15: the screen
+  reader takes it for its own speech, and AutoTTS's permanent AUDIOFOCUS_GAIN silenced the user's music for good). But
+  two sounds are the APP's own and nobody else's -- the voice sample on "Download Piper voices", and the Test sentence
+  the voice screen asks its own engine for through its own client. Neither took the audio, so a ringing call, a
+  navigation prompt or another app's speech played over them, whatever was playing went on under them at full volume,
+  and a call that arrived mid-sentence was read over instead of stopping it. Nothing in the framework stops an app's
+  own MediaPlayer or AudioTrack when someone else takes the audio: a focus LOSS is a message, and an app that never
+  asked for focus never gets one.
+- **`AudioFocus.kt` (new)** asks for `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` -- short sounds, and our own speech must stay
+  audible, so whatever plays ducks instead of stopping -- and gives it back on every ending, because a request that
+  outlives its sound keeps the next app's music ducked (the AutoTTS defect in miniature). `AudioFocus.Sample` lowers
+  the sample to 0.2 on CAN_DUCK, pauses it for a call and plays on from where it stopped; `AudioFocus.Sentence` leaves
+  speech at full volume, stops it on a transient loss and says it again FROM ITS START when the audio comes back, but
+  only while its screen is still the one in front. API 26+ builds an `AudioFocusRequest` in a `@RequiresApi(O)` class;
+  Android 7 uses the legacy request, whose callback arrives on a binder thread, so every event is moved to the main
+  looper. A refused request still plays (a screen reader user who pressed Test must hear something).
+- **The attributes are the reader's own** (`AppSpeech.accessibility` = USAGE_ASSISTANCE_ACCESSIBILITY +
+  CONTENT_TYPE_SPEECH, the pair the service builds): the Test client now asks for them, and the sample plays with them
+  instead of USAGE_MEDIA. Before this both were MEDIA, so on the phone the owner described -- Bluetooth speakers
+  carrying the music, the screen reader on the phone speaker (PhoneSpeakerRoute) -- the Test and the sample went to
+  BLUETOOTH, a different device from the voice they were previewing, and the volume keys moved the music's level
+  rather than the reader's.
+- **Proven, not asserted:** `tools/verify/audiofocus/run.sh` runs the REAL `AudioFocus.kt` on a model of AOSP's focus
+  stack (a new holder ducks the one below, a transient one interrupts it, a permanent one removes it; an abandon
+  pops and the new top is told GAIN; an API 26+ callback goes through its Handler, the legacy one arrives on the
+  caller's thread). 20,000 random histories per sound plus the scripted cases: no leaked request, no second request
+  while one stands, nothing said into another screen, nothing said that was never asked for. Six deliberate breaks
+  (`noabandon`, `noduck`, `noresume`, `gain`, `nospeech`, `nostop`) each fail the run.
+
 ## THE ONNX RUNTIME IS BUILT ONCE AND KEPT, NOT REBUILT ON EVERY RUN (owner, 2026-12-22, latest)
 The owner's request: *"there must be a way around this -- build it once, keep the result, and reuse it, or have a
 script that strips out what is not needed so the build stops paying for it every time."* This is the first of those two,
