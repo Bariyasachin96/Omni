@@ -93,3 +93,14 @@ PiperVoices.kt:O                                     # API 26's VERSION_CODES na
 # an int) the compiler inlines, so nothing above API 24 is resolved at run time.
 Announcements.kt:POST_NOTIFICATIONS
 Announcements.kt:TIRAMISU
+# Audio focus for the app's OWN sound (2026-12-22): AudioFocusRequest and its
+# methods are API 26, and every one of them is reached only through
+# SDK_INT >= O -- request26 / abandon26 are @RequiresApi(O) and the request is
+# built inside them, so Android 7 never resolves the type (the 2026-09-10 crash
+# was this class, built bare in onCreate). O is a compile-time constant.
+AudioFocus.kt:AudioFocusRequest
+AudioFocus.kt:O
+AudioFocus.kt:abandonAudioFocusRequest
+AudioFocus.kt:requestAudioFocus
+AudioFocus.kt:setOnAudioFocusChangeListener
+AudioFocus.kt:setWillPauseWhenDucked
