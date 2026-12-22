@@ -9,7 +9,52 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A SWIPE IS ONE PIECE PER LANGUAGE WITH NO PAUSE; LOGGING NO LONGER SLOWS A VOICE SWITCH; eSPEAK SMALLER (owner, 2026-12-17, latest)
+## EVERY DEPENDENCY RE-CHECKED AND MOVED TO ITS LATEST STABLE; WEEKLY DEPENDABOT UPDATES (2026-12-22)
+The owner's request: whatever releases come, keep everything up to date, nothing stale, upgraded properly, and prove the
+app still works afterwards. Branch `instinct/deps-update`, based on `claude/yaml-file-nk3czh` at ad986ce. Nothing was
+merged into another branch and nothing was published -- the dispatch guard keeps a branch build to a run artifact.
+- **What moved in this branch** (each artifact's own `maven-metadata.xml` `<release>`, read on 2026-12-22):
+  `androidx.core`/`core-ktx` **1.19.1 -> 1.20.0**, `androidx.activity`/`activity-compose` **1.13.0 -> 1.13.1**,
+  `org.tukaani:xz` **1.12 -> 1.13**.
+- **Already current, left alone:** Gradle wrapper 9.9.4 (`services.gradle.org/versions/current`), AGP 9.5.3 (9.6.0 is
+  rc only), Kotlin 2.5.0, Compose BOM 2026.12.00, lifecycle 2.11.1, coroutines 1.11.0, datastore 1.3.0, ONNX Runtime
+  1.32.0, okio 3.18.2, Firebase BOM 35.3.0, play-services-tasks 18.4.1, google-services 4.6.0, baseline-profile plugin
+  1.5.0, benchmark-macro 1.5.0, androidx.test ext-junit / runner / uiautomator, and every constraint entry. SDK: NDK
+  30.0.16248370 (31.0.16996043 is the beta channel), CMake 4.1.2, build-tools 37.0.0 (38.0.0 is an rc), platform 37.2
+  (38.0 is beta). Every action `build.yml` runs is on its current major.
+- **Checked on the artifacts, not assumed:** core 1.20.0's `aar-metadata` asks for compileSdk 37 and AGP 9.1.0 (ours are
+  37.2 and 9.5.3), and it adds `androidx.core:core-viewtree` 1.0.0 to the graph; activity 1.13.1 asks for compileSdk 36
+  and AGP 8.9.1. Both still ask for core-ktx 1.18.0, which is why the core-ktx constraint (and the reason written
+  beside it) stays. xz 1.13's base classes are Java 8 (major 52) exactly as 1.12's were, and `XZInputStream`'s API is
+  unchanged, so `PiperEngine` moves not one line.
+- **Proof, step 1** (core + activity, commit eb1fed0a, run 1083): build job green -- assembleRelease, the Play bundle,
+  the signature check (v1-v4, owner's key), native exports, 16 KB alignment, the ONNX-Runtime-inside check (the reduced
+  runtime, not the official package) and the Zopfli recompress. Accessibility job green -- `lintDebug` **BUILD
+  SUCCESSFUL** for `:app` and `:sender` under `warningsAsErrors` (so no lint issue at all), then the emulator
+  accessibility tests **BUILD SUCCESSFUL** on the API 14 AVD.
+- **Size, like for like** (run 1086 is commit ad986ce2, the tree before any upgrade, built the same day with the same
+  baseline profile 1070, the same reduced ONNX Runtime and the same Zopfli pass): universal **30,417,770 ->
+  30,417,770**, arm64-v8a **19,120,589 -> 19,120,589**, armeabi-v7a **18,399,703 -> 18,399,703** -- all three
+  installable APKs byte-identical. Play bundle 45,569,599 -> 45,570,798 (+1,199) and EasyVoiceSender 1,221,610 ->
+  1,221,652 (+42). The ~8 KB that a comparison against release build-1066 shows is baseline profile 1054 vs 1070, not
+  the libraries: that is why 1086, not 1066, is the "before".
+- **xz 1.13 has NOT been through a runner either.** The account's GitHub Actions minutes ran out on 2026-12-22 (2,000 of
+  2,000 used, budget $0.00), so from 11:29Z every dispatch failed in seconds with zero steps and no runner. It is
+  committed here for the integration build; its risk is low and was checked by hand as above, but it is not verified.
+- **CMake 4.1.2 -> 4.4.5 is prepared, NOT in this branch** (2026-12-22 decision): it is the one change that can break
+  the native build, and it changes the reduced-ONNX-Runtime cache key (keyed on the cmake version), which would turn a
+  25-minute build into a 240-minute one. It lives on `instinct/deps-cmake`, one commit on top of this branch, to be
+  tested on its own once the integration result is in. If it goes red, that single commit is the whole of the fix.
+- **Weekly updates: `.github/dependabot.yml`** -- `gradle` (the version catalog) and `github-actions`, weekly, Mondays
+  09:00 Asia/Kolkata, grouped by family, `target-branch: claude/yaml-file-nk3czh` because the app does not live on the
+  default branch. It is UNLANDED on purpose: GitHub reads this file from the default branch only, and a push to `main`
+  publishes a release, which the owner has forbidden on every branch. The alternative that needs no default-branch
+  change is a `schedule:` workflow on the working branch that compares the catalog against each artifact's
+  maven-metadata (and `repository2-3.xml` for the SDK) and opens a pull request with the bumps; that is the owner's
+  choice to make. Either way lint's three version-currency checks stay disabled: all they can do is turn a green build
+  red when upstream releases something, which is now a pull request's job.
+
+## A SWIPE IS ONE PIECE PER LANGUAGE WITH NO PAUSE; LOGGING NO LONGER SLOWS A VOICE SWITCH; eSPEAK SMALLER (owner, 2026-12-17)
 The owner: *"swipe ... kitne character Ke Tukde hote hain ... do Mili second ya FIR Ek Mili second wala Jo Rakha Hai POS
 wala ... vah aap Aisa mat rakho ... language switching ya FIR voice switching ... usmein bhi Thodi deri hai ... usko bhi
 Sahi karo ... fatafat"*. docs/INVARIANTS.md **#67**, **#68**, invariants.sh **#57** (+ three selftest negatives).
