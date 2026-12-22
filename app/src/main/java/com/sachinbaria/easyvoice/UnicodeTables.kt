@@ -211,7 +211,6 @@ internal object UnicodeTables {
         for (part in parts) { val f = part.split(','); out[n++] = f[0].toInt(16); out[n++] = f[1].toInt(16); out[n++] = f[2].toInt(16) }
         out
     }
-    const val SCRIPT_COUNT = 171
     fun scriptOf(codePoint: Int): Int {
         val t = scriptTable
         var a = 0
