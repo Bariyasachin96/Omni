@@ -73,6 +73,11 @@ EXPECT = {
     # ---- English -----------------------------------------------------------
     # "Meeting on 22/12/2026.": a date, not "slash".
     "en-date": ({"contains": ["dᵻsˈɛmbɚ"], "absent": ["slˈæʃ"], "sentences": 1}, True),
+    # The other order, yyyy-mm-dd, with the sentence's full stop right after the
+    # year. Run #1150 proved the old rule refused that full stop and left the date
+    # as written; this case and its Kotlin twin pin it.
+    "en-date-iso": ({"contains": ["dᵻsˈɛmbɚ"], "sentences": 1}, True),
+    "hi-date-iso": ({"contains": ["dɪsˈʌmbəɾ"], "sentences": 1}, True),
     # "Dr. Smith arrived at 10:30 a.m.": no sentence ends after the title.
     "en-abbrev": ({"contains": ["dˈɑːktɚ"], "absent": ["dˈɑːktɚ|"], "sentences": 1}, True),
     # "No. 5 is ready.": number, not "no" and a full stop.

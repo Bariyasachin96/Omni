@@ -22,6 +22,8 @@ hi-mixed	मैंने WhatsApp पर मैसेज भेजा।
 hi-question	क्या हाल है?	
 hi-long	यह एक लंबा वाक्य है जिसमें कई उपवाक्य हैं और कोई विराम चिह्न नहीं है इसलिए इसे एक ही टुकड़े में पढ़ा जाएगा और इसका अंत तक इंतजार करना पड़ेगा	
 en-date	Meeting on 22/12/2026.	Meeting on 22 December 2026.
+en-date-iso	Meeting on 2026-12-22.	Meeting on 22 December 2026.
+hi-date-iso	तारीख 2026-12-22 है।	तारीख 22 दिसंबर 2026 है।
 en-abbrev	Dr. Smith arrived at 10:30 a.m.	Doctor Smith arrived at 10:30 a.m.
 en-number-abbrev	No. 5 is ready.	Number 5 is ready.
 en-street	St. Mary Rd. is 5 km away.	Saint Mary Road is 5 km away.
