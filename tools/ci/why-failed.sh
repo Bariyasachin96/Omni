@@ -32,6 +32,22 @@ if [ ! -s "$LOG" ]; then
   exit 0
 fi
 
+# A CORRUPT SDK SYSTEM IMAGE, not the app (2026-12-22, run 1130). The emulator
+# action installs the image before the tests, and when that download arrives
+# broken sdkmanager says "Error reading Zip content from a SeekableByteChannel"
+# while preparing "system-images;android-..."; no emulator then boots, and the
+# action's own cleanup adds "could not connect to TCP port 5554: Connection
+# refused". Nothing the app did is involved, and the fix is to re-run the job.
+if grep -qE 'Error reading Zip content from a SeekableByteChannel|An error occurred while preparing SDK package .*System Image' "$LOG" \
+   || { grep -q 'could not connect to TCP port 5554' "$LOG" && grep -qE 'system-images;android' "$LOG"; }; then
+  say "INFRASTRUCTURE: the SDK SYSTEM IMAGE download was corrupt, so no emulator
+  booted and no test ran. This is not the app and not your change. RE-RUN THE
+  FAILED JOB: the image downloads again from scratch. If it repeats on two
+  re-runs in a row, it is the runner image's cache and not this run."
+  grep -m 5 -E 'Error reading Zip content|preparing SDK package|could not connect to TCP port 5554' "$LOG" || true
+  exit 0
+fi
+
 if grep -qE 'Could not (find|resolve|GET|HEAD|download)|Connection reset|Read timed out|connect timed out|502 Bad Gateway|503 Service|504 Gateway' "$LOG"; then
   say "INFRASTRUCTURE: a REPOSITORY failure, not your code.
   Check whether the OTHER job in this same run resolved the same classpath --
