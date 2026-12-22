@@ -100,5 +100,6 @@ jobs:
             tools/.cache/fp16/fp32.json
             tools/.cache/fp16/fp16.json
             tools/.cache/fp16/*.instrument.txt
+            tools/.cache/fp16/*.logcat.txt
           retention-days: 14
           if-no-files-found: warn
