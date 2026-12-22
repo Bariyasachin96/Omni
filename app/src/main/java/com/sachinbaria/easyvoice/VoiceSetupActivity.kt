@@ -107,7 +107,7 @@ class VoiceSetupActivity : EvActivity() {
             testTts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { sentence.started() }
                 override fun onDone(utteranceId: String?) { sentence.finished(); testFocus.abandon() }
-                @Suppress("DEPRECATION")
+                @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { sentence.finished(); testFocus.abandon() }
                 override fun onError(utteranceId: String?, errorCode: Int) { sentence.finished(); testFocus.abandon() }
                 // Stopped from here (an interruption, or this screen leaving): the
