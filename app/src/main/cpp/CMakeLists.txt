@@ -140,6 +140,37 @@ target_link_libraries(easyvoice ${log-lib})
 # see the comment there, including why CLD2's own CLD2_DYNAMIC_MODE solves the
 # same duplicate and lands on a worse number.
 #
+# AND THE TABLES ARE NOT SHRINKABLE EITHER, WHICH IS NOW MEASURED RATHER THAN
+# ASSERTED (owner, 2026-12-22: "टेबल फिर क्यों हटाना है यार? फिर कोई गड़बड़ी हो
+# जाएगी यार CLD2 की."). tools/verify/cld2tables/run.sh takes one table away at a
+# time and diffs every field of every answer the app's own three CLD2 calls give
+# over 703 texts, 4,921 detections. Measured on that date, bytes per ABI:
+#
+#     table removed                        bytes  texts changed  summary lang3 pct score reliable
+#     delta-octa + distinct-octa       1,190,382        178/703       66    82   33  1060     21
+#     CJK delta-bi + distinct-bi         131,245          0/703        0     0    0     0      0
+#     the three CJK tables               133,242         57/703      270   339  235   378    205
+#     the compact set (compile.sh's)   5,152,441        344/703      386   498  137  2079     38
+#
+# The octa pair turns French into Italian, Dutch into Afrikaans, "Battery 15%
+# charge karo" from English into Javanese and a mixed Hindi/English/Gujarati
+# notification into UNKNOWN. The CJK compatibility table decodes every CJK
+# unigram hit; without it 谢谢 is UNKNOWN and Korean becomes Japanese. The
+# compact set changes the language of 15% of detections and drops the quad
+# table's recognised set from 193 lang-script pairs to 74. Only the CJK bigram
+# pair alone moves nothing: it is consulted (7,641 lookups over 180 Chinese,
+# Japanese and Korean lines) and never hits, a 2009 table whose hashes no
+# longer match the 2014 tables around it, and 131 KB is not worth the risk that
+# some text does hit it.
+#
+# So the 6,275,711 bytes of .rodata here stay. The other ideas, so they are not
+# tried again: the indirect tables are dense (142,457 of 142,459 quad entries
+# are referenced, 142,458 of them distinct); empty buckets are 2.0% of the quad
+# table (5,143 of 262,144, so a sparse form saves 82 KB and needs the four-way
+# lookup rewritten); and byte-plane transposition makes deflate WORSE (3,205,670
+# against 3,068,538 for the quad table alone), which is why the 28% the library
+# gets is what this data allows.
+#
 # --gc-sections pairs with the -ffunction-sections/-fdata-sections in
 # build.gradle.kts; --strip-all removes .symtab and .strtab only, and every
 # Java_ entry point lives in .dynsym, which a shared library must keep.
