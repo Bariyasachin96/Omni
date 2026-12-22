@@ -49,6 +49,7 @@
 #define EASYVOICE_PIPER_TEXT_H
 
 #include <stddef.h>
+#include <stdio.h>      /* snprintf, for a date written out */
 #include <string.h>
 #include <stdlib.h>
 
@@ -68,12 +69,39 @@ static int pt_is_devanagari_at(const char* s, size_t n) {
            ((unsigned char) s[1] == 0xA4 || (unsigned char) s[1] == 0xA5);
 }
 
-/* A letter of either script (enough to find "the nearest letter"). */
+/* The code point at s (n bytes available), or -1 when the bytes are not a
+ * well-formed sequence: the tests below are on code points, not on bytes. */
+static int pt_codepoint_at(const char* s, size_t n) {
+    unsigned char c = (unsigned char) s[0];
+    size_t len = pt_cp_len(s, n);
+    if (c < 0x80) return (int) c;
+    if (len < 2) return -1;
+    int value = (int) (c & (0xFF >> (len + 1)));
+    for (size_t i = 1; i < len; i++) {
+        unsigned char next = (unsigned char) s[i];
+        if ((next & 0xC0) != 0x80) return -1;
+        value = (value << 6) | (next & 0x3F);
+    }
+    return value;
+}
+
+/* A letter, which is what "the nearest letter" and "a word starts here" both
+ * mean. NOT "a non-ASCII byte": a danda (U+0964), the Devanagari abbreviation
+ * sign (U+0970), an em dash (U+2014) or a quote (U+201C) all end a word, and
+ * counting one as a letter left an abbreviation right after it unexpanded --
+ * "है।डॉ. शर्मा" and "—डॉ. शर्मा" were the two shapes that showed it. */
 static int pt_is_letter_at(const char* s, size_t n) {
     unsigned char c = (unsigned char) s[0];
     if (c < 0x80) return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-    if (pt_is_devanagari_at(s, n)) return 1;
-    return c >= 0xC0;   /* another script's letter: not Devanagari, still a letter */
+    int cp = pt_codepoint_at(s, n);
+    if (cp < 0) return 0;
+    if (cp == 0x0964 || cp == 0x0965 || cp == 0x0970) return 0;   /* danda, double danda, abbreviation sign */
+    if (cp >= 0x2000 && cp <= 0x206F) return 0;                   /* general punctuation: dashes, quotes, ellipsis */
+    if (cp >= 0x20A0 && cp <= 0x20CF) return 0;                   /* currency signs */
+    if (cp >= 0x2E00 && cp <= 0x2E7F) return 0;                   /* supplemental punctuation */
+    if (cp >= 0x3000 && cp <= 0x303F) return 0;                   /* CJK punctuation: 。、etc */
+    if (cp >= 0x00A0 && cp <= 0x00BF && cp != 0x00AA && cp != 0x00B5 && cp != 0x00BA) return 0;
+    return 1;   /* another script's letter */
 }
 
 static int pt_is_digit(char c) { return c >= '0' && c <= '9'; }
