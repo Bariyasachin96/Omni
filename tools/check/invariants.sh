@@ -1380,6 +1380,23 @@ buildstray=$(cat app/src/main/cpp/CMakeLists.txt .github/workflows/build.yml |
 [ -z "$buildstray" ] \
   && ok "no CLD3 or protobuf input in CMakeLists or build.yml" \
   || bad "a CLD3/protobuf build input is back: $buildstray"
+# --- 58. no deprecated API without a reason on record -----------------------
+# The compiler catches a deprecated call UNLESS it is suppressed, and
+# @Suppress("DEPRECATION") is exactly how one stays in the tree with a clean
+# build (owner, 2026-12-23: "never use a deprecated API; use the current one
+# everywhere"). tools/check/deprecated.sh fails on a suppression the allowlist
+# does not name, and on a file with more than its entry allows; fewer is a note,
+# so fixing one never waits on the allowlist. Its own header says what may be on
+# that list and why.
+if dep=$(bash tools/check/deprecated.sh 2>&1); then
+  ok "#58 $(echo "$dep" | tail -1 | sed 's/^  //')"
+else
+  bad "#58 a deprecated API is in the tree without a reason on record"
+  # The whole report, indented: the file and line of every suppression is the
+  # only thing that makes this fixable from the invariants output alone.
+  echo "$dep" | sed 's/^/        /'
+fi
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
