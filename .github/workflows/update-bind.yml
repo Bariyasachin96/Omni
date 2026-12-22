@@ -30,6 +30,30 @@ name: "Update path: engines after install -r"
 # The honest limit is printed by the script itself: whether Google then refuses
 # every language is its own closed code, and only the owner's phone shows that.
 
+# A PUSH TRIGGER, ON THIS BRANCH ONLY (2026-12-23, owner's go-ahead). A
+# workflow_dispatch event only fires for a workflow that exists on the DEFAULT
+# branch, and main carries nothing but build.yml - the API answered 404 for this
+# file - so the job could not be started at all. This branch-scoped trigger is the
+# registration route that does not touch main, and a push to main would publish a
+# release.
+#
+# WHAT IT CANNOT DO, checked rather than promised: there is no publish, tag or
+# release step anywhere in this file, and `permissions: contents: read` means the
+# token could not create one if a step tried. The only artifact it uploads is
+# `artifacts/`, the harness's own evidence - the two APKs stay in `dist/` and are
+# never uploaded, so nothing here produces an installable file.
+#
+# AND IT DOES NOT TOUCH THE RELEASE KEY: both builds are `:app:assembleDebug`, so
+# both are signed with the runner's generated DEBUG keystore - which is also why
+# `adb install -r` accepts the second over the first - and no step restores the
+# release keystore or reads its secrets. The harness proves the ordering of the
+# recall against the engines, not anything about release signing.
+#
+# A PUSH RUN NEEDS THE OLD REF TOO, or it would compare the branch with itself:
+# `inputs.old_ref` is empty on a push, and actions/checkout with an empty ref takes
+# the pushed commit. The ref below falls back to the same release commit the
+# dispatch default names, and the step after the two checkouts refuses a run whose
+# two builds are the same commit.
 on:
   workflow_dispatch:
     inputs:
@@ -40,6 +64,8 @@ on:
           built for x86_64 here, because the release asset is arm-only.
         required: false
         default: c746337d3f18302f71e071d5459dd9a80eb68acc
+  push:
+    branches: ["instinct/update-bind"]
 
 permissions:
   contents: read
@@ -63,7 +89,20 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: old
-          ref: ${{ inputs.old_ref }}
+          # On a push there is no input, and an empty ref would check out the
+          # pushed commit - the build under test - and compare it with itself.
+          ref: ${{ inputs.old_ref || 'c746337d3f18302f71e071d5459dd9a80eb68acc' }}
+
+      - name: The two builds must not be the same commit
+        run: |
+          old=$(git -C old rev-parse HEAD)
+          new=$(git -C new rev-parse HEAD)
+          echo "old: $old"
+          echo "new: $new"
+          [ "$old" != "$new" ] || {
+            echo "::error::the old build and the build under test are the same commit; an update from a build to itself proves nothing"
+            exit 1
+          }
 
       - name: Setup Java 21
         uses: actions/setup-java@v6
