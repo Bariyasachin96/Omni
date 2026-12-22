@@ -20,7 +20,9 @@ import org.junit.runner.RunWith
 // that must NOT change because eSpeak already reads it right.
 @RunWith(AndroidJUnit4::class)
 class PiperTextTest {
-    private val hindi = Locale("hi", "IN")
+    // forLanguageTag, not the two-argument constructor: that one is deprecated and
+    // this file is compiled with -Werror (run #1147 died here, after lint).
+    private val hindi = Locale.forLanguageTag("hi-IN")
     private val english = Locale.US
 
     private fun check(expected: String, raw: String, locale: Locale = hindi) =
