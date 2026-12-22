@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# THE IN-APP VOICE PLAYER UNDER STRESS (2026-12-22): the REAL InAppPlayer.kt of
+# the working tree, on the AOSP-shaped AudioTrack and the one virtual clock of
+# ../inappplayer/Fakes.kt, driven by Stress.kt far past what the pipeline harness
+# (../inappplayer) does -- a chunk of 18 minutes of speech, a burst of 200
+# utterances with stops and take-backs, release and reuse, a piece after an end.
+#   run.sh                the tree's player
+#   EV_NEG=nocap          the player's bound on held sound removed: A must FAIL
+#   EV_NEG=linear         the queue searched linearly again (as before the index
+#                         by item): B must FAIL
+#   KOTLINC=<path>        else tools/.cache/kotlinc (setup-kotlinc.sh fetches it)
+# Prints the measurements and PASS, or every check that failed and exits 1.
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-playerstress${EV_NEG:+-$EV_NEG}
+rm -rf "$WORK"; mkdir -p "$WORK"
+SRC=app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+python3 - "$ROOT/$SRC" "$WORK/Player.kt" "${EV_NEG:-}" <<'EOF'
+import re, sys
+src, out, neg = sys.argv[1:4]
+t = open(src, encoding="utf-8").read()
+t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+before = t
+if neg == "nocap":
+    # no bound on the sound held for a chunk that is not playing yet
+    t = t.replace("const val MAX_QUEUED_SAMPLES = 1048576L", "const val MAX_QUEUED_SAMPLES = Long.MAX_VALUE", 1)
+    t = t.replace("        if (samples >= maxQueuedSamples) return", "        if (true) return", 1)
+elif neg == "linear":
+    # the queue entry found by scanning it, and a take-back by scanning it (as
+    # before the index by item)
+    t = t.replace("""    private fun waitingFor(item: Item): Waiting = waitingByItem[item] ?: Waiting(item).also {
+        waiting.addLast(it)
+        waitingByItem[item] = it
+    }""", """    private fun waitingFor(item: Item): Waiting =
+        waiting.firstOrNull { it.item === item } ?: Waiting(item).also { waiting.addLast(it) }""", 1)
+    t = t.replace("""    private fun dropWaiting(item: Item) {
+        val w = waitingByItem.remove(item) ?: return
+        waiting.remove(w)
+        queued(-w.samples)
+    }""", """    private fun dropWaiting(item: Item) {
+        for (w in waiting.filter { it.item === item }) { waiting.remove(w); queued(-w.samples) }
+    }""", 1)
+elif neg:
+    sys.exit("unknown EV_NEG " + neg)
+if neg and t == before:
+    sys.exit("EV_NEG " + neg + " changed nothing")
+open(out, "w", encoding="utf-8").write(t)
+EOF
+cp "$ROOT/tools/verify/inappplayer/Fakes.kt" "$HERE/Stress.kt" "$WORK/"
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/Player.kt" "$WORK/Stress.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+java -jar "$WORK/check.jar" 2>&1 | grep -v JAVA_TOOL | grep -v '_JAVA_OPTIONS'
