@@ -56,6 +56,11 @@ EXPECT = {
     "hi-question": ({"contains": ["hˈaːl"], "sentences": 1}, False),
     # eSpeak's own Hindi decimal word is "dəsəmlo"; the written word is right.
     "hi-decimal": ({"contains": ["dˈʌʃəm"], "absent": ["dˌəsəml"], "sentences": 1}, True),
+    # A decimal inside a Latin run in a Hindi sentence: the chunker keeps the run
+    # apart, so it is read by the English voice as "point", never with the Hindi
+    # word for the point. Pinned so a chunk-agnostic decimal rule cannot creep in.
+    "hi-mixed-decimal": ({"chunks": 2, "langs": ["eng", "hin"], "contains": ["pɔɪnt"],
+                          "absent": ["dˈʌʃəm"]}, False),
     # An English word inside a Hindi sentence keeps its own voice.
     "hi-mixed": ({"chunks": 3, "langs": ["hin", "eng", "hin"]}, False),
     # Text with no sentence end stays one chunk.
