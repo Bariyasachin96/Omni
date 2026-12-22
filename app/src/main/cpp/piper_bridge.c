@@ -34,9 +34,6 @@
 #include <string.h>
 #include <espeak-ng/espeak_ng.h>
 #include <espeak-ng/speak_lib.h>
-/* The text rules (abbreviations, dates, ₹, the Hindi decimal): see piper_text.h
- * for what each one fixes and the IPA that shows eSpeak NG getting it wrong. */
-#include "piper_text.h"
 
 /* Piper's own values (espeakbridge.c), which are eSpeak NG's clause flags. */
 #define CLAUSE_INTONATION_FULL_STOP 0x00000000
@@ -206,34 +203,9 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes(JNIEnv *env, jclass cl
 }
 
 /*
- * The text eSpeak NG is given, with piper_text.h's rules applied (owner,
- * 2026-12-22: "Hindi aur English theek se bole"). UTF-8 bytes in, UTF-8 bytes
- * out -- the same rule as espeakPhonemes above, and for the same reason: JNI's
- * modified UTF-8 would split a character above U+FFFF into two 3-byte halves.
- *
- * NULL when nothing changed, which is the common case: the caller then hands
- * eSpeak the bytes it already has, and no copy is made. Nothing here touches
- * eSpeak NG's global state, so it takes no lock.
- */
-JNIEXPORT jbyteArray JNICALL
-Java_com_sachinbaria_easyvoice_PiperNative_prepareText(JNIEnv *env, jclass cls, jbyteArray text) {
-    (void) cls;
-    char *input = bytes_to_cstr(env, text);
-    if (input == NULL) return NULL;
-    char *prepared = piper_prepare_text(input);
-    free(input);
-    if (prepared == NULL) return NULL;
-    size_t len = strlen(prepared);
-    jbyteArray result = (*env)->NewByteArray(env, (jsize) len);
-    if (result != NULL && len > 0) (*env)->SetByteArrayRegion(env, result, 0, (jsize) len, (const jbyte *) prepared);
-    free(prepared);
-    return result;
-}
-
-/*
  * THE ENTRY POINTS, BOUND ONCE AT LOAD (owner, 2026-12-09: "han Sabhi kar
- * dijiye", item 5 of the binding list; espeakCompile joined them 2026-12-16 and
- * prepareText 2026-12-22). The core library has done this since
+ * dijiye", item 5 of the binding list; espeakCompile joined them 2026-12-16).
+ * The core library has done this since
  * 2026-10-07 (tts_engine_core.cpp, registerNatives): without it ART looks each
  * Java_* symbol up by name the first time it is called. One method per
  * RegisterNatives call, so a signature that ever drifted from PiperNative's
@@ -255,7 +227,6 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"espeakVoice", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice},
         {"espeakPhonemes", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes},
         {"espeakCompile", "([B[B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile},
-        {"prepareText", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_prepareText},
     };
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
         if ((*env)->RegisterNatives(env, cls, &methods[i], 1) != JNI_OK) (*env)->ExceptionClear(env);
