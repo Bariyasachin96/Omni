@@ -37,12 +37,19 @@ object AudioFormat {
 class PlaybackParams {
     var speed = 1f
     var pitch = 1f
+    // Naming a rate here does NOT move the track's data rate: AudioTrack's JNI
+    // reads speed, pitch, the fallback mode and the stretch mode out of
+    // PlaybackParams and nothing else (android_media_AudioTrack.cpp:839-864), and
+    // the rate a track plays at is the one setSampleRate() set -- setPlaybackRate
+    // (int) (AudioTrack.cpp:1200). Kept so the call is accepted, as on a phone.
+    var sampleRate = 0
     fun setSpeed(s: Float): PlaybackParams { speed = s; return this }
     fun setPitch(p: Float): PlaybackParams { pitch = p; return this }
+    fun setSampleRate(r: Int): PlaybackParams { sampleRate = r; return this }
 }
 object Build {
     object VERSION { @JvmField var SDK_INT = 31 }
-    object VERSION_CODES { const val S = 31 }
+    object VERSION_CODES { const val O = 26; const val S = 31 }
 }
 object Process { const val THREAD_PRIORITY_AUDIO = -16 }
 // EV_NEG=paramsreset: a PlaybackParams write puts the track back to the rate it
@@ -97,6 +104,8 @@ class AudioTrack private constructor(val format: AudioFormat.Format, val capacit
         const val PLAYSTATE_PLAYING = 3
         const val SUCCESS = 0
         const val MODE_STREAM = 1
+        const val PERFORMANCE_MODE_NONE = 0
+        const val PERFORMANCE_MODE_LOW_LATENCY = 1
         fun getMinBufferSize(rate: Int, ch: Int, enc: Int) = rate / 25 * 2
         val created = ArrayList<AudioTrack>()
     }
@@ -108,6 +117,8 @@ class AudioTrack private constructor(val format: AudioFormat.Format, val capacit
         fun setAudioFormat(f: AudioFormat.Format): Builder { format = f; return this }
         fun setBufferSizeInBytes(b: Int): Builder { size = b; return this }
         fun setTransferMode(m: Int): Builder = this
+        var performanceMode = 0
+        fun setPerformanceMode(m: Int): Builder { performanceMode = m; return this }
         fun build() = AudioTrack(format, size / 2).also { created.add(it) }
     }
     interface OnPlaybackPositionUpdateListener {
