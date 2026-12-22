@@ -1,0 +1,130 @@
+# THE TTS LATENCY BASELINE, MEASURED ON AN EMULATOR (2026-12-22).
+#
+# tools/verify/ttslatency/run.sh is the same harness for a phone on a desk; this
+# is the run CI can do, on the emulator the accessibility job already uses. It
+# is a workflow of its own on purpose: the release build (build.yml) is not
+# touched by a measurement, and a red measurement must never hold up an APK.
+#
+# The emulator is x86_64, so the build is asked for that ABI too
+# (-PevLatencyX86). It changes nothing that ships: the release step never passes
+# it, and the APK stays armeabi-v7a + arm64-v8a.
+#
+# The numbers are NOT a phone's: an x86_64 emulator on a hosted runner is a
+# different machine from an arm64 phone, and only the shape and the direction
+# of a change carry over. baseline.json records which device it came from.
+name: TTS latency
+
+on:
+  workflow_dispatch:
+
+jobs:
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same reason as build.yml's accessibility job: the emulator needs 7.2 GB
+      # of userdata and the hosted runner has been short of it. Everything here
+      # is a toolchain for another language; never the JDK or ANDROID_HOME.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Measure on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest \
+              -PevLatencyX86 \
+              -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsLatencyTest
+
+      # The report is the point of the job, so it is pulled and printed even when
+      # the test step failed -- a partial run says which case broke.
+      - name: Pull and print the latency report
+        if: always()
+        run: |
+          mkdir -p tools/.cache
+          adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json \
+            tools/.cache/tts-latency.json || true
+          if [ -f tools/.cache/tts-latency.json ]; then
+            python3 - <<'PY'
+import json
+r = json.load(open("tools/.cache/tts-latency.json"))
+d = r["device"]
+print("device %s (sdk %s, %s, page %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
+print("voice  %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
+print("%-10s %8s %10s %10s %10s" % ("case", "phase", "ttfa ms", "total ms", "audio ms"))
+for row in r["rows"]:
+    print("%-10s %8s %10.1f %10.1f %10.1f" % (row["case"], row["phase"], row["ttfaMs"], row["totalMs"], row["audioMs"]))
+for case, s in r["summary"].items():
+    print("%-10s warm ttfa median %7.1f ms (min %.1f, p90 %.1f)  total median %8.1f ms"
+          % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"], s["total"]["median"]))
+print("cold ttfa %.1f ms, model load %.1f ms" % (r["cold"]["ttfa"], r["derived"]["modelLoadMs"]))
+PY
+          else
+            echo "no report: the test did not reach its first measurement"
+          fi
+
+      - name: Upload the latency report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: tts-latency-${{ github.run_number }}
+          path: |
+            tools/.cache/tts-latency.json
+            app/build/reports/androidTests/
+          retention-days: 14
+          if-no-files-found: warn

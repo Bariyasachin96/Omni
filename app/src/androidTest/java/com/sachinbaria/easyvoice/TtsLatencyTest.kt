@@ -1,0 +1,326 @@
+package com.sachinbaria.easyvoice
+
+import android.media.AudioAttributes
+import android.os.Build
+import android.speech.tts.UtteranceProgressListener
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+// ==========================================================================
+//  HOW LONG A PIPER UTTERANCE TAKES TO BE HEARD (owner, 2026-12-22: "latency
+//  bilkul nahi aani chahiye ... engine ko Android ke liye optimize karo").
+//
+//  THE MEASUREMENT, and why it is taken here rather than in the TTS service:
+//  the service's own path adds a few milliseconds (INVARIANTS #67: speak ->
+//  our speak() is 0.29-0.70 ms, chunking and detection 2-3 ms for a whole
+//  paragraph), while the time before the first word is the engine: ONNX
+//  Runtime opening the voice, phonemizing, and making the first 8,192-sample
+//  decoder chunk. That is what the native and playback work changes, so that
+//  is what this times, on the real engine with the real voice files -- no
+//  model of it.
+//
+//  THREE NUMBERS per utterance, all from the engine's own callbacks:
+//
+//    ttfa   speak() -> UtteranceProgressListener.onStart. For an in-app voice
+//           onStart is called by InAppPlayer.begin() the moment the FIRST
+//           sound has arrived and the track starts -- i.e. this is time to
+//           first audio, the number a person feels.
+//    total  speak() -> onDone, the track's end marker: the utterance fully
+//           heard. It includes playback, so it is synthesis and playback
+//           together, not synthesis alone.
+//    audio  onStart -> onDone: the utterance's own length, because playback
+//           runs at real time from the first buffer. A total much above audio
+//           means synthesis was still behind when the sound started.
+//
+//  COLD and WARM. "Cold" is the steady state a user meets when the engine is
+//  not loaded -- the voice on the phone, PiperEngine.trim() just evicted it --
+//  so it carries the model load. "Warm" is the same text again with the voice
+//  loaded. The one-off work a fresh download needs (unpacking eSpeak NG's
+//  tables, splitting the voice into encoder and decoder) is done by a warmup
+//  utterance first and is NOT part of either number; that work is paid once
+//  per voice, not per utterance.
+//
+//  It asserts nothing: it writes numbers, and a run whose voice could not be
+//  installed fails loudly rather than reporting a number for some other
+//  engine. tools/verify/ttslatency/run.sh runs it, prints the table, and
+//  compares a run against the committed baseline.
+// ==========================================================================
+@RunWith(AndroidJUnit4::class)
+class TtsLatencyTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val ctx get() = instrumentation.targetContext
+
+    private val attributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    // The order every request carries: the engine's player orders its items by
+    // it, and a request below a stop mark is dropped, so it only ever rises.
+    private val order = AtomicLong(1L)
+
+    // The corpus is fixed: a baseline is only comparable to a later run over
+    // the same words. A TalkBack label, a sentence, and a paragraph (the shape
+    // of a long chat message or an article line).
+    private val texts = linkedMapOf(
+        "label" to "Settings",
+        "sentence" to "The quick brown fox jumps over the lazy dog.",
+        "paragraph" to (
+            "Easy Voice reads this paragraph with the voice that is installed on the phone. " +
+                "The first word should be heard almost at once, and the rest of the paragraph " +
+                "should follow without a gap. If the first word arrives late, the engine is " +
+                "still making it when the reader has already started waiting, and that wait " +
+                "is the whole of what this measurement is about."
+            ),
+    )
+
+    @Test
+    fun measureLatency() {
+        val voice = ensureVoice()
+        val key = voice.key
+        val voiceBytes = PiperVoices.modelFile(ctx, key).length() + PiperVoices.configFile(ctx, key).length()
+
+        // The one-off work first: unpacking eSpeak NG's tables and splitting the
+        // voice. A warmup utterance pays it, and trim() then empties the engine
+        // so the first measured utterance is a real cold start.
+        PiperEngine.prepare(ctx, key)
+        val warmup = speak(key, texts.getValue("label"), "warmup")
+        check(warmup.await(WAIT_S))
+        PiperEngine.trim()
+        Thread.sleep(200)
+
+        val rows = ArrayList<Row>()
+
+        // COLD: nothing loaded, so this carries the ONNX model load.
+        val cold = speak(key, texts.getValue("label"), "cold")
+        check(cold.await(WAIT_S))
+        rows.add(Row("label", "cold", 0, cold))
+
+        // WARM: every case, round-robin, so a slow first round cannot fall on
+        // one case alone.
+        for (round in 1..ROUNDS) {
+            for ((name, text) in texts) {
+                val row = speak(key, text, "warm-$name-$round")
+                check(row.await(WAIT_S))
+                rows.add(Row(name, "warm", round, row))
+            }
+        }
+
+        val summary = JSONObject()
+        for (name in texts.keys) {
+            val warm = rows.filter { it.case == name && it.phase == "warm" }
+            summary.put(name, JSONObject()
+                .put("ttfa", stats(warm.map { it.ttfaMs }))
+                .put("total", stats(warm.map { it.totalMs }))
+                .put("audio", stats(warm.map { it.audioMs })))
+        }
+        val coldTtfa = rows.first { it.phase == "cold" }.ttfaMs
+        val warmLabelTtfa = summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")
+
+        val report = JSONObject()
+            .put("harness", HARNESS)
+            .put("measuredAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date()))
+            .put("device", JSONObject()
+                .put("model", Build.MODEL)
+                .put("device", Build.DEVICE)
+                .put("sdkInt", Build.VERSION.SDK_INT)
+                .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList()))
+                .put("pageSize", pageSize()))
+            .put("engine", "PiperEngine direct (no TTS service, no other engine)")
+            .put("voice", JSONObject().put("key", key).put("bytes", voiceBytes)
+                .put("quality", voice.quality))
+            .put("rounds", ROUNDS)
+            .put("texts", JSONObject().also { o -> texts.forEach { (name, text) -> o.put(name, text) } })
+            .put("cold", JSONObject().put("ttfa", coldTtfa).put("total", rows.first { it.phase == "cold" }.totalMs)
+                .put("audio", rows.first { it.phase == "cold" }.audioMs))
+            .put("summary", summary)
+            // The model load is the part of a cold start the warm number does
+            // not have: cold TTFA minus the warm median for the same word.
+            .put("derived", JSONObject().put("modelLoadMs", coldTtfa - warmLabelTtfa))
+            .put("rows", JSONArray(rows.map { it.json() }))
+
+        val out = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "tts-latency.json")
+        out.parentFile?.mkdirs()
+        out.writeText(report.toString(2))
+        val stamped = File(out.parentFile, "tts-latency-" +
+            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".json")
+        out.copyTo(stamped, overwrite = true)
+
+        println(report.toString(2))
+        for (line in table(rows, summary, coldTtfa)) println("EVLATENCY $line")
+        println("EVLATENCY wrote ${out.absolutePath}")
+
+        // Every row must have produced sound; a silent or failed utterance is a
+        // broken harness, not a fast one.
+        for (row in rows) assertTrue("${row.case}/${row.phase} did not speak: ${row.error}", row.error == null)
+    }
+
+    // ----- one utterance -------------------------------------------------------
+
+    private inner class Row(val case: String, val phase: String, val run: Int, m: Measure) {
+        val ttfaMs: Double = if (m.firstAt.get() == 0L) -1.0 else (m.firstAt.get() - m.startAt.get()) / 1e6
+        val totalMs: Double = if (m.doneAt.get() == 0L) -1.0 else (m.doneAt.get() - m.startAt.get()) / 1e6
+        val audioMs: Double = if (m.firstAt.get() == 0L || m.doneAt.get() == 0L) -1.0
+            else (m.doneAt.get() - m.firstAt.get()) / 1e6
+        val error: String? = m.error.get()
+
+        fun json(): JSONObject = JSONObject()
+            .put("case", case).put("phase", phase).put("run", run)
+            .put("ttfaMs", ttfaMs).put("totalMs", totalMs).put("audioMs", audioMs)
+            .apply { if (error != null) put("error", error) }
+    }
+
+    private class Measure {
+        val startAt = AtomicLong(0L)
+        val firstAt = AtomicLong(0L)
+        val doneAt = AtomicLong(0L)
+        val error = AtomicReference<String?>(null)
+        private val latch = CountDownLatch(1)
+
+        fun listener(): UtteranceProgressListener = object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                firstAt.compareAndSet(0L, System.nanoTime())
+            }
+
+            override fun onDone(utteranceId: String?) {
+                doneAt.compareAndSet(0L, System.nanoTime())
+                latch.countDown()
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                error.compareAndSet(null, "onError")
+                latch.countDown()
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                error.compareAndSet(null, "onError $errorCode")
+                latch.countDown()
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                error.compareAndSet(null, "onStop interrupted=$interrupted")
+                latch.countDown()
+            }
+        }
+
+        fun await(seconds: Long): Boolean = latch.await(seconds, TimeUnit.SECONDS)
+    }
+
+    private fun speak(key: String, text: String, id: String): Measure {
+        val m = Measure()
+        val request = PiperEngine.Request(
+            key, text, 1.0f, 1.0f, 1.0f, attributes, order.getAndIncrement(), id, m.listener())
+        m.startAt.set(System.nanoTime())
+        PiperEngine.speak(ctx, request)
+        return m
+    }
+
+    // ----- the voice -----------------------------------------------------------
+
+    // A fixed voice where the phone has it, so two runs are comparable; else
+    // the smallest English voice; else the smallest voice; else the smallest
+    // the catalog offers, downloaded the way the app downloads it.
+    private fun ensureVoice(): PiperVoices.Voice {
+        PiperVoices.installed(ctx).firstOrNull { it.key == PREFERRED_VOICE }?.let { return it }
+        PiperVoices.installed(ctx).filter { it.code.startsWith("en") }.minByOrNull { it.downloadSize }
+            ?.let { return it }
+        PiperVoices.installed(ctx).minByOrNull { it.downloadSize }?.let { return it }
+
+        PiperVoices.loadCatalog(ctx)
+        val catalog = awaitCatalog()
+        val pick = catalog.firstOrNull { it.key == PREFERRED_VOICE }
+            ?: catalog.filter { it.code.startsWith("en") && it.downloadSize in 1..MAX_DOWNLOAD_BYTES }
+                .minByOrNull { it.downloadSize }
+            ?: catalog.filter { it.downloadSize in 1..MAX_DOWNLOAD_BYTES }.minByOrNull { it.downloadSize }
+            ?: throw AssertionError("no Piper voice to download: catalog has ${catalog.size} entries")
+        PiperVoices.download(ctx, pick)
+        val until = System.currentTimeMillis() + DOWNLOAD_TIMEOUT_MS
+        while (System.currentTimeMillis() < until) {
+            val dir = PiperVoices.voiceDir(ctx, pick.key)
+            if (File(dir, "voice.json").isFile && PiperVoices.configFile(ctx, pick.key).isFile &&
+                PiperVoices.modelFile(ctx, pick.key).isFile) return pick
+            Thread.sleep(1000)
+        }
+        throw AssertionError("Piper voice ${pick.key} did not install within ${DOWNLOAD_TIMEOUT_MS / 1000} s")
+    }
+
+    private fun awaitCatalog(): List<PiperVoices.Voice> {
+        val until = System.currentTimeMillis() + CATALOG_TIMEOUT_MS
+        while (System.currentTimeMillis() < until) {
+            PiperVoices.catalog.value?.let { if (it.isNotEmpty()) return it }
+            Thread.sleep(500)
+        }
+        throw AssertionError("the Piper voice catalog did not load within ${CATALOG_TIMEOUT_MS / 1000} s")
+    }
+
+    // ----- output --------------------------------------------------------------
+
+    private fun stats(values: List<Double>): JSONObject {
+        val sorted = values.sorted()
+        if (sorted.isEmpty()) return JSONObject()
+        return JSONObject()
+            .put("min", sorted.first())
+            .put("median", sorted[sorted.size / 2])
+            .put("p90", sorted[(sorted.size * 9 + 9) / 10 - 1])
+            .put("max", sorted.last())
+            .put("n", sorted.size)
+    }
+
+    private fun table(rows: List<Row>, summary: JSONObject, coldTtfa: Double): List<String> {
+        val out = ArrayList<String>()
+        out.add("device=${Build.MODEL} sdk=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.firstOrNull()}")
+        out.add(String.format(Locale.US, "%-10s %8s %9s %9s %9s", "case", "phase", "ttfa ms", "total ms", "audio ms"))
+        for (row in rows) {
+            out.add(String.format(Locale.US, "%-10s %8s %9.1f %9.1f %9.1f",
+                row.case, row.phase, row.ttfaMs, row.totalMs, row.audioMs))
+        }
+        for (name in summary.keys()) {
+            val one = summary.getJSONObject(name)
+            out.add(String.format(Locale.US, "warm %-10s ttfa median %.1f ms (min %.1f, p90 %.1f)  total median %.1f ms",
+                name, one.getJSONObject("ttfa").getDouble("median"),
+                one.getJSONObject("ttfa").getDouble("min"),
+                one.getJSONObject("ttfa").getDouble("p90"),
+                one.getJSONObject("total").getDouble("median")))
+        }
+        out.add(String.format(Locale.US, "cold ttfa %.1f ms (model load %.1f ms)",
+            coldTtfa, coldTtfa - summary.getJSONObject("label").getJSONObject("ttfa").getDouble("median")))
+        return out
+    }
+
+    private fun pageSize(): Int = try {
+        android.system.Os.sysconf(android.system.OsConstants.SC_PAGE_SIZE).toInt()
+    } catch (_: Throwable) {
+        0
+    }
+
+    private fun check(ok: Boolean) {
+        assertTrue("an utterance did not finish within $WAIT_S s", ok)
+    }
+
+    private companion object {
+        const val HARNESS = "tts-latency/1"
+        // en_US amy low: a real English voice at Piper's smallest quality, so a
+        // run does not depend on which voice a phone happens to have.
+        const val PREFERRED_VOICE = "en_US-amy-low"
+        const val ROUNDS = 5
+        const val WAIT_S = 90L
+        const val CATALOG_TIMEOUT_MS = 60_000L
+        const val DOWNLOAD_TIMEOUT_MS = 300_000L
+        const val MAX_DOWNLOAD_BYTES = 80_000_000L
+    }
+}
