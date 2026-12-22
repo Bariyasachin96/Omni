@@ -33,8 +33,8 @@
 # WHAT A BASELINE IS. baseline.json is one run, committed, with the device it
 # ran on. The same device and the same voice produce numbers within a few per
 # cent; a different device or voice is a different baseline, not a regression.
-# The test prefers en_US-amy-low and downloads it (about 20 MB) when the device
-# has no Piper voice, the same way the app downloads one.
+# The test prefers en_US-amy-low and downloads it (63 MB) when the device
+# has no Piper voice, the same way the app downloads one (63 MB).
 #
 # NEEDS: a connected device or booted emulator (adb), a JDK 21, and the Android
 # SDK with the NDK -- the app's native library is built here. On an x86_64

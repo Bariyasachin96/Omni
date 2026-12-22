@@ -1,0 +1,360 @@
+{
+  "source": {
+    "run": "https://github.com/Bariyasachin96/Omni/actions/runs/51116638515",
+    "branch": "instinct/tts-latency",
+    "commit": "3a3d6d4 (the gate in 7cf7608 changes when the test runs, not what it measures)",
+    "note": "x86_64 emulator on a GitHub-hosted runner, not a phone. Absolute milliseconds belong to this machine; compare only runs taken here. The voice is en_US-amy-low, 63 MB, downloaded by the test."
+  },
+  "harness": "tts-latency/1",
+  "measuredAt": "2026-12-22T17:09:37Z",
+  "device": {
+    "model": "sdk_gphone64_x86_64",
+    "device": "emu64xa",
+    "sdkInt": 34,
+    "abis": [
+      "x86_64",
+      "arm64-v8a"
+    ]
+  },
+  "engine": "PiperEngine direct (no TTS service, no other engine)",
+  "voice": {
+    "key": "en_US-amy-low",
+    "bytes": 63108690,
+    "quality": "low"
+  },
+  "rounds": 10,
+  "texts": {
+    "label": "Settings",
+    "sentence": "The quick brown fox jumps over the lazy dog.",
+    "paragraph": "Easy Voice reads this paragraph with the voice that is installed on the phone. The first word should be heard almost at once, and the rest of the paragraph should follow without a gap. If the first word arrives late, the engine is still making it when the reader has already started waiting, and that wait is the whole of what this measurement is about."
+  },
+  "cold": {
+    "ttfa": 693.436609,
+    "total": 1543.537412,
+    "audio": 850.100803
+  },
+  "summary": {
+    "label": {
+      "ttfa": {
+        "min": 49.420197,
+        "median": 52.295486,
+        "p90": 83.789858,
+        "max": 444.783601,
+        "n": 10
+      },
+      "total": {
+        "min": 879.41071,
+        "median": 908.926796,
+        "p90": 974.896654,
+        "max": 1274.372895,
+        "n": 10
+      },
+      "audio": {
+        "min": 827.19708,
+        "median": 840.762595,
+        "p90": 889.785898,
+        "max": 891.106796,
+        "n": 10
+      }
+    },
+    "sentence": {
+      "ttfa": {
+        "min": 83.271719,
+        "median": 90.626645,
+        "p90": 101.254977,
+        "max": 474.215181,
+        "n": 10
+      },
+      "total": {
+        "min": 3426.540933,
+        "median": 3561.951435,
+        "p90": 3618.16539,
+        "max": 3851.482682,
+        "n": 10
+      },
+      "audio": {
+        "min": 3343.251916,
+        "median": 3451.202908,
+        "p90": 3498.582514,
+        "max": 3532.967919,
+        "n": 10
+      }
+    },
+    "paragraph": {
+      "ttfa": {
+        "min": 107.840296,
+        "median": 115.280133,
+        "p90": 174.848934,
+        "max": 696.956348,
+        "n": 10
+      },
+      "total": {
+        "min": 19431.980416,
+        "median": 19565.432563,
+        "p90": 19608.026895,
+        "max": 19985.558701,
+        "n": 10
+      },
+      "audio": {
+        "min": 19288.602353,
+        "median": 19440.574737,
+        "p90": 19463.405528,
+        "max": 19500.186599,
+        "n": 10
+      }
+    }
+  },
+  "derived": {
+    "modelLoadMs": 641.141123
+  },
+  "rows": [
+    {
+      "case": "label",
+      "phase": "cold",
+      "run": 0,
+      "ttfaMs": 693.436609,
+      "totalMs": 1543.537412,
+      "audioMs": 850.100803
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 1,
+      "ttfaMs": 65.600477,
+      "totalMs": 908.926796,
+      "audioMs": 843.326319
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 1,
+      "ttfaMs": 474.215181,
+      "totalMs": 3851.482682,
+      "audioMs": 3377.267501
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 1,
+      "ttfaMs": 696.956348,
+      "totalMs": 19985.558701,
+      "audioMs": 19288.602353
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 2,
+      "ttfaMs": 444.783601,
+      "totalMs": 1274.372895,
+      "audioMs": 829.589294
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 2,
+      "ttfaMs": 101.254977,
+      "totalMs": 3599.837491,
+      "audioMs": 3498.582514
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 2,
+      "ttfaMs": 152.982115,
+      "totalMs": 19593.556852,
+      "audioMs": 19440.574737
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 3,
+      "ttfaMs": 54.278724,
+      "totalMs": 895.041319,
+      "audioMs": 840.762595
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 3,
+      "ttfaMs": 94.713023,
+      "totalMs": 3561.951435,
+      "audioMs": 3467.238412
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 3,
+      "ttfaMs": 174.848934,
+      "totalMs": 19553.916326,
+      "audioMs": 19379.067392
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 4,
+      "ttfaMs": 83.789858,
+      "totalMs": 974.896654,
+      "audioMs": 891.106796
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 4,
+      "ttfaMs": 90.626645,
+      "totalMs": 3541.829553,
+      "audioMs": 3451.202908
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 4,
+      "ttfaMs": 127.087131,
+      "totalMs": 19590.492659,
+      "audioMs": 19463.405528
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 5,
+      "ttfaMs": 52.295486,
+      "totalMs": 880.839215,
+      "audioMs": 828.543729
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 5,
+      "ttfaMs": 94.451993,
+      "totalMs": 3515.701523,
+      "audioMs": 3421.24953
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 5,
+      "ttfaMs": 115.280133,
+      "totalMs": 19565.432563,
+      "audioMs": 19450.15243
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 6,
+      "ttfaMs": 49.844537,
+      "totalMs": 886.521625,
+      "audioMs": 836.677088
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 6,
+      "ttfaMs": 83.289017,
+      "totalMs": 3426.540933,
+      "audioMs": 3343.251916
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 6,
+      "ttfaMs": 108.675851,
+      "totalMs": 19462.224644,
+      "audioMs": 19353.548793
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 7,
+      "ttfaMs": 52.237589,
+      "totalMs": 936.694081,
+      "audioMs": 884.456492
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 7,
+      "ttfaMs": 84.811697,
+      "totalMs": 3456.577741,
+      "audioMs": 3371.766044
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 7,
+      "ttfaMs": 107.840296,
+      "totalMs": 19608.026895,
+      "audioMs": 19500.186599
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 8,
+      "ttfaMs": 49.420197,
+      "totalMs": 939.206095,
+      "audioMs": 889.785898
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 8,
+      "ttfaMs": 85.197471,
+      "totalMs": 3618.16539,
+      "audioMs": 3532.967919
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 8,
+      "ttfaMs": 111.656052,
+      "totalMs": 19554.420168,
+      "audioMs": 19442.764116
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 9,
+      "ttfaMs": 49.931601,
+      "totalMs": 882.246847,
+      "audioMs": 832.315246
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 9,
+      "ttfaMs": 83.271719,
+      "totalMs": 3576.743638,
+      "audioMs": 3493.471919
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 9,
+      "ttfaMs": 110.253647,
+      "totalMs": 19434.34844,
+      "audioMs": 19324.094793
+    },
+    {
+      "case": "label",
+      "phase": "warm",
+      "run": 10,
+      "ttfaMs": 52.21363,
+      "totalMs": 879.41071,
+      "audioMs": 827.19708
+    },
+    {
+      "case": "sentence",
+      "phase": "warm",
+      "run": 10,
+      "ttfaMs": 90.451795,
+      "totalMs": 3497.719762,
+      "audioMs": 3407.267967
+    },
+    {
+      "case": "paragraph",
+      "phase": "warm",
+      "run": 10,
+      "ttfaMs": 108.573762,
+      "totalMs": 19431.980416,
+      "audioMs": 19323.406654
+    }
+  ]
+}
