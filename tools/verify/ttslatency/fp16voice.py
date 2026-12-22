@@ -8,22 +8,52 @@ saving and needs no app change.
 
     python3 fp16voice.py in.onnx out.onnx     # prints "before -> after (-48.34%)"
 
-Needs python3 with onnx (pip install onnx). Nothing here is part of the app.
+Needs python3 with onnx AND numpy (pip install onnx numpy). Nothing here is part
+of the app.
+
+ONE THING IT REFUSES, AND WHY. A weight that is also a graph input would come out
+as a Cast node producing a graph input's name, which onnx.checker rejects, so
+that fails loudly rather than quietly; no Piper voice does it, and the check
+costs nothing. And a model with no Conv that PiperSplit would recognise as
+dec.conv_pre stops the conversion instead of producing a file that PiperSplit
+cannot cut: the cut is how the app speaks a voice, and a voice it cannot cut is
+worse than one 31 MB larger.
 """
 import sys
 import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
-KEEP_FLOAT32 = {'dec.conv_pre.weight'}
+# PiperSplit finds the Conv that reads dec.conv_pre.weight (PiperSplit.kt: opType
+# "Conv", inputs[1] == dec.conv_pre.weight OR a node name starting "/dec/conv_pre")
+# and then looks the WEIGHT UP BY NAME in the initializers. So the names to keep in
+# float32 are the names of the weights those Convs actually read -- found the same
+# way PiperSplit finds them, not assumed to be the literal string. A voice whose
+# Conv is named /dec/conv_pre but whose weight initializer is called something else
+# would otherwise lose the initializer PiperSplit then looks for.
+CONV_PRE_WEIGHT = 'dec.conv_pre.weight'
+
+
+def kept_float32(graph):
+    keep = set()
+    for node in graph.node:
+        if node.op_type == 'Conv' and len(node.input) > 1 and (
+                node.input[1] == CONV_PRE_WEIGHT or node.name.startswith('/dec/conv_pre')):
+            keep.add(node.input[1])
+    return keep
 
 
 def convert(src, dst):
     m = onnx.load(src)
     g = m.graph
+    keep = kept_float32(g)
+    if not keep:
+        raise SystemExit('no Conv reading ' + CONV_PRE_WEIGHT + ' (or named /dec/conv_pre) in '
+                         + src + ': PiperSplit could not cut the result, so it is not converted')
+    print('kept float32: ' + ', '.join(sorted(keep)))
     inits, casts = [], []
     for t in g.initializer:
-        if t.data_type != TensorProto.FLOAT or t.name in KEEP_FLOAT32:
+        if t.data_type != TensorProto.FLOAT or t.name in keep:
             inits.append(t)
             continue
         w = numpy_helper.to_array(t).astype(np.float16)
