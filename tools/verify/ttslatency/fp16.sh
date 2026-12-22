@@ -91,10 +91,27 @@ install_voice() {   # $1 = model file
 }
 
 measure() {   # $1 = tag
+  "${ADB[@]}" logcat -c || true
   "${ADB[@]}" shell am instrument -w -e evLatency 1 -e class $PKG.TtsLatencyTest $RUNNER \
     > "$WORK/$1.instrument.txt" 2>&1 || true
-  "${ADB[@]}" shell "run-as $PKG cat files/tts-latency.json" > "$WORK/$1.json"
-  [ -s "$WORK/$1.json" ] || { echo "no report for $1, see $WORK/$1.instrument.txt" >&2; exit 1; }
+  # THE ENGINE'S OWN REASON, kept even when the report says nothing (run 51168121837: every utterance
+  # failed with onError -3 and the artifact had no logcat to say why).
+  "${ADB[@]}" logcat -d -v brief 2>/dev/null | grep -iE "piper|espeak|easyvoice|AndroidRuntime|ORT|onnx" \
+    > "$WORK/$1.logcat.txt" || true
+  "${ADB[@]}" shell "run-as $PKG cat files/tts-latency.json" > "$WORK/$1.json" || true
+  [ -s "$WORK/$1.json" ] || { echo "no report for $1, see $WORK/$1.instrument.txt and $WORK/$1.logcat.txt" >&2; exit 1; }
+  # A MEASUREMENT THAT MEASURED NOTHING IS A FAILURE, not a green run (run 51168121837 was green with
+  # every timing at -1).
+  python3 - "$WORK/$1.json" "$1" <<'PYCHK'
+import json, sys
+r = json.load(open(sys.argv[1]))
+bad = [x for x in r.get('rows', []) if x.get('error') or x.get('ttfaMs', -1) < 0]
+if bad:
+    print("FAILED: %s measured nothing: %d of %d rows carry an error, first: %s"
+          % (sys.argv[2], len(bad), len(r.get('rows', [])), bad[0]), file=sys.stderr)
+    sys.exit(1)
+print("%s: %d rows, all measured" % (sys.argv[2], len(r.get('rows', []))))
+PYCHK
 }
 
 install_voice "$WORK/$VOICE.fp32.onnx"; measure fp32
