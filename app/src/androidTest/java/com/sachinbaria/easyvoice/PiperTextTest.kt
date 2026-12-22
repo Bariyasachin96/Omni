@@ -59,6 +59,11 @@ class PiperTextTest {
     @Test fun question() = check("क्या हाल है?", "क्या हाल है?")
     @Test fun englishCurrency() = check("It costs \$500.", "It costs \$500.", english)
     @Test fun englishDecimal() = check("That is 12.5% of the total.", "That is 12.5% of the total.", english)
+    // The decimal word follows the CHUNK's language, which is the voice that speaks
+    // it: digits have no script of their own (ASCII digits are Common), and the
+    // chunker has already decided the language before prepare runs. A Latin chunk
+    // keeps its decimal as it is, whatever sentence it came from.
+    @Test fun latinDecimalInLatinChunk() = check("Model 12.5 launch", "Model 12.5 launch", english)
     // A fraction and a range are not dates.
     @Test fun fractionIsNotADate() = check("Add 3/4 cup.", "Add 3/4 cup.", english)
     @Test fun rangeIsNotADate() = check("Pages 10-12.", "Pages 10-12.", english)
