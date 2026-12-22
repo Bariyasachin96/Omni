@@ -241,20 +241,26 @@ object VoiceRows {
         // engine's package and a retry, it answers true when it has kept the
         // Test to say it once that engine has answered (VoiceSetupActivity's
         // testWhenReady), false to speak now. Null speaks at once, as before.
-        whenReady: ((String, () -> Unit) -> Boolean)? = null
+        whenReady: ((String, () -> Unit) -> Boolean)? = null,
+        // Called with the text about to be spoken, immediately before the client
+        // is asked for it: the voice screen takes the audio there (AudioFocus).
+        // The retry below carries it too, so a Test held for a starting engine
+        // asks for the audio at the moment it is really said.
+        beforeSpeak: ((String) -> Unit)? = null
     ) {
         val row = rows.firstOrNull()
         if (testClient == null || row == null) return
         val voiceLocale = row.locale
         val qualityTag = variant
         val fromEngine = if (sampleProvider == null) "" else {
-            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady) }
+            val retry = { speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady, beforeSpeak) }
             sampleProvider(row.pkg, voiceLocale, retry) ?: return
         }
         if (fromEngine.isEmpty()) { onNoSample(); return }
         val spoken = "[EasyVoice:" + row.pkg + ":" + voiceLocale.toString() + ":" + qualityTag + (if (appPkg.isNotEmpty()) ":" + appPkg else "") + "]" + fromEngine
         if (whenReady != null && whenReady(row.pkg) {
-                speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady) }) return
+                speakTest(rows, variant, selectedIso, testClient, sampleProvider, appPkg, onNoSample, whenReady, beforeSpeak) }) return
+        try { beforeSpeak?.invoke(spoken) } catch (_: Throwable) { }
         testClient.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test")
     }
 }
