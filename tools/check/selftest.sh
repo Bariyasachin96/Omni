@@ -244,10 +244,12 @@ run "#43 the bundle ignores the smaller ONNX Runtime" "#43" \
     "sed -i 's/gradle-retry.sh :app:bundleRelease \$EV_ORT_ARG/gradle-retry.sh :app:bundleRelease/' .github/workflows/build.yml"
 run "#43 ONNX Runtime's telemetry provider is back while its natives are gone" "#43" \
     "sed -i '/onnxruntime_telemetry_initializer/{n;s/tools:node=\"remove\"/tools:node=\"merge\"/}' app/src/main/AndroidManifest.xml"
-run "#43 the app reads the eSpeak data without XZ" "#43" \
-    "sed -i 's/ZipInputStream(XZInputStream(ctx.assets.open(\"piper\/espeak-ng-data.zip.xz\").buffered()).buffered(1 shl 16))/ZipInputStream(ctx.assets.open(\"piper\/espeak-ng-data.zip\").buffered())/' $K/PiperEngine.kt"
+run "#43 the app reads the core tables without XZ" "#43" \
+    "sed -i 's/ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET).buffered()).buffered(1 shl 16))/ZipInputStream(ctx.assets.open(CORE_ASSET).buffered())/' $K/PiperEngine.kt"
 run "#43 the APK deflates the xz data again" "#43" \
     "sed -i '/androidResources { noCompress += \"xz\" }/d' app/build.gradle.kts"
+run "#43 the whole eSpeak data could ship again" "#43" \
+    "sed -i 's/the whole eSpeak NG data would ship again/whatever/' app/build.gradle.kts"
 run "#44 unfinished Piper folders are never cleaned" "#44" \
     "sed -i '/PiperVoices.deleteUnfinished(ctx)/d' $K/InAppVoices.kt"
 run "#44 the clean-up decides outside the lock" "#44" \
@@ -267,13 +269,17 @@ run "#45 speakTest speaks without asking whenReady" "#45" \
 run "#45 Voice setup passes no gate" "#45" \
     "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
 run "#49 a compiled dictionary is not checked against the manifest" "#49" \
-    "perl -0pi -e 's/ \\|\\| made\\.length\\(\\) != dictionary\\.size \\|\\|\\n\\s*PiperVoices\\.hexDigest\\(made, MessageDigest\\.getInstance\\(\"SHA-256\"\\)\\) != dictionary\\.sha256//' $K/PiperEngine.kt"
-run "#49 the build ships the archive without compiling it first" "#49" \
-    "sed -i 's|\"\\\$BUILD/src/espeak-ng\" --compile=\"\\\$name\"|true|' tools/ci/espeak.sh"
-run "#49 a download is marked installed before eSpeak is set up" "#49" \
-    "sed -i 's/!PiperEngine.awaitEspeak(ctx)/false/' $K/PiperVoices.kt"
-run "#49 a rules .L line is cleaned like any other" "#49" \
-    "sed -i 's/(kind == \"rules\" and (line/(kind == \"rulesX\" and (line/' tools/ci/espeak.sh"
+    "sed -i 's/ || made.length() != one.dictSize//' $K/PiperEngine.kt"
+run "#49 the build does not compile eSpeak NG's sources first" "#49" \
+    "sed -i \"s/compiled from eSpeak NG's own sources is not/compiled/\" tools/ci/espeak-data.py"
+run "#49 a download is marked installed before its language is set up" "#49" \
+    "sed -i '/PiperEngine.awaitLanguage(ctx/d' $K/PiperVoices.kt"
+run "#49 English stops coming with every language" "#49" \
+    "sed -i 's/private const val SHARED_LANGUAGE = \"en\"/private const val SHARED_LANGUAGE = \"xx\"/' $K/PiperEngine.kt"
+run "#49 a downloaded file is not checked against the catalogue" "#49" \
+    "sed -i 's/PiperVoices.hexDigest(local, MessageDigest.getInstance(\"SHA-256\")) == need.sha256/true/' $K/PiperEngine.kt"
+run "#49 the language data comes from somewhere else" "#49" \
+    "sed -i 's|raw.githubusercontent.com/espeak-ng/espeak-ng/|example.invalid/|' $K/PiperEngine.kt"
 run "#50 onDone ends the utterance without the hand-over mark" "#50" \
     "sed -i 's/synchronized(chunkQueue) { !handingAhead \&\& ahead.get() == null/synchronized(chunkQueue) { ahead.get() == null/' $K/EasyVoiceTtsService.kt"
 run "#50 a queue-ahead pop does not mark the hand-over" "#50" \

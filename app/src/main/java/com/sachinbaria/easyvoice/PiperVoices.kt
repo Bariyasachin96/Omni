@@ -601,13 +601,18 @@ object PiperVoices {
                 // Cancel pressed meanwhile is honoured here, before the voice is
                 // marked installed (CancellationException below removes it).
                 ensureActive()
-                // And eSpeak NG's data, without which a voice of eSpeak phonemes
-                // cannot speak (2026-12-16): on a phone that never had it, its
-                // dictionaries are compiled now (PiperEngine.unpackEspeak, seconds
-                // on a slow phone), so "Downloaded" is never said of a voice that
-                // cannot speak yet. It runs on Piper's own thread, as every use of
-                // eSpeak NG does; a Cancel stops this wait, not the setup.
-                if (type != "text" && !PiperEngine.awaitEspeak(ctx)) {
+                // And eSpeak NG's data for this voice's language, without which a
+                // voice of eSpeak phonemes cannot speak: its language file and its
+                // dictionary come from eSpeak NG's own repository and are checked
+                // here, so "Downloaded" is never said of a voice that cannot speak
+                // yet (PiperEngine.ensureLanguage). English comes with every
+                // language, because eSpeak speaks an English word inside another
+                // language only while English's dictionary is there. It runs on
+                // Piper's own thread, as every use of eSpeak NG does; a Cancel stops
+                // this wait, not the setup.
+                val espeak = JSONObject(configFile(ctx, voice.key).readText())
+                    .optJSONObject("espeak")?.optString("voice", "").orEmpty()
+                if (type != "text" && !PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })) {
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
                     dir.deleteRecursively()
                     return@launch

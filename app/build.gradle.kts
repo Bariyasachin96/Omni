@@ -192,12 +192,14 @@ android {
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = libs.versions.cmake.get() } }
-    // THE eSPEAK NG DATA THE INBUILT PIPER VOICES NEED (owner, 2026-11-25):
-    // espeak/assets/piper/espeak-ng-data.zip.xz, written by tools/ci/espeak.sh (CI
-    // runs it in all three jobs, before Gradle) and gitignored. The app unpacks it
-    // into its own files the first time a Piper voice speaks. It is xz already, so
-    // the APK stores it as it is (noCompress): deflating it again saves nothing
-    // and costs a pass of inflate at every read.
+    // THE eSPEAK NG DATA THE INBUILT PIPER VOICES NEED (owner, 2026-11-25; split in
+    // two 2026-12-22, owner: "नहीं नहीं नहीं, डेटा हमें ऐप में नहीं रखना है"):
+    // espeak/assets/piper/espeak-ng-core.zip.xz and espeak-languages.txt.xz, written
+    // by tools/ci/espeak-data.py (CI runs it in all three jobs, before Gradle) and
+    // gitignored. The core is the tables every language shares; a language's own
+    // files are downloaded with the voice that needs them. Both are xz already, so
+    // the APK stores them as they are (noCompress): deflating them again saves
+    // nothing and costs a pass of inflate at every read.
     sourceSets.getByName("main").assets.srcDir("espeak/assets")
     androidResources { noCompress += "xz" }
     signingConfigs {
@@ -362,20 +364,6 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
-        // VERSION CURRENCY IS NOT A RULE, AND NO BUMP CAN SATISFY IT (2026-12-22).
-        // Three of lint's checks only ever say "a newer release exists":
-        // GradleDependency (a catalog library), NewerVersionAvailable
-        // (org.tukaani:xz) and AndroidGradlePluginVersion (the Gradle wrapper).
-        // Under warningsAsErrors each one is an ERROR, so an upstream release
-        // turns the accessibility job red without one line of this app
-        // changing: 23 of the 24 red runs in this repository are this check and
-        // nothing else -- Gradle 9.9.3 -> 9.9.4 (1045-1052), xz 1.12 -> 1.13
-        // (1053-1061), androidx.core 1.19.1 -> 1.20.0 (1062-1066) and
-        // androidx.activity 1.13.0 -> 1.13.1 (1069). The owner's rule is that no
-        // dependency version moves to make CI green, so the nag stops failing
-        // the build instead. Every check that looks at the CODE -- Android's own
-        // rules and every AndroidX library's -- stays an error.
-        disable.addAll(listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion"))
     }
 }
 // THE KOTLIN COMPILER (2026-09-24, 2026-10-08). Any compiler warning in app or
@@ -658,18 +646,26 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-// An APK without the eSpeak NG data would install and then never speak a Piper
+// An APK without the eSpeak NG tables would install and then never speak a Piper
 // voice, so assembling one fails instead. Only the asset-merging tasks check it:
 // compiling Kotlin (tools/check/gradle-compile.sh) does not need the data.
-// And the zip of the builds before 2026-12-11 must not ship beside the xz one
-// (2.0 MB twice): tools/ci/espeak.sh deletes it; this says so if it is back.
-val espeakDataZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip.xz")
-val espeakOldZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-data.zip")
+// And the whole-data archives of the builds before 2026-12-22 must not ship beside
+// the core one: tools/ci/espeak-data.py deletes them; this says so if they are back.
+val espeakCoreZip = layout.projectDirectory.file("espeak/assets/piper/espeak-ng-core.zip.xz")
+val espeakLanguages = layout.projectDirectory.file("espeak/assets/piper/espeak-languages.txt.xz")
+val espeakWholeData = listOf(
+    "espeak-ng-data.zip.xz",
+    "espeak-ng-data.zip",
+).map { layout.projectDirectory.file("espeak/assets/piper/" + it) }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
-    val zip = espeakDataZip
-    val old = espeakOldZip
+    val core = espeakCoreZip
+    val catalog = espeakLanguages
+    val old = espeakWholeData
     doFirst {
-        check(zip.asFile.isFile) { "eSpeak NG data is missing (" + zip.asFile + "): run tools/ci/espeak.sh" }
-        check(!old.asFile.exists()) { "an old eSpeak NG zip would ship twice (" + old.asFile + "): run tools/ci/espeak.sh" }
+        check(core.asFile.isFile) { "the eSpeak NG tables are missing (" + core.asFile + "): run tools/ci/espeak.sh" }
+        check(catalog.asFile.isFile) { "the eSpeak NG language catalogue is missing (" + catalog.asFile + "): run tools/ci/espeak.sh" }
+        for (file in old) check(!file.asFile.exists()) {
+            "the whole eSpeak NG data would ship again (" + file.asFile + "): run tools/ci/espeak.sh"
+        }
     }
 }

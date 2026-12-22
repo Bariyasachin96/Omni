@@ -980,14 +980,14 @@ if grep -q -- '--no_telemetry' tools/ci/ort/build.sh; then
   grep -A3 'android:name="ai.onnxruntime.TelemetryInitializer"' app/src/main/AndroidManifest.xml | grep -q 'tools:node="remove"' \
     || f43="$f43 the-telemetry-provider-is-back-but-its-natives-are-gone;"
 fi
-# The eSpeak NG data ships as a stored zip compressed with xz (2026-12-11: 9.2 ->
-# 7.2 MB), stored in the APK as it is, read through XZInputStream; the old zip
-# never ships beside it.
-grep -q 'zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED)' tools/ci/espeak.sh && grep -q 'xz -T1 -c --format=xz --check=crc64' tools/ci/espeak.sh \
-  || f43="$f43 the-eSpeak-data-is-not-a-stored-zip-in-xz;"
-printf '%s\n' "$pe" | grep -q 'ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz")' || f43="$f43 the-app-does-not-read-the-xz-data;"
+# The eSpeak NG tables ship as a stored zip compressed with xz (2026-12-22), stored
+# in the APK as it is, read through XZInputStream; the whole-data archives of the
+# builds before never ship beside it.
+grep -q 'zipfile.ZipFile(stored, "w", zipfile.ZIP_STORED)' tools/ci/espeak-data.py && grep -q -- '--check=crc64' tools/ci/espeak-data.py && grep -q -- '"-T1"' tools/ci/espeak-data.py \
+  || f43="$f43 the-eSpeak-tables-are-not-a-stored-zip-in-xz;"
+printf '%s\n' "$pe" | grep -q 'ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET)' || f43="$f43 the-app-does-not-read-the-core-xz;"
 grep -q 'noCompress += "xz"' app/build.gradle.kts || f43="$f43 the-APK-deflates-the-xz-data-again;"
-grep -q 'check(!old.asFile.exists())' app/build.gradle.kts || f43="$f43 the-old-eSpeak-zip-could-ship-beside-it;"
+grep -q 'the whole eSpeak NG data would ship again' app/build.gradle.kts || f43="$f43 the-whole-eSpeak-data-could-ship-again;"
 [ -z "$f43" ] \
   && ok "#43 a Piper voice ONNX Runtime cannot open is never installed; the smaller ONNX Runtime ships, checked" \
   || bad "#43$f43"
@@ -1096,47 +1096,55 @@ EOP
   && ok "#48 ONNX Runtime's telemetry classes are not kept, and its provider stays out of the manifest" \
   || bad "#48$f48"
 
-# --- 49. the eSpeak NG dictionaries ship as their sources (2026-12-16) -------
-# 2.04 MB less in every APK: the phone compiles them once with eSpeak NG's own
-# compiler into the build's files byte for byte. What keeps that true: the build
-# writes the manifest (each dictionary's SHA-256 and size) and compiles every
-# dictionary from the archive alone before it ships; the phone compiles with the
-# call `espeak-ng --compile` makes, checks size AND hash before it deletes the
-# sources, writes the version only after the whole setup, and sets the data up
-# after a download rather than at the first word.
+# --- 49. eSpeak NG's data: the tables ship, a language comes with its voice ----
+# 2026-12-22, owner: "नहीं नहीं नहीं, डेटा हमें ऐप में नहीं रखना है". The APK keeps only
+# the tables every language shares (eSpeak's build products, not in its repository);
+# a voice download fetches its language's file and dictionary sources from eSpeak
+# NG's own repository at the pinned commit, checks every file against the build's
+# catalogue, compiles the dictionary with eSpeak NG's own compiler and checks it
+# against the manifest's SHA-256 and size. English comes with every language, or an
+# English word inside another language is dropped. What keeps it true is checked
+# here, and both build-time proofs are checked by name.
 f49=""
-grep -q 'put("dictsource/manifest", manifest.encode("ascii"))' tools/ci/espeak.sh || f49="$f49 the-archive-has-no-manifest;"
-grep -q '"$BUILD/src/espeak-ng" --compile="$name"' tools/ci/espeak.sh && grep -q '\[ "$got" = "$hash" \]' tools/ci/espeak.sh \
-  || f49="$f49 the-build-does-not-compile-the-archive-before-it-ships;"
-ue=$(sed -n '/    private fun unpackEspeak(ctx: Context, dir: File) {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$ue" | grep -q 'PiperNative.espeakCompile(sourcePath, dictionary.name.toByteArray(Charsets.UTF_8))' || f49="$f49 the-phone-does-not-compile;"
-printf '%s\n' "$ue" | tr -d '\n' | grep -q 'if (status != 0 || made.length() != dictionary.size || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != dictionary.sha256)' \
+grep -q "compiled from eSpeak NG's own sources is not" tools/ci/espeak-data.py \
+  || f49="$f49 the-build-does-not-compile-eSpeak.s-sources-before-it-ships;"
+grep -q 'do not speak with their own' tools/ci/espeak-data.py \
+  || f49="$f49 the-build-does-not-speak-every-language-with-its-own-files;"
+grep -q 'ALWAYS = "en"' tools/ci/espeak-data.py || f49="$f49 English-does-not-come-with-every-language;"
+grep -q 'private const val SHARED_LANGUAGE = "en"' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
+  || f49="$f49 the-phone-does-not-add-English-to-every-language;"
+grep -q 'raw.githubusercontent.com/espeak-ng/espeak-ng/' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
+  || f49="$f49 the-language-data-does-not-come-from-eSpeak-NG.s-own-repository;"
+sl=$(sed -n '/    private fun install(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+printf '%s\n' "$sl" | grep -q 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
+  || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
+grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"
+printf '%s\n' "$sl" | tr -d '\n' | grep -q 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
   || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
-printf '%s\n' "$ue" | grep -q 'if (compiled != wanted) throw' || f49="$f49 a-missing-dictionary-passes;"
+printf '%s\n' "$sl" | tr -d '\n' | grep -q 'sources.deleteRecursively()' || f49="$f49 a-failed-install-leaves-its-sources;"
+# The marker is written only after the dictionary has been checked, so a language
+# that did not finish is never taken for one that did.
+printf '%s\n' "$sl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \
+  || f49="$f49 a-language-is-marked-ready-before-its-dictionary-is-checked;"
+# A phone that already has the data keeps it: the setup never deletes the directory.
 ee=$(sed -n '/    private fun ensureEspeak(ctx: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$ee" | tr -d '\n' | grep -q 'unpackEspeak(ctx, dir) *stamp.writeText(wanted)' || f49="$f49 the-version-is-written-before-the-setup-ends;"
+printf '%s\n' "$ee" | grep -q 'deleteRecursively' && f49="$f49 an-upgrade-wipes-the-data-a-voice-already-speaks-with;"
+printf '%s\n' "$ee" | tr -d '\n' | grep -q 'unpackCore(ctx, dir) *stamp.writeText(wanted)' || f49="$f49 the-version-is-written-before-the-tables-are-there;"
+# The tables are set up after a download, not at the voice's first word.
 sed -n '/    @JvmStatic fun prepare(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt | grep -q 'ensureEspeak(ctx)' \
-  || f49="$f49 the-first-word-waits-for-the-compile;"
+  || f49="$f49 the-first-word-waits-for-the-tables;"
 br=$(sed -n '/^Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(/,/^}/p' app/src/main/cpp/piper_bridge.c)
 printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByProperties(&select)' \
   && printf '%s\n' "$br" | grep -q 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
 grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile}' app/src/main/cpp/piper_bridge.c \
   || f49="$f49 espeakCompile-is-not-registered;"
-# The sources ship without what the compiler never reads (later the same day),
-# and the lines that must stay as they are stay: a rules line that starts with
-# "." (compile_lettergroup reads past a cut ".L" line -- Catalan's L11 holds
-# "/" and "voiced" because of it), and a list line with "(" or "$" before "//".
-grep -qF 'or (kind == "rules" and (line[:1] == b"." or line[:2] == b"\r."))' tools/ci/espeak.sh \
-  || f49="$f49 a-rules-directive-line-is-cleaned;"
-grep -qF 'or (kind != "rules" and cut >= 0 and (b"(" in line[:cut] or b"$" in line[:cut]))):' tools/ci/espeak.sh \
-  || f49="$f49 a-multi-word-or-keyword-list-line-is-cleaned;"
-# A download marks its voice installed only once eSpeak NG's data is set up (the
-# first one compiles the dictionaries), and that setup runs on Piper's own thread.
+# A download marks its voice installed only once its language's data is set up, and
+# that setup runs on Piper's own thread.
 sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
-  | awk '/PiperEngine.awaitEspeak\(ctx\)/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
-  || f49="$f49 a-voice-is-marked-installed-before-eSpeak-is-set-up;"
-sed -n '/    suspend fun awaitEspeak(context: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
-  | tr -d '\n' | grep -q 'synthHandler.post {.*ensureEspeak(ctx)' || f49="$f49 eSpeak-is-set-up-off-Piper's-thread;"
+  | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
+  || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up;"
+sed -n '/    suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
+  | tr -d '\n' | grep -q 'synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' || f49="$f49 the-language-data-is-set-up-off-Piper's-thread;"
 [ -z "$f49" ] \
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"

@@ -2689,3 +2689,54 @@ dictionaries are byte for byte the same on x86_64, x86_64 unsigned-char and i686
 each file with exactly the app's options (target flags, then a size-first file's own) and links with LTO and ICF.
 Measured and NOT taken: PPMd for the eSpeak archive (best 4,740,887 bytes against xz's 4,703,012, decoding 3-4 s against
 0.7), bzip2 (5,917,158), zstd -22 --long (5,318,814).
+
+## 69. eSpeak NG's data: the tables ship, a language comes with its voice
+
+Owner, 2026-12-22: *"नहीं नहीं नहीं, डेटा हमें ऐप में नहीं रखना है"* -- and, before it, the rule that no voice may regress.
+The APK carried the whole of eSpeak NG's data in one archive, 4,703,012 bytes. It now carries only what every language
+shares, and a language's own files arrive with the voice that needs them.
+
+**What stays, and why it cannot leave.** `assets/piper/espeak-ng-core.zip.xz`, 298,380 bytes: `phondata`, `phontab`,
+`phonindex`, `intonations` (709,332 bytes raw) and `voices/!v/*` (104 files, 51,289 raw). `phondata-manifest` is NOT in it:
+only `CompilePhonemeData` reads it and the phone compiles dictionaries, never phonemes (measured: without it eSpeak NG
+speaks every language exactly as with it; the same finding as `instinct/piper-assets-smaller`). The tables
+are eSpeak NG's own BUILD PRODUCTS -- they exist in no directory of its repository, only in a build -- and
+`espeak_Initialize` reads them before anything can speak. That is the whole of the fallback: no language data is bundled.
+
+**What leaves: 4,379,524 bytes.** 143 `lang/<group>/<code>` files (15,778 raw) and 118 dictionaries as their sources
+(35,400,821 raw) plus the manifest, which xz packed into the rest of the old archive.
+
+**Where a language comes from.** `assets/piper/espeak-languages.txt.xz` (25,108 bytes) is the catalogue the build writes:
+one `L` line per language -- its code, its language file, its dictionary, that dictionary's SHA-256 and size as the build
+compiled it, its source files -- and one `F` line per downloadable file with its path in eSpeak NG's repository
+(`espeak-ng-data/lang/<group>/<code>`, `dictsource/<name>`), its SHA-256 and size. A voice download calls `PiperEngine.ensureLanguage`, which fetches the voice's language file and its
+dictionary's sources from `raw.githubusercontent.com/espeak-ng/espeak-ng/<commit>/<path>` (the commit the APK was built
+against, `espeak-ng-data.version`), checks every byte against the `F` line, compiles the dictionary on the phone with
+eSpeak NG's own compiler (`espeakCompile`, the call `espeak-ng --compile` makes), checks the result against the `L`
+line's SHA-256 and size, deletes the sources, and only then writes `lang-<code>.ready`, whose content is that SHA-256.
+
+**English comes with every language.** eSpeak switches language per clause when that language's dictionary is present, so
+a Hindi voice reading "नमस्ते, Hello how are you?" says the English words in English -- and with only Hindi's data the
+clause comes out EMPTY (measured with espeak-ng from the same commit; the same for Gujarati, Russian, German). With
+English's dictionary beside the language's, every measured case is byte for byte what the full data made. The owner
+accepted the one trade this leaves: a THIRD language inside a voice no longer takes its clause over.
+
+**Nothing regresses on a phone that already speaks.** `ensureEspeak` never deletes a file it did not write: it unpacks
+the core tables only when they are missing or the version changed, so a phone that already has the whole data directory
+keeps it, and `ready` finds each installed language's dictionary already there (marker absent, hash equal) and downloads
+nothing. A language set up once is never downloaded again. Offline, a voice whose language is on the phone speaks
+exactly as before; a first-time download that cannot reach the network fails the voice's install (its folder is deleted,
+no marker is written, the sources of that attempt are deleted), so nothing is left half-installed and the screen says
+what happened.
+
+**Proven by the build, on every build** (`tools/ci/espeak-data.py`, both fatal): 118 of 118 dictionaries compiled from
+eSpeak NG's REPOSITORY sources -- the bytes the phone downloads -- are this build's dictionaries byte for byte; 146 of
+146 languages speak with only the core, their own files and English's, and the 40 with a sentence in
+`app/src/main/assets/piper/test_sentences.tsv` speak exactly what the full data speaks.
+
+**The danger this guards:** a catalogue missing one file (a `lang` file, a dictionary, its `extra/listx`) installs a
+voice that then says nothing or says it wrong, and a per-language download that skips English drops every English word
+inside another language. `invariants.sh` #49 checks the build's two proofs by name, that English is always added, that
+the repository is the source, that a downloaded file and a compiled dictionary are checked before use, that the marker
+follows the check, that an upgrade never wipes the data, and that a voice is marked installed only after its language
+is set up on Piper's thread; #43 checks the core is the same stored zip in xz.

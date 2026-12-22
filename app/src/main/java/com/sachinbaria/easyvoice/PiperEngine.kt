@@ -14,6 +14,8 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.os.HandlerCompat
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.nio.ShortBuffer
@@ -33,7 +35,8 @@ object PiperNative {
     @JvmStatic external fun espeakVoice(name: ByteArray): Int
     @JvmStatic external fun espeakPhonemes(text: ByteArray): ByteArray?
     // One dictionary compiled from its sources in `dir` (ends with the separator)
-    // into the data directory espeakInit named: 0 on success (PiperEngine.unpackEspeak).
+    // into the data directory espeakInit named: 0 on success
+    // (PiperEngine.ensureLanguage).
     @JvmStatic external fun espeakCompile(dir: ByteArray, name: ByteArray): Int
 }
 
@@ -439,19 +442,93 @@ object PiperEngine {
         }
     }
 
-    // eSpeak NG's data comes with the app (assets/piper/espeak-ng-data.zip.xz: a
-    // zip of STORED entries compressed whole with xz, tools/ci/espeak.sh) and is
-    // set up in files/piper/espeak once per version of it (unpackEspeak). A phone
-    // that set up this version before keeps what it has.
+    // eSPEAK NG'S DATA, IN TWO PARTS (owner, 2026-12-22: "नहीं नहीं नहीं, डेटा हमें ऐप में
+    // नहीं रखना है"). The tables EVERY language shares ship in the APK
+    // (assets/piper/espeak-ng-core.zip.xz, written by tools/ci/espeak-data.py): phondata,
+    // phontab, phonindex, intonations, plus the voice variants. phondata-manifest is not
+    // there: only eSpeak's own phoneme compile reads it, and a phone compiles dictionaries.
+    // They are eSpeak NG's own build products, not files in its repository, and eSpeak
+    // cannot start without them -- the one part that genuinely cannot leave the APK.
+    // What a LANGUAGE needs -- its language file and its dictionary's sources -- is
+    // downloaded when a voice of that language is downloaded (ensureLanguage), from
+    // eSpeak NG's own repository at the commit the APK was built against, each file
+    // checked by the SHA-256 the build wrote into assets/piper/espeak-languages.txt.xz,
+    // and the dictionary compiled on the phone by eSpeak's own compiler and checked
+    // against that manifest's SHA-256 and size.
+    private const val CORE_ASSET = "piper/espeak-ng-core.zip.xz"
+    private const val CATALOG_ASSET = "piper/espeak-languages.txt.xz"
+    private const val DATA_VERSION_ASSET = "piper/espeak-ng-data.version"
+    // eSpeak NG's own repository, at the commit espeak-ng-data.version names (the one
+    // Piper's build pins, so our phonemes stay Piper's phonemes).
+    private const val ESPEAK_REPO = "https://raw.githubusercontent.com/espeak-ng/espeak-ng/"
+    // Every language needs English's dictionary too: eSpeak switches language per clause
+    // when that language's dictionary is present, so a Hindi voice reading
+    // "नमस्ते, Hello how are you?" says the English words in English only while en_dict
+    // is there -- without it the clause comes out empty (measured with eSpeak NG from the
+    // same commit; docs/INVARIANTS.md, "the data a language needs").
+    private const val SHARED_LANGUAGE = "en"
+    private const val DOWNLOAD_TIMEOUT = 30_000
+
+    private class LanguageData(val code: String, val langFile: String, val dict: String,
+                               val dictSha256: String, val dictSize: Long, val sources: List<String>)
+    private class FileNeed(val path: String, val sha256: String, val size: Long)
+
+    // assets/piper/espeak-languages.txt.xz, written by the build: one L line per language
+    // (its code, language file, dictionary, the dictionary's SHA-256 and size as the
+    // build compiled it, its source files) and one F line per file the phone downloads
+    // (its path in eSpeak NG's repository, its SHA-256 and size).
+    private class Catalog(val languages: Map<String, LanguageData>, val files: Map<String, FileNeed>) {
+        fun language(code: String): LanguageData? = languages[code.lowercase()]
+    }
+
+    @Volatile private var catalogLoaded: Catalog? = null
+
+    private fun catalog(ctx: Context): Catalog {
+        catalogLoaded?.let { return it }
+        val languages = HashMap<String, LanguageData>()
+        val files = HashMap<String, FileNeed>()
+        XZInputStream(ctx.assets.open(CATALOG_ASSET).buffered()).buffered().use { input ->
+            input.bufferedReader().forEachLine { line ->
+                val f = line.trim().split(' ')
+                when {
+                    f.size >= 7 && f[0] == "L" -> {
+                        val sources = if (f[6] == "-") emptyList() else f[6].split(',')
+                        languages[f[1].lowercase()] = LanguageData(f[1], f[2], f[3], f[4], f[5].toLong(), sources)
+                    }
+                    f.size == 4 && f[0] == "F" -> files[f[1]] = FileNeed(f[1], f[2], f[3].toLong())
+                }
+            }
+        }
+        val loaded = Catalog(languages, files)
+        catalogLoaded = loaded
+        return loaded
+    }
+
+    private fun espeakDir(ctx: Context): File = File(ctx.filesDir, "piper/espeak")
+
+    // eSpeak NG's own layout: espeak_Initialize(<dir>) sets its data directory to
+    // <dir>/espeak-ng-data (speech.c, "%s/espeak-ng-data"), so the tables, the
+    // languages and the compiled dictionaries all live there, and the sources the
+    // compiler reads are kept beside it in <dir>/dictsource.
+    private fun dataDir(dir: File): File = File(dir, "espeak-ng-data")
+
+    private fun tablesHere(dir: File): Boolean = File(dataDir(dir), "phondata").isFile &&
+        File(dataDir(dir), "phontab").isFile && File(dataDir(dir), "phonindex").isFile &&
+        File(dataDir(dir), "intonations").isFile
+
+    // The tables, once per eSpeak NG version. A phone that already has them keeps them,
+    // including every phone that had the whole data before this change: nothing here
+    // deletes a file it did not write, so an upgrade never takes a language away from a
+    // voice that already speaks. The version file is written only after the tables are
+    // unpacked, so a setup that did not finish starts again.
     private fun ensureEspeak(ctx: Context): Boolean {
         if (espeakReady) return true
-        val dir = File(ctx.filesDir, "piper/espeak")
+        val dir = espeakDir(ctx)
         val stamp = File(dir, "version")
-        val wanted = ctx.assets.open("piper/espeak-ng-data.version").use { it.readBytes().decodeToString().trim() }
-        if (!stamp.isFile || stamp.readText().trim() != wanted) {
-            dir.deleteRecursively()
+        val wanted = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
+        if (!tablesHere(dir) || !stamp.isFile || stamp.readText().trim() != wanted) {
             dir.mkdirs()
-            unpackEspeak(ctx, dir)
+            unpackCore(ctx, dir)
             stamp.writeText(wanted)
         }
         val result = PiperNative.espeakInit(dir.absolutePath.toByteArray(Charsets.UTF_8))
@@ -464,17 +541,32 @@ object PiperEngine {
         return true
     }
 
-    // The eSpeak NG data set up for a download that is finishing
-    // (PiperVoices.download, 2026-12-16): on Piper's own synthesis thread, where
-    // every use of eSpeak NG runs, and awaited by the download, so a voice is
-    // marked installed only once it can speak. A Cancel ends the wait; the setup
-    // itself finishes and serves the next voice.
-    suspend fun awaitEspeak(context: Context): Boolean {
+    // The shared tables and the voice variants, written as they are (a stored zip
+    // compressed whole with xz, so it is read once).
+    private fun unpackCore(ctx: Context, dir: File) {
+        val base = dir.canonicalPath + File.separator
+        ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET).buffered()).buffered(1 shl 16)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val out = File(dir, entry.name)
+                if (!out.canonicalPath.startsWith(base)) continue
+                if (entry.isDirectory) { out.mkdirs(); continue }
+                out.parentFile?.mkdirs()
+                out.outputStream().use { zip.copyTo(it) }
+            }
+        }
+    }
+
+    // A language's data, set up for a download that is finishing (PiperVoices.download):
+    // on Piper's own synthesis thread, where every use of eSpeak NG runs, and awaited by
+    // the download, so a voice is marked installed only once it can speak. A Cancel ends
+    // the wait; the setup itself finishes and serves the next voice.
+    suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {
         val ctx = context.applicationContext
         return suspendCancellableCoroutine { waiting ->
             synthHandler.post {
                 val ready = try {
-                    ensureEspeak(ctx)
+                    ensureLanguage(ctx, espeakVoice)
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG data could not be set up: " + ex.toString())
                     false
@@ -484,74 +576,123 @@ object PiperEngine {
         }
     }
 
-    // THE DICTIONARIES COME AS THEIR SOURCES (2026-12-16, owner: "file size bhi
-    // kam ho"): 2.04 MB smaller in every APK than the compiled files, and the phone
-    // ends with the same files byte for byte. The data, read once, in order:
-    //   espeak-ng-data/...   the phoneme tables, voices and language files, as they
-    //                        are (all of them first);
-    //   dictsource/manifest  one line per dictionary: its name, the SHA-256 and the
-    //                        size of the file the build compiled, its source files;
-    //   dictsource/...       the sources, a dictionary's together, the largest first.
-    // eSpeak NG starts on the tables at the manifest, and each dictionary is
-    // compiled the moment its last source is written -- by eSpeak NG's own
-    // compiler, the call `espeak-ng --compile` makes (PiperNative.espeakCompile) --
-    // checked against the manifest, and its sources deleted, so the phone never
-    // holds more than one dictionary's sources (Russian's, 24.7 MB, the first). All
-    // 118 take about 1.3 s on a desktop, once per data version; the largest needs
-    // about 29 MB of memory meanwhile. A dictionary that does not come out as the
-    // build made it fails the whole setup (the version is not written, so the next
-    // try starts again): eSpeak NG never runs on a dictionary unlike Piper's.
-    // tools/verify/espeakdata runs this very code; tools/verify/espeakcompile
-    // proves the compiler gives the same bytes on bionic, 32- and 64-bit.
-    private class EspeakDictionary(val name: String, val sha256: String, val size: Long, val files: List<String>) {
-        var left = files.size
+    private fun ensureLanguage(ctx: Context, espeakVoice: String): Boolean {
+        if (!ensureEspeak(ctx)) return false
+        val dir = espeakDir(ctx)
+        val cat = catalog(ctx)
+        // A voice names its eSpeak voice in its config ("espeak": {"voice": "en-us"}),
+        // and every voice the app lists names one eSpeak knows. A name it does not know
+        // falls back to English rather than failing the download: eSpeak itself falls
+        // back to its default voice for a name it cannot resolve, so that is what the
+        // voice did before this change, and it still speaks.
+        val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
+        val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return false
+        if (!one.code.equals(named, ignoreCase = true))
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG has no language " + named + "; " + one.code + " is used")
+        val wanted = ArrayList<LanguageData>(2)
+        wanted.add(one)
+        if (one.code.lowercase() != SHARED_LANGUAGE) cat.language(SHARED_LANGUAGE)?.let { wanted.add(it) }
+        for (language in wanted) {
+            if (ready(dir, language)) continue
+            if (!install(ctx, dir, language, cat)) return false
+        }
+        // The voice this phone had set may have just gained its dictionary.
+        espeakVoiceSet = null
+        return true
     }
 
-    private fun unpackEspeak(ctx: Context, dir: File) {
+    // A language is ready when its marker says the dictionary the build compiled is the
+    // one on the phone: the SHA-256 is the marker's content, so a language set up once is
+    // never downloaded again -- not even after the app is updated, as long as the eSpeak
+    // NG version has not changed.
+    private fun ready(dir: File, one: LanguageData): Boolean {
+        val marker = File(dir, "lang-" + one.code + ".ready")
+        if (!marker.isFile || marker.readText().trim() != one.dictSha256) return false
+        if (one.dict == "-") return true
+        return File(dataDir(dir), one.dict + "_dict").length() == one.dictSize
+    }
+
+    private fun install(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {
+        val version = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
         val base = dir.canonicalPath + File.separator
         val sources = File(dir, "dictsource")
-        val sourcePath = (sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8)
-        var dictionaries: List<EspeakDictionary>? = null
-        val byFile = HashMap<String, EspeakDictionary>()
-        var compiled = 0
-        ZipInputStream(XZInputStream(ctx.assets.open("piper/espeak-ng-data.zip.xz").buffered()).buffered(1 shl 16)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val out = File(dir, entry.name)
-                if (!out.canonicalPath.startsWith(base)) continue
-                if (entry.isDirectory) { out.mkdirs(); continue }
-                if (entry.name == "dictsource/manifest") {
-                    val list = zip.readBytes().decodeToString().lines().filter { it.isNotBlank() }.map { line ->
-                        val fields = line.trim().split(' ')
-                        if (fields.size < 4) throw IOException("eSpeak NG manifest line: " + line)
-                        EspeakDictionary(fields[0], fields[1], fields[2].toLong(), fields.subList(3, fields.size))
-                    }
-                    for (dictionary in list) for (file in dictionary.files) byFile[file] = dictionary
-                    dictionaries = list
-                    // Every table is on the phone by now: they come first.
-                    val started = PiperNative.espeakInit(dir.absolutePath.toByteArray(Charsets.UTF_8))
-                    if (started != 0) throw IOException("eSpeak NG did not start: " + started)
-                    sources.mkdirs()
-                    continue
-                }
-                out.parentFile?.mkdirs()
-                out.outputStream().use { zip.copyTo(it) }
-                if (!entry.name.startsWith("dictsource/")) continue
-                val dictionary = byFile[out.name] ?: throw IOException("eSpeak NG source not in the manifest: " + entry.name)
-                if (--dictionary.left > 0) continue
-                val status = PiperNative.espeakCompile(sourcePath, dictionary.name.toByteArray(Charsets.UTF_8))
-                val made = File(dir, "espeak-ng-data/" + dictionary.name + "_dict")
-                if (status != 0 || made.length() != dictionary.size ||
-                    PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != dictionary.sha256)
-                    throw IOException("eSpeak NG dictionary " + dictionary.name + " did not come out as built (" + status + ")")
-                for (file in dictionary.files) File(sources, file).delete()
-                compiled++
+        try {
+            // 1. The language file and the dictionary's sources, each checked against the
+            //    SHA-256 and size the build wrote. A file already on the phone with those
+            //    bytes is not fetched again.
+            for (path in listOf(one.langFile) + one.sources) {
+                val need = cat.files[path] ?: throw IOException("no catalogue entry for " + path)
+                val local = if (path.startsWith("dictsource/")) File(sources, path.substringAfterLast('/'))
+                            else File(dir, path)
+                if (!local.canonicalPath.startsWith(base)) throw IOException("outside the data directory: " + path)
+                if (local.isFile && local.length() == need.size &&
+                    PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256) continue
+                fetch(ESPEAK_REPO + version + "/" + path, local, need)
             }
+            // 2. The dictionary, compiled here by eSpeak NG's own compiler -- the call
+            //    `espeak-ng --compile` makes -- and checked against the manifest, so the
+            //    phone never speaks with a dictionary unlike Piper's.
+            if (one.dict != "-") {
+                val status = PiperNative.espeakCompile((sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8),
+                    one.dict.toByteArray(Charsets.UTF_8))
+                val made = File(dataDir(dir), one.dict + "_dict")
+                if (status != 0 || made.length() != one.dictSize ||
+                    PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)
+                    throw IOException("eSpeak NG dictionary " + one.dict + " did not come out as built (" + status + ")")
+                for (path in one.sources) File(sources, path.substringAfterLast('/')).delete()
+            }
+            File(dir, "lang-" + one.code + ".ready").writeText(one.dictSha256)
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "eSpeak NG data for " + one.code + " is on the phone" }
+            return true
+        } catch (ex: Exception) {
+            // Nothing half-installed: this attempt's sources go and no marker is written,
+            // so the next try starts from the first byte. The language file, when it did
+            // arrive, is a file the catalogue vouches for and is kept.
+            sources.deleteRecursively()
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG data for " + one.code + ": " + ex.toString())
+            return false
         }
-        val wanted = dictionaries?.size ?: throw IOException("eSpeak NG data has no manifest")
-        if (compiled != wanted) throw IOException("eSpeak NG compiled " + compiled + " of " + wanted + " dictionaries")
-        sources.deleteRecursively()
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "eSpeak NG data set up: " + compiled + " dictionaries compiled" }
+    }
+
+    private fun fetch(url: String, local: File, need: FileNeed) {
+        local.parentFile?.mkdirs()
+        val part = File(local.parentFile, local.name + ".part")
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = DOWNLOAD_TIMEOUT
+            readTimeout = DOWNLOAD_TIMEOUT
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            val status = conn.responseCode
+            if (status != HttpURLConnection.HTTP_OK) throw IOException("HTTP " + status + " for " + url)
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            conn.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buffer = ByteArray(1 shl 16)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        digest.update(buffer, 0, read)
+                        out.write(buffer, 0, read)
+                        size += read
+                    }
+                }
+            }
+            if (size != need.size || hex(digest) != need.sha256) throw IOException("not the bytes the build wrote: " + url)
+            if (!part.renameTo(local)) throw IOException("could not write " + local)
+        } finally {
+            part.delete()
+            conn.disconnect()
+        }
+    }
+
+    private fun hex(digest: MessageDigest): String {
+        val bytes = digest.digest()
+        val out = StringBuilder(bytes.size * 2)
+        for (b in bytes) out.append("0123456789abcdef"[(b.toInt() shr 4) and 0xF]).append("0123456789abcdef"[b.toInt() and 0xF])
+        return out.toString()
     }
 
     // ----- text to phonemes to ids (Piper's own steps) ----------------------
@@ -1027,9 +1168,8 @@ object PiperEngine {
     @JvmStatic fun prepare(context: Context, key: String) {
         val ctx = context.applicationContext
         synthHandler.post {
-            // The eSpeak NG data is set up now, after the download, not at the
-            // voice's first word: on a phone that has never had it, its
-            // dictionaries are compiled first (unpackEspeak).
+            // The shared eSpeak NG tables are unpacked now, after the download, so
+            // the voice's first word never waits for them (PiperEngine.ensureEspeak).
             try {
                 if (configOf(ctx, key)?.phonemeType != "text") ensureEspeak(ctx)
             } catch (ex: Throwable) {
