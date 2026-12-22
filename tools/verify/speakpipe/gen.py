@@ -56,12 +56,18 @@ def lift(path, cls):
     # 2026-10-14, which also STARTED it) or by finishCallback (done() alone)
     end_fn = "finishCallback" if "    private fun finishCallback(" in t else "startAndFinish"
     funs = [fun(t, "    private fun startCallback("), fun(t, "    private fun " + end_fn + "("),
+            fun(t, "    private fun writeToCallback("),
             fun(t, "    private fun endSynthesis("), fun(t, "    private fun unlockSynthesis("),
             fun(t, "    private fun onEngineProcessGone("), fun(t, "    override fun onStop() {"),
             fun(t, "    inner class EngineWrapper(")]
     one = re.search(r"    private fun normPkg\(pkg: String\): String = .*\n", t).group(0)
     two = re.search(r"    private fun isSameEnginePkg\(one: String, other: String\): Boolean =\n.*\n", t).group(0)
-    members = "\n".join(funs) + "\n" + one + two
+    # THE DIRECT-PATH STATE (2026-12-23): startCallback and writeToCallback read these three, and the
+    # harness never lifted them, so the whole harness stopped compiling the moment the direct path
+    # landed on integration.
+    fields = "".join(re.search(r"    @Volatile private var " + n + r".*\n", t).group(0)
+                     for n in ("callbackRate", "callbackDirect", "callbackCarriesAudio"))
+    members = fields + "\n".join(funs) + "\n" + one + two
     members = members.replace("override fun onStop() {", "fun svcOnStop() {")
     members = re.sub(r"val stopExec: java\.util\.concurrent\.ThreadPoolExecutor =.*?prestartCoreThread\(\) \}\n",
                      "val stopExec = SimExec(this@" + cls + ", pkg)\n", members, flags=re.S)

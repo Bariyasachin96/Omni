@@ -501,10 +501,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isStopped || isFlushed) return false
             val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
             val bytes = ByteArray(n * 2)
-            for (i in 0 until n) {
-                val s = (pcm[offset + i] * scaled).toInt().coerceIn(-32768, 32767)
-                bytes[i * 2] = (s and 0xff).toByte()
-                bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+            // NO MULTIPLY AT 100% (owner, 2026-12-23). The gain is the per-voice share,
+            // ownParams[2] / 100, coerced to 0..1 just above, so this branch can only be
+            // entered at exactly 1.0 - and multiplying a short by 1.0f is exact for every
+            // one of the 65,536 values it can hold, so the bytes are identical either way.
+            // Below 1.0 the multiply stays, and on this path it is the ONLY place the
+            // per-voice share is applied: the request's own volume is AOSP's
+            // KEY_PARAM_VOLUME, on the client's track.
+            if (scaled == 1f) {
+                for (i in 0 until n) {
+                    val s = pcm[offset + i].toInt()
+                    bytes[i * 2] = (s and 0xff).toByte()
+                    bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+                }
+            } else {
+                for (i in 0 until n) {
+                    val s = (pcm[offset + i] * scaled).toInt().coerceIn(-32768, 32767)
+                    bytes[i * 2] = (s and 0xff).toByte()
+                    bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+                }
             }
             if (cb.audioAvailable(bytes, 0, bytes.size) != TextToSpeech.SUCCESS) return false
             offset += n
@@ -6026,15 +6041,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // probe or an engine's keep-alive). A pitch other than the
                 // request's own stays on the player, which is the only one of the
                 // two that can bend it. Everything else is unchanged.
+                // The per-voice volume only: the request's own volume is applied by
+                // AOSP to the client's track (KEY_PARAM_VOLUME), and applying it
+                // here as well would square it.
+                //
+                // AT 100% THERE IS NOTHING TO MULTIPLY (owner, 2026-12-23: "stop
+                // processing the same audio twice"). The sink exists to apply the
+                // per-voice share to every sample, and at 100% that share is 1, so
+                // writeToCallback takes a branch with no multiply at all. Below 100%
+                // the multiply stays: on this path it is the ONLY place the per-voice
+                // share is applied (the request's own volume is AOSP's, KEY_PARAM_VOLUME),
+                // so it is not duplication and removing it would change the sound. The
+                // direct path is therefore NOT gated on the volume: a voice with its own
+                // volume keeps the fast path rather than being sent back to the player.
+                val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
                 val direct = callback != null && callback.hasStarted() == false &&
                     kotlin.math.abs(ownPitch - 1f) < 0.001f &&
                     synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
                 if (direct) callbackDirect = true
-                // The per-voice volume only: the request's own volume is applied by
-                // AOSP to the client's track (KEY_PARAM_VOLUME), and applying it
-                // here as well would square it.
-                val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
                 var sink: ((ShortArray, Int) -> Boolean)? = null
+                // At 100% the sink still carries the sound to the callback, but it has no gain to
+                // apply: writeToCallback skips the per-sample multiply when the gain is 1.
                 if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
                 try {
                     PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
