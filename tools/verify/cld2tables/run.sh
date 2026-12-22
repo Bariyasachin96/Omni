@@ -45,6 +45,8 @@
 #
 #   run.sh            everything; exits 1 if a result contradicts the note
 #   EV_WORK=dir       scratch directory (default $TMPDIR/ev-verify-cld2tables)
+#   EV_COMPILE_ONLY=1 build every variant, then stop before anything is measured
+#                     (what tools/check's compile gate does with every run.sh)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -53,6 +55,12 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-cld2tables
 [ -d "$CPP/cld2_src/internal" ] || { echo "clone CLD2 into app/src/main/cpp/cld2_src first"; exit 2; }
 rm -rf "$WORK"
 mkdir -p "$WORK"
+# THE BYTE COUNTS NEED size, AND IT IS NOT PART OF THE TOOLCHAIN THIS PROJECT
+# PROVISIONS (2026-12-23). It is binutils; when it is absent every call below
+# prints nothing, every object would report 0 bytes, and the table's first
+# column would be a column of zeros with nothing failing. Say so here instead.
+command -v size >/dev/null 2>&1 \
+  || { echo "size (binutils) is not on PATH: the per-table byte counts cannot be measured"; exit 2; }
 
 CORPUS="$WORK/corpus.txt"
 python3 "$HERE/gen_corpus.py" "$ROOT/app/src/main/assets/piper/test_sentences.tsv" > "$CORPUS"
@@ -123,17 +131,13 @@ variant() {
   echo "$dir"
 }
 
-echo "== table inventory (bytes of .rodata per translation unit, one ABI)"
+echo "== building CLD2 six times: the app's own source list, and five variants"
 build base "$CPP/cld2_src"
-for o in "$WORK"/base/*.o; do
-  b=$(size -A "$o" | awk '$1 ~ /^\.rodata/ {s += $2} END {print s + 0}')
-  [ "$b" -ge 1000 ] && printf '   %-42s %9d\n' "$(basename "$o" .o)" "$b"
-done
-printf '   %-42s %9d\n' "TOTAL" \
-  "$(size -A "$WORK"/base/*.o | awk '$1 ~ /^\.rodata/ {s += $2} END {print s + 0}')"
-
-echo
-echo "== emptying one table at a time"
+# THE SAME SOURCES BUILT TWICE, INTO TWO FILES (2026-12-23). The determinism
+# check below used to read base.txt twice -- `if base != load("base")` after
+# `base = load("base")` -- so it compared a file with itself and could never
+# fire. What has to agree is two independent runs, so there are two of them.
+build base2 "$CPP/cld2_src"
 
 d=$(variant octa cld2_generated_deltaocta0122.cc cld2_generated_distinctocta0122.cc)
 stub "$d/internal/ev_stub_octa.cc" kDeltaOcta_obj kDeltaOcta_obj2 kDistinctOcta_obj kDistinctOcta_obj2
@@ -152,8 +156,32 @@ d=$(variant compact cld2_generated_quad0122.cc cld2_generated_deltaocta0122.cc \
       cld_generated_cjk_delta_bi_32.cc)
 build compact "$d" 1
 
+# THE COMPILE GATE RUNS EVERY tools/verify/*/run.sh WITH EV_COMPILE_ONLY=1 AND
+# EXPECTS IT TO STOP ONCE IT HAS BUILT (2026-12-23). Without this line the gate
+# pays for six CLD2 builds and five 703-text probe runs on every push that
+# touches app/** or tools/verify/**, to find out whether the tree compiles.
+# Everything above is build; everything below measures. Written as an `if`
+# rather than `[ ... ] && exit 0`, which returns 1 when the variable is unset
+# and would end the whole run at the guard under `set -e`.
+if [ "${EV_COMPILE_ONLY:-0}" = 1 ]; then
+  echo "EV_COMPILE_ONLY=1: every variant is built, nothing measured"
+  exit 0
+fi
+
+echo
+echo "== table inventory (bytes of .rodata per translation unit, one ABI)"
+for o in "$WORK"/base/*.o; do
+  b=$(size -A "$o" | awk '$1 ~ /^\.rodata/ {s += $2} END {print s + 0}')
+  [ "$b" -ge 1000 ] && printf '   %-42s %9d\n' "$(basename "$o" .o)" "$b"
+done
+printf '   %-42s %9d\n' "TOTAL" \
+  "$(size -A "$WORK"/base/*.o | awk '$1 ~ /^\.rodata/ {s += $2} END {print s + 0}')"
+
+echo
+echo "== emptying one table at a time"
+
 python3 - "$WORK" <<'PY'
-import os, sys
+import os, subprocess, sys
 work = sys.argv[1]
 texts = [l.rstrip("\n") for l in open(os.path.join(work, "corpus.txt"), encoding="utf-8")]
 
@@ -166,26 +194,43 @@ def calls(line):
     return [p.split() for p in line.split(" |")]
 
 
-# bytes each variant removes: base .rodata minus the variant's
+# bytes each variant removes: base .rodata minus the variant's. A size that
+# fails or prints nothing is an ERROR, not a zero: an all-zero column would say
+# "these tables cost nothing" and pass (2026-12-23).
 def rodata(name):
     total = 0
-    for f in os.listdir(os.path.join(work, name)):
-        if f.endswith(".o"):
-            out = os.popen("size -A %s" % os.path.join(work, name, f)).read()
-            for line in out.splitlines():
-                p = line.split()
-                if p and p[0].startswith(".rodata"):
-                    total += int(p[1])
+    for f in sorted(os.listdir(os.path.join(work, name))):
+        if not f.endswith(".o"):
+            continue
+        path = os.path.join(work, name, f)
+        r = subprocess.run(["size", "-A", path], capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            sys.exit("size -A %s failed: %s" % (path, (r.stderr or "no output").strip()))
+        for line in r.stdout.splitlines():
+            p = line.split()
+            if p and p[0].startswith(".rodata"):
+                total += int(p[1])
     return total
 
 
 base = load("base")
-if base != load("base"):
-    sys.exit("base run is not deterministic")
+# TWO BUILDS OF THE SAME SOURCES, not one file read twice (2026-12-23).
+base2 = load("base2")
+if len(base) != len(base2):
+    sys.exit("the two base builds disagree on how many texts they answered: %d against %d"
+             % (len(base), len(base2)))
+if base != base2:
+    sys.exit("base run is not deterministic: two builds of the same sources answer differently")
 base_rodata = rodata("base")
 rows = []
 for name, expect_change in (("octa", True), ("cjkbi", False), ("cjkcjk", True), ("compact", True)):
     other = load(name)
+    # A SHORT OUTPUT IS A FAILURE, NOT A SHORTER COMPARISON (2026-12-23): zip()
+    # stops at the shorter side, so a variant that answered fewer texts used to
+    # be compared on its prefix and reported fewer differing texts than the
+    # truth -- which reads as "this table matters less than it does".
+    if len(other) != len(base):
+        sys.exit("%s answered %d texts against base's %d" % (name, len(other), len(base)))
     stat = {"summary": 0, "lang3": 0, "pct": 0, "score": 0, "rel": 0}
     texts_differing = 0
     examples = []
@@ -193,7 +238,10 @@ for name, expect_change in (("octa", True), ("cjkbi", False), ("cjkcjk", True), 
         if x == y:
             continue
         texts_differing += 1
-        for fx, fy in zip(calls(x), calls(y)):
+        fx, fy = calls(x), calls(y)
+        if len(fx) != len(fy):
+            sys.exit("%s, text %d: %d calls against base's %d" % (name, i, len(fy), len(fx)))
+        for fx, fy in zip(fx, fy):
             unit = fx[0].startswith("unit")
             # unit: 0 unit 1 summary 2 lang3 3 pct 4 score 5 rel 6 textbytes
             # win : 0 win  1 lang3   2 pct  3 score 4 rel  5 textbytes
