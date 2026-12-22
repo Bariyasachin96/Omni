@@ -225,10 +225,16 @@ class TtsMeasureTest {
     // a starvation.
     private class Spoken(val startCbMs: Long, val firstHeadMs: Long, val endCbMs: Long,
                          val underruns: Int, val headFrames: Int, val rate: Int, val bufferFrames: Int,
-                         val freshTrack: Boolean)
+                         val freshTrack: Boolean, val underrunsBefore: Int)
 
     // PiperEngine's own player, and its track: the utterance is played on it (Request.sink is null
     // here), so this is the buffer under test. Reflection keeps the production class untouched.
+    private fun piperPlayer(): InAppPlayer? = try {
+        val f = PiperEngine::class.java.getDeclaredField("player")
+        f.isAccessible = true
+        f.get(PiperEngine) as? InAppPlayer
+    } catch (_: Throwable) { null }
+
     private fun playingTrack(): AudioTrack? = try {
         val f = PiperEngine::class.java.getDeclaredField("player")
         f.isAccessible = true
@@ -255,6 +261,7 @@ class TtsMeasureTest {
             override fun onError(utteranceId: String?) { error.set(TextToSpeech.ERROR); done.countDown() }
             override fun onError(utteranceId: String?, errorCode: Int) { error.set(errorCode); done.countDown() }
         }
+        val underrunsBefore = playingTrack()?.let { try { it.underrunCount } catch (_: Throwable) { 0 } } ?: 0
         val firstHead = AtomicLong(0)
         // The head when this utterance began. A track is reused between utterances, so the head is a
         // track-lifetime counter: the frames THIS utterance rendered are the difference, and "first
@@ -295,7 +302,7 @@ class TtsMeasureTest {
         val endCb = (ended.get() - t0) / 1_000_000
         val begin = if (headAtBegin.get() < 0) 0 else headAtBegin.get()
         return Spoken(startCb, headMs, endCb, underruns.get(), head.get() - begin, rate.get(),
-            bufferFrames.get(), begin == 0)
+            bufferFrames.get(), begin == 0, underrunsBefore)
     }
 
     @Test
@@ -324,6 +331,39 @@ class TtsMeasureTest {
                 assertTrue("$what never rendered a frame on its track", s2.firstHeadMs >= 0)
             }
         }
+        PiperEngine.release(1L)
+    }
+
+    // ----- 3. THE BUFFER: the platform minimum against the old 100 ms floor --
+
+    // THE OWNER'S RULE IS NO GLITCH IN EXCHANGE FOR A SMALLER BUFFER (2026-12-23). Run 51151894576
+    // counted four underruns in about nine seconds of speech on the platform-minimum track, so before any
+    // decision the same utterances are spoken on the same device in the same boot, once at the platform
+    // minimum and once at the old 100 ms floor, and the platform's own underrun count is read for each.
+    // If both run dry, the writer stalls; if only the small one does, the buffer is the cause.
+    @Test
+    fun theBufferAgainstUnderruns() {
+        onlyWhenAsked()
+        ensureVoice()
+        val player = piperPlayer()
+        assertNotNull("PiperEngine has no player to measure", player)
+        var rate = 16000
+        for (phase in listOf("platformMinimum", "hundredMs")) {
+            player!!.dropTrackForTest()
+            player.bufferFramesForTest = if (phase == "platformMinimum") 0 else rate / 10
+            val label = speakAndTime("Settings", phase + "-label")
+            if (label.rate > 0) rate = label.rate
+            val sentence = speakAndTime("Easy Voice speaks this sentence on the phone.", phase + "-sentence")
+            for ((what, s2) in listOf("label" to label, "sentence" to sentence)) {
+                val ms = if (s2.rate > 0) s2.bufferFrames * 1000.0 / s2.rate else -1.0
+                log("buffer phase=" + phase + " " + what + ": bufferFrames=" + s2.bufferFrames +
+                    " bufferMs=" + String.format("%.1f", ms) +
+                    " underrunsDuringUtterance=" + (s2.underruns - s2.underrunsBefore) +
+                    " underrunsCumulative=" + s2.underruns +
+                    " onStartCallback=" + s2.startCbMs + "ms onDoneCallback=" + s2.endCbMs + "ms")
+            }
+        }
+        player.bufferFramesForTest = 0
         PiperEngine.release(1L)
     }
 
