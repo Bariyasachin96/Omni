@@ -1,0 +1,21 @@
+ASK THIS RUN TO BUILD THE ONNX RUNTIME FROM SOURCE AND COMMIT IT BACK.
+
+A dispatched build normally REUSES the prebuilt ONNX Runtime for its key
+(prebuilt/README.md) and never compiles one. With this file present, a run that
+builds the ORT from source commits the result here, under its key, with the
+audit's evidence and a sha256 of every file, and deletes this file in the same
+commit -- so it happens once and the branch goes back to being fast.
+
+It is committed when the ONNX Runtime inputs have deliberately changed (a new
+release, a new NDK, ops.config, the flags) and the repository has no artifact for
+the new key yet. The run prints both numbers: the source build it paid, and the
+prebuilt path it then timed in the same job.
+
+Nothing is released, tagged or published by this: it is a commit on the branch
+that ran, made with the job's own token.
+
+THIS ONE (2026-12-23): CMake moved 4.1.2 -> 4.4.5 with instinct/deps-cmake, which
+changes the key to ort-1.32.0-ndk30.0.16248370-cmake4.4.5-api24-<hash>. The
+repository still holds only the cmake4.1.2 prebuilt, so every integration build
+would compile the ORT again (43-minute build jobs, measured in run #1139 on
+instinct/deps-cmake). This run compiles it once and commits it back.
