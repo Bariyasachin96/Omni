@@ -93,6 +93,7 @@ class TtsMeasureTest {
         o.setIntraOpNumThreads(2)
         o.setInterOpNumThreads(1)
         o.setOptimizationLevel(level)
+        o.setCPUArenaAllocator(false)
         o.setMemoryPatternOptimization(false)
         o.addConfigEntry("session.intra_op.allow_spinning", "0")
         o.addConfigEntry("session.inter_op.allow_spinning", "0")
@@ -118,7 +119,7 @@ class TtsMeasureTest {
 
     // What one run of the model produced, as samples: the comparison is on these.
     private fun samples(result: OrtSession.Result): ShortArray {
-        val first = result.get(0).get() as OnnxTensor
+        val first = result.get(0) as OnnxTensor
         val buf = first.floatBuffer
         val floats = FloatArray(buf.remaining()) { buf.get() }
         // The same scaling PiperEngine.level() does, so the comparison is of the sound the app would play.
