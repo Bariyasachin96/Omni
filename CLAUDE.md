@@ -10,31 +10,41 @@
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
 ## THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22)
-The owner asked for the Piper engine to be properly good on Android, and for the reading itself to be right in Hindi and
-English. A Piper voice reads eSpeak NG's phonemes and there is no engine after it to repair anything, so the text is the
-last place a pronunciation can be fixed -- and the phonemes are where a defect can be *proved* instead of argued about.
+The owner asked for the Piper engine to be properly good on Android and for the reading itself to be right in Hindi and
+English, then for a library to do the job wherever one already does it: *"wherever a library or component already does
+the job, use it instead of hand-written code, and adding a new dependency is allowed if it removes hand-written code."*
+A Piper voice reads eSpeak NG's phonemes and there is no engine after it to repair anything, so the text is the last place
+a pronunciation can be fixed -- and the phonemes are where a defect can be *proved* instead of argued about.
 
-- **The harness that measures it: `tools/verify/speechtext/run.sh`.** It slices the REAL `tts_engine_core.cpp`
-  (`make_core_inc.py --until buildMixChunks`) and runs the REAL eSpeak NG at the commit the APK carries, through the same
-  three calls `piper_bridge.c` makes, in the voice each chunk's language selects. It prints the IPA of every chunk, runs
-  the cases twice -- with and without the rules below -- and `check.py` holds what each case must sound like AND asserts
-  that the run without the rules gets it wrong. 20 cases, about 15 s including eSpeak NG's own build.
-- **Three defects it found, each with the IPA beside it.** (1) *An abbreviation's full stop ends the sentence*:
-  "डॉ. शर्मा आए।" came out as `ɖˈɔ` + a sentence end + `ʃˈʌrmaː ˈaːeː` -- a name read as a sentence of its own -- and
-  "कि.मी." as `kˈɪ` and `mˈi`; in English "No. 5" is `nˈoʊ` + a full stop + `fˈaɪv`, "Rd." is the letters R D, and even
-  "Dr.", which eSpeak pronounces, ends the sentence after it. (2) *A numeric date is read as the word "slash"*:
-  "तारीख 22/12/2026 है।" was `bˈaːis (en)slˈaʃ(hi) bˈaːɾəh (en)slˈaʃ(hi) ...` -- English words inside a Hindi sentence,
-  and nothing saying it is a date. (3) *₹ is silent*: "₹500" was read "five hundred" with no currency at all, and
-  eSpeak's own Hindi decimal word is `dˌəsəmlo` instead of दशमलव (`dˈʌʃəmˌələʋ`).
-- **Where the fix lives: `app/src/main/cpp/piper_text.h`,** included by `piper_bridge.c` and called from
-  `PiperEngine.phonemize` (`PiperNative.prepareText`) on every chunk before `espeakPhonemes`. It is in the PIPER library,
-  so the detector core's PGO profile and every harness that links it are untouched. Rules: 16 Devanagari and 14 English
-  entries, each abbreviation expanded to the word it stands for (with the mark), dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy and yyyy-mm-dd
-  written out as day, month name in the text's own script, year, ₹ as रुपये/rupees, and a Devanagari decimal as
-  `12 दशमलव 5`. Nothing is rewritten that eSpeak already reads correctly: "$500" ("five hundred dollars"), "12.5" in
-  English, "10:30", "1,00,000" ("ek lakh"), "%", and the danda are all left alone, and the harness keeps them so.
-- **The cost is one JNI crossing per chunk** and nothing else: `prepareText` returns NULL when nothing in the text
-  needed changing, which is the common case, and the bytes go to eSpeak as they already were.
+- **The three defects, each with the IPA beside it** (`tools/verify/speechtext`, which prints the app's own chunks through
+  the real eSpeak NG at the commit the APK carries). (1) *An abbreviation's full stop ends the sentence*: "डॉ. शर्मा आए।"
+  came out as `ɖˈɔ` + a sentence end + `ʃˈʌrmaː ˈaːeː`, "कि.मी." as `kˈɪ` and `mˈi`; in English "No. 5" is `nˈoʊ` + a
+  full stop + `fˈaɪv`, "Rd." the letters R D, and even "Dr." ends the sentence after it. (2) *A numeric date is read as
+  the word "slash"*: "तारीख 22/12/2026 है।" was `bˈaːis (en)slˈaʃ(hi) bˈaːɾəh (en)slˈaʃ(hi) ...`. (3) *₹ is silent and
+  eSpeak's Hindi decimal word is wrong*: "₹500" was "five hundred" with no currency, and "12.5" was `dˌəsəmlo` instead
+  of दशमलव (`dˈʌʃəmˌələʋ`).
+- **Where the fix lives: `app/src/main/java/com/sachinbaria/easyvoice/PiperText.kt`, in KOTLIN, because android.icu is
+  the platform's locale data and ICU4C is not in the NDK's public API.** `PiperEngine.phonemize` calls
+  `PiperText.prepare(text, localeOfVoice(key, config))` before `espeakPhonemes`, in the voice's own locale ("hi_IN-rohan-
+  medium" -> hi_IN), so a Marathi, Gujarati or Bengali voice gets ITS month names. The native side takes plain text again:
+  `piper_bridge.c` no longer rewrites anything and the C header this started as is deleted.
+- **What android.icu does, and what it cannot.** Dates: `SimpleDateFormat` parses dd/mm/yyyy (and dd-mm-yyyy,
+  dd.mm.yyyy, yyyy-mm-dd) and writes "d MMMM yyyy", with Latin digits forced by `ULocale.setKeywordValue("numbers",
+  "latn")` because every eSpeak voice reads those. Currency and decimals: `NumberFormat` formats the amount in the
+  locale's own grouping and digits. Word starts: `BreakIterator`, so an abbreviation after a danda, an em dash or a quote
+  still starts a word. What NO library does: recognise a date inside free text, expand an abbreviation for speech, or give
+  the *spoken* word for a currency or a decimal point -- ICU formats "₹500.00" and 12.5, it does not say "रुपये" or
+  "दशमलव". Those three stay ours: the 30-entry abbreviation table (16 Devanagari, 14 English), the two currency words,
+  and the one decimal word.
+- **Nothing eSpeak already reads correctly is rewritten**, and the harness keeps a case for each: "$500" ("five hundred
+  dollars"), "12.5" in English, "10:30", "1,00,000" ("ek lakh"), "%", the danda, "3/4" and "10-12" (not dates), and
+  "no." at the end of a sentence.
+- **Proved twice, and the two cannot drift.** `app/src/androidTest/.../PiperTextTest.kt` runs the rules on an emulator in
+  CI (the accessibility job's `connectedDebugAndroidTest`) and holds the exact text each case must produce, because
+  android.icu only exists on a device. `tools/verify/speechtext` then phonemises BOTH the raw text and that same expected
+  text with the real eSpeak NG and asserts the raw run gets the same cases wrong -- 22 cases, about 50 s including
+  eSpeak NG's own build. Its `cases.tsv` third column IS the emulator test's expectation, so a change to one without the
+  other fails.
 
 ## THE ONNX RUNTIME IS BUILT ONCE AND KEPT, NOT REBUILT ON EVERY RUN (owner, 2026-12-22, latest)
 The owner's request: *"there must be a way around this -- build it once, keep the result, and reuse it, or have a
