@@ -626,27 +626,53 @@ moves to make CI green. Every check that looks at code stays an error.
 These were found by scanning and are not yet entries; each needs reading before
 it can be classified.
 
-### J-42 — Piper's download path
-`PiperVoices.kt`, `PiperEngine.kt` (`DOWNLOAD_TIMEOUT = 30_000`, the `.part`
-files, `adoptSherpaVoices`, `deleteUnfinished`). The timeout and the
-take-back need the same treatment as J-22 (an event where one exists), and the
-adoption of sherpa-onnx's folder is a migration that should be retired once no
-installation can hold it.
+### J-42 — Piper's download path: verified, one untidy corner
+`PiperVoices.kt:736-790` (`fetch`), `:379-393` (`open`, `answered`), `:443`
+(`deleteUnfinished`), `:835` (`adoptSherpaVoices`).
+**Verified 2026-12-23** the mechanism is proper, not a workaround: every file is
+fetched into `<name>.part`, its byte count and hash (MD5, SHA-256 or git's blob
+SHA-1, whichever the source publishes) checked against the source's own record,
+and only then renamed into place; a short body is reported as the connection
+rather than as a damaged file; cancellation is checked per 64 KiB read;
+`deleteUnfinished` removes a folder that has no `voice.json`, so a killed
+download is never read.
+**The one untidy corner** the two timeouts at `:383-384` are bare numbers (20 s
+connect, 30 s read) with nothing saying where they come from. They are not a
+workaround, but they are the kind of constant the next person will change
+blindly.
+**Also** `adoptSherpaVoices` (`:835`) is a migration from a build that shipped
+sherpa-onnx under Piper's name; it should be retired once no installation can
+hold those folders, which is a dated decision rather than a fix.
+**State** OPEN (small: name the two timeouts, and date the migration)
 
 ### J-43 — Per-app routing
 `PerAppScreens.kt`, `LangStore.perAppSetups`, the `app_<pkg>_*` keys. The
 one-voice-per-app design's keys are still read (J-07); whether the whole route is
 still needed, and whether it duplicates the per-language list, is unread.
 
-### J-44 — The engine result activities
-`EngineActivities.kt` (`CheckVoiceData`, `GetSampleText`) keep
-`CHECK_VOICE_DATA_PASS` on every path, with a comment explaining it. Unverified
-whether the "always pass" answer hides a real failure.
+### J-44 — The engine result activities: not a jugaad
+`EngineActivities.kt:1-45`.
+`CheckVoiceData` answers `CHECK_VOICE_DATA_PASS` on every path deliberately: an
+empty language list is a state its callers already handle, and answering FAIL
+would be a new outcome that tells the caller to install voice data the app
+declares no activity for. The body is guarded so a throw cannot put an "app has
+stopped" dialog on somebody else's screen, which for a blind user is the worst
+kind of noise. `GetSampleText` answers `LANG_NOT_SUPPORTED` with no sentence on
+the owner's instruction, and the AOSP Settings path that reads it is quoted in
+the file.
+**State** NOT A JUGAAD
 
-### J-45 — The permission asks on the main screen
-`MainActivity.kt` asks for `POST_NOTIFICATIONS` once per installation and the
-usage-access setting for app routing. Whether the ask is tied to the switch that
-needs it, and what happens when it is refused, is unread.
+### J-45 — The permission asks: read, one question left
+`MainActivity.kt:109-260` asks for `POST_NOTIFICATIONS` once per installation,
+and only when announcements are configured and switched on; the comment records
+why the framework's own `areNotificationsEnabled()` is not enough (a permission
+request clears it). `PerAppScreens.kt:202-231` explains the usage-access route:
+`PACKAGE_USAGE_STATS` is appop-gated, so the Settings screen is the only way to
+grant it, and the file says so.
+**The one question left** what the screens say when either is refused is not
+read; if a refused permission leaves a switch that looks on and does nothing,
+that is an entry.
+**State** NOT A JUGAAD (open question recorded)
 
 ### J-46 — The native core's own workarounds
 `tts_engine_core.cpp` (3,643 lines): the segmenter, the detectors and the Java
