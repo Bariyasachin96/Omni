@@ -1,0 +1,78 @@
+# A HARNESS THAT NO LONGER COMPILES IS A GATE THAT HAS QUIETLY STOPPED GATING
+# (2026-12-23). Every tools/verify harness must still build against this tree.
+# They lift the app's own code and compile it, so a change on the speaking path
+# can leave the harness that would prove it broken, and nobody finds out until
+# someone wants its answer - three times in eight days (docs/jugaad.md J-49).
+#
+# This job BUILDS and never runs: no emulator, no device, no APK, no scenario.
+# The build recipe stays in each harness's run.sh (it stops at EV_COMPILE_ONLY=1);
+# this job owns no second recipe, only the tools the harnesses expect.
+#
+# It runs on a push rather than nightly because the rot is created by the commit
+# that moves the code: the red build has to land on that commit.
+#
+# WHAT IT FOUND ON ITS FIRST RUN, which is why it exists (2026-12-23): 33 of the
+# 64 harnesses built, and the failures were three different kinds of rot at once.
+# Two harnesses were lifting functions that no longer exist (enginefinder calls
+# EasyVoiceLogger.error; inappplayer's driver still declares the Item members the
+# player dropped), and two were reading an archive the app retired when the eSpeak
+# data was split (espeakcompile and espeakdata, both deleted rather than ported -
+# see docs/jugaad.md J-49). The rest were the job's own toolchain: CLD2's
+# generated tables under a newer g++, and one harness whose usage line sat above
+# its compile.
+name: harness compile
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'app/**'
+      - 'tools/verify/**'
+      - 'tools/ci/harness-compile.sh'
+      - 'tools/bootstrap.sh'
+      - 'gradle/libs.versions.toml'
+      - 'tools/ci/clone-cld2.sh'
+      - 'tools/ci/espeak.sh'
+      - '.github/workflows/harness-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # fetch-depth: 0 because five harnesses read an old commit of the app's own
+      # source (git show <sha>:file) to compare the tree against it; a depth-1 clone
+      # made them fail with "invalid object name" rather than a compile error.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          # 21, the JDK the other jobs use. The harnesses ask kotlinc for
+          # -jvm-target 17, which this compiles.
+          distribution: temurin
+          java-version: '21'
+      - name: the harnesses' tools, from the version catalog
+        run: bash tools/bootstrap.sh --harness-tools
+      # Two harnesses read the repo's own build inputs rather than a library:
+      # the CLD2 sources the native core compiles, and eSpeak NG's data. Both
+      # come from the scripts the build uses, so a runner is in the same state
+      # as a developer who has run tools/bootstrap.sh.
+      - name: the inputs those harnesses build from
+        run: |
+          bash tools/ci/clone-cld2.sh
+          bash tools/ci/espeak.sh
+      # modelfmt reads a Piper voice with onnx; that is the harness's own documented
+      # requirement, not something this job invents.
+      - name: the python packages one harness needs
+        run: python3 -m pip install --quiet -r tools/verify/modelfmt/requirements.txt
+      - name: build every harness, run none
+        run: bash tools/ci/harness-compile.sh
