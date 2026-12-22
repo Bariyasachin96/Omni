@@ -46,8 +46,17 @@ for line in open(os.path.join(out, "languages.txt")):
         entry = (f[3], f[4], int(f[5]))
         if entry not in manifest:
             manifest.append(entry)
+# THE EXTRA LISTX FILES GO FLAT (2026-12-23): eSpeak's compile opens
+# "<dictsource>/<dict>_listx", not "<dictsource>/extra/<dict>_listx" - the build's
+# cmake puts them in extra/ and passes that directory in, while the phone downloads
+# them and compiles with the flat name. Keeping the extra/ subdirectory here made the
+# app's own compile miss them, and cmn, ru and yue came out at a fraction of the size
+# the catalogue records (cmn 72,543 against 1,566,347) - which looked like a defect in
+# the app and was this helper's path.
 for path, (sha, size) in files.items():
     dest = os.path.join(out, path)
+    if "/extra/" in path:
+        dest = os.path.join(out, "dictsource", os.path.basename(path))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     if os.path.isfile(dest) and os.path.getsize(dest) == size:
         raw = open(dest, "rb").read()
@@ -63,24 +72,19 @@ with open(os.path.join(out, "manifest"), "w") as m:
 print("%d files, %d dictionaries" % (len(files), len(manifest)))
 EOF
 "$HOST/compile-dicts" "$OUT" "$OUT/dictsource/" "$OUT/manifest" > /dev/null
-# WHAT IS CHECKED HERE, AND WHAT IS NOT. The catalogue's F lines are checked byte for
-# byte above: the files this tree is built from are the ones the app downloads. The
-# compiled dictionaries are checked for being present and non-empty, not for matching
-# the catalogue's SHA-256: cmn, ru and yue are built by tools/ci/espeak.sh with
-# eSpeak's EXTRA_cmn/EXTRA_ru data, so the catalogue records those three at the size
-# that build makes (cmn 1,566,347 bytes) while the app's own compile of the same
-# sources makes 72,543 - a difference in the build, not in this helper, and pretending
-# otherwise would mean either compiling something the phone never compiles or skipping
-# the check silently.
+# Every compiled dictionary is checked against the catalogue byte for byte, as the
+# build's own check does - cmn, ru and yue included, which is what proves the extra
+# listx files reached the compile (see above).
 python3 -I - "$OUT" <<'EOF'
-import os, sys
+import hashlib, os, sys
 out = sys.argv[1]
 bad = []
 for line in open(os.path.join(out, "manifest")):
     f = line.split()
     if not f: continue
     p = os.path.join(out, "espeak-ng-data", f[0] + "_dict")
-    if not os.path.isfile(p) or os.path.getsize(p) == 0: bad.append(f[0])
-if bad: sys.exit("espeaktree.sh: not compiled: " + " ".join(bad))
+    raw = open(p, "rb").read() if os.path.isfile(p) else b""
+    if len(raw) != int(f[2]) or hashlib.sha256(raw).hexdigest() != f[1]: bad.append(f[0])
+if bad: sys.exit("espeaktree.sh: not as built: " + " ".join(bad))
 EOF
 rm -rf "$OUT/dictsource" "$OUT/languages.txt" "$OUT/manifest"
