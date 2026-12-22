@@ -190,6 +190,12 @@ class AudioFocus(
     // Asks for the audio and answers whether it was granted. False -- refused,
     // delayed, or no AudioManager -- still means the request stands: a delayed
     // one is granted later, and the answer is delivered to the listener.
+    //
+    // AUDIOFOCUS_REQUEST_DELAYED LEAVES NOTHING WAITING TO BE STARTED, on purpose.
+    // The sound is not held back for the answer (a refused or delayed request still
+    // plays: see the note above), so when the GAIN that follows arrives there is
+    // nothing paused or cut to resume -- the listener's onUnduck finds nothing to
+    // do, which is the correct answer rather than a gap.
     fun request(): Boolean {
         if (held) return true
         val am = app.getSystemService<AudioManager>() ?: return false
@@ -224,6 +230,14 @@ class AudioFocus(
 
     // Android 7 and older (minSdk 24): the legacy request, whose listener arrives
     // on a binder thread -- onFocusChange moves it to the main one.
+    //
+    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP. The legacy API takes a
+    // stream type and nothing else, and the stream an accessibility sound belongs
+    // to (STREAM_ACCESSIBILITY) is API 26 -- the same level as the request above.
+    // So on 24/25 the request is CLASSIFIED as media while the sound itself still
+    // plays with the accessibility attributes, which is what decides its route and
+    // its volume; the stream here only says how the request is treated in the
+    // focus stack, and there is no other value that could say it better.
     @Suppress("DEPRECATION")
     private fun requestLegacy(am: AudioManager): Boolean =
         am.requestAudioFocus(change, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) ==
