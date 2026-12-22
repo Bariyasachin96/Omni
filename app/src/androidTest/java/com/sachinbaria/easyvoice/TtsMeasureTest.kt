@@ -55,7 +55,9 @@ import java.util.concurrent.atomic.AtomicLong
 // not a phone.
 // THE ORDER MATTERS AND IS NOT LEFT TO THE RUNNER (run 51161529625): the level measurement opens
 // the voice's own .onnx, and PiperEngine splits that file into halves the first time it speaks the
-// voice, so anything that synthesises first takes the model away from it. a, b, c run in that order.
+// voice, so anything that synthesises first takes the model away from it. The two tests that remain
+// run in this order: a (the level) then b (the label and the sentence). The buffer measurement that
+// used to be c is recorded in docs/tts-measure-2026-12-23.md.
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class TtsMeasureTest {
@@ -205,13 +207,14 @@ class TtsMeasureTest {
                                 if (d > worst) worst = d
                             }
                             // NOT ASSERTED EQUAL (run 51164605534): on this device the two graphs differ in
-                            // 297 of 17,664 samples by one least-significant bit, a rounding difference, so
-                            // the assertion is a bound rather than equality. The count and the worst
-                            // difference are logged either way; more than a tenth of a percent, or more than
-                            // one step, fails.
+                            // 297 of 17,664 samples (1.7%) by one least-significant bit, a rounding
+                            // difference, so the assertion is a bound rather than equality. The count and the
+                            // worst difference are logged either way; MORE THAN FIVE PERCENT of the samples,
+                            // or more than one step, fails - three times the difference measured here, which
+                            // leaves a device room to round differently without hiding a real change.
                             log("output: BASIC_OPT against ALL_OPT, samples=${a.size}, differing=$diff, worst=$worst")
                             assertTrue("the two optimisation levels differ by more than a rounding step: $diff samples, worst $worst",
-                                worst <= 1 && diff * 10 <= a.size)
+                                worst <= 1 && diff * 20 <= a.size)
                         }
                     } finally {
                         in0.values.forEach { it.close() }
