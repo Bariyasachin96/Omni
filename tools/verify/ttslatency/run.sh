@@ -43,8 +43,6 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
-PKG=com.sachinbaria.easyvoice
-TEST=$PKG.TtsLatencyTest
 SERIAL=""
 BUILD=1
 BASELINE="$HERE/baseline.json"
@@ -62,7 +60,7 @@ while [ $# -gt 0 ]; do
 done
 
 ADB=(adb)
-[ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
+[ -n "$SERIAL" ] && { ADB=(adb -s "$SERIAL"); export ANDROID_SERIAL="$SERIAL"; }
 
 if ! "${ADB[@]}" get-state >/dev/null 2>&1; then
   echo "no device: connect a phone (adb devices) or boot an emulator" >&2
@@ -73,32 +71,16 @@ echo "device $("${ADB[@]}" shell getprop ro.product.model | tr -d '\r') ($ABI), 
 
 cd "$ROOT"
 if [ "$BUILD" = 1 ]; then
-  echo "building and running $TEST (this also builds the native library)"
+  echo "building the app and the test APK (this also builds the native library)"
   mkdir -p tools/.cache
   # x86_64 is an emulator's ABI; a phone needs nothing extra.
   EXTRA=""
   case "$ABI" in x86_64|x86) EXTRA="-PevLatencyX86" ;; esac
-  ANDROID_SERIAL="$SERIAL" bash tools/ci/gradle-retry.sh \
-    :app:connectedDebugAndroidTest $EXTRA \
-    -Pandroid.testInstrumentationRunnerArguments.class=$TEST 2>&1 | tee "$ROOT/tools/.cache/tts-latency-gradle.log" | tail -40
-else
-  echo "installing the built test APKs"
-  "${ADB[@]}" install -r -t app/build/outputs/apk/debug/app-debug.apk >/dev/null
-  "${ADB[@]}" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
-  "${ADB[@]}" shell am instrument -w -e class "$TEST" "$PKG.test/androidx.test.runner.AndroidJUnitRunner"
+  bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest $EXTRA 2>&1 |
+    tee "$ROOT/tools/.cache/tts-latency-gradle.log" | tail -20
 fi
 
-# The report lives in the app's own files dir, which adb reads on a debug build
-# with run-as; the external copy is the fallback for a build without it.
-mkdir -p "$(dirname "$REPORT")"
-if ! { "${ADB[@]}" shell run-as $PKG cat files/tts-latency.json > "$REPORT" 2>/dev/null && [ -s "$REPORT" ]; }; then
-  "${ADB[@]}" pull /sdcard/Android/data/$PKG/files/tts-latency.json "$REPORT" >/dev/null
-fi
-echo
-echo "report: $REPORT"
-
-if [ -n "$BASELINE" ] && [ -f "$BASELINE" ]; then
-  python3 "$HERE/report.py" "$REPORT" --baseline "$BASELINE"
-else
-  python3 "$HERE/report.py" "$REPORT"
-fi
+# Install, measure, read the report, print it -- and fail when there is no
+# report rather than printing an empty table.
+[ -f "$BASELINE" ] && export BASELINE
+bash "$HERE/on-device.sh" "$REPORT"

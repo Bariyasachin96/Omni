@@ -90,6 +90,20 @@ jobs:
         with:
           cache-disabled: true
 
+      # The build happens OUTSIDE the emulator step: the emulator only has to
+      # boot and run the test, and a Gradle failure is then a Gradle failure
+      # rather than an emulator mystery.
+      - name: Build the debug APKs, x86_64 included
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest -PevLatencyX86
+
+      # ONE line: this action runs each line of its script as its own `sh -c`,
+      # so an if/then across lines is a syntax error (run 51111653199), and
+      # connectedDebugAndroidTest uninstalls the app when it ends, which is why
+      # `run-as` then answered "unknown package". on-device.sh installs, runs
+      # `am instrument` directly, reads the report while the app is still
+      # installed, prints it, and exits non-zero when there is no report.
       - name: Measure on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -98,26 +112,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          # One line for the Gradle command: a backslash continuation inside this
-          # block reached Gradle as a task named "\" (run 51095241614).
-          script: |
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            set +e
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevLatencyX86 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsLatencyTest
-            status=$?
-            set -e
-            mkdir -p tools/.cache
-            adb shell run-as com.sachinbaria.easyvoice cat files/tts-latency.json > tools/.cache/tts-latency.json || true
-            if [ ! -s tools/.cache/tts-latency.json ]; then
-              adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json tools/.cache/tts-latency.json || true
-            fi
-            if [ ! -s tools/.cache/tts-latency.json ]; then
-              echo "::error::the test wrote no report on the device"
-              adb logcat -d -s EVLATENCY:* | tail -80 || true
-              exit 1
-            fi
-            python3 tools/verify/ttslatency/report.py tools/.cache/tts-latency.json
-            exit $status
+          script: bash tools/verify/ttslatency/on-device.sh tools/.cache/tts-latency.json
 
       - name: Upload the latency report
         if: always()
