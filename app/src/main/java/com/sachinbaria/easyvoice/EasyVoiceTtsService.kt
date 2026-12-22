@@ -1129,6 +1129,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // without a getVoices marshal, which is the case a deprecated-API allowlist
         // exists for: this one is allowlisted with that reason, and
         // tools/verify/voicenow/run.sh fails on any increase in marshal count.
+        // IT ANSWERS NULL WHERE getLanguage ANSWERED THE PARAMS' LOCALE (2026-12-23):
+        // getLanguage reported the client's own locale even with no engine voice
+        // behind it, while this asks the engine and gives up when the engine has no
+        // language - which is the case getVoice needs the named voice in the engine's
+        // cached list for. Its only caller (loadVoice) handles the null, so this is a
+        // narrower path, not a crash; it is written down here so nobody "restores" it.
         @Suppress("DEPRECATION")
         fun paramsLocaleNow(): Array<String>? {
             val l = try { tts?.language } catch (_: Exception) { null } ?: return null
@@ -6331,8 +6337,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // screen reader depends on. What is still delivered is used instead --
     // onLowMemory(), which the system still calls when it is genuinely short, and
     // TRIM_MEMORY_RUNNING_MODERATE, the highest running level that still arrives.
-    // The two old levels are asked for only BELOW API 34, where they still arrive,
-    // so an older phone behaves exactly as it did. TRIM_MEMORY_UI_HIDDEN is
+    // The two old levels are asked for only BELOW API 34, where they still arrive, and
+    // TRIM_MEMORY_RUNNING_MODERATE only from API 34 up, so an older phone behaves
+    // exactly as it did - it is not made to release its voice at a level it used to
+    // ignore. TRIM_MEMORY_UI_HIDDEN is
     // deliberately not one of them: a screen of ours closing says nothing about
     // memory, and giving the voice back there would put a model load in front of
     // the next thing the user hears.
@@ -6347,7 +6355,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val legacyCritical = Build.VERSION.SDK_INT < 34 && (
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
-        if (legacyCritical || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+        // MODERATE IS A 34+ LEVEL HERE (2026-12-23): it is the lowest of the running
+        // levels and so arrives far more often than RUNNING_CRITICAL did, and an API
+        // 24-33 phone was never missing the old ones. Scoping it keeps the promise
+        // above - an older phone releases the voice exactly where it used to.
+        val runningModerate = Build.VERSION.SDK_INT >= 34 &&
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE
+        if (legacyCritical || runningModerate) {
             releaseLoadedVoice()
         }
     }
