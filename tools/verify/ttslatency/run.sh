@@ -88,9 +88,12 @@ else
   "${ADB[@]}" shell am instrument -w -e class "$TEST" "$PKG.test/androidx.test.runner.AndroidJUnitRunner"
 fi
 
-REMOTE=/sdcard/Android/data/$PKG/files/tts-latency.json
+# The report lives in the app's own files dir, which adb reads on a debug build
+# with run-as; the external copy is the fallback for a build without it.
 mkdir -p "$(dirname "$REPORT")"
-"${ADB[@]}" pull "$REMOTE" "$REPORT" >/dev/null
+if ! { "${ADB[@]}" shell run-as $PKG cat files/tts-latency.json > "$REPORT" 2>/dev/null && [ -s "$REPORT" ]; }; then
+  "${ADB[@]}" pull /sdcard/Android/data/$PKG/files/tts-latency.json "$REPORT" >/dev/null
+fi
 echo
 echo "report: $REPORT"
 

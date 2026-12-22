@@ -107,7 +107,15 @@ jobs:
             status=$?
             set -e
             mkdir -p tools/.cache
-            adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json tools/.cache/tts-latency.json
+            adb shell run-as com.sachinbaria.easyvoice cat files/tts-latency.json > tools/.cache/tts-latency.json || true
+            if [ ! -s tools/.cache/tts-latency.json ]; then
+              adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json tools/.cache/tts-latency.json || true
+            fi
+            if [ ! -s tools/.cache/tts-latency.json ]; then
+              echo "::error::the test wrote no report on the device"
+              adb logcat -d -s EVLATENCY:* | tail -80 || true
+              exit 1
+            fi
             python3 tools/verify/ttslatency/report.py tools/.cache/tts-latency.json
             exit $status
 

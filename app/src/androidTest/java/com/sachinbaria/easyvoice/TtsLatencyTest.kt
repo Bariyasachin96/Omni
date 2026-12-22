@@ -152,16 +152,23 @@ class TtsLatencyTest {
             .put("derived", JSONObject().put("modelLoadMs", coldTtfa - warmLabelTtfa))
             .put("rows", JSONArray(rows.map { it.json() }))
 
-        val out = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "tts-latency.json")
+        // The app's OWN files dir is the one that always exists, and adb can read
+        // it on a debug build with `run-as`. The external one is null on some
+        // images, and a report written only there is a report nobody can pull
+        // (run 51108032172: the test passed in 4m06s and the pull found nothing).
+        val out = File(ctx.filesDir, "tts-latency.json")
         out.parentFile?.mkdirs()
         out.writeText(report.toString(2))
-        val stamped = File(out.parentFile, "tts-latency-" +
-            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".json")
-        out.copyTo(stamped, overwrite = true)
+        ctx.getExternalFilesDir(null)?.let { ext ->
+            try { out.copyTo(File(ext, "tts-latency.json"), overwrite = true) } catch (_: Throwable) {}
+        }
 
         println(report.toString(2))
-        for (line in table(rows, summary, coldTtfa)) println("EVLATENCY $line")
-        println("EVLATENCY wrote ${out.absolutePath}")
+        for (line in table(rows, summary, coldTtfa)) {
+            println("EVLATENCY " + line)
+            android.util.Log.i("EVLATENCY", line)
+        }
+        android.util.Log.i("EVLATENCY", "report " + out.absolutePath)
 
         // Every row must have produced sound; a silent or failed utterance is a
         // broken harness, not a fast one.
