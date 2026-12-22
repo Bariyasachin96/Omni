@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -126,8 +127,21 @@ class TtsMeasureTest {
         return ShortArray(floats.size) { i -> ((floats[i] / peak).coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
     }
 
+    // OPT-IN, AND SAID SO OUT LOUD. build.yml's accessibility job runs the WHOLE androidTest set
+    // (:app:connectedDebugAndroidTest, no class filter), and its APK carries no native engine for the
+    // ABIs it runs on, so this test there could only fail -- after downloading a 63 MB voice. It runs
+    // when the run asks for it (-Pandroid.testInstrumentationRunnerArguments.evMeasure=true, which is
+    // what .github/workflows/tts-measure.yml passes) and otherwise is SKIPPED, not passed: assumeTrue's
+    // message is what the report shows.
+    private fun onlyWhenAsked() {
+        val asked = InstrumentationRegistry.getArguments().getString("evMeasure") == "true"
+        assumeTrue("skipped, not passed: this run did not ask for the TTS measurement " +
+            "(pass -Pandroid.testInstrumentationRunnerArguments.evMeasure=true)", asked)
+    }
+
     @Test
     fun theOptimisationLevelOnThisDevice() {
+        onlyWhenAsked()
         ensureVoice()
         val model = PiperVoices.modelFile(ctx, voiceKey)
         assertTrue("the model is not on the phone", model.isFile)
@@ -260,6 +274,7 @@ class TtsMeasureTest {
 
     @Test
     fun whatALabelAndASentenceCost() {
+        onlyWhenAsked()
         ensureVoice()
         // THE PATH: PiperEngine.speak with no sink plays through its own InAppPlayer, which is the player
         // this branch changed (buffer = the platform minimum, start threshold set once). The service's
