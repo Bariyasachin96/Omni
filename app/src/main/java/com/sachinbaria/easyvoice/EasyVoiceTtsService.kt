@@ -6437,9 +6437,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         releaseLoadedVoice()
     }
 
+    // THE SUPPRESSION COVERS THE WHOLE FUNCTION, NOT ONE STATEMENT (2026-12-23, run
+    // #1163). TRIM_MEMORY_RUNNING_CRITICAL, TRIM_MEMORY_COMPLETE and
+    // TRIM_MEMORY_RUNNING_MODERATE are ALL deprecated in API 35, and the annotation sat
+    // on the first val only, so -Werror failed the build on the MODERATE read while the
+    // deprecated-API gate counted the file's suppressions and passed: a gate that counts
+    // per file cannot see which line an annotation covers, and the compiler can. One
+    // annotation on the function covers both reads, and the count in
+    // tools/check/deprecated-allowlist.txt stays three.
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        @Suppress("DEPRECATION")
         val legacyCritical = Build.VERSION.SDK_INT < 34 && (
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
