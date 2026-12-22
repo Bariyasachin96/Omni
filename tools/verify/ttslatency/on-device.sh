@@ -30,7 +30,9 @@ adb install -r -t "$APK" || exit 1
 adb install -r -t "$TEST_APK" || exit 1
 
 OUT=$(mktemp)
-adb shell am instrument -w -e class "$TEST" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT"
+# -e evLatency 1 is the gate: the test skips itself unless the run asks for the
+# measurement, so it never runs inside every build's emulator job (2026-12-22).
+adb shell am instrument -w -e class "$TEST" -e evLatency 1 "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT"
 if grep -q "FAILURES\|INSTRUMENTATION_FAILED\|Error:" "$OUT"; then
   echo "the instrumentation run failed" >&2
   status=1

@@ -8,9 +8,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,6 +93,24 @@ class TtsLatencyTest {
 
     @Test
     fun measureLatency() {
+        // NOT IN EVERY BUILD (2026-12-22). This is a minutes-long measurement that
+        // downloads a Piper voice and speaks it many times, so it runs only when
+        // the run asks for it -- tools/verify/ttslatency/on-device.sh passes
+        // "-e evLatency 1" -- and never inside the emulator job every build runs.
+        // JUnit reports it as SKIPPED with this reason, which keeps a measurement
+        // out of the build's colour.
+        assumeTrue(
+            "SKIPPED, not passed: this run did not ask for the latency measurement " +
+                "(pass -e evLatency 1); it downloads a voice and speaks it many times, " +
+                "so it does not run inside every build's emulator job",
+            InstrumentationRegistry.getArguments().getString("evLatency") == "1")
+        // And with no voice on the phone, a measurement needs the download host.
+        if (PiperVoices.installed(ctx).isEmpty() && !voiceHostReachable()) {
+            assumeTrue(
+                "SKIPPED, not passed: no Piper voice is installed and " + VOICE_HOST +
+                    " is not reachable, so there is nothing to measure",
+                false)
+        }
         val voice = ensureVoice()
         val key = voice.key
         val voiceBytes = PiperVoices.modelFile(ctx, key).length() + PiperVoices.configFile(ctx, key).length()
@@ -242,6 +263,25 @@ class TtsLatencyTest {
     // A fixed voice where the phone has it, so two runs are comparable; else
     // the smallest English voice; else the smallest voice; else the smallest
     // the catalog offers, downloaded the way the app downloads it.
+    // Where PiperVoices downloads a voice from (PiperVoices.RHASSPY).
+    private val VOICE_HOST = "https://huggingface.co/"
+
+    private fun voiceHostReachable(): Boolean = try {
+        val conn = (URL(VOICE_HOST).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            requestMethod = "HEAD"
+            instanceFollowRedirects = true
+        }
+        try {
+            conn.responseCode > 0
+        } finally {
+            conn.disconnect()
+        }
+    } catch (ex: Exception) {
+        false
+    }
+
     private fun ensureVoice(): PiperVoices.Voice {
         PiperVoices.installed(ctx).firstOrNull { it.key == PREFERRED_VOICE }?.let { return it }
         PiperVoices.installed(ctx).filter { it.code.startsWith("en") }.minByOrNull { it.downloadSize }
