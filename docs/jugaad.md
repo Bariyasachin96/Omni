@@ -212,9 +212,15 @@ not a service account) and show it, as the import path already does
 **Related** the bundled fallback (`bundled`, `:89`) has no producer in this tree:
 no step in `.github/workflows/build.yml` writes `sender/src/main/assets/service-account.json`,
 and the release notes say the key "is not in it". So the fallback is dead code
-that reads as a feature.
+that reads as a feature — left in place for now, because the workflows are the
+owner's to change while the key question is open (J-01).
 **Risk** low.
-**State** OPEN
+**State** FIXED in this branch: `KeyFile.load` now answers one of `Loaded.Key`,
+`Loaded.Absent` or `Loaded.Unreadable(why)`, the screen shows the third with the
+reason and keeps the Import button beside it, and `key_unreadable` is a new
+string. Behaviour for a good key and for no key is unchanged; the only new
+sentence is the one a corrupt key never had. Checked by reading the three
+callers (`:143`, `:158`, `:193`); CI's compile and lint are the gate.
 
 ### J-11 — `hasEngineForLang` re-implements `LangStore.engineFor`
 **Where** `EasyVoiceTtsService.kt:3766-3772`
