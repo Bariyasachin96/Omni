@@ -14,7 +14,14 @@
 # of a change carry over. baseline.json records which device it came from.
 name: TTS latency
 
+# DISPATCH NEEDS THE FILE ON THE DEFAULT BRANCH, and this harness lives on its
+# own branch: GitHub refuses a workflow_dispatch for a file main does not have.
+# So a push to this branch runs it -- and only this branch, so once the branch
+# is merged the file stays quiet until it is moved into build.yml.
 on:
+  push:
+    branches:
+      - instinct/tts-latency
   workflow_dispatch:
 
 jobs:
