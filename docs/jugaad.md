@@ -850,10 +850,15 @@ workaround, and moving it would put the message further from the files it names.
 
 ### J-49 — Harnesses that go stale without anything noticing
 **Where** `tools/verify/` - 64 directories, each with a `run.sh`; 58 Kotlin files
-in 47 of them, 14 C/C++ sources in 12, 42 Python scripts, 16 Java files - and
-every workflow in `.github/workflows/` (`build.yml`, `piper-compat.yml`,
-`tts-measure.yml`, `tts-latency.yml`, `tts-latency-fp16.yml`), none of which
-compiles a harness. Paths read against `instinct/integration` **b2e8614**.
+in 47 of them, 19 C/C++ sources in 15 (20 in 16 counting headers), 42 Python
+scripts, 16 Java files - and
+every workflow in `.github/workflows/` at that ref (`build.yml`,
+`piper-compat.yml`, `piper-emulators.yml`, `tts-latency.yml`, `tts-measure.yml`),
+none of which compiles a harness - `piper-emulators.yml` is the one that installs
+the NDK and builds the CLD2 and eSpeak inputs, and the only workflow that touches
+`tools/verify` is `tts-latency.yml`, which installs APKs and runs
+`am instrument` through `ttslatency/on-device.sh`. Paths read against
+`instinct/integration` **b2e8614**.
 **What it is** most of these harnesses do not test a copy of the code, they test
 the code: `speakpipe/gen.py` lifts the speaking loop out of
 `EasyVoiceTtsService.kt` and `Driver.kt` drives the lifted result;
@@ -882,13 +887,17 @@ still build the harness that would test it - and nothing else:
    after the compile step. Each `run.sh` gains three lines at that point
    (`[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0`), so the build recipe stays in
    the one place that already knows it - kotlinc for the 47 Kotlin harnesses,
-   g++ for the 12 C/C++ ones, javac for the Java ones - and this job owns no
+   g++ for the 15 C/C++ ones, javac for the Java ones - and this job owns no
    second recipe that can drift on its own.
 2. `python3 -m py_compile` over every `tools/verify/**/*.py`: the generators are
    half of each harness, and a syntax error there is the same rot.
 3. No emulator, no scenario runs, no APK: the job never calls the slow thing it
-   exists to protect. It should finish in minutes, so it can run on every push
-   that touches `app/`, `tools/verify/` or `tools/ci/`, plus `workflow_dispatch`.
+   exists to protect. Finishing in minutes is the TARGET, not a measurement - the
+   per-harness timeout is 900 s and the job's is 90 minutes, and several harnesses
+   fetch jars and voices - so the first green run replaces that sentence with its
+   own number. The trigger is every push that touches `app/`, `tools/verify/`,
+   `tools/ci/`, `tools/bootstrap.sh` or `gradle/libs.versions.toml`, plus
+   `workflow_dispatch`.
 **Why on the push and not nightly** the rot is created by the commit that moves
 the production code, so the red build has to land on that commit; a nightly run
 would only say the tree has been broken for up to a day, and would still be
@@ -898,7 +907,9 @@ behaviour - it says only that the harness compiles, which is exactly the claim
 the three failures above would have caught. A harness whose default old ref no
 longer exists (inappplayer's case) is caught too, because `run.sh` fails on the
 `git show`.
-**State** OPEN (proposal; design here, no code on this branch)
+**State** IN FLIGHT: the code is on `instinct/harness-compile-v2` (the gate, the
+64 switches, and the harness fixes the first run found), waiting on a green run
+and on the deliberate-break run that proves it bites.
 
 ---
 
