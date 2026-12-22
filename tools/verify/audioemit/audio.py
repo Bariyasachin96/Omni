@@ -131,6 +131,11 @@ def semitones(ratio):
 
 
 def measure(fixdir, emit_path, outdir):
+    # A missing emit file is not a measurement that failed: the driver never ran.
+    # Said apart, so a crash can never be read as the harness catching the bug.
+    if not os.path.exists(emit_path):
+        print("audioemit: no emit file at %s -- the driver did not run, nothing was measured" % emit_path)
+        return 3
     cases = json.load(open(emit_path))
     rows, failures = [], []
     # A case with "items" is the reuse scenario: one track, more than one voice,
