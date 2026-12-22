@@ -580,7 +580,15 @@ object PiperEngine {
         if (!ensureEspeak(ctx)) return false
         val dir = espeakDir(ctx)
         val cat = catalog(ctx)
-        val one = cat.language(espeakVoice.ifEmpty { SHARED_LANGUAGE }) ?: return false
+        // A voice names its eSpeak voice in its config ("espeak": {"voice": "en-us"}),
+        // and every voice the app lists names one eSpeak knows. A name it does not know
+        // falls back to English rather than failing the download: eSpeak itself falls
+        // back to its default voice for a name it cannot resolve, so that is what the
+        // voice did before this change, and it still speaks.
+        val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
+        val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return false
+        if (!one.code.equals(named, ignoreCase = true))
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG has no language " + named + "; " + one.code + " is used")
         val wanted = ArrayList<LanguageData>(2)
         wanted.add(one)
         if (one.code.lowercase() != SHARED_LANGUAGE) cat.language(SHARED_LANGUAGE)?.let { wanted.add(it) }
