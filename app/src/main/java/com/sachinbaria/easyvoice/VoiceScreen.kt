@@ -478,6 +478,9 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                 sampleProvider: ((String, Locale, () -> Unit) -> String?)? = null,
                 appPkg: String? = null, appName: String = "",
                 testWhenReady: ((String, () -> Unit) -> Boolean)? = null,
+                // The Test is this app's own sound: it takes the audio just before
+                // the client is asked to speak (VoiceSetupActivity.testSpoken).
+                onTestSpeak: ((String) -> Unit)? = null,
                 testTtsProvider: () -> TextToSpeech?) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -613,7 +616,7 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                             VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "",
                                 onNoSample = {
                                     Toast.makeText(context, resources.getString(R.string.toast_test_no_sample), Toast.LENGTH_SHORT).show()
-                                }, whenReady = testWhenReady)
+                                }, whenReady = testWhenReady, beforeSpeak = onTestSpeak)
                         } catch (_: Exception) {
                             Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
                         }
