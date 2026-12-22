@@ -1738,6 +1738,42 @@ Logs (same day): when logging is switched on, the first lines are the build, the
 engine's state with any refusal and the engine's own answers at that refusal (`refusedWhy`, printed again with
 every "again -- kept"); the prefetch line says when the engine refused the language.
 
+### 2026-12-23: the recall waited for onCreate, and onCreate holds only the FIRST wave
+
+Owner, 2026-12-23 (*"jaise hi main application ko update karta hun na, turant Google TTS mar jata hai, vo bind hi
+nahin ho pata ... system ke jo installed TTS hote hain, vo acche se bind nahin ho pa rahe"*).
+
+**The rule above was enforced against a condition that is not true when it runs.** `onCreate` binds only the FIRST
+wave, the engines a language is set up on (`startNextInitEngine` -> `startEngineClient`); every other installed
+engine is bound later, and only once EVERY first-wave init has landed (`initFinished` -> `startEngineClient`, when
+`initializingIndex` reaches `firstWaveSize`). `onCreate` and `onStartCommand` are back-to-back messages on the main
+looper (`handleCreateService`, then `handleServiceArgs`), and each first-wave init is a binder round trip through
+the system's TTS manager, so the second wave is certainly not bound when the start's recall runs. So the start's
+`EXTRA_RECALL` recalled the reader while every engine outside the first wave had neither a keep-alive binding nor a
+started service, and #49's teardown did the rest: the engine TalkBack left was brought down mid-sentence, and it is
+the one that comes back refusing every language and never answering. The walk's own end already recalled with every
+engine held, so there were two recalls for one decision and the update path used the early one. This is also why
+the 2026-12-10 undo ("every engine is held again") did not restore the behaviour: the engines are held
+*eventually*, not at the instant the reader is called back.
+
+**The rule now:** a start does not recall by itself. `onStartCommand` asks `recallWhenEveryEngineIsHeld`, which
+recalls only when `initializingIndex >= walkList.size` and the pool is not empty -- so the walk's end is where it
+happens, and a warm process (the walk long over) recalls at once, which is what a screen opening the app needs. The
+empty-walk branch of `startNextInitEngine` (`count == 0`) no longer recalls either: it holds nothing, and a reader
+told to come back with nothing of ours behind it is the same teardown. `startupScan()` there can fill the pool
+later, and the walk's end recalls then. Nothing on the speaking path asks (#49 stands).
+
+**The trade, stated:** the recall can now arrive later than it used to, by up to one 30 s watchdog per engine whose
+init never lands (`startEngineClient`'s `postDelayed`). That is the price of never calling the reader back before we
+hold anything, and it is the right way round: late speech is recoverable, an engine torn down under its own
+sentence is not.
+
+**Enforced:** `invariants.sh` #37 now has seven conditions: no other file recalls; no recall from outside the running
+service; `onStartCommand` asks for it; `onStartCommand` does not recall; the gate waits for the walk; the walk's end
+still recalls; the empty walk does not recall. The pre-change file fails four of the seven (the third, fourth, fifth
+and seventh) and the fixed file passes all seven; `selftest.sh` gains two negatives (the gate removed, the empty-walk
+recall put back) and its existing asked-for-recall negative moves to the new line.
+
 ## 46. A Piper voice is spoken in this process and is never an engine client
 
 Owner, 2026-11-25 (*"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... Koi compiler app

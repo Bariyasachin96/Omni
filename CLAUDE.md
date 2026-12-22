@@ -4563,7 +4563,7 @@ Hindi ... test button ... English bol raha hai."*
   background restriction; "Pause app activity if unused" (`PackageManagerCompat.getUnusedAppRestrictionsStatus`,
   a ListenableFuture read with the main executor; fix `IntentCompat.createManageUnusedAppRestrictionsIntent`
   launched FOR RESULT, as its docs require); persistent notification (off -> "Turn on persistent
-  notification" action: flag, `persistFlags`, POST_NOTIFICATIONS request; on but blocked on 33+ ->
+  notification" action: flag, `putFlags` (through persistEverything), POST_NOTIFICATIONS request; on but blocked on 33+ ->
   `ACTION_APP_NOTIFICATION_SETTINGS`, app info below 26); **Auto-start** when this phone has the screen.
   `TroubleshootFix` has `intent` / `forResult` / `action`.
 - **Auto-start table = AutoStarter 1.1.0's components** (Xiaomi, Letv, Asus, Huawei/Honor, Oppo, Vivo,
@@ -7241,8 +7241,9 @@ sixteen settings accessors, negative-tested in `selftest.sh`. Written up as
 
 ### What the AOSP read produced, so it is not redone
 `TextToSpeechService.java` and `TextToSpeech.java` were read against our service
-method by method. **The override surface matches AutoTTS exactly**: fourteen
-overrides including `onTaskRemoved` (both just call super) and all five
+method by method. **The override surface matches AutoTTS but for one**: thirteen
+overrides -- `onTaskRemoved` was the fourteenth and is gone (2026-12-23: it only
+called super, and dead code goes on the owner's word) -- and all five
 `UtteranceProgressListener` members including the API-21 `onError(id, code)` and
 `onStop(id, interrupted)`; `onGetFeaturesForLanguage` is overridden by neither.
 `onStartCommand` returns 1 = START_STICKY in both.
@@ -7264,10 +7265,11 @@ Four contracts checked and clean, so **do not re-audit**:
   `n3 == 1` / `n3 == 2` blocks already recorded: `onIsLanguageAvailable` answers
   only 0 or −2.
 
-Two more pieces of AutoTTS dead code confirmed and left dead on purpose:
+One more piece of AutoTTS dead code confirmed and left dead on purpose:
 `AutoTtsService`'s static field **`m0`** (assigned by `onLoadVoice`, read
-nowhere — not to be confused with the *method* `m0(String)` at :1503) is our
-`lastLoadedVoiceName`, now carrying that explanation; and `k0.h` is
+nowhere — not to be confused with the *method* `m0(String)` at :1503) was mirrored
+here as `lastLoadedVoiceName` until 2026-12-23, when it went with the rest of the
+dead code on the owner's word; and `k0.h` is
 `wrapper.audioAttrSet`, one-shot per engine under `if (!Y || h) break`, which is
 byte for byte our `if (isForceAccessibility && !wrapper.audioAttrSet)`.
 
@@ -9786,9 +9788,10 @@ ever shows a ClassCastException out of loadAllSettings, that is the moment.**
   parse goes through `parseVoiceNameAsLocale` which answers null rather than
   throwing, and `onLoadLanguage`'s voice load is wrapped. An exception on a binder
   thread is a process death, so this is the surface that matters most.
-- **the override surface is complete**: fourteen overrides, the five abstract
-  members plus `onStartCommand` (START_STICKY) and `onTaskRemoved`, matching the
-  AOSP read already recorded.
+- **the override surface is complete**: thirteen overrides, the five abstract
+  members plus `onStartCommand` (START_STICKY); `onTaskRemoved` was the fourteenth
+  and was removed on 2026-12-23 (it only called super), matching the AOSP read
+  already recorded.
 - **`SimpleDateFormat` is shared and that is safe** -- it is touched only inside
   `writeLine`, which is `@Synchronized`.
 - **`lateinit`**: three in the app, and after `appCtx` went, both remaining ones

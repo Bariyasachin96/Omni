@@ -764,10 +764,17 @@ echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(de
 # failed-over Google client at once (FailoverTextToSpeech.setTtsEngine ->
 # attemptTtsShutdown) while nothing of ours was bound to Google yet, so Google's
 # service was destroyed mid-sentence and re-created by our bind. Every recall
-# is made by the service itself (`this`), which runs only after onCreate has
-# bound the engines: onStartCommand (the start's EXTRA_RECALL, or Android's
-# restart) and the end of the startup walk. Screens and the update receiver go
-# through recallWhenBound, which starts the service. Comments are stripped.
+# is made by the service itself (`this`). Screens and the update receiver go
+# through recallWhenBound, which starts the service.
+#
+# Owner, 2026-12-23: "jaise hi main application ko update karta hun ... turant
+# Google TTS mar jata hai". A start used to recall straight from onStartCommand,
+# which runs right after onCreate -- and onCreate binds only the first wave, so
+# every engine outside it had no binding and no started service at that instant
+# and the recall tore it down. A start now asks recallWhenEveryEngineIsHeld,
+# which recalls only once the walk has held every engine (its end does), and the
+# empty-walk branch no longer recalls either: it holds nothing. Comments are
+# stripped.
 f37=""
 for f in $KT/*.kt; do
   [ "$(basename "$f")" = EasyVoiceTtsService.kt ] && continue
@@ -776,8 +783,22 @@ done
 svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 other=$(echo "$svc" | grep 'recallScreenReader(' | grep -v 'fun recallScreenReader(' | grep -v 'recallScreenReader(this, ' || true)
 [ -z "$other" ] || f37="$f37 a recall from outside the running service: $(echo "$other" | head -1 | sed 's/^ *//');"
-echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }' \
-  || f37="$f37 onStartCommand does not make the recall it is asked for;"
+# onStartCommand ASKS for the recall; it does not make it. The walk's end does.
+echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' \
+  || f37="$f37 onStartCommand does not ask for the recall it is asked for;"
+osc=$(echo "$svc" | sed -n '/override fun onStartCommand/,/^    }/p')
+printf '%s\n' "$osc" | grep -q 'recallScreenReader(' \
+  && f37="$f37 onStartCommand-recalls-the-reader-before-the-engines-are-held;"
+# The gate itself: nothing before the walk has held every engine, nothing for an empty pool.
+echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
+  | grep -q 'if (initializingIndex < walkList.size || enginePool.isEmpty())' \
+  || f37="$f37 the-recall-does-not-wait-for-the-walk;"
+# And the walk's own end is still where it is made.
+echo "$svc" | grep -q 'recallScreenReader(this, "its engines are ready")' \
+  || f37="$f37 the-walk's-end-does-not-recall-the-reader;"
+# The empty walk recalls nothing: it holds nothing.
+echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | grep -q 'recallScreenReader(' \
+  && f37="$f37 the-empty-walk-still-recalls-the-reader;"
 [ -z "$f37" ] \
   && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
   || bad "#37$f37"
