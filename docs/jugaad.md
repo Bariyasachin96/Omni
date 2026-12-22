@@ -51,7 +51,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | class | count | entries |
 |---|---|---|
-| A | 19 | J-01 … J-18, J-49 (the update-path harness) |
+| A | 20 | J-01 … J-18, J-49 (the update-path harness), J-50 (the harness-compile job) |
 | B | 10 | J-19 … J-27 and J-48 (J-26, J-27 and J-48 are the platform tricks and the native cache; all of B needs a device or a harness run) |
 | C | 5 | J-28 … J-32 |
 | D | 9 | J-33 … J-41 |
@@ -63,7 +63,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 |---|---|
 | **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-15, J-16, J-20, J-21, J-22, J-23, J-24, J-25, J-48 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
@@ -878,6 +878,71 @@ archives, which is the failure it was written for.
 configure time, so a clean clone discovers it late. That is a preference, not a
 workaround, and moving it would put the message further from the files it names.
 **State** NOT A JUGAAD
+
+---
+
+### J-50 — Harnesses that go stale without anything noticing
+**Where** `tools/verify/` - 64 directories, each with a `run.sh`; 58 Kotlin files
+in 47 of them, 19 C/C++ sources in 15 (20 in 16 counting headers), 42 Python
+scripts, 16 Java files - and
+every workflow in `.github/workflows/` at that ref (`build.yml`,
+`piper-compat.yml`, `piper-emulators.yml`, `tts-latency.yml`, `tts-measure.yml`),
+none of which compiles a harness - `piper-emulators.yml` is the one that installs
+the NDK and builds the CLD2 and eSpeak inputs, and the only workflow that touches
+`tools/verify` is `tts-latency.yml`, which installs APKs and runs
+`am instrument` through `ttslatency/on-device.sh`. Paths read against
+`instinct/integration` **b2e8614**.
+**What it is** most of these harnesses do not test a copy of the code, they test
+the code: `speakpipe/gen.py` lifts the speaking loop out of
+`EasyVoiceTtsService.kt` and `Driver.kt` drives the lifted result;
+`inappplayer/run.sh` lifts `InAppPlayer.kt` the same way. The lift is a pattern
+match, so the day production code moves or changes shape the lift yields
+something that no longer compiles - and nothing runs a harness until a person
+wants its answer. The harness that was going to prove the change is then the
+broken thing, and that person is already mid-change, which is the worst moment
+to discover it.
+**Three times, all found by hand**
+- `tools/verify/inappplayer/run.sh:8-9` records the first itself: until
+  2026-12-16 its default old ref was `HEAD`, "which stopped compiling the day
+  HEAD had the held chunks too: a harness gone dark, found by the battery run".
+- `tools/verify/speakpipe` on 2026-12-23: it stopped compiling when the
+  speaking path moved; found only because the volume change needed it, and the
+  repair was to `gen.py` (the lift no longer produced the function it drove).
+- `tools/verify/inappplayer` again on 2026-12-23, in the tts-fast measurement
+  run 51161529625: the driver assumed a non-null player that the production code
+  had stopped promising.
+Two of the three were found by the person who needed the harness, not by
+anything watching the tree. That is the pattern, not the individual slips.
+**The proposal** one job, `.github/workflows/harness-compile.yml`, running
+`tools/ci/harness-compile.sh`. It answers one question - does the current tree
+still build the harness that would test it - and nothing else:
+1. For every `tools/verify/*/run.sh`, run it with `EV_COMPILE_ONLY=1` and stop
+   after the compile step. Each `run.sh` gains three lines at that point
+   (`[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0`), so the build recipe stays in
+   the one place that already knows it - kotlinc for the 47 Kotlin harnesses,
+   g++ for the 15 C/C++ ones, javac for the Java ones - and this job owns no
+   second recipe that can drift on its own.
+2. `python3 -m py_compile` over every `tools/verify/**/*.py`: the generators are
+   half of each harness, and a syntax error there is the same rot.
+3. No emulator, no scenario runs, no APK: the job never calls the slow thing it
+   exists to protect. Finishing in minutes is the TARGET, not a measurement - the
+   per-harness timeout is 900 s and the job's is 90 minutes, and several harnesses
+   fetch jars and voices - so the first green run replaces that sentence with its
+   own number. The trigger is every push that touches `app/`, `tools/verify/`,
+   `tools/ci/`, `tools/bootstrap.sh` or `gradle/libs.versions.toml`, plus
+   `workflow_dispatch`.
+**Why on the push and not nightly** the rot is created by the commit that moves
+the production code, so the red build has to land on that commit; a nightly run
+would only say the tree has been broken for up to a day, and would still be
+found by a person before it was read.
+**Risk** low: nothing is executed, so a green job claims nothing about
+behaviour - it says only that the harness compiles, which is exactly the claim
+the three failures above would have caught. A harness whose default old ref no
+longer exists (inappplayer's case) is caught too, because `run.sh` fails on the
+`git show`.
+**State** IN FLIGHT: the code is on `instinct/harness-compile-v2` (the gate, the
+64 switches, and the harness fixes the first run found), waiting on a green run
+and on the deliberate-break run that proves it bites.
 
 ---
 

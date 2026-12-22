@@ -370,6 +370,10 @@ run "#37 the empty walk recalls the reader with nothing held" "#37" \
     "sed -i 's/^            startupScan()$/            startupScan(); recallScreenReader(this, \"its engines are ready\")/' $K/EasyVoiceTtsService.kt"
 run "#37 the asked-for recall is never made" "#37" \
     "sed -i 's/intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }/intent?.getStringExtra(EXTRA_RECALL)/' $K/EasyVoiceTtsService.kt"
+run "#37 a deferred recall drops its reason" "#37" \
+    "sed -i 's/if (pendingRecallWhy == null) pendingRecallWhy = why/pendingRecallWhy = pendingRecallWhy/' $K/EasyVoiceTtsService.kt"
+run "#37 the walk's end no longer recalls the reader" "#37" \
+    "sed -i 's/recallScreenReader(this, recallWhy)/startupScan()/' $K/EasyVoiceTtsService.kt"
 run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \

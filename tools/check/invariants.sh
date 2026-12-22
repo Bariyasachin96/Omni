@@ -793,9 +793,13 @@ printf '%s\n' "$osc" | grep -q 'recallScreenReader(' \
 echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
   | grep -q 'if (initializingIndex < walkList.size || enginePool.isEmpty())' \
   || f37="$f37 the-recall-does-not-wait-for-the-walk;"
-# And the walk's own end is still where it is made.
-echo "$svc" | grep -q 'recallScreenReader(this, "its engines are ready")' \
+# And the walk's own end is still where it is made, with the reason a start could not
+# recall itself (2026-12-23): the line names the event, not only the moment.
+echo "$svc" | grep -q 'recallScreenReader(this, recallWhy)' \
   || f37="$f37 the-walk's-end-does-not-recall-the-reader;"
+echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
+  | grep -q 'if (pendingRecallWhy == null) pendingRecallWhy = why' \
+  || f37="$f37 a-deferred-recall-drops-its-reason;"
 # The empty walk recalls nothing: it holds nothing.
 echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | grep -q 'recallScreenReader(' \
   && f37="$f37 the-empty-walk-still-recalls-the-reader;"

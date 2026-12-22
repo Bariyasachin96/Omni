@@ -43,7 +43,7 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
-        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted"]
+        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the engine-start bookkeeping (2026-12-03) runs against fakes of Intent,
@@ -85,7 +85,7 @@ NEG = {
     # a client still connecting is not remembered
     "nopending": [("if (!done.get()) cell[0]?.let { pendingClients.add(it) }", "")],
     # the walk's end does not ask the screen reader back
-    "norecall": [("; recallScreenReader(this, \"its engines are ready\")", "")],
+    "norecall": [("            recallScreenReader(this, recallWhy)\n", "")],
     # an engine missing before the walk has begun is added and restored
     "noinitwait": [("if (!initDone || initializingIndex < walkList.size) return", "if (initializingIndex < walkList.size) return")],
 }

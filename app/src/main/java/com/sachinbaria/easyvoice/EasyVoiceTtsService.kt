@@ -838,6 +838,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     @Volatile private var keptStarted = false
     @Volatile private var keepStartTries = 0
+    // THE REASON A START COULD NOT RECALL YET (owner, 2026-12-23: "engines stop binding
+    // after an update" -- and the log should say which event that was). A start that
+    // arrives before the walk holds every engine defers the recall
+    // (recallWhenEveryEngineIsHeld), and the walk's end is what recalls; that line used to
+    // name only the moment ("its engines are ready"), never the cause, so a field report
+    // could not be settled from logcat. The first reason to arrive is kept and reported at
+    // the walk's end. The deferral itself is unchanged: the recall still waits for every
+    // engine.
+    @Volatile private var pendingRecallWhy: String? = null
     private fun keepStarted(why: String) {
         if (keptStarted || keepStartTries >= 2) return
         keepStartTries++
@@ -971,6 +980,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // its own sentence is not.
     private fun recallWhenEveryEngineIsHeld(why: String) {
         if (initializingIndex < walkList.size || enginePool.isEmpty()) {
+            // KEPT, NOT DROPPED (2026-12-23): this start cannot recall yet, and the walk's
+            // end will. Without this the end would report only that the engines were ready,
+            // which is true of every cold start and names no cause. The first reason wins:
+            // it is the event that started this process, and a later one is an addition.
+            if (pendingRecallWhy == null) pendingRecallWhy = why
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "the walk has not held every engine yet -- no recall (" + why + ")" }
             return
         }
@@ -2325,7 +2339,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "first engines answered -- starting the other " + rest.size }
             for (myIndex in rest) startEngineClient(myIndex)
         }
-        if (initializingIndex == walkList.size) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan(); recallScreenReader(this, "its engines are ready") }
+        if (initializingIndex == walkList.size) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }
+            startupScan()
+            // THE WALK'S END REPORTS THE REASON, NOT THE MOMENT (2026-12-23). After an
+            // update the pending why is "Easy Voice was updated", so the INFO line a field
+            // log carries names the update. Cleared as it is used: this walk's end has no
+            // business reporting a start that belongs to an earlier one.
+            val recallWhy = pendingRecallWhy ?: "its engines are ready"
+            pendingRecallWhy = null
+            recallScreenReader(this, recallWhy)
+        }
     }
 
     // ==========================================================================
