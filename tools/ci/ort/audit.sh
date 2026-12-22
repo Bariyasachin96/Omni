@@ -158,7 +158,21 @@ lib_report() {  # lib_report <path to a built library>
   #     therefore required only where there is something to pack, and the
   #     dynamic tags are read as the corroboration they are.
   relative=$(readelf -W -r "$lib" 2>/dev/null | grep -cE '_RELATIVE')
-  if readelf -W -S "$lib" | grep -E '\.(rel|rela)\.dyn' | grep -qE 'LOOS\+0x[12]|SHT_ANDROID_REL'; then
+  packed=no
+  if readelf -W -S "$lib" | grep -E '\.(rel|rela)\.dyn' | grep -qE 'LOOS\+0x[12]|SHT_ANDROID_REL'; then packed=yes; fi
+  tags=$(readelf -d "$lib" | grep -oE '0x6000000[0-9a-f]|0x6000001[0-9a-f]' | tr '\n' ' ')
+  if [ "$(basename "$lib")" != "libonnxruntime.so" ]; then
+    # THE JNI LIBRARY IS REPORTED, NOT JUDGED, exactly as its stripping is
+    # (measured 2026-12-22 on both branches: it carries no DT_ANDROID_REL and a
+    # plain .rel.dyn, because ONNX Runtime's own JNI target does not get the
+    # packed form). It is 90 KB, Gradle strips it at packaging, and the flag this
+    # check exists for is the runtime library's own -313,186 bytes.
+    if [ "$packed" = yes ]; then
+      echo "   relocations: packed (SHT_ANDROID_REL/RELA), $relative RELATIVE relocations"
+    else
+      echo "   relocations: not packed here (the JNI target does not get --pack-dyn-relocs)"
+    fi
+  elif [ "$packed" = yes ]; then
     echo "   relocations: packed (SHT_ANDROID_REL/RELA), $relative RELATIVE relocations"
   elif [ "${relative:-0}" -eq 0 ]; then
     echo "   relocations: none to pack (no RELATIVE relocations in this library)"
@@ -166,9 +180,9 @@ lib_report() {  # lib_report <path to a built library>
     echo "   relocations: NOT PACKED -- --pack-dyn-relocs=android is missing from the link" >&2
     bad=1
   fi
-  if readelf -d "$lib" | grep -qE '6000000f|60000011'; then
-    echo "   dynamic tags: $(readelf -d "$lib" | grep -oE '0x6000000[0-9a-f]|0x6000001[0-9a-f]' | tr '\n' ' ')"
-  elif [ "${relative:-0}" -gt 0 ]; then
+  if [ -n "$tags" ]; then
+    echo "   dynamic tags: $tags"
+  elif [ "$(basename "$lib")" = "libonnxruntime.so" ] && [ "${relative:-0}" -gt 0 ]; then
     echo "   dynamic tags: MISSING DT_ANDROID_REL/RELA" >&2
     bad=1
   fi
