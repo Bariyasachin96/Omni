@@ -149,7 +149,11 @@ sentinel written only by the writer. A new shape would need a migration, which i
 a separate entry if the owner wants it.
 **Risk** medium-low: the parser is on the startup path, and
 `tools/verify/persist/run.sh` already compares the stored file.
-**State** OPEN
+**State** FIXED in this branch, with J-18: `LangStore.storedList(prefs, prefix,
+terminator)` is the one parser, used by both engine readers and both voice
+readers. The stored shape is unchanged, so no migration and no file change; the
+only new behaviour is a bound of 4096 entries, which no real list approaches
+(the engine list is single digits, the voice list is hundreds).
 
 ### J-07 — The legacy per-app key sweep is a regular expression over every key
 **Where** `LangStore.kt:1382-1394` (`deleteAppSetup`)
@@ -328,7 +332,9 @@ says `"end"`, inside a `try` whose `catch` returns whatever was collected.
 **If it is fixed** it goes with J-06, in the same commit: one parser, with a
 bound on how many entries it will read, so a corrupt file cannot loop.
 **Risk** low.
-**State** OPEN
+**State** FIXED in this branch, with J-06. The `while (true)` and its catch are
+gone from `EngineFinder.previousEngines`; the loop could only ever throw on a
+mistake, so the catch was hiding the compiler's opinion rather than a failure.
 
 ---
 

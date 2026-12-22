@@ -3773,12 +3773,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val rebuiltEngineList = ArrayList<String>()
             val isGoogleMode = modeInt == 3
             val defaultEngine = LangStore.engineFor(localeIso3(), if (isGoogleMode) 3 else 0)
-            var index = 0
-            while (true) {
-                val pkg = stored[stringPreferencesKey("engine_$index")] ?: ""
-                if (pkg.isEmpty() || pkg == "end") break
+            for (pkg in LangStore.storedList(stored, "engine_", "end")) {
                 if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)
-                index++
             }
             // NEVER A CLIENT FOR AN IN-APP VOICE (2026-11-25). The phone language set
             // up on a Piper voice made it the "default engine" here,
@@ -3802,18 +3798,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(this) {
             if (!voiceList.isEmpty()) return
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "LoadVoices" }
-            var index = 0
-            while (true) {
-                val voice = stored[stringPreferencesKey("voice_$index")] ?: ""
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
-                // The terminator. "Use dedicated engines" stored beside it is read by
-                // LangStore.loadFlags (ensureSettings, above in loadAllSettings) in every
-                // process; reading it again here put the stored copy over a change
-                // still on its way to the file (2026-12-16).
-                if (voice.isEmpty()) return
-                voiceList.add(voice)
-                index++
-            }
+            // The terminator is the empty value. "Use dedicated engines" stored
+            // beside it is read by LangStore.loadFlags (ensureSettings, above in
+            // loadAllSettings) in every process; reading it again here put the
+            // stored copy over a change still on its way to the file (2026-12-16).
+            val voices = LangStore.storedList(stored, "voice_", "")
+            for (voice in voices) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + voice }
+            voiceList.addAll(voices)
         }
     }
     // Per utterance. Detect sets only -- pushing the hints from here was a
