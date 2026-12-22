@@ -1225,12 +1225,12 @@ object PiperEngine {
                 if (voice.decoder != null) {
                     streamPiece(voice, piece, lengthScale, request, clock, request.speaker, index == pieces.lastIndex) { sound ->
                         val pcm = level(voice, sound)
-                        if (!playPiece(request, voice.config.sampleRate, pcm)) throw InterruptedException()
+                        if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); throw InterruptedException() }
                     }
                     continue
                 }
                 val pcm = infer(voice, piece, lengthScale, request, request.speaker)
-                if (!playPiece(request, voice.config.sampleRate, pcm)) return
+                if (!playPiece(request, voice.config.sampleRate, pcm)) { stopRequest(request); return }
             }
             endRequest(request)
         } catch (ex: InterruptedException) {
@@ -1259,6 +1259,16 @@ object PiperEngine {
         if (request.sink == null) { player.end(request); return }
         if (dead(request)) return
         request.listener.onDone(request.id)
+    }
+    // THE OTHER END CANNOT TAKE ANY MORE OF THIS REQUEST'S SOUND. A request that
+    // was stopped needs nothing -- the service's own stop ended its utterance --
+    // but any other one must end with a callback of some kind, or the screen
+    // reader's one synthesis thread waits for one that never comes (the hang
+    // EasyVoiceTtsService's exits are all shaped around).
+    private fun stopRequest(request: Request) {
+        if (request.sink == null) return
+        if (dead(request)) return
+        request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
     }
 
     // Ends every request up to `order`, at once: a running inference is told to
