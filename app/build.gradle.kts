@@ -282,11 +282,66 @@ android {
     //                       preferencesDataStore), so nothing loads it (10 KB per
     //                       ABI, stored uncompressed). tools/check/native-exports.sh
     //                       fails the APK if the dex ever names it again.
+    // FILES NOBODY READS (2026-12-22). Every string in classes.dex and
+    // classes2.dex was read out of the shipped APK (build 1069) and each name
+    // below searched for in that set: not one of them appears anywhere in the
+    // dex, so no code in this app can open them -- and the framework reads only
+    // META-INF's signature files, META-INF/services/*, the dex, the resource
+    // table and the manifest. They arrive with the aars and exist for
+    // build-time metadata:
+    //   *.proto at the root            Firebase's transport event schemas (the
+    //                                  generated classes carry the field
+    //                                  numbers; these are reference copies)
+    //   *.properties at the root       Play services' and Firebase's aar
+    //                                  metadata (their versions, for the build)
+    //   META-INF/*.version             each AndroidX aar's version stamp
+    //   META-INF/com/android/build/... AGP's own build metadata
+    //   META-INF/version-control-info.textproto   the build's git commit
+    // The CONTENT is almost free; the ENTRY is not. Measured on that APK: the
+    // zip costs 148 bytes per entry on average (local header, central
+    // directory, name), so a 6-byte .version file occupies 154 bytes of APK,
+    // and the v1 signature lists every entry again in MANIFEST.MF and in
+    // SACHIN.SF (about 107 bytes each). 88 entries go here, and they are the
+    // whole of what this removes -- no class, resource, asset or library.
     packaging {
         resources {
             excludes.add("**/libc++_shared.so")
             excludes.add("DebugProbesKt.bin")
             excludes.add("**/*.kotlin_builtins")
+            // Firebase's transport schemas
+            excludes.add("client_analytics.proto")
+            excludes.add("messaging_event.proto")
+            excludes.add("messaging_event_extension.proto")
+            // Play services' and Firebase's aar metadata
+            excludes.add("firebase-measurement-connector.properties")
+            excludes.add("firebase-iid-interop.properties")
+            excludes.add("play-services-base.properties")
+            excludes.add("play-services-basement.properties")
+            excludes.add("play-services-cloud-messaging.properties")
+            excludes.add("play-services-stats.properties")
+            excludes.add("play-services-tasks.properties")
+            // AndroidX's version stamps, and AGP's own build metadata. The
+            // pattern is one directory deep on purpose: META-INF/services/*
+            // and META-INF/androidx/**/LICENSE.txt are NOT matched, and the
+            // signature files are written after this step runs.
+            excludes.add("META-INF/*.version")
+            excludes.add("META-INF/com/android/build/gradle/app-metadata.properties")
+            excludes.add("META-INF/version-control-info.textproto")
+            // THE LICENCE FILES (owner, 2026-12-22: "vo licence ki 10 file hata
+            // do yaar. kuchh zaroori nahin hai"). Ten of them: nine
+            // META-INF/androidx/**/LICENSE.txt (8 of the Apache 2.0 text, 10,175
+            // bytes each, and datastore-preferences-external-protobuf's 1,434)
+            // plus META-INF/LICENSE-1DS, Microsoft's licence for the 1DS
+            // telemetry that CI's ONNX Runtime is built without. Nothing in the
+            // app reads them: the dex names no such file, and the licence screen
+            // was removed on 2026-09-23 at his word, so these files are the only
+            // copy of the Apache text left in the APK. Removing them is his
+            // decision, taken with that stated: a redistribution normally has to
+            // carry the licence, and after this the APK carries none.
+            // Measured on build 1090's APK: 31,979 bytes of content, 1,878 bytes
+            // of zip headers, and about 680 bytes off MANIFEST.MF and .SF.
+            excludes.add("META-INF/**/LICENSE.txt")
+            excludes.add("META-INF/LICENSE-1DS")
         }
         jniLibs {
             excludes.add("**/libdatastore_shared_counter.so")
