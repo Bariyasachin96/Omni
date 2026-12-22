@@ -65,7 +65,8 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
-| **OPEN, class B** (needs a device or a harness run) | J-08, J-15, J-16, J-20, J-21, J-22, J-23, J-24, J-25 |
+| **OPEN, class B** (needs a device or a harness run) | J-08, J-16, J-20, J-21, J-22, J-23, J-24, J-25 |
+| **LEFT ALONE** (deliberate, with the reason) | J-15 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
@@ -392,10 +393,16 @@ used to be set before the work, so one failure left the native side empty for th
 life of the process — the comment at `:3727-3755` records that).
 **If it stays** a failure that is not transient costs one JNI call and one log
 line per utterance, and nothing tells the user their languages are not resolving.
-**If it is fixed** retry once immediately, and if it fails again say so where the
-user can see it (the About page's diagnostics), rather than logging forever.
-**Risk** low.
-**State** OPEN
+**Why it is deliberately left alone (2026-12-23).** It repairs itself on the next
+utterance, and the failure it is repairing is one the app cannot do anything
+better about: a JNI push that threw is either transient (and the next utterance
+fixes it) or permanent (and no retry will). The improvement a fix would buy is a
+diagnostic on the About page for a case that has never been reported, and the
+cost is editing a retry inside the speaking path with no device to prove the edit
+- which is how a small defect becomes a large one. So this one is recorded, not
+scheduled: it is the same category as the entries in class D, a deliberate choice
+that a future tidy-up should not undo without the same reasoning.
+**State** LEFT ALONE (deliberate, with the reason) - see the note above.
 
 ### J-16 — The switch announcement leans on androidx's private strings
 **Where** `AdvancedScreen.kt:87-90`
