@@ -6,6 +6,20 @@ on:
   # input default -- run 730 skipped the release step for exactly that reason
   # and left only the R8 mapping to download -- so publishing is unconditional.
   workflow_dispatch:
+
+# ONE BUILD PER BRANCH AT A TIME (2026-12-22). Several agents push and dispatch
+# on their own branches at once, and a dispatch that is superseded by a newer
+# commit on the same branch only holds a runner the next build needs. Keyed on
+# the branch, so a new dispatch on a branch cancels the older one on THAT branch
+# and never touches another branch's run.
+#
+# cancel-in-progress is limited to a dispatch on purpose: a push to main is the
+# only run that publishes, and a release step killed halfway is worse than a
+# queue. A dispatch never publishes (see the publish step's own guard).
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
 # ACTION MAJORS, AND WHY THEY MOVED TOGETHER (2026-09-10).
 # checkout, setup-java, upload-artifact and action-gh-release v2/v4 all run on
 # the Node 20 runtime GitHub has DEPRECATED -- action-gh-release's own README
