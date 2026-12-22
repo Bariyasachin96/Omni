@@ -450,13 +450,66 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (callback?.hasFinished() == false) callback.done()
     }
     // ONLY THE KEEP-ALIVE STARTS THE CALLBACK: its audioAvailable() refuses every
-    // buffer of silence without start(). The format only declares that silence:
-    // 16 kHz, 16-bit PCM, mono (the framework names no sample rate or channel
-    // count). Its caller starts it under syncLock and only while the utterance is
-    // still running: start() after a done() would queue an item no done() ever
-    // finishes, and that would block AOSP's playback thread.
+    // buffer of silence without start(). The format declared here is the format of
+    // the sound that goes into it, and that is what it now says: callbackRate is
+    // the rate of the PCM the direct path below writes, and 16 kHz only while the
+    // callback carries nothing but the keep-alive's silence (an utterance another
+    // engine speaks; the framework names no sample rate or channel count, and
+    // silence has no pitch). It used to declare 16 kHz always -- the owner's "16
+    // kbps" (2026-12-22) -- which is a pitch an octave's fraction low the moment
+    // real sound of another rate is written under it. Its caller starts it under
+    // syncLock and only while the utterance is still running: start() after a
+    // done() would queue an item no done() ever finishes, and that would block
+    // AOSP's playback thread.
+    @Volatile private var callbackRate = 16000
+    // This utterance's sound is written here by us (the direct path below), and
+    // whether it has started: the keep-alive stays out of its way, and a failure
+    // after the first piece is not handed to another engine (which would play
+    // over the end of it).
+    @Volatile private var callbackDirect = false
+    @Volatile private var callbackCarriesAudio = false
     private fun startCallback(callback: SynthesisCallback?) {
-        if (callback?.hasStarted() == false) callback.start(16000, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
+        if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
+    }
+    // PIPER'S OWN SOUND, INTO THE SERVICE'S OUTPUT (the direct path in speakChunk).
+    // AOSP builds the client's track from the format started above and from the
+    // request's own attributes -- TalkBack's carry FLAG_LOW_LATENCY -- and plays
+    // what is written with its own buffer, so there is no player, no 100 ms buffer
+    // and no marker between the model and the reader.
+    //
+    // The rate is the VOICE's, taken from the first piece: it is what the samples
+    // are, and declaring anything else is what makes a voice sound low (22,050
+    // played as 16,000 is three quarters of the pitch). The volume is applied to
+    // the samples here, because the client's track has no per-voice volume of
+    // ours. False: it cannot take it (stopped, or the callback refused), and the
+    // request ends there.
+    private fun writeToCallback(callback: SynthesisCallback?, pcm: ShortArray, rate: Int, gain: Float): Boolean {
+        val cb = callback ?: return false
+        if (isStopped || isFlushed) return false
+        if (!callbackCarriesAudio) {
+            // Somebody else started it (the late-stop probe above, or the
+            // keep-alive): its rate is not ours to change.
+            if (cb.hasStarted()) return false
+            callbackRate = rate
+            if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return false
+            callbackCarriesAudio = true
+        }
+        val scaled = gain.coerceIn(0f, 1f)
+        val maxBytes = (cb.maxBufferSize.coerceAtLeast(2) / 2) * 2
+        var offset = 0
+        while (offset < pcm.size) {
+            if (isStopped || isFlushed) return false
+            val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
+            val bytes = ByteArray(n * 2)
+            for (i in 0 until n) {
+                val s = (pcm[offset + i] * scaled).toInt().coerceIn(-32768, 32767)
+                bytes[i * 2] = (s and 0xff).toByte()
+                bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+            }
+            if (cb.audioAvailable(bytes, 0, bytes.size) != TextToSpeech.SUCCESS) return false
+            offset += n
+        }
+        return true
     }
     // ==========================================================================
     //  THE TWO WAYS AN UTTERANCE ENDS          AutoTTS O(cb,int) and r0(int)
@@ -4265,6 +4318,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
             isStopped = false; isFlushed = false
             speakingPkg = null
+            // This utterance's own: no sound of ours in the callback yet, and the
+            // format it is started with is the keep-alive's until a piece says
+            // otherwise.
+            callbackDirect = false
+            callbackCarriesAudio = false
+            callbackRate = 16000
             syncLock.notifyAll()
         }
         val rawCharSeq = request?.charSequenceText ?: ""
@@ -4323,7 +4382,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // (one AudioTrack, on this rare path only) and done() at the end
         // finishes it, as for every utterance; it is spoken normally.
         if (stoppedBeforeStart) {
-            val started = callback?.start(16000, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
+            val started = callback?.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
             if (started != TextToSpeech.SUCCESS) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Interrupted before it began: not spoken" }
                 synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
@@ -5419,6 +5478,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // would fail both the same way -- the chunk goes to another engine,
                 // posted off this binder callback because that may build a client.
                 fun handOver(code: Int, n: String) {
+                    // THE SOUND IS ALREADY IN THE CLIENT'S OWN QUEUE (the direct
+                    // path): another engine speaking this chunk again would play
+                    // over the end of it. End the utterance instead, which is what
+                    // this does anyway when no backup is left. Before the first
+                    // piece the callback has not been started, so a hand-over is
+                    // as safe as it ever was.
+                    if (callbackCarriesAudio) {
+                        if (myGeneration == synthesisGeneration) endSynthesis(callback, n) else finishCallback(callback)
+                        return
+                    }
                     // This chunk is the one queued AHEAD and failed before its
                     // turn: it is acted on when the chunk in front of it is done,
                     // which is when it would have been spoken and failed before.
@@ -5907,9 +5976,32 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val ownPitch = sysPitch * (ownParams[1] / 100.0f)
                 val ownVolume = requestVolume * (ownParams[2] / 100.0f)
                 val ownAttributes = inAppAttributes(isForceAccessibility, isStripAudioAttr)
+                // THE SOUND GOES STRAIGHT OUT OF THE SERVICE (owner, 2026-12-22:
+                // "jo Piper direct player mein baj raha hai ... wo direct service
+                // ke through hona chahiye ... player mein latency aati hai").
+                //
+                // The callback is ONE stream at ONE rate for the whole utterance,
+                // and it has no "played" event, so it can carry Piper only when
+                // nothing else will be spoken in this utterance: the queue is
+                // empty after this chunk (a screen reader's label is exactly
+                // that), no chunk is queued ahead, and nobody has started the
+                // callback yet (a started one has its rate fixed -- the late-stop
+                // probe or an engine's keep-alive). A pitch other than the
+                // request's own stays on the player, which is the only one of the
+                // two that can bend it. Everything else is unchanged.
+                val direct = callback != null && callback.hasStarted() == false &&
+                    kotlin.math.abs(ownPitch - 1f) < 0.001f &&
+                    synchronized(chunkQueue) { first && !handingAhead && ahead.get() == null && chunkQueue.isEmpty() }
+                if (direct) callbackDirect = true
+                // The per-voice volume only: the request's own volume is applied by
+                // AOSP to the client's track (KEY_PARAM_VOLUME), and applying it
+                // here as well would square it.
+                val voiceGain = (ownParams[2] / 100.0f).coerceIn(0f, 1f)
+                var sink: ((ShortArray, Int) -> Boolean)? = null
+                if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }
                 try {
                     PiperEngine.speak(this, PiperEngine.Request(piperVoice.key, chunkText,
-                        ownRate, ownPitch, ownVolume, ownAttributes, orderOf(myGeneration), ownId, ownListener, piperVoice.speaker))
+                        ownRate, ownPitch, ownVolume, ownAttributes, orderOf(myGeneration), ownId, ownListener, piperVoice.speaker, sink = sink))
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, ownName + " speak: " + ex.toString())
                     if (retryChunkElsewhere(ownEngine, ownName + " could not take the chunk", FAIL_SPEAK)) return
@@ -6147,7 +6239,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         speakChunkRef = { isFirst -> speakChunk(isFirst) }
         speakChunk(true)
-        if (keepAliveFlag) {
+        // THE KEEP-ALIVE STAYS OUT OF THE DIRECT PATH'S WAY: that utterance's own
+        // sound is what keeps AOSP's item alive, and silence at another rate written
+        // into the same stream would be played under it.
+        if (keepAliveFlag && !callbackDirect) {
             // AutoTTS logs this immediately before k0(callback), and spells it
             // "Keep-live", not "Keep-alive".
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
