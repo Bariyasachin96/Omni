@@ -37,7 +37,12 @@ import sys
 import tempfile
 import zipfile
 
-CORE_ROOT = ["phondata", "phondata-manifest", "phonindex", "phontab", "intonations"]
+# The tables every language shares. phondata-manifest is NOT one of them: it is read
+# only by CompilePhonemeData (compiledata.c's ReadPhondataManifest), and the phone
+# compiles dictionaries, never phonemes (the same finding as the smaller-archive work
+# on 2026-12-22). Measured here: without it eSpeak NG speaks every language exactly as
+# with it, and it was 22,463 of the old archive's bytes.
+CORE_ROOT = ["phondata", "phonindex", "phontab", "intonations"]
 # eSpeak switches language per clause when that language's dictionary is present, so a
 # voice of any language needs English's dictionary too: measured, a Hindi voice reading
 # "नमस्ते, Hello how are you?" says the English clause in English with it and drops it

@@ -2692,12 +2692,14 @@ Owner, 2026-12-22: *"नहीं नहीं नहीं, डेटा हम
 The APK carried the whole of eSpeak NG's data in one archive, 4,703,012 bytes. It now carries only what every language
 shares, and a language's own files arrive with the voice that needs them.
 
-**What stays, and why it cannot leave.** `assets/piper/espeak-ng-core.zip.xz`, 304,080 bytes: `phondata`, `phontab`,
-`phonindex`, `intonations`, `phondata-manifest` (731,795 bytes raw) and `voices/!v/*` (104 files, 51,289 raw). The tables
+**What stays, and why it cannot leave.** `assets/piper/espeak-ng-core.zip.xz`, 298,380 bytes: `phondata`, `phontab`,
+`phonindex`, `intonations` (709,332 bytes raw) and `voices/!v/*` (104 files, 51,289 raw). `phondata-manifest` is NOT in it:
+only `CompilePhonemeData` reads it and the phone compiles dictionaries, never phonemes (measured: without it eSpeak NG
+speaks every language exactly as with it; the same finding as `instinct/piper-assets-smaller`). The tables
 are eSpeak NG's own BUILD PRODUCTS -- they exist in no directory of its repository, only in a build -- and
 `espeak_Initialize` reads them before anything can speak. That is the whole of the fallback: no language data is bundled.
 
-**What leaves: 4,398,932 bytes.** 143 `lang/<group>/<code>` files (15,778 raw) and 118 dictionaries as their sources
+**What leaves: 4,379,672 bytes.** 143 `lang/<group>/<code>` files (15,778 raw) and 118 dictionaries as their sources
 (35,400,821 raw) plus the manifest, which xz packed into the rest of the old archive.
 
 **Where a language comes from.** `assets/piper/espeak-languages.txt.xz` (24,960 bytes) is the catalogue the build writes:

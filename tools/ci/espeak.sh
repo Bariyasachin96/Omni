@@ -14,8 +14,8 @@
 #    carries and what a voice download fetches (owner, 2026-12-22: "नहीं नहीं नहीं,
 #    डेटा हमें ऐप में नहीं रखना है"):
 #      app/espeak/assets/piper/espeak-ng-core.zip.xz     the tables every language
-#          shares (phondata, phontab, phonindex, intonations, phondata-manifest)
-#          and the voice variants -- 304,080 bytes, a stored zip compressed whole
+#          shares (phondata, phontab, phonindex, intonations) and the voice variants
+#          -- 298,380 bytes, a stored zip compressed whole
 #          with xz, unpacked once on the phone (PiperEngine.unpackCore). They are
 #          eSpeak NG's own build products, absent from its repository, and eSpeak
 #          cannot start without them: the one part that cannot leave the APK.

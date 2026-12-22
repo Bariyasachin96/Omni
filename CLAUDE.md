@@ -31,7 +31,7 @@ Sahi karo ... fatafat"*. docs/INVARIANTS.md **#67**, **#68**, invariants.sh **#5
 - **eSpeak smaller without being slower** (#68): split -O2/-Oz + full LTO + ICF; same phonemes and dictionaries byte for
   byte, same speed. PPMd/bzip2/zstd for the eSpeak archive measured and all worse than xz.
 - **eSpeak's data no longer ships whole** (#69, owner 2026-12-22: *"नहीं नहीं नहीं, डेटा हमें ऐप में नहीं रखना है"*):
-  the APK keeps only the tables every language shares (304,080 bytes; eSpeak's build products, absent from its
+  the APK keeps only the tables every language shares (298,380 bytes; eSpeak's build products, absent from its
   repository, and `espeak_Initialize` needs them) plus a 24,960-byte catalogue. A voice download fetches that language's
   file and dictionary sources from eSpeak NG's own repository at the pinned commit, checks each against the catalogue's
   SHA-256, compiles the dictionary on the phone and checks it against the build's, and adds English -- an English word

@@ -445,7 +445,8 @@ object PiperEngine {
     // eSPEAK NG'S DATA, IN TWO PARTS (owner, 2026-12-22: "नहीं नहीं नहीं, डेटा हमें ऐप में
     // नहीं रखना है"). The tables EVERY language shares ship in the APK
     // (assets/piper/espeak-ng-core.zip.xz, written by tools/ci/espeak-data.py): phondata,
-    // phontab, phonindex, intonations and phondata-manifest, plus the voice variants.
+    // phontab, phonindex, intonations, plus the voice variants. phondata-manifest is not
+    // there: only eSpeak's own phoneme compile reads it, and a phone compiles dictionaries.
     // They are eSpeak NG's own build products, not files in its repository, and eSpeak
     // cannot start without them -- the one part that genuinely cannot leave the APK.
     // What a LANGUAGE needs -- its language file and its dictionary's sources -- is
