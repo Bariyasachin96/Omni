@@ -25,10 +25,11 @@ The manifest merger takes the highest of these and refuses a lower `minSdk`, so
 is the engine of every inbuilt Piper voice: there is no version of this app below
 24 that still speaks.
 
-The other half of the floor is the phone's own CPU: the APK ships `armeabi-v7a`
-and `arm64-v8a`, and an API 24 device is the oldest that has the 16 KB-page
-loader behaviour and the packed relocations (`DT_ANDROID_REL`, API 23+) the
-libraries are built with.
+The other half is the loader the libraries need. They are built with packed
+relocations (`DT_ANDROID_REL`, API 23+), and they are 16 KB-page aligned for the
+Android 15/16 devices that have such pages while staying loadable on the 4 KB
+pages an Android 7 phone has -- nothing in the build needs a page size newer than
+4 KB, and the check below proves the same file works on both.
 
 ## What is checked, and where
 
@@ -59,6 +60,15 @@ The native half had nothing, which is what `tools/check/native-compat.sh`
 5. every `DT_NEEDED` is a library the APK itself ships or one of the NDK's
    public system libraries -- a `NEEDED` on a platform-private library loads on
    the build machine's idea of Android and not on a phone.
+
+The check proves itself too (`tools/check/native-compat.sh --selftest <apk>`):
+one real library from the APK is patched three ways in a scratch copy -- its
+API level raised to 28, its `liblog.so` NEEDED renamed to `libft2.so` (public,
+but API 26), and its first `DT_NULL` turned into `DT_ANDROID_RELR` -- and the
+check must reject all three and pass the untouched file. The renamed-library case
+is the one that caught the first draft of this check: its allowlist was a flat
+list of "public" libraries with no API levels in it, so a library that only
+exists from API 26 was accepted on a minSdk-24 device.
 
 Run against the published APKs of build 1066 (the last release before this
 check existed), every library passes:
