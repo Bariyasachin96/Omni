@@ -4,6 +4,8 @@
     <string name="heading">Send an announcement to Easy Voice users</string>
     <string name="key_heading">Firebase key</string>
     <string name="key_none">No key is imported. Import the service account key file of the Easy Voice Firebase project.</string>
+    <!-- %1$s says why the stored key cannot be used (it is present but not a usable key). -->
+    <string name="key_unreadable">The stored key cannot be used: <xliff:g id="reason" example="it is not a service account key">%1$s</xliff:g>. Import a new key file, or remove it.</string>
     <!-- %1$s is the Firebase project id, %2$s the key's service account e-mail. -->
     <string name="key_ready">Key for project <xliff:g id="project" example="easyvoice-12345">%1$s</xliff:g> imported (<xliff:g id="account" example="firebase-adminsdk@easyvoice-12345.iam.gserviceaccount.com">%2$s</xliff:g>).</string>
     <string name="key_import">Import key file</string>

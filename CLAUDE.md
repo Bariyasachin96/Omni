@@ -3692,7 +3692,7 @@ Twelve items, all done, each proven.
   TextToSpeechService.java, main). `boostSynthesisThread()` raises it to THREAD_PRIORITY_AUDIO once (ThreadLocal).
 - **2 ADPF (API 31+):** `PerformanceHintManager.createHintSession([synthesis tid, speak thread tid],
   HINT_TARGET_NANOS = 1 ms)`; each utterance reports entering onSynthesizeText -> first speak() accepted
-  (`reportSynthesisWork`). The target is ADPF's required parameter, nothing waits. Null session = unsupported, no-op.
+  (`reportSynthesisWork`). The target is ADPF's required parameter, nothing waits. Null session = unsupported, no-op. **The 1 ms is a chosen target, not a measured one** (2026-12-23): the actual durations are reported back and never read out, so the constant says so rather than implying a measurement.
   Closed in onDestroy. minsdk allowlist has the four API-31 names (@RequiresApi(S) methods behind SDK_INT >= S).
 - **3+4 image_warm.h rewritten:** one detached worker: at load WILLNEED (128 KB pieces) then MADV_POPULATE_READ
   (22, Linux 5.14+, EINVAL on older = step 1 stands); then it waits on a condvar. `nativeRewarmTables()` (new JNI,
