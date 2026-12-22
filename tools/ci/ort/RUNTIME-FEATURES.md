@@ -19,9 +19,15 @@ Read 2026-12-22 from `app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
   library, no EP device API, no telemetry (off at run time and not compiled in).
 - **Tensors**: int64 (`input`, `input_lengths`, `sid`), float32 (`scales`, `z`),
   float16 (an fp16 voice's latent, as a `ShortBuffer`). No string, sparse,
-  optional, float8 or float4 tensor is created anywhere, and no catalog model
-  carries one (`catalog-ops.txt`: 59 `ai.onnx` operators at opsets 13/15/16/17/18
-  plus `com.microsoft` Gelu).
+  optional, float8 or float4 tensor is created anywhere. What the *models* carry
+  is read from `catalog-ops.txt` only as an operator set (59 `ai.onnx` operators
+  at opsets 13/15/16/17/18 plus `com.microsoft` Gelu), not as a per-model type
+  scan: the fp16 collection is float16 by construction and every voice's inputs
+  are int64 ids with float32 scales, but the claim that no model carries one of
+  the disabled types rests on that reading, not on a scan of all 398 files. If
+  one ever did, the app's own download-time open check (`PiperEngine.cannotOpen`)
+  refuses it with `ORT_NOT_IMPLEMENTED` and the voice is never installed, so the
+  failure mode is a voice that cannot be added, not a crash or wrong speech.
 
 So the runtime *configuration* has nothing left to shave: the footprint that
 remains is feature code compiled in that no run can reach.
