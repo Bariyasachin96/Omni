@@ -39,7 +39,22 @@
 set -u
 set -o pipefail
 
-TRANSIENT='Could not (find|resolve|GET|HEAD|download)|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway'
+# THE PLUGIN SHAPE IS THE ONE THAT BIT THE UNIT TESTS (2026-12-23). Two jobs on
+# two branches, 40 minutes apart (run 1140's accessibility attempt 1 and run
+# 1148's build), died on the FIRST Gradle invocation with
+#
+#   Plugin [id: 'org.jetbrains.kotlin.plugin.compose', version: '2.5.0', apply: false]
+#   was not found in any of the following sources: ... Plugin Repositories (could
+#   not resolve plugin artifact '...:2.5.0'). Searched in: Google, MavenRepo,
+#   Gradle Central Plugin Repository
+#
+# -- the plugin resolves fine on the next attempt and on every other branch, and
+# its lowercase "could not resolve plugin artifact" did not match the pattern
+# below, so it was treated as a real failure. It is the same class of failure as
+# build 866's: one runner could not reach the repositories for a moment, and
+# `cache-disabled: true` means every job resolves the buildscript classpath over
+# the network. -i because Gradle writes both "Could not" and "could not".
+TRANSIENT='Could not (find|resolve|GET|HEAD|download)|could not resolve plugin artifact|was not found in any of the following sources|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway'
 LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 # The project's own Gradle Wrapper (gradle/wrapper): the version and its
 # checksum are pinned there, and setup-gradle validates the wrapper jar.
@@ -48,7 +63,7 @@ GRADLE=${EV_GRADLE:-$(cd "$(dirname "$0")/../.." && pwd)/gradlew}
 n=0
 until [ "$n" -ge 3 ]; do
   if "$GRADLE" "$@" 2>&1 | tee "$LOG"; then exit 0; fi
-  if grep -qE "$TRANSIENT" "$LOG"; then
+  if grep -qEi "$TRANSIENT" "$LOG"; then
     n=$((n + 1))
     echo "::warning::Gradle hit a transient repository failure (attempt $n of 3); retrying"
     [ "$n" -lt 3 ] && sleep $((n * 20))

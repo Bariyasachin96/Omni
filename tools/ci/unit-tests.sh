@@ -20,10 +20,21 @@
 # the repository, so the reason a red run is red travels with the check run.
 #
 #   tools/ci/unit-tests.sh
+#
+# THE SAME BOUNDED RETRY THE DEVICE TESTS GET (2026-12-23). Run 1148's build job
+# died on its FIRST Gradle invocation because the Kotlin Compose plugin could not
+# be resolved for a moment -- not a test failure, and the step then reported
+# "0 tests" and looked like one. gradle-retry.sh retries only that transient
+# shape (and now recognises the plugin-resolution message), so a real compile
+# error still fails on the first attempt and names its line, while one runner
+# that could not reach Maven Central does not turn a branch red at random. The
+# cache-disabled setting is untouched on purpose: this is a flake fix, not a
+# build-behaviour change.
 set -uo pipefail
 LOG=${EV_UNIT_TEST_LOG:-unit-tests.log}
-./gradlew :app:testDebugUnitTest :sender:testDebugUnitTest --continue --console=plain 2>&1 | tee "$LOG"
-gradle=${PIPESTATUS[0]}
+EV_GRADLE_LOG="$LOG" bash "$(cd "$(dirname "$0")" && pwd)/gradle-retry.sh" \
+  :app:testDebugUnitTest :sender:testDebugUnitTest --continue --console=plain
+gradle=$?
 
 if [ "$gradle" -ne 0 ]; then
   echo "Gradle exited $gradle -- its own errors, as annotations:"
