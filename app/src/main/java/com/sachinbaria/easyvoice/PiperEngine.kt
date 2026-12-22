@@ -734,8 +734,17 @@ object PiperEngine {
     private fun localeOfVoice(key: String, config: Config): java.util.Locale {
         val code = key.substringBefore('-')
         if (code.contains('_')) {
+            // Locale.Builder, not the two-argument constructor: that one is
+            // deprecated and CI compiles with -Werror (run #1135 caught it).
             val parts = code.split('_')
-            return java.util.Locale(parts[0], parts.getOrElse(1) { "" })
+            val region = parts.getOrElse(1) { "" }
+            try {
+                val builder = java.util.Locale.Builder().setLanguage(parts[0])
+                if (region.isNotEmpty()) builder.setRegion(region)
+                return builder.build()
+            } catch (_: java.util.IllformedLocaleException) {
+                // A malformed key falls through to the eSpeak voice's language.
+            }
         }
         return java.util.Locale.forLanguageTag(config.espeakVoice.ifEmpty { "en" })
     }
