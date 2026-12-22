@@ -175,7 +175,8 @@ class TtsMeasureTest {
                         if (level == levels[0] && firstSamples == null) firstSamples = last
                         else if (level == levels[1] && firstSamples != null && last != null) {
                             // OUTPUT EQUIVALENCE: the cheaper graph must produce the same sound.
-                            val a = firstSamples!!; val b = last!!
+                            val a = firstSamples
+                            val b = last
                             assertTrue("the two levels produced different lengths: ${a.size} against ${b.size}", a.size == b.size)
                             var diff = 0
                             var worst = 0
