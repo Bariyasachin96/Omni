@@ -372,9 +372,9 @@ dependencies {
     // androidx.core: NotificationCompat, ServiceCompat, ShareCompat, ContextCompat,
     // FileProvider, BundleCompat, HandlerCompat, and the Kotlin extensions
     // (getSystemService<T>(), toUri, toBitmap, toSpannable, getSpans). Those
-    // extensions live in `core` itself now: core-ktx 1.19.1, declared here until
+    // extensions live in `core` itself now: core-ktx 1.20.0, declared here until
     // 2026-11-25, is an EMPTY jar (0 classes) whose only dependency is core
-    // 1.19.1, so `core` is the library the code actually calls.
+    // 1.20.0, so `core` is the library the code actually calls.
     implementation(libs.androidx.core)
     // lifecycle-common: Lifecycle, LifecycleOwner, DefaultLifecycleObserver
     // (EngineFinder, the App voice configuration tab). It replaces
@@ -542,10 +542,10 @@ dependencies {
     // the family to the same version.
     constraints {
         // core-ktx is no longer a dependency (see androidx.core above), but
-        // activity and activity-compose 1.13.0 still ask for core-ktx 1.18.0 --
+        // activity and activity-compose 1.13.1 still ask for core-ktx 1.18.0 --
         // the last version WITH code: 135 classes, the same Kotlin extensions
-        // core 1.19.1 now carries. Without this the compile classpath took that
-        // 1.18.0 (the runtime one stayed on the empty 1.19.1), i.e. two copies
+        // core 1.20.0 now carries. Without this the compile classpath took that
+        // 1.18.0 (the runtime one stayed on the empty 1.20.0), i.e. two copies
         // of the extensions at compile time. Measured 2026-11-25.
         implementation(libs.androidx.core.ktx)
         implementation(libs.androidx.annotation.experimental)
