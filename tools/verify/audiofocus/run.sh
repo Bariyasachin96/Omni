@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# THE AUDIO FOCUS THIS APP TAKES FOR ITS OWN SOUND (owner, 2026-12-22: the
+# engine must behave like a proper Android engine -- a call or another app must
+# not be talked over, and the sound must come back afterwards).
+#
+# The REAL AudioFocus.kt of the working tree runs on a model of AOSP's focus
+# stack (Fakes.kt): the sample ducks, pauses for a call and plays on; the Test
+# sentence stops for a call and is said again from its start; a permanent loss
+# ends both; every ending gives the audio back. Then the same objects go through
+# random histories judged by invariants (no leaked request, no second request
+# while one stands, nothing said into another screen, nothing said that was never
+# asked for).
+#
+#   run.sh                 tree: ALL PASS
+#   EV_NEG=<name>          breaks the tree's copy; must FAIL:
+#                          noabandon  (the audio is never given back)
+#                          noduck     (another app's prompt does not lower it)
+#                          noresume   (a paused sample does not play on)
+#                          gain       (asks for a permanent GAIN, the AutoTTS defect)
+#                          nospeech   (a cut sentence is not said again)
+#                          nostop     (a call does not stop the sentence)
+#   EV_HISTORIES           size (default 20000)
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+N=${EV_HISTORIES:-20000}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-audiofocus${EV_NEG:+-$EV_NEG}
+rm -rf "$WORK"; mkdir -p "$WORK"
+SRC=app/src/main/java/com/sachinbaria/easyvoice/AudioFocus.kt
+python3 - "$ROOT/$SRC" "$WORK/AudioFocus.kt" "${EV_NEG:-}" <<'PY'
+import re, sys
+src, out, neg = sys.argv[1:4]
+t = open(src, encoding="utf-8").read()
+t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+before = t
+if neg == "noabandon":
+    # the audio is asked for and never given back
+    t = t.replace("    fun abandon() {\n        if (!asked) return", "    fun abandon() {\n        if (true) return", 1)
+elif neg == "noduck":
+    # another app's prompt does not lower the sample
+    t = t.replace("override fun onDuck() { sound()?.setVolume(DUCKED) }", "override fun onDuck() { }", 1)
+elif neg == "noresume":
+    # a paused sample stays paused when the audio comes back
+    t = t.replace("                paused = false\n                s.resume()", "                paused = false", 1)
+elif neg == "gain":
+    # the permanent request AutoTTS made: music stops for good
+    t = t.replace("AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)",
+                  "AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)", 1)
+elif neg == "nospeech":
+    # a sentence a call cut is never said again
+    t = t.replace("            if (!inFront() || text.isEmpty()) return\n            say(text)",
+                  "            if (!inFront() || text.isEmpty()) return", 1)
+elif neg == "nostop":
+    # a call does not stop the sentence
+    t = t.replace("            speaking = false\n            cut = last\n            stop()",
+                  "            speaking = false\n            cut = last", 1)
+elif neg:
+    sys.exit("unknown EV_NEG " + neg)
+if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")
+open(out, "w", encoding="utf-8").write(t)
+PY
+cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/AudioFocus.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+set +e
+java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL | grep -v _JAVA_OPTIONS | tee "$WORK/out.txt"
+rc=${PIPESTATUS[0]}
+set -e
+res=$(grep '^RESULT' "$WORK/out.txt" || true)
+[ -n "$res" ] || { echo "the run printed no RESULT"; exit 1; }
+val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9-]*\).*/\1/p"; }
+fail=""
+for k in leaked doubleask stale overduck notresumed notresaid saidaway unasked wronggain wrongattrs fails; do
+  [ "$(val $k)" = 0 ] || fail="$fail $k=$(val $k);"
+done
+[ "$(val paused)" != 0 ] || fail="$fail no-history-ever-paused-a-sound;"
+[ "$(val stopped)" != 0 ] || fail="$fail no-history-ever-stopped-a-sentence;"
+[ "$(val ends)" != 0 ] || fail="$fail no-history-ever-ended-a-sample;"
+if [ -n "${EV_NEG:-}" ]; then
+  if [ -z "$fail" ]; then echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this bug"; exit 1; fi
+  echo "EV_NEG=$EV_NEG breaks it as it should:$fail"
+  exit 0
+fi
+if [ -n "$fail" ]; then echo "FAILED:$fail"; exit 1; fi
+[ "$rc" = 0 ] || { echo "the run exited $rc"; exit 1; }
+echo "ALL PASS"

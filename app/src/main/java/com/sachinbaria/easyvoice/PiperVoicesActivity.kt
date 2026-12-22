@@ -1,6 +1,5 @@
 package com.sachinbaria.easyvoice
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.text.format.Formatter
@@ -54,6 +53,23 @@ import kotlinx.coroutines.withContext
 class PiperVoicesActivity : EvActivity() {
     private var player: MediaPlayer? = null
     private val previewing = mutableStateOf<String?>(null)
+    // THE SAMPLE TAKES THE AUDIO (2026-12-22, AudioFocus). Before this it took
+    // nothing: a call, a navigation prompt or another app's speech played over
+    // the sample, the music under it was never ducked, and a call that arrived
+    // while it streamed was played over. Now the sample asks for the audio when
+    // it starts and gives it back when it ends; another app's ducking request
+    // lowers it; a call or another app's own sound pauses it, and the rest of
+    // the sample plays when the audio comes back.
+    private val sound = object : AudioFocus.Sound {
+        override val playing: Boolean
+            get() = try { player?.isPlaying == true } catch (_: Exception) { false }
+        override fun setVolume(volume: Float) { try { player?.setVolume(volume, volume) } catch (_: Exception) { } }
+        override fun pause() { try { player?.pause() } catch (_: Exception) { } }
+        override fun resume() { try { player?.start() } catch (_: Exception) { stopPreview() } }
+        override fun end() { stopPreview() }
+    }
+    private val sample by lazy { AudioFocus.Sample { sound } }
+    private val focus by lazy { AudioFocus(this, AppSpeech.accessibility, sample) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,8 +114,10 @@ class PiperVoicesActivity : EvActivity() {
         val url = PiperVoices.previewUrlFor(voice, speaker) ?: return
         val mp = MediaPlayer()
         try {
-            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            // Accessibility speech, not media: the sample is the voice the screen
+            // reader will use, so it is routed to the same device the reader's
+            // voice goes to (AppSpeech says why that matters).
+            mp.setAudioAttributes(AppSpeech.accessibility)
             mp.setDataSource(url)
             mp.setOnPreparedListener { if (player === it) it.start() }
             mp.setOnCompletionListener { if (player === it) stopPreview() }
@@ -112,16 +130,19 @@ class PiperVoicesActivity : EvActivity() {
             }
             player = mp
             previewing.value = key
+            sample.ended()
+            focus.request()
             mp.prepareAsync()
         } catch (ex: Exception) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preview: " + ex.toString())
-            try { mp.release() } catch (_: Exception) {}
-            if (player === mp) { player = null; previewing.value = null }
+            if (player === mp) stopPreview() else try { mp.release() } catch (_: Exception) {}
             Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun stopPreview() {
+        sample.ended()
+        focus.abandon()
         val mp = player ?: return
         player = null
         previewing.value = null
