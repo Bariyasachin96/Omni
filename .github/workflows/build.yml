@@ -257,6 +257,24 @@ jobs:
       # The universal one stays first and stays the safe answer; the other two
       # are there for anyone who wants the smaller download. Nothing is dropped
       # -- a device that could install build 859 can install one of these.
+      # THE SENDER'S SERVICE ACCOUNT KEY (owner, 2026-12-22). The sender app has
+      # to work on a fresh phone with nothing imported, so the key travels
+      # inside the APK. It is NOT in git: it comes from the repository secret
+      # FIREBASE_SERVICE_ACCOUNT and is written into the app here, on the
+      # runner, for this build only. No secret, no key: the app builds exactly
+      # as before and the key is imported on the phone instead.
+      - name: Put the sender's service account key in the app
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then
+            mkdir -p sender/src/main/assets
+            printf '%s' "$SA" > sender/src/main/assets/service-account.json
+            echo "the sender carries the service account key from the repository secret"
+          else
+            echo "no FIREBASE_SERVICE_ACCOUNT secret: the sender builds without a key inside"
+          fi
+
       - name: Name the APKs after the build
         run: |
           set -e

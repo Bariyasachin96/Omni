@@ -76,7 +76,18 @@ object KeyFile {
 
     fun load(ctx: Context): ServiceAccount? = try {
         val f = file(ctx)
-        if (f.baseFile.exists()) ServiceAccount.parse(f.readFully().decodeToString()) else null
+        if (f.baseFile.exists()) ServiceAccount.parse(f.readFully().decodeToString())
+        // The key the build put inside the APK (assets/service-account.json),
+        // written there by CI from the repository's secret, so the app works on
+        // a fresh phone with nothing to import. A key imported on the phone
+        // above wins over it: that is how a key is replaced without a rebuild.
+        else bundled(ctx)?.let { ServiceAccount.parse(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun bundled(ctx: Context): String? = try {
+        ctx.assets.open(NAME).use { it.readBytes().decodeToString() }
     } catch (_: Exception) {
         null
     }
