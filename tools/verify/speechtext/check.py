@@ -38,6 +38,11 @@ EXPECT = {
     "hi-abbrev-km": ({"contains": ["kˌɪloːmˈiːʈəɾ"], "absent": ["kˈɪ |"], "sentences": 1}, True),
     # The same with the Devanagari abbreviation sign ॰ (U+0970) instead of a dot.
     "hi-abbrev-sign": ({"contains": ["ɖˈɔkʈəɾ"], "absent": ["ɖˈɔ "], "sentences": 1}, True),
+    # An abbreviation straight after a danda with no space, and after an em dash:
+    # the character before it is punctuation, so it still starts a word. The
+    # danda is a real sentence end, so this one is two sentences.
+    "hi-abbrev-after-danda": ({"contains": ["ɖˈɔkʈəɾ"], "absent": ["ɖˈɔ |"], "sentences": 2}, True),
+    "hi-abbrev-after-dash": ({"contains": ["ɖˈɔkʈəɾ"], "absent": ["ɖˈɔ |"], "sentences": 1}, True),
     # "तारीख 22/12/2026 है।": December, and no English "slash" inside Hindi.
     "hi-date": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
     "hi-date-dash": ({"contains": ["dɪsˈʌmbəɾ"], "absent": ["sl"], "sentences": 1}, True),
