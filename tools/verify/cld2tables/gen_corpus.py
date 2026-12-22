@@ -17,7 +17,8 @@ Three parts, all of them text this app really reads:
      punctuation alone.
 
 Escapes (\\n, \\t, \\0, \\\\) are written the way the other harnesses write
-them and undone by probe.cpp.
+them and undone by probe.cpp. A missing corpus input stops the run and names
+its path (2026-12-23): the corpus is fixed, so 703 texts means 703.
 """
 import os
 import sys
@@ -38,15 +39,28 @@ def main(argv):
             return
         out.append(t.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n"))
 
+    # A MISSING INPUT IS AN ERROR, NOT A SMALLER CORPUS (2026-12-23). These three
+    # used to be skipped when absent, and the asset below with them, so a partial
+    # checkout measured 605 texts instead of 703 and printed a perfectly green
+    # comparison with different numbers (157/0/54/294 against 178/0/57/344). A
+    # measurement that quietly changes its own corpus is worse than one that
+    # fails: 703 means 703, or this stops and names the path.
+    counts = []
     for p in ["tools/verify/autottslog/stress.txt", "tools/verify/oldnew/extra.txt",
               "tools/verify/corebytes/extra.txt"]:
         path = os.path.join(root, p)
         if not os.path.exists(path):
-            continue
+            sys.stderr.write("missing corpus input: %s\n"
+                             "the harness measures a fixed corpus, so a missing input "
+                             "is an error rather than a smaller run\n" % path)
+            return 2
+        n = 0
         for line in open(path, encoding="utf-8"):
             if line.startswith("# "):
                 continue
             add(line.rstrip("\n"))
+            n += 1
+        counts.append((p, n))
 
     src = open(os.path.join(root, "tools/verify/segmenter/gen_cases.py"),
                encoding="utf-8").read()
@@ -55,15 +69,27 @@ def main(argv):
     for t in g["TEXTS"]:
         add(t)
 
-    if os.path.exists(asset):
-        for line in open(asset, encoding="utf-8"):
-            if "\t" in line:
-                add(line.rstrip("\n").split("\t", 1)[1])
+    if not os.path.exists(asset):
+        sys.stderr.write("missing corpus input: %s\n"
+                         "the harness measures a fixed corpus, so a missing input "
+                         "is an error rather than a smaller run\n" % asset)
+        return 2
+    n = 0
+    for line in open(asset, encoding="utf-8"):
+        if "\t" in line:
+            add(line.rstrip("\n").split("\t", 1)[1])
+            n += 1
+    counts.append((asset, n))
 
     for t in SENT:
         add(t)
         add(t + " " + t)
 
+    # WHERE THE TEXTS CAME FROM, on stderr (stdout is the corpus itself). The
+    # count is the one the CMakeLists note quotes, so a run that measures a
+    # different number of texts says so before it measures anything.
+    sys.stderr.write("corpus: %d texts (%s)\n" %
+                     (len(out), ", ".join("%s %d" % (p, n) for p, n in counts)))
     sys.stdout.write("\n".join(out) + "\n")
     return 0
 
