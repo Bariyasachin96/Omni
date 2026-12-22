@@ -111,11 +111,23 @@ class TtsMeasureTest {
         }
     }
 
-    private fun inputs(env: OrtEnvironment, ids: LongArray): Map<String, OnnxTensor> = mapOf(
-        "input" to OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())),
-        "input_lengths" to OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1)),
-        "scales" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0.667f, 1.0f, 0.8f)), longArrayOf(3)),
-        "sid" to OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(0)), longArrayOf(1)))
+    // THE MODEL'S OWN INPUTS, ASKED OF THE MODEL (run 51151894576): a single-speaker voice takes three
+    // (input, input_lengths, scales) and no sid, and handing ONNX Runtime a fourth it does not declare
+    // is OrtException "Unexpected number of inputs, expected [1,3) found 4". The names come from the
+    // session, and an input this test has never seen stops it rather than being guessed at.
+    private fun inputs(env: OrtEnvironment, session: OrtSession, ids: LongArray): Map<String, OnnxTensor> {
+        val m = HashMap<String, OnnxTensor>()
+        for (name in session.inputNames) {
+            m[name] = when (name) {
+                "input" -> OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong()))
+                "input_lengths" -> OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1))
+                "scales" -> OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0.667f, 1.0f, 0.8f)), longArrayOf(3))
+                "sid" -> OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(0)), longArrayOf(1))
+                else -> throw AssertionError("the model has an input this test does not know: " + name)
+            }
+        }
+        return m
+    }
 
     // What one run of the model produced, as samples: the comparison is on these.
     private fun samples(result: OrtSession.Result): ShortArray {
@@ -158,7 +170,7 @@ class TtsMeasureTest {
             for (level in if (round % 2 == 1) levels else levels.reversed()) {
                 val (session, created) = open(env, model, level)
                 try {
-                    val in0 = inputs(env, ids)
+                    val in0 = inputs(env, session, ids)
                     try {
                         // one warm-up run, then five timed runs: the app's own shape (a chunk is one run)
                         session.run(in0).use { }
@@ -212,7 +224,8 @@ class TtsMeasureTest {
     // the buffer was asked to hold, so terminal silence is visible as a head that stops rather than as
     // a starvation.
     private class Spoken(val startCbMs: Long, val firstHeadMs: Long, val endCbMs: Long,
-                         val underruns: Int, val headFrames: Int, val rate: Int, val bufferFrames: Int)
+                         val underruns: Int, val headFrames: Int, val rate: Int, val bufferFrames: Int,
+                         val freshTrack: Boolean)
 
     // PiperEngine's own player, and its track: the utterance is played on it (Request.sink is null
     // here), so this is the buffer under test. Reflection keeps the production class untouched.
@@ -243,6 +256,10 @@ class TtsMeasureTest {
             override fun onError(utteranceId: String?, errorCode: Int) { error.set(errorCode); done.countDown() }
         }
         val firstHead = AtomicLong(0)
+        // The head when this utterance began. A track is reused between utterances, so the head is a
+        // track-lifetime counter: the frames THIS utterance rendered are the difference, and "first
+        // presented frame" only means anything on a track that started at zero (a fresh one).
+        val headAtBegin = AtomicInteger(-1)
         val underruns = AtomicInteger(0)
         val head = AtomicInteger(0)
         val rate = AtomicInteger(0)
@@ -256,7 +273,8 @@ class TtsMeasureTest {
                         val u = t.underrunCount
                         if (u > underruns.get()) underruns.set(u)
                         val h = t.playbackHeadPosition
-                        if (h > 0 && firstHead.get() == 0L) firstHead.set(System.nanoTime())
+                        if (headAtBegin.get() < 0) headAtBegin.set(h)
+                        if (h > 0 && headAtBegin.get() == 0 && firstHead.get() == 0L) firstHead.set(System.nanoTime())
                         if (h > head.get()) head.set(h)
                     } catch (_: Throwable) { }
                 }
@@ -275,7 +293,9 @@ class TtsMeasureTest {
         val startCb = if (started.get() == 0L) -1L else (started.get() - t0) / 1_000_000
         val headMs = if (firstHead.get() == 0L) -1L else (firstHead.get() - t0) / 1_000_000
         val endCb = (ended.get() - t0) / 1_000_000
-        return Spoken(startCb, headMs, endCb, underruns.get(), head.get(), rate.get(), bufferFrames.get())
+        val begin = if (headAtBegin.get() < 0) 0 else headAtBegin.get()
+        return Spoken(startCb, headMs, endCb, underruns.get(), head.get() - begin, rate.get(),
+            bufferFrames.get(), begin == 0)
     }
 
     @Test
@@ -295,10 +315,11 @@ class TtsMeasureTest {
             val sentence = speakAndTime("Easy Voice speaks this sentence on the phone.", "sentence-$round")
             for ((what, s2) in listOf("label" to label, "sentence" to sentence)) {
                 val bufferMs = if (s2.rate > 0) s2.bufferFrames * 1000.0 / s2.rate else -1.0
-                log("round=$round $what: onStartCallback=${s2.startCbMs}ms firstPresentedFrame=${s2.firstHeadMs}ms" +
-                    " onDoneCallback=${s2.endCbMs}ms renderedFrames=${s2.headFrames} rate=${s2.rate}" +
+                log("round=$round $what: onStartCallback=${s2.startCbMs}ms onDoneCallback=${s2.endCbMs}ms" +
+                    " renderedFramesThisUtterance=${s2.headFrames} rate=${s2.rate}" +
                     " trackBufferFrames=${s2.bufferFrames} trackBufferMs=" + String.format("%.1f", bufferMs) +
-                    " underruns=${s2.underruns}")
+                    " underrunsCumulative=${s2.underruns}" +
+                    (if (s2.freshTrack) " firstPresentedFrame=${s2.firstHeadMs}ms" else " firstPresentedFrame=n/a(track already playing)"))
                 assertTrue("$what produced no audio at all", s2.startCbMs >= 0)
                 assertTrue("$what never rendered a frame on its track", s2.firstHeadMs >= 0)
             }
