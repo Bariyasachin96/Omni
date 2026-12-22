@@ -380,7 +380,32 @@ jobs:
           unzip -Z1 "EasyVoice-$n-source.zip" | grep -q "EasyVoice-$n-source/app/src/main/cpp/tts_engine_core.cpp" \
             || { echo "source archive is missing the native core"; exit 1; }
 
+      # APKs COME OUT AS A RUN ARTIFACT ON A DISPATCH (2026-12-22). Until now the
+      # release page was the only place a build's APKs existed, so every build
+      # was a public release -- including one run only to look at the APK. A
+      # dispatch now keeps its APKs here instead, and the publish step below runs
+      # only for a push to main, so a branch build publishes nothing at all.
+      - name: Upload the APKs (dispatch runs only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: easyvoice-apks-${{ github.run_number }}
+          path: |
+            EasyVoice-${{ github.run_number }}.apk
+            EasyVoice-${{ github.run_number }}-arm64-v8a.apk
+            EasyVoice-${{ github.run_number }}-armeabi-v7a.apk
+            EasyVoiceSender-${{ github.run_number }}.apk
+          # ARTIFACT STORAGE IS A QUOTA (500 MB on the free plan), so this is
+          # sized to it rather than left at the default 90 days: 3 days at one
+          # or two builds a day keeps about 7 runs inside the quota.
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Publish APK to GitHub Release
+        # Push to main publishes, exactly as before. A workflow_dispatch does
+        # NOT: it is a build to inspect, and its APKs are in the artifact above.
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
