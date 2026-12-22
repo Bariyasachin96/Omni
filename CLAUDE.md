@@ -9,7 +9,58 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## THE ENGINE IS BUILT FOR THE PHONE ONLY AND IS PROVEN SO ON EVERY BUILD; 0.95 MB OFF THE 32-BIT LIBRARY (owner, 2026-12-22, latest)
+## THE ONNX RUNTIME IS BUILT ONCE AND KEPT, NOT REBUILT ON EVERY RUN (owner, 2026-12-22, latest)
+The owner's request: *"there must be a way around this -- build it once, keep the result, and reuse it, or have a
+script that strips out what is not needed so the build stops paying for it every time."* This is the first of those two,
+and it changes no flag, no operator and no behaviour: the APKs carry the same bytes.
+- **What was wrong.** `tools/ci/ort/build.sh` compiles ONNX Runtime for arm64-v8a and armeabi-v7a with ONNX Runtime's
+  own `build.py`, its operator reduction and this repository's flags, which is 50 to 70 minutes. `actions/cache`
+  held the result, but a cache is scoped to a branch: a cache written on a branch is read only by that branch's later
+  runs, so every new branch -- and every run whose cache key moved -- paid the hour again.
+- **What holds it now: the repository.** The libraries live in `tools/ci/ort/prebuilt/<key>/` and are committed
+  (`tools/ci/ort/prebuilt/README.md`). `build.sh` verifies the artifact and uses it; it compiles only when there is
+  none for the key or a file's sha256 does not match. Both paths print which one they took and their own seconds.
+- **The key is the build's own command line, hashed.** `bash tools/ci/ort/build.sh --plan` prints the complete
+  `build.py` argument list for both ABIs plus the pip pin and the sha256 of `ops.config` and `make_ops_config.py`;
+  `tools/ci/ort/key.sh` hashes that into `ort-<version>-ndk<ndk>-cmake<cmake>-api<api>-<12 hex>`. The flags have ONE
+  definition (`build_args` in build.sh, which the plan prints and the build runs), so a flag cannot be added without
+  changing the key, and a comment cannot change it. Paths (SDK, NDK, CMake, the checkout) print as placeholders, so a
+  prebuilt made on a maintainer's machine and one made on a runner have the same key -- checked: the same tree copied
+  to another directory prints the same key.
+- **The artifact, and what it carries.** `META` (key, release, NDK, CMake, minSdk, the run that made it), `PLAN` (the
+  exact command line, byte for byte), the two libraries per ABI, `audit/<abi>.sources` and `audit/<abi>.flags` (the
+  compiled source list and the flags, recorded by the build), `audit/<abi>.log` (the whole audit), and
+  `MANIFEST.sha256` over every one of them. About 35 MB per artifact, unstripped as ONNX Runtime's build leaves them.
+- **Every check still runs on the prebuilt path.** `tools/ci/ort/audit.sh --prebuilt` re-judges the recorded source
+  list (areas, providers, every forbidden source), the recorded flags, and the stored libraries themselves: size,
+  sections, stripping, packed relocations (`SHT_ANDROID_REL/RELA` + `DT_ANDROID_REL/RELA`) and the NNAPI export. The
+  APK checks (`ort-inside.sh`, `native-exports.sh`, `native-pagesize.sh`) never knew the difference.
+- **Verification, not trust.** `prebuilt.sh verify` refuses an artifact whose directory name is not the current key,
+  whose `META`/`PLAN` disagree with this tree, whose `MANIFEST.sha256` does not list every file exactly once, or any
+  file whose sha256 does not match. A refusal is not fatal: that run builds from source and writes a good artifact.
+- **Regenerating is one command, so the mechanism cannot rot.** `bash tools/ci/ort/prebuilt.sh regenerate` builds with
+  `EV_ORT_PREBUILT=off`, verifies, and prints the commit. In CI: commit `tools/ci/ort/prebuilt/SEED` and dispatch; the
+  run builds, times the prebuilt path in the same job, commits the artifact back to the branch with its own token, and
+  removes `SEED` in that commit. **No release, no tag, no package** -- a commit on the branch that ran.
+- **The cache steps are gone** from `.github/workflows/build.yml` with the artifact that replaced them: a 35 MB build
+  product that must be identical on every branch belongs in the branch, not in a per-branch cache. The source archive
+  is unchanged (about 1 MB): the artifact is untracked when `git archive HEAD` runs, and the seed commit is the last
+  step of the job.
+- **Measured, run 1107 (2026-12-22), both paths in ONE job:** the source build took **2,299s (38m19s)** -- armeabi-v7a
+  1,143s, arm64-v8a 1,135s, each followed by its audit -- and the prebuilt path, timed minutes later in the same run,
+  took **2s**, verifying all 12 files (24,098,233 bytes) and running the full audit on the recorded evidence and the
+  stored libraries. The artifact committed by that run:
+  `tools/ci/ort/prebuilt/ort-1.32.0-ndk30.0.16248370-cmake4.1.2-api24-00e9b3c5f5b1/` (23 MB: armeabi-v7a 9,478,728 +
+  90,852, arm64-v8a 13,988,552 + 125,480, the audit's sources/flags/log, META, PLAN, MANIFEST.sha256).
+- **The APKs of that run, built from the PREBUILT artifact** (`EV_ORT_ARG=-PevOrtRepo=.../ort-repo-prebuilt`), every
+  check passed: universal 23,189,052 bytes, arm64-v8a 13,294,068, armeabi-v7a 12,647,972, aab 41,584,574, sender
+  1,221,648; `ort-inside.sh` reports `smaller` for all three APKs (libonnxruntime.so 13,988,544 on arm64, 9,478,696 on
+  armeabi-v7a), and native exports, 16 KB alignment and the release signature all pass. Against run 1101 -- the same
+  code with the ORT restored from the branch cache, which predates the 2026-12-22 flags -- that is 6.28 MB off arm64,
+  6.06 MB off armeabi-v7a and 7.91 MB off the universal APK: the flags landing, not this mechanism, which changes no
+  library byte (both paths produce the same files, by sha256).
+
+## THE ENGINE IS BUILT FOR THE PHONE ONLY AND IS PROVEN SO ON EVERY BUILD; 0.95 MB OFF THE 32-BIT LIBRARY (owner, 2026-12-22)
 The owner: *"sab kuchh A to Z phone ke liye matlab A to Z phone ke liye, koi Windows, Mac, Linux kuchh bhi nahi. Khaali
 Android only, Android ke liye only Android."* And before that: *"native Optimisation ... koi bhi function aisa na ho ki
 work na karen ... file size bhi kam ho"*.
