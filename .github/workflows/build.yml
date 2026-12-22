@@ -341,6 +341,22 @@ jobs:
           bash tools/check/native-pagesize.sh "EasyVoice-${{ github.run_number }}.apk"
           bash tools/check/native-pagesize.sh "EasyVoice-${{ github.run_number }}-arm64-v8a.apk"
 
+      # WHAT THE FILES ACTUALLY CARRY (2026-12-22). Every check above answers
+      # one question about one file. This one asks whether each artifact has
+      # everything it needs at all: the four native libraries for its ABI, the
+      # eSpeak assets the app opens by name, a compressed library paired with
+      # extractNativeLibs=true, and -- the part nothing checked before -- the
+      # Play bundle carrying both ABIs and the same assets as the APKs. A split
+      # that drops one library still installs and launches; it just cannot
+      # speak, and nothing else in this run would notice.
+      - name: Check what the APKs and the bundle carry
+        run: |
+          bash tools/check/apk-packaging.sh \
+            EasyVoice-${{ github.run_number }}.apk \
+            EasyVoice-${{ github.run_number }}-arm64-v8a.apk \
+            EasyVoice-${{ github.run_number }}-armeabi-v7a.apk \
+            --bundle EasyVoice-${{ github.run_number }}.aab
+
       # SIGNED WITH THE OWNER'S KEY (2026-10-14). Every file published below must
       # carry its certificate: one signed with any other key would not install
       # over the app on the owner's phone.
