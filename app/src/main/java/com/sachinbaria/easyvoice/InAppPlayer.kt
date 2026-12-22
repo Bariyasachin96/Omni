@@ -285,15 +285,17 @@ class InAppPlayer(threadName: String) {
 
     // THE RATE, THE PITCH AND THE SPEED GO TO THE TRACK IN ONE CALL (owner,
     // 2026-12-22: "pitch ... automatically low ho jata hai" when the sound goes
-    // out through the service). AudioTrack keeps the sample rate in the same
-    // field PlaybackParams writes: a playbackParams write that does NOT name a
-    // rate puts the track back on the rate it was CREATED with. So a chunk of
-    // another voice's rate -- 16,000 Hz against a 22,050 Hz track, or the other
-    // way round -- played on the track reused for it with setPlaybackRate was
-    // pulled back to the created rate the moment any item set a pitch or a speed,
-    // and a rate pulled that way is a pitch pulled with it: 22,050 played as
-    // 16,000 is 0.73 of the speed and the same 0.73 of the pitch. Naming the
-    // rate in the same call keeps all three as the item asked for them.
+    // out through the service). WHAT AOSP ACTUALLY DOES, read at main and
+    // measured on this class by tools/verify/audioemit (2026-12-22): the rate a
+    // track plays at is its own sample rate, which setPlaybackRate sets and which
+    // a PlaybackParams write does NOT touch (AudioTrack never reads
+    // PlaybackParams' sample rate; it resamples by adjustSampleRate(mSampleRate,
+    // pitch)), so a reused track keeps the rate it was given, in both reuse
+    // orders, at 0.000 semitones of error. This call is kept because it applies
+    // the item's pitch and speed and re-states its rate in one step, so the three
+    // can never be left disagreeing by a later write -- not because the old shape
+    // bent the pitch. The measured answer to the owner's report is elsewhere; see
+    // EasyVoiceTtsService's direct path, which declares the voice's own rate.
     private fun applyParams(t: AudioTrack, rate: Int, pitch: Float, speed: Float) {
         val p = pitch.coerceIn(0.25f, 4f)
         val s = speed.coerceIn(0.25f, 4f)
