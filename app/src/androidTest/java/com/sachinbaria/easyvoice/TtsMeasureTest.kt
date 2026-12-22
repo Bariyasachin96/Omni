@@ -14,8 +14,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
@@ -51,7 +53,11 @@ import java.util.concurrent.atomic.AtomicLong
 // Runs in .github/workflows/tts-measure.yml on an API 34 x86_64 emulator with the host ABI added
 // (-PevEmulatorAbis=x86_64), because the APK ships armeabi-v7a and arm64-v8a only. Emulator evidence,
 // not a phone.
+// THE ORDER MATTERS AND IS NOT LEFT TO THE RUNNER (run 51161529625): the level measurement opens
+// the voice's own .onnx, and PiperEngine splits that file into halves the first time it speaks the
+// voice, so anything that synthesises first takes the model away from it. a, b, c run in that order.
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class TtsMeasureTest {
 
     private val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -153,7 +159,7 @@ class TtsMeasureTest {
     }
 
     @Test
-    fun theOptimisationLevelOnThisDevice() {
+    fun aTheOptimisationLevelOnThisDevice() {
         onlyWhenAsked()
         ensureVoice()
         val model = PiperVoices.modelFile(ctx, voiceKey)
@@ -306,7 +312,7 @@ class TtsMeasureTest {
     }
 
     @Test
-    fun whatALabelAndASentenceCost() {
+    fun bWhatALabelAndASentenceCost() {
         onlyWhenAsked()
         ensureVoice()
         // THE PATH: PiperEngine.speak with no sink plays through its own InAppPlayer, which is the player
@@ -342,7 +348,7 @@ class TtsMeasureTest {
     // minimum and once at the old 100 ms floor, and the platform's own underrun count is read for each.
     // If both run dry, the writer stalls; if only the small one does, the buffer is the cause.
     @Test
-    fun theBufferAgainstUnderruns() {
+    fun cTheBufferAgainstUnderruns() {
         onlyWhenAsked()
         ensureVoice()
         val player = piperPlayer()
@@ -363,8 +369,11 @@ class TtsMeasureTest {
                     " onStartCallback=" + s2.startCbMs + "ms onDoneCallback=" + s2.endCbMs + "ms")
             }
         }
+        // Leave the player as the test found it: the platform minimum again, and a fresh track, but no
+        // release. Releasing here left the next utterance waiting forever (run 51161529625: "label-1 did
+        // not finish in two minutes"), and the last test in the class does the release.
         player!!.bufferFramesForTest = 0
-        PiperEngine.release(1L)
+        player.dropTrackForTest()
     }
 
     // ----- the same helpers EngineCompatTest uses ---------------------------
