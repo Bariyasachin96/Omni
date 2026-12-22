@@ -9,6 +9,13 @@
 # (-PevLatencyX86). It changes nothing that ships: the release step never passes
 # it, and the APK stays armeabi-v7a + arm64-v8a.
 #
+# THE REPORT IS PULLED INSIDE THE EMULATOR STEP. android-emulator-runner kills
+# the emulator when its script ends ("Kill the Emulator and finish the action"),
+# so a later step's adb pull finds no device -- measured here on run 51095241614,
+# where it printed "no report" and the job still said pass. The pull and the
+# table now happen in the script, and a missing report fails the run instead of
+# passing quietly.
+#
 # The numbers are NOT a phone's: an x86_64 emulator on a hosted runner is a
 # different machine from an arm64 phone, and only the shape and the direction
 # of a change carry over. baseline.json records which device it came from.
@@ -91,39 +98,18 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          # One line for the Gradle command: a backslash continuation inside this
+          # block reached Gradle as a task named "\" (run 51095241614).
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest \
-              -PevLatencyX86 \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsLatencyTest
-
-      # The report is the point of the job, so it is pulled and printed even when
-      # the test step failed -- a partial run says which case broke.
-      - name: Pull and print the latency report
-        if: always()
-        run: |
-          mkdir -p tools/.cache
-          adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json \
-            tools/.cache/tts-latency.json || true
-          if [ -f tools/.cache/tts-latency.json ]; then
-            python3 - <<'PYREPORT'
-          import json
-          r = json.load(open("tools/.cache/tts-latency.json"))
-          d = r["device"]
-          print("device %s (sdk %s, %s, page %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
-          print("voice  %s (%d bytes)" % (r["voice"]["key"], r["voice"]["bytes"]))
-          print("%-10s %8s %10s %10s %10s" % ("case", "phase", "ttfa ms", "total ms", "audio ms"))
-          for row in r["rows"]:
-              print("%-10s %8s %10.1f %10.1f %10.1f" % (row["case"], row["phase"], row["ttfaMs"], row["totalMs"], row["audioMs"]))
-          for case, s in r["summary"].items():
-              print("%-10s warm ttfa median %7.1f ms (min %.1f, p90 %.1f)  total median %8.1f ms"
-                    % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"], s["total"]["median"]))
-          print("cold ttfa %.1f ms, model load %.1f ms" % (r["cold"]["ttfa"], r["derived"]["modelLoadMs"]))
-          PYREPORT
-          else
-            echo "no report: the test did not reach its first measurement"
-          fi
-
+            set +e
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevLatencyX86 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsLatencyTest
+            status=$?
+            set -e
+            mkdir -p tools/.cache
+            adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/tts-latency.json tools/.cache/tts-latency.json
+            python3 tools/verify/ttslatency/report.py tools/.cache/tts-latency.json
+            exit $status
 
       - name: Upload the latency report
         if: always()

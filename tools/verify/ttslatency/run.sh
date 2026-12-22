@@ -80,8 +80,7 @@ if [ "$BUILD" = 1 ]; then
   case "$ABI" in x86_64|x86) EXTRA="-PevLatencyX86" ;; esac
   ANDROID_SERIAL="$SERIAL" bash tools/ci/gradle-retry.sh \
     :app:connectedDebugAndroidTest $EXTRA \
-    -Pandroid.testInstrumentationRunnerArguments.class=$TEST \
-    -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true 2>&1 | tee "$ROOT/tools/.cache/tts-latency-gradle.log" | tail -40
+    -Pandroid.testInstrumentationRunnerArguments.class=$TEST 2>&1 | tee "$ROOT/tools/.cache/tts-latency-gradle.log" | tail -40
 else
   echo "installing the built test APKs"
   "${ADB[@]}" install -r -t app/build/outputs/apk/debug/app-debug.apk >/dev/null
@@ -95,48 +94,8 @@ mkdir -p "$(dirname "$REPORT")"
 echo
 echo "report: $REPORT"
 
-python3 - "$REPORT" "$BASELINE" <<'PY'
-import json, sys
-
-report = json.load(open(sys.argv[1]))
-baseline_path = sys.argv[2]
-try:
-    baseline = json.load(open(baseline_path))
-except Exception:
-    baseline = None
-
-d = report["device"]
-print("device   %s (sdk %s, %s, page %s)" % (d["model"], d["sdkInt"], "/".join(d["abis"]), d.get("pageSize")))
-print("voice    %s (%d bytes)" % (report["voice"]["key"], report["voice"]["bytes"]))
-print("engine   %s" % report["engine"])
-print()
-print("%-10s %8s %10s %10s %10s" % ("case", "phase", "ttfa ms", "total ms", "audio ms"))
-for row in report["rows"]:
-    print("%-10s %8s %10.1f %10.1f %10.1f" % (row["case"], row["phase"], row["ttfaMs"], row["totalMs"], row["audioMs"]))
-print()
-for case, s in report["summary"].items():
-    print("%-10s warm ttfa median %7.1f ms (min %6.1f, p90 %6.1f)  total median %8.1f ms  audio median %8.1f ms"
-          % (case, s["ttfa"]["median"], s["ttfa"]["min"], s["ttfa"]["p90"], s["total"]["median"], s["audio"]["median"]))
-print("cold       ttfa %7.1f ms, model load %7.1f ms"
-      % (report["cold"]["ttfa"], report["derived"]["modelLoadMs"]))
-
-if baseline is None:
-    print("\nno baseline at %s" % baseline_path)
-    sys.exit(0)
-
-same = baseline["voice"]["key"] == report["voice"]["key"] and baseline["device"]["model"] == d["model"]
-print("\nbaseline   %s, %s, %s" % (baseline["measuredAt"], baseline["device"]["model"], baseline["voice"]["key"]))
-if not same:
-    print("different device or voice: compare the numbers by hand, this is not a regression")
-    sys.exit(0)
-worst = 0.0
-for case, s in report["summary"].items():
-    b = baseline["summary"].get(case, {}).get("ttfa", {}).get("median")
-    if not b:
-        continue
-    now = s["ttfa"]["median"]
-    pct = (now - b) / b * 100.0
-    worst = max(worst, pct)
-    print("%-10s warm ttfa %7.1f ms  vs %7.1f ms  %+6.1f%%" % (case, now, b, pct))
-print("worst change in warm ttfa: %+.1f%%" % worst)
-PY
+if [ -n "$BASELINE" ] && [ -f "$BASELINE" ]; then
+  python3 "$HERE/report.py" "$REPORT" --baseline "$BASELINE"
+else
+  python3 "$HERE/report.py" "$REPORT"
+fi

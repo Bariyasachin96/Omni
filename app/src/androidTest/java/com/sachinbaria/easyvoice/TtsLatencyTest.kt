@@ -166,6 +166,7 @@ class TtsLatencyTest {
 
         // Every row must have produced sound; a silent or failed utterance is a
         // broken harness, not a fast one.
+        assertTrue("the warmup utterance did not speak: ${warmup.error.get()}", warmup.error.get() == null)
         for (row in rows) assertTrue("${row.case}/${row.phase} did not speak: ${row.error}", row.error == null)
     }
 
@@ -317,7 +318,9 @@ class TtsLatencyTest {
         // en_US amy low: a real English voice at Piper's smallest quality, so a
         // run does not depend on which voice a phone happens to have.
         const val PREFERRED_VOICE = "en_US-amy-low"
-        const val ROUNDS = 5
+        // Ten, so the p90 is a real 90th percentile (nearest rank) and not the
+        // maximum of five numbers wearing its name.
+        const val ROUNDS = 10
         const val WAIT_S = 90L
         const val CATALOG_TIMEOUT_MS = 60_000L
         const val DOWNLOAD_TIMEOUT_MS = 300_000L
