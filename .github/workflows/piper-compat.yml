@@ -122,7 +122,9 @@ jobs:
       # every .so was linked for, the page-size congruence that makes one file
       # load on 4 KB and 16 KB pages, DT_RELR (API 30+) and every DT_NEEDED.
       - name: Check every native library against the oldest Android
-        run: bash tools/check/native-compat.sh app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          bash tools/check/native-compat.sh app/build/outputs/apk/debug/app-debug.apk
+          bash tools/check/native-compat.sh --selftest app/build/outputs/apk/debug/app-debug.apk
 
       # 24 is the API of the throwaway emulator, and it is the app's own minSdk:
       # this is the oldest Android an Easy Voice install exists on.
@@ -139,6 +141,24 @@ jobs:
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
             bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.EngineCompatTest
+
+      # THE FAILURE IN THE LOG, not only inside the artifact. Run #4 failed at the
+      # emulator step and the log said only "There were failing tests": which test
+      # and which assertion were in a zip nobody downloads. A red run that does not
+      # name its own reason costs another run to understand, so the XML and the
+      # report's own text are printed here every time, pass or fail.
+      - name: Show the test results
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in app/build/outputs/androidTest-results/connected/debug/*.xml; do
+            echo "== $f"
+            sed -n '1,300p' "$f"
+          done
+          for f in app/build/reports/androidTests/connected/debug/classes/*.html; do
+            echo "== $f"
+            sed -e 's/<[^>]*>/ /g' "$f" | tr -s ' \n' ' \n' | grep -v '^ *$' | head -100
+          done
 
       - name: Say WHY this went red
         if: failure()
