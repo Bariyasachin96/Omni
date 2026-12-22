@@ -304,7 +304,7 @@ class TtsLatencyTest {
     }
 
     private fun pageSize(): Int = try {
-        android.system.Os.sysconf(android.system.OsConstants.SC_PAGE_SIZE).toInt()
+        android.system.Os.sysconf(android.system.OsConstants.SC_PAGESIZE).toInt()
     } catch (_: Throwable) {
         0
     }
