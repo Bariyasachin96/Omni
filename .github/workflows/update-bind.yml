@@ -262,6 +262,26 @@ jobs:
           # files really are different builds, rather than leaving it to be inferred.
           sha256sum dist/old.apk dist/new.apk | tee dist/SHA256SUMS.txt
 
+      # TWO BUILDS OF DIFFERENT CODE, AS A CONDITION (review, 2026-12-23). The sha256
+      # line at staging is a log line, and a reader could miss that the two APKs are the
+      # same code; then a green would mean nothing at all. classes.dex is where the code
+      # is, so equal dex means equal code and the run stops.
+      - name: The two APKs must not be the same code
+        run: |
+          dexsum() {
+            unzip -Z1 "$1" 2>/dev/null | grep -E '^classes[0-9]*\.dex$' | sort > "$2"
+            [ -s "$2" ] || return 1
+            while read -r e; do unzip -p "$1" "$e" 2>/dev/null | sha256sum | cut -d' ' -f1; done < "$2" | sha256sum | cut -d' ' -f1
+          }
+          old=$(dexsum dist/old.apk "$RUNNER_TEMP/old-dex.txt") || { echo "::error::no classes.dex in dist/old.apk"; exit 1; }
+          new=$(dexsum dist/new.apk "$RUNNER_TEMP/new-dex.txt") || { echo "::error::no classes.dex in dist/new.apk"; exit 1; }
+          echo "old classes.dex hash: $old ($(wc -l < "$RUNNER_TEMP/old-dex.txt") files)"
+          echo "new classes.dex hash: $new ($(wc -l < "$RUNNER_TEMP/new-dex.txt") files)"
+          [ "$old" != "$new" ] || {
+            echo "::error::both APKs carry the same classes.dex, so they are the same code: an update between them proves nothing about the recall ordering"
+            exit 1
+          }
+
       # THE INVARIANT THE WHOLE HARNESS RESTS ON: an update is one application
       # replacing another. Read from the APKs, not from the gradle files - the first
       # default this workflow shipped with named a commit whose applicationId was

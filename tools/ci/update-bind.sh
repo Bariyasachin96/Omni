@@ -186,13 +186,24 @@ say "baseline, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-old.txt" | sed 's/^/  /' || true
 baseline_started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-old.txt" || true)
 say "baseline keep-alive 'started as well' lines: ${baseline_started:-0}"
-if [ "$old_log_ok" -eq 1 ]; then
-  [ "${baseline_started:-0}" -gt 0 ] || fails="$fails baseline-has-no-keep-alive-start;"
-else
+if [ "$old_log_ok" -eq 0 ]; then
   fails="$fails the-old-process-logcat-could-not-be-read;"
 fi
+# WHAT THE OLD BUILD CAN BE ASKED FOR (2026-12-23). The keep-alive - the started
+# service that survives our process - arrived 2026-12-03 (7153a96d), AFTER the fix this
+# harness demonstrates (bb8bda9f, 2026-11-24). No commit has one without the other, so
+# every valid old build starts from Google's service BOUND BUT NOT STARTED, and failing
+# the run on that would be failing it on the old build's vintage rather than on the
+# update. The baseline's job is to say where the run starts from: the service must be
+# there, and whether it was already started is recorded because it changes how much the
+# window can prove.
 if [ -s "$OUT/dumpsys-old.txt" ]; then
-  grep -q 'startRequested=true' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-started;"
+  grep -q 'ServiceRecord' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-present;"
+  if grep -q 'startRequested=true' "$OUT/dumpsys-old.txt"; then
+    say "baseline: Google's service was already STARTED before the update (something else held it), so the window starts from a held engine"
+  else
+    say "baseline: Google's service was bound but NOT started - a pre-keep-alive build cannot hold it, which is the pre-fix state this run starts from"
+  fi
 else
   fails="$fails the-baseline-read-came-back-empty-twice;"
 fi
@@ -214,15 +225,22 @@ adb install -r -t "$NEW" || { echo "the NEW apk did not install over the old one
 # sample can land before it and the next after the engine has re-bound.
 : > "$OUT/dumpsys-series.txt"
 invalid=0
+held=0
+lost=0
 i=0
 while [ "$i" -lt 20 ]; do
   i=$((i + 1))
   if dumpsys_services "$OUT/dumpsys-sample.txt"; then
     started=$(grep -c 'startRequested=true' "$OUT/dumpsys-sample.txt" || true)
     record=$(grep -c 'ServiceRecord' "$OUT/dumpsys-sample.txt" || true)
-    printf '+%02ds record=%s started=%s\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
-    if [ "${record:-0}" -eq 0 ] || [ "${started:-0}" -eq 0 ]; then
+    was_held=$held
+    if [ "${record:-0}" -ge 1 ] && [ "${started:-0}" -ge 1 ]; then held=1; fi
+    if [ "$was_held" -eq 1 ] && { [ "${record:-0}" -eq 0 ] || [ "${started:-0}" -eq 0 ]; }; then
+      lost=1
+      printf '+%02ds record=%s started=%s LOST\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
       cp "$OUT/dumpsys-sample.txt" "$OUT/dumpsys-teardown-at-${i}s.txt" 2>/dev/null || true
+    else
+      printf '+%02ds record=%s started=%s\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
     fi
   else
     # Two empty reads in a row: adb, not the service. Not counted either way.
@@ -234,10 +252,18 @@ done
 say "Google's service, second by second after the update:"
 cat "$OUT/dumpsys-series.txt" | sed 's/^/  /'
 [ "$invalid" -gt 0 ] && say "  (${invalid} of 20 samples came back empty twice and are not counted: adb, not the service)"
-# THE BUG: a sample where the record is gone or no longer started. The fixed build
-# holds it started through the whole window.
-if grep -qE 'record=0|started=0' "$OUT/dumpsys-series.txt"; then
-  fails="$fails google-service-torn-down-in-the-window;"
+# THE BUG IS LOSING IT, NOT NEVER HAVING IT (2026-12-23). The first run that reached
+# the window showed the service absent for two seconds and then up and started for the
+# rest: our old process dying takes its binding with it, and the new process starts the
+# service again at +03 s. That gap is the process replacement, which every update has.
+# What the fix claims is that once Easy Voice holds the engines, nothing takes them
+# down - so the rule is: after the first sample where the service is up AND started, any
+# sample where it is gone or no longer started is the teardown.
+if [ "$lost" -eq 1 ]; then
+  fails="$fails google-service-lost-after-it-was-held;"
+fi
+if [ "$held" -eq 0 ]; then
+  fails="$fails google-service-never-up-and-started-in-the-window;"
 fi
 # AND A WINDOW NOBODY READ IS NOT A WINDOW THAT HELD (review, 2026-12-23): with
 # every sample invalid the series carries no evidence at all, so the run would be
