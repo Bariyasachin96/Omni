@@ -85,9 +85,14 @@ object PiperText {
 
     // dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy: the same separator twice, a four-digit
     // year, and no digit or letter glued to either end ("3/4" is a fraction,
-    // "10-12" a range, and neither is a date). yyyy-mm-dd is the other order.
-    private val DATE = Regex("""(?<![\p{L}\p{N}.])(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})(?![\p{N}.])""")
-    private val ISO_DATE = Regex("""(?<![\p{L}\p{N}.])(\d{4})-(\d{2})-(\d{2})(?![\p{N}.])""")
+    // "10-12" a range, "1.2.3" a version, and none of them is a date).
+    // A full stop AFTER the year is the sentence's, not the number's: it ends a
+    // date ("Meeting on 22/12/2026.") unless another digit follows it, which is
+    // what makes "1.2.3.4" one number. The same on both sides. yyyy-mm-dd is the
+    // other order. (Run #1150 caught the first version of this: it refused the
+    // sentence-ending full stop, so an English date was never rewritten.)
+    private val DATE = Regex("""(?<![\p{L}\p{N}])(?<!\p{N}\.)(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})(?!\p{N})(?!\.\p{N})""")
+    private val ISO_DATE = Regex("""(?<![\p{L}\p{N}])(?<!\p{N}\.)(\d{4})-(\d{2})-(\d{2})(?!\p{N})(?!\.\p{N})""")
 
     // "₹500", "₹ 500", "₹1,00,000.50": the amount is formatted by ICU and the
     // word a speaker says follows it. "₹" alone is read as the word.
