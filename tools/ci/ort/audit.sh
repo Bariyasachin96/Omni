@@ -99,15 +99,32 @@ for lib in "$build"/Release/libonnxruntime.so "$build"/Release/libonnxruntime4j_
   # is the ratio lld's own source documents). A section that is NOT packed
   # means -Wl,--pack-dyn-relocs=android fell out of the link line, which is
   # exactly what would happen if someone replaced the variable it is set in.
-  if readelf -W -S "$lib" | grep -qE '\.(rel|rela)\.dyn +LOOS\+0x(1|2)'; then
-    echo "   relocations: packed (SHT_ANDROID_REL/RELA)"
+  #
+  # TWO THINGS MADE THIS CHECK FAIL ON A LIBRARY THAT WAS PACKED (2026-12-22,
+  # runs 1103 and 1104, both ABIs): it insisted on ONE spelling of the section
+  # type, and it demanded a packed table of a library that has nothing to pack.
+  #   * The type. SHT_ANDROID_REL is the OS-specific value 0x60000001; readelf
+  #     prints it as "LOOS+0x1" on some binutils and "SHT_ANDROID_REL" on
+  #     others, so the name is accepted in either form -- and neither is present
+  #     when the section is a plain REL/RELA, which is the failure this check
+  #     exists for.
+  #   * What packing is for. APS2 packs RELATIVE relocations; the JNI library
+  #     has none (its .rel.dyn is 300 bytes of GLOB_DAT/JUMP_SLOT), so lld
+  #     emits no packed table and no DT_ANDROID_REL for it, correctly. Packing is
+  #     therefore required only where there is something to pack, and the
+  #     dynamic tags are read as the corroboration they are.
+  relative=$(readelf -W -r "$lib" 2>/dev/null | grep -cE '_RELATIVE')
+  if readelf -W -S "$lib" | grep -E '\.(rel|rela)\.dyn' | grep -qE 'LOOS\+0x[12]|SHT_ANDROID_REL'; then
+    echo "   relocations: packed (SHT_ANDROID_REL/RELA), $relative RELATIVE relocations"
+  elif [ "${relative:-0}" -eq 0 ]; then
+    echo "   relocations: none to pack (no RELATIVE relocations in this library)"
   else
     echo "   relocations: NOT PACKED -- --pack-dyn-relocs=android is missing from the link" >&2
     bad=1
   fi
   if readelf -d "$lib" | grep -qE '6000000f|60000011'; then
     echo "   dynamic tags: $(readelf -d "$lib" | grep -oE '0x6000000[0-9a-f]|0x6000001[0-9a-f]' | tr '\n' ' ')"
-  else
+  elif [ "${relative:-0}" -gt 0 ]; then
     echo "   dynamic tags: MISSING DT_ANDROID_REL/RELA" >&2
     bad=1
   fi
