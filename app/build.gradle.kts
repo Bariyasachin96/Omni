@@ -145,7 +145,20 @@ android {
                 )
             }
         }
-        ndk { abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a")) }
+        // THE SHIPPED ABIs, AND OPTIONALLY A HOST ONE FOR THE EMULATOR (2026-12-22).
+        // armeabi-v7a and arm64-v8a are what every APK carries, always. x86_64 is
+        // added only when a job asks for it (-PevEmulatorAbis=x86_64, used by
+        // .github/workflows/piper-compat.yml): the emulator jobs in build.yml run
+        // x86_64, and with the arm-only ABIs the engine's own libraries are not in
+        // the APK there at all -- so those jobs test the app with no native engine
+        // in it, and an Android 7 break in the engine would never be seen. The
+        // property changes nothing for a release build, which never passes it.
+        ndk {
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+            val hostAbis = (project.findProperty("evEmulatorAbis") as String?)
+                ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+            abiFilters.addAll(hostAbis)
+        }
     }
     // ONE ABI PER DOWNLOAD (owner, 2026-09-09: "complete full CLD2 rahe aur file
     // size bhi kam ho jayegi"). This is the change that answers that, and it is
