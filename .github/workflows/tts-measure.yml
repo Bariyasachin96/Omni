@@ -18,6 +18,11 @@ on:
   workflow_dispatch:
   push:
     branches: ['instinct/tts-fast']
+    # A push that only touches the harness under tools/verify or a document changes nothing this
+    # workflow measures, and every push to this branch otherwise starts a 20-minute emulator run.
+    paths-ignore:
+      - 'tools/verify/**'
+      - '**.md'
 
 permissions:
   contents: read
@@ -94,7 +99,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
+            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest,evMeasure=true; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
 
       - name: Show the test results
         if: always()
