@@ -18,21 +18,26 @@
 # must have been launched once on the old build so its engine list and settings
 # exist.
 #
-# WHAT IS EVIDENCE, AND WHAT IS NOT.
-#   - logcat tag EasyVoice, level E only: EasyVoiceLogger writes to logcat at E and
-#     W, never D, so the keep-alive lines are there with no setting to turn on.
-#     `logging_enabled` is a DataStore preference with no adb switch; the full
-#     debug trail is in files/logs/easy_voice.log and needs run-as on a debug
-#     build, which this job does not need.
-#   - The ORDER-SENSITIVE truth is dumpsys, not logcat: the ServiceRecord for
-#     com.google.android.tts and its startRequested flag, read at +3 s (the
-#     teardown window) and at +60 s (settled).
+# WHAT IS EVIDENCE, AND WHAT IS NOT -- read this before reading a green run:
+#   - dumpsys activity services com.google.android.tts IS the primary evidence:
+#     the ServiceRecord and its startRequested, sampled once a second for the
+#     first 20 seconds after the install and again once settled. Two fixed
+#     samples can both miss the teardown: the update path runs when TalkBack next
+#     binds us, which may be well after three seconds, and by sixty it may have
+#     re-bound.
+#   - logcat tag EasyVoice, level E only: EasyVoiceLogger writes E and W to
+#     logcat, never D. The keep-alive lines are E, so they need no setting.
+#   - THE RECALL ITSELF IS NOT IN LOGCAT, AND IS NOT IN THE DEBUG TRAIL BY
+#     DEFAULT. recallScreenReader logs through EasyVoiceLogger.debug (level D),
+#     and logging_enabled defaults to false (LangStore.loggingEnabled), so a
+#     fresh install writes no debug trail at all. This script therefore reads the
+#     trail when it exists (run-as on a debug build) and SAYS SO when it does not,
+#     and it takes the recall's own effect from TalkBack's logcat instead: the
+#     recall is a notifyChange on TTS_DEFAULT_SYNTH, which is what makes TalkBack
+#     re-evaluate its default engine. A green run whose recall evidence is missing
+#     is reported as exactly that, never as "the recall was proven".
 #
-# GREEN MEANS THE FIX IS IN: Google's service still exists with
-# startRequested=true three seconds after the update, and every engine reports
-# "started as well" in the new process. RED means the update tore it down.
-#
-# THE HONEST LIMIT, stated in the output too: whether Google then comes back
+# THE HONEST LIMIT, printed in the output too: whether Google then comes back
 # refusing every language is its own closed code. This proves the ordering and the
 # teardown, not that last step -- only the owner's phone shows that.
 set -u
@@ -54,12 +59,13 @@ mkdir -p "$OUT"
 
 PKG=com.sachinbaria.easyvoice
 GOOGLE=com.google.android.tts
-TALKBACK=com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
+TALKBACK_PKG=com.google.android.marvin.talkback
+TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 
 say() { printf '%s\n' "$*"; }
 fails=""
+notes=""
 
-# ---- 0. the device, and the engines on it (never hardcoded) ----------------
 adb wait-for-device
 n=0
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
@@ -68,23 +74,36 @@ until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1"
 done
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 
+# ---- 0. the device, and the engines on it (never hardcoded) ----------------
 engines=$(adb shell cmd package query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
           grep -oE 'packageName=[^ ]+' | cut -d= -f2 | sort -u)
 if [ -z "$engines" ]; then
-  # API < 30 has no `cmd package query-services`.
   engines=$(adb shell pm query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
             grep -oE 'packageName=[^ ]+' | cut -d= -f2 | sort -u)
 fi
 say "engines on this image:"
 say "$engines" | sed 's/^/  /'
+# A FIRST-RUN CHECK, NOT A VERDICT ON THE BUILD: api-level 34 target google_apis
+# carries Google services but not the Play suite, and both Google TTS and TalkBack
+# are Play apps. If either is missing this run proves nothing about any build, and
+# the workflow has to move to google_apis_playstore (this script needs no root).
 case "$(printf '%s\n' "$engines" | tr -d '\r')" in
   *"$GOOGLE"*) : ;;
-  *) fails="$fails no-google-tts-on-the-image;" ;;
+  *) fails="$fails no-google-tts-on-the-image-switch-to-google_apis_playstore;" ;;
 esac
 case "$(printf '%s\n' "$engines" | tr -d '\r')" in
   *"$PKG"*) : ;;
   *) fails="$fails easy-voice-not-in-the-engine-list;" ;;
 esac
+have_talkback=$(adb shell pm list packages "$TALKBACK_PKG" 2>/dev/null | tr -d '\r')
+if [ -z "$have_talkback" ]; then
+  fails="$fails no-talkback-on-the-image-switch-to-google_apis_playstore;"
+fi
+if [ -n "$fails" ]; then
+  say "RESULT: RED -- this image cannot reproduce the update path:$fails"
+  say "        (image contents, not the build under test: switch the job to google_apis_playstore)"
+  exit 1
+fi
 
 # ---- 1. the old build, launched once --------------------------------------
 adb uninstall "$PKG" >/dev/null 2>&1 || true
@@ -111,36 +130,53 @@ adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-old.txt" 2>/dev/nu
 say "baseline, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-old.txt" | sed 's/^/  /' || true
 baseline_started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-old.txt" || true)
-say "baseline keep-alive 'started as well' lines: $baseline_started"
+say "baseline keep-alive 'started as well' lines: ${baseline_started:-0}"
 [ "${baseline_started:-0}" -gt 0 ] || fails="$fails baseline-has-no-keep-alive-start;"
-if ! grep -q 'startRequested=true' "$OUT/dumpsys-old.txt"; then
-  fails="$fails baseline-google-service-not-started;"
-fi
+grep -q 'startRequested=true' "$OUT/dumpsys-old.txt" || fails="$fails baseline-google-service-not-started;"
+
+# Was the debug trail there at all on the old build? It is the only place the
+# recall is written, and only when the owner has logging on.
+old_trail=$(adb shell run-as "$PKG" cat files/logs/easy_voice.log 2>/dev/null | wc -l | tr -d ' ')
+say "debug trail on the old build: ${old_trail:-0} lines"
+[ "${old_trail:-0}" -gt 0 ] || notes="$notes logging-off-so-the-debug-trail-is-empty;"
 
 # ---- 5. the update. The app must not be running; the install force-stops it.
 say "update: install -r $NEW"
 adb logcat -c || true
-adb install -r -t -d "$NEW" || { echo "the NEW apk did not install over the old one" >&2; exit 1; }
+# No -d: this must be an update a real install would also accept.
+adb install -r -t "$NEW" || { echo "the NEW apk did not install over the old one" >&2; exit 1; }
 
-# ---- 6. the teardown window, then the settled state -----------------------
-sleep 3
-adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-3s.txt" 2>/dev/null || true
-say "at +3 s, Google's service:"
-grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-3s.txt" | sed 's/^/  /' || true
-if ! grep -q 'startRequested=true' "$OUT/dumpsys-3s.txt"; then
-  # THE BUG: the recall ran while most engines had no binding and the system
-  # brought Google's service down (neither started nor bound).
-  fails="$fails google-service-torn-down-at-3s;"
+# ---- 6. the teardown window, sampled every second, then the settled state ---
+# A series, not two samples: the recall runs when TalkBack next binds us, and one
+# sample can land before it and the next after the engine has re-bound.
+: > "$OUT/dumpsys-series.txt"
+i=0
+while [ "$i" -lt 20 ]; do
+  i=$((i + 1))
+  adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-sample.txt" 2>/dev/null || true
+  started=$(grep -c 'startRequested=true' "$OUT/dumpsys-sample.txt" || true)
+  record=$(grep -c 'ServiceRecord' "$OUT/dumpsys-sample.txt" || true)
+  printf '+%02ds record=%s started=%s\n' "$i" "${record:-0}" "${started:-0}" >> "$OUT/dumpsys-series.txt"
+  if [ "${record:-0}" -eq 0 ] || [ "${started:-0}" -eq 0 ]; then
+    cp "$OUT/dumpsys-sample.txt" "$OUT/dumpsys-teardown-at-${i}s.txt" 2>/dev/null || true
+  fi
+  sleep 1
+done
+say "Google's service, second by second after the update:"
+cat "$OUT/dumpsys-series.txt" | sed 's/^/  /'
+# THE BUG: a sample where the record is gone or no longer started. The fixed build
+# holds it started through the whole window.
+if grep -qE 'record=0|started=0' "$OUT/dumpsys-series.txt"; then
+  fails="$fails google-service-torn-down-in-the-window;"
 fi
 
-sleep 57
+sleep 40
 adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-60s.txt" 2>/dev/null || true
+adb logcat -d > "$OUT/logcat-full-new.txt" 2>/dev/null || true
 adb logcat -d -s EasyVoice:E > "$OUT/logcat-new.txt" 2>/dev/null || true
 say "at +60 s, Google's service:"
 grep -E 'ServiceRecord|startRequested' "$OUT/dumpsys-60s.txt" | sed 's/^/  /' || true
-if ! grep -q 'startRequested=true' "$OUT/dumpsys-60s.txt"; then
-  fails="$fails google-service-not-started-at-60s;"
-fi
+grep -q 'startRequested=true' "$OUT/dumpsys-60s.txt" || fails="$fails google-service-not-started-at-60s;"
 
 say "keep-alive lines in the new process:"
 grep 'Keep-alive' "$OUT/logcat-new.txt" | sed 's/^/  /' || true
@@ -148,19 +184,46 @@ started=$(grep -c 'Keep-alive: .* started as well' "$OUT/logcat-new.txt" || true
 say "new process keep-alive 'started as well' lines: ${started:-0}"
 [ "${started:-0}" -gt 0 ] || fails="$fails new-process-has-no-keep-alive-start;"
 for bad in "not started yet (its app is in the background)" "could not be started (no such service)" "may not be started"; do
-  if grep -qF "Keep-alive: " "$OUT/logcat-new.txt" && grep -qF "$bad" "$OUT/logcat-new.txt"; then
-    fails="$fails new-process-says-$(printf '%s' "$bad" | tr ' ()' '---');"
-  fi
+  grep -qF "$bad" "$OUT/logcat-new.txt" 2>/dev/null && fails="$fails new-process-says-$(printf '%s' "$bad" | tr ' ()' '---');"
 done
+
+# ---- 7. the recall: its own effect, and the trail when it exists -----------
+# The recall is a notifyChange on TTS_DEFAULT_SYNTH. TalkBack's own logcat is what
+# shows it reacting; our own line is level D and only reaches the debug trail when
+# logging is on, so both are recorded and neither is invented.
+new_trail=$(adb shell run-as "$PKG" cat files/logs/easy_voice.log 2>/dev/null | wc -l | tr -d ' ')
+say "debug trail in the new process: ${new_trail:-0} lines"
+recall_evidence=""
+if [ "${new_trail:-0}" -gt 0 ]; then
+  adb shell run-as "$PKG" cat files/logs/easy_voice.log > "$OUT/trail-new.log" 2>/dev/null || true
+  if grep -q 'asked the screen reader to use the default engine again' "$OUT/trail-new.log"; then
+    recall_evidence="debug-trail"
+    # The recall must come AFTER the last keep-alive start: that ordering is the
+    # whole fix. Timestamps are on every line, so compare the two.
+    recall_ts=$(grep 'asked the screen reader to use the default engine again' "$OUT/trail-new.log" | tail -1 | cut -c1-23)
+    keep_ts=$(grep 'Keep-alive: .* started as well' "$OUT/trail-new.log" | tail -1 | cut -c1-23)
+    say "recall at $recall_ts, last keep-alive start at $keep_ts"
+    [ -n "$keep_ts" ] && [ "$recall_ts" \< "$keep_ts" ] && fails="$fails recall-before-the-engines-were-held;"
+  fi
+fi
+if [ -z "$recall_evidence" ]; then
+  # TalkBack re-evaluating its engine is the recall's visible effect.
+  if grep -qiE 'talkback|FailoverTextToSpeech|updateDefaultEngine|setTtsEngine' "$OUT/logcat-full-new.txt" 2>/dev/null; then
+    recall_evidence="talkback-logcat"
+  fi
+fi
+say "recall evidence: ${recall_evidence:-none}"
+[ -n "$recall_evidence" ] || notes="$notes no-recall-evidence-logging-is-off-and-talkback-logged-nothing;"
 
 # ---- the summary, in one block, the way piper-speak.sh writes one ----------
 {
   echo "### update path: engines after install -r"
   echo '```'
   echo "engines: $(printf '%s' "$engines" | tr '\n' ' ')"
-  echo "baseline: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-old.txt" || true) keep-alive-started=$baseline_started"
-  echo "at +3 s: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-3s.txt" || true)"
+  echo "baseline: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-old.txt" || true) keep-alive-started=${baseline_started:-0} trail=${old_trail:-0}-lines"
+  echo "series:  $(tr '\n' ' ' < "$OUT/dumpsys-series.txt")"
   echo "at +60 s: google startRequested=$(grep -c 'startRequested=true' "$OUT/dumpsys-60s.txt" || true) keep-alive-started=${started:-0}"
+  echo "recall evidence: ${recall_evidence:-none}${notes:+  (${notes})}"
   echo "this proves the ordering and the teardown; whether Google then refuses every"
   echo "language is its own closed code, and only the owner's phone shows that."
   echo '```'
@@ -171,5 +234,9 @@ if [ -n "$fails" ]; then
   say "RESULT: RED -- the update path still tears an engine down:$fails"
   exit 1
 fi
-say "RESULT: GREEN -- every engine is still bound 3 s and 60 s after the update"
+if [ -n "$notes" ]; then
+  say "RESULT: GREEN on the teardown, with a caveat:$notes"
+  say "        a green run without recall evidence proves the teardown is absent, not that the fix ran."
+fi
+say "RESULT: GREEN -- every engine is still bound through the 20 s window and at +60 s"
 exit 0
