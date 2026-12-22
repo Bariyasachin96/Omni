@@ -273,8 +273,15 @@ and that everything else was CFR noise.
 
 ## `ci/ort/` -- the smaller ONNX Runtime (2026-12-10)
 
-    bash tools/ci/ort/build.sh <maven repo dir>   # CI's build job, cached; one to two hours the first time
+    bash tools/ci/ort/build.sh <maven repo dir>   # the prebuilt if the key matches, else the source build
+    tools/ci/ort/prebuilt.sh status               # the key, and whether the repository holds an artifact for it
+    tools/ci/ort/prebuilt.sh regenerate           # after an ORT input changes: build, verify, print the commit
     tools/check/ort-inside.sh <apk> [smaller|official]
+
+The 50-70 minute build is paid ONCE PER KEY, not once per run: its result is committed under
+`tools/ci/ort/prebuilt/<key>/` with a sha256 of every file, `build.sh` verifies and reuses it, and only a change to
+the inputs the key hashes (the build flags, `ops.config`, `make_ops_config.py`, the ONNX Runtime release, NDK, CMake,
+minSdk) sends a run back to source. `tools/ci/ort/prebuilt/README.md` is the procedure.
 
 ONNX Runtime's own build script (`tools/ci_build/build.py`) builds the release the catalog names for armeabi-v7a and
 arm64-v8a without NNAPI, XNNPACK, WebGPU and ai.onnx.ml, keeping only the kernels of `ops.config`
