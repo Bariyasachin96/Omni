@@ -81,3 +81,44 @@ at 22,050 Hz). The playback path's buffer is not in `ttfa` -- it is in `audio`.
 Do not change the texts or the voice without re-taking the baseline: a baseline
 is only comparable over the same words and the same voice. Add a case rather
 than editing one.
+
+## float16 voices: half the file, on the same device (2026-12-23)
+
+`tools/verify/ttslatency/fp16.sh` runs the same latency test twice in one boot,
+changing one thing between the runs: the voice's model file.
+`tools/verify/ttslatency/fp16voice.py` makes the second one, weight-only float16,
+keeping in float32 the one weight `PiperSplit` reads as an initializer so the
+voice can still be cut for streaming.
+
+The voice is installed by the app itself first (`TtsLatencyTest.installVoiceOnly`
+-> `PiperVoices.download`), because that is what puts eSpeak NG's data on the
+phone; an install written with `run-as` leaves it out and every utterance then
+fails with "eSpeak NG has no voice en-us (-4)". Each phase then starts from the
+same folder with only its own model in it, and `TtsFp16QualityTest` compares the
+two files' output sample for sample on one input.
+
+The first measurement, on the same x86_64 emulator and voice as the baseline
+above (run 51183480971, `sdk_gphone64_x86_64`, API 34, `en_US-amy-low`, 10 rounds):
+
+| | fp32 | fp16 |
+| --- | --- | --- |
+| model file | 63,104,526 B | 32,588,400 B (-48.36%) |
+| voice.bytes (model + config, from each report) | 63,108,690 | 32,592,564 |
+| cold ttfa | 1098.0 ms | 484.2 ms |
+| of which the model load | 1034.7 ms | 422.5 ms |
+| label ttfa / total | 63.2 / 915.4 ms | 61.6 / 903.6 ms |
+| sentence ttfa / total | 102.9 / 3553.9 ms | 102.1 / 3562.0 ms |
+| paragraph ttfa / total | 135.3 / 19539.0 ms | 126.7 / 19509.4 ms |
+| spoken from the split halves | yes | yes |
+
+The two files' output on one input (19,200 samples, noise at zero): 16,453
+samples differ, the worst by 1008 of 32767 (3.1% of full scale), and the peak
+moved from 8250 to 8283. So the file is half the size, the load is 612 ms
+shorter, warm speech is unchanged within noise, and the sound is close but not
+bit-identical.
+
+What this does not say: an emulator is not a phone, the cold number moves with
+the machine (641 ms of model load in one baseline run, 1180 ms in the next), one
+voice was measured, and the sample comparison is one fixed input rather than a
+sentence phonemised by the app. Whether it sounds the same is the owner's
+listening test and an offline A/B, not this table.
