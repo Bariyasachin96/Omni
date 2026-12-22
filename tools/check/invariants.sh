@@ -1397,6 +1397,21 @@ else
   echo "$dep" | sed 's/^/        /'
 fi
 
+# --- 59. no numbered copy of a file in the tree -----------------------------
+# "EasyVoiceTtsService (2).kt" compiles BESIDE the original: the copy declares the
+# same class and the build stops on the redeclaration, while the real file keeps
+# the old body -- so the change looks made and is not. It has cost three red runs
+# (AudioFocus (2)/(3).kt, then EasyVoiceTtsService (2).kt and PiperText (2).kt on
+# 2026-12-23). tools/check/stray-copies.sh reads TRACKED files only, so build
+# output and harness downloads cannot trip it; an untracked copy cannot break a
+# build either.
+if copies=$(bash tools/check/stray-copies.sh 2>&1); then
+  ok "#59 $(echo "$copies" | tail -1 | sed 's/^  //')"
+else
+  bad "#59 a numbered copy of a file is in the tree -- it compiles beside the original"
+  echo "$copies" | sed 's/^/        /'
+fi
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"
