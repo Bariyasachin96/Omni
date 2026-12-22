@@ -1,0 +1,24 @@
+# One case per line: id<TAB>text. The id is what check.py's expectations name.
+# Hindi first: the owner's language, and the one where the defects are audible.
+hi-abbrev-doctor	डॉ. शर्मा आए।
+hi-abbrev-km	यह 5 कि.मी. दूर है।
+hi-abbrev-sign	डॉ॰ शर्मा आए।
+hi-abbrev-after-danda	यह ठीक है।डॉ. शर्मा आए।
+hi-abbrev-after-dash	—डॉ. शर्मा आए।
+hi-date	तारीख 22/12/2026 है।
+hi-date-dash	तारीख 22-12-2026 है।
+hi-currency	मेरे पास ₹500 हैं।
+hi-rupees	मेरे पास 500 रुपये हैं।
+hi-number	कुल 1,00,000 लोग आए।
+hi-decimal	दाम 12.5 प्रतिशत बढ़ा।
+hi-time	मीटिंग 10:30 बजे है।
+hi-mixed	मैंने WhatsApp पर मैसेज भेजा।
+hi-question	क्या हाल है?
+hi-long	यह एक लंबा वाक्य है जिसमें कई उपवाक्य हैं और कोई विराम चिह्न नहीं है इसलिए इसे एक ही टुकड़े में पढ़ा जाएगा और इसका अंत तक इंतजार करना पड़ेगा
+en-date	Meeting on 22/12/2026.
+en-abbrev	Dr. Smith arrived at 10:30 a.m.
+en-number-abbrev	No. 5 is ready.
+en-street	St. Mary Rd. is 5 km away.
+en-currency	It costs $500.
+en-decimal	That is 12.5% of the total.
+en-long	This is a long sentence with several clauses and no full stop in it so it will be read as one piece and its ending will have to wait until the end

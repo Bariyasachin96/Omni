@@ -38,6 +38,11 @@ object PiperNative {
     // into the data directory espeakInit named: 0 on success
     // (PiperEngine.ensureLanguage).
     @JvmStatic external fun espeakCompile(dir: ByteArray, name: ByteArray): Int
+    // The text espeakPhonemes is given, with the Piper path's own rules applied
+    // (app/src/main/cpp/piper_text.h): an abbreviation is a word and not a full
+    // stop, a numeric date is a date, ₹ is rupees, and the Hindi decimal is
+    // दशमलव. null: nothing in this text needed changing.
+    @JvmStatic external fun prepareText(text: ByteArray): ByteArray?
 }
 
 // ==========================================================================
@@ -745,7 +750,14 @@ object PiperEngine {
             espeakVoiceSet = config.espeakVoice
         }
         // A NUL would end the C string early.
-        val bytes = PiperNative.espeakPhonemes(text.replace('\u0000', ' ').toByteArray(Charsets.UTF_8))
+        val spoken = text.replace('\u0000', ' ').toByteArray(Charsets.UTF_8)
+        // WHAT eSPEAK NG IS GIVEN (owner, 2026-12-22: "Hindi aur English theek se
+        // bole"): the text with piper_text.h's rules applied -- an abbreviation
+        // read as a word instead of ending the sentence, a date instead of the
+        // word "slash", ₹ read as rupees, the Hindi decimal read as दशमलव. null
+        // means nothing in it needed changing and these bytes go as they are.
+        val prepared = PiperNative.prepareText(spoken) ?: spoken
+        val bytes = PiperNative.espeakPhonemes(prepared)
             ?: throw IllegalStateException("eSpeak NG gave no phonemes")
         val all = ArrayList<List<String>>()
         var sentence = ArrayList<String>()
