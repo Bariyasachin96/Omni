@@ -911,16 +911,55 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (intent == null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Android restarted Easy Voice after its process was killed")
-                recallScreenReader(this, "restarted after a kill")
+                recallWhenEveryEngineIsHeld("restarted after a kill")
             }
-            // After onCreate, so our keep-alive bindings to the engines are in
-            // place before the reader lets go of the one it failed over to
-            // (recallWhenBound).
-            intent?.getStringExtra(EXTRA_RECALL)?.let { recallScreenReader(this, it) }
+            intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onStartCommand: " + ex.toString())
         }
         return START_STICKY
+    }
+    // THE RECALL WAITS FOR THE WHOLE WALK, NOT FOR onCreate (owner, 2026-12-23:
+    // "jaise hi main application ko update karta hun ... turant Google TTS mar
+    // jata hai, vo bind hi nahin ho pata").
+    //
+    // onCreate binds only the FIRST wave: the engines a language is set up on
+    // (startNextInitEngine -> startEngineClient). Every other installed engine
+    // is bound later, and only once EVERY first-wave init has landed
+    // (initFinished -> startEngineClient, when initializingIndex reaches
+    // firstWaveSize). onCreate and onStartCommand are back-to-back messages on
+    // the main looper (handleCreateService, then handleServiceArgs), and each
+    // first-wave init is a binder round trip through the system's TTS manager,
+    // so the second wave is certainly not bound when the start's recall runs.
+    //
+    // What that costs is docs/INVARIANTS.md #45 and #49, read in AOSP: the recall
+    // (notifyChange of TTS_DEFAULT_SYNTH) reaches TalkBack's
+    // FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine, whose first act is
+    // attemptTtsShutdown on the client it failed over to; and ActiveServices
+    // brings a service that is neither STARTED nor bound down at once
+    // (bringDownServiceIfNeededLocked -> isServiceNeededLocked). The engine torn
+    // down mid-sentence is the one that comes back refusing every language and
+    // never answering -- the reported symptom, on every engine the walk had not
+    // reached yet.
+    //
+    // So a start does not recall by itself: the walk's own end does, and it is
+    // the first moment every engine the walk knows is bound. A warm process (the
+    // walk long over) recalls at once, which is what a screen opening the app
+    // needs. An empty pool recalls nothing: calling the reader back with no
+    // engine of ours behind it is the same teardown with nothing to lose.
+    //
+    // THE TRADE, stated: an engine whose init never lands holds the recall back
+    // until its own 30 s watchdog gives up (startEngineClient's postDelayed), so
+    // a reader that failed over can wait that much longer than it used to. That
+    // is the price of never calling it back before we hold anything, and it is
+    // the right way round: late speech is recoverable, an engine torn down under
+    // its own sentence is not.
+    private fun recallWhenEveryEngineIsHeld(why: String) {
+        if (initializingIndex < walkList.size || enginePool.isEmpty()) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "the walk has not held every engine yet -- no recall (" + why + ")" }
+            return
+        }
+        recallScreenReader(this, why)
     }
     override fun onTaskRemoved(rootIntent: android.content.Intent?) { super.onTaskRemoved(rootIntent) }
 
@@ -2152,7 +2191,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         secondWave = (0 until count).filter { it !in first }
         firstWaveSize = first.size
         for (myIndex in first) startEngineClient(myIndex)
-        if (count == 0) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }; startupScan(); recallScreenReader(this, "its engines are ready") }
+        if (count == 0) {
+            // No engine to hold: the scan is asked for, the reader is NOT called
+            // back (recallWhenEveryEngineIsHeld). A reader told to come back with
+            // nothing of ours behind it is the teardown that silences the engine
+            // it leaves -- the same rule, at the one branch that had no engine to
+            // point at. startupScan's result can fill the pool later, and the
+            // walk's end recalls then.
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "All tts engines have been initialized. (2)" }
+            startupScan()
+        }
     }
     // Indices of walk to start first: every engine a language is set up on,
     // in walk order. None of them installed -> all of them, the old behaviour.
