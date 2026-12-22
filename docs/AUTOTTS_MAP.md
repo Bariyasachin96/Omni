@@ -260,7 +260,7 @@ that does was checked.
 | `c3/d` — keep-alive binder | one `c3.d` per engine in `this.g`, unbound in `onDestroy`. Our `engineBinders` map plus `unbindAllEngineKeepAlive` is the same shape |
 | `AutoTtsService` — every method | all mapped. Verified this pass: `L()` notification, `M()` channel `tts_channel` at IMPORTANCE_LOW, small icon `17301540`, `W()` POST_NOTIFICATIONS on SDK 33+, `a0()` searching `getActiveNotifications()` for id **136549**, `N()` = `startAndFinish` (`start(16000, 2, 1)` / `done()`), `r0()` = "unlockSynthesis #n" |
 | `onStartCommand` | AutoTTS `return 1`; ours `START_STICKY`. Same value |
-| `onTaskRemoved` | AutoTTS calls only `super`; so do we |
+| `onTaskRemoved` | AutoTTS calls only `super`; ours did the same and is gone (2026-12-23, it did nothing) |
 | `c3/n` — all 31 methods | all mapped, including `n.r`'s voice-order default of the **string** `"1000"` |
 | **`n.t()` vs `persistAll()`** | **call-for-call, same order**: `w C B v x u z` = engines, voice list, voice rows, mode languages, languages, mode, flags |
 | `clsCLD2` — all 11 methods | all mapped. Verified this pass: `c(String)` = `firstValidCodePointU16` (whitespace, `0-9`, `h(char)`, then `codePointAt` with surrogate handling, else `-1`), `h(char)` = `isLatinPunctuation` — which **includes** backslash, unlike `cpIsAsciiPunct`, and that difference is real and deliberate; `g(String)` = the `UnicodeScript` LATIN/COMMON/INHERITED test |

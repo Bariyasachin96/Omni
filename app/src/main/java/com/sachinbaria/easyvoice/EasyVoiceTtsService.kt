@@ -961,7 +961,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         recallScreenReader(this, why)
     }
-    override fun onTaskRemoved(rootIntent: android.content.Intent?) { super.onTaskRemoved(rootIntent) }
 
     // ==========================================================================
     //  THE ENGINE POOL
@@ -3597,7 +3596,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onLoadVoice(name: String?): Int {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onLoadVoice " + name }
-        lastLoadedVoiceName = name ?: ""
         val locale = parseVoiceNameAsLocale(name)
         if (locale == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -error" }; return TextToSpeech.ERROR }
         val iso3Lang = localeIso3(locale)
@@ -6905,13 +6903,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var engineList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var voiceList: ArrayList<String> = ArrayList()
         @Volatile @JvmField var dedicatedEnginesFlag = false
-        // AutoTtsService's static `m0` (declared at :114, zeroed at :169), which
-        // onLoadVoice assigns and NOTHING in the app ever reads -- do not confuse
-        // it with the method `m0(String)` at :1503, which is a different member
-        // with the same letter. Written here for the same reason: it is dead in
-        // AutoTTS, so it stays dead here rather than being deleted or given a
-        // reader we invented.
-        @JvmField var lastLoadedVoiceName = ""
         // @Volatile ADDED ON THE OWNER'S OVERRIDE (2026-09-10). This file used
         // to record it as "left alone deliberately" because AutoTTS's K is a
         // plain static and rule 5 forbids a "defensive" change. The owner has

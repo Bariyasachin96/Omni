@@ -1392,12 +1392,6 @@ object LangStore {
             for (key in it.asMap().keys.toList()) if (own.matches(key.name)) it -= key
         }
     }
-    @JvmStatic
-    fun persistEngines(ctx: Context) {
-        val engines = enginesToWrite() ?: return
-        write(ctx) { putEngines(it, engines) }
-        publishEngines(engines)
-    }
     // The engine list the service should hold and the file should list; null
     // when there is nothing to write.
     private fun enginesToWrite(): ArrayList<String>? {
@@ -1422,13 +1416,6 @@ object LangStore {
         for (index in engines.indices) editor[stringPreferencesKey("engine_$index")] = engines[index]
         editor[stringPreferencesKey("engine_${engines.size}")] = "end"
     }
-    @JvmStatic
-    fun persistVoiceList(ctx: Context) {
-        val voices = voicesToWrite() ?: return
-        val dedicated = EasyVoiceTtsService.dedicatedEnginesFlag
-        write(ctx) { putVoiceList(it, voices, dedicated) }
-        publishVoices(voices)
-    }
     private fun voicesToWrite(): ArrayList<String>? {
         val voices = EngineFinder.lastScanVoices
         if (voices.isEmpty()) return null
@@ -1440,14 +1427,6 @@ object LangStore {
         for (index in voices.indices) editor[stringPreferencesKey("voice_$index")] = voices[index]
         editor[stringPreferencesKey("voice_" + voices.size)] = ""
         editor[booleanPreferencesKey("dedicated_engines")] = dedicated
-    }
-    @JvmStatic
-    fun persistModeLangs(ctx: Context) {
-        // Filled HERE, on the caller's thread, from the statics as they are now;
-        // the queued write only merges it in.
-        val delta = mutablePreferencesOf()
-        putModeLangs(delta)
-        write(ctx) { it += delta }
     }
     private fun putModeLangs(editor: MutablePreferences) {
         editor[stringPreferencesKey("auto_mode_language")] = EasyVoiceTtsService.autoLang
@@ -1461,25 +1440,9 @@ object LangStore {
         editor[stringPreferencesKey("punc_specific_language")] = EasyVoiceTtsService.puncSpecificLang
         editor[stringPreferencesKey("emoji_specific_language")] = EasyVoiceTtsService.emojiSpecificLang
     }
-    @JvmStatic
-    fun persistMode(ctx: Context) {
-        // Filled HERE, on the caller's thread, from the statics as they are now;
-        // the queued write only merges it in.
-        val delta = mutablePreferencesOf()
-        putMode(delta)
-        write(ctx) { it += delta }
-    }
     private fun putMode(editor: MutablePreferences) {
         editor[intPreferencesKey("auto_mode")] = EasyVoiceTtsService.modeInt
         editor[booleanPreferencesKey("locale_spans")] = EasyVoiceTtsService.localeSpansFlag
-    }
-    @JvmStatic
-    fun persistFlags(ctx: Context) {
-        // Filled HERE, on the caller's thread, from the statics as they are now;
-        // the queued write only merges it in.
-        val delta = mutablePreferencesOf()
-        putFlags(delta)
-        write(ctx) { it += delta }
     }
     private fun putFlags(editor: MutablePreferences) {
         editor[booleanPreferencesKey("strip_audio_attr")] = EasyVoiceTtsService.stripAudioAttrFlag
