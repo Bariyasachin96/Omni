@@ -100,7 +100,14 @@ object PiperEngine {
         val speaker: Long = -1L,
         // Queued ahead by the speak pipeline (owner, 2026-12-08: one speak
         // system): made now, heard when the service lets it (startHeld).
-        held: Boolean = false
+        held: Boolean = false,
+        // THE SOUND GOES HERE INSTEAD OF THE PLAYER (owner, 2026-12-22: "jo Piper
+        // direct player mein baj raha hai ... wo direct service ke through hona
+        // chahiye ... player mein latency aati hai"). Called on this thread with
+        // 16-bit mono PCM and the voice's own rate; false means the other end
+        // cannot take it (stopped, or the callback refused) and the request ends
+        // there. null: the in-app player plays it, as before.
+        val sink: ((ShortArray, Int) -> Boolean)? = null
     ) : InAppPlayer.Item {
         // Piper makes the whole rate itself (length_scale).
         override val speed: Float get() = 1f
@@ -1218,21 +1225,40 @@ object PiperEngine {
                 if (voice.decoder != null) {
                     streamPiece(voice, piece, lengthScale, request, clock, request.speaker, index == pieces.lastIndex) { sound ->
                         val pcm = level(voice, sound)
-                        player.play(request, voice.config.sampleRate, pcm)
+                        if (!playPiece(request, voice.config.sampleRate, pcm)) throw InterruptedException()
                     }
                     continue
                 }
                 val pcm = infer(voice, piece, lengthScale, request, request.speaker)
-                player.play(request, voice.config.sampleRate, pcm)
+                if (!playPiece(request, voice.config.sampleRate, pcm)) return
             }
-            player.end(request)
+            endRequest(request)
         } catch (ex: InterruptedException) {
             // stopped while it ran
         } catch (ex: Throwable) {
             if (dead(request)) return
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper could not speak with " + request.key + ": " + ex.toString())
-            player.fail(request, TextToSpeech.ERROR_SYNTHESIS)
+            // A request the service carries itself has no track to fail on: the
+            // error goes straight to the listener, as the player's would.
+            if (request.sink != null) request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
+            else player.fail(request, TextToSpeech.ERROR_SYNTHESIS)
         }
+    }
+
+    // ONE PIECE OF A REQUEST'S SOUND, AND THE END OF IT. A request with a sink
+    // (EasyVoiceTtsService's direct path) is written there instead of the player:
+    // the PCM as it is made, at the voice's own rate, and false when the other
+    // end cannot take it. Its end is the listener's, dispatched here -- a request
+    // with a sink has no track, so there is no marker to come.
+    private fun playPiece(request: Request, rate: Int, pcm: ShortArray): Boolean {
+        val sink = request.sink
+        if (sink == null) { player.play(request, rate, pcm); return true }
+        return sink(pcm, rate)
+    }
+    private fun endRequest(request: Request) {
+        if (request.sink == null) { player.end(request); return }
+        if (dead(request)) return
+        request.listener.onDone(request.id)
     }
 
     // Ends every request up to `order`, at once: a running inference is told to
