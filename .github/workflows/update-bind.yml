@@ -1,0 +1,199 @@
+name: "Update path: engines after install -r"
+
+# DOES AN UPDATE LEAVE EVERY TTS ENGINE BOUND? (owner, 2026-12-23)
+#
+# The owner's report: "jaise hi main application ko update karta hun ... turant
+# Google TTS mar jata hai, vo bind hi nahin ho pata ... system ke jo installed TTS
+# hote hain, vo acche se bind nahin ho pa rahe". This job installs an OLD build,
+# launches it once, makes Easy Voice the default engine, then installs the build
+# under test over it with `adb install -r` and reads what the system does to
+# Google's engine service in the three seconds after the update.
+#
+# DISPATCH ONLY, AND ITS OWN BRANCH. It boots an emulator for about ten minutes
+# and builds two APKs, so it must never fire on a push and never compete with a
+# build.yml round. There is no `push:` trigger on purpose.
+#
+# BOTH APKs ARE BUILT FOR x86_64 WITH THE INIT SCRIPT piper-emulators.yml USES,
+# and that is not optional: the release assets are arm-only, so a published APK
+# cannot be installed on this image at all. The init script replaces the app's
+# two phone ABIs with x86_64 for the duration of the build; nothing in either
+# tree changes, and the ONNX Runtime comes from Maven Central (its aar carries
+# x86_64) rather than the phone-only prebuilt.
+#
+# WHAT GREEN MEANS: three seconds after the update, Google's engine service still
+# exists with startRequested=true, and the new process logs a keep-alive start for
+# every engine. RED means the update tore an engine down -- which is the bug.
+# The honest limit is printed by the script itself: whether Google then refuses
+# every language is its own closed code, and only the owner's phone shows that.
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: >-
+          The build to update FROM. Default is the commit of the last public
+          release, build-1066 (tag build-1066). Its own source is checked out and
+          built for x86_64 here, because the release asset is arm-only.
+        required: false
+        default: c746337d3f18302f71e071d5459dd9a80eb68acc
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-bind-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-bind:
+    name: Install the old build, update over it, read what happens to the engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout the build under test
+        uses: actions/checkout@v7
+        with:
+          path: new
+
+      - name: Checkout the old release's source
+        uses: actions/checkout@v7
+        with:
+          path: old
+          ref: ${{ inputs.old_ref }}
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same reason as build.yml's accessibility job: the emulator needs its
+      # userdata and the hosted runner has been short of disk. Never the JDK.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      # ---- the OLD build ---------------------------------------------------
+      - name: "Old: install NDK, CMake and build-tools"
+        working-directory: old
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: "Old: clone CLD2 and build the eSpeak data"
+        working-directory: old
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/clone-cld2.sh
+          bash tools/ci/espeak.sh
+
+      - name: "Old: build the x86_64 debug APK"
+        working-directory: old
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # ---- the build under test --------------------------------------------
+      - name: "New: install NDK, CMake and build-tools"
+        working-directory: new
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: "New: clone CLD2 and build the eSpeak data"
+        working-directory: new
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/clone-cld2.sh
+          bash tools/ci/espeak.sh
+
+      - name: "New: build the x86_64 debug APK"
+        working-directory: new
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # An APK without x86_64 libraries installs and then fails to load its
+      # engine, which would look exactly like the bug this job is hunting.
+      - name: Say which ABIs the two APKs carry
+        run: |
+          for f in old/app/build/outputs/apk/debug/*.apk new/app/build/outputs/apk/debug/*.apk; do
+            echo "== $f"
+            unzip -l "$f" | grep -E 'lib/[^/]+/libeasyvoice\.so$' || true
+          done
+
+      - name: Stage the two APKs
+        run: |
+          mkdir -p dist
+          cp old/app/build/outputs/apk/debug/*.apk dist/old.apk
+          cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
+          ls -l dist
+
+      # ONE line: reactivecircus/android-emulator-runner runs each line of its
+      # script as its own `sh -c`, so an if/then across lines is a syntax error.
+      - name: Install the old build, update over it, read the engines
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash new/tools/ci/update-bind.sh --old dist/old.apk --new dist/new.apk --out artifacts
+
+      - name: Upload the evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-bind-${{ github.run_number }}
+          path: |
+            artifacts/
+            dist/
+          retention-days: 14
+          if-no-files-found: warn
