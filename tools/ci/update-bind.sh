@@ -30,23 +30,26 @@
 #     it, so a zero-byte sample is a hiccup right after the install. Every read
 #     below is retried once and a sample that is still empty is recorded as
 #     invalid rather than counted as a teardown.
-#   - logcat tag EasyVoice, level E only: EasyVoiceLogger writes E and W to
-#     logcat, never D. The keep-alive lines are E, so they need no setting.
-#   - THE RECALL ITSELF IS NOT IN LOGCAT, AND IS NOT IN THE DEBUG TRAIL BY
-#     DEFAULT. recallScreenReader logs through EasyVoiceLogger.debug (level D),
-#     and logging_enabled defaults to false (LangStore.loggingEnabled), so a
-#     fresh install writes no debug trail at all. This script therefore reads the
-#     trail when it exists (run-as on a debug build) and SAYS SO when it does not,
-#     and it takes the recall's own effect from TalkBack's logcat instead: the
-#     recall is a notifyChange on TTS_DEFAULT_SYNTH, which is what makes TalkBack
-#     re-evaluate its default engine. A green run whose recall evidence is missing
-#     is reported as exactly that, never as "the recall was proven".
-#     THE ORDERING IS COMPARED AGAINST THE LAST KEEP-ALIVE START BEFORE THE RECALL,
-#     and inside this process's part of the trail (review, 2026-12-23). The trail
-#     is appended, never truncated at a process start, so the old build's lines are
-#     still in it; and on a build that is RIGHT the engines are held again after a
-#     recall, so the file's last keep-alive line can come after it. Either one taken
-#     as the reference reads as the bug on a build that is correct.
+#   - logcat tag EasyVoice: the keep-alive lines are E, so they need no setting.
+#   - THE RECALL IS IN LOGCAT NOW (2026-12-23), at INFO: "asked the screen reader to
+#     use the default engine again (<why>)", with the update path naming itself as
+#     "Easy Voice was updated". That line is what makes the ORDERING visible rather
+#     than only its consequence: logcat carries timestamps, and logcat is cleared just
+#     before the install, so every keep-alive line in it belongs to the new process.
+#     The comparison is against the last keep-alive start BEFORE the recall, never the
+#     last one in the log - a build that is RIGHT holds the engines again afterwards.
+#     If the new process logged its keep-alive starts and the recall line is absent,
+#     that is a finding about the build, not a caveat about the harness.
+#     The debug trail is still read when logging is on, as a second source, and
+#     TalkBack's own class names are the third. A run with none of the three is
+#     reported as exactly that, never as "the recall was proven".
+#
+# THE OLD BUILD CANNOT START FROM A STARTED SERVICE, and that is why the baseline
+# does not demand one (2026-12-23). The keep-alive that starts an engine's service
+# landed 2026-12-03 (7153a96d), AFTER the fix this harness demonstrates (bb8bda9f,
+# 2026-11-24), and there are NO commits between them - so no build can have the
+# keep-alive without the fix, and every valid old build begins with Google's service
+# bound but not started. That gap is the pre-fix state, not a defect in the run.
 #
 # THE HONEST LIMIT, printed in the output too: whether Google then comes back
 # refusing every language is its own closed code. This proves the ordering and the
@@ -299,21 +302,39 @@ else
   fails="$fails the-new-process-logcat-could-not-be-read;"
 fi
 
-# ---- 7. the recall: its own effect, and the trail when it exists -----------
-# The recall is a notifyChange on TTS_DEFAULT_SYNTH. TalkBack's own logcat is what
-# shows it reacting; our own line is level D and only reaches the debug trail when
-# logging is on, so both are recorded and neither is invented.
+# ---- 7. the recall: logcat first, the trail when it exists -----------------
+# THE RECALL IS IN LOGCAT NOW (2026-12-23), at INFO: "asked the screen reader to use the
+# default engine again (<why>)". That is what makes the ORDERING visible rather than only
+# its consequence - logcat's timestamps sort within a run, and logcat was cleared just
+# before the install, so every keep-alive line in it belongs to the new process.
+UPDATE_RECALL='asked the screen reader to use the default engine again (Easy Voice was updated)'
+recall_evidence=""
+recall_line=$(grep -F "$UPDATE_RECALL" "$OUT/logcat-full-new.txt" 2>/dev/null | tail -1)
+if [ -n "$recall_line" ]; then
+  recall_evidence="logcat"
+  recall_ts=$(printf '%s\n' "$recall_line" | cut -c1-18)
+  keep_ts=$(grep -F "Keep-alive: $GOOGLE started as well" "$OUT/logcat-full-new.txt" 2>/dev/null |
+            awk -v r="$recall_ts" '{ t = substr($0, 1, 18); if (t <= r) last = t } END { print last }')
+  say "recall at $recall_ts (logcat), last keep-alive start before it: ${keep_ts:-none}"
+  if [ -z "$keep_ts" ]; then
+    fails="$fails the-update-recall-ran-with-no-keep-alive-start-before-it;"
+  fi
+elif [ "$new_log_ok" -eq 1 ] && grep -qF 'Keep-alive: ' "$OUT/logcat-new.txt" 2>/dev/null; then
+  # THE UPDATE PATH RAN AND THE RECALL LEFT NO LINE. The new process logged its
+  # keep-alive starts, which only happen when it starts, and after an install the start
+  # is the update path - so a missing recall line is a finding about the build, not a
+  # caveat about the harness.
+  fails="$fails the-new-process-ran-but-the-update-recall-is-not-in-logcat;"
+fi
 new_trail=$(adb shell run-as "$PKG" cat files/logs/easy_voice.log 2>/dev/null | wc -l | tr -d ' ')
 say "debug trail in the new process: ${new_trail:-0} lines"
-recall_evidence=""
-if [ "${new_trail:-0}" -gt 0 ]; then
+if [ -z "$recall_evidence" ] && [ "${new_trail:-0}" -gt 0 ]; then
   adb shell run-as "$PKG" cat files/logs/easy_voice.log > "$OUT/trail-new.log" 2>/dev/null || true
   # THE UPDATE'S OWN RECALL, BY NAME. The trail also carries "its engines are
   # ready" from the startup walk, which comes after the keep-alives by
   # construction and would satisfy an ordering check on any build at all; the
   # update path's line names itself (afterAppUpdated -> recallWhenBound ->
   # recallScreenReader), and it can only exist in the new process.
-  UPDATE_RECALL='asked the screen reader to use the default engine again (Easy Voice was updated)'
   if grep -qF "$UPDATE_RECALL" "$OUT/trail-new.log"; then
     recall_evidence="debug-trail"
     # THE RECALL MUST COME AFTER THE ENGINES WERE HELD: that ordering is the whole
