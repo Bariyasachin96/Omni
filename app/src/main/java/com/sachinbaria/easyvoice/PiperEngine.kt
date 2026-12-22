@@ -658,6 +658,12 @@ object PiperEngine {
             val reloaded = PiperNative.espeakReload()
             if (reloaded != 0)
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG could not re-read its languages: " + reloaded)
+            // The reload FREES the list the current voice may still point into, and
+            // only the compile below re-selects a voice. If that compile fails, this
+            // install throws and ensureLanguage never reaches its own reset, so the
+            // claim has to go now: the next utterance must re-select rather than
+            // trust a voice whose data has just been freed (2026-12-22).
+            espeakVoiceSet = null
             // 2. The dictionary, compiled here by eSpeak NG's own compiler -- the call
             //    `espeak-ng --compile` makes -- and checked against the manifest, so the
             //    phone never speaks with a dictionary unlike Piper's.
