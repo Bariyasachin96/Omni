@@ -16,6 +16,7 @@
 #include <atomic>
 #include "compact_lang_det.h"
 #include "unicode_tables.h"   // generated from the Unicode Character Database
+#include "smart_number_keywords.h"   // the keyword cache keyed on the hint list (J-48)
 #include "encodings.h"
 #include "compact_lang_det_impl.h"
 // the tables read in at load (JNI_OnLoad); the harness slicer drops this line
@@ -570,23 +571,22 @@ static const char* const smartNumberKeywords[][20] = {
     {"tl", "telepono", "tawag", "tumawag", "numero", nullptr},
 };
 static const int smartNumberKeywordRows = 53;
-static std::mutex smartNumberMutex;
-static std::vector<std::string> smartNumberActive;
-static bool smartNumberCacheValid = false;
-// The cache is checked FIRST (owner, 2026-10-01): this ran for every number in
-// every utterance with smart numbers on, and each call joined the hint list
-// under its mutex and copied the whole keyword vector out, although the answer
-// never changes once built. The table is written once, under the mutex, and
-// never again, so a reference to it stays valid. The hint list is still read
-// outside smartNumberMutex, so no lock is ever taken while holding it.
-static const std::vector<std::string>& activeSmartNumberKeywords(){
-    {
-        std::lock_guard<std::mutex> lock(smartNumberMutex);
-        if(smartNumberCacheValid) return smartNumberActive;
-    }
-    std::string hints = currentLanguageHints();
-    std::lock_guard<std::mutex> lock(smartNumberMutex);
-    if(smartNumberCacheValid) return smartNumberActive;
+// THE KEYWORD LIST FOR THE ENABLED LANGUAGES, CACHED ON THE LIST IT WAS BUILT
+// FROM (J-48, 2026-12-23). This used to be a bool and a vector - built once,
+// never rebuilt, on the claim that "the answer never changes once built". The
+// answer is derived from the enabled-language hints, and setLanguageHints exists
+// to change exactly those, so a language enabled after the first number had been
+// read contributed no keywords until the process restarted: a phone number in it
+// was grouped as ordinary digits instead of being re-spaced.
+//
+// The cache now keys on the hint string it was built from, so any caller that
+// sees a different list gets a rebuilt one whether or not someone remembered to
+// invalidate, and every caller holds an immutable snapshot, so a rebuild cannot
+// pull the list out from under a loop that is iterating it. The contract is run
+// by tools/verify/smartnumber/run.sh against this shape AND against the old one,
+// which it must fail - that is what makes the harness a test of the defect.
+static SmartNumberKeywordCache smartNumberKeywordsForHints;
+static SmartNumberKeywordCache::List buildSmartNumberKeywords(const std::string& hints){
     std::unordered_set<std::string> enabled;
     size_t from = 0;
     while(from <= hints.size()){
@@ -602,9 +602,13 @@ static const std::vector<std::string>& activeSmartNumberKeywords(){
         if(tag != "*" && enabled.find(tag) == enabled.end()) continue;
         for(int col = 1; smartNumberKeywords[row][col]; col++) collected.push_back(smartNumberKeywords[row][col]);
     }
-    smartNumberActive = std::move(collected);
-    smartNumberCacheValid = true;
-    return smartNumberActive;
+    return collected;
+}
+// The hint list is read OUTSIDE the cache's lock - currentLanguageHints takes its
+// own - which is why the build runs outside it too, and why no lock is ever taken
+// while holding another.
+static SmartNumberKeywordCache::Snapshot activeSmartNumberKeywords(){
+    return smartNumberKeywordsForHints.get(currentLanguageHints(), buildSmartNumberKeywords);
 }
 // Java's Character.isLetter (d0.p asks it): General_Category Lu/Ll/Lt/Lm/Lo
 // of the current Unicode (kUniLetter, generated; owner 2026-10-06). The old
@@ -1342,7 +1346,10 @@ static std::vector<ChunkResult> buildMixChunks(const std::vector<std::string>& s
         }
         if (segs.empty()) return result;
         if (modes.smartNumber) {
-            const std::vector<std::string>& keywords = activeSmartNumberKeywords();
+            // The snapshot is held for the whole loop: a rebuild on another
+            // thread replaces the cache's pointer, never this list (J-48).
+            const SmartNumberKeywordCache::Snapshot keywordsSnapshot = activeSmartNumberKeywords();
+            const std::vector<std::string>& keywords = *keywordsSnapshot;
             for (int segPos = 0; segPos < (int)segs.size(); segPos++) {
                 if (segs[segPos].type != 3) continue;
                 const std::string& numberText = segs[segPos].text;

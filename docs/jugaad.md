@@ -61,11 +61,11 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
-| **OPEN, class B** (needs a device or a harness run) | J-08, J-15, J-16, J-20, J-21, J-22, J-23, J-24, J-25, J-48 |
+| **OPEN, class B** (needs a device or a harness run) | J-08, J-15, J-16, J-20, J-21, J-22, J-23, J-24, J-25 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
@@ -652,16 +652,33 @@ replaces `g_hintState`, and does not touch `smartNumberCacheValid`. So a languag
 enabled after the first number was read never contributes its keywords until the
 process restarts: a phone number in that language is not recognised as
 phone-shaped, and "smart number reading" groups it as ordinary digits.
-**If it is fixed** `setLanguageHints` sets `smartNumberCacheValid = false` under
-`smartNumberMutex` after it stores the new state. Two lines, and the next
-`activeSmartNumberKeywords()` rebuilds from the new hints.
-**What breaks if it is fixed** nothing, and that is worth stating because the
-cache exists for speed: rebuilding happens once per hint change, not per number,
-so the cost is the same as the first call today.
-**Risk** low in code, but it is native and on the segmenter path:
-`tools/verify/segmenter/run.sh` is the harness, and its keyword cases are the
-ones that would move if the invalidation were wrong.
-**State** OPEN - found 2026-12-23 while reading J-46; not yet coded.
+**How it is fixed** not by clearing the flag from `setLanguageHints` - that fixes
+today's path and leaves the next one to remember the same call - but by keying the
+cache on the hint string it was built from. `app/src/main/cpp/smart_number_keywords.h`
+holds `SmartNumberKeywordCache`: `get(hints, build)` answers the cached list when
+it was built from exactly these hints and rebuilds otherwise, and it answers a
+`shared_ptr` to an immutable list, so a rebuild on another thread can never pull
+the list out from under a loop that is iterating it. The build itself still runs
+outside the lock (it reads the hint state under its own), so no lock is taken
+while holding another. `activeSmartNumberKeywords()` is now three lines and the
+segmenter holds the snapshot for its loop.
+**What breaks if it is fixed** nothing: rebuilding happens once per hint change,
+not per number, so the cost is the first call today. The one behavioural change
+is the intended one - a language enabled mid-process now contributes its keywords
+immediately instead of after a restart.
+**Evidence** `tools/verify/smartnumber/run.sh` (new, g++ only - no CLD2, no JNI,
+no javac) runs one contract twice: against a copy of the old bool-and-vector
+shape, which must fail, and against the keyed cache, which must pass. On
+2026-12-23 the old shape failed four assertions (Gujarati's keywords never
+appear, the build count never moves, a third language likewise, and turning a
+language off does not remove its keywords) and the new shape passed all of them,
+including a four-reader/one-writer run with no torn list. The two functions as
+written were also compiled with `-Wall -Wextra -Werror` against stubs, since the
+whole translation unit needs CLD2 and `jni.h`.
+**Risk** low in code, medium in consequence: it is native and on the segmenter
+path, so `tools/verify/segmenter/run.sh` must still be green on the change.
+**State** FIXED on this branch, 2026-12-23 (found the same morning while reading
+J-46).
 
 ---
 
