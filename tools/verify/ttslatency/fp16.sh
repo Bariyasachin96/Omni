@@ -23,6 +23,14 @@
 # paragraph, for both files, plus voice.bytes from each report so the two runs
 # cannot be confused. The numbers belong to this device only.
 #
+# AND IT DOES NOT MEASURE THE SOUND. This harness times the two files; it says
+# nothing about whether the fp16 voice still sounds like the fp32 one. A
+# weight-only conversion is expected to sound the same and the owner has already
+# heard an offline A/B he called identical, but that is not a device measurement
+# and this script is not evidence for it. A sample-for-sample comparison of the
+# two models, the way TtsMeasureTest compares two optimisation levels, is still
+# to be added; until it is, read every number here as speed only.
+#
 # NEEDS: adb, a booted device or emulator, the two APKs already built
 # (:app:assembleDebug :app:assembleDebugAndroidTest, with -PevLatencyX86 on an
 # x86_64 emulator), curl, and python3 with onnx.
@@ -54,8 +62,17 @@ ADB=(adb)
 for f in "$APP_APK" "$TEST_APK"; do [ -s "$f" ] || { echo "missing APK: $f" >&2; exit 2; }; done
 
 mkdir -p "$WORK"
-[ -s "$WORK/$VOICE.fp32.onnx" ] || curl -sSL --retry 3 -o "$WORK/$VOICE.fp32.onnx" "$MODEL_URL"
-[ -s "$WORK/$VOICE.onnx.json" ] || curl -sSL --retry 3 -o "$WORK/$VOICE.onnx.json" "$CONFIG_URL"
+# --fail, AND A CHECK ON WHAT ARRIVED (2026-12-23): without it a 404 or an error page was written into
+# the model file and curl still exited 0, and the "[ -s ] ||" guard then skipped the download on every
+# later run - so the measurement failed inside the engine with no hint why. A downloaded model must be
+# a protobuf, not a page: an HTML body starts with '<', and a real voice is tens of megabytes.
+fetch_once() {   # $1 = url, $2 = path, $3 = minimum bytes
+  curl -sSL --fail --retry 3 -o "$2" "$1" || { echo "download failed: $1" >&2; rm -f "$2"; exit 1; }
+  if [ ! -s "$2" ] || [ "$(stat -c %s "$2")" -lt "$3" ]; then echo "downloaded file too small: $2" >&2; exit 1; fi
+  if [ "$(head -c 1 "$2")" = "<" ]; then echo "downloaded file is HTML, not a model: $2" >&2; rm -f "$2"; exit 1; fi
+}
+[ -s "$WORK/$VOICE.fp32.onnx" ] || fetch_once "$MODEL_URL" "$WORK/$VOICE.fp32.onnx" 1000000
+[ -s "$WORK/$VOICE.onnx.json" ] || fetch_once "$CONFIG_URL" "$WORK/$VOICE.onnx.json" 100
 python3 "$HERE/fp16voice.py" "$WORK/$VOICE.fp32.onnx" "$WORK/$VOICE.fp16.onnx"
 
 # voice.json is the entry a finished download leaves behind; the fields
