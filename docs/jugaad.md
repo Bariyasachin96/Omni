@@ -431,6 +431,14 @@ untouched.
 EV_BUILD_NUMBER, the same shape as the eSpeak asset check already in the app's
 file. A debug build, a unit test or lint never asks. CI sets the variable on both
 release steps (`build.yml:282`, `:299`), so nothing that ships today changes.
+**The instruction the build publishes** (review, 2026-12-23): BUILD-INFO.txt in
+the source archive tells a reader to run `./gradlew assembleRelease -PevAbiSplit`,
+which now fails on the missing variable - so it carries the number itself
+(`EV_BUILD_NUMBER=<run number> ./gradlew assembleRelease -PevAbiSplit`, with the
+reason), and `tools/ci/gradle-retry.sh`'s own usage line says the same. Those are
+the only two places that give that command; the older `assembleRelease
+-PevAbiSplit` lines in CLAUDE.md are records of builds that already happened, not
+instructions.
 
 ### J-18 — A `while (true)` walk over preference keys
 **Where** `EngineFinder.kt:800-810`

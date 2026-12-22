@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run Gradle, and retry ONLY a transient repository failure.
 #
-#   tools/ci/gradle-retry.sh assembleRelease -PevAbiSplit
+#   tools/ci/gradle-retry.sh assembleRelease -PevAbiSplit   # needs EV_BUILD_NUMBER
 #   tools/ci/gradle-retry.sh connectedDebugAndroidTest
 #
 # WHY IT IS A FILE AND NOT INLINE YAML, which is the whole reason this exists in
