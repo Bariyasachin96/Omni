@@ -6,34 +6,12 @@ import 'android.widget.Button'
 import 'android.view.ViewGroup$LayoutParams'
 
 local SA_EMAIL = "firebase-adminsdk-fbsvc@easy-voice-e53f0.iam.gserviceaccount.com"
-local SA_KEY   = [[-----BEGIN PRIVATE KEY-----
-MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDIupudAR/gXidY
-8aiqsfrUEgpDHr4qj/7BF6dBm/JV4QqkOCE9Mv4KJMsgK3fMRqQWk8kCkFuCybDn
-wXHkIWXTIVTLO1/ZSPdW0bVeqvDfj2USGjMdMlxYlVu8E5tp7hnu5VJB06JEcP7/
-qOgNEQtIpAkVbRAYaoHIrT1xMHf4IfNx0/6wir4hblmgD+Z7mYE/Hr/GG7kJTU8V
-1yI/hWNyLQl9roY2rTgVFIohpxeRdw3xCOYUHQpbC1vDDJzinwu8iaNgLOBaHTeE
-sb0rypeExNnocrX74SdAXz+uwR4HqplV7VSMBb8p1pSHsPs6db4639fOoHsR/sZZ
-dxShVk1xAgMBAAECggEAJEml+a17HYTv8JKpdwhba8zCGa28W7Xx7GbyB/ihB/j5
-w0PZcHagOeW6afupud54ahN39pRx0rRTHKaaSA9omNFRAreeZYndGw8ozm8xQf0q
-nKnrXSceTi5cKeVShoUyn39KDlfr4RsbYk0e/EO9SjnLYZn4m61ffo+hCK4mNg9c
-vwQCtm/4Ujqdn76r5U3L9xOCS/Y++EOfJVLALRZJ9g9NZo0ZIIEh1YJWKHqPusIS
-blh+f8Y2Gs6v/y11aQXN2fEU+fwPnJZOPvSD35qHF0+hgRrdyKpePF4ouuYcvjsT
-ogEMminjQuTU3BSpTJUDTGNE1edUBxxJdYSvPFDEZQKBgQD86ZNwkEavuVa3QDBd
-WnZP5WmzhoICtQdslNXTu5j9OrH+A0HOAigODjpHCRdfZs2G7dCdE2tPekWn/BW5
-MMCXrs1PBsBrzFXbX5t7Tz0bSJ6jVZcRFpvLoLrUN6zHNyI+EN2HH10itk55VGTF
-+K7pT2/o1p+4uNABal82EIgVLQKBgQDLLfGNpXo3GZlfyIRokqoWfVrOlNHE1qEB
-Zf4aeMkY1pTkxYbjRELSZ8exN5A6Y1UFmKtrJyapVnY+t1k75Z0+o9rlIPfIm+71
-kYuh/vyAFESTX2hw29M+2+Q/BG7+4YUfrhS4o4wYpoBvfjieOIcAGrfl0zfVLNqC
-aKM6C9rL1QKBgEeV/Yug6sEWXrsjygzCbDaVIuQTsHz/rIhJYHS75sPWd0cEuP2M
-krXXxRsSMbFpMcd9TM0JEBjA7TJtIeD3Maw9aBN0P8bDYZHkb+fpN8yfM3fb5BSM
-J7DtX7RtxdPlgSW8NFfowr3uiCvDfXqjty6Gs5BeH3tzpDyiVSzCZSJJAoGAFb+C
-Np462cEEuMr22VaxnByo5qnpVj9/Fm47Z8v8AoudfmtiR9tbp7fyGRcQeh99z06L
-MroLGl8l4wqvI4ktbrINUS9ZNoDycBi3MIzhrDf/KyMwQ7xT/Ut+P/ySgPfUzxJM
-J4NiEJVp9AU3vD/iu3EgtBoKxOe7L/BRYHo6Xk0CgYEA1d2Pe/xn5nWULU6Jv6So
-xVQ4Zj1PWVCmm2q0ocERZErDRSPLqau3ak40E0NANTKV2qbhddIGYeSpiayLGfz5
-dilK67z0ilRJK45+8LVF+d6WYxJm3fPvDlB9S88cdZoX5yH1Ru0Q0/6yr9tZjDHD
-v4pKtRAuKXtBMLo0Bz/zEhk=
------END PRIVATE KEY-----]]
+-- The Firebase service-account private key is NOT stored in this file any more.
+-- Set EV_FIREBASE_SA_KEY to the PEM text before running (literal newlines or
+-- \n escapes both work); everything below uses it exactly as before.
+local SA_KEY = os.getenv("EV_FIREBASE_SA_KEY")
+if SA_KEY then SA_KEY = SA_KEY:gsub("\\n", "\n") end
+assert(SA_KEY and #SA_KEY > 0, "EV_FIREBASE_SA_KEY is not set")
 local DB_URL = "https://easy-voice-e53f0-default-rtdb.firebaseio.com"
 
 local function b64url(bytes)
