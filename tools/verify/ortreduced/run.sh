@@ -46,6 +46,10 @@ if [ ! -f "$LIB" ]; then
     --build_shared_lib --skip_tests --parallel --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
     --allow_running_as_root --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
+      onnxruntime_DISABLE_DEVICE_DISCOVERY=ON onnxruntime_DISABLE_STREAM=ON \
+      onnxruntime_DISABLE_SPARSE_TENSORS=ON onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
+      onnxruntime_DISABLE_FLOAT8_TYPES=ON onnxruntime_DISABLE_FLOAT4_TYPES=ON \
+      onnxruntime_DISABLE_STRING_TYPE=ON \
     ${mirror[@]+"${mirror[@]}"})
 fi
 
