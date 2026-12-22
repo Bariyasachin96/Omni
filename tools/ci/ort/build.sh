@@ -148,6 +148,28 @@ if [ -n "${ORT_DEPS_MIRROR:-}" ]; then mirror=(--cmake_deps_mirror_dir "$ORT_DEP
 # 429, a reset connection) is retried, as tools/ci/gradle-retry.sh retries our
 # own Gradle; any other failure stops at once.
 TRANSIENT='Could not (find|resolve|GET|HEAD|download)|status code 429|Too Many Requests|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway|Failed to download|Could not resolve host|Couldn.t connect to server'
+# RUNTIME FEATURES THE APP NEVER REACHES (2026-12-22). ONNX Runtime compiles, by
+# default, machinery for what this app's own inference code never asks for: the
+# app adds NO execution provider (the CPU one only), runs plain
+# OrtSession.run with dense int64/float32/float16 tensors, and never touches
+# sparse tensors, the optional type, float8/float4 or string tensors. Each flag
+# below removes that code at compile time; none of them changes a kernel, a type
+# the models or the app use, the graph optimizer, or anything a run does.
+#   * DISABLE_DEVICE_DISCOVERY: ONNX Runtime probes the platform for devices
+#     through the EP device API; with the CPU provider alone nothing is probed
+#     and only the CPU device is reported (the option's own words).
+#   * DISABLE_STREAM: multi-stream execution, which only device providers
+#     (CUDA, TensorRT) create; the CPU provider runs no stream, and the app calls
+#     the plain run.
+#   * DISABLE_SPARSE_TENSORS, DISABLE_OPTIONAL_TYPE, DISABLE_FLOAT8_TYPES,
+#     DISABLE_FLOAT4_TYPES, DISABLE_STRING_TYPE: element types no voice model
+#     holds and the app never creates (PiperEngine makes LongBuffer, FloatBuffer
+#     and FLOAT16 ShortBuffer tensors only). ONNX Runtime keeps the C API stable
+#     (the Java JNI library still links), it just refuses those types.
+# The proof they change nothing that is heard is the same one the operator
+# reduction carries: tools/verify/ortreduced/run.sh builds this exact flag set
+# for this desktop and runs the app's own Piper code on it (sound IDENTICAL to
+# Piper), and CI's build prints both ABIs' sizes.
 build_abi() {
   (cd "$WORK/src" && "$WORK/venv/bin/python" tools/ci_build/build.py \
     --build_dir "$WORK/build/$1" --config Release \
@@ -162,6 +184,13 @@ build_abi() {
       "CMAKE_C_FLAGS_INIT=-ffunction-sections -fdata-sections" \
       "CMAKE_CXX_FLAGS_INIT=-ffunction-sections -fdata-sections" \
       "CMAKE_SHARED_LINKER_FLAGS_INIT=-Wl,-O2 -Wl,--pack-dyn-relocs=android" \
+      onnxruntime_DISABLE_DEVICE_DISCOVERY=ON \
+      onnxruntime_DISABLE_STREAM=ON \
+      onnxruntime_DISABLE_SPARSE_TENSORS=ON \
+      onnxruntime_DISABLE_OPTIONAL_TYPE=ON \
+      onnxruntime_DISABLE_FLOAT8_TYPES=ON \
+      onnxruntime_DISABLE_FLOAT4_TYPES=ON \
+      onnxruntime_DISABLE_STRING_TYPE=ON \
     ${mirror[@]+"${mirror[@]}"})
 }
 for abi in armeabi-v7a arm64-v8a; do
