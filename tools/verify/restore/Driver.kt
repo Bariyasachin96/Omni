@@ -101,6 +101,9 @@ class Svc {
     val pendingClients = HashSet<TextToSpeech>()
     val recalls = ArrayList<String>()
     fun recallScreenReader(ctx: Any?, why: String) { recalls.add(why) }
+    // the reason a start could not recall yet (2026-12-23): kept when the walk has not
+    // held every engine, reported by the walk's end instead of "its engines are ready"
+    var pendingRecallWhy: String? = null
     inner class EngineWrapper(pkgName: String) {
         val pkg: String = normPkg(pkgName)
         val rawPkg: String = pkgName
@@ -364,6 +367,7 @@ fun main() {
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S17 the walk's end scans and asks the screen reader back", s.scanned == 1 && s.recalls.size == 1 && s.pendingClients.isEmpty(),
             "scans=${s.scanned} recalls=${s.recalls}")
+        check("S17 with no start waiting, the walk's end names the moment", s.recalls == listOf("its engines are ready"), "recalls=${s.recalls}")
         val d = fresh(); d.walkList = arrayListOf(G, o); d.usedPkgs = setOf(d.normPkg(G)); d.startNextInitEngine()
         val late = TextToSpeech.built[0]
         d.destroyed = true
@@ -372,6 +376,21 @@ fun main() {
         check("S17 destroyed: no wrapper takes it", d.enginePool[0].tts == null && d.enginePool[0].state == 0)
         check("S17 destroyed: nothing starts -- no second wave, no scan, no recall",
             TextToSpeech.built.size == 1 && d.scanned == 0 && d.recalls.isEmpty(), "clients=${TextToSpeech.built.size}")
+    }
+    // S17b (2026-12-23): a start that arrives before the walk holds every engine keeps
+    // its reason, and the walk's end reports THAT rather than the moment. This is the line
+    // a field report of "engines stop binding after an update" is settled from, so it has
+    // to say the update, not "its engines are ready".
+    scenario {
+        val o = "com.other.tts"
+        val s = fresh(); s.walkList = arrayListOf(G, o); s.usedPkgs = setOf(s.normPkg(G)); s.startNextInitEngine()
+        s.recallWhenEveryEngineIsHeld("Easy Voice was updated")
+        check("S17b a start before the walk recalls nothing yet", s.recalls.isEmpty(), "recalls=${s.recalls}")
+        check("S17b it keeps its reason", s.pendingRecallWhy == "Easy Voice was updated", "pending=${s.pendingRecallWhy}")
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S17b the walk's end reports the reason it kept", s.recalls == listOf("Easy Voice was updated"), "recalls=${s.recalls}")
+        check("S17b and clears it, so a later walk reports its own moment", s.pendingRecallWhy == null, "pending=${s.pendingRecallWhy}")
     }
     // S18: a restore's client is pending too; destroyed before its init, the init
     // releases it and the wrapper is no longer restoring.
