@@ -233,6 +233,11 @@ class PiperSpeakTest {
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val out = File(dir, "piper-emulator-result.json")
         out.writeText(results.toString(2))
+        // AND THE SAME JSON IN THE LOG, as one line, because a file is not always
+        // reachable from outside: API 30's emulator gave up neither the external
+        // copy nor the one inside the app in run 51124481086, so its row arrived
+        // with no numbers while its tests had passed. logcat is always there.
+        note("PIPER-RESULT " + results.toString())
         note("result written to ${out.absolutePath}: ${results.keys().asSequence().toList()}")
     }
 
@@ -440,4 +445,4 @@ class PiperSpeakTest {
             "Android version, with numbers like 1,250 and 3.5, and enough words that the sound " +
             "cannot be over in the same moment it started."
     }
-                     }
+}
