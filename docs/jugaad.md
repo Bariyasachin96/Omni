@@ -940,7 +940,7 @@ behaviour - it says only that the harness compiles, which is exactly the claim
 the three failures above would have caught. A harness whose default old ref no
 longer exists (inappplayer's case) is caught too, because `run.sh` fails on the
 `git show`.
-**State** IN FLIGHT: the code is on `instinct/harness-compile-v2` (the gate, the
+**State** IN FLIGHT: the code is on `instinct/harness-compile-v4` (the gate, the
 64 switches, and the harness fixes the first run found), waiting on a green run
 and on the deliberate-break run that proves it bites.
 
