@@ -1114,11 +1114,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         // The locale of the voice the client's params name, as AOSP wrote it there
         // (ISO3 language, ISO3 country, variant of that voice), read with
-        // TextToSpeech.getLanguage(), whose body is "No service call, but we're
-        // accessing mParams". Null when there is no client or no connection.
+        // TextToSpeech.getVoice().getLocale(): getVoice() reads the same cached
+        // mParams ("No service call, but we're accessing mParams"), so it costs no
+        // more than the getLanguage() it replaces, and getLanguage() is deprecated
+        // since API 21. Null when there is no client, no connection, or no voice.
         fun paramsLocaleNow(): Array<String>? {
-            @Suppress("DEPRECATION")
-            val l = try { tts?.language } catch (_: Exception) { null } ?: return null
+            val voice = try { tts?.voice } catch (_: Exception) { null } ?: return null
+            val l = voice.locale ?: return null
             return arrayOf(l.language, l.country, l.variant)
         }
         fun voiceNow(): android.speech.tts.Voice? {
@@ -6309,17 +6311,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     // MEMORY IS SHORT WHILE THE SCREEN READER NEEDS US: a loaded Piper voice is
-    // tens of megabytes, given back here (the
-    // next chunk loads its voice again). Only at the levels that mean the system is about to kill: a screen
-    // of ours closing (UI_HIDDEN) is not one.
+    // tens of megabytes, given back here (the next chunk loads its voice again).
+    //
+    // THE LEVELS THAT SAID SO STOPPED ARRIVING (2026-12-23). TRIM_MEMORY_RUNNING_CRITICAL
+    // and TRIM_MEMORY_COMPLETE are deprecated in API 35, and from API 34 the
+    // platform stopped delivering them, so on Android 14+ the old branch could
+    // never be true: a loaded voice was never given back at all, in the process a
+    // screen reader depends on. What is still delivered is used instead --
+    // onLowMemory(), which the system still calls when it is genuinely short, and
+    // TRIM_MEMORY_RUNNING_MODERATE, the highest running level that still arrives.
+    // The two old levels are asked for only BELOW API 34, where they still arrive,
+    // so an older phone behaves exactly as it did. TRIM_MEMORY_UI_HIDDEN is
+    // deliberately not one of them: a screen of ours closing says nothing about
+    // memory, and giving the voice back there would put a model load in front of
+    // the next thing the user hears.
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseLoadedVoice()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
-        val critical = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
-            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
-        if (critical) {
-            try { PiperEngine.trim() } catch (_: Throwable) {}
+        val legacyCritical = Build.VERSION.SDK_INT < 34 && (
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+        if (legacyCritical || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            releaseLoadedVoice()
         }
+    }
+
+    private fun releaseLoadedVoice() {
+        try { PiperEngine.trim() } catch (_: Throwable) {}
     }
     override fun onDestroy() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDestroy" }
