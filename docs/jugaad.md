@@ -194,7 +194,11 @@ nothing in the log, and a failed post-update restore leaves no trace at all.
 **If it is fixed** log at error level with the exception, as the rest of the file
 does, and keep the behaviour: the answer stays what it was.
 **Risk** none: a log line changes no decision.
-**State** OPEN
+**State** FIXED in this branch (`EngineFinder.kt:524`, `AppUpdatedReceiver.kt:24`).
+What was checked by reading: the `try` bodies, the answers they keep and the
+early `return`s are untouched, so the only difference is a log line on a path
+that previously produced none. CI's compile and lint are the gate; there is no
+harness for "a failure is logged".
 
 ### J-10 — A corrupt service-account key reads as "no key"
 **Where** `SenderActivity.kt:77-92` (`KeyFile.load`)

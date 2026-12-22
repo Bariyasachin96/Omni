@@ -14,6 +14,14 @@ import android.content.Intent
 class AppUpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        try { EasyVoiceTtsService.afterAppUpdated(context) } catch (_: Throwable) { }
+        // NOTHING HERE MAY THROW INTO THE SYSTEM (a receiver that throws is a
+        // crash in a process Android has just started), but a failure is not
+        // silence either: this is the one component that runs after an update,
+        // and a screen reader left on the wrong engine is what it exists to
+        // undo. INVARIANTS #56: the log file is set whichever component starts
+        // the process, so this line lands.
+        try { EasyVoiceTtsService.afterAppUpdated(context) } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "after the update: " + ex.toString())
+        }
     }
 }

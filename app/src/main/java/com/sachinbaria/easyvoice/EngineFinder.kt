@@ -516,7 +516,13 @@ object EngineFinder {
                 .sortedWith(compareByDescending<EngineService> { it.system }.thenByDescending { it.priority })
             builtInEngine = (ranked.firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) } ?: ranked.firstOrNull { it.system })?.pkg ?: ""
             builtInKnown = true
-        } catch (_: Exception) { }
+        } catch (ex: Exception) {
+            // The answer stays what it was and the next attach asks again; this
+            // line is the only trace of a query that failed, and without it a
+            // phone whose package manager refused looked exactly like a phone
+            // with no Google engine.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "built-in engine: the package manager could not be asked: " + ex.toString())
+        }
     }
 
     // THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE,
