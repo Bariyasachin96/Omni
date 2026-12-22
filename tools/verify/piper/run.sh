@@ -103,7 +103,15 @@ case "${EV_NEG:-}" in
 esac
 source "$ROOT/tools/verify/libjar.sh"
 ORT=$(lib_ort)
+# AOSP's org.json, which the lifted app code calls (tools/verify/piperfiles does
+# the same): the harness used to assume a previous harness had left it in
+# tools/.cache, so on a fresh machine -- a CI runner, for instance -- the
+# Kotlin compile failed with "unresolved reference: JSONObject" (2026-12-22).
 JSON="$CACHE/android-json-0.0.20131108.vaadin1.jar"
+if [ ! -s "$JSON" ]; then
+  curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
+    || { rm -f "$JSON"; echo "could not fetch AOSP's org.json"; exit 1; }
+fi
 "$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"

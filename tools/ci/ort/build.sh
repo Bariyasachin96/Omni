@@ -18,7 +18,16 @@
 #   * --disable_ml_ops (ai.onnx.ml, traditional ML: no voice uses it);
 #   * the operators of tools/ci/ort/ops.config: every operator of every voice
 #     model the app can download, the ones ONNX Runtime's optimizer can create
-#     from them, and every contrib / layout kernel (make_ops_config.py says why);
+#     from them, and only the contrib / layout kernels the CPU provider's own
+#     transformers can produce (make_ops_config.py says which, and why) -- not the
+#     training, generation, MoE, MatMulNBits and quantized-LLM kernels the domain
+#     also holds (2026-12-22);
+#   * only the data types a voice model carries (float, float16, int8, uint8,
+#     int32, int64, bool: the config's last line), so ONNX Runtime does not
+#     compile a kernel per type for double, bfloat16 and the float8 types
+#     (--enable_reduced_operator_type_support, 2026-12-22);
+#   * no generation kernels at all (--disable_generation_ops: BeamSearch,
+#     WhisperBeamSearch, GreedySearch, Sampling -- no voice is a seq2seq model);
 #   * no telemetry (--no_telemetry; owner, 2026-12-10: "han bilkul ISI tarike se
 #     build karo"): the app switched it off at run time anyway
 #     (OrtEnvironment.setTelemetry(false)), so nothing it did is lost and its
@@ -29,6 +38,15 @@
 # armeabi-v7a 25,791,800 -> 13,354,652 (21,434,304 and 14,545,100 with telemetry). Every node of every catalog model, as
 # loaded and as ORT_ENABLE_ALL optimizes it, has a kernel in the reduced build
 # (40,205 nodes, 0 missing; a config without CumSum is caught).
+#
+# PROVE IT: tools/verify/ortreduced/run.sh builds this operator set for the machine
+# it runs on (Linux x86_64, ONNX Runtime's own build.py, the same flags without the
+# Android ones and without LTO, which changes no kernel), opens the harness's voices
+# on it, refuses an operator outside the set (Det -> ORT_NOT_IMPLEMENTED), and runs
+# tools/verify/piper/run.sh on it (EV_ORT_NATIVE): the app's own Piper code against
+# Piper itself on the official runtime, sample for sample. Run tools/bootstrap.sh
+# and tools/verify/piper/run.sh once first, so the harness has its models. After a
+# change to ops.config or to this script that is the check, not a fresh APK.
 #
 # The result is a Maven repository holding the official coordinates
 # (package_aar.py: the official package with our two native libraries), which
@@ -95,6 +113,7 @@ build_abi() {
     --build_shared_lib --build_java --skip_tests --parallel \
     --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
+    --enable_reduced_operator_type_support --disable_generation_ops \
     --allow_running_as_root \
     --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
     ${mirror[@]+"${mirror[@]}"})
