@@ -9,7 +9,58 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
-## A SWIPE IS ONE PIECE PER LANGUAGE WITH NO PAUSE; LOGGING NO LONGER SLOWS A VOICE SWITCH; eSPEAK SMALLER (owner, 2026-12-17, latest)
+## THE ENGINE IS BUILT FOR THE PHONE ONLY AND IS PROVEN SO ON EVERY BUILD; 0.95 MB OFF THE 32-BIT LIBRARY (owner, 2026-12-22, latest)
+The owner: *"sab kuchh A to Z phone ke liye matlab A to Z phone ke liye, koi Windows, Mac, Linux kuchh bhi nahi. Khaali
+Android only, Android ke liye only Android."* And before that: *"native Optimisation ... koi bhi function aisa na ho ki
+work na karen ... file size bhi kam ho"*.
+- **`tools/ci/ort/audit.sh` (new), run for every ABI inside `tools/ci/ort/build.sh`:** it reads the ninja file that ABI
+  was built with and takes every source file the build actually compiled (object paths and CMake bookkeeping dropped),
+  reports them by area, and FAILS the build when one belongs to anything but Android. Measured on the real build
+  (armeabi-v7a, **1,890 source files**): graph/framework/session 181, kernels+registrations 117, platform 13, optimizer
+  112, MLAS 47, Java API 1, protobuf+ONNX 223, abseil/flatbuffers/eigen 158. **The only execution provider compiled is
+  `cpu` (113 files).** None: Windows, macOS/iOS/Apple/CoreML, WebAssembly/Emscripten, desktop CPU (x86/x64/AVX/SSE/Power/
+  RVV), CUDA/TensorRT/ROCm, DNNL/OpenVINO/MIGraphX/CANN/Azure/VitisAI/RKNPU/SNPE, NNAPI/XNNPACK/WebGPU/QNN/CoreML,
+  training, tests/benchmarks, Python/Node/C#/ObjC API, the 1DS telemetry SDK. It also prints the library's size and
+  sections, refuses a library that exports NNAPI, re-checks the flags below are really on the compile line, and
+  fails unless the library's relocations came out PACKED (`SHT_ANDROID_REL/RELA` plus the `DT_ANDROID_REL/RELA` tags) -
+  that is the one flag whose effect a size alone cannot prove, and the check is what stops it silently falling out of
+  the link line.
+- **Three files are compiled on every platform and carry nothing on Android**, named in the audit rather than skipped:
+  abseil's `win32_waiter.cc` and protobuf's `io_win32.cc` (bodies are `#ifdef _WIN32`, empty object) and ONNX's
+  `defs/training/defs.cc` (the SCHEMAS of `ai.onnx.preview.training`, part of the ONNX library ORT links to read a
+  model; it registers no kernel and ORT's own training is off).
+- **Five flags added** (`build_abi`): `--disable_rtti` (ORT's own switch), `-ffunction-sections -fdata-sections` (the
+  shared library has linked with `--gc-sections` all along, but the compiler was never putting each function in its own
+  section, so the linker had nothing to collect), `-Wl,-O2` (lld string tail merging) and
+  `-Wl,--pack-dyn-relocs=android` (the loader reads the packed table from API 23; minSdk is 24).
+- **They MUST be given as `CMAKE_<X>_FLAGS_INIT`, not `CMAKE_<X>_FLAGS`.** CMake's Android platform module builds
+  `-DANDROID`, `-fexceptions`, `-fno-rtti` and the ABI's flags into those `_INIT` variables; setting the plain variable
+  makes the cache entry already exist, so the module's value is never used and all of it is silently dropped (RTTI would
+  have stayed ON). The audit greps for `-DANDROID` and `-fexceptions` so that cannot come back unseen.
+- **Measured, armeabi-v7a, `build.sh`'s own output on both sides (same NDK 30, same ORT 1.32.0): 13,354,652 ->
+  12,406,332 bytes, -948,320 (-7.1%).** By section: `.rodata` -492,512 and `.data.rel.ro` -52,704 (RTTI's typeinfo and
+  vtables), `.rel.dyn` -313,186 (packed relocations), `.text` -63,360 (sections + lld -O2). arm64-v8a: **not measured**
+  -- the audit stopped the ABI loop on this run over the JNI library's symbol table (see below) and the account's
+  Actions minutes ran out before another build could run. Its shipped size for comparison is 19,627,088 bytes in the
+  build-1066 APK; packing alone should take about 0.97 MB off it (the same 6.3% of `.rela.dyn`'s 1,039,344 bytes that
+  armeabi-v7a measured, which is the ratio lld's own source documents), but that is arithmetic, not a measurement.
+- **`libonnxruntime4j_jni.so` is not stripped by ONNX Runtime's cmake** (it only strips the `onnxruntime` target), and
+  Gradle strips it at packaging: the shipped APK's copy is 63,836 bytes with no `.symtab`. The audit therefore checks
+  stripping on `libonnxruntime.so` only, which is the file whose size is the number above.
+- **Not taken, and why:** `--disable_exceptions` is the biggest lever left (`.eh_frame` 1,317,036 + `.gcc_except_table`
+  695,520 bytes on arm64, ~2.3 MB) but it turns every ONNX Runtime error into an abort, and the app CATCHES those to
+  refuse a voice it cannot open (`PiperEngine.cannotOpen`) -- a behaviour change, so no. `--minimal_build` loads only
+  `.ort` models and the downloads are `.onnx`. `-Oz` measured WORSE than `-Os` for the app's own library (2026-11-06).
+  `-Os` for the engine is **not applied**: it trades the phone's synthesis speed for size and the owner's rule is zero
+  risk; it is measured separately before anyone decides. `-Wl,--exclude-libs,ALL` measured exactly zero here before,
+  `--icf=all` is unsafe for function addresses, and float8/float4 types, KleidiAI, protobuf-lite and training are
+  already off or already lite.
+- **Still the largest removable block, and NOT this change:** `make_ops_config.py` keeps EVERY operator of the
+  `com.microsoft` (contrib) domain on purpose -- MoE, QMoE, WhisperBeamSearch, Tokenizer, GroupQueryAttention,
+  MultiHeadAttention, MatMulNBits and the rest are compiled although the voices need the Gelu family. Trimming it needs
+  the model scan (`scan_catalog_ops.py`), so it belongs with the operator work, not with the platform flags.
+
+## A SWIPE IS ONE PIECE PER LANGUAGE WITH NO PAUSE; LOGGING NO LONGER SLOWS A VOICE SWITCH; eSPEAK SMALLER (owner, 2026-12-17)
 The owner: *"swipe ... kitne character Ke Tukde hote hain ... do Mili second ya FIR Ek Mili second wala Jo Rakha Hai POS
 wala ... vah aap Aisa mat rakho ... language switching ya FIR voice switching ... usmein bhi Thodi deri hai ... usko bhi
 Sahi karo ... fatafat"*. docs/INVARIANTS.md **#67**, **#68**, invariants.sh **#57** (+ three selftest negatives).

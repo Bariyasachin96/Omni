@@ -25,6 +25,49 @@
 #     event SDK (cpp_client_telemetry) is no longer in the library;
 #   * everything else as the official package: Release, LTO, the CPU kernels,
 #     MLAS and KleidiAI.
+#
+# WHAT THE PHONE-ONLY BUILD ADDS ON TOP (owner, 2026-12-22: "sab kuchh A to Z
+# phone ke liye ... koi Windows, Mac, Linux kuchh bhi nahi"). The build was
+# already Android-only by ONNX Runtime's own --android path, and
+# tools/ci/ort/audit.sh now READS THE BUILD's source list on every run to prove
+# it: no Windows, macOS, iOS, WebAssembly, desktop or unused-provider source is
+# compiled, no training, no tests, no Python or Node binding. The audit also
+# prints the library's size and sections, so what follows is measured against
+# the same step that refuses a non-phone source.
+#
+# The flags below are given as CMAKE_<X>_FLAGS_INIT, not CMAKE_<X>_FLAGS: CMake's
+# Android platform module builds the ABI's flags, -fexceptions and -fno-rtti into
+# those _INIT variables, and setting the plain variable would REPLACE them (the
+# cache entry would already exist, so the module's value is never used) -- which
+# would quietly put RTTI and the ABI's link flags back. _INIT is appended to, so
+# nothing the NDK needs is lost.
+#
+# Four flags, each chosen because it removes work this app never does and
+# cannot change what a voice sounds like:
+#   * --disable_rtti: ONNX Runtime's own switch for a build with no RTTI
+#     (CMAKE_ANDROID_RTTI=OFF -> -fno-rtti). Nothing in the runtime's C API
+#     needs typeid or dynamic_cast; if anything did, the build stops at compile
+#     time rather than misbehaving on a phone, which is the only kind of proof
+#     worth having for a flag like this. Exceptions stay ON (see below).
+#   * -ffunction-sections -fdata-sections: the shared library has linked with
+#     --gc-sections all along (cmake/onnxruntime.cmake), but the compiler was
+#     never told to put each function in its own section, so the linker had
+#     nothing to collect. Now it does.
+#   * -Wl,-O2: lld's own optimisation, string tail merging, the same flag the
+#     app's native core took on 2026-11-06 (-1,888 bytes there, measured).
+#   * -Wl,--pack-dyn-relocs=android: the library carries 1,039,344 bytes of
+#     .rela.dyn (5.3% of it), almost all RELATIVE relocations for vtables and
+#     static pointers. Android packs those into a compressed table that the
+#     loader reads from API 23 up (minSdk is 24), which is what the app's own
+#     native core already does (2026-11-06). No code changes; one pass over a
+#     table at load.
+# NOT taken, and why: --disable_exceptions (it would turn every ONNX Runtime
+# error into an abort; the app CATCHES those to refuse a voice it cannot open,
+# so the ~2 MB of .eh_frame and .gcc_except_table it would remove is not ours
+# to remove), --minimal_build (loads only .ort models, the app downloads .onnx),
+# -Oz (measured WORSE than -Os for the app's own library, 2026-11-06), -Os (it
+# would trade the phone's synthesis speed for size; measured and reported
+# separately, not applied).
 # Measured (2026-12-10, NDK 30): arm64-v8a 36,307,776 -> 19,658,016 bytes,
 # armeabi-v7a 25,791,800 -> 13,354,652 (21,434,304 and 14,545,100 with telemetry). Every node of every catalog model, as
 # loaded and as ORT_ENABLE_ALL optimizes it, has a kernel in the reduced build
@@ -93,10 +136,13 @@ build_abi() {
     --android --android_sdk_path "$SDK" --android_ndk_path "$NDK" \
     --android_abi "$1" --android_api "$MIN_SDK" \
     --build_shared_lib --build_java --skip_tests --parallel \
-    --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto \
+    --cmake_generator Ninja --cmake_path "$CMAKE_BIN/cmake" --enable_lto --disable_rtti \
     --disable_ml_ops --no_telemetry --include_ops_by_config "$ROOT/tools/ci/ort/ops.config" \
     --allow_running_as_root \
     --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
+      "CMAKE_C_FLAGS_INIT=-ffunction-sections -fdata-sections" \
+      "CMAKE_CXX_FLAGS_INIT=-ffunction-sections -fdata-sections" \
+      "CMAKE_SHARED_LINKER_FLAGS_INIT=-Wl,-O2 -Wl,--pack-dyn-relocs=android" \
     ${mirror[@]+"${mirror[@]}"})
 }
 for abi in armeabi-v7a arm64-v8a; do
@@ -115,6 +161,11 @@ for abi in armeabi-v7a arm64-v8a; do
   mkdir -p "$WORK/jni/$abi"
   cp "$WORK/build/$abi/Release/libonnxruntime.so" "$WORK/build/$abi/Release/libonnxruntime4j_jni.so" "$WORK/jni/$abi/"
   ls -l "$WORK/jni/$abi"
+  # What this ABI actually compiled, and what it produced: the phone-only
+  # claim and the size, from the build itself (tools/ci/ort/audit.sh). It
+  # prints the size before it judges anything, so a failed check still says
+  # what was built.
+  bash "$ROOT/tools/ci/ort/audit.sh" "$WORK/src" "$WORK/build/$abi"
 done
 
 # The official package of the same release, checked against Maven Central's own
