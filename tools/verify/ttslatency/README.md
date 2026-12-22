@@ -59,6 +59,12 @@ Two things the table hides:
 - `audio` for the label is 840 ms: a short chunk is padded to the track's start
   threshold, so a one-word utterance is heard for longer than the word.
 
+A second run on the same emulator (the gated commit, run 51122127549) put the
+warm medians within noise of these -- label 57.5, sentence 93.4, paragraph 120.1
+ms -- and the cold number at 1238.0 ms with 1180.4 ms of model load, nearly
+double. Warm is the repeatable number; cold moves with the machine (disk and CPU
+contention on a shared runner), so read it as "about a second", not as 641 ms.
+
 An emulator is not a phone. The shape and the direction of a change carry over;
 the absolute milliseconds do not, and a baseline only compares with a run on the
 same device and voice (`report.py` says so instead of calling a difference a
