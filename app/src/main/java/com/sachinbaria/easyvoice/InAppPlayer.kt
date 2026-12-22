@@ -402,31 +402,18 @@ class InAppPlayer(threadName: String,
     // itself will play without underrunning. A rate it refuses answers < 0, and
     // only then does the old 100 ms stand, so a device that cannot answer still
     // speaks.
-    // A MEASUREMENT KNOB, NOT A SETTING (2026-12-23): 0 means the platform minimum above, which is what
-    // ships. The buffer measurement (TtsMeasureTest.theBufferAgainstUnderruns) sets a frame count here to
-    // hold the same track at a size of its choosing and count the platform's own underruns at each, so a
-    // smaller buffer can be judged against the old 100 ms floor on one device in one boot. Nothing in the
-    // app writes it.
-    @Volatile internal var bufferFramesForTest: Int = 0
-
-    // The same, for the track itself: a phase of that measurement starts from a track it did not
-    // inherit, so the new buffer size is the only thing that differs.
-    internal fun dropTrackForTest() {
-        synchronized(trackLock) {
-            val held = track
-            track = null
-            trackRate = 0
-            trackAttributes = null
-            held?.let { try { it.release() } catch (_: Throwable) { } }
-        }
-    }
-
     private fun bufferFrames(rate: Int): Int {
-        val forced = bufferFramesForTest
-        if (forced > 0) return forced
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        if (min <= 0) return rate / 10
-        return (min / 2).coerceAtLeast(1)
+        val floor = (rate / 10).coerceAtLeast(1)
+        // THE 100 ms FLOOR STANDS UNTIL A PHONE SAYS OTHERWISE (2026-12-23). The buffer was briefly the
+        // platform minimum alone; the measurement then showed BOTH the minimum (91.5 ms here) and this
+        // 100 ms floor running dry on the same emulator, same boot, same utterances, so the emulator
+        // cannot show the smaller buffer is safe - and the owner's rule is that no glitch is accepted in
+        // exchange for a smaller buffer. So the track takes the larger of the platform's own minimum and
+        // 100 ms: a device whose minimum is already bigger keeps its own, and the emulator's 91.5 ms
+        // minimum becomes 100 ms. A physical-phone measurement is what can reopen this.
+        if (min <= 0) return floor
+        return maxOf(min / 2, floor)
     }
 
     // THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner,
