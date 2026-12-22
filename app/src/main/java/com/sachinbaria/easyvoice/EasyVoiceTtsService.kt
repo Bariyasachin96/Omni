@@ -501,12 +501,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isStopped || isFlushed) return false
             val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
             val bytes = ByteArray(n * 2)
-            // NO MULTIPLY AT 100% (owner, 2026-12-23): with the per-voice volume at its own 100 the
-            // gain is 1, and multiplying every sample by 1 is work that changes nothing. The samples
-            // are bit-identical either way - tools/verify/speakpipe checks that byte for byte - and a
-            // voice that does have its own volume never reaches here at all: it stays on the player,
-            // whose AudioTrack.setVolume is a track gain rather than a loop over the sound.
-            if (scaled >= 1f) {
+            // NO MULTIPLY AT 100% (owner, 2026-12-23). The gain is the per-voice share,
+            // ownParams[2] / 100, coerced to 0..1 just above, so this branch can only be
+            // entered at exactly 1.0 - and multiplying a short by 1.0f is exact for every
+            // one of the 65,536 values it can hold, so the bytes are identical either way.
+            // Below 1.0 the multiply stays, and on this path it is the ONLY place the
+            // per-voice share is applied: the request's own volume is AOSP's
+            // KEY_PARAM_VOLUME, on the client's track.
+            if (scaled == 1f) {
                 for (i in 0 until n) {
                     val s = pcm[offset + i].toInt()
                     bytes[i * 2] = (s and 0xff).toByte()

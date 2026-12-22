@@ -122,10 +122,11 @@ fun java.util.Locale.cachedIso3Language(): String = isO3Language
 object LangStore {
     lateinit var run: Run
     fun engineFor(lang: String, mode: Int): String = run.config[lang] ?: ""
-    // ONE LANGUAGE AT ITS OWN 100% (2026-12-23): since the direct path is taken only when the
-    // per-voice volume is 100, a harness that randomises every voice to 50-99 would never exercise it
-    // at all ("callbacks started: old 235, new 0"). eng is fixed at 100 so the direct path keeps a
-    // deterministic scenario; every other language stays randomised.
+    // ONE LANGUAGE AT ITS OWN 100% (2026-12-23): the direct path is NOT gated on the volume - a voice
+    // with its own share keeps the fast path - but every randomised voice here is 50-99, so without
+    // one language at exactly 100 the no-multiply branch would never be entered at all ("callbacks
+    // started: old 235, new 0"). eng is fixed at 100 so that branch keeps a deterministic scenario;
+    // every other language stays randomised.
     fun voiceParamsFor(lang: String): IntArray {
         if (lang == "eng") return intArrayOf(100, 100, 100)
         val h = (lang.hashCode() and 0xff); return intArrayOf(60 + h % 90, 70 + h % 60, 50 + h % 50)
