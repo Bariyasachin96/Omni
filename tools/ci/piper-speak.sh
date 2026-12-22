@@ -79,9 +79,15 @@ adb pull /sdcard/Android/data/com.sachinbaria.easyvoice/files/piper-emulator-res
 if [ ! -s "result-api$api.json" ]; then
   adb shell run-as com.sachinbaria.easyvoice cat files/piper-emulator-result.json > "result-api$api.json" 2>/dev/null || true
 fi
+# AND LAST, THE COPY THE TEST PUT IN THE LOG. A file is not always reachable from
+# outside -- API 30 gave up neither the external copy nor the one inside the app in
+# run 51124481086, so its row arrived with no numbers while its tests had passed.
+if [ ! -s "result-api$api.json" ] || [ "$(head -c 1 "result-api$api.json")" != "{" ]; then
+  adb logcat -d -s 'PIPER-EMULATOR:*' | grep 'PIPER-RESULT ' | tail -1 | sed 's/.*PIPER-RESULT //' > "result-api$api.json" 2>/dev/null || true
+fi
 # A FILE THAT IS NOT THERE IS SAID, NOT LEFT EMPTY: an empty file made the report
 # job print "Expecting value: line 1 column 1" in place of a note.
-if [ ! -s "result-api$api.json" ]; then
+if [ ! -s "result-api$api.json" ] || [ "$(head -c 1 "result-api$api.json")" != "{" ]; then
   printf '{"api": %s, "result_missing": true}\n' "$api" > "result-api$api.json"
 fi
 
