@@ -65,11 +65,25 @@ fi
 
 for sdk in 31 30; do run "$sdk" || status=1; done
 
-# the harness has teeth only if these fail
+# the harness has teeth only if these fail. paramsreset is a bug about a REUSED
+# track: a tree that gives a voice of another rate its own track cannot have it,
+# and the negative then has nothing to fire on -- said, not counted as a pass.
+reuses() {
+  python3 -I - "$WORK/emit-$1.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print("yes" if any(i.get("tracks") == 1 and i["dataRate"] != i["createdRate"]
+                   for c in d if "items" in c for i in c["items"]) else "no")
+PY
+}
 for neg in declare16000 paramsreset; do
   if run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1; then
-    echo "NEGATIVE $neg PASSED: the harness cannot see this bug"
-    status=1
+    if [ "$neg" = paramsreset ] && [ "$(reuses "$neg")" = no ]; then
+      echo "negative paramsreset: this tree reuses no track for another rate, so the bug it models cannot exist here"
+    else
+      echo "NEGATIVE $neg PASSED: the harness cannot see this bug"
+      status=1
+    fi
   else
     echo "negative $neg failed as it must:"
     grep -E '^(  |FAIL)' "$WORK/neg-$neg.log" | sed 's/^/  /'
