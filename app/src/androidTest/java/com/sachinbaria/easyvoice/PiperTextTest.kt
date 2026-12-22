@@ -65,6 +65,10 @@ class PiperTextTest {
 
     // ---- English ------------------------------------------------------------
     @Test fun englishDate() = check("Meeting on 22 December 2026.", "Meeting on 22/12/2026.", english)
+    // yyyy-mm-dd is the other order, and the sentence's full stop after the year
+    // belongs to the sentence, not to the number.
+    @Test fun isoDate() = check("Meeting on 22 December 2026.", "Meeting on 2026-12-22.", english)
+    @Test fun isoDateHindi() = check("तारीख 22 दिसंबर 2026 है।", "तारीख 2026-12-22 है।")
     @Test fun doctorEnglish() = check("Doctor Smith arrived at 10:30 a.m.", "Dr. Smith arrived at 10:30 a.m.", english)
     @Test fun number() = check("Number 5 is ready.", "No. 5 is ready.", english)
     @Test fun street() = check("Saint Mary Road is 5 km away.", "St. Mary Rd. is 5 km away.", english)
