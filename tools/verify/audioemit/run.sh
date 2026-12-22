@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# WHAT THE APP EMITS, MEASURED: the REAL InAppPlayer.kt of the working tree, on a
+# platform that records the format of the track it builds, the rate it is playing
+# at, and every frame written to it (Driver.kt), fed signals whose pitch is known
+# to the hertz (audio.py).
+#
+# The owner's complaint (Telegram, 2026-12-22): a check that "optimises to about
+# 16 kbps" when the TTS reaches the service directly, and the pitch goes low. This
+# harness answers it with numbers instead of a reading of the code:
+#   * every voice's samples leave the app at the VOICE's own rate (16,000,
+#     22,050, 24,000), mono, ENCODING_PCM_16BIT, unchanged, tail intact, no
+#     clipping introduced;
+#   * the pitch of the emitted stream, measured at the rate the app declared, is
+#     the source's own pitch (ratio 1.000, 0.000 semitones);
+#   * ONE TRACK, TWO VOICES: the 16,000 Hz voice builds the track, a 22,050 Hz
+#     voice plays on it (setPlaybackRate moves the data rate) and a PlaybackParams
+#     write follows; the second voice's pitch is still its own, because AOSP's
+#     JNI re-reads the CURRENT data rate there (AudioTrack.cpp:1325), not the
+#     rate the track was created with.
+#
+# The two negatives run on EVERY invocation and must FAIL, which is the harness
+# proving it can catch the bugs it exists for:
+#   declare16000   a fixed start(16000, ENCODING_PCM_16BIT, 1) applied to a
+#                  22,050 Hz voice: 0.726 of its pitch, -5.54 semitones
+#   paramsreset    a PlaybackParams write that puts the track back to the rate it
+#                  was CREATED with: the same drop on the reused track
+#
+#   run.sh                 both Android 12+ (setStartThresholdInFrames) and 11
+#   EV_NEG=<name>          the run must FAIL
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-audioemit${EV_NEG:+-$EV_NEG}
+rm -rf "$WORK"; mkdir -p "$WORK"
+[ -x "$KOTLINC" ] || { echo "audioemit: kotlinc missing (tools/bootstrap.sh fetches it into tools/.cache)"; exit 1; }
+
+python3 -I "$HERE/audio.py" fixtures "$WORK/fixtures" > "$WORK/manifest.tsv"
+cat "$WORK/manifest.tsv"
+
+# the player itself, lifted: package and imports dropped, everything else as it ships
+SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt
+python3 - "$SRC" "$WORK/Player.kt" <<'EOF'
+import re, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+open(sys.argv[2], "w", encoding="utf-8").write(t)
+EOF
+cat "$WORK/Player.kt" "$HERE/Driver.kt" > "$WORK/Check.kt"
+"$KOTLINC" -nowarn -Xallow-pre-17-runtime-jdk "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+
+run() {  # run <sdk> <neg> -> prints the table, returns audio.py's status
+  local sdk=$1 neg=${2:-}
+  java -jar "$WORK/check.jar" "$WORK/manifest.tsv" "$WORK" "$sdk" "$neg" > /dev/null
+  echo "--- Android API $sdk${neg:+ ($neg)}"
+  python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out"
+}
+
+status=0
+if [ -n "${EV_NEG:-}" ]; then
+  run 31 "$EV_NEG" || status=1
+  exit $status
+fi
+
+for sdk in 31 30; do run "$sdk" || status=1; done
+
+# the harness has teeth only if these fail
+for neg in declare16000 paramsreset; do
+  if run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1; then
+    echo "NEGATIVE $neg PASSED: the harness cannot see this bug"
+    status=1
+  else
+    echo "negative $neg failed as it must:"
+    grep -E '^(  |FAIL)' "$WORK/neg-$neg.log" | sed 's/^/  /'
+  fi
+done
+exit $status
