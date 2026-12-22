@@ -27,9 +27,13 @@ import java.nio.LongBuffer
 // id map, the cluster merge), so a test cannot feed it a sentence without copying that path;
 // what it can do is hand both files an identical id sequence and compare what comes back. So:
 // the two FILES agree or not on one input, they are not shown to read a paragraph identically.
-// The offline A/B on real text -- identical length, SNR 25.5 dB (hi) and 32.8 dB (en_US),
-// correlation 0.9986 and 0.9997, a per-frame spectral difference with a median near 0.2 dB --
-// is the other half of the evidence, and a person who has heard both calls them identical.
+// The other half of the evidence is an offline A/B on real text, measured on a desktop on
+// 2026-12-22/23 by the earlier float16 investigation and reported to the owner then: identical
+// length, SNR 25.5 dB (hi) and 32.8 dB (en_US), correlation 0.9986 and 0.9997, and a per-frame
+// spectral difference with a median near 0.2 dB. THOSE NUMBERS HAVE NO ARTIFACT IN THIS TREE:
+// they came from a conversion and comparison run outside it, and only its conclusions reached
+// this branch, so they are that measurement's claim and not something this repository reproduces.
+// The owner has also heard both files and called them identical.
 //
 // NO NOISE, SO THE RUN IS REPEATABLE. Piper's decoder is stochastic (noise_scale 0.667,
 // noise_w 0.8 in the app's request); two runs of the SAME file would then differ. The scales
@@ -115,12 +119,16 @@ class TtsFp16QualityTest {
             worst <= 3277)
     }
 
-    // One run of one model file, as 16-bit samples. The session's options are the app's own
-    // (PiperEngine.sessionOptions), so the only difference between the two runs is the file.
+    // One run of one model file, as 16-bit samples. The options are a COPY of
+    // PiperEngine.sessionOptions, which is private to the engine and cannot be called from here:
+    // inter 1, ALL_OPT, no CPU arena, memory pattern off, no spinning, and the app's own thread
+    // rule -- availableProcessors() coerced into 1..4 (PiperEngine.speakingThreads), written out
+    // again below. It is a copy, so it drifts the day sessionOptions gains a setting; what this
+    // comparison needs is that BOTH files get the same options, and that they do.
     private fun synthesize(env: OrtEnvironment, model: File, ids: LongArray): ShortArray {
         val options = OrtSession.SessionOptions()
         try {
-            options.setIntraOpNumThreads(2)
+            options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
             options.setInterOpNumThreads(1)
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             options.setCPUArenaAllocator(false)
