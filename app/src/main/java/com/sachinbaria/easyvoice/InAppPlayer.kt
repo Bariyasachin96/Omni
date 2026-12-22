@@ -74,12 +74,13 @@ import androidx.core.os.HandlerCompat
 //   - It can never be a FAST track (FastMixer): Threads.cpp createTrack_l
 //     requires the output's own sample rate, and a Piper voice is 16,000 or
 //     22,050 Hz.
-//   - ONE TRACK FOR EVERY VOICE'S RATE: a voice of another rate is played on
-//     the same track with setPlaybackRate when it is idle -- AudioTrack's own
-//     javadoc: "may also be used to repurpose an existing AudioTrack for
-//     playback of content of differing sample rate, but with identical
-//     encoding and channel mask". A track whose buffer is too small for the
-//     faster rate is made again (once), as before.
+//   - A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (owner, 2026-12-22: "jo
+//     shifting wala code hai jo 16 pe baj raha tha, wo sab kuch jo low-high kar
+//     raha tha, wo hata hi do"). The track used to be kept and setPlaybackRate()d
+//     to the next voice's rate, which converts one rate into another; that is the
+//     shifting, and it is gone. The track is made again at the rate of the voice
+//     about to speak, so no sample is ever converted. Mixed 16,000 and 22,050 Hz
+//     voices cost one createTrack at the change and nothing else.
 // ==========================================================================
 class InAppPlayer(threadName: String) {
     // What a chunk is played with.
@@ -236,15 +237,11 @@ class InAppPlayer(threadName: String) {
 
     private fun trackFor(rate: Int, attributes: AudioAttributes): AudioTrack {
         val held = track
-        if (held != null && trackAttributes == attributes && held.state == AudioTrack.STATE_INITIALIZED) {
-            if (trackRate == rate) return held
-            // Another voice's rate on the same idle track (see the header), when
-            // its buffer still holds AOSP's minimum and 100 ms at that rate.
-            if (held.bufferCapacityInFrames >= bufferFrames(rate) && held.setPlaybackRate(rate) == AudioTrack.SUCCESS) {
-                trackRate = rate
-                return held
-            }
-        }
+        // THE RATE IS THE VOICE'S, AND A VOICE OF ANOTHER RATE GETS ITS OWN TRACK
+        // (see the header). No setPlaybackRate, no conversion, nothing to get
+        // wrong: the track the samples are written to was created at the rate they
+        // were made at.
+        if (held != null && trackRate == rate && trackAttributes == attributes && held.state == AudioTrack.STATE_INITIALIZED) return held
         synchronized(trackLock) {
             track = null
             held?.let { try { it.release() } catch (_: Throwable) {} }
@@ -283,26 +280,21 @@ class InAppPlayer(threadName: String) {
     private fun bufferFrames(rate: Int): Int =
         maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT) / 2, rate / 10)
 
-    // THE RATE, THE PITCH AND THE SPEED GO TO THE TRACK IN ONE CALL (owner,
-    // 2026-12-22: "pitch ... automatically low ho jata hai" when the sound goes
-    // out through the service). WHAT AOSP ACTUALLY DOES, read at main and
+    // THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER
+    // MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY DOES, read at main and
     // measured on this class by tools/verify/audioemit (2026-12-22): the rate a
     // track plays at is its own sample rate, which setPlaybackRate sets and which
-    // a PlaybackParams write does NOT touch (AudioTrack never reads
-    // PlaybackParams' sample rate; it resamples by adjustSampleRate(mSampleRate,
-    // pitch)), so a reused track keeps the rate it was given, in both reuse
-    // orders, at 0.000 semitones of error. This call is kept because it applies
-    // the item's pitch and speed and re-states its rate in one step, so the three
-    // can never be left disagreeing by a later write -- not because the old shape
-    // bent the pitch. The measured answer to the owner's report is elsewhere; see
-    // EasyVoiceTtsService's direct path, which declares the voice's own rate.
-    private fun applyParams(t: AudioTrack, rate: Int, pitch: Float, speed: Float) {
+    // a PlaybackParams write does NOT touch -- AudioTrack never reads
+    // PlaybackParams' sample rate, it resamples by adjustSampleRate(mSampleRate,
+    // pitch). Since the track is created at the voice's rate and a voice of
+    // another rate gets its own track (see the header), no rate is converted
+    // anywhere; this call carries only the item's own pitch and speed.
+    private fun applyParams(t: AudioTrack, pitch: Float, speed: Float) {
         val p = pitch.coerceIn(0.25f, 4f)
         val s = speed.coerceIn(0.25f, 4f)
-        if (rate == trackRate && p == trackPitch && s == trackSpeed) return
+        if (p == trackPitch && s == trackSpeed) return
         try {
-            t.playbackParams = PlaybackParams().setSampleRate(rate).setSpeed(s).setPitch(p)
-            trackRate = rate
+            t.playbackParams = PlaybackParams().setSpeed(s).setPitch(p)
             trackPitch = p
             trackSpeed = s
         } catch (ex: Throwable) {
@@ -328,7 +320,7 @@ class InAppPlayer(threadName: String) {
                 playingOrder = item.order
                 if (t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
             }
-            applyParams(t, rate, item.pitch, item.speed)
+            applyParams(t, item.pitch, item.speed)
             t.setVolume(item.volume.coerceIn(0f, 1f))
             playing = item
             playBase = t.playbackHeadPosition
