@@ -243,6 +243,22 @@ android {
             enableV4Signing = true
         }
     }
+    // A RELEASE APK MUST CARRY ITS REAL BUILD NUMBER (2026-12-23). versionCode above
+    // falls back to 1 when EV_BUILD_NUMBER is absent, which is right for a local
+    // debug build and wrong for anything published: a release APK claiming
+    // versionCode 1 cannot install over a build already on the phone. The workflow
+    // sets the variable on both release steps (build.yml:282, :299), so this turns
+    // a job that lost it into a failure here instead of an APK nobody can install.
+    // The same shape as the eSpeak check at the end of this file: a task-time
+    // check, so a debug build, a unit test or lint never asks for it.
+    tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+        doFirst {
+            check(!System.getenv("EV_BUILD_NUMBER").isNullOrEmpty()) {
+                "EV_BUILD_NUMBER is not set: a release build needs its real versionCode " +
+                    "(the fallback is 1, which cannot install over a published build)"
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true

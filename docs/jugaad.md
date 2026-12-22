@@ -369,10 +369,18 @@ strings — the same event, no private resource. It costs two strings per langua
 **Why it is there** CI supplies the run number; a local build needs a number.
 **If it stays** a locally built release APK claims versionCode 1 and cannot be
 installed over anything, and nothing says why.
-**If it is fixed** default to a value that is obviously local (for example the
-epoch seconds) and print the number the build used.
-**Risk** low.
-**State** OPEN
+**If it is fixed** the fallback has to stay for a debug build, so the fix is at
+the release tasks: refuse to build a release without the variable. (The first
+idea written here - default to the epoch - is wrong: a local release with a huge
+versionCode would then block every later CI build on that phone, which is a worse
+failure than the one being fixed.)
+**Risk** low, and it touches the versionCode concern only: the signing config is
+untouched.
+**State** FIXED in this branch: both build files attach a task-time check to
+`assembleRelease` and `bundleRelease` that fails with a sentence naming
+EV_BUILD_NUMBER, the same shape as the eSpeak asset check already in the app's
+file. A debug build, a unit test or lint never asks. CI sets the variable on both
+release steps (`build.yml:282`, `:299`), so nothing that ships today changes.
 
 ### J-18 — A `while (true)` walk over preference keys
 **Where** `EngineFinder.kt:800-810`

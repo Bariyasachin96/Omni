@@ -36,6 +36,18 @@ android {
             enableV4Signing = true
         }
     }
+    // THE SAME RELEASE-BUILD-NUMBER CHECK AS THE APP (2026-12-23): this module's
+    // versionCode has the same fallback to 1, and its APK is published beside the
+    // app's, so a release build without EV_BUILD_NUMBER is refused here too rather
+    // than shipped with a number that cannot be installed over the last one.
+    tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+        doFirst {
+            check(!System.getenv("EV_BUILD_NUMBER").isNullOrEmpty()) {
+                "EV_BUILD_NUMBER is not set: a release build needs its real versionCode " +
+                    "(the fallback is 1, which cannot install over a published build)"
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
