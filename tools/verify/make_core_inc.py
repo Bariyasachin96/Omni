@@ -54,10 +54,12 @@ static std::string currentLanguageHints(){ return g_testHints; }
 
 CACHE_STUB = """static void setLanguageHintsForTest(const std::string& s){
     g_testHints = s;
-    // AutoTTS caches d0.a()'s keyword set in d0.j for the life of the process
-    // and never rebuilds it; the Java harness resets d0.j per case, so this
-    // cache has to reset with it or the two are not comparing the same thing.
-    smartNumberCacheValid = false;
+    // NO FLAG TO CLEAR ANY MORE (J-48, 2026-12-23). AutoTTS caches d0.a()'s keyword
+    // set in d0.j for the life of the process and never rebuilds it; the Java
+    // harness resets d0.j per case, and this stub used to clear the matching bool.
+    // The keyword cache is keyed on the hint string now, so it answers for whatever
+    // hints it is given and setting them here is the whole reset -- a flag nobody
+    // has to remember, which is the point of the fix.
 }
 """
 
@@ -100,6 +102,19 @@ def strip(lines, source):
         # The generated Unicode tables (2026-10-06) are pasted in, so a slice
         # stays one self-contained file: from beside the source when that copy
         # has them (an old commit's core with its own tables), else the tree's.
+        # THE KEYWORD CACHE'S HEADER IS PASTED IN TOO (J-48, 2026-12-23): the slice
+        # calls SmartNumberKeywordCache, and a harness that cannot find the header
+        # stops with "'smart_number_keywords.h' file not found" -- which says nothing
+        # about the real cause, the same way the JNIEnv helper did. Pasted rather than
+        # copied per harness, so a slice stays one self-contained file and every
+        # harness that cuts past this point compiles the real cache, not a stand-in.
+        if line.startswith('#include "smart_number_keywords.h"'):
+            here = os.path.join(os.path.dirname(os.path.abspath(source)), 'smart_number_keywords.h')
+            if not os.path.exists(here):
+                here = os.path.join(os.path.dirname(os.path.abspath(DEFAULT_SOURCE)), 'smart_number_keywords.h')
+            out.extend(open(here, encoding='utf-8').read().split('\n'))
+            index += 1
+            continue
         if line.startswith('#include "unicode_tables.h"'):
             here = os.path.join(os.path.dirname(os.path.abspath(source)), 'unicode_tables.h')
             if not os.path.exists(here):
@@ -176,7 +191,9 @@ def main():
     stubs = ''
     if 'currentLanguageHints' in text:
         stubs += HINTS_STUB
-        if 'smartNumberCacheValid' in text:
+        # THE CACHE IS A CLASS NOW (J-48), so this asks for it by name rather than
+        # for the bool it used to clear.
+        if 'SmartNumberKeywordCache' in text:
             stubs += CACHE_STUB
     body = 'typedef unsigned short jchar;\n' + text + stubs
     with open(args.out, 'w', encoding='utf-8') as out:
