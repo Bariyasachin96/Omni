@@ -3,7 +3,7 @@ package com.sachinbaria.easyvoice
 import android.icu.text.BreakIterator
 import android.icu.text.DateFormatSymbols
 import android.icu.text.NumberFormat
-import android.icu.util.Calendar
+import android.icu.util.GregorianCalendar
 import android.icu.util.ULocale
 import java.util.Locale
 
@@ -102,21 +102,28 @@ object PiperText {
     // the regex engine's, not a hand-rolled byte walk.
     private fun isDevanagari(text: String): Boolean = text.any { it.code in 0x0900..0x097F }
 
-    // The digits a date is written with: the voice's own locale, with Latin
-    // digits whatever the locale's default numbering system is -- every eSpeak
-    // voice reads those.
-    private fun monthLocale(locale: Locale): ULocale =
-        ULocale.forLocale(locale).setKeywordValue("numbers", "latn")
+    // The voice's own locale, pinned to two things a written numeric date needs:
+    // Latin digits (every eSpeak voice reads those, whatever the locale's default
+    // numbering system is) and the Gregorian calendar. "22/12/2026" is a
+    // Gregorian date; a voice whose locale defaults to another calendar (Thai
+    // Buddhist, Japanese imperial, Hijri) must not have it read or named by that
+    // one, so the chronology is asked for explicitly and only the month's WORD
+    // comes from the locale.
+    private fun dateLocale(locale: Locale): ULocale = ULocale.forLocale(locale)
+        .setKeywordValue("numbers", "latn")
+        .setKeywordValue("calendar", "gregorian")
 
     private fun writeDate(day: Int, month: Int, year: Int, locale: Locale): String? {
         if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1000) return null
-        val ulocale = monthLocale(locale)
-        // Is it a real date? A non-lenient Calendar is the platform's own answer:
-        // it throws for 31 February, which is exactly the check this needs.
+        val ulocale = dateLocale(locale)
+        // Is it a real date? A non-lenient GregorianCalendar is the platform's own
+        // answer: it throws for 31 February and for 29 February in a common year,
+        // which is exactly the check this needs. clear() first, so no field of
+        // today's date survives into the comparison.
         // (Not SimpleDateFormat: lint's SimpleDateFormat rule wants a
         // java.util.Locale and cannot see a ULocale, and the repo's lint gate is
         // fatal -- run #1140's accessibility job died on it.)
-        val calendar = Calendar.getInstance(ulocale).apply { isLenient = false }
+        val calendar = GregorianCalendar(ulocale).apply { isLenient = false }
         calendar.clear()
         calendar.set(year, month - 1, day)
         try { calendar.time } catch (_: IllegalArgumentException) { return null }
