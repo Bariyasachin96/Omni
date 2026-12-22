@@ -1,0 +1,61 @@
+== what this ABI's build compiles: 2352 source files
+   graph / framework / session             181
+   kernels + registrations                 117
+   platform layer                           13
+   graph optimizer                         112
+   MLAS (the CPU kernels)                  106
+   Java API / JNI                            1
+   protobuf + ONNX (model format)          223
+   abseil / flatbuffers / eigen            158
+   TOTAL                                  2352
+== execution providers compiled in (directory: files)
+       113 cpu
+== libonnxruntime.so: 13988552 bytes
+   .text                      11137068
+   .eh_frame                   1024804
+   .rodata                      806063
+   .gcc_except_table            549264
+   .data.rel.ro                 201296
+   .eh_frame_hdr                168212
+   .rela.dyn                     63389
+   .bss                          30757
+   .data                         11528
+   .got                           5472
+   exported symbols: 8
+   relocations: none to pack (no RELATIVE relocations in this library)
+== libonnxruntime4j_jni.so: 125480 bytes
+   .text                         52780
+   .dynstr                       12261
+   .eh_frame                     11492
+   .dynsym                        5688
+   .rodata                        4744
+   .eh_frame_hdr                  1828
+   .gnu.hash                      1648
+   .rela.plt                       792
+   .plt                            560
+   .comment                        519
+   exported symbols: 224
+   not stripped here (Gradle strips this one at packaging)
+   relocations: not packed here (the JNI target does not get --pack-dyn-relocs)
+== the flags this ABI was compiled and linked with
+   -DANDROID                    used (1447  the NDK's own)
+   -fexceptions                 used (1447  the NDK's own: the app catches ORT's errors)
+   -fno-rtti                    used (1122  this build: no typeid/dynamic_cast needed)
+   -ffunction-sections          used (1447  this build: so --gc-sections can collect)
+   -fdata-sections              used (1447  this build: so --gc-sections can collect)
+   -Wl,-O2                      used (1     this build: lld string tail merging)
+   --pack-dyn-relocs=android    used (1     this build: packed .rela.dyn)
+== what must NOT be compiled in
+   Windows                                              none
+   macOS / iOS / Apple / CoreML                         none
+   WebAssembly / Emscripten                             none
+   desktop CPU (x86/x64/AVX/SSE/Power/RVV)              none
+   CUDA / TensorRT / ROCm                               none
+   desktop EPs (DNNL/OpenVINO/MIGraphX/CANN/Azure)      none
+   mobile EPs this app does not use                     none
+   training / ORTModule                                 none
+   tests and benchmarks                                 none
+   Python / Node / C# / Objective-C API                 none
+   Microsoft's telemetry SDK (1DS)                      none
+== recorded /home/runner/work/_temp/ort-build/audit/arm64-v8a.sources and arm64-v8a.flags for the prebuilt artifact
+audit: every compiled source is for Android, and nothing else is
