@@ -205,6 +205,13 @@ cat "$OUT/dumpsys-series.txt" | sed 's/^/  /'
 if grep -qE 'record=0|started=0' "$OUT/dumpsys-series.txt"; then
   fails="$fails google-service-torn-down-in-the-window;"
 fi
+# AND A WINDOW NOBODY READ IS NOT A WINDOW THAT HELD (review, 2026-12-23): with
+# every sample invalid the series carries no evidence at all, so the run would be
+# decided by the +60 s read alone. That is a failed run with its own reason, not a
+# green one with a footnote.
+if [ "$invalid" -ge 20 ]; then
+  fails="$fails every-window-sample-came-back-empty-twice-so-the-window-was-never-read;"
+fi
 
 sleep 40
 dumpsys_services "$OUT/dumpsys-60s.txt" || true
