@@ -59,18 +59,23 @@ LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 # The project's own Gradle Wrapper (gradle/wrapper): the version and its
 # checksum are pinned there, and setup-gradle validates the wrapper jar.
 GRADLE=${EV_GRADLE:-$(cd "$(dirname "$0")/../.." && pwd)/gradlew}
+# THE MESSAGES NAME THE COMMAND, NOT GRADLE (2026-12-23). The same wrapper runs the
+# tree's own gates in the build job (build.yml, right after the checkout), and a
+# gate that fails must not be reported as "Gradle failed" -- the log is the only
+# thing anyone reads afterwards.
+CMD=$(basename "$GRADLE")
 
 n=0
 until [ "$n" -ge 3 ]; do
   if "$GRADLE" "$@" 2>&1 | tee "$LOG"; then exit 0; fi
   if grep -qEi "$TRANSIENT" "$LOG"; then
     n=$((n + 1))
-    echo "::warning::Gradle hit a transient repository failure (attempt $n of 3); retrying"
+    echo "::warning::$CMD hit a transient repository failure (attempt $n of 3); retrying"
     [ "$n" -lt 3 ] && sleep $((n * 20))
   else
-    echo "::error::Gradle failed for a real reason -- not retrying."
+    echo "::error::$CMD failed for a real reason -- not retrying."
     exit 1
   fi
 done
-echo "::error::Gradle still failing after 3 attempts; the last log is above."
+echo "::error::$CMD still failing after 3 attempts; the last log is above."
 exit 1

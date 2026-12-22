@@ -109,7 +109,12 @@ object EasyVoiceLogger {
     // byte-identical (tools/verify/logger, old vs new logger, random lines
     // with Hindi, emoji and lone surrogates, rotation and clear()).
     @PublishedApi @Synchronized internal fun writeLine(level: String, tag: String, msg: String) {
-        when (level) { "E" -> Log.e(tag, msg); "W" -> Log.w(tag, msg) }
+        // INFO REACHES LOGCAT TOO (2026-12-23). The recall that runs on the update path
+        // is the one event a field report of "engines stop binding after an update" turns
+        // on, and it used to be written at debug - which this logger never sends to
+        // logcat - so a person reading a phone's log could not see whether it happened.
+        // One line at INFO is the whole addition; nothing per-engine, no state dump.
+        when (level) { "E" -> Log.e(tag, msg); "W" -> Log.w(tag, msg); "I" -> Log.i(tag, msg) }
         if (!loggingOn) return
         val file = logFile ?: return
         if (writer != null && writtenBytes >= MAX_LOG_BYTES) closeWriter()
@@ -162,6 +167,7 @@ object EasyVoiceLogger {
     // checked when the call sites moved: none has a side effect (the one call
     // inside, LangStore.engineFor in the "engine: " line, only logs).
     inline fun debug(tag: String, msg: () -> String) { if (loggingOn) writeLine("D", tag, msg()) }
+    fun info(tag: String, msg: String) = writeLine("I", tag, msg)
     fun error(tag: String, msg: String) = writeLine("E", tag, msg)
     fun errorWithStack(tag: String, msg: String, throwable: Throwable) = writeLine("E", tag, msg + "\n" + Log.getStackTraceString(throwable))
     // THE WHOLE LOG, OLDEST FIRST (2026-11-21). The file rotates at 2 MB into
