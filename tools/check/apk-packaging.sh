@@ -266,13 +266,35 @@ def main():
     all_abis = set()
     for a in arts:
         all_abis |= set(a.libs)
-    multi = [a for a in arts if len(a.libs) > 1]
+    # EVERY ARTIFACT THAT IS SUPPOSED TO CARRY AN ABI MUST CARRY IT. The bundle
+    # is multi-ABI by construction -- the build turns ABI splits OFF for it, so
+    # Play gets one bundle for every phone -- and a universal APK is the same.
+    # Both are therefore required to hold every ABI in ABIS. The first version
+    # of this check only asked that of artifacts that ALREADY had two ABIs, so a
+    # bundle that quietly kept one ABI passed the very step it was named for
+    # (found in review, 2026-12-22); the requirement is now explicit, and the
+    # APK set must cover every ABI too, so a missing split APK is caught as well.
+    apk_abis = set()
+    for a in arts:
+        if a.kind == 'apk':
+            apk_abis |= set(a.libs)
+    if apk_abis != set(ABIS):
+        fail('the APKs cover %s, not %s' % (sorted(apk_abis) or 'no ABI at all', sorted(ABIS)))
+    # THE FIRST APK ON THE COMMAND LINE IS THE UNIVERSAL ONE (that is the order
+    # build.yml passes them in), so it must carry every ABI whatever it happens
+    # to hold: a universal APK that lost an ABI still looks like a single-ABI
+    # artifact, and only naming it as the universal can tell the two apart.
+    universal = next((a for a in arts if a.kind == 'apk'), None)
+    for a in arts:
+        want = set(ABIS) if (a.kind == 'bundle' or a is universal) else set(a.libs)
+        for abi in sorted(want - set(a.libs)):
+            fail('%s must carry lib/%s and does not%s'
+                 % (a.path.split('/')[-1], abi,
+                    ' (it is the universal APK)' if a is universal else ''))
     for abi in sorted(all_abis):
         ref = None
         for a in arts:
             if abi not in a.libs:
-                if a in multi:
-                    fail('%s is a multi-ABI artifact but has no lib/%s' % (a.path.split('/')[-1], abi))
                 continue
             have = set(a.libs[abi])
             if ref is None:
