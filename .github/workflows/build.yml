@@ -931,8 +931,6 @@ jobs:
   ort-reduced-verify:
     runs-on: ubuntu-latest
     continue-on-error: true
-    permissions:
-      contents: read
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
