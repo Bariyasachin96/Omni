@@ -1,0 +1,150 @@
+name: Piper on the oldest Android
+
+# THE ENGINE ON ANDROID 7.0, WHICH IS THE OLDEST IT INSTALLS ON (2026-12-22).
+#
+# minSdk is 24 and 24 is the floor, not a preference: ONNX Runtime 1.32.0's aar,
+# firebase-messaging 26.0.3, androidx.core 1.20.0, compose ui 1.13.1 and
+# datastore-preferences 1.3.0 all declare minSdkVersion 24, and the manifest
+# merger refuses to go below the highest of them (docs/android-floor.md records
+# the table and how each number was read).
+#
+# Nothing proved the app RUNS there. Every emulator job in build.yml is API 34
+# x86_64, and the APK ships armeabi-v7a and arm64-v8a only, so those jobs never
+# load libeasyvoice.so, libeasyvoicepiper.so or libonnxruntime.so at all. A
+# native library linked for a newer API level, an eSpeak table that is missing on
+# Android 7, an ONNX Runtime call that only works on Android 12: all of it would
+# ship green and leave an Android 7 phone silent.
+#
+# This workflow is that proof, and only that:
+#   1. builds the debug APK with x86_64 added to the ABIs (-PevEmulatorAbis), so
+#      the engine's OWN libraries run on the emulator instead of being absent;
+#   2. checks every .so in that APK against minSdk and both page sizes
+#      (tools/check/native-compat.sh) -- no emulator needed, so it fails in
+#      seconds when it is the libraries that are wrong;
+#   3. runs EngineCompatTest on an API 24 emulator: the CLD2 core through its
+#      real JNI entry points, the eSpeak NG bridge, and a real Piper voice
+#      downloaded from the catalogue, spoken end to end.
+#
+# An arm64 API 24 image would need full CPU emulation and take longer than the
+# whole build, which is why the host ABI is built for this job alone. Nothing
+# here publishes, tags or uploads anything.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api24:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # The same command-line tools build.yml uses (23.0, build 16111833):
+          # tools/ci/install-sdk.sh installs the NDK, CMake and build-tools with
+          # the Android CLI, which those carry.
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator needs several GB of free disk and the hosted runner is
+      # tight on it (build.yml's own note: runs 795 and 796 died with
+      # "Not enough space to create userdata partition"). An API 24 AVD is far
+      # smaller than the pixel_6 one, but reclaiming the same unused toolchains
+      # costs nothing and keeps the two workflows honest about the same problem.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+          avail_mb=$(df -m / | tail -1 | awk '{print $4}')
+          echo "free after cleanup: ${avail_mb} MB"
+          if [ "$avail_mb" -lt 6000 ]; then
+            echo "::warning::Only ${avail_mb} MB free. If this run dies in adb, grep the log for FATAL first."
+          fi
+
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # x86_64 on top of the two shipped ABIs, for this build only: the debug
+      # APK is what the emulator installs, and without it the engine's libraries
+      # are simply not in the APK on an x86_64 device.
+      - name: Build the debug APK with the host ABI
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :app:assembleDebug -PevEmulatorAbis=x86_64
+
+      # No emulator, so it fails in seconds and names the library: the API level
+      # every .so was linked for, the page-size congruence that makes one file
+      # load on 4 KB and 16 KB pages, DT_RELR (API 30+) and every DT_NEEDED.
+      - name: Check every native library against the oldest Android
+        run: bash tools/check/native-compat.sh app/build/outputs/apk/debug/app-debug.apk
+
+      # 24 is the API of the throwaway emulator, and it is the app's own minSdk:
+      # this is the oldest Android an Easy Voice install exists on.
+      - name: Run the engine on an API 24 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 24
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          # No -noaudio: the engine's last step writes to an AudioTrack, and a
+          # silent emulator is not the thing this test is meant to exercise.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: |
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.EngineCompatTest
+
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
+
+      - name: Upload the test report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: piper-compat-report-${{ github.run_number }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          retention-days: 7
+          if-no-files-found: warn
