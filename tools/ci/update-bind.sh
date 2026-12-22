@@ -100,12 +100,17 @@ done
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 
 # ---- 0. the device, and the engines on it (never hardcoded) ----------------
-engines=$(adb shell cmd package query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
+engines_now() {
+  local out
+  out=$(adb shell cmd package query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
+        grep -oE 'packageName=[^ ]+' | cut -d= -f2 | sort -u)
+  if [ -z "$out" ]; then
+    out=$(adb shell pm query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
           grep -oE 'packageName=[^ ]+' | cut -d= -f2 | sort -u)
-if [ -z "$engines" ]; then
-  engines=$(adb shell pm query-services -a android.intent.action.TTS_SERVICE 2>/dev/null |
-            grep -oE 'packageName=[^ ]+' | cut -d= -f2 | sort -u)
-fi
+  fi
+  printf '%s\n' "$out"
+}
+engines=$(engines_now)
 say "engines on this image:"
 say "$engines" | sed 's/^/  /'
 # A FIRST-RUN CHECK, NOT A VERDICT ON THE BUILD: api-level 34 target google_apis
@@ -116,10 +121,11 @@ case "$(printf '%s\n' "$engines" | tr -d '\r')" in
   *"$GOOGLE"*) : ;;
   *) fails="$fails no-google-tts-on-the-image-switch-to-google_apis_playstore;" ;;
 esac
-case "$(printf '%s\n' "$engines" | tr -d '\r')" in
-  *"$PKG"*) : ;;
-  *) fails="$fails easy-voice-not-in-the-engine-list;" ;;
-esac
+# EASY VOICE IS NOT AN IMAGE QUESTION, AND ASKING IT HERE FAILED EVERY RUN
+# (2026-12-23, the first run this harness ever did): the app is not installed yet at
+# this point, so its own engine could never be in the list, and the run answered
+# "easy-voice-not-in-the-engine-list" on an image that was perfectly good. Ours is
+# checked once the old build is on the device, below.
 have_talkback=$(adb shell pm list packages "$TALKBACK_PKG" 2>/dev/null | tr -d '\r')
 if [ -z "$have_talkback" ]; then
   fails="$fails no-talkback-on-the-image-switch-to-google_apis_playstore;"
@@ -137,6 +143,17 @@ adb install -r -t "$OLD" || { echo "the OLD apk did not install" >&2; exit 1; }
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
 say "launched the old build; letting the engine walk finish (45 s)"
 sleep 45
+
+# NOW our engine must be there: the old build is installed and has been launched, so a
+# TTS service that is still missing means the APK does not register one and there is
+# nothing here to update.
+engines=$(engines_now)
+say "engines after the old build is installed:"
+say "$engines" | sed 's/^/  /'
+if ! printf '%s\n' "$engines" | tr -d '\r' | grep -qx "$PKG"; then
+  say "RESULT: RED -- the old build is installed but registers no TTS service, so there is nothing to update"
+  exit 1
+fi
 
 # ---- 2. Easy Voice must be the default engine, or the update path does nothing
 adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
