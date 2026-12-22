@@ -201,6 +201,12 @@ jobs:
       # script prints the counts per module and fails the step if any test
       # failed, so a red test cannot reach the release below.
       - name: Unit tests
+        # BOUNDED (2026-12-22): a Gradle invocation ahead of the build with
+        # no limit is a hang waiting to happen -- run 1128 sat in this step
+        # for 23 minutes before it was cancelled. The tests themselves take
+        # about 3 minutes on a cold runner (run 1134); 20 is the same order
+        # as the other Gradle steps and leaves room for a cold classpath.
+        timeout-minutes: 20
         run: bash tools/ci/unit-tests.sh
 
       # THE OWNER'S RELEASE KEY (2026-10-14: "aage se ... sabhi file ko naya wala
