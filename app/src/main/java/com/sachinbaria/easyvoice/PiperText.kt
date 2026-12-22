@@ -1,8 +1,9 @@
 package com.sachinbaria.easyvoice
 
 import android.icu.text.BreakIterator
+import android.icu.text.DateFormatSymbols
 import android.icu.text.NumberFormat
-import android.icu.text.SimpleDateFormat
+import android.icu.util.Calendar
 import android.icu.util.ULocale
 import java.util.Locale
 
@@ -26,10 +27,10 @@ import java.util.Locale
 //     so the table below is ours and stays ours.
 //  2. A NUMERIC DATE IS READ AS THE WORD "SLASH". "22/12/2026" came out
 //     "bāis (en)slˈaʃ(hi) bārah ..." -- English words inside a Hindi sentence.
-//     The month names and the written form are android.icu's now: the same
-//     SimpleDateFormat the platform uses, in the voice's own locale, so a
-//     Marathi, Gujarati or Bengali voice gets ITS month names. The two sets of
-//     twelve strings this file used to carry are gone.
+//     The month names are android.icu's now (DateFormatSymbols, in the voice's
+//     own locale, so a Marathi, Gujarati or Bengali voice gets ITS month names)
+//     and the date's validity is the platform Calendar's. The two sets of twelve
+//     strings this file used to carry are gone.
 //  3. "₹" IS SILENT, AND eSPEAK'S HINDI DECIMAL IS WRONG. "₹500" was read "five
 //     hundred" with no currency; "12.5" was "dəsəmlo" instead of दशमलव. The
 //     amount is formatted by android.icu's NumberFormat (the locale's own
@@ -101,21 +102,28 @@ object PiperText {
     // the regex engine's, not a hand-rolled byte walk.
     private fun isDevanagari(text: String): Boolean = text.any { it.code in 0x0900..0x097F }
 
-    // The digits a date is written with, and its month name: android.icu's
-    // SimpleDateFormat in the voice's own locale, with Latin digits whatever the
-    // locale's default numbering system is -- every eSpeak voice reads those.
+    // The digits a date is written with: the voice's own locale, with Latin
+    // digits whatever the locale's default numbering system is -- every eSpeak
+    // voice reads those.
     private fun monthLocale(locale: Locale): ULocale =
         ULocale.forLocale(locale).setKeywordValue("numbers", "latn")
 
     private fun writeDate(day: Int, month: Int, year: Int, locale: Locale): String? {
         if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1000) return null
         val ulocale = monthLocale(locale)
-        val parse = SimpleDateFormat("dd/MM/yyyy", ulocale).apply { isLenient = false }
-        val written = SimpleDateFormat("d MMMM yyyy", ulocale)
-        val date = try {
-            parse.parse(String.format(Locale.ROOT, "%02d/%02d/%04d", day, month, year))
-        } catch (_: Throwable) { null } ?: return null
-        return try { written.format(date) } catch (_: Throwable) { null }
+        // Is it a real date? A non-lenient Calendar is the platform's own answer:
+        // it throws for 31 February, which is exactly the check this needs.
+        // (Not SimpleDateFormat: lint's SimpleDateFormat rule wants a
+        // java.util.Locale and cannot see a ULocale, and the repo's lint gate is
+        // fatal -- run #1140's accessibility job died on it.)
+        val calendar = Calendar.getInstance(ulocale).apply { isLenient = false }
+        calendar.clear()
+        calendar.set(year, month - 1, day)
+        try { calendar.time } catch (_: IllegalArgumentException) { return null }
+        // The month name is the locale's, from ICU's own symbols table.
+        val months = DateFormatSymbols(ulocale).months
+        if (month > months.size || months[month - 1].isEmpty()) return null
+        return "$day ${months[month - 1]} $year"
     }
 
     private fun rewriteDates(text: String, locale: Locale): String {
