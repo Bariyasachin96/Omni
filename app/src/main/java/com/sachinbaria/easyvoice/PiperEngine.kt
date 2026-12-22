@@ -24,6 +24,7 @@ import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import org.tukaani.xz.XZInputStream
 
@@ -692,19 +693,12 @@ object PiperEngine {
                     }
                 }
             }
-            if (size != need.size || hex(digest) != need.sha256) throw IOException("not the bytes the build wrote: " + url)
+            if (size != need.size || digest.digest().toByteString().hex() != need.sha256) throw IOException("not the bytes the build wrote: " + url)
             if (!part.renameTo(local)) throw IOException("could not write " + local)
         } finally {
             part.delete()
             conn.disconnect()
         }
-    }
-
-    private fun hex(digest: MessageDigest): String {
-        val bytes = digest.digest()
-        val out = StringBuilder(bytes.size * 2)
-        for (b in bytes) out.append("0123456789abcdef"[(b.toInt() shr 4) and 0xF]).append("0123456789abcdef"[b.toInt() and 0xF])
-        return out.toString()
     }
 
     // ----- text to phonemes to ids (Piper's own steps) ----------------------
