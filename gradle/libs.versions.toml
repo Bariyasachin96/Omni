@@ -126,6 +126,14 @@ junit = "4.13.2"
 # testImplementation only. 20261213 is Maven Central's <release> for
 # org.json:json (2026-12-22).
 orgJson = "20261213"
+# Robolectric (test-only): Android's own framework classes on the desktop JVM, so
+# a test can hold a real Context, a real Looper and the real android.icu, and the
+# proofs this repo has been writing by hand and deleting again can live in the
+# tree. testImplementation only -- it never reaches an APK, so it costs 0 bytes of
+# APK. 4.18.1 is Maven Central's <release> for org.robolectric:robolectric
+# (2026-12-22; 4.19 is beta). The tests pin @Config(sdk = [35]), the level this
+# repo's own Robolectric runs used.
+robolectric = "4.18.1"
 androidxTestRunner = "1.7.0"
 uiautomator = "2.4.1"
 benchmarkMacro = "1.5.0"
@@ -173,6 +181,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacro" }

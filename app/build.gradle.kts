@@ -378,6 +378,16 @@ android {
         warningsAsErrors = true
         abortOnError = true
     }
+    // THE JVM TESTS RUN ANDROID'S OWN CLASSES (2026-12-22). Robolectric is the
+    // harness that makes that possible, and it needs this module's resources on
+    // the unit-test classpath: without the flag its Android runtime starts with
+    // none, and a test that reads a string, a dimension or a theme fails before
+    // it runs. It changes nothing about the APK -- unit tests are not packaged.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 // THE KOTLIN COMPILER (2026-09-24, 2026-10-08). Any compiler warning in app or
 // androidTest code fails the build itself -- the code stands at zero warnings,
@@ -657,6 +667,11 @@ dependencies {
     // UNIT TESTS (2026-12-22): JUnit 4, which Gradle's built-in
     // testDebugUnitTest/testReleaseUnitTest run. The version lives in the catalog.
     testImplementation(libs.junit)
+    // Robolectric: Android's own classes on the desktop JVM. Test-only, so 0
+    // bytes of APK; it is what lets the proofs that need a Context, a file or a
+    // framework class live in app/src/test instead of being written, run and
+    // deleted by hand every session (see CLAUDE.md's "temporary, NOT committed").
+    testImplementation(libs.robolectric)
     // Supplies the empty activity createAndroidComposeRule<ComponentActivity>()
     // launches; debug-only, so it never reaches the release APK.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
