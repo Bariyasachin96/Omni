@@ -81,7 +81,31 @@ import androidx.core.os.HandlerCompat
 //     encoding and channel mask". A track whose buffer is too small for the
 //     faster rate is made again (once), as before.
 // ==========================================================================
-class InAppPlayer(threadName: String) {
+class InAppPlayer(threadName: String,
+                  // WHAT THIS PLAYER HOLDS, AND HOW LONG A PRODUCER WAITS FOR ROOM
+                  // (STRESS, below). Both are the defaults for the app; the stress
+                  // harness (tools/verify/playerstress) drives other values.
+                  private val maxQueuedSamples: Long = MAX_QUEUED_SAMPLES,
+                  private val maxWaitMillis: Long = MAX_WAIT_MILLIS) {
+    companion object {
+        // THE SOUND A CHUNK IS AHEAD BY IS KEPT HERE, AND IT HAS TO BE BOUNDED
+        // (2026-12-22). The synthesis thread makes a chunk's pieces far faster
+        // than they are heard -- a phone makes a second of speech in a fraction
+        // of a second -- and every piece not yet written to the track is a
+        // ShortArray in `waiting`. One chunk is one language's run of text, so a
+        // long article is ONE chunk: measured in tools/verify/playerstress, 3,000
+        // pieces (18.5 minutes of speech, 47 MB of PCM) were all held in RAM
+        // before this bound, in the process a screen reader depends on. A chunk
+        // queued ahead (held) is the same: all of its sound is made at once.
+        // So a producer that runs past the bound waits for the player to drain
+        // (play), and at most MAX_WAIT_MILLIS for it: a chunk that never plays
+        // (never let play, never cancelled) cannot wedge the synthesis thread,
+        // it only lets the queue past the bound one piece every MAX_WAIT_MILLIS.
+        // 1,048,576 samples is 47 s of speech at 22,050 Hz, 2 MB.
+        const val MAX_QUEUED_SAMPLES = 1048576L
+        const val MAX_WAIT_MILLIS = 3_000L
+    }
+
     // What a chunk is played with.
     interface Item {
         val order: Long
@@ -112,8 +136,41 @@ class InAppPlayer(threadName: String) {
 
     // ----- from the engine's synthesis thread -----------------------------------
 
-    // A piece of the item's sound, 16-bit mono at `rate`.
-    fun play(item: Item, rate: Int, pcm: ShortArray) { playHandler.post { sound(item, rate, pcm) } }
+    // A piece of the item's sound, 16-bit mono at `rate`. Called by the
+    // synthesis thread, which waits here while the player holds its bound
+    // (STRESS, at the top): the piece is never dropped, only its making is
+    // slowed to the speed it is heard.
+    fun play(item: Item, rate: Int, pcm: ShortArray) {
+        awaitRoom(item, pcm.size)
+        // Counted from HERE, not when the play thread gets to it: until then the
+        // piece is a message holding its ShortArray in the play thread's queue,
+        // which grows exactly as `waiting` does -- a chunk's whole sound, while
+        // the play thread is busy in a blocking write.
+        queued(pcm.size.toLong())
+        playHandler.post { sound(item, rate, pcm) }
+    }
+
+    // The producer's wait (play). Returns when there is room, when the item is
+    // already dead (stopped or taken back), or after maxWaitMillis -- never
+    // longer, so nothing can wedge the synthesis thread.
+    private fun awaitRoom(item: Item, samples: Int) {
+        if (samples >= maxQueuedSamples) return
+        queueLock.lock()
+        try {
+            if (queuedSamples + samples <= maxQueuedSamples) return
+            val deadline = System.nanoTime() + maxWaitMillis * 1_000_000L
+            while (queuedSamples + samples > maxQueuedSamples && !dead(item)) {
+                val left = deadline - System.nanoTime()
+                if (left <= 0) return
+                try {
+                    if (!room.await(left, java.util.concurrent.TimeUnit.NANOSECONDS)) return
+                } catch (ex: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+            }
+        } finally { queueLock.unlock() }
+    }
     // The item's sound is all made: it ends at its last frame.
     fun end(item: Item) { playHandler.post { ended(item) } }
     // The item could not be made (unless it was stopped meanwhile).
@@ -127,9 +184,10 @@ class InAppPlayer(threadName: String) {
     fun drop(item: Item) {
         playHandler.post {
             if (playing === item) dropTrackContent()
-            waiting.removeAll { it.item === item }
+            dropWaiting(item)
             startNext()
         }
+        wakeProducers()
     }
 
     // ----- playback (play thread only, except stop's pause) -------------------
@@ -139,11 +197,56 @@ class InAppPlayer(threadName: String) {
     private class Waiting(val item: Item) {
         var rate = 0
         val pieces = ArrayDeque<ShortArray>()
+        var samples = 0L
         var ended = false
     }
     private val waiting = ArrayDeque<Waiting>()
-    private fun waitingFor(item: Item): Waiting =
-        waiting.firstOrNull { it.item === item } ?: Waiting(item).also { waiting.addLast(it) }
+    // The same entries by item (STRESS, at the top): a piece finds its own entry
+    // in one step and a take-back drops it in one. A search for each made a
+    // burst of n chunks cost n^2 (measured, tools/verify/playerstress: 0.4 us a
+    // piece at 250 entries, 3.1 us at 2,000 before this).
+    private val waitingByItem = java.util.IdentityHashMap<Item, Waiting>()
+    // The samples those entries hold, and the lock the producer's wait uses.
+    private val queueLock = java.util.concurrent.locks.ReentrantLock()
+    private val room = queueLock.newCondition()
+    private var queuedSamples = 0L
+
+    private fun waitingFor(item: Item): Waiting = waitingByItem[item] ?: Waiting(item).also {
+        waiting.addLast(it)
+        waitingByItem[item] = it
+    }
+    private fun takeFirst(): Waiting? {
+        val w = waiting.removeFirstOrNull() ?: return null
+        waitingByItem.remove(w.item)
+        queued(-w.samples)
+        return w
+    }
+    private fun dropWaiting(item: Item) {
+        val w = waitingByItem.remove(item) ?: return
+        waiting.remove(w)
+        queued(-w.samples)
+    }
+    private fun dropDeadWaiting() {
+        if (waiting.isEmpty()) return
+        for (w in waiting.filter { dead(it.item) }) {
+            waiting.remove(w)
+            waitingByItem.remove(w.item)
+            queued(-w.samples)
+        }
+    }
+    // A producer waiting for room (play) is told when the queue drains or when
+    // what it waits for is dead.
+    private fun queued(delta: Long) {
+        queueLock.lock()
+        try {
+            queuedSamples += delta
+            if (delta < 0) room.signalAll()
+        } finally { queueLock.unlock() }
+    }
+    private fun wakeProducers() {
+        queueLock.lock()
+        try { room.signalAll() } finally { queueLock.unlock() }
+    }
     // Items whose playback failed (their error already told): the rest of their
     // sound, still coming from the synthesis thread, is not played -- it would
     // start the chunk again from the middle, under its retry on another engine.
@@ -178,12 +281,18 @@ class InAppPlayer(threadName: String) {
     }
 
     private fun sound(item: Item, rate: Int, pcm: ShortArray) {
-        if (dead(item)) { forget(item); flushIfDead(); return }
-        if (item in broken) return
-        if (playing === item) { write(item, pcm); return }
+        if (dead(item)) { queued(-pcm.size.toLong()); forget(item); flushIfDead(); return }
+        if (item in broken) { queued(-pcm.size.toLong()); return }
+        if (playing === item) {
+            // Written now: no longer held (the track's own buffer holds it).
+            write(item, pcm)
+            queued(-pcm.size.toLong())
+            return
+        }
         val w = waitingFor(item)
         w.rate = rate
         w.pieces.addLast(pcm)
+        w.samples += pcm.size
         startNext()
     }
 
@@ -207,17 +316,17 @@ class InAppPlayer(threadName: String) {
         startNext()
     }
 
-    private fun forget(item: Item) { waiting.removeAll { it.item === item } }
+    private fun forget(item: Item) { dropWaiting(item) }
 
     // The next waiting item starts when nothing plays, it may be heard, and its
     // first sound is here (or it is all made and silent).
     private fun startNext() {
         while (playing == null) {
             val next = waiting.firstOrNull() ?: return
-            if (dead(next.item)) { waiting.removeFirst(); continue }
+            if (dead(next.item)) { takeFirst(); continue }
             if (!next.item.released) return
             if (next.pieces.isEmpty() && !next.ended) return
-            waiting.removeFirst()
+            takeFirst()
             val item = next.item
             if (next.pieces.isEmpty()) {
                 // Nothing to hear (a chunk of nothing but punctuation can be silent).
@@ -382,7 +491,7 @@ class InAppPlayer(threadName: String) {
     // On the play thread: whatever a stopped or taken-back chunk left on the
     // track goes, and so does what of them waits.
     private fun flushIfDead() {
-        waiting.removeAll { dead(it.item) }
+        dropDeadWaiting()
         broken.removeAll { dead(it) }
         val current = playing ?: return
         if (!dead(current)) return
@@ -402,6 +511,9 @@ class InAppPlayer(threadName: String) {
     // drops what waits. A newer utterance's sound is not touched.
     fun stop(order: Long) {
         markStopped(order)
+        // A producer waiting for room on a chunk this stop ends returns at once
+        // (awaitRoom's dead(item)) instead of waiting out its timeout.
+        wakeProducers()
         synchronized(trackLock) {
             if (playingOrder <= order) try { track?.pause() } catch (_: Throwable) {}
         }
@@ -421,6 +533,9 @@ class InAppPlayer(threadName: String) {
             playing = null
             marked = null
             waiting.clear()
+            waitingByItem.clear()
+            queueLock.lock()
+            try { queuedSamples = 0; room.signalAll() } finally { queueLock.unlock() }
             broken.clear()
         }
     }
