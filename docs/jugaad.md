@@ -61,22 +61,38 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 # A. Real workarounds, fix without a device run
 
-### J-01 — The release keystore's passwords are hardcoded as the fallback
-**Where** `app/build.gradle.kts:231-233`, `sender/build.gradle.kts:30-32`
-**The workaround** `storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "<the fallback literal, see app/build.gradle.kts>"`
-and the same for the key password. A build without the environment silently signs
-with a password that is in the repository.
-**Why it is there** convenience: a local build and CI produce the same signed APK
-without setting anything.
-**If it stays** the signing secret is in version control and in every fork and
-clone, and a CI job that loses its secret still produces a "signed" release that
-looks normal until a device refuses the update.
-**If it is fixed** require the three values for a release build and fail with a
-sentence naming the missing variable; keep the fallback for `debug` only, where
-it costs nothing.
-**Risk** low for the code, medium for the pipeline: `build.yml` already passes
-all three, so only a local release build changes.
-**State** OPEN
+### J-01 — The release signing key is committed, and the repository is public
+**Where** `.github/workflows/build.yml:232-235` and `:962-965` (the whole
+keystore as a base64 literal, decoded into `easyvoice-release.keystore`),
+`:283/285`, `:300/302`, `:355/357`, `:986/988` (`KEYSTORE_PASSWORD` and
+`KEY_PASSWORD` as literals), `app/build.gradle.kts:231-233`,
+`sender/build.gradle.kts:30-32` (the same passwords as the env fallback),
+`CLAUDE.md:3245` (the alias and both passwords in prose),
+`tools/ci/zopfli-apks.sh:32` (the same two defaults).
+**What it is** not an untidy default: the keystore itself is in the repository.
+`easyvoice-release.keystore` is gitignored (`.gitignore:17`) and was never
+tracked as a file, but the workflow carries its bytes as a base64 literal that
+decodes to the JKS magic `FE ED FE ED` — a keystore with the private key in it,
+not a certificate — and the passwords sit beside it. The GitHub repository
+answers `private: false` to the API and clones anonymously, so the key and its
+password are readable by anyone.
+**What that buys** the app is sideloaded from GitHub APKs, not Play. An APK
+signed with this key, same package, higher `versionCode`, is an ordinary update
+to Easy Voice on every phone that runs it — a device whose user is blind and
+where Easy Voice is the TTS engine. The same store signs the sender app
+(`sender/build.gradle.kts:29`), so that identity goes with it.
+**If it is fixed** the key is burned and only rotation is a real fix; moving it
+into an Actions secret leaves the blob in the history, in clones and in forks.
+Rotation costs the users' installs: a new key is a new app identity for a
+sideloaded APK, so every phone must uninstall and reinstall and loses its
+settings. That is the owner's decision, not this document's.
+**Whichever he chooses, in the same pass** read the keystore from an Actions
+secret and delete the literal; delete the password fallbacks from both build
+files and the zopfli script; delete the passwords from `CLAUDE.md`; rewrite the
+branch's history if the blob is to leave the repository.
+**Risk** high either way. The exposure is proven; whether anyone has used it is
+not knowable from here.
+**State** NEEDS OWNER (urgent, raised 2026-12-23)
 
 ### J-02 — Five persist functions nothing calls
 **Where** `LangStore.kt:1396` (`persistEngines`), `:1426` (`persistVoiceList`),
@@ -93,7 +109,9 @@ next screen written against the wrong one compiles.
 `persistEngines` moves to `persistAll`.
 **Risk** none: no reader, and `allWarningsAsErrors` is satisfied because the
 helpers stay referenced.
-**State** OPEN
+**State** IN FLIGHT — the independent review's patch `945278a1` on
+`instinct/deprecations` already deletes these five, so this branch does not
+duplicate it.
 
 ### J-03 — `googleEngineIndex` is written and never read
 **Where** `EasyVoiceTtsService.kt:382`, written at `:2480`
@@ -120,6 +138,8 @@ a copied quirk (INVARIANTS #13).
 **If it is fixed** delete both lines; nothing reads them.
 **Risk** none technically. This is the smallest instance of the C-class conflict
 below, so it is the cheapest one to settle the rule with.
+**Note** it is not in patch `945278a1`; the independent review found it, so it is
+this list's to remove once the #13 question is answered.
 **State** OPEN (owner decision recorded with J-28)
 
 ### J-05 — A no-op `onTaskRemoved` override
@@ -131,7 +151,8 @@ below, so it is the cheapest one to settle the rule with.
 **If it is fixed** delete the line and the documents that describe it
 (`CLAUDE.md:7245` and `:9790`, `docs/AUTOTTS_MAP.md:263`), in the same commit.
 **Risk** none: the framework's default is the same call.
-**State** OPEN
+**State** IN FLIGHT — patch `945278a1` on `instinct/deprecations` already deletes
+it, with the documents in the same commit.
 
 ### J-06 — The engine list is stored as numbered keys with an `"end"` sentinel
 **Where** `LangStore.kt:1442` (`putEngines`), read back by a `while (true)` loop at
@@ -704,3 +725,12 @@ unverified.
 Nothing in this list is merged without the owner's go-ahead, and no item is
 marked FIXED here until the harness or the device run named in it has been
 recorded in the same commit.
+
+## What can be verified from here
+
+This workspace has no Android SDK, no Gradle wrapper and no network for Gradle
+(Java 11 only), so a fix cannot be compiled here. Each fix commit therefore says
+what was checked by reading and what the CI job has to prove: the compile step,
+lint (with `warningsAsErrors`), `tools/check/minsdk-api.sh` and whichever harness
+the entry names. Nothing is called verified until that job is green on the
+commit.
