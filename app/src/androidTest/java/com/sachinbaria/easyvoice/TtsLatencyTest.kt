@@ -135,6 +135,14 @@ class TtsLatencyTest {
         val splitUntil = System.currentTimeMillis() + SPLIT_WAIT_MS
         while (System.currentTimeMillis() < splitUntil &&
             !File(splitDir, "split.json").isFile && !File(splitDir, "split.failed").isFile) Thread.sleep(200)
+        // A WAIT THAT GAVE UP IS A FAILED MEASUREMENT, NOT A WHOLE-MODEL ONE (2026-12-23): with
+        // neither marker the voice is in a state this run does not know, and the cold number that
+        // follows would be exactly the one the comment above forbids. "Cannot be cut" writes
+        // split.failed; silence is a bug or a stuck thread, and it fails here.
+        assertTrue(
+            "the voice was neither cut nor marked uncuttable within ${SPLIT_WAIT_MS / 1000} s: " +
+                "no split.json and no split.failed in " + splitDir,
+            File(splitDir, "split.json").isFile || File(splitDir, "split.failed").isFile)
         val split = PiperVoices.splitInfo(ctx, key) != null
         PiperEngine.trim()
         Thread.sleep(200)
