@@ -78,16 +78,17 @@ jobs:
   minimum:
     name: API ${{ matrix.api }}
     needs: [build]
-    # ONE LEVEL OR TWELVE: the matrix is the twelve levels piper-emulators already proves, and
-    # the input picks which of them this dispatch asks. The condition sits on the steps, not on
-    # the job, because a job-level if cannot see matrix - GitHub rejects the whole file with
-    # "Unrecognized named-value: 'matrix'".
+    # ONE LEVEL OR TWELVE, AND THE INPUT BUILDS THE MATRIX (2026-12-23). inputs is allowed in
+    # strategy.matrix, so the selection happens where the matrix is built and there is no
+    # job-level if at all - a job-level if cannot see matrix, and that one line made GitHub
+    # refuse to parse the whole file ("Unrecognized named-value: 'matrix'"). A dispatch for one
+    # level therefore runs ONE job, not twelve with eleven doing nothing.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+        api: ${{ fromJSON(format('[{0}]', inputs.api_levels)) }}
     steps:
       - uses: actions/checkout@v7
       - name: Setup Android SDK
@@ -108,8 +109,6 @@ jobs:
       # ONE line: the action runs each line of its script in its own sh, so shell state does
       # not survive a line.
       - name: Boot API ${{ matrix.api }} and read the platform's own minimum
-        # Comma-delimited so 30 cannot match 130 and 3 cannot match 30.
-        if: contains(format(',{0},', inputs.api_levels), format(',{0},', matrix.api))
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -123,7 +122,7 @@ jobs:
         if: failure()
         run: bash tools/ci/why-failed.sh
       - uses: actions/upload-artifact@v7
-        if: always() && contains(format(',{0},', inputs.api_levels), format(',{0},', matrix.api))
+        if: always()
         continue-on-error: true
         with:
           name: platform-min-api${{ matrix.api }}
