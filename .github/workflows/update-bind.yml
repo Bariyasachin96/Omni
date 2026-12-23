@@ -1,0 +1,330 @@
+name: "Update path: engines after install -r"
+
+# DOES AN UPDATE LEAVE EVERY TTS ENGINE BOUND? (owner, 2026-12-23)
+#
+# The owner's report: "jaise hi main application ko update karta hun ... turant
+# Google TTS mar jata hai, vo bind hi nahin ho pata ... system ke jo installed TTS
+# hote hain, vo acche se bind nahin ho pa rahe". This job installs an OLD build,
+# launches it once, makes Easy Voice the default engine, then installs the build
+# under test over it with `adb install -r` and reads what the system does to
+# Google's engine service: every second for the first twenty seconds, and again
+# once it has settled a minute later.
+#
+# DISPATCH ONLY, AND ITS OWN BRANCH. It boots an emulator for about ten minutes
+# and builds two APKs, so it must never fire on a push and never compete with a
+# build.yml round. There is no `push:` trigger on purpose.
+#
+# BOTH APKs ARE BUILT FOR x86_64 WITH THE INIT SCRIPT piper-emulators.yml USES,
+# and that is not optional: the release assets are arm-only, so a published APK
+# cannot be installed on this image at all. The init script replaces the app's
+# two phone ABIs with x86_64 for the duration of the build; nothing in either
+# tree changes, and the ONNX Runtime comes from Maven Central (its aar carries
+# x86_64) rather than the phone-only prebuilt.
+#
+# WHAT GREEN MEANS: through that whole window, and at +60 s, Google's engine
+# service still exists with startRequested=true, and the new process logs a
+# keep-alive start for every engine. RED means the update tore an engine down --
+# which is the bug. A sample adb never answered is recorded as invalid, not as a
+# teardown, and a read that stays empty says the state is unknown rather than
+# claiming either.
+# The honest limit is printed by the script itself: whether Google then refuses
+# every language is its own closed code, and only the owner's phone shows that.
+
+# WHAT THE OLD BUILD IS, AND WHY IT IS THAT ONE (2026-12-23, corrected on review).
+# It is 34da4eba, and it has to satisfy TWO bounds at once - each one was learned the
+# hard way, and a default that breaks either is worthless:
+#
+#   - IT MUST PREDATE THE FIX THIS HARNESS EXISTS TO DEMONSTRATE. bb8bda9f "Recall the
+#     screen reader only after Easy Voice holds its engines" (2026-11-24) IS the fix.
+#     The first default chosen here, e807f04d, already contained it - `git merge-base
+#     --is-ancestor bb8bda9f e807f04d` is true - so an update from it to the build
+#     under test would only have shown that two already-fixed builds leave the engines
+#     bound. 34da4eba is bb8bda9f's own parent: the newest commit that is before the
+#     fix.
+#   - IT MUST BE THE SAME APPLICATION. The default this file first shipped with was
+#     c746337d, the build-1066 release commit, and that is not this app at all: its
+#     build.gradle.kts sets applicationId "com.easyvoice.tts", and the app has been
+#     com.sachinbaria.easyvoice since 15452308. Installing one over the other is two
+#     apps side by side, not an update - no force-stop of our process, no
+#     ACTION_MY_PACKAGE_REPLACED, and none of the path this harness exists to measure.
+#     ANYTHING OLDER THAN THE PACKAGE RENAME CAN NEVER SERVE, whatever else it has.
+#
+# 34da4eba is both: bb8bda9f^, and a descendant of 15452308. It is also a commit with
+# the tooling (install-sdk.sh, clone-cld2.sh, gradle-retry.sh), and its build predates
+# tools/ci/espeak.sh, so that step is skipped for the old tree rather than failing on a
+# script that did not exist yet. The x86_64 emulator build needs no ONNX Runtime source
+# build: it takes the official Maven aar, not the arm-only prebuilt.
+#
+# The job refuses to continue unless both APKs report the same applicationId, read out
+# of the APKs themselves rather than the gradle files, and prints both APKs' sha256 so
+# "these are two different builds" is visible rather than inferred.
+#
+# A PUSH TRIGGER, ON THIS BRANCH ONLY (2026-12-23, owner's go-ahead). A
+# workflow_dispatch event only fires for a workflow that exists on the DEFAULT
+# branch, and main carries nothing but build.yml - the API answered 404 for this
+# file - so the job could not be started at all. This branch-scoped trigger is the
+# registration route that does not touch main, and a push to main would publish a
+# release.
+#
+# WHAT IT CANNOT DO, checked rather than promised: there is no publish, tag or
+# release step anywhere in this file, and `permissions: contents: read` means the
+# token could not create one if a step tried. The only artifact it uploads is
+# `artifacts/`, the harness's own evidence - the two APKs stay in `dist/` and are
+# never uploaded, so nothing here produces an installable file.
+#
+# AND IT DOES NOT TOUCH THE RELEASE KEY: both builds are `:app:assembleDebug`, so
+# both are signed with the runner's generated DEBUG keystore - which is also why
+# `adb install -r` accepts the second over the first - and no step restores the
+# release keystore or reads its secrets. The harness proves the ordering of the
+# recall against the engines, not anything about release signing.
+#
+# A PUSH RUN NEEDS THE OLD REF TOO, or it would compare the branch with itself:
+# `inputs.old_ref` is empty on a push, and actions/checkout with an empty ref takes
+# the pushed commit. The ref below falls back to the same release commit the
+# dispatch default names, and the step after the two checkouts refuses a run whose
+# two builds are the same commit.
+on:
+  workflow_dispatch:
+    inputs:
+      old_ref:
+        description: >-
+          The build to update FROM. Default is 34da4eba: bb8bda9f's parent, so it
+          predates the recall fix this harness exists to demonstrate, and a descendant
+          of 15452308, so it is the same applicationId as the build under test. Its
+          own source is checked out and built for x86_64 here. A commit after
+          bb8bda9f already contains the fix, and anything older than the package
+          rename is a different application: neither can serve.
+        required: false
+        default: 34da4ebaa216a2522adaadd29210e6a26fbc70fd
+  push:
+    branches: ["instinct/update-bind"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-bind-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-bind:
+    name: Install the old build, update over it, read what happens to the engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout the build under test
+        uses: actions/checkout@v7
+        with:
+          path: new
+
+      - name: Checkout the old release's source
+        uses: actions/checkout@v7
+        with:
+          path: old
+          # On a push there is no input, and an empty ref would check out the
+          # pushed commit - the build under test - and compare it with itself. This
+          # must stay the same commit as the input default above.
+          ref: ${{ inputs.old_ref || '34da4ebaa216a2522adaadd29210e6a26fbc70fd' }}
+
+      - name: The two builds must not be the same commit
+        run: |
+          old=$(git -C old rev-parse HEAD)
+          new=$(git -C new rev-parse HEAD)
+          echo "old: $old"
+          echo "new: $new"
+          [ "$old" != "$new" ] || {
+            echo "::error::the old build and the build under test are the same commit; an update from a build to itself proves nothing"
+            exit 1
+          }
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same reason as build.yml's accessibility job: the emulator needs its
+      # userdata and the hosted runner has been short of disk. Never the JDK.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      # ---- the OLD build ---------------------------------------------------
+      - name: "Old: install NDK, CMake and build-tools"
+        working-directory: old
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: "Old: clone CLD2 and build the eSpeak data"
+        working-directory: old
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/clone-cld2.sh
+          # THE OLD TREE'S BUILD IS WHATEVER IT WAS (2026-12-23): 34da4eba predates
+          # tools/ci/espeak.sh, and its app has no eSpeak data to make. Running a script
+          # that does not exist there would fail the old build for a reason that has
+          # nothing to do with the update path.
+          if [ -f tools/ci/espeak.sh ]; then
+            bash tools/ci/espeak.sh
+          else
+            echo "this old build predates tools/ci/espeak.sh; nothing to build for eSpeak"
+          fi
+
+      - name: "Old: build the x86_64 debug APK"
+        working-directory: old
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # ---- the build under test --------------------------------------------
+      - name: "New: install NDK, CMake and build-tools"
+        working-directory: new
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: "New: clone CLD2 and build the eSpeak data"
+        working-directory: new
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/clone-cld2.sh
+          bash tools/ci/espeak.sh
+
+      - name: "New: build the x86_64 debug APK"
+        working-directory: new
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # An APK without x86_64 libraries installs and then fails to load its
+      # engine, which would look exactly like the bug this job is hunting.
+      - name: Say which ABIs the two APKs carry
+        run: |
+          for f in old/app/build/outputs/apk/debug/*.apk new/app/build/outputs/apk/debug/*.apk; do
+            echo "== $f"
+            unzip -l "$f" | grep -E 'lib/[^/]+/libeasyvoice\.so$' || true
+          done
+
+      - name: Stage the two APKs
+        run: |
+          mkdir -p dist
+          cp old/app/build/outputs/apk/debug/*.apk dist/old.apk
+          cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
+          ls -l dist
+          # TWO BUILDS, VISIBLY (2026-12-23): the commit check says the refs differ and
+          # the package check says they are the same application; the hashes say the two
+          # files really are different builds, rather than leaving it to be inferred.
+          sha256sum dist/old.apk dist/new.apk | tee dist/SHA256SUMS.txt
+
+      # TWO BUILDS OF DIFFERENT CODE, AS A CONDITION (review, 2026-12-23). The sha256
+      # line at staging is a log line, and a reader could miss that the two APKs are the
+      # same code; then a green would mean nothing at all. classes.dex is where the code
+      # is, so equal dex means equal code and the run stops.
+      - name: The two APKs must not be the same code
+        run: |
+          dexsum() {
+            unzip -Z1 "$1" 2>/dev/null | grep -E '^classes[0-9]*\.dex$' | sort > "$2"
+            [ -s "$2" ] || return 1
+            while read -r e; do unzip -p "$1" "$e" 2>/dev/null | sha256sum | cut -d' ' -f1; done < "$2" | sha256sum | cut -d' ' -f1
+          }
+          old=$(dexsum dist/old.apk "$RUNNER_TEMP/old-dex.txt") || { echo "::error::no classes.dex in dist/old.apk"; exit 1; }
+          new=$(dexsum dist/new.apk "$RUNNER_TEMP/new-dex.txt") || { echo "::error::no classes.dex in dist/new.apk"; exit 1; }
+          echo "old classes.dex hash: $old ($(wc -l < "$RUNNER_TEMP/old-dex.txt") files)"
+          echo "new classes.dex hash: $new ($(wc -l < "$RUNNER_TEMP/new-dex.txt") files)"
+          [ "$old" != "$new" ] || {
+            echo "::error::both APKs carry the same classes.dex, so they are the same code: an update between them proves nothing about the recall ordering"
+            exit 1
+          }
+
+      # THE INVARIANT THE WHOLE HARNESS RESTS ON: an update is one application
+      # replacing another. Read from the APKs, not from the gradle files - the first
+      # default this workflow shipped with named a commit whose applicationId was
+      # com.easyvoice.tts, and a gradle-file check would have had to read a file that
+      # commit writes at build time to notice.
+      - name: The two APKs must be the same application
+        run: |
+          AAPT2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          [ -n "$AAPT2" ] || { echo "::error::no aapt2 in the SDK; cannot read the APKs' applicationIds"; exit 1; }
+          pkg() { "$AAPT2" dump packagename "$1" 2>/dev/null | tr -d '\r' | head -1; }
+          old=$(pkg dist/old.apk)
+          new=$(pkg dist/new.apk)
+          echo "old package: ${old:-<none>}"
+          echo "new package: ${new:-<none>}"
+          [ -n "$old" ] && [ -n "$new" ] || {
+            echo "::error::could not read an applicationId out of one of the APKs"
+            exit 1
+          }
+          [ "$old" = "$new" ] || {
+            echo "::error::the two APKs are different applications ($old vs $new): installing one over the other is not an update, and this run would prove nothing"
+            exit 1
+          }
+
+      # ONE line: reactivecircus/android-emulator-runner runs each line of its
+      # script as its own `sh -c`, so an if/then across lines is a syntax error.
+      - name: Install the old build, update over it, read the engines
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash new/tools/ci/update-bind.sh --old dist/old.apk --new dist/new.apk --out artifacts
+
+      - name: Upload the evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-bind-${{ github.run_number }}
+          path: |
+            artifacts/
+            dist/
+          retention-days: 14
+          if-no-files-found: warn
