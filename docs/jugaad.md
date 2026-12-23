@@ -2185,7 +2185,7 @@ It is ordered service first, because that is where tonight's damage was, then th
 
 | # | pile | where | state |
 |---|---|---|---|
-| 1 | `undoMainCopies` - a one-time migration undoing a copy a two-day build wrote | `LangStore.kt:1136`, `:1239-1272` | WAITING ON THE OWNER (does any install other than his own come from the 2026-11-10/11 window?) |
+| 1 | `undoMainCopies` - a one-time migration undoing a copy a two-day build wrote | `LangStore.kt` (removed) | DONE (2026-12-24) - his ruling: remove the piles that are not useful, default deletion, no item-by-item asking |
 | 2 | the first design's six per-app key shapes in the delete sweep, and the thirty lines explaining three generations | `LangStore.kt:1390-1422` | DONE - `fbb6bbd1` |
 | 3 | (same change as 2) | `LangStore.kt` | DONE - `fbb6bbd1` |
 | 4 | `legacyCritical` - the `onTrimMemory` branch for API < 34 | `EasyVoiceTtsService.kt:6422` | DEVICE TEST NEEDED (API 24-33) |
