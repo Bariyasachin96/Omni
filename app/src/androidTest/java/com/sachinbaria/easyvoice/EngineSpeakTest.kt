@@ -122,7 +122,10 @@ class EngineSpeakTest {
                     EngineFinder.boundEngineOrNull(client), System.currentTimeMillis() - started,
                     "the engine did not initialise")
             }
-            val tts = client!!
+            // NO !! HERE: client was assigned the client a few lines above, so the compiler already
+            // knows it is non-null and an assertion is a warning, which is an error in this project
+            // (run 51312410192: "Unnecessary non-null assertion (!!) on a non-null receiver").
+            val tts = client
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { /* the sound has begun */ }
                 override fun onDone(utteranceId: String?) {
@@ -133,6 +136,9 @@ class EngineSpeakTest {
                 // overridden even though the platform has called the two-arg form since API 21
                 // (run 51310840723: "Class '<anonymous>' is not abstract and does not implement
                 // abstract base class member fun onError(p0: String!)"). TextToSpeech.ERROR is -1.
+                @Deprecated("Deprecated in Java") // the platform calls the two-arg form since API 21;
+                // the annotation is what the compiler requires of an override of a deprecated member, and
+                // EngineCompatTest marks its own the same way.
                 override fun onError(utteranceId: String?) {
                     errorCode.set(TextToSpeech.ERROR)
                     done.countDown()
