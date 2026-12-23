@@ -606,3 +606,33 @@ means ready.
   departure already taken for `audioAttrSet` on 2026-09-03, on the same reasoning
   and at the same site: a flag that describes a client must not outlive the
   client it describes.
+
+#### paramsLocaleNow: the deprecated call that must stay
+
+**Decisions**
+
+- **`TextToSpeech.getLanguage()` stays, deprecated since API 21, and is
+  allowlisted with this reason** (`tools/check/deprecated-allowlist.txt`, entry
+  3). Its body is "No service call, but we're accessing mParams": it returns
+  (language, country, variant) with no binder call at all.
+- **Its replacement is not the same read.** `getVoice().getLocale()` marshals
+  `getVoices()`, about 470 voices on Google TTS, and this runs on the load path
+  right after `setLanguage`, the path the 2026-12-17 commit cleared of exactly
+  that marshal so logging would stop slowing language switching. `getVoice()`
+  also answers null when the params hold no voice name, or the named voice is no
+  longer installed, which would send the caller on to `voiceNow()` and two more
+  marshals where this pays none.
+- **`voiceNow()` is the pair's other half**: it answers `currentVoice` while
+  `currentVoiceKnown`, and asks the client once otherwise.
+
+**Traps**
+
+- **It answers null where `getLanguage` answered the params' locale (2026-12-23).**
+  `getLanguage` reported the client's own locale even with no engine voice behind
+  it; this asks the engine and gives up when the engine has no language, which is
+  the case `getVoice` needs the named voice in the engine's cached list for. Its
+  only caller (`loadVoice`) handles the null, so this is a narrower path, not a
+  crash. It is written down here so nobody "restores" the old behaviour.
+- **`tools/verify/voicenow/run.sh` fails on any increase in the marshal count**,
+  so a future edit that reaches for `getVoice()` here is caught rather than
+  reviewed.

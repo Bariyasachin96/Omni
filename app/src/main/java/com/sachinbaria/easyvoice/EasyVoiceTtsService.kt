@@ -714,29 +714,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             namedBy = 0
             appLoaded = false
         }
-        // The locale of the voice the client's params name, as AOSP wrote it there
-        // (ISO3 language, ISO3 country, variant of that voice), read with
+        // The locale of the voice the client's params name, read with
         // TextToSpeech.getLanguage(), whose body is "No service call, but we're
-        // accessing mParams". Null when there is no client or no connection.
-        //
-        // IT STAYS DEPRECATED ON PURPOSE (2026-12-23). getLanguage() is deprecated
-        // since API 21 in favour of getVoice().getLocale(), but getVoice() is not the
-        // same read: it marshals getVoices (about 470 voices on Google TTS, as this
-        // file says at :1002 and :1980), and this runs on the load path right after
-        // setLanguage, the path the 2026-12-17 commit cleared of exactly that marshal
-        // so logging would stop slowing language switching. getVoice() also answers
-        // null when the params hold no voice name or the named voice is no longer
-        // installed, which would send the caller on to voiceNow() and two more
-        // marshals where this pays none. No current call reads the client's params
-        // without a getVoices marshal, which is the case a deprecated-API allowlist
-        // exists for: this one is allowlisted with that reason, and
-        // tools/verify/voicenow/run.sh fails on any increase in marshal count.
-        // IT ANSWERS NULL WHERE getLanguage ANSWERED THE PARAMS' LOCALE (2026-12-23):
-        // getLanguage reported the client's own locale even with no engine voice
-        // behind it, while this asks the engine and gives up when the engine has no
-        // language - which is the case getVoice needs the named voice in the engine's
-        // cached list for. Its only caller (loadVoice) handles the null, so this is a
-        // narrower path, not a crash; it is written down here so nobody "restores" it.
+        // accessing mParams". It STAYS DEPRECATED ON PURPOSE: its replacement,
+        // getVoice(), marshals the engine's whole voice set on the load path that
+        // was cleared of exactly that marshal. It also answers null where
+        // getLanguage answered the params' locale, and its only caller handles
+        // that. The full reasoning, and why the allowlist names this call, is in
+        // docs/CODE_NOTES.md and tools/check/deprecated-allowlist.txt.
         @Suppress("DEPRECATION")
         fun paramsLocaleNow(): Array<String>? {
             val l = try { tts?.language } catch (_: Exception) { null } ?: return null
