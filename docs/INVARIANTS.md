@@ -2950,3 +2950,22 @@ inside another language. `invariants.sh` #49 checks the build's two proofs by na
 the repository is the source, that a downloaded file and a compiled dictionary are checked before use, that the marker
 follows the check, that an upgrade never wipes the data, and that a voice is marked installed only after its language
 is set up on Piper's thread; #43 checks the core is the same stored zip in xz.
+
+## 70. A log line prints what was observed, never a value we supplied, and a sentinel is visibly a sentinel
+
+Four times on 2026-12-23 a label described something other than what it measured, and each one cost hours of
+investigation before anyone noticed: evidence files named for a scenario they did not come from; the stub engine's own
+line saying "connection lost" when it had never been asked; #50's check counting a comment that contained
+`ahead.set()` as a third publish; and `curLocale`, initialised at `EasyVoiceTtsService.kt:1840` as `localeOf("zxx")`,
+printed as `hi_IN vs zxx` -- our own placeholder reading like a locale the engine had reported. That last one sent
+three readers after a zxx voice in a voice list where no such voice can exist, while the real meaning was "this client
+has no voice name recorded", which AOSP says is what a `setLanguage` that returned early leaves behind.
+
+**The rule, as a class rather than four fixes.** A line the app writes for a reader must say where each value came
+from, and must never print a value the app supplied as though it had been observed. A placeholder is allowed, but it
+says it is one: "no voice name recorded on this client", not a locale that means "undetermined". The reader's question
+is always the same -- did the app do nothing, or did we never ask -- and a line that cannot answer it is a line that
+will be read as evidence for the wrong explanation.
+
+**No check of its own:** this one is read, not grepped. The greppable half of it is already enforced where it can be --
+#32 keeps `.voices` inside three named functions, and #50 keeps a comment from being counted as a publish.
