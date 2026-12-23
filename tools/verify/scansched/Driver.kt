@@ -53,6 +53,10 @@ object EasyVoiceTtsService {
     // process - so the stand-in counts the ask instead, which is the fact the scheduling can be checked against.
     var visibleStarts = 0
     fun startFromVisibleMoment(ctx: Any?) { visibleStarts++ }
+    // THE NOTIFICATION SWITCH (2026-12-23, CI health): the service reads this static when it starts itself, and
+    // the lifted scheduling path reaches that line. Nothing here posts a notification, so the flag is a plain
+    // var the scenarios leave alone; the app's own default is off.
+    var showNotificationFlag = false
 }
 
 object EngineFinder {
