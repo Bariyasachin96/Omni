@@ -666,11 +666,31 @@ fi
 # ---- the verdict -----------------------------------------------------------
 adb logcat -d -s EasyVoice:E > "$OUT/logcat-easyvoice.txt" 2>/dev/null || true
 say ""
+# A GREEN THAT MEASURED NOTHING IS NOT GREEN (2026-12-23). Every scenario's evidence is one of these
+# files, read off the device with run-as; a run whose reads all came back empty proved nothing about the
+# app, and its "the lists agree" would be true of two things it never saw. The count is printed either
+# way, and zero of them is a red of its own.
+read_files=0
+for f in "$OUT"/memory-*.pb; do [ -s "$f" ] && read_files=$((read_files + 1)); done
+say "  the app's persisted list was read back in $read_files scenario window(s)"
+if [ "$read_files" -eq 0 ]; then
+  say "RESULT: RED -- no scenario read the app's persisted list, so nothing here was measured"
+  say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
+  exit 1
+fi
 if [ -n "$fails" ]; then
   say "RESULT: RED"
   say "  failed:$fails"
   [ -n "$notes" ] && say "  notes:$notes"
   say "  evidence is under $OUT/"
+  # THE VERDICT MUST BE READABLE FROM THE COMMIT (2026-12-23). This job's log needs admin rights to
+  # download, so a red said only "The process '/usr/bin/sh' failed with exit code 1" and a person had to
+  # open the browser to learn which scenario lost. The failed scenarios are the annotation.
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    n_red=$(printf '%s' "$fails" | tr ';' '\n' | grep -c . || true)
+    msg=$(printf '%s' "$fails" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
+    echo "::error title=engine scenarios: $n_red red::$(printf '%s' "$msg" | sed -e 's/\r/%0D/g')"
+  fi
   exit 1
 fi
 say "RESULT: GREEN -- in every scenario the app's persisted engine list matched the"
