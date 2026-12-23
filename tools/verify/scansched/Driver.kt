@@ -27,6 +27,10 @@ object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     inline fun debug(tag: String, msg: () -> String) {}
     fun error(tag: String, msg: String) {}
+    // THE SCAN'S OWN LINE IS AT INFO (2026-12-23): the app logs "Scan finished" there
+    // because a debug line reaches only the app's file and not adb logcat, so the stub
+    // has to answer it or the lifted publish cannot compile.
+    fun info(tag: String, msg: String) {}
 }
 open class Context { val applicationContext: Context get() = this }
 class LifecycleOwner

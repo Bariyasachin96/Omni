@@ -82,6 +82,10 @@ class Svc {
         var refusedLasting = false
         var refusedIso3: String? = null
         var refusedWhy: String? = null
+        // THE ONE RESTORE PER EPISODE, AS THE APP KEEPS IT (2026-12-23). The client fix's
+        // "a client that lists no voices buys one restore" reads this field, so the fake
+        // must carry it or the lifted call site cannot compile against this wrapper.
+        var restoreSpent = false
         fun stop() {}
         fun shutdown() {}
         fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
