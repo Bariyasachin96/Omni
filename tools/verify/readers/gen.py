@@ -29,14 +29,4 @@ with open(out, "w", encoding="utf-8") as f:
     f.write(obj("Old", old_src, OLD)); f.write(obj("New", new_src, NEW))
     ut = os.path.join(os.path.dirname(new_src), "UnicodeTables.kt")
     f.write(open(ut, encoding="utf-8").read().split("\n", 1)[1].replace("internal object", "object") + "\n")
-    # THE TABLE IS ALWAYS BESIDE THE GENERATED CODE (2026-12-24). The lifted detection names
-    # UnicodeTables.isLatinCommonInherited now that the app's alias is gone, and the embed above is conditional on
-    # a path that can move. This one is computed from this file, so it cannot be missing: without it the generated
-    # code names an object that is not in the compilation.
-    if "object UnicodeTables" not in open(out, encoding="utf-8").read():
-        _ut = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
-                           "app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt")
-        if os.path.exists(_ut):
-            with open(out, "a", encoding="utf-8") as _f:
-                _f.write(open(_ut, encoding="utf-8").read().split("\n", 1)[1].replace("internal object", "object") + "\n")
     f.write(open(driver, encoding="utf-8").read())
