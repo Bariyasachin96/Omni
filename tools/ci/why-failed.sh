@@ -64,6 +64,18 @@ if grep -qE 'Error reading Zip content from a SeekableByteChannel|An error occur
   exit 0
 fi
 
+# A RATE LIMIT THAT OUTLASTED THE RETRY (2026-12-23). gradle-retry.sh now stops itself at a deadline and
+# exits 75, so a run that never resolved its dependencies ends with "still failing after N attempt(s) on a
+# transient repository failure" instead of looking like a code failure -- and the classifier, which only knew
+# "Could not find", called it UNCLASSIFIED. A 429 is not a hiccup: it answers to being asked again in
+# minutes, and nothing in the tree can ride that out, so it belongs under INFRASTRUCTURE by name.
+if grep -qE 'still failing after [0-9]+ attempt\(s\) on a transient repository failure|status code 429|Too Many Requests' "$LOG"; then
+  say "INFRASTRUCTURE: DEPENDENCY RESOLUTION GAVE UP. A repository rate-limited this runner (429 Too Many
+  Requests) and the retry ran out of attempts or of its deadline. Nothing the app did is in this red.
+  Re-dispatch; if it repeats on the same job, the fix is the dependency cache in build.yml, not a longer wait."
+  grep -m 5 -E 'status code 429|Too Many Requests|still failing after [0-9]+ attempt' "$LOG" || true
+  exit 0
+fi
 if grep -qE 'Could not (find|resolve|GET|HEAD|download)|Connection reset|Read timed out|connect timed out|502 Bad Gateway|503 Service|504 Gateway' "$LOG"; then
   say "INFRASTRUCTURE: a REPOSITORY failure, not your code.
   Check whether the OTHER job in this same run resolved the same classpath --
