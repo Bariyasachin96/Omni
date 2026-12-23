@@ -69,12 +69,22 @@ character *is* a language; it says which languages would explain it.
    instead of a pick out of twelve, which is what it already was.
 
 4. **Punctuation and symbols treated as Latin buffer.** *Core today:*
-   `isLatinBufferCp` counts U+2000-206F, U+20A0-20CF and Latin-1 punctuation as
-   Latin. *Correct:* punctuation belongs to no script; the chunker's buffer rule
-   should read the punctuation table, which it now can. **Recommendation: keep
-   the block in the chunker only as long as the chunker's gate is unchanged, and
-   move it with the span walk.** User impact: chunk grouping only, no voice
-   change measured.
+   `isLatinBufferCp` counts U+2000-206F and U+20A0-20CF as Latin, so punctuation
+   keeps a Latin run together but also flushes a non-Latin run at every comma.
+   *Correct in principle:* punctuation belongs to no script. *Measured, and NOT
+   done:* making punctuation neutral - a third state that leaves the chunker's
+   buffer as it was - changes **35,880 of 202,176 segmenter cases** and pushes the
+   pound-sign count from 270 to 864. The reason is that the buffer has only two
+   states today, Latin and not: a neutral character does not merge runs, it exposes
+   every symbol between two Latin runs as a non-Latin run of its own, so chunking
+   gets finer everywhere. "Hello 😀 world" becomes three chunks - "Hello 😀", " ",
+   "world" - where it was one. That is a different chunker, not a more correct one.
+   **Recommendation: leave the buffer alone until the span walk is in.** The rule
+   that would work needs three states AND a lookahead to the next non-neutral
+   character, so that a neutral character is carried across instead of flushing.
+   That is a change to the chunker's rule with its own measurement, not a table
+   swap, and it should not ride along with a range replacement. The code was
+   written, measured and reverted; the tree is at b37b86b.
 
 5. **Emoji and symbols answer "zz".** *Core today:* a family with no languages.
    *Correct:* they carry no language. **Recommendation: keep - it is already the
