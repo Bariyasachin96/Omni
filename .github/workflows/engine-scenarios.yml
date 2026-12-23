@@ -1,0 +1,175 @@
+name: "Engine scenarios: disabled, back, stopped, uninstalled"
+
+# WHAT THE APP DOES WHEN GOOGLE'S ENGINE IS TURNED OFF, STOPPED OR GONE
+# (owner, 2026-12-23: "turant Google TTS mar jata hai, vo bind hi nahin ho pata").
+#
+# Four scenarios, one at a time, each read from the list the app persists:
+#   1. google-disabled     the engine is turned off before the app ever scans it
+#   2. google-back         it is turned back on, and the app must list it again
+#   3. google-stopped      its process is killed, and the app must still hold it
+#   4. google-uninstalled  it is removed for the user, and the app must drop it
+# The evidence is scan_memory -- the whole scan as JSON in the app's settings store
+# (LangStore.settingsStore, ScanMemory.encode) -- read back off the device with
+# `run-as`, so every verdict comes from the app's own record after a fresh process
+# rather than from a log line. tools/ci/engine-scenarios.sh says what each one
+# asserts; this file only builds the APK and gives it an emulator.
+#
+# DISPATCH ONLY, AND FOR THE SAME REASON AS update-bind.yml: it boots an emulator
+# and builds the app, so it must never fire on a push and never compete with a
+# build.yml round. There is no `push:` trigger on purpose.
+#
+# WHAT GREEN MEANS: in all four states the app's persisted engine list agreed with
+# the list the platform gives, no scan went unfinished inside its window, and the
+# app did not crash. RED means one of those four transitions lost, added or kept an
+# engine it should not have, or the scan never finished -- which is the owner's
+# symptom.
+#
+# WHAT GREEN DOES NOT MEAN, and the script prints it too: a disabled, force-stopped
+# or uninstalled Google engine is a MODEL of his failure, not the failure. On his
+# phone Google is alive, bound, and then refuses every language it used to answer,
+# which is Google's own closed code. Nothing here can make Google refuse a language,
+# so nothing here proves or disproves that last step; it proves the app's half.
+#
+# THE APK IS x86_64 WITH THE INIT SCRIPT piper-emulators.yml USES, and that is not
+# optional: the app's phone ABIs are arm-only, so a normal debug APK would install
+# on this image and fail to load its engine, which would look exactly like the bug
+# this job hunts. The init script swaps :app's ABI filter for the build only;
+# nothing in the tree changes, and ONNX Runtime comes from Maven Central's aar,
+# which carries x86_64.
+#
+# IT IS A DEBUG BUILD, SIGNED WITH THE RUNNER'S GENERATED KEY: no step restores the
+# release keystore or reads its secrets, and nothing here writes a key.
+#
+# WHAT IT CANNOT DO, checked rather than promised: there is no publish, tag or
+# release step in this file, and `permissions: contents: read` means the token could
+# not create one if a step tried. The only artifact it uploads is `artifacts/`, the
+# harness's own evidence; the APK stays in `dist/` and is never uploaded, so nothing
+# here produces an installable file.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-scenarios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine-scenarios:
+    name: Turn Google's engine off, back on, kill it, remove it, and read the app's list
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout the build under test
+        uses: actions/checkout@v7
+        with:
+          path: new
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same reason as build.yml's accessibility job: the emulator needs its
+      # userdata and the hosted runner has been short of disk. Never the JDK.
+      - name: Free disk space for the emulator
+        run: |
+          echo "before:"; df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/local/lib/node_modules || true
+          sudo rm -rf /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/powershell || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af || true
+          echo "after:"; df -h / | tail -1
+
+      - name: "Install NDK, CMake and build-tools"
+        working-directory: new
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+
+      - name: "Clone CLD2 and build the eSpeak data"
+        working-directory: new
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/clone-cld2.sh
+          bash tools/ci/espeak.sh
+
+      - name: "Build the x86_64 debug APK"
+        working-directory: new
+        timeout-minutes: 45
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      # AN APK WITHOUT x86_64 LIBRARIES INSTALLS AND THEN FAILS TO LOAD ITS ENGINE,
+      # which would look exactly like the bug. This is the check that says the build
+      # can be asked the question at all.
+      - name: The APK must carry x86_64 libraries
+        run: |
+          apk=$(ls -1 new/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "apk: $apk"
+          unzip -l "$apk" | grep -E 'lib/[^/]+/libeasyvoice\.so$' || true
+          unzip -l "$apk" | grep -qE 'lib/x86_64/libeasyvoice\.so$' || {
+            echo "::error::this APK carries no x86_64 libraries, so it cannot load its engine on this image and the run would prove nothing"
+            exit 1
+          }
+
+      - name: Stage the APK
+        run: |
+          mkdir -p dist
+          cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
+          ls -l dist
+          sha256sum dist/new.apk | tee dist/SHA256SUMS.txt
+
+      # ONE line: reactivecircus/android-emulator-runner runs each line of its
+      # script as its own `sh -c`, so an if/then across lines is a syntax error.
+      - name: Turn the engine off, back on, kill it, remove it, and read the app's list
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash new/tools/ci/engine-scenarios.sh --apk dist/new.apk --out artifacts
+
+      - name: Upload the evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-scenarios-${{ github.run_number }}
+          path: |
+            artifacts/
+            dist/
+          retention-days: 14
+          if-no-files-found: warn
