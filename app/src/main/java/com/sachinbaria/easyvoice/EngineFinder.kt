@@ -644,15 +644,37 @@ object EngineFinder {
             null
         }
     }
-    fun boundEngineOf(client: TextToSpeech?, expectedPkg: String): String {
-        if (client == null) return expectedPkg
-        val field = currentEngineField ?: return expectedPkg
+    // THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23). boundEngineOf answers the expected
+    // package when the platform will not say which engine a client is on. That is right for the SERVICE --
+    // refusing to speak because a private field became unreadable is worse, and the service has a
+    // reflection-free backstop of its own -- but it is wrong for the SCAN, which is the thing that decides
+    // whether an engine can be listed. A check that fails open on the exact thing it exists to detect is
+    // worse than no check, so the scan asks this instead and treats null as its own answer.
+    fun boundEngineOrNull(client: TextToSpeech?): String? {
+        if (client == null) return null
+        val field = currentEngineField
+        if (field == null) { saidCannotTell(); return null }
         return try {
-            field.get(client)?.toString() ?: expectedPkg
+            (field.get(client) as? String)?.takeIf { it.isNotEmpty() } ?: run { saidCannotTell(); null }
         } catch (ex: Exception) {
-            expectedPkg
+            saidCannotTell(); null
         }
     }
+    @Volatile private var cannotTellSaid = false
+    private fun saidCannotTell() {
+        if (cannotTellSaid) return
+        cannotTellSaid = true
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+            "Scan: this platform will not say which engine a client is bound to (mCurrentEngine is not" +
+                " accessible), so a silent fallback to another engine CANNOT be detected by the scan." +
+                " Said once per process.")
+    }
+    // The SERVICE's answer: the engine it is on, or the one it asked for when the platform will not say.
+    // Refusing to speak is worse than speaking on a client whose engine we cannot name, and the service has a
+    // reflection-free backstop for the fallback itself. The scan uses boundEngineOrNull above, which does not
+    // fail open.
+    fun boundEngineOf(client: TextToSpeech?, expectedPkg: String): String =
+        boundEngineOrNull(client) ?: expectedPkg
     // `seen` is the caller's, so two overlapping scans cannot clear each
     // other's half-built set. It used to be an object-level HashMap that this
     // function cleared on entry, and nothing outside EngineFinder ever read it.
@@ -1418,13 +1440,35 @@ object EngineFinder {
                 }
                 val client = cell[0]
                 val expectedPkg = engines[myIndex].pkg
-                val actualEngine = boundEngineOf(client, expectedPkg)
-                if (actualEngine != expectedPkg || client == null) {
+                if (client == null) {
+                    // No client at all is a transient failure like any other: retry once, then move on.
                     takeOver()
-                    if (retryOrFail("bound to " + actualEngine)) return
+                    if (retryOrFail("no client")) return
                     release()
                     scanNextEngine()
                     return
+                }
+                val actualEngine = boundEngineOrNull(client)
+                if (actualEngine != null && actualEngine != expectedPkg) {
+                    // A SILENT FALLBACK IS FINAL FOR THIS SCAN (owner via main, 2026-12-23). The 3-arg
+                    // constructor falls back to the platform's default engine when the engine asked for will
+                    // not connect, and re-binding with the SAME constructor does exactly the same thing --
+                    // the retry cost two binds and up to 60 s to arrive back here. A transient read failure
+                    // is still retried above; this is not that.
+                    takeOver()
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan of " + expectedPkg + " failed: the platform bound this client to " + actualEngine +
+                            " instead. That is a silent fallback, not a slow engine, so it is not retried --" +
+                            " the same constructor would do the same thing again")
+                    failed.add(myIndex)
+                    release()
+                    scanNextEngine()
+                    return
+                }
+                if (actualEngine == null) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan of " + expectedPkg + ": which engine this client is actually on could not be" +
+                            " read, so a fallback cannot be ruled out here. Reading it anyway.")
                 }
                 // THE TIMEOUT STAYS ARMED while the engine is read: a wedged engine
                 // answers getVoices never, and the walk must still move on.
