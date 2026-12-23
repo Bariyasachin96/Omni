@@ -70,3 +70,19 @@ Each mutation is one targeted edit to a copy of the core -- a threshold moved, a
 filter dropped, a branch inverted -- and the window that owns that function must
 then fail, by name. A mutation that no longer applies exactly once is a failure
 too, so a gate that has rotted cannot report a pass.
+
+## MERGING THIS BRANCH — READ THIS FIRST
+
+Never merge instinct/kotlin-port into instinct/integration wholesale. This branch is BEHIND integration on
+`app/src/main/cpp/tts_engine_core.cpp`, and taking this branch's copy of that file REMOVES the iso-map
+concurrency fix that landed on integration: `g_iso2to3Mutex`, the immutable snapshot, and the
+build-beside-and-swap in `setIsoMap` all disappear, back to a plain `unordered_map`. That is the crash the
+concurrency audit fixed, and a naive merge undoes it silently.
+
+So: merge or cherry-pick only the Kotlin port files and `tools/verify/replay`, and leave
+`app/src/main/cpp/tts_engine_core.cpp` on integration's version. If a port commit needs something from that
+file, rebase the branch onto integration first and resolve that file deliberately, with the iso-map fix intact.
+
+Also: this branch adds lines to `app/src/main/cpp/unicode_tables.h`, which can move the segmenter, and two
+windows run over `buildMixChunks`' chunks. If the chunking moved, the corpus must be re-recorded on the branch
+before its windows mean anything.
