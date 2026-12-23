@@ -30,13 +30,16 @@ name: Piper on the oldest Android
 # here publishes, tags or uploads anything.
 # A workflow_dispatch workflow is only listed in the Actions tab once it exists
 # on the DEFAULT branch, and this one does not: main carries no app code, so the
-# work lives on instinct/integration and its branches. Until this file is on
-# main, a push to this one branch is what starts it -- which is also the right
-# trigger for what it proves, since it is about the code in that push.
+# work lives on instinct/integration and its branches.
+#
+# THE PUSH TRIGGER NAMED A BRANCH THAT DOES NOT EXIST (2026-12-23). It said
+# instinct/piper-compat, which was merged and deleted, so the trigger could never
+# fire again and the workflow looked wired up while being unguarded. It is
+# dispatch-only now, like tts-latency-fp16.yml and piper-emulators.yml; the API
+# dispatch works against a ref for a file that is not on the default branch, so
+# this runs when someone asks for it on the branch they want proven.
 on:
   workflow_dispatch:
-  push:
-    branches: ['instinct/piper-compat']
 
 permissions:
   contents: read

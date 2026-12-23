@@ -23,12 +23,15 @@ name: TTS latency
 
 # DISPATCH NEEDS THE FILE ON THE DEFAULT BRANCH, and this harness lives on its
 # own branch: GitHub refuses a workflow_dispatch for a file main does not have.
-# So a push to this branch runs it -- and only this branch, so once the branch
-# is merged the file stays quiet until it is moved into build.yml.
+# So a push to this branch ran it -- and only this branch.
+#
+# THE TRIGGER NAMED A BRANCH THAT DOES NOT EXIST (2026-12-23). instinct/tts-latency
+# was merged and deleted, so the push trigger could never fire again, and a trigger
+# naming a branch that is gone is a lie in the config whether or not it is harmless.
+# It is dispatch-only now, like tts-latency-fp16.yml and piper-emulators.yml: the
+# API dispatch works against a ref for a file that is not on the default branch (the
+# Actions button does not), so this runs when someone asks for it on a branch.
 on:
-  push:
-    branches:
-      - instinct/tts-latency
   workflow_dispatch:
 
 jobs:
