@@ -49,6 +49,8 @@ cp "$HERE/modegold.cpp" "$WORK/"
 python3 "$HERE/gen.py" "$WORK/svc.kt" "$HERE/Decision.kt" "$WORK/Decision.kt"
 "$KOTLINC" -nowarn "$WORK/Decision.kt" -include-runtime -d "$WORK/decision.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/decision.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 "$WORK/modegold" < "$HERE/corpus.tsv" > "$WORK/chunks.tsv"
 java -Dfile.encoding=UTF-8 -jar "$WORK/decision.jar" < "$WORK/chunks.tsv" > "$WORK/out.tsv"
 if [ "$UPDATE" = "1" ]; then
