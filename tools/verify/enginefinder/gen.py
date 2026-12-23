@@ -4,7 +4,7 @@
 # objects with their own state, against a fake package manager.
 import re, sys
 old, new, driver, out = sys.argv[1:5]
-NAMES = ["attach", "refreshBuiltInEngine", "installedEngines", "queryEngines", "isTtsEngine",
+NAMES = ["attach", "refreshBuiltInEngine", "pickBuiltIn", "installedEngines", "queryEngines", "isTtsEngine",
          "engineLabel", "isSelfEngine", "friendlyName", "scanLabelOf"]
 def lift(text, name):
     m = re.search(r"(?:@JvmStatic\s+)?(?:private\s+)?fun " + name + r"\(", text)

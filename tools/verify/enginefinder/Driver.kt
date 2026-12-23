@@ -43,15 +43,14 @@ class Context(val packageManager: PackageManager) { val applicationContext: Cont
 // differed on exactly that, with "old" and "want" empty and ours naming com.eloq or
 // com.samsung.SMT. So the expectation is derived from the rule now, and a case that
 // disagrees with it is a defect in the code rather than a stale expectation.
-fun expectedBuiltIn(pm: PackageManager): String {
-    val ranked = pm.engines.withIndex()
-        .filter { (_, e) -> e.inMatchAll && e.pkg != BuildConfig.APPLICATION_ID && !e.pkg.startsWith("our.") }
-        .sortedWith(compareByDescending<IndexedValue<Engine>> { it.value.flags and 129 != 0 }
-            .thenByDescending { it.value.priority })
-    ranked.firstOrNull { it.value.pkg.startsWith("com.google.") }?.let { return it.value.pkg }
-    val firstSystem = ranked.firstOrNull { it.value.flags and 129 != 0 } ?: return ""
-    return firstSystem.value.pkg
-}
+// J-51, AS THE CODE STATES IT (2026-12-23): Google's own engine when the package manager lists one, and
+// EMPTY when it does not - an empty answer is not a fallback to the maker's engine. The fallback this used
+// to end with was the behaviour the fix removed.
+fun expectedBuiltIn(pm: PackageManager): String =
+    pm.engines
+        .filter { e -> e.inMatchAll && e.pkg != BuildConfig.APPLICATION_ID && !e.pkg.startsWith("our.") }
+        .sortedWith(compareByDescending<Engine> { it.flags and 129 != 0 }.thenByDescending { it.priority })
+        .firstOrNull { it.pkg.startsWith("com.google.") }?.pkg ?: ""
 
 fun main() {
     val rnd = java.util.Random(9)
