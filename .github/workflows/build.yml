@@ -17,7 +17,12 @@ on:
 # only run that publishes, and a release step killed halfway is worse than a
 # queue. A dispatch never publishes (see the publish step's own guard).
 concurrency:
-  group: build-${{ github.ref }}
+  # THE SHA IS PART OF THE GROUP (2026-12-23). Keyed on the branch alone, a dispatch on a newer commit
+  # cancelled the build already running for an older one -- twice tonight, and one of those was an APK the
+  # owner was waiting for. Two dispatches on the SAME commit still cancel each other, which is the case this
+  # rule was written for; a dispatch on a different commit now queues instead of killing a build that is
+  # nearly done.
+  group: build-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 # ACTION MAJORS, AND WHY THEY MOVED TOGETHER (2026-09-10).
