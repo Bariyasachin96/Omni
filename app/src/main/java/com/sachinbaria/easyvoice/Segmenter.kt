@@ -81,8 +81,14 @@ internal object Segmenter {
     fun isPunctRun(cp: Int): Boolean = isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp)
     fun isJavaSpace(cp: Int): Boolean = isJavaWhitespace(cp)
     fun isEmojiRunChar(cp: Int): Boolean = isEmoji(cp) || cp == 0x200D
+    // AutoTTS counts three symbols as part of a number though Unicode calls them
+    // symbols, not digits: degree (5°), multiplication (3×4), division (6÷2). The
+    // table cannot justify it and the behaviour stays, so they are named here
+    // rather than left as bare code points inside a boolean chain.
+    private val numericSymbols = intArrayOf(0x00B0, 0x00D7, 0x00F7)
+
     fun isNumericCore(cp: Int): Boolean =
-        isDecimalDigit(cp) || cp == 0x00B0 || cp == 0x00D7 || cp == 0x00F7 || isCurrencySymbol(cp)
+        isDecimalDigit(cp) || isCurrencySymbol(cp) || numericSymbols.contains(cp)
     fun isLetterOrDigitForNumberEdge(cp: Int): Boolean = isDecimalDigit(cp) || isLetter(cp)
 
     fun isUnicodeWs(cp: Int): Boolean =

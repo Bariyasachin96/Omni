@@ -63,23 +63,23 @@ internal object FancyFold {
         return UnicodeData.valueOf(UnicodeData.fold, cp, cp)
     }
 
-    // clsCLD2.b's scan: does anything in this text fold? The trigger ranges are
-    // clsCLD2.b's own test on the lead surrogates, moved to code points.
+    // Does anything in this text fold? The two tables are the answer: a code
+    // point folds exactly when one of them maps it to something else. clsCLD2.b
+    // tested the lead surrogate against nine ranges first, as a fast path; those
+    // ranges are a superset of what folds (they carry emoji and symbols that do
+    // not), so asking the tables is exact and no more work than the ranges were.
     fun needs(text: String): Boolean {
         var i = 0
         while (i < text.length) {
             val cp = text.codePointAt(i)
-            if (trigger(cp) || UnicodeData.valueOf(UnicodeData.fold, cp, -1) >= 0) return true
+            if (folds(cp)) return true
             i += Character.charCount(cp)
         }
         return false
     }
 
-    fun trigger(cp: Int): Boolean =
-        (cp in 0x1D400..0x1D7FF) || (cp in 0x1F000..0x1F3FF) || (cp in 0x2102..0x2134) ||
-        (cp in 0xFF10..0xFF5A) || (cp in 0x2460..0x24EA) || (cp in 0x1D00..0x1DBB) ||
-        (cp in 0x262..0x2E3) || (cp in 0x2070..0x209C) ||
-        cp == 0xB9 || cp == 0xB2 || cp == 0xB3 || cp == 0xA730 || cp == 0xA731
+    fun folds(cp: Int): Boolean =
+        mapOf(cp) != cp || UnicodeData.valueOf(UnicodeData.fold, cp, -1) >= 0
 
     fun normalize(text: String): String {
         if (!needs(text)) return text
