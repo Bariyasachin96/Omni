@@ -850,10 +850,14 @@ object EngineFinder {
     // asks the engine for its default instead.
     @JvmStatic fun bestVoiceFor(pkg: String, locale: java.util.Locale): android.speech.tts.Voice? {
         val known = knownVoices[pkg] ?: return null
-        val lang = locale.cachedIso3Language() ?: return null
+        // NO ELVIS HERE (2026-12-23): cachedIso3Language() is declared non-null and throws when the locale has no
+        // three-letter code, so "?: return null" is dead code and -Werror rejects it. A language that cannot be
+        // named answers "no recorded voice" rather than taking the load path down with it.
+        val lang = try { locale.cachedIso3Language() } catch (_: Exception) { return null }
         var best: ScanMemory.SavedVoice? = null
         for (saved in known) {
-            if (saved.locale.cachedIso3Language() != lang) continue
+            val savedLang = try { saved.locale.cachedIso3Language() } catch (_: Exception) { continue }
+            if (savedLang != lang) continue
             val held = best
             if (held == null || betterVoice(saved, held)) best = saved
         }
