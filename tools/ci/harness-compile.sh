@@ -38,6 +38,25 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
+
+# THE FLOOR, CHECKED WHERE IT IS USED (2026-12-23, CI health). The header above says "a JDK (17 or newer)" and
+# for an afternoon that was untrue: CI ran 21, two harnesses used Locale.of (Java 19+), and every machine at the
+# stated floor failed to compile them while CI stayed green. A requirement written in a comment is not a
+# requirement. This one is checked, and the workflow now runs at 17 rather than above it, so the floor is the
+# version that actually has to pass - a harness that reaches for a newer API fails on the commit that adds it
+# instead of on a developer's machine a week later.
+if ! command -v java >/dev/null 2>&1; then
+  echo "harness compile: java is not on PATH; the harnesses need a JDK 17 or newer" >&2
+  exit 1
+fi
+JAVA_MAJOR=$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p' | head -1)
+case "$JAVA_MAJOR" in ''|*[!0-9]*) JAVA_MAJOR=0 ;; esac
+if [ "$JAVA_MAJOR" -lt 17 ]; then
+  echo "harness compile: java $JAVA_MAJOR is on PATH and the harnesses need 17 or newer" >&2
+  [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=harness compile: the JDK is too old::java $JAVA_MAJOR is on PATH; the harnesses need 17 or newer"
+  exit 1
+fi
+echo "== java: $JAVA_MAJOR (the floor is 17, and the workflow runs here, so this is the version that has to pass)"
 FILTER=${1:-}
 TIMEOUT=${EV_COMPILE_TIMEOUT:-900}
 fail=0

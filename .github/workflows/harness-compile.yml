@@ -56,10 +56,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
-          # 21, the JDK the other jobs use. The harnesses ask kotlinc for
-          # -jvm-target 17, which this compiles.
+          # 17, THE FLOOR ITSELF (2026-12-23, CI health), not the JDK the other jobs use. This job used to run 21
+          # while tools/ci/harness-compile.sh promised "a JDK (17 or newer)", and two harnesses quietly reached
+          # for Locale.of - Java 19+ - so the gate was green here and unbuildable on every machine at the floor
+          # it claimed. Running the gate AT the floor is what makes that promise true: a harness that uses a
+          # newer API now fails on the commit that adds it. The harnesses still ask kotlinc for -jvm-target 17.
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - name: the harnesses' tools, from the version catalog
         run: bash tools/bootstrap.sh --harness-tools
       # Two harnesses read the repo's own build inputs rather than a library:
