@@ -5671,6 +5671,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val finalPitch  = sysPitch * (voiceParams[1] / 100.0f)
             val finalVolume = requestVolume * (voiceParams[2] / 100.0f)
             tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)
+            // ONE LINE PER UTTERANCE, AND IT ANSWERS THE QUESTION THREE OF US ARGUED ABOUT (owner via main,
+            // 2026-12-23): which voice is speaking and at what rate. It reads only values already in hand - the
+            // requested variant, the voice this client is KNOWN to hold, and the rate/pitch multipliers - so it
+            // adds no binder call: asking the client for its voice (voiceNow) would marshal the whole voice list
+            // on the speaking path, which is the cost this app has spent the day removing. The ENGINE'S OWN
+            // OUTPUT RATE IS NOT PRINTABLE from a chained client - the engine plays its own audio - so the line
+            // prints the callback rate we would declare for our own sound, and says so.
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                "utterance voice: requested=" + wrapper.voiceName.ifEmpty { "*Default" } +
+                    " client=" + (wrapper.currentVoice?.name ?: "no voice recorded") +
+                    " locale=" + (wrapper.currentVoice?.locale?.toString() ?: "unset") +
+                    " rate=" + finalRate + " pitch=" + finalPitch + " callbackRate=" + callbackRate +
+                    " (the engine's own output rate is not readable from a chained client)"
+            }
             val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
             val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
             val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
