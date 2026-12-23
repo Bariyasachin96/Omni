@@ -10,7 +10,14 @@
 # must be the best the store allows at that moment - and the cost lines printed
 # beside it are the trade, not a failure.
 set -euo pipefail
-REF=${1:-HEAD}
+# THE OLD ARM MUST BE CODE THAT STILL HAS THE 800 ms CACHE (2026-12-23). The harness
+# compares the cached answer against the whole read, so with the rework in the tree a
+# default of HEAD made the old arm the new code and the driver's own reference to
+# fgPkgCache stopped compiling - which is how the compile gate found this: a harness
+# whose default cannot build is a harness that has gone dark. 7c211735 is the last
+# commit before the rework removed the cache; it is pinned rather than named HEAD so
+# the harness keeps meaning the same thing as the tree moves on.
+REF=${1:-7c211735}
 N=${2:-20000}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -19,6 +26,13 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-fgquery${EV_NEG:+-$EV_NEG}
 rm -rf "$WORK"; mkdir -p "$WORK"
 SVC=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 git -C "$ROOT" show "$REF:$SVC" > "$WORK/Old.kt"
+# AND SAY SO PLAINLY WHEN THE OLD ARM IS THE WRONG CODE, rather than failing as a
+# compile error: the message below is what a reader needs.
+if ! grep -q 'fgPkgCache' "$WORK/Old.kt"; then
+  echo "the ref $REF has no fgPkgCache, so it is not the code this harness compares against;" >&2
+  echo "pass a commit from before the J-24 rework (default 7c211735)" >&2
+  exit 2
+fi
 python3 "$HERE/gen.py" "$WORK/Old.kt" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }

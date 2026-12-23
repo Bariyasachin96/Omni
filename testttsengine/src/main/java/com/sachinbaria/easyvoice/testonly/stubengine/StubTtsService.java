@@ -110,7 +110,10 @@ public class StubTtsService extends TextToSpeechService {
     @Override
     protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback) {
         int rate = 8000;
-        int ok = callback.start(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        // SynthesisCallback.start(sampleRateInHz, audioFormat, channelCount): the second
+        // argument is the ENCODING, not the channel mask. Lint's WrongConstant caught the
+        // first version of this line passing CHANNEL_OUT_MONO where the format belongs.
+        int ok = callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1);
         if (ok != TextToSpeech.SUCCESS) {
             callback.error();
             return;

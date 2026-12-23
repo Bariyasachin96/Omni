@@ -132,7 +132,23 @@ mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
   adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  # THE LAUNCH'S OWN ANSWER IS KEPT (2026-12-23). It used to be thrown away, so a
+  # scenario whose app never started could not say whether the start failed or the app
+  # died after it - which is exactly what the first run could not tell.
+  local out
+  out=$(adb shell am start -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -2)
+  say "  launch: $(printf '%s' "$out" | tr '\n' ' ')"
+}
+# EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
+# never asked for a scan" and nothing about why; with it the crash, the ANR or the
+# permission refusal is in the artifact. -b all so a crash buffer counts.
+dump_logcat() {
+  local name=$1
+  adb logcat -d -b all > "$OUT/logcat-$name.txt" 2>/dev/null || true
+  if grep -qE "FATAL EXCEPTION|Process: $PKG" "$OUT/logcat-$name.txt" 2>/dev/null; then
+    say "  THE APP CRASHED in this window:"
+    grep -A6 -m1 "FATAL EXCEPTION" "$OUT/logcat-$name.txt" | sed 's/^/    /'
+  fi
 }
 # TalkBack is what binds the default engine on this image; without it the app's TTS
 # service may never start and no scan is ever owed.
@@ -190,6 +206,16 @@ assert_set() {
   if [ -z "$got" ]; then say "    (none)"; else printf '%s\n' "$got" | sed 's/^/    /'; fi
   say "  the platform lists:"
   if [ -z "$want" ]; then say "    (none)"; else printf '%s\n' "$want" | sed 's/^/    /'; fi
+  # BOTH EMPTY IS NOT AGREEMENT (2026-12-23). The first run's scenario 1 disabled the
+  # image's only engine, so the platform listed nothing and the app persisted nothing:
+  # "the two sets agree" was true and proved nothing. An empty platform set is reported
+  # as what it is, and the scenario is not counted as evidence either way.
+  if [ -z "$(printf '%s' "$want" | tr -d '[:space:]')" ]; then
+    say "  NOTE: the platform lists no TTS engine at all, so this comparison cannot say"
+    say "        whether the app follows the platform - both lists being empty proves nothing."
+    notes="$notes $name-the-platform-listed-no-engine-so-the-comparison-proves-nothing;"
+    return 0
+  fi
   local missing extra
   missing=$(comm -23 <(printf '%s\n' "$want" | sed '/^$/d' | sort -u) <(printf '%s\n' "$got" | sort -u))
   extra=$(comm -13 <(printf '%s\n' "$want" | sed '/^$/d' | sort -u) <(printf '%s\n' "$got" | sort -u))
@@ -248,7 +274,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails google-disabled-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-disabled-no-scan-started;"; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s (a scan that never finished looks like this)"; fails="$fails google-disabled-list-not-written;"; fi
 mem_read "$OUT/memory-1-disabled.pb"
 say "  Google in the persisted list: $(mem_engines "$OUT/memory-1-disabled.pb" | grep -cx "$GOOGLE" || true)"
@@ -258,6 +284,7 @@ if mem_engines "$OUT/memory-1-disabled.pb" | grep -qx "$GOOGLE"; then
 fi
 assert_set google-disabled "$(platform_set)" "$OUT/memory-1-disabled.pb"
 no_crash google-disabled
+dump_logcat google-disabled
 
 # ==========================================================================
 # 2. THE ENGINE IS TURNED BACK ON, AND THE APP MUST PICK IT UP AGAIN
@@ -276,7 +303,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails google-back-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-back-no-scan-started;"; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-back-list-not-written;"; fi
 mem_read "$OUT/memory-2-back.pb"
 if mem_engines "$OUT/memory-2-back.pb" | grep -qx "$GOOGLE"; then
@@ -287,6 +314,7 @@ else
 fi
 assert_set google-back "$(platform_set)" "$OUT/memory-2-back.pb"
 no_crash google-back
+dump_logcat google-back
 
 # ==========================================================================
 # 3. THE ENGINE'S PROCESS IS KILLED, AND THE APP MUST STILL HOLD IT
@@ -299,7 +327,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails google-stopped-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-stopped-no-scan-started;"; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-stopped-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
 mem_read "$OUT/memory-3-stopped.pb"
 if mem_engines "$OUT/memory-3-stopped.pb" | grep -qx "$GOOGLE"; then
@@ -323,6 +351,7 @@ else
 fi
 assert_set google-stopped "$(platform_set)" "$OUT/memory-3-stopped.pb"
 no_crash google-stopped
+dump_logcat google-stopped
 
 # ==========================================================================
 # 4. THE ENGINE IS REMOVED FOR THE USER, AND THE APP MUST DROP IT
@@ -341,7 +370,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails google-uninstalled-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-uninstalled-no-scan-started;"; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-uninstalled-list-not-written;"; fi
 mem_read "$OUT/memory-4-uninstalled.pb"
 if mem_engines "$OUT/memory-4-uninstalled.pb" | grep -qx "$GOOGLE"; then
@@ -352,6 +381,7 @@ else
 fi
 assert_set google-uninstalled "$(platform_set)" "$OUT/memory-4-uninstalled.pb"
 no_crash google-uninstalled
+dump_logcat google-uninstalled
 # PUT THE IMAGE BACK, so a later run of anything else on this device starts from the
 # image it expects. Failure here is recorded, not fatal to the verdict.
 adb shell pm install-existing --user 0 "$GOOGLE" >/dev/null 2>&1 || true
@@ -400,7 +430,7 @@ else
   before=$(mem_stat)
   app_stop
   app_launch
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-empty-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-empty-no-scan-started;"; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
   mem_read "$OUT/memory-5-stub-empty.pb"
   if mem_engines "$OUT/memory-5-stub-empty.pb" | grep -qx "$STUB"; then
@@ -411,6 +441,7 @@ else
   fi
   assert_set stub-empty "$(platform_set)" "$OUT/memory-5-stub-empty.pb"
   no_crash stub-empty
+dump_logcat stub-empty
 
   # ---- 6. THE INIT NEVER ANSWERS, AND THE APP MUST NAME THE SILENCE (J-21) --
   say ""
@@ -435,6 +466,7 @@ else
     fails="$fails stub-slow-the-app-process-died;"
   fi
   no_crash stub-slow
+dump_logcat stub-slow
 
   # ---- 7. AN ENGINE MID-UPDATE SURVIVES A PROCESS RESTART (J-12's device test)
   say ""
@@ -444,7 +476,7 @@ else
   before=$(mem_stat)
   app_stop
   app_launch
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-mid-update-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-mid-update-no-scan-started;"; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
   mem_read "$OUT/memory-7-before-update.pb"
   if mem_engines "$OUT/memory-7-before-update.pb" | grep -qx "$STUB"; then
@@ -462,7 +494,7 @@ else
   say "  the stub was reinstalled over itself and the app force-stopped"
   adb logcat -c || true
   app_launch
-  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-mid-update-restart-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-mid-update-restart-no-scan-started;"; fi
   sleep 20
   mem_read "$OUT/memory-7-after-restart.pb"
   if mem_engines "$OUT/memory-7-after-restart.pb" | grep -qx "$STUB"; then
@@ -482,6 +514,7 @@ else
     notes="$notes stub-mid-update-the-dumpsys-read-was-empty;"
   fi
   no_crash stub-mid-update
+dump_logcat stub-mid-update
 
   # ---- 8. THE ENGINE IS REMOVED WHILE THE APP WAITS ON IT (J-21) ----------
   say ""
@@ -507,6 +540,7 @@ else
     fails="$fails stub-uninstalled-the-app-process-died;"
   fi
   no_crash stub-uninstalled
+dump_logcat stub-uninstalled
 fi
 
 # ---- the verdict -----------------------------------------------------------
