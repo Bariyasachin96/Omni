@@ -25,6 +25,22 @@ LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 
 say() { echo "::warning::$1"; echo; echo "=============================================================="; echo "  $1"; echo "=============================================================="; }
 
+# A PUBLISH THAT FAILED (2026-12-23). The producer trace's last step pushes the run's lines back onto its
+# branch. When that push is rejected the job ends red for a reason that has nothing to do with what it
+# measured, and the numbers the run existed for are simply not on the branch -- the worst kind, because the
+# run looks done. It is read from EV_STEP_LOG when the workflow writes the push's output to one
+# (`git push 2>&1 | tee /tmp/ev-push.log` and EV_STEP_LOG=/tmp/ev-push.log), and from the Gradle log
+# otherwise, because a step that runs inside it lands there.
+STEPS=${EV_STEP_LOG:-}
+pushlog() { [ -n "$STEPS" ] && [ -s "$STEPS" ] && cat "$STEPS"; printf '\n'; cat "$LOG"; }
+if pushlog | grep -qE '! \[rejected\]|failed to push some refs|remote: error: GH006|protected branch hook declined|non-fast-forward'; then
+  say "INFRASTRUCTURE: the PUBLISH failed, so this run's numbers are NOT on the branch. Nothing the app did
+  is in this red. Fetch the branch, rebase the run's commit onto it and re-run; the measurement itself was
+  probably fine and its result was lost."
+  pushlog | grep -m 5 -E '! \[rejected\]|failed to push some refs|GH006|protected branch|non-fast-forward' || true
+  exit 0
+fi
+
 if [ ! -s "$LOG" ]; then
   say "GRADLE NEVER RAN. The failure is BEFORE it -- a setup step, the shell that
   runs the emulator action's script, the SDK install, or the emulator itself.
