@@ -1416,12 +1416,32 @@ Verified by `tools/verify/toiso3` over every code the app meets. No alternative
 exists below API 36.
 **State** NOT A JUGAAD (2026-12-23): `Locale.of` exists only on Android 16+, and `Locale.Builder` rejects the three-letter country codes engines actually send, so the deprecated constructor is the only call that works below API 36. Verified by `tools/verify/toiso3`.
 
-### J-34 — The deprecated `PackageManager` overloads
-**Where** `PerAppScreens.kt:137`, `:158`
-`queryIntentActivities(intent, 0)` and `getApplicationInfo(pkg, 0)` below API 33,
-the flag forms above it. minSdk is 24 (`docs/android-floor.md`), so the old
-overloads are the only ones that exist on the phones the app supports.
-**State** NOT A JUGAAD (2026-12-23): the flag forms of both calls arrive at API 33 and minSdk is 24, so the old overloads are the only ones that exist on the phones the app supports (`docs/android-floor.md`).
+### J-34 — The `PackageManager` int-flags overloads (they are not deprecated)
+**Where** `PerAppScreens.kt:139` (`queryIntentActivities(intent, 0)`), `:156`
+(`getApplicationInfo(pkg, 0)`), `EngineFinder.kt:1016` (`isInstalled`),
+`ConfigurationScreen.kt:241` (`resolveActivity(intent, 0)`),
+`EasyVoiceTtsService.kt:3060` (`resolveService(intent, 0)`)
+**What it was** the entry read the int-flags calls as deprecated-at-33 and kept a
+guarded branch to the `ResolveInfoFlags`/`ApplicationInfoFlags` forms above Android
+13, with two `@Suppress("DEPRECATION")` on the int calls below it.
+**THE ENTRY WAS WRONG, AND SO WAS THE CODE IT DESCRIBED (2026-12-23).** Read in
+AOSP's `PackageManager.java` (`refs/heads/main`), none of these overloads carries
+`@Deprecated` - not `queryIntentActivities(Intent, int)`, not
+`getApplicationInfo(String, int)`, not `resolveActivity`, not `resolveService` - and
+the flags form's own javadoc says what it is for: "use
+`queryIntentActivities(Intent, ResolveInfoFlags)` **when long flags are needed**".
+Flags 0 is not a long flag. The two suppressions suppressed nothing, and the same
+int call with no suppression already compiled in this module (`EngineFinder.isInstalled`
+is `getApplicationInfo(pkg, 0)`), which is what settled it beyond the source reading.
+**How it is fixed (2026-12-23)** the guarded branch and its two helpers
+(`queryActivities33`, `applicationInfo33`) are gone: one call, the one that exists on
+every level this app installs on. Two suppressions leave the tree with them, so the
+deprecated-API gate now covers 14 rather than 16, and the allowlist entry that
+justified them is deleted rather than left describing a rule that was never true.
+Behaviour is unchanged - flags 0 in both forms - and the three other int-form calls
+in the module were already made this way.
+**State** NOT A JUGAAD (2026-12-23): the call was never deprecated; the duplication
+that stood beside it is deleted.
 
 ### J-35 — The deprecated `onError(String)` overrides
 **Where** `EasyVoiceTtsService.kt:5541`, `:5849-5850`, `VoiceSetupActivity.kt:110`

@@ -132,10 +132,18 @@ fun launcherApps(ctx: Context): List<Pair<String, String>> = AppNames.launcherAp
 private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val found = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) queryActivities33(pm, intent)
-        else @Suppress("DEPRECATION") pm.queryIntentActivities(intent, 0)
-    } catch (_: Throwable) { emptyList() }
+    // ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23).
+    // This used to branch at API 33 for the ResolveInfoFlags form, on the belief that
+    // the int form was deprecated there. It is not: read in AOSP's PackageManager.java
+    // (refs/heads/main), neither queryIntentActivities(Intent, int) nor
+    // getApplicationInfo(String, int) carries @Deprecated, and the flags form's own
+    // javadoc says what it is for - "use queryIntentActivities(Intent,
+    // ResolveInfoFlags) when long flags are needed". Flags 0 is not a long flag, and
+    // the same int call with no suppression already compiled in this module
+    // (EngineFinder.isInstalled, ConfigurationScreen's resolveActivity), which is what
+    // settled it. So the branch and its two helpers are gone rather than kept beside
+    // a call that never needed them.
+    val found = try { pm.queryIntentActivities(intent, 0) } catch (_: Throwable) { emptyList() }
     // In the phone language's alphabetical order: java.text.Collator, as the
     // language list is sorted (LangStore.sortedByName), not lowercased text
     // compared character by character, which put every accented or non-Latin
@@ -153,22 +161,7 @@ private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
 // memory, see AppNames).
 fun appLabel(pm: PackageManager, pkg: String): String = AppNames.label(pm, pkg)
 private fun readAppLabel(pm: PackageManager, pkg: String): String =
-    try {
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) applicationInfo33(pm, pkg)
-            else @Suppress("DEPRECATION") pm.getApplicationInfo(pkg, 0)
-        pm.getApplicationLabel(info).toString()
-    } catch (_: Throwable) { pkg }
-
-// THE API-33 FORMS (2026-11-11): from Android 13 PackageManager takes its flags
-// as ResolveInfoFlags / ApplicationInfoFlags and the int overloads are
-// deprecated. Flags 0 in both, so the answer is the same; each call sits in its
-// own method, the shape the platform's own compat classes use.
-@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun queryActivities33(pm: PackageManager, intent: Intent): List<android.content.pm.ResolveInfo> =
-    pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
-@androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun applicationInfo33(pm: PackageManager, pkg: String): android.content.pm.ApplicationInfo =
-    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+    try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { pkg }
 
 // A language's name: the row's (the language index), else the language's own
 // (kept per phone language), both from memory (2026-11-19); its code at worst.
