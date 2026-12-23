@@ -97,6 +97,16 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # THE SEGMENTER IS THE PATH THE SMART-NUMBER KEYWORD CACHE SITS ON (J-48,
+      # 2026-12-23). Its harness builds AutoTTS's own Java, compiles our slice of
+      # tts_engine_core.cpp with g++, and diffs both over 202,176 cases - so it needs a
+      # JDK and goes straight after this step, before the SDK, the NDK and Gradle. It is
+      # the proof that keying the keyword cache on the hints moved no segmentation, and
+      # it is the only proof of that path: no other workflow runs it.
+      - name: The segmenter still matches AutoTTS over 200,000 cases
+        timeout-minutes: 15
+        run: bash tools/verify/segmenter/run.sh
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
