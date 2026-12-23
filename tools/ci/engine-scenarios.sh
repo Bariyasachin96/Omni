@@ -84,6 +84,23 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 PREFS=files/datastore/easy_voice_settings.preferences_pb
 
 say() { printf '%s\n' "$*"; }
+# THE STUB'S CHAIN, PROVED RATHER THAN ASSUMED (2026-12-23). "The app does not list the stub engine" and "the
+# stub was never installed" look identical from outside, and no run has ever separated them. Four facts, in
+# order, each a command's own answer: the app is installed, the stub is installed, the platform lists the stub
+# as a TTS engine, and the app's own persisted list has it. If the first three are yes and the last is no, that
+# is the defect the owner reported; if the stub is not installed, nothing about the app has been tested.
+stub_chain() {
+  local app_inst stub_inst pm_n last app_n
+  app_inst=$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | head -1)
+  stub_inst=$(adb shell pm path "$STUB" 2>/dev/null | tr -d '\r' | head -1)
+  pm_n=$(engines_now | grep -cx "$STUB" 2>/dev/null || true)
+  last=$(ls -1t "$OUT"/memory-*.pb 2>/dev/null | head -1)
+  app_n=0
+  [ -n "$last" ] && app_n=$(mem_engines "$last" | grep -cx "$STUB" 2>/dev/null || true)
+  printf 'app-installed[%s] stub-installed[%s] platform-lists-stub[%s] app-lists-stub[%s]' \
+    "$([ -n "$app_inst" ] && echo yes || echo no)" \
+    "$([ -n "$stub_inst" ] && echo yes || echo no)" "${pm_n:-0}" "${app_n:-0}"
+}
 # THE LAST WORDS BEFORE IT WENT (2026-12-23). A process that vanishes with no FATAL still leaves something in
 # logcat - a lowmemorykiller line, an ANR, a native abort - and the artifacts that hold it need admin rights to
 # download, so the next run is the only cheap chance to catch it. Thirty lines is what an annotation carries.
@@ -149,48 +166,39 @@ mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
   adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
-  # STOP, WAIT UNTIL IT IS REALLY GONE, THEN START (2026-12-23). Run 51259268925 answered every launch after
-  # the first with "am start ... Warning: Activity not started, intent has been delivered to currently running
-  # top-most instance": the app was already there, so the launch was not cold and the six scenarios behind it
-  # measured nothing. The force-stop was already here, but it returns before the process is gone - and the
-  # platform re-binds the engine it has just been told is the default synth, which starts the process again -
-  # so `am start` found it running. The stop is now followed by a bounded wait on pidof, and a process that
-  # will not die is reported as ITS OWN fault rather than as a launch that produced nothing.
   app_stop
-  local pid="" i
-  for i in $(seq 1 40); do
-    pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
-    [ -z "$pid" ] && break
-    sleep 0.25
-  done
-  if [ -n "$pid" ]; then
-    LAUNCH_SURVIVED=$pid
-    say "  FAIL: the app's process ($pid) survived the force-stop; nothing launched here can be cold"
-  else
-    LAUNCH_SURVIVED=""
-  fi
-  # THE LAUNCH'S OWN ANSWER IS KEPT (2026-12-23). It used to be thrown away, so a
-  # scenario whose app never started could not say whether the start failed or the app
-  # died after it - which is exactly what the first run could not tell.
+  # THE PID IS OBSERVED, NOT CAUSED (2026-12-23). Two runs died on the same inference: this function used to
+  # assume that its own `am start` produced the process, so when the platform re-bound the engine it had just
+  # been told is the default synth - restarting the app between the force-stop and the start - `am start`
+  # answered "delivered to currently running top-most instance" and the scenario was called a launch failure
+  # even though a genuinely cold process was already there. A cold process is a NEW pid, whoever started it.
+  # So: stop, ask for the activity, then wait for a pid that is not the previous scenario's. Its own answer is
+  # still recorded and printed, but it is evidence, not the assertion.
   local out
   out=$(adb shell am start -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -2)
   LAUNCH_SAID=$(printf '%s' "$out" | tr '\n' ' ')
   say "  launch: $LAUNCH_SAID"
-  # THE RESTART IS ASSERTED, NOT ASSUMED (2026-12-23). A scenario that silently reattached to
-  # the previous process looked exactly like a scenario whose app never scanned - the same trap
-  # as the pieces-0 line: a result that measured nothing. The pid is waited for, recorded, and
-  # compared with the previous scenario's; a launch that did not produce a new one fails the
-  # scenario by name instead of being read as the app's silence.
-  pid=""
-  for i in $(seq 1 20); do
+  local pid="" i
+  for i in $(seq 1 60); do
     pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
-    [ -n "$pid" ] && break
+    [ -n "$pid" ] && [ "$pid" != "${LAST_PID:-}" ] && break
     sleep 0.5
   done
   LAUNCH_REUSED=0
-  if [ -n "$pid" ] && [ "$pid" = "${LAST_PID:-}" ]; then LAUNCH_REUSED=1; fi
+  if [ -z "$pid" ]; then
+    LAUNCH_SURVIVED=""
+    say "  the app's pid: none (no process appeared in 30 s)"
+  elif [ "$pid" = "${LAST_PID:-}" ]; then
+    # THE PROCESS NEVER CHANGED: that is its own fault, named -launch-not-cold, not a launch that produced
+    # nothing. The two have different fixes and a scenario must not report the wrong one.
+    LAUNCH_SURVIVED=$pid
+    LAUNCH_REUSED=1
+    say "  the app's pid: $pid (SAME AS THE PREVIOUS SCENARIO: the process never changed)"
+  else
+    LAUNCH_SURVIVED=""
+    say "  the app's pid: $pid (new)$( [ -n "${LAST_PID:-}" ] && printf ' (was %s)' "$LAST_PID")"
+  fi
   LAST_PID=$pid
-  say "  the app's pid: ${pid:-none}$( [ "$LAUNCH_REUSED" = 1 ] && printf ' (SAME AS THE PREVIOUS SCENARIO)')"
 }
 # EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
 # never asked for a scan" and nothing about why; with it the crash, the ANR or the
@@ -721,6 +729,8 @@ if [ -n "$fails" ]; then
   say "  failed:$fails"
   [ -n "$notes" ] && say "  notes:$notes"
   say "  evidence is under $OUT/"
+  say "  the stub's chain: $(stub_chain)"
+  details="$details stub-chain[$(stub_chain)]"
   # THE VERDICT MUST BE READABLE FROM THE COMMIT (2026-12-23). This job's log needs admin rights to
   # download, so a red said only "The process '/usr/bin/sh' failed with exit code 1" and a person had to
   # open the browser to learn which scenario lost. The failed scenarios are the annotation.
@@ -743,3 +753,4 @@ say "  model of the owner's failure, not the failure. Google coming back and ref
 say "  every language is Google's own code; only his phone shows that."
 [ -n "$notes" ] && say "  notes:$notes"
 say "  evidence is under $OUT/"
+say "  the stub's chain: $(stub_chain)"
