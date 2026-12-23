@@ -161,26 +161,31 @@ fun main() {
         check("S1 engine ready after its restore", w.state == 2)
         check("S1 the walk finished (startup scan ran)", s.scanned == 1)
     }
-    // S2: a restore fails with the process up; a language asks: ONE more, never per utterance.
+    // S2: a refresh fails with the process up; a language asks and the client is
+    // refreshed again -- there is no budget any more (owner, 2026-12-23: one client,
+    // and on anything happening it refreshes). What stays bounded is the storm:
+    // nothing more while a refresh is in flight, and nothing at all once the engine
+    // is ready. The old assertions counted the budget (one more, then an event gave
+    // it back); that rule is gone, so what is asserted here is where a refresh
+    // happens and where none does.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
-        TextToSpeech.built[0].listener.onInit(TextToSpeech.ERROR)                    // -> restore #1
-        TextToSpeech.built[1].listener.onInit(TextToSpeech.ERROR)                    // restore fails, process up
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.ERROR)                    // -> refresh #1
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.ERROR)                    // the refresh fails, process up
         val w = s.enginePool[0]
-        check("S2 failed restore leaves it waiting", w.state == -1 && TextToSpeech.built.size == 2)
+        check("S2 a failed refresh leaves it waiting", w.state == -1 && TextToSpeech.built.size == 2)
         s.recoverEngineNotReadyMain(G)                                               // a language needs it
-        check("S2 a language gets one more restore", TextToSpeech.built.size == 3)
-        TextToSpeech.built[2].listener.onInit(TextToSpeech.ERROR)
-        repeat(5) { s.recoverEngineNotReadyMain(G) }
-        check("S2 no restore per utterance after that", TextToSpeech.built.size == 3, "clients=${TextToSpeech.built.size}")
-        s.onEngineProcessBack(G)                                                     // an event
-        check("S2 an event gives the restore back", TextToSpeech.built.size == 4)
-        TextToSpeech.built[3].listener.onInit(TextToSpeech.ERROR)                    // fails again
-        s.recoverEngineNotReadyMain(G)
-        check("S2 the event also gave back the one extra restore", TextToSpeech.built.size == 5)
-        TextToSpeech.built[4].listener.onInit(TextToSpeech.SUCCESS)
-        check("S2 engine ready", w.state == 2)
+        check("S2 a language refreshes the client again", TextToSpeech.built.size == 3,
+            "clients=${TextToSpeech.built.size}")
+        repeat(4) { s.recoverEngineNotReadyMain(G) }                                 // while that refresh is in flight
+        check("S2 nothing more while a refresh is in flight", TextToSpeech.built.size == 3,
+            "clients=${TextToSpeech.built.size}")
+        TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
+        check("S2 engine ready after its refresh", w.state == 2)
+        repeat(5) { s.recoverEngineNotReadyMain(G) }                                 // once it is ready
+        check("S2 no restore per utterance once it is ready", TextToSpeech.built.size == 3,
+            "clients=${TextToSpeech.built.size}")
     }
     // S3: the engine is updated while we run: death, then its process comes back.
     scenario {
@@ -307,19 +312,29 @@ fun main() {
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S12 engine ready from the system's start", w.state == 2 && !w.processGone)
     }
-    // S13: a ready client whose session went away refuses to speak; the load
-    // before it made no call (the voice was already in place). Dead -> restored.
+    // S13: a refusal from a client that answers, and from one whose session went
+    // away: BOTH refresh (owner, 2026-12-23 -- a sentence that did not speak is the
+    // plainest evidence of a stale client; this used to answer "kept" for the first
+    // one, and a client that answered every call and spoke nothing was never
+    // refreshed). Both shapes refresh; the keep that remains in the app belongs to
+    // setLanguage answering "not available" (setLanguageFailed), which prefetch's
+    // patched run covers, not this one.
     scenario {
         val s = fresh(); val w = readyWithKeepAlive(s)
         val c = TextToSpeech.built[0]
         c.voices = mutableSetOf("v")
         s.speakRefused(w, c, "refused to speak")
-        check("S13 a connected client that refused this request is kept", w.state == 2 && TextToSpeech.built.size == 1)
-        c.voices = null
-        s.speakRefused(w, c, "refused to speak")
-        check("S13 a silent client that refused to speak is restored", TextToSpeech.built.size == 2 && w.state == 1 && settled { c.shut },
+        check("S13 a client that answers and did not speak is refreshed",
+            TextToSpeech.built.size == 2 && w.state == 1 && settled { c.shut },
             "clients=${TextToSpeech.built.size} state=${w.state} shut=${c.shut}")
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S13 engine ready after that refresh", w.state == 2)
+        val c2 = TextToSpeech.built[1]; c2.voices = null
+        s.speakRefused(w, c2, "refused to speak")
+        check("S13 a silent client that refused to speak is refreshed",
+            TextToSpeech.built.size == 3 && w.state == 1 && settled { c2.shut },
+            "clients=${TextToSpeech.built.size} state=${w.state} shut=${c2.shut}")
+        TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
         check("S13 engine ready", w.state == 2)
     }
     // S14: the keep-alive missed the death (it was not connected); the wrapper
@@ -513,7 +528,7 @@ fun main() {
         val w = s.enginePool[0]
         check("S24 not installed: said so, instead of 'no answer in 30 s'",
             w.notInstalled && EasyVoiceLogger.lines.any { it.contains("not installed any more") },
-            "notInstalled=${w.notInstalled} lines=${EasyVoiceLogger.lines}")
+            "notInstalled=${w.notInstalled}")
         check("S24 not installed: the client is still given up, the wrapper still -1",
             TextToSpeech.built[1].shut && w.state == -1 && !w.restoring,
             "shut=${TextToSpeech.built[1].shut} state=${w.state}")

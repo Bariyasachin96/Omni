@@ -42,11 +42,12 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
+        "buyRestore", "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
-# EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained restoreSpent and
-# then restoreSpentSecond, and the fake had neither. A hand-written copy of a class the app owns is a second
+# EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained a per-episode
+# restore budget and then a second one, and the fake had neither. A hand-written copy of a class the app owns is a second
 # source of truth that goes stale silently; prefetch and voicenow already lift this class whole.
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")

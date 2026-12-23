@@ -77,21 +77,17 @@ class Svc {
         var tts: TextToSpeech? = null
         var state = 2
         var restoring = false
-        // THE EPISODE'S TWO-RESTORE BUDGET AND THE VOICES-SEEN MARK (2026-12-23, CI health): the app's
-        // languageLoaded and setLanguageFailed now buy a restore through buyRestore, which reads both. This is
-        // the last hand-written EngineWrapper in the tree; restore's was lifted onto the app's real class
-        // today for exactly this reason, and this one should follow it.
-        @Volatile var restoreSpentSecond: Boolean = false
+        // THE VOICES-SEEN MARK (2026-12-23, CI health): the app's languageLoaded and setLanguageFailed now
+        // buy a restore through buyRestore, which reads it. This is the last hand-written EngineWrapper in
+        // the tree; restore's was lifted onto the app's real class today for exactly this reason, and this
+        // one should follow it. The budget fields it also carried are deleted: the owner had the budget
+        // removed from the app at 21:35, so a fake that keeps one describes a tree that no longer exists.
         @Volatile var voicesSeen: Boolean = false
         var processGone = false
         var refusedLocale: String? = null
         var refusedLasting = false
         var refusedIso3: String? = null
         var refusedWhy: String? = null
-        // THE ONE RESTORE PER EPISODE, AS THE APP KEEPS IT (2026-12-23). The client fix's
-        // "a client that lists no voices buys one restore" reads this field, so the fake
-        // must carry it or the lifted call site cannot compile against this wrapper.
-        var restoreSpent = false
         fun stop() {}
         fun shutdown() {}
         fun forgetClientState() { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
