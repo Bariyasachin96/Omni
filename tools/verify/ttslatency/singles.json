@@ -1,0 +1,14 @@
+[
+ {"key":"gu_IN-nita-medium","quality":"medium","language":"gu_IN","speakers":1,
+  "url":"https://huggingface.co/IhorShevchuk/piper-voice-gu-nita/resolve/404b11175f9fead73581c9092067933c7e49f4fe/gu_IN-nita-medium-model.onnx",
+  "bytes":63516051,"sha256":"cd9d84dfad6d2e422a5efe3500b3ab3f401f7f2fbade7fcabb5abf498f1128d1"},
+ {"key":"gu_IN-arjun-medium","quality":"medium","language":"gu_IN","speakers":1,
+  "url":"https://huggingface.co/IhorShevchuk/piper-voice-gu-arjun/resolve/9379c78a2fcb11fbfbaa75044058cef2f827c5d3/gu_IN-arjun-medium-model.onnx",
+  "bytes":63516051,"sha256":"5640ec18b4925c3b8f544b975d7512352b7ed6f99a036badeb666284fb91f41f"},
+ {"key":"or_IN-ananya-medium","quality":"medium","language":"or_IN","speakers":1,
+  "url":"https://huggingface.co/IhorShevchuk/piper-voice-or-ananya/resolve/d401d7620571b72c3ef0c59267ad7ef601577db1/or_IN-ananya-medium-model.onnx",
+  "bytes":63516051,"sha256":"b0ea9db1991164fb93ae893804258608009c86441d8277ca4c086b2da31795cd"},
+ {"key":"tl_PH-filipino-medium","quality":"medium","language":"tl_PH","speakers":1,
+  "url":"https://huggingface.co/IhorShevchuk/piper-voice-tl-filipino/resolve/f2cfe5d746916654b656a441bee21d5bb6e0886b/tl_PH-filipino-medium-model.onnx",
+  "bytes":63516051,"sha256":"eaf95311ff5c97ee6142440913b2b397986c622abeb1d548bccd896707ffb570"}
+]

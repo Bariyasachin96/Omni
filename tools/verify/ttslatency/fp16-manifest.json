@@ -1,0 +1,5218 @@
+{
+ "af_ZA-google-medium": {
+  "catalogPath": "af/af_ZA/google/medium/af_ZA-google-medium.onnx",
+  "fp16": {
+   "bytes": 39432376,
+   "file": "af_ZA-google-medium.onnx",
+   "sha256": "a647e377c7ab4c2ba21fae91ffdc95c1e36a66b2c01ee6f13c5c2d5598eb90a5"
+  },
+  "fp32": {
+   "bytes": 76768179,
+   "md5": "d2dd59884ce2469bbcd0c218170ec4dc",
+   "sha256": "ba17e4a57f2f4a9da5947bc0066c461d2684a36d4085faf63c434ae8ce8ff795"
+  },
+  "key": "af_ZA-google-medium",
+  "language": "af_ZA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/af/af_ZA/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/32/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/32/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 9,
+  "status": "converted"
+ },
+ "ar_JO-clartts-medium": {
+  "catalogPath": "ar/ar_JO/clartts/medium/ar_JO-clartts-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ar_JO-clartts-medium.onnx",
+   "sha256": "fb0e07e22b11340427a8bb379b5e8a33a92c157a3428fb824452211fc3656fa0"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "015df36143e7a9dc74d9623477cdbe2b",
+   "sha256": "51b34b7b88800a6c76ec6e7ea9a6f968b7c8a76803ca7cf4410b0fc801bc8a09"
+  },
+  "key": "ar_JO-clartts-medium",
+  "language": "ar_JO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/clartts/medium/MODEL_CARD",
+   "datasetUrl": "https://www.clartts.com/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://www.clartts.com/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ar_JO-kareem-low": {
+  "catalogPath": "ar/ar_JO/kareem/low/ar_JO-kareem-low.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "ar_JO-kareem-low.onnx",
+   "sha256": "c015ca1a471456596298465001d4647e82b826235e40555fa5990275cc87e466"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "d335cd06fe4045a7ee9d8fb0712afaa9",
+   "sha256": "2887e9d68b125965c747e1371fa21e1cef19555ea98d0795a0d5d71188b13890"
+  },
+  "key": "ar_JO-kareem-low",
+  "language": "ar_JO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/AliMokhammad/arabicttstrain/",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/AliMokhammad/arabicttstrain/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ar_JO-kareem-medium": {
+  "catalogPath": "ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ar_JO-kareem-medium.onnx",
+   "sha256": "1e31c1282d3ca4957ae959237358693b88b52341e5d7a690e96edc9a685d0ef1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "2ea13b5f01be591a353183f356f8ab20",
+   "sha256": "4b8adef5312e5fce20abb2b10a2426f423b83a662e1dbb32aa12127a4af38bca"
+  },
+  "key": "ar_JO-kareem-medium",
+  "language": "ar_JO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/AliMokhammad/arabicttstrain/",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/AliMokhammad/arabicttstrain/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "bg_BG-dimitar-medium": {
+  "catalogPath": "bg/bg_BG/dimitar/medium/bg_BG-dimitar-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "bg_BG-dimitar-medium.onnx",
+   "sha256": "d6a266a83da6fda9a74187113a06568b78055ceba473391a3840e4838ba1ac17"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "390962e2e64fdba8c6c889a8bcbffee4",
+   "sha256": "2305bc55def71c799fbfc866d15415f57a3465097b7bf9be41a14a26574ad6f3"
+  },
+  "key": "bg_BG-dimitar-medium",
+  "language": "bg_BG",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/bg/bg_BG/dimitar/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "bn_BD-google-medium": {
+  "catalogPath": "bn/bn_BD/google/medium/bn_BD-google-medium.onnx",
+  "fp16": {
+   "bytes": 39439546,
+   "file": "bn_BD-google-medium.onnx",
+   "sha256": "9240def282c43871d66a5936fd4ab794a2f883a994a07b5d37665a271dcfd45f"
+  },
+  "fp32": {
+   "bytes": 76782515,
+   "md5": "796bd28ef88a2b437c215e16ef378b43",
+   "sha256": "825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1"
+  },
+  "key": "bn_BD-google-medium",
+  "language": "bn_BD",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/bn/bn_BD/google/medium/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/37/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://www.openslr.org/37/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 16,
+  "status": "converted"
+ },
+ "ca_ES-upc_ona-medium": {
+  "catalogPath": "ca/ca_ES/upc_ona/medium/ca_ES-upc_ona-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ca_ES-upc_ona-medium.onnx",
+   "sha256": "2f863605a8cc753b1fd2e4c7e768d89a446f214b7ae24a3cc0b2c54e783acac9"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "8f2e257e4a4cc4c161bc4a0a56ceb4c5",
+   "sha256": "d210b23fe4752d116136c34c47fe4777ddb78d79dd5076a50a483034d5df0e1d"
+  },
+  "key": "ca_ES-upc_ona-medium",
+  "language": "ca_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_ona/medium/MODEL_CARD",
+   "datasetUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY-SA 3.0 ES"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ca_ES-upc_ona-x_low": {
+  "catalogPath": "ca/ca_ES/upc_ona/x_low/ca_ES-upc_ona-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "ca_ES-upc_ona-x_low.onnx",
+   "sha256": "f2e1934aec25cf61a7f7a105dab5ae1a08152e4e599e1785e725ed0ffe02365d"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "ca22734cd8c5b01dd1fefbb42067ab06",
+   "sha256": "13661d26423e0c791823823a5971f4e1aaf644a62e65e0e94d299c0e70560e14"
+  },
+  "key": "ca_ES-upc_ona-x_low",
+  "language": "ca_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_ona/x_low/MODEL_CARD",
+   "datasetUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY-SA 3.0 ES"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ca_ES-upc_pau-x_low": {
+  "catalogPath": "ca/ca_ES/upc_pau/x_low/ca_ES-upc_pau-x_low.onnx",
+  "fp16": {
+   "bytes": 18508283,
+   "file": "ca_ES-upc_pau-x_low.onnx",
+   "sha256": "1855099fc0b7892a91a2308114fafd7b40ec2643c04ada3c5fb407eacf7c4a41"
+  },
+  "fp32": {
+   "bytes": 28130791,
+   "md5": "504e8a643d5284fbfc95e9e392288b86",
+   "sha256": "c936a1a78b0a795af3c2422a0f2edb26303c389ff961616902ba12e26b489071"
+  },
+  "key": "ca_ES-upc_pau-x_low",
+  "language": "ca_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_pau/x_low/MODEL_CARD",
+   "datasetUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "https://collectivat.cat/asr#upc-festcat-tts-corpora",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY-SA 3.0 ES"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "cs_CZ-jirka-low": {
+  "catalogPath": "cs/cs_CZ/jirka/low/cs_CZ-jirka-low.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "cs_CZ-jirka-low.onnx",
+   "sha256": "4070fa44952e576807f3cd63f0b62e450019bd91cc80935a323886243d8fc23a"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "82b99b7adeaccf9fec011458623405b2",
+   "sha256": "72e73fb306a165b41927d2c9d882f71e9f1c86ac5edf37c5441370a6e4e6ef7d"
+  },
+  "key": "cs_CZ-jirka-low",
+  "language": "cs_CZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/jirka/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "cs_CZ-jirka-medium": {
+  "catalogPath": "cs/cs_CZ/jirka/medium/cs_CZ-jirka-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "cs_CZ-jirka-medium.onnx",
+   "sha256": "d14dc08cb99ba2a4385a1f0475f32485bd41f0a0822aef41947de61de2e8ee92"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "401f2032bfcd322626560c92462a211d",
+   "sha256": "9bc0b76bb8f26e1d542bf7ed2ce8a6c764605a5f6edcc7663bd637d0b684c5d9"
+  },
+  "key": "cs_CZ-jirka-medium",
+  "language": "cs_CZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/jirka/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "cs_CZ-kasandra-medium": {
+  "catalogPath": "cs/cs_CZ/kasandra/medium/cs_CZ-kasandra-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "cs_CZ-kasandra-medium.onnx",
+   "sha256": "cdd3159a905b6d1b73742b85879b60e5d66535ff363f9465b4b62b4fe03f9252"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "4b74926a8e7a25e86e1bdb01a25bae66",
+   "sha256": "09d08aa23691ed2d53fb3db242cfe82b189adf9c1812dd5fe928b5789ed76df7"
+  },
+  "key": "cs_CZ-kasandra-medium",
+  "language": "cs_CZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/kasandra/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/ondrazarici/Cassandra-Kasandra-piper-cz",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/ondrazarici/Cassandra-Kasandra-piper-cz",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "cy_GB-bu_tts-medium": {
+  "catalogPath": "cy/cy_GB/bu_tts/medium/cy_GB-bu_tts-medium.onnx",
+  "fp16": {
+   "bytes": 39430328,
+   "file": "cy_GB-bu_tts-medium.onnx",
+   "sha256": "e8e9ef069762f95cba6ed2b227330f6d4cf1335130d364de474fc4f625a7fddd"
+  },
+  "fp32": {
+   "bytes": 76764081,
+   "md5": "9d64c472f4605c81a625d089530d0aa8",
+   "sha256": "6e0e5f4b486f9ad84c73caa07f116c7d111769a87cb966d68a5dbd5f8220a744"
+  },
+  "key": "cy_GB-bu_tts-medium",
+  "language": "cy_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cy/cy_GB/bu_tts/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/techiaith/bu-tts-cy-en",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/techiaith/bu-tts-cy-en",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY"
+  },
+  "quality": "medium",
+  "speakers": 7,
+  "status": "converted"
+ },
+ "cy_GB-gwryw_gogleddol-medium": {
+  "catalogPath": "cy/cy_GB/gwryw_gogleddol/medium/cy_GB-gwryw_gogleddol-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "cy_GB-gwryw_gogleddol-medium.onnx",
+   "sha256": "14f0602be46dfe22865ec6bd150c0ca1c6b9776a8c5ec616c3e3949b1fa11cfe"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "76ca79c170b0048b190758c3609e9ab9",
+   "sha256": "a7d87df65e2c67ddee49829906ec51982fe123d418472731dab696f4dcefe8c6"
+  },
+  "key": "cy_GB-gwryw_gogleddol-medium",
+  "language": "cy_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cy/cy_GB/gwryw_gogleddol/medium/MODEL_CARD",
+   "datasetUrl": "https://git.techiaith.bangor.ac.uk/data-porth-technolegau-iaith/corpws-talentau-llais",
+   "licenceId": null,
+   "licenceUrl": "https://git.techiaith.bangor.ac.uk/data-porth-technolegau-iaith/corpws-talentau-llais",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "da_DK-talesyntese-medium": {
+  "catalogPath": "da/da_DK/talesyntese/medium/da_DK-talesyntese-medium.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "da_DK-talesyntese-medium.onnx",
+   "sha256": "e694f17994105803075271737d9e4846c3ee57232ca03c99bde714821ea43f02"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "9c05494a3e0c1136337581e01222395d",
+   "sha256": "b9271efd25f7b8494bbd28d48dd675c8c119daa284f3ee488008935f515f1241"
+  },
+  "key": "da_DK-talesyntese-medium",
+  "language": "da_DK",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/da/da_DK/talesyntese/medium/MODEL_CARD",
+   "datasetUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-21/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-21/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-eva_k-x_low": {
+  "catalogPath": "de/de_DE/eva_k/x_low/de_DE-eva_k-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "de_DE-eva_k-x_low.onnx",
+   "sha256": "7ba35b1ffe9f8db5f31075b8366325b43506232ab713dbcb5563ceee523bc861"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "51bfc52a58282c2e4fc01ae66567a708",
+   "sha256": "e88cf290fbfb768bf111330d2e8a46e376b0d85e3423a28bfebbc863a260dad8"
+  },
+  "key": "de_DE-eva_k-x_low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/eva_k/x_low/MODEL_CARD",
+   "datasetUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "licenceId": null,
+   "licenceUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-karlsson-low": {
+  "catalogPath": "de/de_DE/karlsson/low/de_DE-karlsson-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "de_DE-karlsson-low.onnx",
+   "sha256": "a55497c148dcd03d9694a9467d497caa45ed40615a44ea05a915a9506609625c"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "c94b5b8e8c7147b4b2c4a19ca5a3c41b",
+   "sha256": "f9793bf7e461a472b3916cf260774bfc9812e9eb72601b147ed649d01064e8fe"
+  },
+  "key": "de_DE-karlsson-low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/karlsson/low/MODEL_CARD",
+   "datasetUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "licenceId": null,
+   "licenceUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-kerstin-low": {
+  "catalogPath": "de/de_DE/kerstin/low/de_DE-kerstin-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "de_DE-kerstin-low.onnx",
+   "sha256": "1ebd62e5dc65cf800f49ee5aeda5695d9103478b4577e495d733a22c48286ae8"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "1d5e5788cfddb04cbb34418f2841931e",
+   "sha256": "d352a7641892cebf2903859af94e9ba81a141110215fe3943bcda7f7da401b7a"
+  },
+  "key": "de_DE-kerstin-low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/rhasspy/dataset-voice-kerstin",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/rhasspy/dataset-voice-kerstin",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-kerstin-medium": {
+  "catalogPath": "de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "de_DE-kerstin-medium.onnx",
+   "sha256": "22417b0f4e637c2587a2b63f186f3e55870e13818193cb3f8f7865989520484b"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "0013e471e4790f35b89d140b7fec8706",
+   "sha256": "c56d70475fb99248a20e60dafbcd107475e60d7e01deec18ba65201d288d015d"
+  },
+  "key": "de_DE-kerstin-medium",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-mls-medium": {
+  "catalogPath": "de/de_DE/mls/medium/de_DE-mls-medium.onnx",
+  "fp16": {
+   "bytes": 39391805,
+   "file": "de_DE-mls-medium.onnx",
+   "sha256": "1a94897719e10661d7755ae376c68ec90c27e3efa49488e0768ac8a16d0e0846"
+  },
+  "fp32": {
+   "bytes": 76961079,
+   "md5": "bb543a8e82b95993cdd2199a0049623b",
+   "sha256": "69cd1d2aa5a35839a518966fcc4924b5f93e5f8c948ed0752b1a616ad53f65bf"
+  },
+  "key": "de_DE-mls-medium",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/MODEL_CARD",
+   "datasetUrl": "http://openslr.org/94/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://openslr.org/94/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 236,
+  "status": "converted"
+ },
+ "de_DE-pavoque-low": {
+  "catalogPath": "de/de_DE/pavoque/low/de_DE-pavoque-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "de_DE-pavoque-low.onnx",
+   "sha256": "cdaee77c7b14d05a48c7b325b98b0484d9b765fa8f433d8d0bb821117eecf2c4"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "bc37dccbad87fd65c8501c412c0c31ca",
+   "sha256": "96cd41fe2303dfe4745422a2580658bdbc5f935b7ee67640a94da7435a502a26"
+  },
+  "key": "de_DE-pavoque-low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/pavoque/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/pavoque-data",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-ramona-low": {
+  "catalogPath": "de/de_DE/ramona/low/de_DE-ramona-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "de_DE-ramona-low.onnx",
+   "sha256": "d0379370db0625f44ab9afc3e8c74b5b25a1c3c74a92c53ed3c7b33266b3541c"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "b4aaf3673170a0d96519cdc992c23fda",
+   "sha256": "a1068592532aad8c49bf3d1a01b8749c11d7dba726689ee28ad64e7b627ae4c5"
+  },
+  "key": "de_DE-ramona-low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/MODEL_CARD",
+   "datasetUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "licenceId": null,
+   "licenceUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-thorsten-high": {
+  "catalogPath": "de/de_DE/thorsten/high/de_DE-thorsten-high.onnx",
+  "fp16": {
+   "bytes": 58704285,
+   "file": "de_DE-thorsten-high.onnx",
+   "sha256": "d33b58ca959adf1448007f1a039c9189c46653886e7983d108b08a83c6a25f1d"
+  },
+  "fp32": {
+   "bytes": 113895201,
+   "md5": "256505fe58fb8b9d6ed78b83f6b8a9d2",
+   "sha256": "9df1c43c61149ef9b39e618e2b861fbe41e1fcea9390b2dac62e8761573ea4f1"
+  },
+  "key": "de_DE-thorsten-high",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/MODEL_CARD",
+   "datasetUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-thorsten-low": {
+  "catalogPath": "de/de_DE/thorsten/low/de_DE-thorsten-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "de_DE-thorsten-low.onnx",
+   "sha256": "0067b21efd6dbc6770ad151171296bfde8995bc1685983ec9cb68afc2329bb7e"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "c06eb96aceb61895fcb09ffc30eef60b",
+   "sha256": "9ac27fad17cec5c1a791161976a64f026f16fc058b400b1fea62565b8b2cf375"
+  },
+  "key": "de_DE-thorsten-low",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-thorsten-medium": {
+  "catalogPath": "de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "de_DE-thorsten-medium.onnx",
+   "sha256": "0ec521c2cb4feaba6a968e383da7a051aee00913e99748b20867419aedb850d1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "e2fe077168bfe802e951e717dfa85873",
+   "sha256": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f"
+  },
+  "key": "de_DE-thorsten-medium",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "de_DE-thorsten_emotional-medium": {
+  "catalogPath": "de/de_DE/thorsten_emotional/medium/de_DE-thorsten_emotional-medium.onnx",
+  "fp16": {
+   "bytes": 39431352,
+   "file": "de_DE-thorsten_emotional-medium.onnx",
+   "sha256": "75c3af20ed46e12bf5abea38b9c90bd594cfef239071cabebd1f2563cc861d84"
+  },
+  "fp32": {
+   "bytes": 76766131,
+   "md5": "267acacfbc673ee892dd7b0394d1b036",
+   "sha256": "ac8452dff937ed5f796618f1752f808c725af386962248ad1f15413a4ffb09fc"
+  },
+  "key": "de_DE-thorsten_emotional-medium",
+  "language": "de_DE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten_emotional/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/thorstenMueller/Thorsten-Voice",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 8,
+  "status": "converted"
+ },
+ "el_GR-joy-medium": {
+  "catalogPath": "el/el_GR/joy/medium/el_GR-joy-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "el_GR-joy-medium.onnx",
+   "sha256": "7e312852a3b2c43bebc7d6789aab48f32b0a86134e0875ed9edd1b6aba7202e2"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "080895960699531c30e70415a75a604d",
+   "sha256": "31b1d51dc72dd43a5429b67798e27599f8cdcfce8a80265bc6f50d932bf144bc"
+  },
+  "key": "el_GR-joy-medium",
+  "language": "el_GR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/joy/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": "CC-BY-NC-4.0",
+   "licenceUrl": null,
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "el_GR-rapunzelina-low": {
+  "catalogPath": "el/el_GR/rapunzelina/low/el_GR-rapunzelina-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "el_GR-rapunzelina-low.onnx",
+   "sha256": "b5ce1bb3290ff323c1ef8f632dd8781fdc2aaad735ad31aaaa4fceba2b9a27c0"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "04e0151b653bb64540b1cde027054140",
+   "sha256": "eebb335946c5d868743ff35fbb66b6f00e431b5b9b2e18caf47d3f609a2bf2e1"
+  },
+  "key": "el_GR-rapunzelina-low",
+  "language": "el_GR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/low/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "el_GR-rapunzelina-medium": {
+  "catalogPath": "el/el_GR/rapunzelina/medium/el_GR-rapunzelina-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "el_GR-rapunzelina-medium.onnx",
+   "sha256": "a4a31d05b30ba8e842ebad5f177c7d7dfef12b72599e0e21d1b6157044e51559"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "93e7c2de8a1e51cacdc0b10d40f7ff76",
+   "sha256": "02d4d1ad78f26f6931672536b77034efdc55dbc827ce3cdbedec14fbf8d0288d"
+  },
+  "key": "el_GR-rapunzelina-medium",
+  "language": "el_GR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-alan-low": {
+  "catalogPath": "en/en_GB/alan/low/en_GB-alan-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_GB-alan-low.onnx",
+   "sha256": "a528d3a6d7ae35e8ad612396d4274977842889886990f93da69d5b0653ce0ec1"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "2acae8c79395ab109a7572f0afa61fff",
+   "sha256": "a1f60584620a2bed203de823d08f5abb336fb15f3d6f33f8c341e3e2cabf5dde"
+  },
+  "key": "en_GB-alan-low",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low",
+   "licenceId": "AllRightsReserved",
+   "licenceUrl": "https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "All rights reserved (\"Copyright 2022 Mycroft AI, All Rights Reserved\" in the voice's LICENSE file). **Not licensed for commercial use.**"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-alan-medium": {
+  "catalogPath": "en/en_GB/alan/medium/en_GB-alan-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_GB-alan-medium.onnx",
+   "sha256": "06dc4b29747533c53c8c74871b9e23d210841c96113ae5dd20c1af3a6a10ffe3"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "496b1d420e2623d0bc0649cfdca23650",
+   "sha256": "149984ff0aedb53d9d5a0051f5ce5d0532bca5237d7a8f16ec624d4d98904dd1"
+  },
+  "key": "en_GB-alan-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low",
+   "licenceId": "AllRightsReserved",
+   "licenceUrl": "https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "All rights reserved (\"Copyright 2022 Mycroft AI, All Rights Reserved\" in the voice's LICENSE file). **Not licensed for commercial use.**"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-alba-medium": {
+  "catalogPath": "en/en_GB/alba/medium/en_GB-alba-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_GB-alba-medium.onnx",
+   "sha256": "c57298b50925602f53217c80b0b26f21d988943dcfa6712e3501fbc7524beac0"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "b802b4229cf62bb98d53a617dfd8fd4c",
+   "sha256": "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7"
+  },
+  "key": "en_GB-alba-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/MODEL_CARD",
+   "datasetUrl": "https://datashare.ed.ac.uk/handle/10283/3270",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-aru-medium": {
+  "catalogPath": "en/en_GB/aru/medium/en_GB-aru-medium.onnx",
+  "fp16": {
+   "bytes": 39435448,
+   "file": "en_GB-aru-medium.onnx",
+   "sha256": "64531d60e4cf3ea32307a4520b1bb1ed4cd769b713e60e8d0b500be3c095b5ed"
+  },
+  "fp32": {
+   "bytes": 76774323,
+   "md5": "9914e2e10dac0086b48203bb98e0ead7",
+   "sha256": "cbdeeec713222dc17fb8f52212b62b30b8ddbaa521a6781022ed86a4a136e5bc"
+  },
+  "key": "en_GB-aru-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/aru/medium/MODEL_CARD",
+   "datasetUrl": "https://www.liverpool.ac.uk/architecture/research/acoustics-research-unit/speech-corpus/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 12,
+  "status": "converted"
+ },
+ "en_GB-cori-high": {
+  "catalogPath": "en/en_GB/cori/high/en_GB-cori-high.onnx",
+  "fp16": {
+   "bytes": 59026077,
+   "file": "en_GB-cori-high.onnx",
+   "sha256": "7c9245bdc1b07b07fada6e860af6a81d9223c17e88f6b1f722ce19f0750b9a8e"
+  },
+  "fp32": {
+   "bytes": 114219352,
+   "md5": "3474a80133d9a03e6870d2ac42c18806",
+   "sha256": "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903"
+  },
+  "key": "en_GB-cori-high",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/high/MODEL_CARD",
+   "datasetUrl": "https://librivox.org",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://librivox.org",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-cori-medium": {
+  "catalogPath": "en/en_GB/cori/medium/en_GB-cori-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_GB-cori-medium.onnx",
+   "sha256": "9f74623ca3dbbfabb17164291011ad58f1d9dc316701ffc4716c5f122f0b5e3a"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "82937b3877db782440eecfe0b8cb204c",
+   "sha256": "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995"
+  },
+  "key": "en_GB-cori-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/medium/MODEL_CARD",
+   "datasetUrl": "https://www.openslr.org/109/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://www.openslr.org/109/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation)"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-jenny_dioco-medium": {
+  "catalogPath": "en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_GB-jenny_dioco-medium.onnx",
+   "sha256": "026061a17106abc49054985fac6c39b2ccdfde1121d095bd0e5c1809b9709b1a"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "4c0a813acbca7eaf6bf3fd9cb082e2e5",
+   "sha256": "62ba183a504cfcd8816ec1b50ee856ed318ccc9dd22fd0bedd7d839c95dfa20e"
+  },
+  "key": "en_GB-jenny_dioco-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/jenny_dioco/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/dioco-group/jenny-tts-dataset",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/dioco-group/jenny-tts-dataset",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-northern_english_male-medium": {
+  "catalogPath": "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_GB-northern_english_male-medium.onnx",
+   "sha256": "9a1dc14d70752ae58ebbfcf8207ad465889e9b25d6121d89c823e8d745fa98c2"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "5152be2967f911533402a4e24e85e9c4",
+   "sha256": "41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb"
+  },
+  "key": "en_GB-northern_english_male-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/83/",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://www.openslr.org/83/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-SA 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-semaine-medium": {
+  "catalogPath": "en/en_GB/semaine/medium/en_GB-semaine-medium.onnx",
+  "fp16": {
+   "bytes": 39427256,
+   "file": "en_GB-semaine-medium.onnx",
+   "sha256": "f7d79e7dc3c218ac3377c9516bb41d8f3b21c1ff76f5434ecfd72a14a718d95e"
+  },
+  "fp32": {
+   "bytes": 76757937,
+   "md5": "b6a30fee16689731337fb1f6f0c3534b",
+   "sha256": "6d6f6fe18d06a0901a1a06f870166ea322632b488e220704c252187f308a2f47"
+  },
+  "key": "en_GB-semaine-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/semaine/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/dfki-semaine-data",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 4,
+  "status": "converted"
+ },
+ "en_GB-southern_english_female-low": {
+  "catalogPath": "en/en_GB/southern_english_female/low/en_GB-southern_english_female-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_GB-southern_english_female-low.onnx",
+   "sha256": "ca4d6016aada771692eb64bc877929c405d59bdbca977361357b9006945089c9"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "596c7ed4d8488cf64e027765dce2dad1",
+   "sha256": "f2f37aed1b3a093476f719d1379ba0c0b1b1cf6f1ef99288e2ebf502971a07c3"
+  },
+  "key": "en_GB-southern_english_female-low",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/southern_english_female/low/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/83/",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://www.openslr.org/83/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-SA 4.0 International"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_GB-southern_english_female-medium": {
+  "catalogPath": "en/en_GB/southern_english_female/medium/en_GB-southern_english_female-medium.onnx",
+  "fp16": {
+   "bytes": 39451834,
+   "file": "en_GB-southern_english_female-medium.onnx",
+   "sha256": "7f65a1fa689ba8269f30b056e4dd12589a83be40390b536b4efcd32f532c17e0"
+  },
+  "fp32": {
+   "bytes": 76807091,
+   "md5": "245e481e521edeba7aabdf446a3f870b",
+   "sha256": "c7fa10820ead9cdac58d4da9b9e418cda5b0db1e8d6dfa2fd1a8ecdefc901867"
+  },
+  "key": "en_GB-southern_english_female-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/southern_english_female/medium/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/83/",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://www.openslr.org/83/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-SA 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 28,
+  "status": "converted"
+ },
+ "en_GB-vctk-medium": {
+  "catalogPath": "en/en_GB/vctk/medium/en_GB-vctk-medium.onnx",
+  "fp16": {
+   "bytes": 39534778,
+   "file": "en_GB-vctk-medium.onnx",
+   "sha256": "f10c9a33fa4c6cce4fd6b12c3607fa6b1ae8a28586dfeb01ad0c9e799b187464"
+  },
+  "fp32": {
+   "bytes": 76972979,
+   "md5": "f447bdf9d7a1fb1775ea41cbeedf6b3e",
+   "sha256": "fc3d92d266b1a6c03af2a38215e0eee430ca7fb360f641d7c3dcb17c7670c0f3"
+  },
+  "key": "en_GB-vctk-medium",
+  "language": "en_GB",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/vctk/medium/MODEL_CARD",
+   "datasetUrl": "https://datashare.ed.ac.uk/handle/10283/3443",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 109,
+  "status": "converted"
+ },
+ "en_US-amy-low": {
+  "catalogPath": "en/en_US/amy/low/en_US-amy-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_US-amy-low.onnx",
+   "sha256": "50cee2f385434c29315576a1844e9ec0c19bb8664339d822c34f8c7753b24aaf"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "3c3f6a6ec605f3a59763256d3b2db012",
+   "sha256": "a5a91abb7de0f104358a25aded480ddacf1ff0762886325886ec406a2e86aab3"
+  },
+  "key": "en_US-amy-low",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-amy-medium": {
+  "catalogPath": "en/en_US/amy/medium/en_US-amy-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-amy-medium.onnx",
+   "sha256": "aacffdc6c209677be0bf9a2964f1a11b7fbbbd8a5940a62f1e3f17225ad423da"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "38778d5003301dd7283706ed56f544cc",
+   "sha256": "cf9ccdec59f05adee47173f6fb4d89e8b0c5f30c178748d2572fe4efd1d2724c"
+  },
+  "key": "en_US-amy-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-arctic-medium": {
+  "catalogPath": "en/en_US/arctic/medium/en_US-arctic-medium.onnx",
+  "fp16": {
+   "bytes": 39441594,
+   "file": "en_US-arctic-medium.onnx",
+   "sha256": "5f7c925e296af494f0af7e2c9cb35b0abaae965fe5642843988454ef588515b9"
+  },
+  "fp32": {
+   "bytes": 76786611,
+   "md5": "4e4604ad73c9b307e69fb23f03a3173e",
+   "sha256": "9b803538c3d507a8cc74d8df2361419ddd8101a4927b6c6765f86d5dd9fa65a4"
+  },
+  "key": "en_US-arctic-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/arctic/medium/MODEL_CARD",
+   "datasetUrl": "http://www.festvox.org/cmu_arctic/",
+   "licenceId": null,
+   "licenceUrl": "http://www.festvox.org/cmu_arctic/",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "The seven original CMU ARCTIC speakers (awb, bdl, clb, jmk, ksp, rms, slt) are under the CMU license below, which permits any use, commercial or otherwise. The eleven additional speakers (aew, ahw, aup, axb, eey, fem, gka, ljm, lnh, rxr, slp) are distributed without a license statement."
+  },
+  "quality": "medium",
+  "speakers": 18,
+  "status": "converted"
+ },
+ "en_US-bryce-medium": {
+  "catalogPath": "en/en_US/bryce/medium/en_US-bryce-medium.onnx",
+  "fp16": {
+   "bytes": 32964510,
+   "file": "en_US-bryce-medium.onnx",
+   "sha256": "96f9f7ce84165d1e362735474f7b8ed7efc5eac596dd86261d78b657b5a5fd79"
+  },
+  "fp32": {
+   "bytes": 63531379,
+   "md5": "a8482817c3bdc3d20121a0e31bfa9809",
+   "sha256": "dc9caa6c313199ffb5ac698b6e542fa6cba388aeaf2731e25262e33b9810aef1"
+  },
+  "key": "en_US-bryce-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/bryce/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": "CC0-1.0",
+   "licenceUrl": null,
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-danny-low": {
+  "catalogPath": "en/en_US/danny/low/en_US-danny-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_US-danny-low.onnx",
+   "sha256": "8c7fad44179bb2f3a9800fef3fc6f3f8869c5ead05d40f1c4dd8260b514063cf"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "73cc296e178ab3d2a5698179b629cd12",
+   "sha256": "56a9ae9499e961514f060aac2866cb323a21e5989592fc4f208e56fdc323ab64"
+  },
+  "key": "en_US-danny-low",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/danny/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/MycroftAI/mimic3-voices",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-hfc_female-medium": {
+  "catalogPath": "en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-hfc_female-medium.onnx",
+   "sha256": "720e409704adf89694d33d486cf8a8389b9c44627aeb1b90fad813447adc8274"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "b05125d42b399788c6365fb46a6f7a09",
+   "sha256": "5b3d6e36a33a1eb0e50b54900c229127e3059400885eb5e8f128ff04b31cd73c"
+  },
+  "key": "en_US-hfc_female-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hfc_female/medium/MODEL_CARD",
+   "datasetUrl": "https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-hfc_male-medium": {
+  "catalogPath": "en/en_US/hfc_male/medium/en_US-hfc_male-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-hfc_male-medium.onnx",
+   "sha256": "61b6cb9625b1e0319702d38fcd44b98ad8d3c71c5f213b01f45010192071051a"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "41c00fb6a9850c30c3aecfb4c03d1ac6",
+   "sha256": "e5c439ef26fa3a230a307f5dd96521ccfb9de16ea3796016920e6c7a624ef542"
+  },
+  "key": "en_US-hfc_male-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hfc_male/medium/MODEL_CARD",
+   "datasetUrl": "https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-hifi_tts_92-medium": {
+  "catalogPath": "en/en_US/hifi_tts_92/medium/en_US-hifi_tts_92-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-hifi_tts_92-medium.onnx",
+   "sha256": "5422086613e1e3aa81b2c1056d7226292020e5c01e94bd4a011a940b8bf79e14"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "35abf46e3c04b84a0526316bbd3cbda0",
+   "sha256": "14d19c09e5b08c9416ef856fd669118f91813b0772714e3d989adbd70f05ff91"
+  },
+  "key": "en_US-hifi_tts_92-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hifi_tts_92/medium/MODEL_CARD",
+   "datasetUrl": "https://www.openslr.org/109/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://www.openslr.org/109/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation)"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-joe-medium": {
+  "catalogPath": "en/en_US/joe/medium/en_US-joe-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-joe-medium.onnx",
+   "sha256": "3993c507f109fc40641ec89a50ca66680bb4b94a5a0a48801c32c43ee4f08bed"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "8dd388e2a102cbde27ca3fba4e78f488",
+   "sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"
+  },
+  "key": "en_US-joe-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/joe/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-john-medium": {
+  "catalogPath": "en/en_US/john/medium/en_US-john-medium.onnx",
+  "fp16": {
+   "bytes": 32964510,
+   "file": "en_US-john-medium.onnx",
+   "sha256": "f6d8696ab592cf9ba1c1ca3f7214fd7d698dbd15c89bcf8c4ddacd2fc31132c3"
+  },
+  "fp32": {
+   "bytes": 63531379,
+   "md5": "70480857f21f2560f3a232722023b36d",
+   "sha256": "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988"
+  },
+  "key": "en_US-john-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/john/medium/MODEL_CARD",
+   "datasetUrl": "https://librivox.org",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://librivox.org",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-kathleen-low": {
+  "catalogPath": "en/en_US/kathleen/low/en_US-kathleen-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_US-kathleen-low.onnx",
+   "sha256": "5821f922071ef0989ddf18e190f18ae0dd2b176d34a1549aa9483f748834440a"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "dd1ab131724b1cff76fe388252bec47b",
+   "sha256": "87adf17f5326bc0782282147a8b9788406236245f0f9b0e68dacb651bc1de8b6"
+  },
+  "key": "en_US-kathleen-low",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kathleen/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/rhasspy/dataset-voice-kathleen",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/rhasspy/dataset-voice-kathleen",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-kathleen-medium": {
+  "catalogPath": "en/en_US/kathleen/medium/en_US-kathleen-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-kathleen-medium.onnx",
+   "sha256": "2ffa1cf5ee0a2e692eeeef736037a9dca799a6c77f940e01275962792ee0455d"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "25e2f89714d6e90d21e1f7892a962250",
+   "sha256": "173115e17ff8efb7aa895a4957fb0bccf7c6d9048d82f8c5821902a68f959cc3"
+  },
+  "key": "en_US-kathleen-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kathleen/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-kristin-medium": {
+  "catalogPath": "en/en_US/kristin/medium/en_US-kristin-medium.onnx",
+  "fp16": {
+   "bytes": 32964510,
+   "file": "en_US-kristin-medium.onnx",
+   "sha256": "b5d74bd73e55ad9f6c0e9502af86b219fa1f4a57706cd97bcf1be524176565d2"
+  },
+  "fp32": {
+   "bytes": 63531379,
+   "md5": "5fed42d2296baca042e2bf74785db725",
+   "sha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4"
+  },
+  "key": "en_US-kristin-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/MODEL_CARD",
+   "datasetUrl": "https://librivox.org",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://librivox.org",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-kusal-medium": {
+  "catalogPath": "en/en_US/kusal/medium/en_US-kusal-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-kusal-medium.onnx",
+   "sha256": "23777630638a424ff38365ed5567b15fc350dc522c97c21e3371251ad9031d45"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "bddef4d1b64369f48f9daf474177f3c1",
+   "sha256": "0b5901f923c70497629833ecbbc881e04e6663cd36fc26f933be6ba3239d203d"
+  },
+  "key": "en_US-kusal-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kusal/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/MycroftAI/mimic2",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/MycroftAI/mimic2",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-l2arctic-medium": {
+  "catalogPath": "en/en_US/l2arctic/medium/en_US-l2arctic-medium.onnx",
+  "fp16": {
+   "bytes": 39447738,
+   "file": "en_US-l2arctic-medium.onnx",
+   "sha256": "83b9a247883f690218b9549baa842a2df7bf1ea3593c6123a4fe1b561f754b6b"
+  },
+  "fp32": {
+   "bytes": 76798899,
+   "md5": "e8c3014db60614418d3e4443b8eeb20c",
+   "sha256": "b4151211fd27529fd433618f907c84a63cb22694dc3512b1b8f50a1205dc1bd3"
+  },
+  "key": "en_US-l2arctic-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/l2arctic/medium/MODEL_CARD",
+   "datasetUrl": "https://www.isca-speech.org/archive/interspeech_2018/zhao18b_interspeech.html",
+   "licenceId": "CC-BY-NC-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 24,
+  "status": "converted"
+ },
+ "en_US-lessac-high": {
+  "catalogPath": "en/en_US/lessac/high/en_US-lessac-high.onnx",
+  "fp16": {
+   "bytes": 58704285,
+   "file": "en_US-lessac-high.onnx",
+   "sha256": "0dbf6c18c6b4dfb507d9a770ebe891ee4f7b9c9dad59db34988ac19b0d0c461e"
+  },
+  "fp32": {
+   "bytes": 113895201,
+   "md5": "99d1f6181a7f5ccbe3f117ba8ce63c93",
+   "sha256": "4cabf7c3a638017137f34a1516522032d4fe3f38228a843cc9b764ddcbcd9e09"
+  },
+  "key": "en_US-lessac-high",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/MODEL_CARD",
+   "datasetUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/",
+   "licenceId": null,
+   "licenceUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-lessac-low": {
+  "catalogPath": "en/en_US/lessac/low/en_US-lessac-low.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "en_US-lessac-low.onnx",
+   "sha256": "c6707489399c6cd0606c8e5ec83b870acf751851ecf0b9cbc721cf3f088d813b"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "31883a7506589feadf3c3474fd8ef658",
+   "sha256": "f7d01dde371555732c4c314111ac79672b1a5ce2fc19266ab42178fd8df7f375"
+  },
+  "key": "en_US-lessac-low",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/MODEL_CARD",
+   "datasetUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/",
+   "licenceId": null,
+   "licenceUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-lessac-medium": {
+  "catalogPath": "en/en_US/lessac/medium/en_US-lessac-medium.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "en_US-lessac-medium.onnx",
+   "sha256": "1cd3dcd2b35914a0ecee61d28ce35e2445343d705e5b127ebe92d615a6000de5"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "2fc642b535197b6305c7c8f92dc8b24f",
+   "sha256": "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f"
+  },
+  "key": "en_US-lessac-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/MODEL_CARD",
+   "datasetUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/",
+   "licenceId": null,
+   "licenceUrl": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-libritts-high": {
+  "catalogPath": "en/en_US/libritts/high/en_US-libritts-high.onnx",
+  "fp16": {
+   "bytes": 73579830,
+   "file": "en_US-libritts-high.onnx",
+   "sha256": "cfa32eb386be50b45d7c7668d1cbba0184ef31bff645a29b89d81e2fc953d947"
+  },
+  "fp32": {
+   "bytes": 136673811,
+   "md5": "61d7845257f8abdc27476f606151ef8d",
+   "sha256": "9127a559e11603f10b366d1a20ac7426826081dbc521de4c2420c57728d73f0f"
+  },
+  "key": "en_US-libritts-high",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts/high/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/60/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://www.openslr.org/60/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0"
+  },
+  "quality": "high",
+  "speakers": 904,
+  "status": "converted"
+ },
+ "en_US-libritts_r-medium": {
+  "catalogPath": "en/en_US/libritts_r/medium/en_US-libritts_r-medium.onnx",
+  "fp16": {
+   "bytes": 40328633,
+   "file": "en_US-libritts_r-medium.onnx",
+   "sha256": "e865b2532982bd8588e5d38eaf3434dc5f9be9de996e4293cc5b2ac689c76a5c"
+  },
+  "fp32": {
+   "bytes": 78580914,
+   "md5": "bb2c2776cffbfd736c7c497f620c0ca6",
+   "sha256": "10bb85e071d616fcf4071f369f1799d0491492ab3c5d552ec19fb548fac13195"
+  },
+  "key": "en_US-libritts_r-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/141/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://www.openslr.org/141/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 904,
+  "status": "converted"
+ },
+ "en_US-ljspeech-high": {
+  "catalogPath": "en/en_US/ljspeech/high/en_US-ljspeech-high.onnx",
+  "fp16": {
+   "bytes": 59005736,
+   "file": "en_US-ljspeech-high.onnx",
+   "sha256": "eee67bb9de566f3e6048bd0fb614d4699019edf4e8dbfce46bc8c25b79adab5e"
+  },
+  "fp32": {
+   "bytes": 114199011,
+   "md5": "dad093b5d2cff6a5fda99883ceda09d1",
+   "sha256": "5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a"
+  },
+  "key": "en_US-ljspeech-high",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/MODEL_CARD",
+   "datasetUrl": "https://keithito.com/LJ-Speech-Dataset/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://keithito.com/LJ-Speech-Dataset/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-ljspeech-medium": {
+  "catalogPath": "en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx",
+  "fp16": {
+   "bytes": 32964510,
+   "file": "en_US-ljspeech-medium.onnx",
+   "sha256": "fd13bb56ef0f6e52f437ed6264b60883b3213b615c378175d2379105ef87e4d2"
+  },
+  "fp32": {
+   "bytes": 63531379,
+   "md5": "109d552e9dd78d92d1169a7edd6de38d",
+   "sha256": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22"
+  },
+  "key": "en_US-ljspeech-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/MODEL_CARD",
+   "datasetUrl": "https://keithito.com/LJ-Speech-Dataset/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://keithito.com/LJ-Speech-Dataset/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-mike-medium": {
+  "catalogPath": "en/en_US/mike/medium/en_US-mike-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-mike-medium.onnx",
+   "sha256": "53e3318da01a6b7b7f2b6f1726502dbd8317d0fabec8e25a15411d0309f85837"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "4d59d1813484bedfb99a44204ce6e991",
+   "sha256": "6876866e3dfadc7f044bc5e4fbac16c47b5a1e79eaec04e3bb0c2c6e9da8a857"
+  },
+  "key": "en_US-mike-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/mike/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-norman-medium": {
+  "catalogPath": "en/en_US/norman/medium/en_US-norman-medium.onnx",
+  "fp16": {
+   "bytes": 32964510,
+   "file": "en_US-norman-medium.onnx",
+   "sha256": "a1e8a8edb2f99303c8a9d0e5be9fd80ca96304e60e4de51ffa5eb909f387c668"
+  },
+  "fp32": {
+   "bytes": 63531379,
+   "md5": "829cea515dc724d694b83b71e8083f9f",
+   "sha256": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71"
+  },
+  "key": "en_US-norman-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/norman/medium/MODEL_CARD",
+   "datasetUrl": "https://librivox.org",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://librivox.org",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-reza_ibrahim-medium": {
+  "catalogPath": "en/en_US/reza_ibrahim/medium/en_US-reza_ibrahim-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-reza_ibrahim-medium.onnx",
+   "sha256": "85f5058435bf288b06c71ee16b45caf14760134fbe322de2e11c47d3c7d30e5e"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "bb9dacf42149c71e52d3ca840c8bacb8",
+   "sha256": "2651a4faf8cd2ccc3c66d2bfee165a3513e7ad65aabea99773bb756aab7b51ec"
+  },
+  "key": "en_US-reza_ibrahim-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/reza_ibrahim/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-ryan-high": {
+  "catalogPath": "en/en_US/ryan/high/en_US-ryan-high.onnx",
+  "fp16": {
+   "bytes": 65643238,
+   "file": "en_US-ryan-high.onnx",
+   "sha256": "5aa3de6df4a8eccaf70e42ee03b38866baf2b4c9868d7bc426fcc3a5f9383de2"
+  },
+  "fp32": {
+   "bytes": 120786792,
+   "md5": "5d879a17bddf5007f76655b445ba78b4",
+   "sha256": "b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca"
+  },
+  "key": "en_US-ryan-high",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC-SA 4.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-ryan-low": {
+  "catalogPath": "en/en_US/ryan/low/en_US-ryan-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "en_US-ryan-low.onnx",
+   "sha256": "a8fe8142cb77aa9ea43595b92f38a3f6254110c188a9902c6a3d879bcd5aada6"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "32f6a995d6d561cd040b20a76f4edb1e",
+   "sha256": "8d21a085cc4c0010f1f3e91d5008c8691277ccfa744eb0d747becd33a3444baf"
+  },
+  "key": "en_US-ryan-low",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC-SA 4.0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-ryan-medium": {
+  "catalogPath": "en/en_US/ryan/medium/en_US-ryan-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-ryan-medium.onnx",
+   "sha256": "9f471877a51f2127a654a5f133eaa7631ab6a8c10acbea3a83a65f76eb2f5c1b"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6431a4a167687c60044d9768a47befa3",
+   "sha256": "33b53106e049f68a51f014e4fa10bf5a04e0f7d6668692dc05228cc4554c1d71"
+  },
+  "key": "en_US-ryan-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/roholazandie/ryanspeech",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC-SA 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "en_US-sam-medium": {
+  "catalogPath": "en/en_US/sam/medium/en_US-sam-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "en_US-sam-medium.onnx",
+   "sha256": "6909291fc1432ae48678b74bc86bf80947ef544a0ff1fd3d097ad78ce18b32a5"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "30617b087cfcfbb5ec3acfcdbb7da121",
+   "sha256": "c89f55564302e0d0e7e5baa0f45ab21d932018a334cfe6622abe46cc5713ac00"
+  },
+  "key": "en_US-sam-medium",
+  "language": "en_US",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/sam/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/Sam-Accenture-Non-Binary-Voice/non-binary-voice-files",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_AR-daniela-high": {
+  "catalogPath": "es/es_AR/daniela/high/es_AR-daniela-high.onnx",
+  "fp16": {
+   "bytes": 59005736,
+   "file": "es_AR-daniela-high.onnx",
+   "sha256": "b19249ec73c3e960282a02f63d91d5c58f752fa526b66aed5e1bfb9979768219"
+  },
+  "fp32": {
+   "bytes": 114199011,
+   "md5": "e373fb657c93877dbc438badeadff4cb",
+   "sha256": "7ceb1fc0dab349418c5b54a639ae9ee595212d7c9ea422220d8419163d5cc985"
+  },
+  "key": "es_AR-daniela-high",
+  "language": "es_AR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_AR/daniela/high/MODEL_CARD",
+   "datasetUrl": "https://www.openslr.org/61/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://www.openslr.org/61/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_ES-carlfm-medium": {
+  "catalogPath": "es/es_ES/carlfm/medium/es_ES-carlfm-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "es_ES-carlfm-medium.onnx",
+   "sha256": "179c3ce59f8b16d71fc3e22501ddf80de2ccbeb391238c4566536ca7b75de722"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "d3c716a9ba09f0f67abc5d50308d6c86",
+   "sha256": "3daa45b7a637b68b2e36b4b195febd35ae5abc44388331a0af9bc4c377bb9c66"
+  },
+  "key": "es_ES-carlfm-medium",
+  "language": "es_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/carlfm/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/carlfm01/my-speech-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/carlfm01/my-speech-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Public domain"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_ES-davefx-medium": {
+  "catalogPath": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "es_ES-davefx-medium.onnx",
+   "sha256": "001e1c9bd0824e16bf025fa6fef6c626f726025c3a4e225d48b847996ad9ac41"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "0e0aa6d60c4cf692f86c27ee31801e01",
+   "sha256": "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"
+  },
+  "key": "es_ES-davefx-medium",
+  "language": "es_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_ES-sharvard-medium": {
+  "catalogPath": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+  "fp16": {
+   "bytes": 39425208,
+   "file": "es_ES-sharvard-medium.onnx",
+   "sha256": "0c816ae01820c0f6ded20156cb88c466a9341baf6435510057173242db202ebb"
+  },
+  "fp32": {
+   "bytes": 76753841,
+   "md5": "f1c228def498dbfefe3b946369510748",
+   "sha256": "234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54"
+  },
+  "key": "es_ES-sharvard-medium",
+  "language": "es_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/MODEL_CARD",
+   "datasetUrl": "https://datashare.ed.ac.uk/handle/10283/574",
+   "licenceId": "CC-BY-3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by/3.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by/3.0/"
+  },
+  "quality": "medium",
+  "speakers": 2,
+  "status": "converted"
+ },
+ "es_MX-ald-medium": {
+  "catalogPath": "es/es_MX/ald/medium/es_MX-ald-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "es_MX-ald-medium.onnx",
+   "sha256": "55f1683491bc0c8a4af8cd0802ff37f04a6cf76776231c62194148a6687565e1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "3b9af44658b3912214dd6397d5089764",
+   "sha256": "6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10"
+  },
+  "key": "es_MX-ald-medium",
+  "language": "es_MX",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "http://unlicense.org",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "http://unlicense.org"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_MX-ald-x_low": {
+  "catalogPath": "es/es_MX/ald/x_low/es_MX-ald-x_low.onnx",
+  "fp16": {
+   "bytes": 11337893,
+   "file": "es_MX-ald-x_low.onnx",
+   "sha256": "54300b744de68e810b470156ea1ea638347147960e2131fdfc62d40f9a26aa7b"
+  },
+  "fp32": {
+   "bytes": 20986952,
+   "md5": "b463f8c0972f28f89494961137cd2dc1",
+   "sha256": "d8aae54aee9eafb37fb85d6da676facafca31c2d84d11acdca1a5b6dd82b1df6"
+  },
+  "key": "es_MX-ald-x_low",
+  "language": "es_MX",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/x_low/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "es_MX-claude-high": {
+  "catalogPath": "es/es_MX/claude/high/es_MX-claude-high.onnx",
+  "fp16": {
+   "bytes": 32555523,
+   "file": "es_MX-claude-high.onnx",
+   "sha256": "9f2b1b9492c8c4491934c38ac9afe76d7013649d76657efe111fdd0f54fe5145"
+  },
+  "fp32": {
+   "bytes": 63122309,
+   "md5": "cb1966e0ff20ca3aa010f6c9a0ce296a",
+   "sha256": "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0"
+  },
+  "key": "es_MX-claude-high",
+  "language": "es_MX",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "apache-2.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "et_EE-news-medium": {
+  "catalogPath": "et/et_EE/news/medium/et_EE-news-medium.onnx",
+  "fp16": {
+   "bytes": 39427256,
+   "file": "et_EE-news-medium.onnx",
+   "sha256": "781d4da006551936e5be315ceab5a6b7cf4d089939b774ec3ca9e584acb98a1a"
+  },
+  "fp32": {
+   "bytes": 76757937,
+   "md5": "54751d83f291cdd3c33d1b2381d2c3c7",
+   "sha256": "e4a55ec42364c5a2d060bf51ef7525b141b24cd56426f61a3702b44f68f5f21f"
+  },
+  "key": "et_EE-news-medium",
+  "language": "et_EE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/et/et_EE/news/medium/MODEL_CARD",
+   "datasetUrl": "https://metashare.ut.ee/repository/browse/speech-corpus-of-estonian-news-sentences/37b7c5d6a0d411eebb4773db10791bcfb0c0cf788d2d4030bfaf2f2e6e55dd8d/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://metashare.ut.ee/repository/browse/speech-corpus-of-estonian-news-sentences/37b7c5d6a0d411eebb4773db10791bcfb0c0cf788d2d4030bfaf2f2e6e55dd8d/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY (META-SHARE \"Available - Unrestricted Use\")"
+  },
+  "quality": "medium",
+  "speakers": 4,
+  "status": "converted"
+ },
+ "eu_ES-antton-medium": {
+  "catalogPath": "eu/eu_ES/antton/medium/eu_ES-antton-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "eu_ES-antton-medium.onnx",
+   "sha256": "0fe34800e35e7645091b4c48d8ad992e4387b75a2219312450706148327f3e10"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "d918d0e1d2b7d065c0480ba6c2a12145",
+   "sha256": "74b6685ac2f99414c69f7bee2578993e683943d98ceab61b77c16ba6a4406db3"
+  },
+  "key": "eu_ES-antton-medium",
+  "language": "eu_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/eu/eu_ES/antton/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/itzune/antton-dataset",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/itzune/antton-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Creative Commons Attribution 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "eu_ES-maider-medium": {
+  "catalogPath": "eu/eu_ES/maider/medium/eu_ES-maider-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "eu_ES-maider-medium.onnx",
+   "sha256": "0f24e4c86bc5551e3f64904cc007093d5f09dc81dc9f2016f2e4b958fb783c21"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "1c2af596628c62e6e58e1186d4019591",
+   "sha256": "29afdb42cad95c8785384fb5bdc666f5c5915da9a7a80ec5a314835893745dec"
+  },
+  "key": "eu_ES-maider-medium",
+  "language": "eu_ES",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/eu/eu_ES/maider/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/itzune/maider-dataset",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/itzune/maider-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Creative Commons Attribution 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-amir-medium": {
+  "catalogPath": "fa/fa_IR/amir/medium/fa_IR-amir-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "fa_IR-amir-medium.onnx",
+   "sha256": "7447388c39c04e9099614090ccfa5d60095d583e27c7844119772e739870b18c"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "0cfeb811a08d52261882ee03f3f1d6e8",
+   "sha256": "e8c2f4c8381bec787bec81cedf6d0b32ddeb5eaeb136cc1c554014614eefe443"
+  },
+  "key": "fa_IR-amir-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium/MODEL_CARD",
+   "datasetUrl": "https://datacula.com/tts-databases",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://datacula.com/tts-databases",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-ganji-medium": {
+  "catalogPath": "fa/fa_IR/ganji/medium/fa_IR-ganji-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "fa_IR-ganji-medium.onnx",
+   "sha256": "b15e78d2a784cc58c41cccb6d4745b571bb34c61cd1cadf0922fbad07c32aaeb"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "b50577af60b986135b37edaeaabb01b9",
+   "sha256": "6a98504bb77dc2fd3a863c977d37e67a6a525fdf661917385d569a3ff78e6cae"
+  },
+  "key": "fa_IR-ganji-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/ganji/medium/MODEL_CARD",
+   "datasetUrl": "https://tts.datacula.com/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://tts.datacula.com/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-ganji_adabi-medium": {
+  "catalogPath": "fa/fa_IR/ganji_adabi/medium/fa_IR-ganji_adabi-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "fa_IR-ganji_adabi-medium.onnx",
+   "sha256": "81d689ef8f25881fa9a91785e8514519245c9040c79b88f754bac9fd371ff985"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "596844694672ac3d007c544301874553",
+   "sha256": "e9073b41ae65759dcf95778e569c8f3780406dac99549436f6ab8e7d2336ed72"
+  },
+  "key": "fa_IR-ganji_adabi-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/ganji_adabi/medium/MODEL_CARD",
+   "datasetUrl": "https://tts.datacula.com/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://tts.datacula.com/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-gyro-medium": {
+  "catalogPath": "fa/fa_IR/gyro/medium/fa_IR-gyro-medium.onnx",
+  "fp16": {
+   "bytes": 32555523,
+   "file": "fa_IR-gyro-medium.onnx",
+   "sha256": "0118329c320f77251d55b3bfba97cc1aa95a04057e517c027790844d7af9b8ae"
+  },
+  "fp32": {
+   "bytes": 63122309,
+   "md5": "e8ce094894c8ec2a77bfd0397b45d112",
+   "sha256": "37dfae43c82ee38ca9e6aac4ffef76a74d6b282ccbc397b27761f35d355c99ba"
+  },
+  "key": "fa_IR-gyro-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/gyro/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/gyroing",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/gyroing",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-magnoliasis-medium": {
+  "catalogPath": "fa/fa_IR/magnoliasis/medium/fa_IR-magnoliasis-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "fa_IR-magnoliasis-medium.onnx",
+   "sha256": "d70dc1ba13ff6096e7365d8210abc3a1937ede67848373ed9189ef16e28f4e15"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "f3bd8affea021a1d6874524b1eb215b3",
+   "sha256": "856025b3c16402e035daae3cd2a82ce36ad9c80f8a8f3d90fd101c6b6622cdec"
+  },
+  "key": "fa_IR-magnoliasis-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/magnoliasis/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/magnoliasis/persian-tts-dataset",
+   "licenceId": null,
+   "licenceUrl": "https://www.kaggle.com/datasets/magnoliasis/persian-tts-dataset",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "**None.** The dataset has no license: its Kaggle page lists the license as \"Unknown\", and it does not say who the speaker is or where the recordings came from."
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fa_IR-reza_ibrahim-medium": {
+  "catalogPath": "fa/fa_IR/reza_ibrahim/medium/fa_IR-reza_ibrahim-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "fa_IR-reza_ibrahim-medium.onnx",
+   "sha256": "85f5058435bf288b06c71ee16b45caf14760134fbe322de2e11c47d3c7d30e5e"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "bb9dacf42149c71e52d3ca840c8bacb8",
+   "sha256": "2651a4faf8cd2ccc3c66d2bfee165a3513e7ad65aabea99773bb756aab7b51ec"
+  },
+  "key": "fa_IR-reza_ibrahim-medium",
+  "language": "fa_IR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/reza_ibrahim/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fi_FI-harri-low": {
+  "catalogPath": "fi/fi_FI/harri/low/fi_FI-harri-low.onnx",
+  "fp16": {
+   "bytes": 39279065,
+   "file": "fi_FI-harri-low.onnx",
+   "sha256": "3eae6bf3dbd4a67dd9304126ef360145e5be6f61f9d4468d3f2d9230b753ecd2"
+  },
+  "fp32": {
+   "bytes": 69795191,
+   "md5": "f44b67203de7fd488eabc4692d30b598",
+   "sha256": "208847719a1906e2af69dfabc3be4f192536beb1394e253e294690a8ea239853"
+  },
+  "key": "fi_FI-harri-low",
+  "language": "fi_FI",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fi/fi_FI/harri/low/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fi_FI-harri-medium": {
+  "catalogPath": "fi/fi_FI/harri/medium/fi_FI-harri-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "fi_FI-harri-medium.onnx",
+   "sha256": "42be21e18431f57bf8cc2506115a1091a972656dc392054834c509bc304dd327"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "fb33320d3cc15c9a286181e5880ad130",
+   "sha256": "315cd970fc5e3dbae98998cbe9926527196c0a3ebdc7e02e21bd9e7325fd085b"
+  },
+  "key": "fi_FI-harri-medium",
+  "language": "fi_FI",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fi/fi_FI/harri/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fr_FR-gilles-low": {
+  "catalogPath": "fr/fr_FR/gilles/low/fr_FR-gilles-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "fr_FR-gilles-low.onnx",
+   "sha256": "b28eee55382b373e71db77ddde16524c8d8afdd648743d7ca99a1be0054a79a0"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "f984386d1f0927597f09a3ec10b11b5d",
+   "sha256": "5cd711846720e261c2a176f6924c198a7424d0a75dd4b0a5357a5fb9cb739285"
+  },
+  "key": "fr_FR-gilles-low",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/gilles/low/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fr_FR-mls-medium": {
+  "catalogPath": "fr/fr_FR/mls/medium/fr_FR-mls-medium.onnx",
+  "fp16": {
+   "bytes": 39278140,
+   "file": "fr_FR-mls-medium.onnx",
+   "sha256": "aa31862527fa8c077be4b6e87bf4c234f5cc4f7b878a3afb55bc6f1d1a23e73c"
+  },
+  "fp32": {
+   "bytes": 76733750,
+   "md5": "87831389d3ae92347d91e38b0c57add9",
+   "sha256": "0ed223f78466917f2bae05ee90096ce69ab1fdeb251f55590d0e7422d234e162"
+  },
+  "key": "fr_FR-mls-medium",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/mls/medium/MODEL_CARD",
+   "datasetUrl": "http://openslr.org/94/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://openslr.org/94/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 125,
+  "status": "converted"
+ },
+ "fr_FR-siwis-low": {
+  "catalogPath": "fr/fr_FR/siwis/low/fr_FR-siwis-low.onnx",
+  "fp16": {
+   "bytes": 18508283,
+   "file": "fr_FR-siwis-low.onnx",
+   "sha256": "74fdbad46b7983ca59b24a9d01a513fce14d2a383e048c893e0a2036a419b475"
+  },
+  "fp32": {
+   "bytes": 28130791,
+   "md5": "fcb614122005d70f27e4e61e58b4bb56",
+   "sha256": "a7b7dcaf87229b32af8275cb1a719371234ea677bc0313d2289d5c50ab0ac53d"
+  },
+  "key": "fr_FR-siwis-low",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/low/MODEL_CARD",
+   "datasetUrl": "https://datashare.is.ed.ac.uk/handle/10283/2353",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://datashare.is.ed.ac.uk/handle/10283/2353",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY 4.0"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fr_FR-siwis-medium": {
+  "catalogPath": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "fr_FR-siwis-medium.onnx",
+   "sha256": "fc60a7203b9e3fd0acb7496ae31751616468605ded48d056a1970403b279e527"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "bb8456dcd54ce8143ee62c19bf2d4b41",
+   "sha256": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef"
+  },
+  "key": "fr_FR-siwis-medium",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/MODEL_CARD",
+   "datasetUrl": "https://datashare.is.ed.ac.uk/handle/10283/2353",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://datashare.is.ed.ac.uk/handle/10283/2353",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fr_FR-tom-medium": {
+  "catalogPath": "fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "fr_FR-tom-medium.onnx",
+   "sha256": "51808223da96dc34d3fd5216be9bb2cb94c258381fbbca91aa66d7fb6dbd1336"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "5b460c2394a871e675f5c798af149412",
+   "sha256": "bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41"
+  },
+  "key": "fr_FR-tom-medium",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/MODEL_CARD",
+   "datasetUrl": "https://git.bksp.space/Tjiho/French-tts-model-piper",
+   "licenceId": "AGPL-3.0",
+   "licenceUrl": "https://git.bksp.space/Tjiho/French-tts-model-piper",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "AGPLv3"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "fr_FR-upmc-medium": {
+  "catalogPath": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx",
+  "fp16": {
+   "bytes": 39425208,
+   "file": "fr_FR-upmc-medium.onnx",
+   "sha256": "29b35c39a9868e55602b6c64a6b925a028612c0b935a2028bbf0f1aba01250c8"
+  },
+  "fp32": {
+   "bytes": 76753841,
+   "md5": "4ba2957995b89edfef5596b031015efb",
+   "sha256": "5fb1f33170653efe62f5d209d7c89743c5402e24e6010cb0b66cd39ec836e315"
+  },
+  "key": "fr_FR-upmc-medium",
+  "language": "fr_FR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/upmc/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/upmc-jessica-data",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 2,
+  "status": "converted"
+ },
+ "gu_IN-arjun-medium": {
+  "catalogPath": "9379c78a2fcb11fbfbaa75044058cef2f827c5d3/gu_IN-arjun-medium-model.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "gu_IN-arjun-medium.onnx",
+   "sha256": "42015d11155dbb3c69df436c91a96c914bcff91b5c19225d857dcc4c183abbb4"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": null,
+   "sha256": "5640ec18b4925c3b8f544b975d7512352b7ed6f99a036badeb666284fb91f41f"
+  },
+  "key": "gu_IN-arjun-medium",
+  "language": "gu_IN",
+  "license": {
+   "card": "https://huggingface.co/IhorShevchuk/piper-voice-gu-arjun/resolve/9379c78a2fcb11fbfbaa75044058cef2f827c5d3/MODEL_CARD",
+   "datasetUrl": null,
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "gu_IN-google-medium": {
+  "catalogPath": "gu/gu_IN/google/medium/gu_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39459002,
+   "file": "gu_IN-google-medium.onnx",
+   "sha256": "99bb38229636c34ed5e1fec3fbc448982fd3b7b69657aba04cbd84c9de508555"
+  },
+  "fp32": {
+   "bytes": 76821427,
+   "md5": "6a0a88ed0737c81ed67f9840521d0dbc",
+   "sha256": "3286099de6e8850145f4a0fc8e4b294b7f3120af77e756e4fa71b4329bbb04d7"
+  },
+  "key": "gu_IN-google-medium",
+  "language": "gu_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/gu/gu_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/78/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/78/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 35,
+  "status": "converted"
+ },
+ "gu_IN-nita-medium": {
+  "catalogPath": "404b11175f9fead73581c9092067933c7e49f4fe/gu_IN-nita-medium-model.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "gu_IN-nita-medium.onnx",
+   "sha256": "cd98e9034ac86e22d56a7d8f800d71126accda2e8c66053298db770aedb4ffe2"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": null,
+   "sha256": "cd9d84dfad6d2e422a5efe3500b3ab3f401f7f2fbade7fcabb5abf498f1128d1"
+  },
+  "key": "gu_IN-nita-medium",
+  "language": "gu_IN",
+  "license": {
+   "card": "https://huggingface.co/IhorShevchuk/piper-voice-gu-nita/resolve/404b11175f9fead73581c9092067933c7e49f4fe/MODEL_CARD",
+   "datasetUrl": null,
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "he_IL-saspeech-medium": {
+  "catalogPath": "he/he_IL/saspeech/medium/he_IL-saspeech-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "he_IL-saspeech-medium.onnx",
+   "sha256": "0f1cf1a6ee3e235598f61598ec5be64d26cf50108380e2c37b830b31194b9513"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "1365dd587ef7b1f774cc7fe0efdff5ff",
+   "sha256": "45a5fe1f4dc027fdd39d3a2ce80242580f234ae6319b6e8c67f6966e4cc4fe23"
+  },
+  "key": "he_IL-saspeech-medium",
+  "language": "he_IL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/he/he_IL/saspeech/medium/MODEL_CARD",
+   "datasetUrl": "https://www.openslr.org/134",
+   "licenceId": null,
+   "licenceUrl": "https://www.openslr.org/134",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": "See dataset URL"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hi_IN-pratham-medium": {
+  "catalogPath": "hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "hi_IN-pratham-medium.onnx",
+   "sha256": "2d0807139dc4754a4fb6edd764f1217d4598a49f89244e7e41fc83efe7398f9a"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "f1e5a629a9e533a7155910530109eb86",
+   "sha256": "169964b0871667f6793416d4b35e97357a68ba1ad01df8580c28048989ee7693"
+  },
+  "key": "hi_IN-pratham-medium",
+  "language": "hi_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hi_IN-priyamvada-medium": {
+  "catalogPath": "hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "hi_IN-priyamvada-medium.onnx",
+   "sha256": "13097c91140f4e01b94e8e26eb0e71fd422c5063d24c6589334bf2df4a8056f2"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "7d5e20c2d1e72de8ed772f222e679626",
+   "sha256": "aa63bcf2cd493b55a450f280e23cf77f03afc9af7015e6e5acd43b652f166c88"
+  },
+  "key": "hi_IN-priyamvada-medium",
+  "language": "hi_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hi_IN-rohan-medium": {
+  "catalogPath": "hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "hi_IN-rohan-medium.onnx",
+   "sha256": "62650fa60d9cf6d6ccb2b5be6e21ea73dacdfa1309d61c36c81425b99813cda4"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "39f76bf6bf4d9e5de47a79564c516096",
+   "sha256": "e82106e40596a508ee0fabea75cdcd0386cb2a7df87a26e81aef9b08d79eb592"
+  },
+  "key": "hi_IN-rohan-medium",
+  "language": "hi_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/MODEL_CARD",
+   "datasetUrl": "https://www.iitm.ac.in/donlab/indictts",
+   "licenceId": null,
+   "licenceUrl": "https://www.iitm.ac.in/donlab/indictts/downloads/license.pdf",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "https://www.iitm.ac.in/donlab/indictts/downloads/license.pdf"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hu_HU-anna-medium": {
+  "catalogPath": "hu/hu_HU/anna/medium/hu_HU-anna-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "hu_HU-anna-medium.onnx",
+   "sha256": "0db644bc9843701c6b0002b4055988270e764554376c2bd765726fac5939ac92"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "1d3fdb2f6718786c897d529801935706",
+   "sha256": "134086669d0c0565672a4d9db812d8a8578d8dfc8f675a3f730456cf535bd1f2"
+  },
+  "key": "hu_HU-anna-medium",
+  "language": "hu_HU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/anna/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hu_HU-berta-medium": {
+  "catalogPath": "hu/hu_HU/berta/medium/hu_HU-berta-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "hu_HU-berta-medium.onnx",
+   "sha256": "a5d6e50de55dc601ea73423fc59c6ddddc012a2dabd6372bc3b75a9ca07191df"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "82da9f0a2ad67ade88f1f37afcf3e1ef",
+   "sha256": "dfab34c778ca19b3c8aa9a87dc1f542def96810419920f51330567093068478b"
+  },
+  "key": "hu_HU-berta-medium",
+  "language": "hu_HU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/berta/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hu_HU-imre-medium": {
+  "catalogPath": "hu/hu_HU/imre/medium/hu_HU-imre-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "hu_HU-imre-medium.onnx",
+   "sha256": "629294e6f7f8923cca33bf96a43fa278a7394148988ecc3d5d06870c74eded78"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "acb2bfc3d356c4b55c2139e5ce330db1",
+   "sha256": "bcec8e6e5404baca0fcaf2895da4d02d414d3340b9f80bd94a2112b5c67061ae"
+  },
+  "key": "hu_HU-imre-medium",
+  "language": "hu_HU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/imre/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "hy_AM-gor-medium": {
+  "catalogPath": "hy/hy_AM/gor/medium/hy_AM-gor-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "hy_AM-gor-medium.onnx",
+   "sha256": "dce8e9cfa4e14846af88467595d27711c035cd119e6de889eda4343a8812a586"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "fd726714c656f1cad828bcf102059aa1",
+   "sha256": "1c91fc33fecbbfc6b7921f9d11fd7487a859053a3a1987147f5c361155b89e7c"
+  },
+  "key": "hy_AM-gor-medium",
+  "language": "hy_AM",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hy/hy_AM/gor/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/davit312/piper-TTS-Armenian",
+   "licenceId": "GPL-2.0",
+   "licenceUrl": "https://huggingface.co/davit312/piper-TTS-Armenian",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "GPL 2.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "id_ID-news_tts-medium": {
+  "catalogPath": "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "id_ID-news_tts-medium.onnx",
+   "sha256": "f74e0220390bef306431da2a99d15341d3d9ad1d10470fe3bbc0327e05e80de4"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "119c9f6b4169a858a9777b1db9ab880f",
+   "sha256": "8c57c071ceef15308b56d7a6860b096d4c85d18195ad62fb118bfa7e7e48163f"
+  },
+  "key": "id_ID-news_tts-medium",
+  "language": "id_ID",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/s-sakti/data_indsp_news_tts",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "is_IS-bui-medium": {
+  "catalogPath": "is/is_IS/bui/medium/is_IS-bui-medium.onnx",
+  "fp16": {
+   "bytes": 45977063,
+   "file": "is_IS-bui-medium.onnx",
+   "sha256": "7ec730e1dfcd35a411589ea7c5fef85a74c3c0257d5b3f620b019a2e205ff777"
+  },
+  "fp32": {
+   "bytes": 76495465,
+   "md5": "08332bb41a67b52a3361bd1e8e36fb10",
+   "sha256": "3a645b2d2850e4098f01f3765cece931836c03741e01a5cc514d09d39d37c05c"
+  },
+  "key": "is_IS-bui-medium",
+  "language": "is_IS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/bui/medium/MODEL_CARD",
+   "datasetUrl": "http://hdl.handle.net/20.500.12537/104",
+   "licenceId": null,
+   "licenceUrl": "http://hdl.handle.net/20.500.12537/104",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "is_IS-salka-medium": {
+  "catalogPath": "is/is_IS/salka/medium/is_IS-salka-medium.onnx",
+  "fp16": {
+   "bytes": 45977063,
+   "file": "is_IS-salka-medium.onnx",
+   "sha256": "d91a4ef6431c3862848bdabe340219d1ff1b87050db1b0f88a2bbc7f588aa7e7"
+  },
+  "fp32": {
+   "bytes": 76495465,
+   "md5": "5967c9456b931d6123687d7b78fd81a7",
+   "sha256": "392a8e033772de8f7d4afa3258580f0fd509678b55014c3dc1a0d3e231475d0e"
+  },
+  "key": "is_IS-salka-medium",
+  "language": "is_IS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/salka/medium/MODEL_CARD",
+   "datasetUrl": "http://hdl.handle.net/20.500.12537/104",
+   "licenceId": null,
+   "licenceUrl": "http://hdl.handle.net/20.500.12537/104",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "is_IS-steinn-medium": {
+  "catalogPath": "is/is_IS/steinn/medium/is_IS-steinn-medium.onnx",
+  "fp16": {
+   "bytes": 45977063,
+   "file": "is_IS-steinn-medium.onnx",
+   "sha256": "e566cfde4bab5e1bade7e9128cdf7b2bf0f8f5e7b66b65072f518c08015d47f7"
+  },
+  "fp32": {
+   "bytes": 76495465,
+   "md5": "fd8189eb0a72e78d525e70a71aaa792c",
+   "sha256": "f10fa173c46fb9b9b683066e3198f61716ab8ab310ffce67004ba25d86bb74b1"
+  },
+  "key": "is_IS-steinn-medium",
+  "language": "is_IS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/steinn/medium/MODEL_CARD",
+   "datasetUrl": "http://hdl.handle.net/20.500.12537/104",
+   "licenceId": null,
+   "licenceUrl": "http://hdl.handle.net/20.500.12537/104",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "is_IS-talromur-medium": {
+  "catalogPath": "is/is_IS/talromur/medium/is_IS-talromur-medium.onnx",
+  "fp16": {
+   "bytes": 39427256,
+   "file": "is_IS-talromur-medium.onnx",
+   "sha256": "76aaca16db019da4dd9f480ad35fe444d81b8b2c6133763d693680e3d0f33a8a"
+  },
+  "fp32": {
+   "bytes": 76757937,
+   "md5": "566f73a7ed17a30db689218a8dc1c68d",
+   "sha256": "1fa943f9a42012c51d1a6b624167d877c0c098ae09e500af005f38300978cd99"
+  },
+  "key": "is_IS-talromur-medium",
+  "language": "is_IS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/talromur/medium/MODEL_CARD",
+   "datasetUrl": "http://hdl.handle.net/20.500.12537/104",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://hdl.handle.net/20.500.12537/104",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 4,
+  "status": "converted"
+ },
+ "is_IS-ugla-medium": {
+  "catalogPath": "is/is_IS/ugla/medium/is_IS-ugla-medium.onnx",
+  "fp16": {
+   "bytes": 45977063,
+   "file": "is_IS-ugla-medium.onnx",
+   "sha256": "8653ebcbb2d489d235fb439e245c6df3353a9d851d5425d48296abe52dff64cd"
+  },
+  "fp32": {
+   "bytes": 76495465,
+   "md5": "722fcea3546f0113ad6664290aa97cab",
+   "sha256": "b43aef7648d13f68b6db0032d85716b82ca78716218a68442fd7f12444a73b24"
+  },
+  "key": "is_IS-ugla-medium",
+  "language": "is_IS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/ugla/medium/MODEL_CARD",
+   "datasetUrl": "http://hdl.handle.net/20.500.12537/104",
+   "licenceId": null,
+   "licenceUrl": "http://hdl.handle.net/20.500.12537/104",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "it_IT-paola-medium": {
+  "catalogPath": "it/it_IT/paola/medium/it_IT-paola-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "it_IT-paola-medium.onnx",
+   "sha256": "c9fbb61ad10940c8daab98a8150b4dbd093041727a9ae69a176076bf91cf3c87"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "a30ce2075673dad72e1b80847ba47543",
+   "sha256": "f9b8658aa8c01f8280aa88488f6e7643a639b6225a81514c40440a01f6364a20"
+  },
+  "key": "it_IT-paola-medium",
+  "language": "it_IT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "it_IT-riccardo-x_low": {
+  "catalogPath": "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low.onnx",
+  "fp16": {
+   "bytes": 18508283,
+   "file": "it_IT-riccardo-x_low.onnx",
+   "sha256": "2f1ab6fe1a5f3a92d580b9bc1adaa836a41cfa692c7b31508149c0e4cd0920ac"
+  },
+  "fp32": {
+   "bytes": 28130791,
+   "md5": "2c564b67f6bfaf3ad02d28ab528929b8",
+   "sha256": "1368de15f123275a7ef951c9e5e30be0f58a032daa14a0da44037443c1d1d21b"
+  },
+  "key": "it_IT-riccardo-x_low",
+  "language": "it_IT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/riccardo/x_low/MODEL_CARD",
+   "datasetUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "licenceId": null,
+   "licenceUrl": "https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "it_IT-serena-high": {
+  "catalogPath": "it/it_IT/serena/high/it_IT-serena-high.onnx",
+  "fp16": {
+   "bytes": 59010749,
+   "file": "it_IT-serena-high.onnx",
+   "sha256": "533746fba59aa55938cace2fb78b52b7dffce7de62056ac4455272065174865e"
+  },
+  "fp32": {
+   "bytes": 114204024,
+   "md5": "0b4d9553883e439fd7bda5475e820bfe",
+   "sha256": "7462fbdf03727fb4c0c161286ad538fe6436b7e4b1c3059ef52930032475955f"
+  },
+  "key": "it_IT-serena-high",
+  "language": "it_IT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/serena/high/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/committa/serena-synthetic-it-27h",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/committa/serena-synthetic-it-27h",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "it_IT-serena-medium": {
+  "catalogPath": "it/it_IT/serena/medium/it_IT-serena-medium.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "it_IT-serena-medium.onnx",
+   "sha256": "e2f0063661604a2f8ee257c36b62be20b34614faf8e505fcf40dd74701951164"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": "f8c82f1139dfa382686bd7564a633400",
+   "sha256": "fe4e26b2c1236e2a44d2e295cad564d94a0d8b0a9fca1ccdfd70dd4af3116eb5"
+  },
+  "key": "it_IT-serena-medium",
+  "language": "it_IT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/serena/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/committa/serena-synthetic-it-27h",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/committa/serena-synthetic-it-27h",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ja_JP-hi_fi_captain-medium": {
+  "catalogPath": "ja/ja_JP/hi_fi_captain/medium/ja_JP-hi_fi_captain-medium.onnx",
+  "fp16": {
+   "bytes": 39425208,
+   "file": "ja_JP-hi_fi_captain-medium.onnx",
+   "sha256": "885233ebc7580209f144239a10e1e5ae361f9a3ed05bec94f31fc0afdeb5407a"
+  },
+  "fp32": {
+   "bytes": 76753841,
+   "md5": "40d8742b895e8bfe685d8f343f028a35",
+   "sha256": "03353b7ccece261223ad74de482eb7fcc7477214eae481e4202350529082258c"
+  },
+  "key": "ja_JP-hi_fi_captain-medium",
+  "language": "ja_JP",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ja/ja_JP/hi_fi_captain/medium/MODEL_CARD",
+   "datasetUrl": "https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"
+  },
+  "quality": "medium",
+  "speakers": 2,
+  "status": "converted"
+ },
+ "ja_JP-kokoro-medium": {
+  "catalogPath": "ja/ja_JP/kokoro/medium/ja_JP-kokoro-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ja_JP-kokoro-medium.onnx",
+   "sha256": "86dccca60c130f2ce39afc286b596e0e491bd04dda85e13e8658c99988c3f8a9"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "3e387f5de071665a2184e689711b11c3",
+   "sha256": "7212b8a3da662970fe3780f76b9c7a3e385a329914140a5c7102eee6a1c35742"
+  },
+  "key": "ja_JP-kokoro-medium",
+  "language": "ja_JP",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ja/ja_JP/kokoro/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/kaiidams/Kokoro-Speech-Dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/kaiidams/Kokoro-Speech-Dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ka_GE-natia-medium": {
+  "catalogPath": "ka/ka_GE/natia/medium/ka_GE-natia-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ka_GE-natia-medium.onnx",
+   "sha256": "a419fc6050a1f98f383cbc6d01b30364509395dcf726931a3a6a2e7dd378b046"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "bc74caa4220bc6b4b8787438e047ec03",
+   "sha256": "2bedd3b2218b304cc35aabecfe32cdbe891b3fa434f10e22d01d5abc9c628243"
+  },
+  "key": "ka_GE-natia-medium",
+  "language": "ka_GE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ka/ka_GE/natia/medium/MODEL_CARD",
+   "datasetUrl": "http://github.com/Olga-Yakovleva/RHVoice",
+   "licenceId": null,
+   "licenceUrl": "http://github.com/Olga-Yakovleva/RHVoice",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": "See LICENSE file"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "kk_KZ-iseke-x_low": {
+  "catalogPath": "kk/kk_KZ/iseke/x_low/kk_KZ-iseke-x_low.onnx",
+  "fp16": {
+   "bytes": 18508283,
+   "file": "kk_KZ-iseke-x_low.onnx",
+   "sha256": "0bbd7e896efbdb2532b128f036310dd338bb65f621889d86da6b0b2e701e6c8b"
+  },
+  "fp32": {
+   "bytes": 28130791,
+   "md5": "1674f3f4ce48981d77e500741afa4ff9",
+   "sha256": "dcf526e1c089823c9f896f8f7fddd9b05d538752e139c8a2b4cf4fba41c9715c"
+  },
+  "key": "kk_KZ-iseke-x_low",
+  "language": "kk_KZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/iseke/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "kk_KZ-issai-high": {
+  "catalogPath": "kk/kk_KZ/issai/high/kk_KZ-issai-high.onnx",
+  "fp16": {
+   "bytes": 65690851,
+   "file": "kk_KZ-issai-high.onnx",
+   "sha256": "5e4f8ab108bcf4d6170d6c317cb40a7b2efe8e72f6cc90f25cb7dce639f1f9a8"
+  },
+  "fp32": {
+   "bytes": 127864258,
+   "md5": "d5a97c25feb0949c187ae5f8e72753e3",
+   "sha256": "4dee767c893e8535da821447d12cb030e3569e11254c14030a1da5d8b2222c16"
+  },
+  "key": "kk_KZ-issai-high",
+  "language": "kk_KZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/issai/high/MODEL_CARD",
+   "datasetUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "high",
+  "speakers": 6,
+  "status": "converted"
+ },
+ "kk_KZ-raya-x_low": {
+  "catalogPath": "kk/kk_KZ/raya/x_low/kk_KZ-raya-x_low.onnx",
+  "fp16": {
+   "bytes": 18508283,
+   "file": "kk_KZ-raya-x_low.onnx",
+   "sha256": "ac17281f686bb9e81c6e2bab9563174879545d3e570a080ff80fa462d456fa12"
+  },
+  "fp32": {
+   "bytes": 28130791,
+   "md5": "476ecc32e07cad26572a50f26d0ebe28",
+   "sha256": "75552af00254baee9f85b976877e039f9530ea86ddb83d70262b72925785a0aa"
+  },
+  "key": "kk_KZ-raya-x_low",
+  "language": "kk_KZ",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/raya/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://github.com/IS2AI/Kazakh_TTS",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "kn_IN-google-medium": {
+  "catalogPath": "kn/kn_IN/google/medium/kn_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39469242,
+   "file": "kn_IN-google-medium.onnx",
+   "sha256": "7affd37e213d3045f5d4154ef3dbfe414ba1fac1c6bdf29f2304e07844a56c04"
+  },
+  "fp32": {
+   "bytes": 76841907,
+   "md5": "bbb50f892c179765a614760c4816704a",
+   "sha256": "f64afb21c0545537f03606f86ea9870235184da53947b4f7c3d4286fb5a9a7b3"
+  },
+  "key": "kn_IN-google-medium",
+  "language": "kn_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kn/kn_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/79/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/79/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 45,
+  "status": "converted"
+ },
+ "ko_KR-kss-medium": {
+  "catalogPath": "ko/ko_KR/kss/medium/ko_KR-kss-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ko_KR-kss-medium.onnx",
+   "sha256": "8c24df59111ec71375a2c6ab6d3f213b3d0a736326ab72e3d597868ed537bcd4"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "5af4e532e1845ff15d856c2cb05f5c3d",
+   "sha256": "4c734a734ae97d708ef94f147ad920d92b625a8a195b2c045ab3064c29ee0281"
+  },
+  "key": "ko_KR-kss-medium",
+  "language": "ko_KR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ko/ko_KR/kss/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/bryanpark/korean-single-speaker-speech-dataset",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ku_TR-berfin_renas-medium": {
+  "catalogPath": "ku/ku_TR/berfin_renas/medium/ku_TR-berfin_renas-medium.onnx",
+  "fp16": {
+   "bytes": 39735931,
+   "file": "ku_TR-berfin_renas-medium.onnx",
+   "sha256": "0e48f347486adc010a6a4711327addf5bc4b7b8067c18b0c6defb68ae22f8811"
+  },
+  "fp32": {
+   "bytes": 77060307,
+   "md5": "49f32b10c6f577b3dc3f179cac4947b5",
+   "sha256": "bc0b2cf086f9a33ca1d7ca2ca80b6f35f8917d0c89afe4a645c5b9d56ac355c4"
+  },
+  "key": "ku_TR-berfin_renas-medium",
+  "language": "ku_TR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ku/ku_TR/berfin_renas/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 2,
+  "status": "converted"
+ },
+ "lb_LU-marylux-medium": {
+  "catalogPath": "lb/lb_LU/marylux/medium/lb_LU-marylux-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "lb_LU-marylux-medium.onnx",
+   "sha256": "c0395d542e0c40632478b6d4159eb6bb4b131a273375ee1ceda228de717556e1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "d2e1e2b3738bd2cbf478492d9eddfc00",
+   "sha256": "ba78fbb64da6a61ceb3fc74343e05a0968508a8bee54ec42d61b7be767caa07c"
+  },
+  "key": "lb_LU-marylux-medium",
+  "language": "lb_LU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lb/lb_LU/marylux/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/marylux-data",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "http://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "lt_LT-ingute-medium": {
+  "catalogPath": "lt/lt_LT/ingute/medium/lt_LT-ingute-medium.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "lt_LT-ingute-medium.onnx",
+   "sha256": "8d315d957ffa6ada38525ea9248d0096dacd46583d18273c6fc3a3140d143295"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": "e79127cc0dea69a9b5bc66bb75a14a79",
+   "sha256": "31bdf1df5339e7da0e0f8c8e847e0f9e720bb732c0ffc7fb3d81970844b441d8"
+  },
+  "key": "lt_LT-ingute-medium",
+  "language": "lt_LT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lt/lt_LT/ingute/medium/MODEL_CARD",
+   "datasetUrl": "https://sitti.vdu.lt/newgenltu-openrail-d-license/",
+   "licenceId": "OpenRAIL-D",
+   "licenceUrl": "https://sitti.vdu.lt/newgenltu-openrail-d-license/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "NewGenLTU Open RAIL-D License 1.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "lt_LT-reginute1-medium": {
+  "catalogPath": "lt/lt_LT/reginute1/medium/lt_LT-reginute1-medium.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "lt_LT-reginute1-medium.onnx",
+   "sha256": "0359d13889ab95602e2be691239f7d9eb2e2dc622f7a95da4c9141da23d77545"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": "315dabbe13d83276cb5f921119d87dac",
+   "sha256": "0417c4ef351686ec0b0e7bf63426aefc72faea4a7693cfcb2f01ea8f6ee986ee"
+  },
+  "key": "lt_LT-reginute1-medium",
+  "language": "lt_LT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lt/lt_LT/reginute1/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/meldynamics/liepa-tts",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/meldynamics/liepa-tts",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "lv_LV-aivars-medium": {
+  "catalogPath": "lv/lv_LV/aivars/medium/lv_LV-aivars-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "lv_LV-aivars-medium.onnx",
+   "sha256": "917aff835aa1089a568c5dcbc9e38ecd287cf5e579ecca993617a57b53538e2c"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "5b48c6f958aea5b7e9ff34f6a10882dd",
+   "sha256": "9d855a47c22e2b94795be9e0eb9e8c4c02ce251dc89461dede94de20ff08bd8e"
+  },
+  "key": "lv_LV-aivars-medium",
+  "language": "lv_LV",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lv/lv_LV/aivars/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/RaivisDejus/Piper-lv_LV-Aivars-medium",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://huggingface.co/RaivisDejus/Piper-lv_LV-Aivars-medium",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0 1.0 Universal"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ml_IN-arjun-medium": {
+  "catalogPath": "ml/ml_IN/arjun/medium/ml_IN-arjun-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ml_IN-arjun-medium.onnx",
+   "sha256": "2dd59ab5cecbeae24db2c7b29515b02ee8dd07b7c690a52741282a57311d8e33"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "8edb62ae1ebdac7ab4e4e49b36d669f3",
+   "sha256": "c8757f68de367318b550f9aaf792fda42c38fb818e6969ca6698d7e6fe6f783e"
+  },
+  "key": "ml_IN-arjun-medium",
+  "language": "ml_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/arjun/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus",
+   "licenceId": null,
+   "licenceUrl": "https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ml_IN-google-medium": {
+  "catalogPath": "ml/ml_IN/google/medium/ml_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39462074,
+   "file": "ml_IN-google-medium.onnx",
+   "sha256": "4db92160e3953ab9a9172c864f5d00435e710e63125398a2dcc8b910478d85ff"
+  },
+  "fp32": {
+   "bytes": 76827571,
+   "md5": "de9ef254673d8117a64cb4f3589a5b8a",
+   "sha256": "90df3ca12e95b2365ea656621682164859a75899b3cecf3ed5daea0875959f90"
+  },
+  "key": "ml_IN-google-medium",
+  "language": "ml_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/63/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/63/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 38,
+  "status": "converted"
+ },
+ "ml_IN-meera-medium": {
+  "catalogPath": "ml/ml_IN/meera/medium/ml_IN-meera-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ml_IN-meera-medium.onnx",
+   "sha256": "3e9eb8afcccbf204341d3281279959089be27b7577e87f9bec8e7abe465795fb"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6106fce0778ac06e70a65ca3748db3d2",
+   "sha256": "2e2687c43d0259d6586787c60707de4fd2e4bacb0006c6e1cc0eca35b69a7e9f"
+  },
+  "key": "ml_IN-meera-medium",
+  "language": "ml_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/meera/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus",
+   "licenceId": null,
+   "licenceUrl": "https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "mr_IN-google-medium": {
+  "catalogPath": "mr/mr_IN/google/medium/mr_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39432376,
+   "file": "mr_IN-google-medium.onnx",
+   "sha256": "65315b84871d340c0cc67a239c7895f6b14a04dfb667dc43ac9fce47ef796873"
+  },
+  "fp32": {
+   "bytes": 76768179,
+   "md5": "5435235f4dc62d02dd488602ae55997a",
+   "sha256": "c6a6e32a2e0791e0651a2df6758c46d06f1edf7c7041a0c2671657836343ccf0"
+  },
+  "key": "mr_IN-google-medium",
+  "language": "mr_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/mr/mr_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/64/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/64/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 9,
+  "status": "converted"
+ },
+ "ne_NP-chitwan-medium": {
+  "catalogPath": "ne/ne_NP/chitwan/medium/ne_NP-chitwan-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ne_NP-chitwan-medium.onnx",
+   "sha256": "bf8986f830c417d05e52ae22689eb5a008a248072234169db2e286357961d11b"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "be7be4a128aa3d0f12514dd31cd0742b",
+   "sha256": "093c497b0cbe9385bb3af2f2cf3fbc400fe1e07803b2ab43e369c49991ba7e82"
+  },
+  "key": "ne_NP-chitwan-medium",
+  "language": "ne_NP",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/chitwan/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ne_NP-google-medium": {
+  "catalogPath": "ne/ne_NP/google/medium/ne_NP-google-medium.onnx",
+  "fp16": {
+   "bytes": 39441594,
+   "file": "ne_NP-google-medium.onnx",
+   "sha256": "d198738f54df1d5b79d9d4732b6148f6d2354b2d84677b713db7cd999d1ee781"
+  },
+  "fp32": {
+   "bytes": 76786611,
+   "md5": "f358cf460cf4aeff392666ef975cd458",
+   "sha256": "4c917f2346a79d2f8d66eac1ecf5e7ca88777036e5930564d514c1e01f1e833c"
+  },
+  "key": "ne_NP-google-medium",
+  "language": "ne_NP",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/google/medium/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/43/",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://www.openslr.org/43/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-SA-4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 18,
+  "status": "converted"
+ },
+ "ne_NP-google-x_low": {
+  "catalogPath": "ne/ne_NP/google/x_low/ne_NP-google-x_low.onnx",
+  "fp16": {
+   "bytes": 14540518,
+   "file": "ne_NP-google-x_low.onnx",
+   "sha256": "c2d4920d11d12e064ac796dddbbaa0adb243511fd250725b74b326b4aed54c77"
+  },
+  "fp32": {
+   "bytes": 27693157,
+   "md5": "b11030daccc781a7db64c9413197ca8a",
+   "sha256": "283431c1f89be9b13a40f885da818b23ac13f6ca536e2a0a414c970d3b13f0f2"
+  },
+  "key": "ne_NP-google-x_low",
+  "language": "ne_NP",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/google/x_low/MODEL_CARD",
+   "datasetUrl": "http://www.openslr.org/43/",
+   "licenceId": "CC-BY-SA-4.0",
+   "licenceUrl": "http://www.openslr.org/43/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-SA-4.0 International"
+  },
+  "quality": "x_low",
+  "speakers": 18,
+  "status": "converted"
+ },
+ "nl_BE-flemishguy-medium": {
+  "catalogPath": "nl/nl_BE/flemishguy/medium/nl_BE-flemishguy-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_BE-flemishguy-medium.onnx",
+   "sha256": "95c9af26c617fd69385629c29be41f2320d0545219fad1f30f2c409b80d20aa9"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "00c96bb65f44e0eb3fd9e9c1b6176cfa",
+   "sha256": "09bdb83402af60c587dbb672cbca7d60d5c7911e2105d41d5beb9532c2b5e2c4"
+  },
+  "key": "nl_BE-flemishguy-medium",
+  "language": "nl_BE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/flemishguy/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_BE-nathalie-medium": {
+  "catalogPath": "nl/nl_BE/nathalie/medium/nl_BE-nathalie-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_BE-nathalie-medium.onnx",
+   "sha256": "394379e0f2e7d486e7e01cfbeef078292b7b0ea338b995abc806c69623db68bf"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "4d98134852e26058c04b7f2a57860420",
+   "sha256": "2f12aea027806c24a0e9fb00080d2ee4cb0954604cc74e2fcdfe40b5d1015a09"
+  },
+  "key": "nl_BE-nathalie-medium",
+  "language": "nl_BE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/nathalie/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_BE-nathalie-x_low": {
+  "catalogPath": "nl/nl_BE/nathalie/x_low/nl_BE-nathalie-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "nl_BE-nathalie-x_low.onnx",
+   "sha256": "73d8c728b0889d231ff40a22e83bde75f43cfe06708b15cafa7ad4e76141057a"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "4a00803b60caecad30ea612bcd9f9344",
+   "sha256": "7d005d2d9b3db4326fc4a1ac86b61ab40252ccf97b76d527f4ffd76d4e3f7dbe"
+  },
+  "key": "nl_BE-nathalie-x_low",
+  "language": "nl_BE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/nathalie/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/rhasspy/dataset-voice-nathalie",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/rhasspy/dataset-voice-nathalie",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_BE-rdh-medium": {
+  "catalogPath": "nl/nl_BE/rdh/medium/nl_BE-rdh-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_BE-rdh-medium.onnx",
+   "sha256": "9de3adcdb86bcdc7a11736c32c0b4b38a1d689073192d3d7e4520ec4ca49f6ce"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6cf7e810ba879b9ad1fd9a3c1272e9b4",
+   "sha256": "59fcf2d6037e1c12386e3d2cf6721c727f286cfeec9db5617407d3bfb4c32559"
+  },
+  "key": "nl_BE-rdh-medium",
+  "language": "nl_BE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/rdh/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/r-dh/dutch-vl-tts",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/r-dh/dutch-vl-tts",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0 1.0 Universal"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_BE-rdh-x_low": {
+  "catalogPath": "nl/nl_BE/rdh/x_low/nl_BE-rdh-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "nl_BE-rdh-x_low.onnx",
+   "sha256": "4fbcad1f6abec66c24a5fa58e090bc82b255b6ea09d82c99d307c2501e41405d"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "7d60d0de9ad9ec11a1d293665743afda",
+   "sha256": "fe43651248219b4e816e47d9708f2812f2a09af99470ed822113f3e913430d52"
+  },
+  "key": "nl_BE-rdh-x_low",
+  "language": "nl_BE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/rdh/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/r-dh/dutch-vl-tts",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/r-dh/dutch-vl-tts",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0 1.0 Universal"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_NL-alex-medium": {
+  "catalogPath": "nl/nl_NL/alex/medium/nl_NL-alex-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_NL-alex-medium.onnx",
+   "sha256": "f6d752d1f5898d34e9ab6fc2ad2f1118d046ce9ad6a7b523a0779b5fe4710f2e"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "545acf824c7831c68dbf998c225c64e4",
+   "sha256": "758fa64ec461545972fc3e509511b48849c6f3f5c821ad55c71d9741d4352bdc"
+  },
+  "key": "nl_NL-alex-medium",
+  "language": "nl_NL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/alex/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_NL-mls-medium": {
+  "catalogPath": "nl/nl_NL/mls/medium/nl_NL-mls-medium.onnx",
+  "fp16": {
+   "bytes": 39203388,
+   "file": "nl_NL-mls-medium.onnx",
+   "sha256": "855ea55de3b2cb0fa828ef6f3bd687b8c94770b915e11f5f14d2b5542f0f27b7"
+  },
+  "fp32": {
+   "bytes": 76584246,
+   "md5": "f1d4b1452ccfdac24be72085b2b6b55c",
+   "sha256": "88312e0fbf505b87caf2373d94c1384892e86b1bf2ee482cf65dc8ba179cc7d3"
+  },
+  "key": "nl_NL-mls-medium",
+  "language": "nl_NL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/mls/medium/MODEL_CARD",
+   "datasetUrl": "http://openslr.org/94/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://openslr.org/94/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 52,
+  "status": "converted"
+ },
+ "nl_NL-pim-medium": {
+  "catalogPath": "nl/nl_NL/pim/medium/nl_NL-pim-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_NL-pim-medium.onnx",
+   "sha256": "b856a5629e1e1a047dd29b998f72a3c36d444e1fbd3f2b6e2c2e3b3a6ed671bb"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "c494ac660a19ab87c7099ca66f619328",
+   "sha256": "1e1ed370c3b60ca734e525bdcd1f05f71b42bfb0a15693f1e89c012d72052d2a"
+  },
+  "key": "nl_NL-pim-medium",
+  "language": "nl_NL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/pim/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "nl_NL-ronnie-medium": {
+  "catalogPath": "nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "nl_NL-ronnie-medium.onnx",
+   "sha256": "7eeefad8c5ac874298e8cd42e536be2598223db6bf6de2ff5bee818345660ba0"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "21ad258c6799791930c705cd1b209238",
+   "sha256": "c6b69203247c9ff9aaadf59ec51147fffb16bb2c2892eb92d5b75d2f9d096622"
+  },
+  "key": "nl_NL-ronnie-medium",
+  "language": "nl_NL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/ronnie/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "no_NO-nvcc-medium": {
+  "catalogPath": "no/no_NO/nvcc/medium/no_NO-nvcc-medium.onnx",
+  "fp16": {
+   "bytes": 39433400,
+   "file": "no_NO-nvcc-medium.onnx",
+   "sha256": "0e1015c0c8706c76cf9d784d6b9e0e21742b026685b68adda348b9d9840abbfa"
+  },
+  "fp32": {
+   "bytes": 76770227,
+   "md5": "67e04e52b2f195e6db3ae103b58d1710",
+   "sha256": "3f51702946d9544898440a1a66906155661a9d680ee103130ff68f73360b512e"
+  },
+  "key": "no_NO-nvcc-medium",
+  "language": "no_NO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/no/no_NO/nvcc/medium/MODEL_CARD",
+   "datasetUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-75/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-75/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 10,
+  "status": "converted"
+ },
+ "no_NO-talesyntese-medium": {
+  "catalogPath": "no/no_NO/talesyntese/medium/no_NO-talesyntese-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "no_NO-talesyntese-medium.onnx",
+   "sha256": "37713306d605bd40eb4b73f0dddc1e51e4e790186d3ab4e300e30cd071b300b1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "b12ae76eb11287d6f8abb56b9c49adcf",
+   "sha256": "f5f33d4e2a67cbef7cc5bab6d4b773a815e6a5cb02438509ea9b7493696f539f"
+  },
+  "key": "no_NO-talesyntese-medium",
+  "language": "no_NO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/no/no_NO/talesyntese/medium/MODEL_CARD",
+   "datasetUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-15/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-15/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "or_IN-ananya-medium": {
+  "catalogPath": "d401d7620571b72c3ef0c59267ad7ef601577db1/or_IN-ananya-medium-model.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "or_IN-ananya-medium.onnx",
+   "sha256": "c608f3ce27f58c846059a9248bee82c3c0f6576a8b7b8b99ba883729f1bea607"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": null,
+   "sha256": "b0ea9db1991164fb93ae893804258608009c86441d8277ca4c086b2da31795cd"
+  },
+  "key": "or_IN-ananya-medium",
+  "language": "or_IN",
+  "license": {
+   "card": "https://huggingface.co/IhorShevchuk/piper-voice-or-ananya/resolve/d401d7620571b72c3ef0c59267ad7ef601577db1/MODEL_CARD",
+   "datasetUrl": null,
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pl_PL-darkman-medium": {
+  "catalogPath": "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pl_PL-darkman-medium.onnx",
+   "sha256": "5de19e43268791435ac375395964572fd34a0fe36d40a43a039ab405b4c6d29b"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6d3766f4c48a16e02a6f4ac107c484eb",
+   "sha256": "cf757ee307e3a7c23d5d8f69934deab51683d01c1c6be376d3e13146020f1530"
+  },
+  "key": "pl_PL-darkman-medium",
+  "language": "pl_PL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pl_PL-gosia-medium": {
+  "catalogPath": "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pl_PL-gosia-medium.onnx",
+   "sha256": "acdb725f8ab431078d56c0b7d172f9731fad74c3c5b8873ba4ad55db882150d1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "5c52ba9b689945eb1b4efa7531d6cb49",
+   "sha256": "d322ded1f1daffeab41bbacd43d6f62ac83a4a5d4d63a297aa39f345f506b358"
+  },
+  "key": "pl_PL-gosia-medium",
+  "language": "pl_PL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pl_PL-mc_speech-medium": {
+  "catalogPath": "pl/pl_PL/mc_speech/medium/pl_PL-mc_speech-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pl_PL-mc_speech-medium.onnx",
+   "sha256": "df88a138d560781dcb64d6ded7b13df99554000633584ea136b849494bf3f571"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "7d58732526efb16ee7cc5010c39f6b9d",
+   "sha256": "4c926111b26753c1b0804bebc239ab490e9d5a16d1b1f5b6aed291cd884e370a"
+  },
+  "key": "pl_PL-mc_speech-medium",
+  "language": "pl_PL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/mc_speech/medium/MODEL_CARD",
+   "datasetUrl": "https://www.kaggle.com/datasets/czyzi0/the-mc-speech-dataset",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.kaggle.com/datasets/czyzi0/the-mc-speech-dataset",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pt_BR-cadu-medium": {
+  "catalogPath": "pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pt_BR-cadu-medium.onnx",
+   "sha256": "b71f1dce0a33cec6b0e992184a9bd2e2aa873874289b80b066ca52159f984714"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "323b2ccfbe2d82de949cac94813855e7",
+   "sha256": "d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de"
+  },
+  "key": "pt_BR-cadu-medium",
+  "language": "pt_BR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/cadu/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pt_BR-edresson-medium": {
+  "catalogPath": "pt/pt_BR/edresson/medium/pt_BR-edresson-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pt_BR-edresson-medium.onnx",
+   "sha256": "257ac3f730e58757323ae26074cf4b36898e08028f5abcac4f6f23ce5f1f67e1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "8319de496f9688b6b2bae334a1cbe7d2",
+   "sha256": "823497d58c9af5972a5008a5aed25c25d73e6ad31413342a73993803967c0c6a"
+  },
+  "key": "pt_BR-edresson-medium",
+  "language": "pt_BR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/edresson/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/Edresson/TTS-Portuguese-Corpus",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://github.com/Edresson/TTS-Portuguese-Corpus",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pt_BR-faber-medium": {
+  "catalogPath": "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pt_BR-faber-medium.onnx",
+   "sha256": "c4f628c99b3fe73a87f63348851ce90aebf9e29e5af0c652c099b52146cec18a"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "9bf6f0670e3651512a786434bd0a6efe",
+   "sha256": "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc"
+  },
+  "key": "pt_BR-faber-medium",
+  "language": "pt_BR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pt_BR-jeff-medium": {
+  "catalogPath": "pt/pt_BR/jeff/medium/pt_BR-jeff-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pt_BR-jeff-medium.onnx",
+   "sha256": "87f698741d2a04e69f03b7c9d006ba3a4e611d97c1d5523a58984470e424d634"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "042dffe4bb69eb5e9f5cf97f951b1e59",
+   "sha256": "82ddcdb01a0342f078bd89ce2815eda27185818d15e15f06fb9a72ac3bce94e1"
+  },
+  "key": "pt_BR-jeff-medium",
+  "language": "pt_BR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/jeff/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "pt_PT-tug\u00e3o-medium": {
+  "catalogPath": "pt/pt_PT/tug\u00e3o/medium/pt_PT-tug\u00e3o-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "pt_PT-tug\u00e3o-medium.onnx",
+   "sha256": "8c0eb11334adf4850a557e9ffe4007a9427950c89d197f77b271f7e477b50181"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "7d21dbef0251852d72940bd95967c76c",
+   "sha256": "f90d87efaa88ba0d24018f7e74a0ea3feeddeb407bf46332322a3824e9451219"
+  },
+  "key": "pt_PT-tug\u00e3o-medium",
+  "language": "pt_PT",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_PT/tug\u00e3o/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "error": "UnicodeEncodeError: 'ascii' codec can't encode character '\\xe3' in position 51: ordinal not in range(128)",
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ro_RO-mihai-medium": {
+  "catalogPath": "ro/ro_RO/mihai/medium/ro_RO-mihai-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ro_RO-mihai-medium.onnx",
+   "sha256": "8f7b8c4d02795913d8acd1f9dd2b1fb8458f1f93d07c0bee017b87a222a1dc67"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "0bc450dbffc894f5ed27bc7f61b4e3a2",
+   "sha256": "ac9e1be65c059279c53500f11e8c276657c7e48a2d33b733add35dbe75748e29"
+  },
+  "key": "ro_RO-mihai-medium",
+  "language": "ro_RO",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ro/ro_RO/mihai/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ru_RU-denis-medium": {
+  "catalogPath": "ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ru_RU-denis-medium.onnx",
+   "sha256": "7098c7d6530e8c754c281347b286a5468d38a9ff26b9fd2655e443ff50e81294"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "0fdddcfaf23c01e9804bab8004e7d725",
+   "sha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841"
+  },
+  "key": "ru_RU-denis-medium",
+  "language": "ru_RU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/denis/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ru_RU-dmitri-medium": {
+  "catalogPath": "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ru_RU-dmitri-medium.onnx",
+   "sha256": "1ec9d10752f85dadfb38378efb0971a7ee4b0653969be1d5067d4d1b38399a7b"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "3f68914893fb107c454fd05e80196981",
+   "sha256": "9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a"
+  },
+  "key": "ru_RU-dmitri-medium",
+  "language": "ru_RU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ru_RU-irina-medium": {
+  "catalogPath": "ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ru_RU-irina-medium.onnx",
+   "sha256": "b2e4b157fbe712fb5d60d86c72e578d877aa4314b082b731f680fa17714f29fc"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "a7e61525daefc165af950d664ce644dd",
+   "sha256": "4b728cb782e535c3042df35a7f29c08a720e72ceb3ad681d5bc786db4011fadd"
+  },
+  "key": "ru_RU-irina-medium",
+  "language": "ru_RU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/RHVoice/RHVoice",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/RHVoice/RHVoice",
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": "Unknown"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ru_RU-natasha-medium": {
+  "catalogPath": "ru/ru_RU/natasha/medium/ru_RU-natasha-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ru_RU-natasha-medium.onnx",
+   "sha256": "fec45e25810ccb3696a4bac3480e9ed08f7ea197586004d663e415f135e9d6c7"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6df7d9f7b24daefa589c92bc83eea408",
+   "sha256": "e8b6fda373e043e0e45d806c92eb782aec3b92e7c04633f44eecde6cd9538b7e"
+  },
+  "key": "ru_RU-natasha-medium",
+  "language": "ru_RU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/natasha/medium/MODEL_CARD",
+   "datasetUrl": "http://dataset.sova.ai/SOVA-TTS/natasha",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "http://dataset.sova.ai/SOVA-TTS/natasha",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC BY 4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ru_RU-ruslan-medium": {
+  "catalogPath": "ru/ru_RU/ruslan/medium/ru_RU-ruslan-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "ru_RU-ruslan-medium.onnx",
+   "sha256": "34c8776c6065192a26d9ab0e0abe5fb8e382e00f2e1e44a46dc927acf0b189a1"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6dc14778060ebe7ffb56e7270fb05e53",
+   "sha256": "0e1ca670683224328d07a6b28d45295dd00de18f50d4b94b62882b8e39681ffa"
+  },
+  "key": "ru_RU-ruslan-medium",
+  "language": "ru_RU",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/ruslan/medium/MODEL_CARD",
+   "datasetUrl": "https://ruslan-corpus.github.io/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "si_LK-google-medium": {
+  "catalogPath": "si/si_LK/google/medium/si_LK-google-medium.onnx",
+  "fp16": {
+   "bytes": 39434424,
+   "file": "si_LK-google-medium.onnx",
+   "sha256": "14b32571f02ff31ecf15c9c5e455750e5daf4a3163a6c9dff7847ced0869fb44"
+  },
+  "fp32": {
+   "bytes": 76772275,
+   "md5": "df473b4141195e0a54bd8251878fb49d",
+   "sha256": "dc957b3851683c0f036490bf4cd5e951faa7bc6cf207a539dd9f54427abdd530"
+  },
+  "key": "si_LK-google-medium",
+  "language": "si_LK",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/si/si_LK/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/30/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/30/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 11,
+  "status": "converted"
+ },
+ "sk_SK-lili-medium": {
+  "catalogPath": "sk/sk_SK/lili/medium/sk_SK-lili-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "sk_SK-lili-medium.onnx",
+   "sha256": "f2d7727ab5adb6276ac1272cd3ddf9fce0cef9347c0d3e79d0a5435d17148d5f"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "d3162cda3ebc9f5ad950a23bc0901fe1",
+   "sha256": "5e157712483b66d99289e663ca5728bceb4b4e48d84d837c58796b2f9690de16"
+  },
+  "key": "sk_SK-lili-medium",
+  "language": "sk_SK",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sk/sk_SK/lili/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sl_SI-artur-medium": {
+  "catalogPath": "sl/sl_SI/artur/medium/sl_SI-artur-medium.onnx",
+  "fp16": {
+   "bytes": 32635982,
+   "file": "sl_SI-artur-medium.onnx",
+   "sha256": "a0b52bd31079c685ec77e336d0478f3e91784d171bb80b28da6f3792d27496c5"
+  },
+  "fp32": {
+   "bytes": 63200492,
+   "md5": "ca0aac61139e446bebf98561e8cf9407",
+   "sha256": "9222ed93ef425524ad4be0b083369af8ea8db18455576a6016b154192f4ed38c"
+  },
+  "key": "sl_SI-artur-medium",
+  "language": "sl_SI",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sl/sl_SI/artur/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/ppisljar/artur_studio_tts/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sq_AL-edon-medium": {
+  "catalogPath": "sq/sq_AL/edon/medium/sq_AL-edon-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "sq_AL-edon-medium.onnx",
+   "sha256": "d2bc0b5a4ff93ccf2e409d920df97380026c734460b72bcae04f92b8eecd4ae4"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "580fba4ea36face334664f3764236245",
+   "sha256": "d919777edf1c22d4cd34a34eae4f2e41fd5d3882c0d778d5c90b1832a079b912"
+  },
+  "key": "sq_AL-edon-medium",
+  "language": "sq_AL",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sq/sq_AL/edon/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/edonseki/folsh.ai",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://huggingface.co/edonseki/folsh.ai",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sr_RS-serbski_institut-medium": {
+  "catalogPath": "sr/sr_RS/serbski_institut/medium/sr_RS-serbski_institut-medium.onnx",
+  "fp16": {
+   "bytes": 39425208,
+   "file": "sr_RS-serbski_institut-medium.onnx",
+   "sha256": "22634ea48f6c4f27954113a6feb8a1ba9edee43e3e4fe90d733a41ffe6f403dd"
+  },
+  "fp32": {
+   "bytes": 76753841,
+   "md5": "a669befda971391a59d1795f46089797",
+   "sha256": "3141d26d3c56fbfadf237385016e085a4cbf400d3aa0e198ea1edd38cc6ec3aa"
+  },
+  "key": "sr_RS-serbski_institut-medium",
+  "language": "sr_RS",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sr/sr_RS/serbski_institut/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/serbski-institut-dsb-data",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 2,
+  "status": "converted"
+ },
+ "sv_SE-alma-medium": {
+  "catalogPath": "sv/sv_SE/alma/medium/sv_SE-alma-medium.onnx",
+  "fp16": {
+   "bytes": 32916126,
+   "file": "sv_SE-alma-medium.onnx",
+   "sha256": "52ecbc18ad4cd4a019f6c8e41f26a74e19ea669edfa2657a3d50555f1ee89813"
+  },
+  "fp32": {
+   "bytes": 63434611,
+   "md5": "93c03e7c0e2f21e78d123a3ee82d54c1",
+   "sha256": "f75455eb6afeb1db9e2905d5bd7e4115afcd3710e0d399b6a40981766d32fedc"
+  },
+  "key": "sv_SE-alma-medium",
+  "language": "sv_SE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/alma/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/yeagersthlm/piper-voice-sv-alma",
+   "licenceId": null,
+   "licenceUrl": "https://huggingface.co/yeagersthlm/piper-voice-sv-alma",
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sv_SE-lisa-medium": {
+  "catalogPath": "sv/sv_SE/lisa/medium/sv_SE-lisa-medium.onnx",
+  "fp16": {
+   "bytes": 32944169,
+   "file": "sv_SE-lisa-medium.onnx",
+   "sha256": "7f406a76c8f3ac19e62e6a50fc8f53d039cd0501cdbd79a16a7f0cf0cb6e15bb"
+  },
+  "fp32": {
+   "bytes": 63511038,
+   "md5": "46398d70bbb12d033e15e601a92cd711",
+   "sha256": "94cae912b31d6e9140d3f5160f1815951588600c7a9e43d539ba1e81a110d131"
+  },
+  "key": "sv_SE-lisa-medium",
+  "language": "sv_SE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/lisa/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sv_SE-nst-medium": {
+  "catalogPath": "sv/sv_SE/nst/medium/sv_SE-nst-medium.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "sv_SE-nst-medium.onnx",
+   "sha256": "40699404099a295ca75fb60855d24738c65021130d7daeafeffe5f307e98d993"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "20266cf58e93ca2140444b77398aea04",
+   "sha256": "df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e"
+  },
+  "key": "sv_SE-nst-medium",
+  "language": "sv_SE",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/nst/medium/MODEL_CARD",
+   "datasetUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "sw_CD-lanfrica-medium": {
+  "catalogPath": "sw/sw_CD/lanfrica/medium/sw_CD-lanfrica-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "sw_CD-lanfrica-medium.onnx",
+   "sha256": "565edb8f10447a78a331792efca07d559eb41c3b0672cd32e51eeb06732df543"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "3f8db3b5b896c3a95045043a5b3e5bca",
+   "sha256": "24c66f055c046d9c6ca550178aecfec016259a5b9c64d4c56724efeeea4b2ed5"
+  },
+  "key": "sw_CD-lanfrica-medium",
+  "language": "sw_CD",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sw/sw_CD/lanfrica/medium/MODEL_CARD",
+   "datasetUrl": "https://lanfrica.com/record/kiswahili-tts-dataset",
+   "licenceId": null,
+   "licenceUrl": "https://lanfrica.com/record/kiswahili-tts-dataset",
+   "nonCommercial": null,
+   "status": "see-url",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ta_IN-google-medium": {
+  "catalogPath": "ta/ta_IN/google/medium/ta_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39464122,
+   "file": "ta_IN-google-medium.onnx",
+   "sha256": "8a94b0322f24d1139fe7c538914ec0b7a3eb87f07d00dc8ca5d22f22553d6978"
+  },
+  "fp32": {
+   "bytes": 76831667,
+   "md5": "5ab8087fc7a9f5a34b3c4ecb8b0e8838",
+   "sha256": "1a2c7e0e2aa79dc5992dd4c09a49e780d6604faa71b9e2219d0ea863c760f523"
+  },
+  "key": "ta_IN-google-medium",
+  "language": "ta_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ta/ta_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/65/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/65/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 40,
+  "status": "converted"
+ },
+ "te_IN-google-medium": {
+  "catalogPath": "te/te_IN/google/medium/te_IN-google-medium.onnx",
+  "fp16": {
+   "bytes": 39463098,
+   "file": "te_IN-google-medium.onnx",
+   "sha256": "97a5a4228891ad0719763e4e794dfcfc65ba3d3caf095e4adaa4694b1a2bcd84"
+  },
+  "fp32": {
+   "bytes": 76829619,
+   "md5": "6401151bf0302399ba1271f3f041700f",
+   "sha256": "fee5f3cb88cb8658172b27e06e931da20fe4edb6b82138dbb9f3c3ccba7316d0"
+  },
+  "key": "te_IN-google-medium",
+  "language": "te_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/google/medium/MODEL_CARD",
+   "datasetUrl": "https://openslr.org/66/",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://openslr.org/66/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Attribution-ShareAlike 4.0 International"
+  },
+  "quality": "medium",
+  "speakers": 39,
+  "status": "converted"
+ },
+ "te_IN-maya-medium": {
+  "catalogPath": "te/te_IN/maya/medium/te_IN-maya-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "te_IN-maya-medium.onnx",
+   "sha256": "70ee3cdd67f819b95fb93325211c43f875771f8381663f6c0d62496aa25ad509"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "94aecfcf357d8d474b32862eebcf0f84",
+   "sha256": "002f00fa441e8c2d8b60d3489d33773696aff084afa6d2ceec450c6e3ab0b719"
+  },
+  "key": "te_IN-maya-medium",
+  "language": "te_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/MODEL_CARD",
+   "datasetUrl": "https://www.iitm.ac.in/donlab/indictts",
+   "licenceId": null,
+   "licenceUrl": "https://www.iitm.ac.in/donlab/indictts",
+   "nonCommercial": null,
+   "status": "stated",
+   "value": "www.iitm.ac.in/donlab/indictts/downloads/license.pdf"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "te_IN-padmavathi-medium": {
+  "catalogPath": "te/te_IN/padmavathi/medium/te_IN-padmavathi-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "te_IN-padmavathi-medium.onnx",
+   "sha256": "04aa0b2a12e41c2b9bc611e202b840b0280385b8f6fed42c25efeb4765df829e"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "1a7fb140ecc8b5e8b3e80e460b719319",
+   "sha256": "414aa5960d91ceb6e45bbdf8c27fdc71af09f205130d7be4e99470f3c2cfa57d"
+  },
+  "key": "te_IN-padmavathi-medium",
+  "language": "te_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/ai4bharat/indicvoices_r",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/ai4bharat/indicvoices_r",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "te_IN-venkatesh-medium": {
+  "catalogPath": "te/te_IN/venkatesh/medium/te_IN-venkatesh-medium.onnx",
+  "fp16": {
+   "bytes": 32949181,
+   "file": "te_IN-venkatesh-medium.onnx",
+   "sha256": "6144a69f036d2f8d95a1985b37485dc2a700f48dc2c3be4035821182b0415e4c"
+  },
+  "fp32": {
+   "bytes": 63516050,
+   "md5": "145092d2d110c4df0fa385dc606fe103",
+   "sha256": "dfaa5b7833cd48d946f3fe18c9c934aaa4e8590aac6922fddf34783a694c3c87"
+  },
+  "key": "te_IN-venkatesh-medium",
+  "language": "te_IN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/ai4bharat/indicvoices_r",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/ai4bharat/indicvoices_r",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "th_TH-tsync2-medium": {
+  "catalogPath": "th/th_TH/tsync2/medium/th_TH-tsync2-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "th_TH-tsync2-medium.onnx",
+   "sha256": "fa291014bf4ddeeebd4193efa537f5133011e6736747b651b01ddb3e7b1b3cbb"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "374c795d4c3d7a87f26cdde51507a1e8",
+   "sha256": "9ffac13ddf0996c0016e0447c40017562221fd8ecd6f2a7682100d7b43d5aede"
+  },
+  "key": "th_TH-tsync2-medium",
+  "language": "th_TH",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/th/th_TH/tsync2/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/dubbing-ai/vaja-thai",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://huggingface.co/datasets/dubbing-ai/vaja-thai",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC-SA 3.0 (**non-commercial**)"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "tl_PH-filipino-medium": {
+  "catalogPath": "f2cfe5d746916654b656a441bee21d5bb6e0886b/tl_PH-filipino-medium-model.onnx",
+  "fp16": {
+   "bytes": 32949182,
+   "file": "tl_PH-filipino-medium.onnx",
+   "sha256": "fe3a1036976b2e78fce54969b1592f85024617c498769cdb802f09b63448a106"
+  },
+  "fp32": {
+   "bytes": 63516051,
+   "md5": null,
+   "sha256": "eaf95311ff5c97ee6142440913b2b397986c622abeb1d548bccd896707ffb570"
+  },
+  "key": "tl_PH-filipino-medium",
+  "language": "tl_PH",
+  "license": {
+   "card": "https://huggingface.co/IhorShevchuk/piper-voice-tl-filipino/resolve/f2cfe5d746916654b656a441bee21d5bb6e0886b/MODEL_CARD",
+   "datasetUrl": null,
+   "error": "HTTPError: HTTP Error 404: Not Found",
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "tr_TR-dfki-medium": {
+  "catalogPath": "tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "tr_TR-dfki-medium.onnx",
+   "sha256": "1a3117e2974bcfd1fc4a204f37199440422d5c2fdbf473d03fc9869fe2667076"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "fb614e65cc49fb2041bb2896f6fb0f25",
+   "sha256": "2a1eeca0c95bbd0b941544c78f2e70403c12498f6f19a6b61c3f95aa2fed8e25"
+  },
+  "key": "tr_TR-dfki-medium",
+  "language": "tr_TR",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/marytts/dfki-ot-data/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-lada-medium": {
+  "catalogPath": "uk/uk_UA/lada/medium/uk_UA-lada-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "uk_UA-lada-medium.onnx",
+   "sha256": "5cb92c6dded06263bdc1fb8985c0bc68362de60682fab47c427c3b230e2ceb7f"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "749a5da333d48b7336a77808e1628e6c",
+   "sha256": "12a880820fa1088643a46c8d483624ca7df7bdca945c3496f5f9fa4386c75317"
+  },
+  "key": "uk_UA-lada-medium",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/lada/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/datasets/speech-uk/opentts-lada",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://huggingface.co/datasets/speech-uk/opentts-lada",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Apache 2.0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-lada-x_low": {
+  "catalogPath": "uk/uk_UA/lada/x_low/uk_UA-lada-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "uk_UA-lada-x_low.onnx",
+   "sha256": "ce7ea5f2adc6dea31114d66fd50230a5ea64b517d759da792f0b3e4306b89ce2"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "b84110e3923d64cdd4e0056a22090557",
+   "sha256": "f8d015d3fc19ea6bd8ac3ca1fd0c0fbac5054c609599ee73799235fd2cf5c786"
+  },
+  "key": "uk_UA-lada-x_low",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/lada/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets/tree/main/lada",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets/tree/main/lada",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Apache 2.0"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-mykyta-high": {
+  "catalogPath": "uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx",
+  "fp16": {
+   "bytes": 59010749,
+   "file": "uk_UA-mykyta-high.onnx",
+   "sha256": "5ff790c0dc951d106784a911fb55067f05896dfb9d9431ea99b73ff7b9d9280b"
+  },
+  "fp32": {
+   "bytes": 114204024,
+   "md5": "a044d3c12c99ed7c4b687900b0545a6a",
+   "sha256": "081d253cd246d7d4d698c6dd147b74cad498dafd213527887a3a490519138243"
+  },
+  "key": "uk_UA-mykyta-high",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/MODEL_CARD",
+   "datasetUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Apache 2.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-oleksa-high": {
+  "catalogPath": "uk/uk_UA/oleksa/high/uk_UA-oleksa-high.onnx",
+  "fp16": {
+   "bytes": 59010749,
+   "file": "uk_UA-oleksa-high.onnx",
+   "sha256": "eafb35732ee085826a6977934b574d2235730faa400dd06156b9a0961861984c"
+  },
+  "fp32": {
+   "bytes": 114204024,
+   "md5": "ceb6d2a5db9834a9da85abb613fa0904",
+   "sha256": "e5524d8d6b3685abd6daa616edae22c782b1eaa1541c0e5922183cf5f2d155b7"
+  },
+  "key": "uk_UA-oleksa-high",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/oleksa/high/MODEL_CARD",
+   "datasetUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Apache 2.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-tetiana-high": {
+  "catalogPath": "uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx",
+  "fp16": {
+   "bytes": 59010749,
+   "file": "uk_UA-tetiana-high.onnx",
+   "sha256": "f7713032591cceaefc5a0e21cede63e6f3591b78f0285f47e2c3b47ab8e06c84"
+  },
+  "fp32": {
+   "bytes": 114204024,
+   "md5": "ca4750154e2d635590a41e781d482f2f",
+   "sha256": "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c"
+  },
+  "key": "uk_UA-tetiana-high",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/MODEL_CARD",
+   "datasetUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "licenceId": "Apache-2.0",
+   "licenceUrl": "https://github.com/egorsmkv/ukrainian-tts-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "Apache 2.0"
+  },
+  "quality": "high",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "uk_UA-ukrainian_tts-medium": {
+  "catalogPath": "uk/uk_UA/ukrainian_tts/medium/uk_UA-ukrainian_tts-medium.onnx",
+  "fp16": {
+   "bytes": 39406006,
+   "file": "uk_UA-ukrainian_tts-medium.onnx",
+   "sha256": "630df1aa2f6e5445cbb3b5ac8becfe36a00cd154f2b38e2152a27e0c0258847d"
+  },
+  "fp32": {
+   "bytes": 76735663,
+   "md5": "3366c3d4f31cb77966fb14d042956b4f",
+   "sha256": "7920419ac5f6fd8b6450520f24b52ed5a319cb53dd018fbcd71c9e079cbac84f"
+  },
+  "key": "uk_UA-ukrainian_tts-medium",
+  "language": "uk_UA",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/ukrainian_tts/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 3,
+  "status": "converted"
+ },
+ "ur_PK-aegis_female-medium": {
+  "catalogPath": "ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx",
+  "fp16": {
+   "bytes": 32948021,
+   "file": "ur_PK-aegis_female-medium.onnx",
+   "sha256": "b81a08d119e8f93318a8b6a17a4e2567539d6b7f30667dbec826469d1ec546e8"
+  },
+  "fp32": {
+   "bytes": 63515589,
+   "md5": "81f9f9772025785f548e1aa0de3361b7",
+   "sha256": "3ec306035cfd0bbc22342fee5890450708a16dd231809522731678aa583c961f"
+  },
+  "key": "ur_PK-aegis_female-medium",
+  "language": "ur_PK",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/aegis_female/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "ur_PK-fasih-medium": {
+  "catalogPath": "ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx",
+  "fp16": {
+   "bytes": 34250270,
+   "file": "ur_PK-fasih-medium.onnx",
+   "sha256": "144d5295bd317f31d7d16c5d70408739b2b7c352e5412afcf1170c9b45c63a65"
+  },
+  "fp32": {
+   "bytes": 64832023,
+   "md5": "f32ec2c6ebcc6bd1752cab0b932859c7",
+   "sha256": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522"
+  },
+  "key": "ur_PK-fasih-medium",
+  "language": "ur_PK",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/fasih/medium/MODEL_CARD",
+   "datasetUrl": null,
+   "licenceId": null,
+   "licenceUrl": null,
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": null
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "vi_VN-25hours_single-low": {
+  "catalogPath": "vi/vi_VN/25hours_single/low/vi_VN-25hours_single-low.onnx",
+  "fp16": {
+   "bytes": 32588400,
+   "file": "vi_VN-25hours_single-low.onnx",
+   "sha256": "f8b22ec89bad5feebb2e1fc0a1f8a789dde0076108abe4ea512879c49af7d511"
+  },
+  "fp32": {
+   "bytes": 63104526,
+   "md5": "54ff8fb35b0084336377ddd10717e1fa",
+   "sha256": "266945c4a80cb3301450c8ba6fcf6ba3542c56cf952a08a8ff3d2d4ff0ab5609"
+  },
+  "key": "vi_VN-25hours_single-low",
+  "language": "vi_VN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/25hours_single/low/MODEL_CARD",
+   "datasetUrl": "https://github.com/TensorSpeech/TensorFlowASR/blob/main/README.md#vietnamese",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/TensorSpeech/TensorFlowASR/blob/main/README.md#vietnamese",
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": "Unknown"
+  },
+  "quality": "low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "vi_VN-vais1000-medium": {
+  "catalogPath": "vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "vi_VN-vais1000-medium.onnx",
+   "sha256": "5bda6aa9b71d34616d2177fa7211a7cdf07f8fc03e67f7778f43793ac234dbe0"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "8a5a85614964fd22ff77694a99048d12",
+   "sha256": "0567643f67b8329a46b3f0b549befc58e1e7e21ef558677768068d23a41d8471"
+  },
+  "key": "vi_VN-vais1000-medium",
+  "language": "vi_VN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/MODEL_CARD",
+   "datasetUrl": "https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus",
+   "licenceId": "CC-BY-4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "vi_VN-vivos-x_low": {
+  "catalogPath": "vi/vi_VN/vivos/x_low/vi_VN-vivos-x_low.onnx",
+  "fp16": {
+   "bytes": 14588646,
+   "file": "vi_VN-vivos-x_low.onnx",
+   "sha256": "50939cc4465a14070115f7b36b8fcd9a1065de9febf1a0bf133103aecae6d030"
+  },
+  "fp32": {
+   "bytes": 27789413,
+   "md5": "d5880d32e340f57489dcb9d4f1f7aa04",
+   "sha256": "6ab13374eb0862021a545befe7727aef59e16117f1c075aa9e0362237ecc98ae"
+  },
+  "key": "vi_VN-vivos-x_low",
+  "language": "vi_VN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vivos/x_low/MODEL_CARD",
+   "datasetUrl": "https://ailab.hcmus.edu.vn/vivos/",
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "licenceUrl": "https://ailab.hcmus.edu.vn/vivos/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "CC BY-NC-SA 4.0"
+  },
+  "quality": "x_low",
+  "speakers": 65,
+  "status": "converted"
+ },
+ "zh_CN-chaowen-medium": {
+  "catalogPath": "zh/zh_CN/chaowen/medium/zh_CN-chaowen-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "zh_CN-chaowen-medium.onnx",
+   "sha256": "de55dccdb7b3cc735a36ad59d2bd73b97e55519abd8ad9a31bab7d31daf6e207"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "6a5fa2ac1cdacad3deb10eb60844a35d",
+   "sha256": "83a5268616ad0aa2d3e2b67158824b5e23b24e0973473ce28859c059457b824e"
+  },
+  "key": "zh_CN-chaowen-medium",
+  "language": "zh_CN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/chaowen/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "licenceId": "CC0-1.0",
+   "licenceUrl": "https://github.com/OHF-Voice/voice-datasets",
+   "nonCommercial": false,
+   "status": "stated",
+   "value": "CC0"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "zh_CN-huayan-medium": {
+  "catalogPath": "zh/zh_CN/huayan/medium/zh_CN-huayan-medium.onnx",
+  "fp16": {
+   "bytes": 32636784,
+   "file": "zh_CN-huayan-medium.onnx",
+   "sha256": "c6f6051126eeca1d6b55c3cec18dc15c2ee6aca95bac0187b7d8899a44a27798"
+  },
+  "fp32": {
+   "bytes": 63201294,
+   "md5": "40cdb7930ff91b81574d5f0489e076ea",
+   "sha256": "9929917bf8cabb26fd528ea44d3a6699c11e87317a14765312420be230be0f3d"
+  },
+  "key": "zh_CN-huayan-medium",
+  "language": "zh_CN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/huayan/medium/MODEL_CARD",
+   "datasetUrl": "https://github.com/PlayVoice/HuaYan_TTS",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/PlayVoice/HuaYan_TTS",
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": "Unknown"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "zh_CN-huayan-x_low": {
+  "catalogPath": "zh/zh_CN/huayan/x_low/zh_CN-huayan-x_low.onnx",
+  "fp16": {
+   "bytes": 11006305,
+   "file": "zh_CN-huayan-x_low.onnx",
+   "sha256": "c08dd6098e617d52601ce41007a900caa10b343e0cf9fce5781048756731c5fe"
+  },
+  "fp32": {
+   "bytes": 20628813,
+   "md5": "2b96570db6becd09814a608c8d14a64f",
+   "sha256": "d30b143fac66d821a1285aa013295adf5cd129d3cc11d70334e51c7b20662c37"
+  },
+  "key": "zh_CN-huayan-x_low",
+  "language": "zh_CN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/huayan/x_low/MODEL_CARD",
+   "datasetUrl": "https://github.com/PlayVoice/HuaYan_TTS",
+   "licenceId": null,
+   "licenceUrl": "https://github.com/PlayVoice/HuaYan_TTS",
+   "nonCommercial": null,
+   "status": "not stated",
+   "value": "Unknown"
+  },
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "converted"
+ },
+ "zh_CN-xiao_ya-medium": {
+  "catalogPath": "zh/zh_CN/xiao_ya/medium/zh_CN-xiao_ya-medium.onnx",
+  "fp16": {
+   "bytes": 32657474,
+   "file": "zh_CN-xiao_ya-medium.onnx",
+   "sha256": "616003b0292e246721fbfb79e34a3fed2e083ee69e965d19b3c3c9d83c4aba64"
+  },
+  "fp32": {
+   "bytes": 63221984,
+   "md5": "b1cece47c5d601a8f6b63b8da82b484a",
+   "sha256": "cb2ce4ca1f5a36a7b23ae48f0651ce2c854c331ef7a804e5c5dc643d0f74f0e2"
+  },
+  "key": "zh_CN-xiao_ya-medium",
+  "language": "zh_CN",
+  "license": {
+   "card": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/MODEL_CARD",
+   "datasetUrl": "https://huggingface.co/openspeech/BZNSYP",
+   "licenceId": "Vendor-NC",
+   "licenceUrl": "https://www.data-baker.com/data/index/TNtts/",
+   "nonCommercial": true,
+   "status": "stated",
+   "value": "Non-commercial use (see https://www.data-baker.com/data/index/TNtts/)"
+  },
+  "quality": "medium",
+  "speakers": 1,
+  "status": "converted"
+ }
+}
