@@ -33,13 +33,23 @@ if neg == "fold":
 elif neg == "locale":
     a = 'Locale.of(language, country, variant)'; assert a in iso; iso = iso.replace(a, 'Locale.of(language, country, variant.uppercase())')
 elif neg: sys.exit("unknown EV_NEG " + neg)
+# Locale.of IS JAVA 19+, AND THIS HARNESS RUNS ON THE JVM (2026-12-23, CI health). Same reasoning as
+# chunkiso3: the app reaches Locale.of only on SDK 36+, the lifted code is compiled and RUN against the JDK's
+# Locale, and the gate says JDK 17 - where Locale.of does not exist. android.jar cannot be the target because
+# it cannot run. Locale.of is the documented equivalent of the constructor, so the call is routed through a
+# shim with the same signature, named so it is not mistaken for the app's own call. The "locale" negative above
+# still changes the ARGUMENT it is given, so that case still differs from the app.
+assert "Locale.of(" in iso
+iso = iso.replace("Locale.of(", "jvmLocale(")
 a = "android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA"
 assert a in iso; iso = iso.replace(a, "Sdk.INT >= 36")
 k = iso.index("fun localeOf(")
 sp = open(old, encoding="utf-8").read()
 i = sp.index("    companion object {"); j = sp.index("\n    }\n", i) + 7
 open(out, "w", encoding="utf-8").write(
-    "import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n" + iso[k:] + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
+    "import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
+    "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n"
+    + iso[k:] + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }

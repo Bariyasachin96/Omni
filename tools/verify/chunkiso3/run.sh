@@ -26,8 +26,19 @@ iso = open(src + "/IsoCodes.kt", encoding="utf-8").read()
 # The Android version is a stub here: localeOf takes the Android 16 branch.
 a = "android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA"
 assert a in iso; iso = iso.replace(a, "Sdk.INT >= 36")
+# Locale.of IS JAVA 19+, AND THIS HARNESS RUNS ON THE JVM (2026-12-23, CI health). The app reaches Locale.of
+# only on SDK 36+, but the lifted code is COMPILED AND RUN here against the JDK's Locale, and the gate says it
+# needs JDK 17 - where Locale.of does not exist, so the whole harness would not compile on any machine older
+# than CI's. Compiling against android.jar is not the answer: it cannot RUN (every method in it throws), and
+# this harness's whole job is to run. Locale.of is the documented equivalent of the constructor, so the lifted
+# line is routed through a shim with the same signature and the same behaviour, named so nobody mistakes it
+# for the app's call.
+assert "Locale.of(language, country, variant)" in iso
+iso = iso.replace("Locale.of(language, country, variant)", "jvmLocale(language, country, variant)")
 n = iso.index("fun localeOf(")
-open(out, "w", encoding="utf-8").write("import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n" + chunk +
+SHIM = ("import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
+        "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n")
+open(out, "w", encoding="utf-8").write(SHIM + chunk +
     iso[n:] + "\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
