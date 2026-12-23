@@ -350,3 +350,40 @@ Android ka jo source hai usi ko chhan maro"*.
   throwaway `CoroutineScope(...).launch` belongs to nothing, which is the
   GlobalScope pattern kotlinx.coroutines warns about, outliving the service that
   started it. `SupervisorJob`: one failed job does not cancel the others.
+
+### The version line, the notification switch, and the kinds of start
+
+**Decisions**
+
+- **The version in the log line comes from the build** (2026-09-24). It used to be
+  `c3.a0.a/b/c` ported: ask PackageManager for our OWN `PackageInfo`, a binder
+  call with an API-33 branch for `PackageInfoFlags`, and "Unknown" / -1 for a
+  lookup that cannot fail for the package asking about itself.
+  `BuildConfig.VERSION_NAME` / `VERSION_CODE` are written by AGP from the same
+  `versionName` / `versionCode` in `app/build.gradle.kts`, so the line prints the
+  same two values, the way the About screen already reads them.
+- **"Show persistent notification" takes effect the moment it is switched on**
+  (2026-09-24). It used to wait for the next utterance, which is in the
+  background, where Android 12+ may refuse a foreground start, so the one setting
+  that keeps Easy Voice alive through Clear all and battery optimization could
+  stay off without a word. The app's screens now send a start
+  (`applyForegroundSetting`) while they are showing, and Android lets an app on
+  screen start its foreground service.
+- **The start is no longer undone when the switch is off** (2026-11-11). It was
+  (`stopSelf`), so that "off" meant "only as long as the system keeps us bound".
+  The service now keeps itself started while it is in use (`keepStarted`), because
+  the start is what makes Android restart it after a kill; the switch decides only
+  the FOREGROUND state and its notification. Android ends the start itself once
+  nothing uses us.
+
+**Traps**
+
+- Three kinds of start arrive in `onStartCommand`: a screen's
+  (`applyForegroundSetting`), ours (`ACTION_KEEP_STARTED`), and Android's restart
+  after a kill (`intent == null`: START_STICKY with no pending start). Only a
+  screen's clears an earlier foreground refusal, because Android lets a screen in
+  front start the foreground service while the other two arrive from the
+  background, where `onCreate` has just tried.
+- Switching the notification off must not become `stopSelf` again: the foreground
+  state and the start are two different things, and the second is what survives a
+  kill.
