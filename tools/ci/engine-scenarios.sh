@@ -1182,6 +1182,23 @@ say ""
 read_files=0
 for f in "$OUT"/memory-*.pb; do [ -s "$f" ] && read_files=$((read_files + 1)); done
 say "  the app's persisted list was read back in $read_files scenario window(s)"
+# THE STUB MUST ANSWER THE LANGUAGE, OR EVERY setLanguage AGAINST IT MEASURES THE PLATFORM'S NAME LOOKUP
+# (2026-12-23, root cause from the CI agent's read of AOSP). setLanguage on API 21+ does not call
+# onLoadLanguage: it goes isLanguageAvailable -> getDefaultVoiceNameFor -> getVoice(name), and a stub with no
+# default voice name answers -2 in EVERY mode. That is what run 51333471229 showed in the baseline window with
+# the stub in mode normal, and it means the app was never being measured at all. The stub overrides the name
+# now; this is the provenance check that it took, in every window where the stub was installed and asked.
+for probe in "$OUT"/speak-*.txt; do
+  [ -s "$probe" ] || continue
+  line=$(grep -a "SPEAK pkg=$STUB" "$probe" 2>/dev/null | head -1)
+  [ -z "$line" ] && continue
+  if printf '%s' "$line" | grep -q 'setLanguage(.*answered -2'; then
+    say "  FAIL: the stub answered LANG_NOT_SUPPORTED to the probe's setLanguage in $(basename "$probe" .txt)"
+    say "        -- so nothing in that window measured the app: the platform could not find the voice it names"
+    fails="$fails $(basename "$probe" .txt | sed 's/^speak-//')-stub-refused-the-language;"
+  fi
+done
+
 # THE HEADLINE, ABOVE ANY PASS OR FAIL (owner via main, 2026-12-23). "The list is right" is the easy claim;
 # how many listed engines the app can actually speak with is the one that matters, and it goes first.
 say "SPEAKABLE (engines the app can get voices from / engines it lists):$speak"

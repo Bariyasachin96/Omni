@@ -42,6 +42,13 @@ import java.util.Locale;
  */
 public class StubTtsService extends TextToSpeechService {
     private static final String TAG = "StubTtsEngine";
+    /** The one voice this engine has, named so the platform's own lookup can find it. */
+    private static final String VOICE_NAME = "stub-eng-usa";
+    /** Reads of the voice list a client gets BEFORE the voice appears, in {@code stale} mode. */
+    private static final int STALE_EMPTY_READS = 2;
+    /** Per calling pid, how many times that client has read the list: {@code stale} answers empty first. */
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, Integer> READS =
+            new java.util.concurrent.ConcurrentHashMap<Integer, Integer>();
     /** The file, in this app's private storage, that chooses the behaviour. */
     public static final String MODE_FILE = "mode";
     /** How long {@code slow} holds the binder back: longer than any bound the app has. */
@@ -81,14 +88,27 @@ public class StubTtsService extends TextToSpeechService {
         // reader could not tell which of two clients was answered -- the app or the speak probe -- and run
         // 51320656644 was read as "the app stopped listening before the answer arrived" on exactly that.
         // The caller's pid is what separates them, and it is one field.
-        Log.i(TAG, "onGetVoices in mode " + mode + " from pid " + android.os.Binder.getCallingPid());
+        int caller = android.os.Binder.getCallingPid();
+        int seen = READS.containsKey(caller) ? READS.get(caller) : 0;
+        READS.put(caller, seen + 1);
+        Log.i(TAG, "onGetVoices in mode " + mode + " from pid " + caller + " read " + (seen + 1));
+        // A MODE WITH A MEMORY (2026-12-23): the owner's shape is a client that got an EMPTY list and kept it,
+        // on an engine that lists the voice afterwards. A mode that is always empty cannot produce it -- the
+        // platform's setVoice would never find the voice, so setLanguage would fail in every mode.
+        if ("stale".equals(mode)) {
+            if (seen < STALE_EMPTY_READS) {
+                Log.i(TAG, "stale: empty for pid " + caller + " (read " + (seen + 1) + " of " + STALE_EMPTY_READS + ")");
+                return Collections.emptyList();
+            }
+            return Collections.singletonList(new Voice(VOICE_NAME, Locale.US, 400, 100, false, Collections.<String>emptySet()));
+        }
         if ("normal".equals(mode)) {
             // THE FEATURES SET IS NOT OPTIONAL (owner via main, 2026-12-23). It was null, and AOSP's
             // Voice.writeToParcel does `new ArrayList<String>(mFeatures)`, which is a toArray() on a null
             // reference: the engine's answer threw on its way across the binder and the client saw only
             // "getVoices gave null". Every window where this mode was on, the app and the probe both got it.
             return Collections.singletonList(
-                    new Voice("stub-eng-usa", Locale.US, 400, 100, false, Collections.<String>emptySet()));
+                    new Voice(VOICE_NAME, Locale.US, 400, 100, false, Collections.<String>emptySet()));
         }
         // EMPTY, ON PURPOSE: init answered, and there is still nothing to speak with.
         return Collections.emptyList();
@@ -97,6 +117,18 @@ public class StubTtsService extends TextToSpeechService {
     @Override
     protected String[] onGetLanguage() {
         return new String[] {"eng", "USA", ""};
+    }
+
+    // THE PLATFORM ASKS FOR A VOICE BY NAME AND MUST BE ABLE TO FIND IT (2026-12-23, root cause from the CI
+    // agent's read of AOSP): setLanguage on API 21+ does not call onLoadLanguage at all -- it goes through
+    // setVoice: isLanguageAvailable, then getDefaultVoiceNameFor, then getVoice(name), which fetches the voice
+    // list and looks for that name. Without this override the platform asks for "en", nothing matches, and
+    // setLanguage returns -2 in EVERY mode. Every setLanguage against this stub was measuring the platform's
+    // own name lookup rather than the app.
+    @Override
+    protected String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
+        if (onIsLanguageAvailable(lang, country, variant) >= TextToSpeech.LANG_AVAILABLE) return VOICE_NAME;
+        return null;
     }
 
     @Override
