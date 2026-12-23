@@ -120,11 +120,14 @@ def request_fields(src_dir):
     i = text.index("class Request(")
     j = text.index("\n    )", i)
     body = text[i:j]
-    plain = ("String", "Long", "Int", "Float", "Boolean", "Double")
+    # Every property gets a default, because the harness's own way in constructs a Request with only the
+    # order (`Request(order = 0L)`): a stand-in whose properties are all required turned that one call site
+    # into a compile error the day this stopped being `class Request(val order: Long)`.
+    defaults = {"String": '""', "Long": "0L", "Int": "0", "Float": "0f", "Boolean": "false", "Double": "0.0"}
     out = []
     for m in re.finditer(r"(?:override\s+)?val\s+(\w+)\s*:\s*([A-Za-z0-9_.]+)", body):
-        if m.group(2) in plain:
-            out.append("val %s: %s" % (m.group(1), m.group(2)))
+        if m.group(2) in defaults:
+            out.append("val %s: %s = %s" % (m.group(1), m.group(2), defaults[m.group(2)]))
     if not out:
         sys.exit("gen.py: no plain-typed property found in the app's Request")
     return ", ".join(out)
@@ -180,7 +183,7 @@ typealias Context = Any
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val voice = Loaded("harness", config, session)
         val out = ArrayList<ShortArray>()
-        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(0L)))
+        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(order = 0L)))
         session.close()
         return out
     }
@@ -191,7 +194,7 @@ typealias Context = Any
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val out = ArrayList<FloatArray>()
         for (piece in pieces(config, phonemize(Unit, config, text))) {
-            out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), Request(0L)).use { floatsOf(it) } })
+            out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), Request(order = 0L)).use { floatsOf(it) } })
         }
         session.close()
         return out
@@ -208,7 +211,7 @@ typealias Context = Any
         val all = pieces(config, phonemize(Unit, config, text))
         for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
-            streamPiece(voice, piece, config.lengthScale, Request(0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
+            streamPiece(voice, piece, config.lengthScale, Request(order = 0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
             out.add(chunks.flatMap { it.asIterable() }.toFloatArray())
         }
         voice.close()

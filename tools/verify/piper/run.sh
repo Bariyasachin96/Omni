@@ -126,7 +126,22 @@ fi
 # with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
 # gen.py strips the same line from IsoCodes for the same reason.
 sed 's/^package com\.sachinbaria\.easyvoice$//' "$APP/SynthTrace.kt" > "$WORK/SynthTrace.kt"
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" "$WORK/SynthTrace.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+# AND THE LOGGER IT CALLS, IN THE SAME (DEFAULT) PACKAGE (2026-12-23). Main.kt carries the app's
+# logger stand-in, but Main.kt is in com.sachinbaria.easyvoice -- the app's own package, because it is
+# the harness's entry point -- while everything lifted here is compiled in the default package with its
+# package line stripped. So the lifted SynthTrace could not see that object and the compile stopped on
+# "unresolved reference 'EasyVoiceLogger'" at its finish() line. This is the default-package twin: the
+# app's signatures exactly (TAG, debug(tag, () -> String), info(tag, msg), error(tag, msg)), so a change
+# to any of them is a compile error here instead of a silent mismatch.
+cat > "$WORK/Logger.kt" <<'KOTLIN'
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    inline fun debug(tag: String, msg: () -> String) { }
+    fun info(tag: String, msg: String) { }
+    fun error(tag: String, msg: String) { }
+}
+KOTLIN
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" "$WORK/SynthTrace.kt" "$WORK/Logger.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
