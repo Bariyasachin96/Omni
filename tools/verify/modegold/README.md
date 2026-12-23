@@ -56,6 +56,16 @@ Two halves, because the decision is split across the two languages:
 * **The speaking path itself.** This pins the decision, not that a chunk is
   spoken. That is still a device run.
 
+## The corpus is chosen so the negatives can bite
+
+Tamil is in the corpus on purpose. It is a language the app in front routes to a
+voice of its own **and has no engine set up for** — the case per-app voice exists
+for ("an app may tick a language the main setup does not have"). Without a case
+like it, `EV_NEG=noroute` passes vacuously: every routed language in a corpus
+where routed languages also have engines gets the same answer with the routed
+test and without it. A harness whose negatives can only fail in cases it does not
+contain is a green line, not a test.
+
 ## The negatives, and what each one proves
 
 Every negative puts one decision back to a wrong answer; the run must then FAIL
