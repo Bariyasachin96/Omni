@@ -238,3 +238,58 @@ karo properly TTS ka jo properly jo system hota hai na exactly A to Z."*
   `TextToSpeech` client merges in from `setAudioAttributes`. `BundleCompat` reads
   the typed parcelable on every API level; a bundle that cannot be read answers
   false, i.e. ours are forced as before.
+
+### Lifecycle and onCreate
+
+**Decisions**
+
+- `onCreate` is ordering-critical: context, logger and the logging flag come
+  before `super.onCreate()`, and the language sets are pushed only after
+  `loadAllSettings` has filled them.
+- **One settings snapshot for the whole start** (owner, 2026-11-20): the logging
+  flag, the engine order, the voice list, the language list and
+  `ensureSettings`'s four loaders each took their own read, eight blocking reads
+  in all.
+- **The foreground start moved AFTER `loadAllSettings`** (owner, 2026-10-01). The
+  flag is a static that `loadAllSettings` fills, so in a fresh process (boot,
+  Clear all, a memory kill: exactly when it matters) it was still false above,
+  and the foreground service only started at the first utterance. AutoTTS has
+  the same order (`onCreate` tests `a0` before `n.q()` loads it); a DELIBERATE
+  DEPARTURE.
+- The version line at the top mirrors `AutoTtsService.onCreate`'s `c3.a0.c` and
+  `c3.a0.b`, so every log a user shares names the build it came from. "Unknown"
+  and -1 are what `a0` answers when PackageManager cannot find the package.
+
+**Traps**
+
+- **Every step is guarded separately** (2026-09-11), and this is the most
+  catastrophic failure in the whole app: a throw anywhere in `onCreate` leaves
+  the TTS service dead, the phone with no voice at all, and START_STICKY
+  restarting it straight back into the same state. Two real crashes of exactly
+  this shape were found on 2026-09-10 (`AudioFocusRequest` and
+  `NotificationChannel`, both API 26 against minSdk 24), and both were total for
+  every Android 7 device. Guarding separately rather than the block as a whole
+  is the point: these steps are independent, so a device where one fails should
+  still get the others.
+- **No audio focus here any more** (owner, 2026-10-15: what the screen reader
+  does itself, we do not). AutoTTS's `l0()` asked for permanent `AUDIOFOCUS_GAIN`
+  the moment the service was created, i.e. every time the process started:
+  whatever was playing (music, a podcast) got `AUDIOFOCUS_LOSS` and stopped for
+  good, and it did nothing for the speech, which the engine plays in its own
+  process. The reader takes focus for its own speech: TalkBack's
+  `SpeechControllerImpl.handleSpeechStarting` requests
+  `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` and `handleSpeechCompleted` abandons it,
+  around every utterance. From Android 15 the request was refused in the
+  background anyway. DELIBERATE DEPARTURE.
+- **`ex.message ?: ex.toString()`, never `message!!`** (2026-09-10). It was
+  `ex.message!!`, AutoTTS's `Objects.requireNonNull(exception2.getMessage())`
+  byte for byte, and that is what makes it a defect rather than a style point: a
+  great many exceptions carry a NULL message (a bare SecurityException, a
+  framework NullPointerException, any `throw Foo()`), so on the one path that
+  exists to REPORT a failure it would throw a second exception, out of
+  `onCreate`, and take the whole TTS service down with it. The phone would then
+  have no voice at all. The reachability argument (the whole body of
+  `startForegroundIfPossible` sits in its own `catch (Exception)`) is real but it
+  is not a licence to leave a landmine on the reporting path; the owner asked for
+  it fixed and the cost of being wrong is total. AutoTTS's own `p0()` uses the
+  same `?: ""` shape at the identical site.
