@@ -48,3 +48,9 @@ include(":baselineprofile")
 // The owner's own app for sending announcements to every Easy Voice user
 // (2026-12-16); see sender/build.gradle.kts.
 include(":sender")
+// THE TEST-ONLY STUB TTS ENGINE (2026-12-23): an engine the emulator harness can put
+// into the states a real one cannot be put into -- init succeeds with no voices, or
+// never answers at all. It is not part of Easy Voice: nothing in :app or :sender
+// depends on it, it has no release variant, and tools/check/apk-packaging.sh proves
+// it is in no APK or bundle. See testttsengine/README.md.
+include(":testttsengine")

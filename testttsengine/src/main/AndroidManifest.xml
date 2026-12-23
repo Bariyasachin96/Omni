@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- THE TEST-ONLY STUB TTS ENGINE. Not part of Easy Voice; see README.md and
+     build.gradle.kts in this module. It registers itself as an engine the way a
+     real one does, which is the whole point: the app must be able to find it,
+     bind it, read its voices and lose it exactly as it would Google's. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:label="Easy Voice test stub engine (test only)">
+        <service
+            android:name=".StubTtsService"
+            android:exported="true"
+            android:label="Easy Voice test stub engine (test only)">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

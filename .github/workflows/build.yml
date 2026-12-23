@@ -439,6 +439,24 @@ jobs:
             EasyVoice-${{ github.run_number }}-armeabi-v7a.apk \
             --bundle EasyVoice-${{ github.run_number }}.aab
 
+      # THE TEST-ONLY STUB ENGINE IS IN NO ARTIFACT (2026-12-23). testttsengine is
+      # an engine the emulator harness puts into the states a real engine cannot be
+      # put into -- init with no voices, or init never answering -- so the app's
+      # handling of those states can be read on a device. Nothing in :app or :sender
+      # depends on it and it has no release variant, but "cannot by construction" is
+      # the kind of claim that stops being true quietly, and a test module inside a
+      # published APK is what nobody would notice. So the finished files are read
+      # here, on every build, the publish path included; an artifact this cannot read
+      # fails rather than passing unproven.
+      - name: Check that no artifact carries the test-only stub engine
+        run: |
+          bash tools/check/stub-engine-absent.sh \
+            EasyVoice-${{ github.run_number }}.apk \
+            EasyVoice-${{ github.run_number }}-arm64-v8a.apk \
+            EasyVoice-${{ github.run_number }}-armeabi-v7a.apk \
+            EasyVoiceSender-${{ github.run_number }}.apk \
+            --bundle EasyVoice-${{ github.run_number }}.aab
+
       # SIGNED WITH THE OWNER'S KEY (2026-10-14). Every file published below must
       # carry its certificate: one signed with any other key would not install
       # over the app on the owner's phone.
