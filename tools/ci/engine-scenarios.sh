@@ -429,6 +429,10 @@ default_synth_for() {
 # start is what guarantees a scan rather than the app reusing its memory.
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
+  # THIS WINDOW'S OWN SCAN FINISHES, COUNTED BEFORE THE LAUNCH (2026-12-23): see wait_scan_published.
+  # Taken here rather than at each call site, because the one window that forgets it is the one that
+  # reports an earlier launch's finish as its own.
+  scans_before=$(scan_finished_count)
   local name=${1:-scenario}
   local ds
   ds=$(default_synth_for "$name")
@@ -567,11 +571,30 @@ wait_scan_started() {
 # RETURNS 0 the scan finished and the key is there, 2 the scan finished and left no key, 1 no scan
 # finished in the limit. Nothing here is a failure by itself: what the list says is asserted below.
 engines_json() { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | grep -a -o '"engines":\[[^]]*\]' | head -1; }
+# A FINISH THIS WINDOW SAW, AND TIME FOR ITS WRITE TO REACH THE DISK (2026-12-23, runs 51333471229 and
+# 51339650800). Two faults in the wait as it was:
+#   1. "Scan finished: " was searched in the whole buffer, so any earlier launch's line answered for this
+#      window. The count taken before the launch is what makes a finish this window's own.
+#   2. The line is logged the moment the save is QUEUED, not when it lands: saveScanMemory launches on the
+#      write queue (LangStore, "the JSON is built, compared and written on the write queue") and returns.
+#      The old code returned 2 the first time it saw the line, so on a fresh install -- the one window where
+#      the ~49 KB scan memory is the first thing that file has ever held -- it read the file before the
+#      write was on disk and reported "finished without saving". The next window then found the list and
+#      looked healthy. So a finish buys the key a few seconds, and only then is 2 the answer.
+scan_finished_count() {
+  local c
+  c=$(adb logcat -d 2>/dev/null | grep -cF "Scan finished: " || true)
+  [ -n "$c" ] || c=0
+  printf '%s' "$c"
+}
 wait_scan_published() {
-  local limit=$1 waited=0
+  local limit=$1 before=$2 waited=0 grace=0
   while [ "$waited" -lt "$limit" ]; do
-    if adb logcat -d 2>/dev/null | grep -qF "Scan finished: "; then
-      if [ -n "$(engines_json)" ]; then return 0; fi
+    if [ "$(scan_finished_count)" -gt "$before" ]; then
+      while [ "$grace" -lt 30 ]; do
+        if [ -n "$(engines_json)" ]; then return 0; fi
+        sleep 1; grace=$((grace + 1))
+      done
       return 2
     fi
     sleep 2; waited=$((waited + 2))
@@ -887,7 +910,7 @@ if launched; then
   # whose persisted list was exactly right. What the list says is asserted below, against the platform,
   # which is the measurement. The wait now asks the app whether the scan finished, so the two silences stay
   # distinguishable: finished-and-saved, finished-without-saving, and never-finished.
-  wait_scan_published 240; sc=$?
+  wait_scan_published 240 "$scans_before"; sc=$?
   if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes baseline-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes baseline-no-scan-finished-in-the-window;"; fi
@@ -927,7 +950,7 @@ app_stop
 app_launch google-killed
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-killed; fi
-  wait_scan_published 240; sc=$?
+  wait_scan_published 240 "$scans_before"; sc=$?
   if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-killed-the-scan-finished-without-saving;"
   else notes="$notes google-killed-no-scan-finished-in-the-window;"; fi
@@ -986,7 +1009,7 @@ app_stop
 app_launch google-data-cleared
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-data-cleared; fi
-  wait_scan_published 240; sc=$?
+  wait_scan_published 240 "$scans_before"; sc=$?
   if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-data-cleared-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes google-data-cleared-no-scan-finished-in-the-window;"; fi
@@ -1038,7 +1061,7 @@ else
     app_stop
   app_launch stub-empty
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
-  wait_scan_published 240; sc=$?
+  wait_scan_published 240 "$scans_before"; sc=$?
   if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-empty-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes stub-empty-no-scan-finished-in-the-window;"; fi
@@ -1097,7 +1120,7 @@ dump_logcat stub-slow
     app_stop
   app_launch stub-mid-update
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
-  wait_scan_published 240; sc=$?
+  wait_scan_published 240 "$scans_before"; sc=$?
   if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-mid-update-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes stub-mid-update-no-scan-finished-in-the-window;"; fi
