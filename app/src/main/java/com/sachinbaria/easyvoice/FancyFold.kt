@@ -7,6 +7,17 @@ package com.sachinbaria.easyvoice
 // 1062 mappings. Where this table leaves a code point alone, UnicodeData.fold
 // (the styling compatibility forms of Unicode 18.0.0) folds it instead -- the same
 // two steps the native core takes, in the same order.
+//
+// PRESENTATION FORMS ARE NORMALISED; CHARACTERS ARE NOT. A maths-bold A really
+// is an A, so the fold turns styling and presentation forms back into the
+// letters they stand for, and the detector then sees the letter the reader
+// sees. That is the only thing it does. It never rewrites a character to force
+// a pronunciation: no matra, vowel sign, anusvara, candrabindu, visarga, nukta
+// or virama is on the left of either fold table, and none can be. Measured over
+// every mapping in both tables -- 0 combining marks and 0 characters in any of
+// the seventeen scripts that have their own character table
+// (tools/verify/foldcheck/run.sh). Identification belongs to us; pronunciation
+// belongs to the voice.
 internal object FancyFold {
     // Sorted by `from`: (from, to) pairs. Held as text and parsed once -- one
     // intArrayOf() of this size overflows the JVM's 64 KB method limit.
