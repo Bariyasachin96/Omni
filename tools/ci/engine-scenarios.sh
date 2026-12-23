@@ -1190,6 +1190,10 @@ say "  the app's persisted list was read back in $read_files scenario window(s)"
 # now; this is the provenance check that it took, in every window where the stub was installed and asked.
 for probe in "$OUT"/speak-*.txt; do
   [ -s "$probe" ] || continue
+  # ONLY THE MODES THAT CLAIM THE LANGUAGE. stub-empty and stub-slow refuse it on purpose, so -2 there is the
+  # setup answering correctly, not the platform failing to find a voice. Run 51339650800 failed on both of them
+  # before this line existed - the check was right in kind and too wide in scope.
+  case "$(basename "$probe" .txt)" in speak-stub-empty|speak-stub-slow) continue ;; esac
   line=$(grep -a "SPEAK pkg=$STUB" "$probe" 2>/dev/null | head -1)
   [ -z "$line" ] && continue
   if printf '%s' "$line" | grep -q 'setLanguage(.*answered -2'; then
