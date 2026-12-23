@@ -129,6 +129,14 @@ class EngineSpeakTest {
                     spokeOk = true
                     done.countDown()
                 }
+                // THE ONE-ARG onError IS ABSTRACT IN UtteranceProgressListener, so it must be
+                // overridden even though the platform has called the two-arg form since API 21
+                // (run 51310840723: "Class '<anonymous>' is not abstract and does not implement
+                // abstract base class member fun onError(p0: String!)"). TextToSpeech.ERROR is -1.
+                override fun onError(utteranceId: String?) {
+                    errorCode.set(TextToSpeech.ERROR)
+                    done.countDown()
+                }
                 override fun onError(utteranceId: String?, code: Int) {
                     errorCode.set(code)
                     done.countDown()
