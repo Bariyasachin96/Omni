@@ -1,0 +1,28 @@
+#!/bin/sh
+# A PUSH THAT BREAKS A LIFT IS A RED SOMEBODY ELSE HAS TO DIAGNOSE (2026-12-23). Five app changes in one
+# evening broke a harness lift simply by adding a name - languageLoaded, restoreSpentSecond, buyRestore,
+# clientListsNoVoices, reconcileKeepAlive - and every one of them was found by CI instead of by the person
+# pushing. This runs the script CI runs, against the tree being pushed, so the red stops at the machine that
+# made it.
+#
+# WHAT IT PROVES: that every harness COMPILES. What it does not: that any of them measures the right thing -
+# a harness that compiles and then proves a lookalike passes here (modegold, 2026-12-23). The
+# run-to-the-end harnesses are still the only answer to that.
+#
+# SKIP IT DELIBERATELY when it is in the way - `git push --no-verify` - and say so in the commit message.
+# A gate that is skipped silently is how the next red becomes somebody else's afternoon.
+#
+# INSTALL ONCE PER CLONE:  git config core.hooksPath .githooks
+set -u
+if [ ! -x tools/ci/harness-compile.sh ]; then
+  echo "pre-push: tools/ci/harness-compile.sh is missing here - pushing without the harness gate" >&2
+  exit 0
+fi
+echo "pre-push: compiling every harness (about six minutes on four cores; 'git push --no-verify' skips this)"
+if tools/ci/harness-compile.sh; then
+  echo "pre-push: every harness compiles"
+  exit 0
+fi
+echo "pre-push: A HARNESS DOES NOT COMPILE, so the push is refused." >&2
+echo "pre-push: fix it, or push with --no-verify and say in the commit why the gate was skipped." >&2
+exit 1
