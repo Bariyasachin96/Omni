@@ -61,7 +61,13 @@ t = re.sub(r"(?m)^(package|import) .*\n", "", t)
 t = t.replace("class InAppPlayer(", "class OldInAppPlayer(")
 sys.stdout.write(t)' > "$WORK/Old.kt"
 cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
-"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/New.kt" "$WORK/Old.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+# THE APP'S OWN SynthTrace IS COMPILED IN, NOT FAKED (2026-12-23). The producer's change gives
+# PiperEngine and the service a SynthTrace that records where a request's time goes; the lifted code
+# calls SynthTrace.at/span/note, so this harness needs the object to exist. It is plain Kotlin -- its only
+# import is java.util.concurrent.ConcurrentHashMap and its only app reference is the logger -- so the real
+# file is compiled in beside the lifted code instead of a stand-in that would have to be kept in step by
+# hand. The trace is off unless something sets SynthTrace.on, so nothing here changes what is measured.
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/New.kt" "$WORK/Old.kt" "$WORK/Driver.kt" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/SynthTrace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
