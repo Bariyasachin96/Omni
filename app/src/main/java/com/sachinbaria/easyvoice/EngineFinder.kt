@@ -811,7 +811,28 @@ object EngineFinder {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "repointUninstalled: " + ex.toString())
         }
     }
-    // The engines the last saved scan found, from every place they are kept.
+    // The engines the last saved scan found, from every place they are kept, in
+    // the order the walk should read them (J-12, 2026-12-23).
+    //
+    // THREE SOURCES, AND WHY EACH ONE IS HERE. They agree in the normal case; they
+    // differ only in the windows where one of them is the only survivor:
+    //   lastScanEngines        this process's own scan result, or the scan saved by
+    //                          the last one -- the newest, so it goes first and the
+    //                          walk reads those engines first;
+    //   the service's engineList  the live list the service is binding from, built
+    //                          by buildEngineList from the stored list WITH THE
+    //                          DEVICE'S DEFAULT ENGINE PREPENDED -- the one entry
+    //                          the stored list can lack, when the engine chosen in
+    //                          the system's TTS settings could not be read by the
+    //                          last scan;
+    //   the stored engine_N list  the durable list persistAll writes, and the only
+    //                          one that survives a process started on a sub-screen
+    //                          before the service has built its list.
+    // A UNION AND NOT A PRECEDENCE. "The newer result wins" cannot be expressed on
+    // sets without dropping engines the newer scan merely could not READ -- an
+    // engine mid-update is absent from the scan result and present in the other two,
+    // and dropping it is the defect the union was added for. So nothing is dropped
+    // and the order is the precedence: the newest result first.
     private fun previousEngines(prefs: androidx.datastore.preferences.core.Preferences): LinkedHashSet<String> {
         val out = LinkedHashSet<String>(lastScanEngines)
         out.addAll(EasyVoiceTtsService.engineList)

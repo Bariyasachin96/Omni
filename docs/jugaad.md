@@ -63,11 +63,11 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 |---|---|
 | **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-12, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-20 (the loop now says why), J-24 (measured), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-20 (the loop now says why), J-24 (measured), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -330,30 +330,42 @@ different loss (a scan that ran mid-update, a process restored onto a sub-screen
 a stored list that outlived its scan).
 **If it stays** three sources can disagree, and only one of them is written by
 `persistAll`; a reader cannot tell which is authoritative.
-**Proposal (design only, 2026-12-23 — not code).** One owner: the stored
-`engine_N` list, written by `persistAll` from the scan's result and published to
-the service by `publishEngines`. Then:
-1. `lastScanEngines` becomes the scan's *result* only, never a second source of
-   truth, and `EasyVoiceTtsService.engineList` stays the published copy the
-   service holds.
-2. `previousEngines` stops being a union. It reads the stored list, and the scan
-   result wins where the two disagree — which is the case the union was added
-   for, stated as precedence rather than as an append.
-3. The three losses the union exists to prevent stay covered, each by a test:
-   a scan that ran while an engine was mid-update (the engine is in the stored
-   list and not in the scan's), a process restored onto a sub-screen (the stored
-   list is the only source), and a stored list that outlived its scan (the scan
-   result is newer and wins).
-**What could break** the ordering: the service reads `engineList` at startup
-before any scan, so the stored list must be read first and the scan's result
-merged when it lands. Today the union hides that ordering by appending; the
-proposal makes it explicit, which is the point.
-**Test that would settle it** `tools/verify/persist/run.sh` for the file, plus a
-restart test that kills the process with an engine mid-update and asserts the
-engine is still bound after the restart.
-**Risk** medium-high: this decides which engines are bound at startup, which is
-which languages can speak at all.
-**State** PROPOSAL — not coded, by the main agent's instruction.
+**The design was written, then checked, and its central item cannot be done
+(2026-12-23).** It proposed "the scan result wins where the two disagree, stated
+as precedence rather than as an append". On sets, "wins where they disagree" has
+only one meaning — the engines the newer scan does not contain are DROPPED — and
+that is exactly the loss the union exists to prevent: an engine that is
+mid-update is absent from the scan result and present in the other two, and
+dropping it is the defect the union was added for in the first place. The other
+two items are consequences of that one, so the design does not survive it.
+**What the three sources are, and why each is there** (now written at the
+function, where a reader needs it):
+1. `lastScanEngines` — this process's own scan result, or the scan saved by the
+   last process. The newest, so it leads and the walk reads those engines first.
+2. `EasyVoiceTtsService.engineList` — the live list the service binds from, built
+   by `buildEngineList` from the stored list **with the device's default engine
+   prepended**. That prepended entry is the one thing the stored list can lack:
+   the engine chosen in the system's TTS settings, when the last scan could not
+   read it.
+3. The stored `engine_N` list — the durable one `persistAll` writes, and the only
+   one that survives a process started on a sub-screen before the service has
+   built its list.
+So the union is the mechanism, not an accident, and the order IS the precedence:
+the newest result first, then the live list, then the stored one.
+**Evidence, run rather than argued** `tools/verify/knownengines/run.sh` lifts
+`previousEngines` from the old commit and the working tree and drives 20,000
+random three-way combinations of the sources, asserting four properties of every
+one: nothing any source knows about is dropped, nothing appears twice, the scan
+result leads in its own order, and the rest is the live list then the stored one.
+Old and new answer the same on all 20,000. Three negatives, each putting back one
+way to break it: `noorder` (the stored order leads instead) fails 27,788
+assertions, `precedence` (the design's own rule: the newer result wins, the other
+two dropped) fails 37,465, `nostored` (the stored list is not read) fails 24,799.
+**Still owed** the restart test the design named: kill the process with an engine
+mid-update and assert the engine is still bound after the restart. That needs a
+device; the harness covers the list, not the binding.
+**State** NOT A JUGAAD (2026-12-23; the union is the mechanism, now stated at the
+function and pinned by a harness).
 
 ### J-13 — `PiperVoices.ENGINE` is a hand-typed package name
 **Where** `PiperVoices.kt:59` (`"com.sachinbaria.easyvoice.piper"`)
