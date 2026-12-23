@@ -1438,6 +1438,17 @@ objects with the same content and then edited: 0 differ; `EV_NEG=noinvalidate|no
 `tools/verify/voicenow` (the voice loads vs the last commit: same voice on every chunk, never more
 binder calls; `EV_NEG=nomemory` FAILS). `tools/verify/scanyield` (#36).
 
+**The one bounded exception, 2026-12-23** (setVoice with the engine's own default name): a `*Default` load
+whose language has no recorded name yet reads the engine's chosen voice ONCE with `voiceNow()`, to learn
+which voice its own `setLanguage` answer picked. That is a voice-list read in everything but spelling -
+AOSP's `TextToSpeech.getVoice()` calls `service.getVoices()` to find the one Voice - so #32's grep on
+`.voices` does not see it, and the rule is stated here instead of being left to the spelling. It is bounded
+three ways, and `invariants.sh` #32 checks the third: it runs only when no name is recorded for that engine
+and language (so once in the life of the install, not once per utterance), it runs inside a load that has
+already made a binder call to `setLanguage`, and it is guarded by `if (recordedDefault == null)`. A load
+that has the name never asks again. The name it learns is re-checked against the voices the scan recorded
+before it is ever set, and a name that is gone falls back to `setLanguage` - nothing is ranked.
+
 ## 38. One language list per mode is kept in memory; every screen is a view of it, and no screen waits for the disk
 *(owner, 2026-11-20: "Baki vah Charon chijon kar do" -- the RAM items of the audit -- with the
 2026-11-19 rule "alternative mein purana wala kuchh nahin rakhna hai")*

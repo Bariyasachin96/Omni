@@ -5741,6 +5741,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 "utterance voice: requested=" + wrapper.voiceName.ifEmpty { "*Default" } +
                     " client=" + (wrapper.currentVoice?.name ?: "no voice recorded") +
                     " locale=" + (wrapper.currentVoice?.locale?.toString() ?: "unset") +
+                    // "by language" ONCE and then "by the engine's own default name" FOR THAT LANGUAGE IS THE
+                    // INTENDED READING, not a fault: the first *Default load of a language has no recorded name
+                    // yet, so it asks setLanguage (the only call that gets an engine's own answer) and records
+                    // the name that answer chose; every load of that language after it goes by name. A language
+                    // the user recorded a voice for shows "by name" and never enters this at all.
                     " chosen=" + (wrapper.voicePath.ifEmpty { "not chosen yet" }) +
                     " rate=" + finalRate + " pitch=" + finalPitch + " callbackRate=" + callbackRate +
                     " (the engine's own output rate is not readable from a chained client)"

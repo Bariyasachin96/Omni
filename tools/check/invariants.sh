@@ -583,7 +583,7 @@ for f in sorted(glob.glob(src + "*.kt")):
         fails.append(name + " (a screen) asks for a scan")
 print("; ".join(fails))
 EOF
-)
+) || fail31="the check itself did not run (python exited non-zero)"
 [ -z "$fail31" ] \
   && ok "#31 one scan, started only by EngineFinder.scanIfOwed when a change is owed; no screen scans" \
   || bad "#31 a second way into the scan: $fail31"
@@ -627,9 +627,35 @@ for m in re.finditer(r"\.voices\b", svc):
     if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices"):
         fails.append("an engine's voice list is read in " + (owner[-1] if owner else "?"))
 if re.search(r"\bvoicesCache\b", svc): fails.append("a per-client voice list is back (voicesCache)")
+# THE ONE BOUNDED EXCEPTION ON THE LOAD PATH (2026-12-23, setVoice with the engine's own default name).
+# TextToSpeech.getVoice() marshals the engine's whole list in AOSP (it calls service.getVoices() to find the
+# one Voice), so it is a voice-list read in everything but spelling - #32 above only forbids `.voices`. The
+# name it answers is the only way a client can learn which voice setLanguage chose, and it is asked ONCE per
+# engine and language, guarded by the name not being recorded yet, inside a load that has already made a
+# binder call. So: at most one voiceNow() in the *Default branch, and it must sit inside that guard.
+defaults_branch = re.search(r'if \(effectiveVariant == "\*Default"\) \{', svc)
+if not defaults_branch:
+    fails.append("the *Default branch is gone; this check cannot see the load path")
+else:
+    j = svc.index("{", defaults_branch.start()); d = 0; k = j
+    while True:
+        c = svc[k]
+        if c == "{": d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0: break
+        k += 1
+    branch = svc[j:k + 1]
+    if branch.count("voiceNow()") > 1:
+        fails.append("the load path asks an engine for its voice more than once per language")
+    if "voiceNow()" in branch:
+        guard = re.search(r"if \(recordedDefault == null\) \{\s*wrapper\.currentVoiceKnown = false\s*val chosen = wrapper\.voiceNow\(\)", branch)
+        if not guard:
+            fails.append("the engine's chosen voice is read without the once-per-language guard")
+
 print("; ".join(sorted(set(fails))))
 EOF
-)
+) || fail32="the check itself did not run (python exited non-zero)"
 [ -z "$fail32" ] \
   && ok "#32 a named voice comes from the scan's memory; voice lists are read only to see a failed engine is alive" \
   || bad "#32 a voice list read on the speaking path: $fail32"
@@ -677,7 +703,7 @@ for m in re.finditer(r"\bprocessDirect\(", svc):
     prev = m.start()
 print("; ".join(sorted(set(fails))))
 EOF
-)
+) || fail33="the check itself did not run (python exited non-zero)"
 [ -z "$fail33" ] \
   && ok "#33 Locale ISO3 codes come from the cache; the core's reading settings are told only when they change" \
   || bad "#33 $fail33"

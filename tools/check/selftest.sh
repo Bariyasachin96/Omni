@@ -186,6 +186,8 @@ run "#35 a voice row names its country through Locale" "#35" \
     "sed -i 's/LangStore.countryName(row.locale.country)/row.locale.getDisplayCountry()/' $K/VoiceRows.kt"
 run "#35 the Languages search lowers and contains again" "#35" \
     "sed -i 's/val nameMatch = rememberNameMatch(labels, query)/val nameMatch = { i: Int -> labels[i].lowercase().contains(query.lowercase()) }/' $K/LanguagesActivity.kt"
+run "#32 the engine's chosen voice is read without the once-per-language guard" "#32" \
+    "sed -i 's/if (recordedDefault == null) {/if (true) {/' $K/EasyVoiceTtsService.kt"
 run "#36 the empty player comes back" "#36" \
     "sed -i 's/^    private val lock = Any()$/    private val keeper: AudioTrack? = null\n    private val lock = Any()/' $K/PhoneSpeakerRoute.kt"
 run "#36 nothing asks for the speaker" "#36" \
