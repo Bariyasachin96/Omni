@@ -135,6 +135,12 @@ mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
   adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
+  # A COLD PROCESS EVERY TIME (2026-12-23). The force-stop was missing, so from the second
+  # scenario on the app's activity was still the top-most one: am start delivered the intent
+  # to the process that was already running, no new process started, no scan was owed, and the
+  # harness waited out its 120 s and reported "the LAUNCH failed". Seven scenarios of run
+  # 51241741544 were that, and nothing they said about the app was evidence.
+  app_stop
   # THE LAUNCH'S OWN ANSWER IS KEPT (2026-12-23). It used to be thrown away, so a
   # scenario whose app never started could not say whether the start failed or the app
   # died after it - which is exactly what the first run could not tell.
@@ -142,6 +148,21 @@ app_launch() {
   out=$(adb shell am start -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -2)
   LAUNCH_SAID=$(printf '%s' "$out" | tr '\n' ' ')
   say "  launch: $LAUNCH_SAID"
+  # THE RESTART IS ASSERTED, NOT ASSUMED (2026-12-23). A scenario that silently reattached to
+  # the previous process looked exactly like a scenario whose app never scanned - the same trap
+  # as the pieces-0 line: a result that measured nothing. The pid is waited for, recorded, and
+  # compared with the previous scenario's; a launch that did not produce a new one fails the
+  # scenario by name instead of being read as the app's silence.
+  local pid="" i
+  for i in $(seq 1 20); do
+    pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+    [ -n "$pid" ] && break
+    sleep 0.5
+  done
+  LAUNCH_REUSED=0
+  if [ -n "$pid" ] && [ "$pid" = "${LAST_PID:-}" ]; then LAUNCH_REUSED=1; fi
+  LAST_PID=$pid
+  say "  the app's pid: ${pid:-none}$( [ "$LAUNCH_REUSED" = 1 ] && printf ' (SAME AS THE PREVIOUS SCENARIO)')"
 }
 # EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
 # never asked for a scan" and nothing about why; with it the crash, the ANR or the
@@ -221,6 +242,9 @@ scan_failure() {
     return
   fi
   say "  DIAGNOSIS: no app process and no crash for it -- the LAUNCH failed."
+  if [ "${LAUNCH_REUSED:-0}" = 1 ]; then
+    say "             and the launch reattached to the previous scenario's process, so no scan was ever owed."
+  fi
   say "             am start said: $LAUNCH_SAID"
   fails="$fails $name-launch-failed;"
 }
