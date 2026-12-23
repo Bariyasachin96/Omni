@@ -89,3 +89,52 @@ looks wrong and is not, or what must not be undone.
   Below 1.0 the multiply stays, and on this path it is the only place the
   per-voice share is applied: the request's own volume is AOSP's
   `KEY_PARAM_VOLUME`, on the client's track.
+
+### A chunk waits for its engine to finish starting
+
+**Decisions**
+
+- After every cold start of the process - boot, Clear all, a memory kill, an
+  update - the screen reader binds the service and speaks at once, while every
+  engine's client is still being built (state 0) or restored (state 1).
+  `loadVoice` only takes state 2, so those first utterances found "TTS is not
+  ready" and were dropped in silence, which is exactly the moment a blind user
+  needs to hear where they are. The synthesis thread (the first chunk) and the
+  speak thread (a next chunk) now wait for that one engine to settle (owner,
+  2026-10-01: *"package se jo scan ... restore ... kuchh to problem ho rahi hai
+  ... start aur close ... koi gap"*).
+- **No new clock.** The wait ends only on events that already exist: the
+  engine's init or restore answering (`initFinished`, or the restore listener
+  calling `engineSettled`), the 30 s init and restore watchdogs (they settle the
+  state too), an interrupt (`onStop` sets `isStopped` and notifies `syncLock`),
+  the next utterance (a new generation), and `onDestroy`. It waits on
+  `syncLock`, which every one of those already notifies.
+- **The fast path** in `awaitEngineStarting`: once every engine has answered
+  there is nothing to wait for, and asking which engine the language uses walks
+  the whole language list on every load. A wrapper only ever enters state 0 or 1
+  on the main looper (pool fill, restore), and the loop re-reads the state under
+  `syncLock`, so skipping can only miss a start that also began after this
+  utterance asked - which the old code would equally have found settled.
+- **One wait loop for both callers** (2026-11-11): the language's engine and an
+  app's own engine waited in two copies of the same loop. `note` only marks the
+  log line.
+
+**Measurements**
+
+- The Test-button case that used to wait here: up to the engine's 30 s init
+  watchdog when the engine never answered, measured 28.8 s on the JVM.
+
+**Traps**
+
+- AOSP's queued `LoadLanguageItems` run on the synthesis thread outside
+  `onSynthesizeText`, where an interrupt does not reach our `onStop`, so they do
+  not wait.
+- The wait is called BEFORE `onLoadLanguage` takes `this`, so no lock is held
+  while waiting.
+- **The Test utterance must not wait here** (2026-12-11). It is Easy Voice's own
+  request, and AOSP stops only the caller's own current item on a flush
+  (`TextToSpeechService.stopForApp` -> `maybeRemoveCurrentSpeechItem`), so while
+  it waited the screen reader's speech queued behind it. Voice setup waits for
+  the engine on its own screen (`VoiceSetupActivity.testWhenReady`, on
+  `engineEvents`) and speaks once it has settled; this thread never waits for a
+  Test.
