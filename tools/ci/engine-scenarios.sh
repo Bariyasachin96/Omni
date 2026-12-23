@@ -220,6 +220,45 @@ chain_platform() {
     "$([ -n "$stub_inst" ] && echo y || echo n)" "${pm_n:-0}"
 }
 
+# HOW MANY ENGINES THE APP CAN ACTUALLY GET VOICES FROM (owner via main, 2026-12-23). "The list is right" and
+# "the app can speak" are two different claims, and every run so far has graded the easy one. An engine whose
+# voice list the app could not read is in the list with 0 voices and can say nothing; the app names every such
+# engine itself ("Scan could not read <pkg>; keeping it with ... voices from before"), so the count is the app's
+# own statement and not the harness's guess.
+window_log() {
+  local name=$1
+  if [ -s "$OUT/logcat-$name.txt" ]; then cat "$OUT/logcat-$name.txt"; else adb logcat -d 2>/dev/null; fi
+}
+unread_pkgs() {
+  window_log "$1" | grep -a 'Scan could not read ' |
+    sed -E 's/.*Scan could not read ([^;]+);.*/\1/' | sed 's/ *$//' | sort -u
+}
+# THE ENGINE THE PLATFORM ACTUALLY BOUND US TO, when the app caught the fallback and said so (f7a6eab1 and
+# after). "bound[stub->google]" is the finding; the app's older line names it in words.
+bound_to() {
+  window_log "$1" | grep -a 'the platform bound this client to ' |
+    sed -E 's/.*bound this client to ([^ ]+) instead.*/\1/' | head -1
+}
+short_pkg() {
+  case "$1" in
+    "$PKG") printf 'app' ;;
+    "$STUB") printf 'stub' ;;
+    "$GOOGLE") printf 'google' ;;
+    "") printf 'none' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+# WHAT THE APP CAN SPEAK WITH IN THIS WINDOW: listed engines minus the ones it could not read, both said by
+# the app itself. Printed as read[r/n] in the evidence and spoken once per window.
+read_counts() {
+  local name=$1 listed unread
+  listed=$( [ -s "$OUT/memory-$name.pb" ] && mem_engines "$OUT/memory-$name.pb" | grep -c . || echo 0 )
+  unread=$(unread_pkgs "$name" | grep -c . || true)
+  [ -z "$unread" ] && unread=0
+  local can=$((listed - unread)); [ "$can" -lt 0 ] && can=0
+  printf '%s/%s' "$can" "$listed"
+}
+
 # ONE SCENARIO'S EVIDENCE, ONE LINE (2026-12-23). The launch record app_launch wrote for this window (pid
 # before, pid after the stop, what the platform believed was on top, am start's answer, pid after), the chain
 # as it stands now, this window's own app list, and the app's own last log line for the window -- which is the
@@ -262,8 +301,14 @@ window_evidence() {
   local app_short
   app_short=$(printf '%s' "${app_log:-no EasyVoice line}" |
     sed -E 's/^[0-9-]+ ([0-9:.]+) +[0-9]+ +[0-9]+ [A-Z] EasyVoice: /\1 /')
-  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] key[%s] dsynth[%s] %s' \
-    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec"
+  # read[r/n] IS THE CLAIM THAT MATTERS (owner via main, 2026-12-23): r engines whose voice list the app
+  # actually read out of n it lists, and bound[x->y] when the app caught the platform binding it to another
+  # engine than the one it asked for.
+  local bound
+  bound=$(short_pkg "$(bound_to "$name")")
+  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] bound[%s] key[%s] dsynth[%s] %s' \
+    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$(read_counts "$name")" "$bound" \
+    "$key" "$ds" "$rec"
 }
 
 # THE APP IS AN ENGINE, NOT THE PLATFORM'S DEFAULT ENGINE (owner via main, 2026-12-23). app_launch used to set
@@ -451,6 +496,8 @@ no_crash() {
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
   fi
+  # THE NUMBER THE OWNER ASKED FOR, SAID IN WORDS: engines the app can get voices from, out of those it lists.
+  say "  the app can get voices from $(read_counts "$name") of its listed engines in this window"
   # THIS WINDOW'S OWN EVIDENCE, bounded to one line, whatever its verdict was.
   ev="$ev $name:$(window_evidence "$name");"
 }
