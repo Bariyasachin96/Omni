@@ -677,6 +677,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 forgetClientState), so the stale-client question is asked once per client and never
         //                 once per utterance.
         @Volatile var voicesSeen: Boolean = false
+        //   coldWaits    how many times this client has been believed COLD rather than stale (2026-12-23). Cold buys
+        //                three waits; after that the client is replaced. Reset with the rest of the client's state.
+        @Volatile var coldWaits: Int = 0
         @Volatile var restoreWanted: Boolean = false
         @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
@@ -1261,7 +1264,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // restored, refused, restored, nothing ever spoken. The two are not identical and the difference is
                     // cheap: a client that has NEVER listed a voice (voicesSeen) and was built moments ago is COLD and
                     // has to be waited for; one that has listed voices and now lists none is STALE and is replaced.
-                    if (!wrapper.voicesSeen) {
+                    // A COLD WAIT MUST NOT LAST FOREVER (2026-12-23): the harness's own S14 caught the first version of this
+                    // - a client that never lists a voice was excused as cold for ever, so a genuinely silent client was
+                    // never taken out of use. Cold buys a few waits and then it is stale; voicesSeen is what tells them
+                    // apart, and coldWaits is how many times coldness has been believed for this client.
+                    if (!wrapper.voicesSeen && wrapper.coldWaits < 3) {
+                        wrapper.coldWaits += 1
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") refused" +
                             " and this client is COLD, not stale: it has never listed a voice --" +
                             " waiting for it instead of replacing it")
@@ -2750,26 +2758,33 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // and it stops after sixteen polls. One poll every 500 ms, so at worst sixteen reads on a restore
     // that is already broken - and the log line at the end says which of the two endings it was.
     private fun awaitVoices(wrapper: EngineWrapper, client: android.speech.tts.TextToSpeech?, armedAt: Long) {
-        // BOUNDED BY COUNT, NOT BY A CLOCK: sixteen reads half a second apart is eight seconds, and the last one
-        // reports what it found. A clock would need a time source the harnesses do not model; a count says the same
-        // thing in one number and cannot drift.
-        var left = 16
+        // THE WAIT MUST NOT BE FELT (owner via main, 2026-12-23): his own engine starts a sentence 4.9 ms after speak,
+        // and a screen reader cannot spend seconds deciding whether to talk. So:
+        //   * a client that has ALREADY listed a voice is not waited for at all - one read, and it is ready;
+        //   * a cold one is read every 100 ms for the first second, then every 250 ms, and the whole wait ends at
+        //     about two seconds - fourteen reads at worst, on a restore that is already broken;
+        //   * and every ending is logged as itself, so a cold client is a line in the log rather than a silence.
+        var reads = 0
         fun pollVoices() {
             val voices = try { client?.voices } catch (_: Throwable) { null }
             val count = voices?.size ?: -1
+            reads += 1
             if (count > 0) {
                 wrapper.voicesSeen = true
+                wrapper.coldWaits = 0
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored: READY, it lists " + count +
-                    " voices (asked for " + (16 - left) + " x 500 ms after the restore)")
+                    " voices (" + reads + " read(s), " + (android.os.SystemClock.elapsedRealtime() - armedAt) + " ms after the restore)")
                 return
             }
-            left -= 1
-            if (left <= 0) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, but it lists NO voices after" +
-                    " 8 s -- NOT READY: a cold engine, waited for rather than replaced; the next load asks again")
+            // 10 reads at 100 ms = the first second; then 4 at 250 ms = about two seconds in all.
+            if (reads >= 14) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, but it lists NO voices after " +
+                    (android.os.SystemClock.elapsedRealtime() - armedAt) + " ms -- NOT READY: a cold engine, waited for" +
+                    " rather than replaced; the next load asks again")
                 return
             }
-            mainHandler.postDelayed({ try { pollVoices() } catch (_: Throwable) {} }, 500L)
+            val gap = if (reads < 10) 100L else 250L
+            mainHandler.postDelayed({ try { pollVoices() } catch (_: Throwable) {} }, gap)
         }
         mainHandler.post { try { pollVoices() } catch (_: Throwable) {} }
     }
