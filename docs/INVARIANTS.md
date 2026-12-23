@@ -1403,8 +1403,16 @@ Rules that must hold:
 * The engine's whole voice list (`TextToSpeech.getVoices()`) is never fetched to find a voice by
   name: the voice loads read `EngineFinder.knownVoice`, there is no per-client copy of the list
   (`voicesCache` is gone), and the only `getVoices()` left in the service are the liveness probes
-  of `setLanguageFailed`, `setVoiceFailed` and `speakRefused`. **invariants.sh #32** (two selftest
-  negatives).
+  of `setLanguageFailed`, `setVoiceFailed`, `speakRefused`, and `clientListsNoVoices`.
+  **invariants.sh #32** (two selftest negatives).
+  * THE EXCEPTION, AND WHY IT IS ONE (G2, 2026-12-23). The rule exists because that list is hundreds of
+    `Voice` objects across a binder and must never be on the per-utterance path. `clientListsNoVoices` is
+    the one call allowed, because at load time the voice list is the only evidence that a client answered
+    `setLanguage` SUCCESS and has nothing to speak with - the owner's stale client, which 1181 did not fix
+    because the test then sat inside the refusal branch only. It is a named function whose whole job is
+    that question, it carries its own guard (`voicesSeen`), and it can fire at most once per client rebind
+    and never once per utterance. It is allowlisted by name, so any other read of `.voices` in the service
+    still fails #32.
 * There is one path for each answer whether logging is on or off: `loadLanguage` always takes
   `LangStore.loadPlan`, the prefetch always asks it for "no engine", and the lookup onDone made
   only for its log lines is gone. `engineFor` logs its question and its answer, no longer every

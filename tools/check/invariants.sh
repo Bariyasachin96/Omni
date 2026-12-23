@@ -616,7 +616,10 @@ for n in ("loadVoiceImpl", "loadVoiceOriginal", "loadVoiceDedicated"):
         fails.append(n + " does not take a named voice from memory")
 for m in re.finditer(r"\.voices\b", svc):
     owner = re.findall(r"\bfun (\w+)\(", svc[:m.start()])
-    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused"):
+    # clientListsNoVoices IS THE ONE ALLOWED EXCEPTION (G2, 2026-12-23): one named function whose whole job is
+    # that question, guarded so it fires once per client and never per utterance. INVARIANTS.md says why beside
+    # #32. Every other read of .voices in this file is still a failure.
+    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices"):
         fails.append("an engine's voice list is read in " + (owner[-1] if owner else "?"))
 if re.search(r"\bvoicesCache\b", svc): fails.append("a per-client voice list is back (voicesCache)")
 print("; ".join(sorted(set(fails))))

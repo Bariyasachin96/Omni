@@ -1049,7 +1049,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 for the same restart, so it waits for the event
         @Volatile var restoring: Boolean = false
         @Volatile var restoreSpent: Boolean = false
+        //   restoreSpentSecond  the SECOND and last restore of this episode has been used (G3, 2026-12-23).
+        //                 One restore was not enough: a wedged-but-alive engine answers setLanguage SUCCESS
+        //                 with no voices, never speaks and never dies, so the one event that would hand the
+        //                 budget back can never arrive and the second wedge in an episode was permanent.
+        //                 The second restore is bought by the event that engine CAN produce (see languageLoaded).
+        @Volatile var restoreSpentSecond: Boolean = false
         @Volatile var processGone: Boolean = false
+        //   voicesSeen    this client has listed voices since it was built. FALSE on a fresh client (see
+        //                 forgetClientState), so the stale-client question is asked once per client and never
+        //                 once per utterance.
+        @Volatile var voicesSeen: Boolean = false
         //   restoreWanted an event that hands the restore back arrived WHILE a
         //                 restore was in flight; if that restore fails, it is
         //                 made once more instead of the event being lost
@@ -1196,6 +1206,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             refusedWhy = null
             namedBy = 0
             appLoaded = false
+            voicesSeen = false
         }
         // The locale of the voice the client's params name, as AOSP wrote it there
         // (ISO3 language, ISO3 country, variant of that voice), read with
@@ -1560,12 +1571,42 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // whole voice list on the speaking path, which INVARIANT #32 forbids for a measured reason, and no window in
     // the rig can reach the shape it was for. docs/jugaad.md J-56 carries the defect, the reason, and what a
     // window would have to do to prove a fix. Code that cannot be proved does not ship on a guess.
+    // THE ONE READ OF AN ENGINE'S VOICE LIST ON THE SPEAKING PATH (G2, 2026-12-23). INVARIANT #32 forbids it
+    // there, and the rule is right for the per-utterance path: hundreds of Voice objects across a binder, on
+    // the path the first word waits on. This is the exception, and it is as small as the question it answers -
+    // a client that answered setLanguage SUCCESS and lists NOTHING is the owner's stale client, and at load
+    // time the list is the only evidence of it. It is allowlisted by name in tools/check/invariants.sh, and
+    // INVARIANTS.md says beside #32 why this one call is allowed.
+    //
+    // IT CAN FIRE ONCE PER CLIENT: voicesSeen is false only until a read sees voices, and a client that lists
+    // nothing is asked once per rebind, never once per utterance.
+    private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
+        if (wrapper.voicesSeen) return false
+        val voices = try { wrapper.tts?.voices } catch (_: Exception) { null } ?: return false
+        if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }
+        return true
+    }
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
         wrapper.currentVoiceKnown = false
         wrapper.namedBy = 0
         wrapper.appLoaded = appLoaded
+        // G2 AND G3, IN THE ONE PLACE EVERY SUCCESSFUL LOAD PASSES (2026-12-23). 463f5f3e asked this inside the
+        // REFUSAL branch only, so a client that answers SUCCESS and lists nothing - the owner's shape, which
+        // 1181 did not fix - was never tested. The question is asked here, once, for every way a language loads.
+        if (!clientListsNoVoices(wrapper)) return
+        // G3: the budget's second restore, bought by the only event a wedged-but-alive engine produces. The
+        // first budget is cleared before the call because restoreEngine refuses while it is set - without that
+        // this would log and do nothing, which is the state G3 is about.
+        if (wrapper.restoreSpentSecond) return
+        val second = wrapper.restoreSpent
+        if (second) { wrapper.restoreSpent = false; wrapper.restoreSpentSecond = true }
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") answered" +
+            " SUCCESS and the client lists NO voices at all -- a stale client and a cold engine look identical" +
+            " here, so this buys " + (if (second) "the SECOND and last" else "the one") + " restore the episode" +
+            " allows and asks again on the new client")
+        clientIsDead(wrapper, "setLanguage succeeded and the client lists no voices")
     }
     private fun setLanguageFailed(wrapper: EngineWrapper, locale: java.util.Locale, result: Int?) {
         voiceLoadFailed = true
@@ -2038,6 +2079,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (!wrapper.restoring && !wrapper.needRetryUsed && (wrapper.restoreSpent || keepAliveSaysDown)) {
                 wrapper.needRetryUsed = true
                 wrapper.restoreSpent = false
+                wrapper.restoreSpentSecond = false
                 if (keepAliveSaysDown) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
                     restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
@@ -2895,6 +2937,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (wrapper.restoreWanted) {
             wrapper.restoreWanted = false
             wrapper.restoreSpent = false
+            wrapper.restoreSpentSecond = false
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + "); an event came in meanwhile -- restoring it again")
             // Every event that sets restoreWanted says the engine is wanted now
             // (its process back, its package installed, Easy Voice chosen), so
@@ -2919,6 +2962,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // system's TTS settings (see restoreEngine).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.restoreSpent = false
+        wrapper.restoreSpentSecond = false
         wrapper.needRetryUsed = false
         // An event that says the engine can be reached again also unsays "its
         // package is gone" (J-21): an install, a process that came back, Easy
@@ -5544,6 +5588,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // True whichever utterance it belongs to, so it is not gated.
                     try {
                         wrapper.restoreSpent = false
+                        wrapper.restoreSpentSecond = false
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStart " + id }
                         if (id != expectedId) return
                         // No callback.start() here any more: see finishCallback.
@@ -6076,8 +6121,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // speaks, the rest of the text never does, and only force-stopping the app brings it back -- "bolte
         // bolte ruk jata hai, force stop karke phir chalta hai". The body makes real binder calls
         // (boundEngineOf reads a field through reflection, tts.speak crosses the binder) with no guard of its
-        // own. handingAhead is cleared on the way out because a throw between setting it and the ahead.set()
-        // below leaves the parked synthesis thread waiting for a hand-over that never comes.
+        // own. handingAhead is cleared on the way out because a throw between setting it and publishing the
+        // chunk ahead leaves the parked synthesis thread waiting for a hand-over that never comes.
         fun queueNextAhead() {
             try { queueNextAheadUnguarded() } catch (ex: Throwable) {
                 synchronized(chunkQueue) { handingAhead = false }
