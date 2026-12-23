@@ -77,6 +77,12 @@ class Svc {
         var tts: TextToSpeech? = null
         var state = 2
         var restoring = false
+        // THE EPISODE'S TWO-RESTORE BUDGET AND THE VOICES-SEEN MARK (2026-12-23, CI health): the app's
+        // languageLoaded and setLanguageFailed now buy a restore through buyRestore, which reads both. This is
+        // the last hand-written EngineWrapper in the tree; restore's was lifted onto the app's real class
+        // today for exactly this reason, and this one should follow it.
+        @Volatile var restoreSpentSecond: Boolean = false
+        @Volatile var voicesSeen: Boolean = false
         var processGone = false
         var refusedLocale: String? = null
         var refusedLasting = false
