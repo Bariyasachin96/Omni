@@ -7119,29 +7119,34 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile @JvmField var perAppSetups: Map<String, LangStore.AppSetup> = emptyMap()
 
         // The foreground app the user is reading, for the per-app voice feature.
-        // There is no system callback for this without an AccessibilityService, so
-        // it is read on demand from UsageStatsManager -- entirely on the device,
-        // from the user's own Usage Access grant, and nothing leaves the phone. It
-        // is only ever called when the per-app switch is ON (so a phone that does
-        // not use the feature never queries it), and the answer is cached for a
-        // short window so a burst of chunk utterances shares one query.
-        @Volatile private var fgPkgCache: String? = null
-        @Volatile private var fgPkgCacheAt = 0L
-        // The wall time the last answered query ran to (see foregroundAppPackage).
-        @Volatile private var fgQueriedTo = 0L
+        // THERE IS NO TIMER HERE ANY MORE (J-24, 2026-12-23; owner: "timing only
+        // adds delay, I want no delay and the work correct"). It used to keep the
+        // answer for 800 ms, then read a ten-minute window that moved forward, with
+        // five seconds of slack for events the store received late -- three
+        // timers, and every one of them could answer with the previous app: a
+        // switch that happened inside any of those windows was invisible. The read
+        // is now the whole history the store holds, every time, and the last
+        // resume in it is the answer. Nothing is cached, so nothing can be stale,
+        // and a late-stored event is inside the next read by construction rather
+        // than by a slack constant.
+        //
+        // WHAT IT COSTS, said plainly: below Android 15 the full query sends every
+        // event of every app in the store's history (Android 15 filters it to
+        // resumes in the system, UsageEventsQuery), so on those phones this is one
+        // expensive read per utterance where there used to be a cached answer.
+        // That is the trade the owner chose, and it is the only correct route
+        // available: see docs/jugaad.md J-24 for why no event callback exists for
+        // a non-system app (ActivityManager's uid-importance listener is
+        // @SystemApi; an AccessibilityService is a different kind of app; the
+        // maintained libraries wrap this same query).
         // What kind of failure handed a chunk over (failureIsLasting).
         private const val FAIL_AWAY = 0
         private const val FAIL_LOAD = 1
         private const val FAIL_SPEAK = 2
-        private const val FG_CACHE_MS = 800L
-        private const val FG_EVENT_WINDOW_MS = 10L * 60L * 1000L
+        // Only the idle fallback has a span, and it is not a foreground signal:
+        // "no resume anywhere in the store" means the app was foregrounded before
+        // the store's own retention, so the answer is the most recently used app.
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
-        // How far back past the last query the next one reads. AOSP's
-        // UsageStatsService stores an event from its handler
-        // (reportEventOrAddToQueue -> MSG_REPORT_EVENT) with the time it HAPPENED
-        // (convertToSystemTimeLocked), so one can land in the store just after a
-        // query that ran past its time; the next query reads back over it.
-        private const val FG_REPORT_SLACK_MS = 5000L
 
         // USAGE ACCESS, decided the way the system itself decides it (2026-11-11).
         // AOSP's UsageStatsService (BinderService.hasQueryPermission) allows a
@@ -7257,36 +7262,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
 
         fun foregroundAppPackage(ctx: Context): String? {
-            val tick = android.os.SystemClock.uptimeMillis()
-            val cached = fgPkgCache
-            if (cached != null && tick - fgPkgCacheAt < FG_CACHE_MS) return cached
             val pkg = try {
                 val usm = ctx.getSystemService<android.app.usage.UsageStatsManager>()
                 if (usm == null) null else {
                     val end = System.currentTimeMillis()
-                    // ONLY WHAT HAPPENED SINCE THE LAST ANSWER (owner, 2026-11-11:
-                    // "switching ... speed thodi aur"). This runs on the synthesis
-                    // thread before the first word whenever the 800 ms answer has
-                    // aged, and it asked for ten minutes of events every time --
-                    // below Android 15 every event of every app, not only the
-                    // resumes -- and, once the reader had stayed in one app longer
-                    // than that, a second query for four hours of usage stats on
-                    // every swipe. An app brought to the front since the last
-                    // answer is found in the few seconds since it; none means the
-                    // last answer still holds. That is the old answer whenever
-                    // the old one came from an event (its latest resume is in the
-                    // new window, or it is the one already held); where the old
-                    // fell back to "most recently used" because the resume was
-                    // older than ten minutes, the app still in front is kept.
-                    val since = fgQueriedTo
-                    val incremental = cached != null && since in 1..end &&
-                        end - since + FG_REPORT_SLACK_MS <= FG_EVENT_WINDOW_MS
-                    val begin = if (incremental) since - FG_REPORT_SLACK_MS else end - FG_EVENT_WINDOW_MS
-                    var found: String? = lastResumedPackage(usm, begin, end)
-                    if (found == null && incremental) found = cached
+                    // THE WHOLE HISTORY, IN ORDER, EVERY TIME (J-24, 2026-12-23).
+                    // AOSP's UsageStatsService stores an event from its handler
+                    // with the time it HAPPENED, so an event can land in the store
+                    // after a read that already ran past its time. Re-reading the
+                    // whole retained history every time means such an event is in
+                    // the next read whatever its timestamp; a moving window is
+                    // exactly what used to walk past it.
+                    var found: String? = lastResumedPackage(usm, 0L, end)
                     if (found == null) {
-                        // Idle reading: the app was foregrounded before the event
-                        // window. Fall back to the most recently used app.
+                        // Idle reading: no resume in the store at all, so the app in
+                        // front was foregrounded before its retention. The most
+                        // recently used app is the answer.
                         val stats = usm.queryUsageStats(
                             android.app.usage.UsageStatsManager.INTERVAL_BEST,
                             end - FG_STATS_WINDOW_MS, end)
@@ -7295,12 +7286,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             if (st.lastTimeUsed > best) { best = st.lastTimeUsed; found = st.packageName }
                         }
                     }
-                    fgQueriedTo = if (found != null) end else 0L
                     found
                 }
             } catch (_: Throwable) { null }
-            fgPkgCache = pkg
-            fgPkgCacheAt = tick
             return pkg
         }
         @Volatile @JvmField var stripAudioAttrFlag = false

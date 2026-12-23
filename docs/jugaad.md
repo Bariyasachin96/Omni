@@ -61,13 +61,13 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 (blocked with J-01: all build files) |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-20 (the loop now says why), J-24 (measured), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-20 (the loop now says why), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -824,13 +824,66 @@ not hold:
    `UsageStatsManager` publishes no callback for a foreground change, and the
    app's own AppOps watch is about the usage-access switch, not about which app
    is in front.
-**Verdict** deliberate: the 800 ms is what a query per utterance would cost, and
-paying it makes the answers worse. Left as it is, with the measurement recorded so
-a future tidy-up does not "fix" it. The one thing worth watching is the residual:
-if the owner reports a wrong app's voice on the first word after a swipe, this
-entry is why, and the answer is a device measurement of how late TalkBack's
-utterance actually arrives, not a shorter constant.
-**State** NOT A JUGAAD (measured, 2026-12-23).
+**Verdict at the time** deliberate: the 800 ms is what a query per utterance
+would cost, and paying it makes the answers worse.
+**THE OWNER OVERRULED THAT, AND HE WAS RIGHT (2026-12-23).** His words: removing
+it makes it faster but wrong, so make it correct even if slower; timing only adds
+delay, and he wants no delay and the work correct. A poll with a shorter or
+better-calibrated window is the same shape he was rejecting, so the fix is not a
+constant: it is a read that cannot be stale.
+**What the platform offers, read rather than remembered** (all of it for a
+non-system app on minSdk 24):
+1. **An event callback.** `ActivityManager.addOnUidImportanceListener` would be
+   exactly it - it registers a `UidObserver` for `UID_OBSERVER_PROCSTATE` and
+   reports every uid's transitions across the cutpoint, so an app could hold "the
+   uid at IMPORTANCE_FOREGROUND" and never poll. It is closed to us: in AOSP,
+   `OnUidImportanceListener` is `@hide @SystemApi` (read in
+   `frameworks/base/core/java/android/app/ActivityManager.java`, refs/heads/main),
+   and an app cannot reference the type it would have to implement.
+   `ActivityTaskManager` and `getPackageImportance` are `@SystemApi` too, and
+   `getRunningAppProcesses` has returned only the caller's own processes since
+   API 21.
+2. **An accessibility callback.** An `AccessibilityService` does receive
+   `TYPE_WINDOW_STATE_CHANGED` for the app in front, and it is the one route that
+   is genuinely event-driven. It is a different kind of app: the user has to
+   enable it as an accessibility service, it then sees every accessibility event
+   of every app, and this app is the screen reader's *engine* - a second reader
+   competing with TalkBack for the same events is a worse trade than a query.
+3. **A library.** The maintained ones (`UsageStatsHelper`-style wrappers) all wrap
+   this same `UsageStatsManager` query; none of them can see an event the store
+   has not written yet. A dependency would add weight and answer nothing the
+   platform does not.
+4. **An ordered event read instead of a time window.** `queryEvents(begin, end)`
+   is already ordered by event time; the defect was never the order, it was that
+   a *moving* window walks past an event the store receives after the read.
+**So the fix is the read, not the window** (2026-12-23): `foregroundAppPackage`
+now asks for the whole history the store holds — `queryEvents(0, now)`, filtered
+to resumes by the system on Android 15+ — and takes the last resume in it. There
+is no cache, no expiry, no watermark and no slack constant left in the function:
+`FG_CACHE_MS`, `FG_EVENT_WINDOW_MS`, `FG_REPORT_SLACK_MS`, `fgPkgCache`,
+`fgPkgCacheAt` and `fgQueriedTo` are gone. A late-stored event is inside the next
+read by construction, because the read always starts at the beginning.
+**What it costs, said plainly** on API 24-34 the full query sends every event of
+every app in the store's retained history — the harness measures about 675 events
+per read across both levels, against a cached answer before. On Android 15+ the
+system filters to resume events, so the same read is a handful. That is the trade
+the owner chose; the only cheaper correct route would be an event callback, and
+the platform does not offer one to a non-system app.
+**Evidence, run rather than argued** `tools/verify/fgquery/run.sh HEAD 800`, whose
+fake `UsageStatsManager` lands events seconds late exactly as AOSP's does, and
+which now judges the new code against the best answer the store allows at that
+moment (the latest resume that has both happened and been stored):
+  the new answer: right 236,876, **wrong 0** — every level, every filter mode,
+      every lookup, including the one immediately after a switch
+  where it differs from the old cached answer: 27,100 lookups
+  the old fallback branch, against the same truth: right 88,955 of 97,709;
+      the new one right 97,624
+The old code's 27,100 wrong answers are the defect the owner reported; they are
+now zero. The cost lines (events sent, queries) are printed and are not a failure:
+that is the deliberate trade.
+**State** FIXED on this branch, 2026-12-23 (code + harness). The 24-34 cost is the
+open question: if it is felt, the answer is a cheaper *correct* read on those
+levels, not a timer.
 
 ### J-25 — Which engine a client is really bound to is read by reflection
 **Where** `EngineFinder.kt:562-590` (`mCurrentEngine`, `boundEngineOf`)
