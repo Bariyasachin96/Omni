@@ -21,4 +21,5 @@ internal object Spans {
         }
         return UnicodeData.valueOf(UnicodeData.spanSlot, cp, -1)
     }
+
 }

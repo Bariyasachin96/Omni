@@ -7,7 +7,16 @@
 #include <mutex>
 #include <iostream>
 #include "core.inc"
+// One line per run: "slot<TAB>run text". The core's offsets are bytes and the
+// Kotlin's are UTF-16 units, so the comparison is on what the run IS, not where.
 int main(){
-    for(int cp=0; cp<=0x10FFFF; cp++) printf("%x\n", spanScriptSlot(cp));
+    std::string line;
+    while(std::getline(std::cin, line)){
+        std::vector<ScriptRun> runs;
+        scanScriptRuns(line, runs);
+        printf("%zu", runs.size());
+        for(auto& r : runs) printf("\t%d:%s", r.script, line.substr(r.offset, r.bytes).c_str());
+        printf("\n");
+    }
     return 0;
 }

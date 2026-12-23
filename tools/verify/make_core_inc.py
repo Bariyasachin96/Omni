@@ -189,7 +189,9 @@ def main():
     # Only stub what the slice actually needs. A short slice -- the normaliser,
     # say -- contains neither the hint accessor nor the keyword cache.
     stubs = ''
-    if 'currentLanguageHints' in text:
+    # Only when the slice does not already DEFINE it: a cut that reaches past the
+    # definition (the span walk's slices do) would otherwise get two of them.
+    if 'currentLanguageHints' in text and 'static std::string currentLanguageHints(){' not in text:
         stubs += HINTS_STUB
         # THE HINT SETTER GOES WITH THE ACCESSOR IT WRITES, ALWAYS (2026-12-23).
         # It used to be emitted only when the slice contained a second identifier,
