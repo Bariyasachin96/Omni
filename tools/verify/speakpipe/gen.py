@@ -91,6 +91,25 @@ def lift(path, cls):
     # touched, so the lift has to carry it.
     if "    private fun writeToCallback(" in t:
         funs.append(fun(t, "    private fun writeToCallback("))
+    # THE TWO HELPERS THE LOOP NOW CALLS (2026-12-23): the speaking path stopped
+    # repeating the dual-mode language rule at three places and asks dualLoadLang and
+    # effectiveLangOf instead (J-51, J-29), so the lift has to carry them the same way
+    # it carries writeToCallback. Both are expression-bodied, so the lift runs to the
+    # end of the expression and not to the first closing brace: effectiveLangOf's
+    # when closes and its else follows on the same line.
+    for extra in ("dualLoadLang", "effectiveLangOf"):
+        m = re.search(r"(?m)^    private fun " + extra + r"\(", t)
+        if not m: continue
+        out = []; depth = 0; started = False
+        for ln in t[m.start():].split("\n"):
+            out.append(ln)
+            depth += ln.count("{") - ln.count("}")
+            if "{" in ln: started = True
+            if started and depth <= 0:
+                tail = ln[ln.rfind("}") + 1:].strip()
+                if tail == "" and ln.rstrip().endswith("else"): continue
+                break
+        funs.append("\n".join(out).rstrip())
     one = re.search(r"    private fun normPkg\(pkg: String\): String = .*\n", t).group(0)
     two = re.search(r"    private fun isSameEnginePkg\(one: String, other: String\): Boolean =\n.*\n", t).group(0)
     members = "\n".join(funs) + "\n" + one + two
