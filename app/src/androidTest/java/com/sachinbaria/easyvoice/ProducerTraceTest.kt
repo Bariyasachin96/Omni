@@ -107,16 +107,16 @@ class ProducerTraceTest {
         // line proves (loaded@0 instead of loaded@649). The hold's own cost is in the
         // "piper load" line, and the memory it keeps is printed beside it.
         memory("before any load")
-        PiperEngine.forget(voiceKey) { }
-        Thread.sleep(500)
+        forgetAndWait(voiceKey)
         val holdStart = System.currentTimeMillis()
-        PiperEngine.hold(ctx, voiceKey)
-        Thread.sleep(5000)
+        holdAndWait(listOf(voiceKey))
         log("== held voice, first utterance (nothing is cold: the voice was loaded at hold)")
-        log("hold to first utterance: " + (System.currentTimeMillis() - holdStart) + " ms of waiting before the request")
+        log("hold took " + (System.currentTimeMillis() - holdStart) + " ms, and the request is made " +
+            "after the hold has finished, not after a sleep")
         memory("after the held load")
         SynthTrace.clear()
         speak("held-label", texts.getValue("label"), 2 * 60 * 1000)
+        assertNothingLoadedOnTheRequest("held-label")
 
         // WARM: every case, round robin, so a slow first round cannot fall on one
         // case alone.
@@ -125,6 +125,7 @@ class ProducerTraceTest {
                 SynthTrace.clear()
                 log("== warm $name $round")
                 speak(name + "-" + round, text, 4 * 60 * 1000)
+                assertNothingLoadedOnTheRequest(name + "-" + round)
             }
         }
 
@@ -133,12 +134,15 @@ class ProducerTraceTest {
         // measurement that decides whether two is affordable on a 4 GB phone.
         val second = secondVoiceKey()
         if (second != null) {
-            PiperEngine.hold(ctx, second)
-            Thread.sleep(5000)
+            // holdAll, not hold one at a time: the service holds the WHOLE enabled set at
+            // start, so this is the path a user's phone runs, and holding the second voice
+            // alone would prove something the app never does.
+            holdAndWait(listOf(voiceKey, second))
             memory("after a SECOND held voice (" + second + ")")
             SynthTrace.clear()
             log("== second held voice, first utterance")
             speak("held-second", texts.getValue("label"), 2 * 60 * 1000, second)
+            assertNothingLoadedOnTheRequest("held-second")
         } else {
             log("no second voice could be installed, so the two-voice cost is not measured in this run")
         }
@@ -148,16 +152,15 @@ class ProducerTraceTest {
         // does not, so the difference between the two is what the disk costs and what the
         // load itself costs. Also the one case the owner asked to hear plainly: what a
         // process reclaim costs, since after it the voice has to be loaded again.
-        PiperEngine.forget(voiceKey) { }
-        Thread.sleep(500)
+        forgetAndWait(voiceKey)
         val againStart = System.currentTimeMillis()
-        PiperEngine.hold(ctx, voiceKey)
-        Thread.sleep(5000)
-        log("== held voice again after a reclaim (page cache warm); hold to request " +
+        holdAndWait(listOf(voiceKey))
+        log("== held voice again after a reclaim (page cache warm); the hold took " +
             (System.currentTimeMillis() - againStart) + " ms")
         memory("after the second held load")
         SynthTrace.clear()
         speak("held-label-2", texts.getValue("label"), 2 * 60 * 1000)
+        assertNothingLoadedOnTheRequest("held-label-2")
         SynthTrace.on = false
         PiperEngine.release(1L)
     }
@@ -228,6 +231,39 @@ class ProducerTraceTest {
         log("memory " + tag + ": pss " + (info.totalPss / 1024) + " MB, java heap " +
             ((rt.totalMemory() - rt.freeMemory()) / 1048576) + " MB of " + (rt.maxMemory() / 1048576) +
             " MB, native allocated " + (android.os.Debug.getNativeHeapAllocatedSize() / 1048576) + " MB, " + rss)
+    }
+
+    // A HOLD IS POSTED, NOT DONE (PiperEngine.holdAll). The first version of this harness
+    // slept five seconds after asking for the hold and hoped; the run showed what that
+    // measures: the sleep passed, the hold had not run, the utterance then waited behind it
+    // on the synthesis thread, and the trace printed loaded@325 -- a load on the request path
+    // that was not a load at all. Sleeping is not a signal, so the wait is the engine's own
+    // callback and the held state is asserted after it.
+    private fun holdAndWait(keys: List<String>) {
+        val done = CountDownLatch(1)
+        PiperEngine.holdAll(ctx, keys) { done.countDown() }
+        assertTrue("the engine did not finish holding " + keys + " within 120 s",
+            done.await(120, TimeUnit.SECONDS))
+        for (key in keys) {
+            assertTrue("not held after the engine said it was done: " + key, PiperEngine.isVoiceHeld(key))
+        }
+    }
+
+    private fun forgetAndWait(key: String) {
+        val done = CountDownLatch(1)
+        PiperEngine.forget(key) { done.countDown() }
+        assertTrue("the engine did not forget " + key + " within 60 s", done.await(60, TimeUnit.SECONDS))
+    }
+
+    // THE CLAIM THIS HARNESS MAKES, CHECKED. A held voice is not loaded on the request path;
+    // the trace's own line says where the load happened, so loaded@0 is the proof and a run
+    // that does not print it has measured something else and fails here rather than being
+    // read sympathetically.
+    private fun assertNothingLoadedOnTheRequest(case: String) {
+        val line = SynthTrace.last ?: ""
+        assertTrue(case + ": the trace printed no line, so nothing was proven", line.isNotEmpty())
+        assertTrue(case + ": the voice was loaded on the request path, not held -- " + line,
+            Regex("loaded@0(\\s|$)").containsMatchIn(line))
     }
 
     // ----- one utterance -----------------------------------------------------

@@ -1330,7 +1330,15 @@ object PiperEngine {
     }
 
     // THE WHOLE ENABLED SET, IN THE LANGUAGE LIST'S ORDER, UP TO THE BUDGET.
-    @JvmStatic fun holdAll(context: Context, keys: List<String>) {
+    //
+    // A HOLD IS POSTED, NOT DONE WHEN IT RETURNS (2026-12-23). It runs on the synthesis
+    // thread, so the caller learns nothing from the call itself -- and the producer trace
+    // learned it the hard way: the harness held a second voice, slept five seconds, and the
+    // utterance still read `loaded@325`, because the hold had not run yet and the request
+    // then waited behind it on that same thread. Sleeping is not a signal. `then` runs on the
+    // synthesis thread when the last voice is in (or has failed), so a caller that needs to
+    // know says so instead of guessing, and isVoiceHeld() answers it afterwards.
+    @JvmStatic @JvmOverloads fun holdAll(context: Context, keys: List<String>, then: (() -> Unit)? = null) {
         val ctx = context.applicationContext
         val wanted = LinkedHashSet(keys)
         val release = ArrayList<String>()
@@ -1339,43 +1347,54 @@ object PiperEngine {
             for (key in release) heldOrder.remove(key)
         }
         synthHandler.post {
-            for (old in release) closeVoice(old)
-            var spent = 0L
-            val skipped = ArrayList<String>()
-            for (key in wanted) {
-                if (spent >= HELD_BUDGET_BYTES) { skipped.add(key); continue }
-                // PSS, because that is what the platform's killer and its trim callbacks
-                // count (see the budget's comment). Native allocation is printed beside it as
-                // the engine's own share, not as the cost.
-                val before = pssKb()
-                val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
-                try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString())
-                    continue
+            try {
+                for (old in release) closeVoice(old)
+                var spent = 0L
+                val skipped = ArrayList<String>()
+                for (key in wanted) {
+                    if (spent >= HELD_BUDGET_BYTES) { skipped.add(key); continue }
+                    // PSS, because that is what the platform's killer and its trim callbacks
+                    // count (see the budget's comment). Native allocation is printed beside it
+                    // as the engine's own share, not as the cost.
+                    val before = pssKb()
+                    val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
+                    try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) {
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString())
+                        continue
+                    }
+                    val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
+                    val nativeCost = (android.os.Debug.getNativeHeapAllocatedSize() - nativeBefore).coerceAtLeast(0L)
+                    spent += cost
+                    markHeld(key)
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                        "piper hold " + key + ": pss +" + (cost / 1048576L) + " MB (native +" + (nativeCost / 1048576L) +
+                            " MB), held now " + (spent / 1048576L) + " MB of " + (HELD_BUDGET_BYTES / 1048576L) + " MB pss")
                 }
-                val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
-                val nativeCost = (android.os.Debug.getNativeHeapAllocatedSize() - nativeBefore).coerceAtLeast(0L)
-                spent += cost
-                markHeld(key)
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                    "piper hold " + key + ": pss +" + (cost / 1048576L) + " MB (native +" + (nativeCost / 1048576L) +
-                        " MB), held now " + (spent / 1048576L) + " MB of " + (HELD_BUDGET_BYTES / 1048576L) + " MB pss")
+                if (skipped.isNotEmpty()) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "piper hold: " + skipped.size + " enabled voice(s) not held because the budget is full: " +
+                        skipped.joinToString(", ") + " - each pays its load on first use")
+            } finally {
+                then?.invoke()
             }
-            if (skipped.isNotEmpty()) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "piper hold: " + skipped.size + " enabled voice(s) not held because the budget is full: " +
-                    skipped.joinToString(", ") + " - each pays its load on first use")
         }
     }
 
     // ONE VOICE, HELD NOW: the language the service is about to speak with, when that language
     // is not in the enabled list it already held (a per-app voice, a stand-in).
-    @JvmStatic fun hold(context: Context, key: String) {
+    // `then` for the same reason as holdAll's: the load is posted, so a caller that has to
+    // know when the voice is really in is told, and does not sleep and hope.
+    @JvmStatic @JvmOverloads fun hold(context: Context, key: String, then: (() -> Unit)? = null) {
         val ctx = context.applicationContext
         markHeld(key)
         synthHandler.post {
-            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) }
+            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) } finally { then?.invoke() }
         }
     }
+
+    // Is this voice resident now? Marked when a hold is accepted, so this answers "the
+    // engine is not going to load it on the request path" only once the load has finished;
+    // a hold still in flight reports true, which is why the callback above exists.
+    @JvmStatic fun isVoiceHeld(key: String): Boolean = isHeld(key)
 
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext

@@ -31,11 +31,30 @@ import java.util.concurrent.ConcurrentHashMap
 //
 //  THREADS. Marks come from the service's thread, the synthesis thread and the
 //  player's; a record is synchronized and its line is only read at finish().
+//
+//  WHY NOT androidx.tracing OR android.os.Trace (2026-12-23, against the owner's rule
+//  that an existing library is used when it is the right one). Both write begin/end
+//  slices into a Perfetto or systrace session: they are made to be read by a profiler,
+//  from a trace file, as a timeline. What this measurement needs is one TEXT line per
+//  request -- the counts (this step ran n times), the spans (total and worst) and the
+//  notes (frames, speed against real time) -- because the line has to be published as a
+//  file by a CI job and read beside the player's own trace. Slices carry no counts,
+//  produce no text, and are dropped unless a tracing session is running; saying "the
+//  decoder ran 12 times, 44 ms total, 6 ms worst" in slices takes 24 section calls per
+//  request and still leaves the reading to a person. So the recorder stays. androidx
+//  .tracing is already on the classpath (app/build.gradle.kts constrains it for
+//  startup-runtime) and would be the right tool the day someone wants this timeline in
+//  a profiler, which is not what this is.
 // ==========================================================================
 object SynthTrace {
 
     // The harness sets this; nothing in the app does.
     @Volatile var on = false
+
+    // The line the last request printed, for a harness that ASSERTS on what the trace
+    // says instead of watching logcat: a held voice must read loaded@0, and a run that
+    // says otherwise should fail rather than be read carefully.
+    @Volatile var last: String? = null
 
     private class Rec(val id: String) {
         val t0 = System.nanoTime()
@@ -106,11 +125,16 @@ object SynthTrace {
     // The request is over: one line, and the record goes.
     fun finish(id: String) {
         val r = recs.remove(id) ?: return
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "synth " + id + ": " + r.line())
+        val text = r.line()
+        last = id + ": " + text
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "synth " + id + ": " + text)
     }
 
-    // Every record this process is holding (a harness clears them between cases).
+    // Every record this process is holding (a harness clears them between cases), and the
+    // last line with them: a case that prints nothing must fail on an empty line, not pass on
+    // the line the case before it left behind.
     fun clear() {
         recs.clear()
+        last = null
     }
 }

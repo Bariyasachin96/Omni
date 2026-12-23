@@ -6478,6 +6478,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // EVERY ENABLED LANGUAGE, NOT A COUNT AND NOT THE TWO MOST RECENT: holdAll
             // loads them in the list's order and stops at the measured memory budget,
             // naming the ones it could not hold.
+            //
+            // THE FLOOR, SAID PLAINLY, BECAUSE IT IS THE LIMIT OF THIS FIX: a hold cannot
+            // outlive the process. When Android reclaims the service, the first utterance
+            // after the restart pays the whole load again -- 752 ms to the first word on
+            // API 34, 649 ms of it the load, and 475 ms on API 30 (436 ms the load),
+            // measured on the emulator; a phone will be worse, not better. Holding takes the
+            // load off every utterance the process survives. It does not take it off that
+            // one, and nothing here pretends it does.
             PiperEngine.holdAll(this@EasyVoiceTtsService, keys.toList())
             // A voice downloaded before streaming (or whose split did not finish)
             // is split now, in the background (PiperEngine.prepare).
