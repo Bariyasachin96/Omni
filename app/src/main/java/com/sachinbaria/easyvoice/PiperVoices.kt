@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.storage.StorageManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -164,7 +165,10 @@ object PiperVoices {
         // base's scheme, host and path apart instead of adding two strings, so a
         // base with a trailing slash or a query cannot run a path together with it.
         fun url(path: String): String {
-            val builder = android.net.Uri.parse(base).buildUpon()
+            // toUri(), NOT Uri.parse (2026-12-23): it is the same conversion - androidx's KTX extension
+            // calls Uri.parse and returns what it returns - and it is the documented call for a String,
+            // which is what lint asks for when app/build.gradle.kts sets warningsAsErrors.
+            val builder = base.toUri().buildUpon()
             for (part in path.split('/')) if (part.isNotEmpty()) builder.appendPath(part)
             return builder.build().toString()
         }
