@@ -416,7 +416,13 @@ object PiperEngine {
             Loaded(key, config, createSession(model, speakingThreads()))
         }
         loaded.add(0, made)
-        while (loaded.size > keepLoaded()) loaded.removeAt(loaded.size - 1).close()
+        // A HELD VOICE IS NEVER THE ONE EVICTED (see hold): the list's last non-held
+        // voice goes instead, and when every loaded voice is held nothing does.
+        while (loaded.size > keepLoaded()) {
+            val victim = loaded.indexOfLast { !isHeld(it.key) }
+            if (victim < 0) break
+            loaded.removeAt(victim).close()
+        }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + (if (split != null) " (streamed)" else "") + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
         if (split == null) scheduleSplit(ctx, key, config)
         return made
@@ -1257,6 +1263,33 @@ object PiperEngine {
     // behind every one (0.3 to 1.1 s each, measured above). A preload that finds
     // a request waiting goes back to the end of the queue, behind it.
     private val speaksWaiting = java.util.concurrent.atomic.AtomicInteger()
+    // A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP
+    // (owner, 2026-12-23: "warm wali cheez theek nahi lag rahi ... warm-cold ka
+    // jhanjhat hi na ho, seedha chal jaye ... memory ki dikkat nahi hai, 8 GB, 6 GB,
+    // 4 GB par bhi chal jayega").
+    //
+    // The measured facts behind it: a cold first word was 475 ms on API 30 and 752 ms
+    // on API 34, and 87% of it was this load; everything the synthesiser does once the
+    // voice is in memory is 40-150 ms. So the load must not be on an utterance's path
+    // at all. hold() is the answer, and it is the same load preload() does - the
+    // difference is that a held voice is not evicted to make room (load) and is not
+    // closed when the phone reports memory pressure (trim). Nothing is warmed, nothing
+    // is made "cold" on purpose, and no path is different for the first utterance: the
+    // voice is simply there.
+    //
+    // What it costs is the voice's own resident memory for as long as the process
+    // lives, which the owner has accepted; tools/verify/producertrace prints it.
+    private val held = java.util.Collections.synchronizedSet(HashSet<String>())
+    private fun isHeld(key: String): Boolean = held.contains(key)
+
+    @JvmStatic fun hold(context: Context, key: String) {
+        val ctx = context.applicationContext
+        held.add(key)
+        synthHandler.post {
+            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) }
+        }
+    }
+
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext
         synthHandler.post(object : Runnable {
@@ -1435,8 +1468,14 @@ object PiperEngine {
     // Memory is short: the voices are unloaded (the next chunk loads its own).
     @JvmStatic fun trim() {
         synthHandler.post {
-            for (voice in loaded) voice.close()
+            // A HELD VOICE STAYS (hold). Memory pressure used to close every voice, so
+            // the next utterance after it paid the whole load again - the cold/warm
+            // split the owner does not want to exist. The voices nobody is going to
+            // speak with still go: that is the memory the pressure is about.
+            val keep = ArrayList<Loaded>(loaded.size)
+            for (voice in loaded) if (isHeld(voice.key)) keep.add(voice) else voice.close()
             loaded.clear()
+            loaded.addAll(keep)
         }
     }
 

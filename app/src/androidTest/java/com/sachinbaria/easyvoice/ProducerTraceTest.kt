@@ -100,12 +100,23 @@ class ProducerTraceTest {
             ", abis " + android.os.Build.SUPPORTED_ABIS.joinToString(","))
         SynthTrace.on = true
 
-        // COLD: nothing loaded, so this carries the model load.
-        PiperEngine.trim()
-        Thread.sleep(300)
+        // THE EAGER PATH, MEASURED AS THE OWNER ASKED FOR IT (2026-12-23: "warm-cold
+        // ka jhanjhat hi na ho, seedha chal jaye"). The voice is taken away (the state
+        // a reclaimed process is in) and then HELD, exactly as the service holds it at
+        // start; the utterance that follows must find it already there, which its own
+        // line proves (loaded@0 instead of loaded@649). The hold's own cost is in the
+        // "piper load" line, and the memory it keeps is printed beside it.
+        memory("before any load")
+        PiperEngine.forget(voiceKey) { }
+        Thread.sleep(500)
+        val holdStart = System.currentTimeMillis()
+        PiperEngine.hold(ctx, voiceKey)
+        Thread.sleep(5000)
+        log("== held voice, first utterance (nothing is cold: the voice was loaded at hold)")
+        log("hold to first utterance: " + (System.currentTimeMillis() - holdStart) + " ms of waiting before the request")
+        memory("after the held load")
         SynthTrace.clear()
-        log("== cold label")
-        speak("cold-label", texts.getValue("label"), 2 * 60 * 1000)
+        speak("held-label", texts.getValue("label"), 2 * 60 * 1000)
 
         // WARM: every case, round robin, so a slow first round cannot fall on one
         // case alone.
@@ -117,16 +128,21 @@ class ProducerTraceTest {
             }
         }
 
-        // A SECOND COLD LOAD, WITH THE FILES ALREADY IN THE PAGE CACHE. The first
-        // one reads 60 MB of model from the emulator's disk for the first time in
-        // this process; this one does not, so the difference between the two is
-        // what the disk costs and what the load itself costs. Without it, a change
-        // to how the load is done could be credited with the page cache's work.
-        PiperEngine.trim()
-        Thread.sleep(300)
+        // THE SAME HOLD AGAIN, WITH THE FILES IN THE PAGE CACHE: the first one read 60 MB
+        // of model from the emulator's disk for the first time in this process, this one
+        // does not, so the difference between the two is what the disk costs and what the
+        // load itself costs. Also the one case the owner asked to hear plainly: what a
+        // process reclaim costs, since after it the voice has to be loaded again.
+        PiperEngine.forget(voiceKey) { }
+        Thread.sleep(500)
+        val againStart = System.currentTimeMillis()
+        PiperEngine.hold(ctx, voiceKey)
+        Thread.sleep(5000)
+        log("== held voice again after a reclaim (page cache warm); hold to request " +
+            (System.currentTimeMillis() - againStart) + " ms")
+        memory("after the second held load")
         SynthTrace.clear()
-        log("== cold label, second load (page cache warm)")
-        speak("cold-label-2", texts.getValue("label"), 2 * 60 * 1000)
+        speak("held-label-2", texts.getValue("label"), 2 * 60 * 1000)
         SynthTrace.on = false
         PiperEngine.release(1L)
     }
@@ -181,6 +197,22 @@ class ProducerTraceTest {
             try { tts.shutdown() } catch (_: Throwable) {}
             SynthTrace.on = false
         }
+    }
+
+    // WHAT A HELD VOICE COSTS WHILE IT IS HELD (owner, 2026-12-23: "memory ki dikkat nahi
+    // hai ... 8 GB, 6 GB, 4 GB par bhi chal jayega"). Measured, not estimated: the
+    // process's own PSS from the platform, the Java heap, the native heap ONNX Runtime's
+    // sessions live in, and the kernel's RSS for the whole process.
+    private fun memory(tag: String) {
+        val info = android.os.Debug.MemoryInfo()
+        android.os.Debug.getMemoryInfo(info)
+        val rt = Runtime.getRuntime()
+        val rss = try {
+            File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmRSS:") }?.trim() ?: "VmRSS ?"
+        } catch (_: Throwable) { "VmRSS ?" }
+        log("memory " + tag + ": pss " + (info.totalPss / 1024) + " MB, java heap " +
+            ((rt.totalMemory() - rt.freeMemory()) / 1048576) + " MB of " + (rt.maxMemory() / 1048576) +
+            " MB, native allocated " + (android.os.Debug.getNativeHeapAllocatedSize() / 1048576) + " MB, " + rss)
     }
 
     // ----- one utterance -----------------------------------------------------
