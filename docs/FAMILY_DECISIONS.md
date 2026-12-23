@@ -89,3 +89,14 @@ names a language - the table does not make that claim.
 
 Anything the span walk turns up gets added here with the same shape: what the
 core does, what is correct, the recommendation, and whether a user would hear it.
+
+6. **firstValidCodePointU16 tests the UTF-16 unit, not the character.**
+   *Core today:* the skip test (whitespace, Nd digit, Latin punctuation) is applied
+   to the 16-bit unit, so for a character above U+FFFF it tests a surrogate, which
+   is never a digit, and answers the character. An astral digit - Osmanya,
+   U+10D40-10D69, the mathematical digits - is therefore not skipped. *Correct:*
+   decode first, then test; a digit is not evidence of a script wherever it lives.
+   **Recommendation: ours, as implemented** in `Detection.firstValidCodePoint`.
+   Measured: 400 code points, all astral Nd, and nothing else differs over 1,112,076
+   cases. User impact: none today - an astral digit at the start of a window would
+   have voted for a script; now the next character does.
