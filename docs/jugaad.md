@@ -63,11 +63,11 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 |---|---|
 | **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-24, J-25, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-25, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-24 (measured), J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -787,32 +787,39 @@ otherwise asked of `UsageStatsManager` with a query window that starts at the la
 answer.
 **Why it is there** the query is on the synthesis path and the owner asked for it
 to be fast; the 800 ms stops a burst of short utterances from repeating it.
-**Proposal (design only, 2026-12-23 — not code).** 800 ms is a compromise between
-two things that are not the same question: *how long may an answer be reused* and
-*how many queries may a burst cost*. The design separates them.
-1. **One query in flight, shared.** A latch (or a single-slot future) that every
-   caller waits on: the first caller runs the query, the rest take its answer.
-   That is what actually protects the synthesis path from a burst — today a
-   second utterance 801 ms later pays a full query again.
-2. **Reuse the answer until something says it changed.** The app already watches
-   the usage-access switch through AppOps (`:7098`); the same event stream is
-   the only cheap signal available, so the cache is dropped on it. A foreground
-   change with no event cannot be seen — `UsageStatsManager` publishes no
-   callback — which is why the answer must keep its existing "read only what
-   happened since the last answer" window: that window is what makes a stale
-   answer correct rather than stale.
-3. **Then the 800 ms can go**, because the two things it was standing in for are
-   answered explicitly: the latch bounds the burst, the window bounds the age.
-**What could break** app-routed voices: a wrong answer routes a sentence to the
-wrong voice for that app. The window semantics must not change with the latch.
-**Test that would settle it** `tools/verify/fgquery/run.sh [ref] [histories]`,
-which already lifts this exact lookup from the service and compares the old code
-against the new over 20,000 random histories with a fake `UsageStatsManager`
-whose events land seconds late — including its own negative switches
-(`EV_NEG=noslack|nokeep`), which are exactly the two failure modes this design
-has to avoid. Then a device run switching apps mid-sentence.
-**Risk** medium.
-**State** PROPOSAL — not coded; needs `tools/verify/fgquery` and a device.
+**The design was written, then measured, and it is rejected (2026-12-23).** It
+proposed a shared single-slot query (a latch), dropping the cache on the
+usage-access event, and then removing the 800 ms. Two of its three premises do
+not hold:
+1. **There is nothing to share.** `foregroundAppPackage` has exactly one caller
+   (`EasyVoiceTtsService.kt:4566`, the per-app voice of an utterance) and the
+   lookup is resolved ONCE PER UTTERANCE, not once per chunk. A latch would never
+   have a second waiter, so it bounds no burst.
+2. **The 800 ms is not only a cost guard, it is also a correctness guard.**
+   Measured by removing the cache skip and changing nothing else,
+   `tools/verify/fgquery/run.sh HEAD 20000`: event queries **5,174,540 →
+   6,255,256** (21% more binder calls before the first word), and the answers got
+   slightly **worse**: in the fallback branch the new code was right 2,256,226
+   times against the old 2,256,424, and 251 answers changed from one wrong app to
+   another. The cause is `FG_REPORT_SLACK_MS`: UsageStatsService stores events
+   late, and the 5 s slack is what recovers them; asking more often moves
+   `fgQueriedTo` forward more often and walks the window past a late event before
+   it lands, while skipping the query leaves the window where it was so the next
+   query looks further back.
+3. **The residual defect is real and bounded**: a switch within 800 ms of the last
+   lookup is not seen, so the first utterance after it can be spoken in the
+   previous app's voice. It corrects itself at 800 ms, and the alternative costs
+   more binder calls and more lost events. Nothing better is available:
+   `UsageStatsManager` publishes no callback for a foreground change, and the
+   app's own AppOps watch is about the usage-access switch, not about which app
+   is in front.
+**Verdict** deliberate: the 800 ms is what a query per utterance would cost, and
+paying it makes the answers worse. Left as it is, with the measurement recorded so
+a future tidy-up does not "fix" it. The one thing worth watching is the residual:
+if the owner reports a wrong app's voice on the first word after a swipe, this
+entry is why, and the answer is a device measurement of how late TalkBack's
+utterance actually arrives, not a shorter constant.
+**State** NOT A JUGAAD (measured, 2026-12-23).
 
 ### J-25 — Which engine a client is really bound to is read by reflection
 **Where** `EngineFinder.kt:562-590` (`mCurrentEngine`, `boundEngineOf`)
