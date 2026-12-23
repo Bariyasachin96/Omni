@@ -156,7 +156,18 @@ object PiperVoices {
         // A file's address. A path can hold letters outside ASCII (Portuguese's
         // "tugão"), and URL sends a path as it is given: each part is
         // percent-encoded.
-        fun url(path: String): String = base + path.split('/').joinToString("/") { android.net.Uri.encode(it) }
+        //
+        // Uri.Builder DOES THE JOINING AND THE ENCODING (2026-12-23): appendPath
+        // encodes a segment exactly as Uri.encode did, and it puts the "/" between
+        // segments itself -- the hand-written split + joinToString + encode was
+        // rebuilding what the platform's own builder builds. It also keeps the
+        // base's scheme, host and path apart instead of adding two strings, so a
+        // base with a trailing slash or a query cannot run a path together with it.
+        fun url(path: String): String {
+            val builder = android.net.Uri.parse(base).buildUpon()
+            for (part in path.split('/')) if (part.isNotEmpty()) builder.appendPath(part)
+            return builder.build().toString()
+        }
     }
 
     // "hi_IN" -> hi_IN. Norwegian's voices are Bokmål (their eSpeak voice is "nb"),
