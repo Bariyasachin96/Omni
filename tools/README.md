@@ -182,15 +182,6 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   surrogates, U+0000, to 4000 units) and random settings through the core's REAL
                                          #   JNI entry points under ASan+UBSan; every answer whole, every string handed to
                                          #   NewStringUTF Modified UTF-8 as ART reads it (EV_NEG=utf|records FAIL)
-    tools/verify/espeakdata/run.sh       # the eSpeak NG data as it ships (a stored zip in xz, its dictionaries as their
-                                         #   sources since 2026-12-16): the app's REAL unpackEspeak on the real bridge leaves
-                                         #   the tables of an independent reading + every dictionary as the manifest says (or
-                                         #   EV_REFERENCE=<dir>, file for file); a damaged copy and a changed source are
-                                         #   refused (EV_NEG=noxz|nocheck|keepsources FAIL)
-    tools/verify/espeakcompile/run.sh    # the dictionaries compiled as the phone compiles them: the REAL piper_bridge.c +
-                                         #   eSpeak NG from the app's CMake list and flags, as static bionic executables
-                                         #   (x86_64, x86_64 and i686 with ARM's unsigned char) and under valgrind, one process,
-                                         #   every dictionary as the manifest says (EV_REFERENCE=<dir>; EV_NEG=noemoji|addword FAIL)
     tools/verify/piperhost.sh            # (shared) the bridge + eSpeak NG built for this machine, cached; prints its folder
     tools/verify/espeaktree.sh <out>     # (shared) the data as the phone sets it up, for the harnesses that speak with it
     tools/verify/registernatives/run.sh  # the core's AND the Piper bridge's RegisterNatives tables vs the compiled classes,
@@ -340,3 +331,13 @@ are downloadable now the repository is public.
 
 32-bit ABIs are reported `n/a` and never fail: 16 KB pages exist only on 64-bit
 devices, so `armeabi-v7a` being 4 KB aligned is correct rather than a defect.
+
+NOTE (2026-12-23): `tools/verify/espeakdata` and `tools/verify/espeakcompile` were removed here, and only
+one of the two proofs went with them. espeakdata read `app/espeak/assets/piper/espeak-ng-data.zip.xz`, the
+whole-data archive the app replaced with the core archive plus per-language downloads, so the proof of the
+data UNPACK is gone with the asset and #53 in docs/INVARIANTS.md is marked unverified. espeakcompile's
+driver survives as `tools/verify/espeakdicts.c`: `piperhost.sh` builds it as `compile-dicts`, `espeaktree.sh`
+runs it over every dictionary of the catalogue, and `piper` and `registernatives` call piperhost in their
+build, so the app's own dictionary compile is still exercised and the gate still builds it. The compile half
+of #59 and #68 therefore still has its proof; do not rebuild a dictionary harness, it exists under another
+name.

@@ -38,6 +38,9 @@ interface DefaultLifecycleObserver {
 class MutableStateFlow<T>(var value: T) { fun update(f: (T) -> T) { value = f(value) } }
 class FakeHandler { fun post(r: () -> Unit) { r() } }
 object ScanYield { fun wake() {} }
+// The service announces when it is ready (Announcements.kt, 2026-12-23): the lift
+// calls it and the harness has no notifications, so it is a no-op here.
+object Announcements { fun refresh(ctx: Any?, why: String) {} }
 object EasyVoiceTtsService {
     fun startupWalkPending(): Boolean = EngineFinder.w.serviceRunning && EngineFinder.w.walkPending
     fun scanFinished() {}

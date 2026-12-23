@@ -2221,6 +2221,24 @@ this desktop). `espeak.sh` keeps how it packed (`app/espeak/espeak-ng-data.recip
 never carries it) and builds again when that changes; `espeak-ng-data.version` stays the eSpeak commit, so a phone
 that unpacked the data does not again -- its files are the same.
 
+**WHAT THE RETIREMENT TOOK, AND WHAT IT DID NOT (corrected 2026-12-23).** Two harnesses were
+retired: `tools/verify/espeakdata` (which read the whole-data archive
+`piper/espeak-ng-data.zip.xz` that the app replaced with a core archive plus per-language
+downloads - that asset is gone, so its proof of the data UNPACK is gone with it) and
+`tools/verify/espeakcompile` (which compiled every dictionary with the app's own
+`piper_bridge.c` espeakCompile). The second proof did NOT die: the harness's driver survives
+as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compile-dicts`, and
+`tools/verify/espeaktree.sh` runs it over every dictionary of the catalogue, so `piper` and
+`registernatives` - which call piperhost in their build - still exercise the app's own
+dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
+it exists under another name.
+
+**UNVERIFIED SINCE 2026-12-23.** This invariant rests on the data UNPACK, whose harness
+(`tools/verify/espeakdata`) is the one that actually went: what is stated above still describes
+what the code does, but the measurement behind it no longer has a harness, and a check against
+the split-data shape is its own item rather than something this entry can claim.
+
+
 ## 54. Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched
 
 2026-12-11, the owner's whole-app sweep (*"Kuchh Bhi bag Mile Kuchh Bhi gap Mile"*). A Piper voice lives in
@@ -2414,6 +2432,24 @@ before the sources go, the version written only after the setup, the data set up
 CLI-shaped compile and its registration, the lines the cleaner keeps as they are, and a download awaiting the eSpeak
 setup on Piper's thread before its marker; the selftest's negatives drop the hash check, the build's compile check,
 the `.` exception, and the download's wait.
+
+**WHAT THE RETIREMENT TOOK, AND WHAT IT DID NOT (corrected 2026-12-23).** Two harnesses were
+retired: `tools/verify/espeakdata` (which read the whole-data archive
+`piper/espeak-ng-data.zip.xz` that the app replaced with a core archive plus per-language
+downloads - that asset is gone, so its proof of the data UNPACK is gone with it) and
+`tools/verify/espeakcompile` (which compiled every dictionary with the app's own
+`piper_bridge.c` espeakCompile). The second proof did NOT die: the harness's driver survives
+as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compile-dicts`, and
+`tools/verify/espeaktree.sh` runs it over every dictionary of the catalogue, so `piper` and
+`registernatives` - which call piperhost in their build - still exercise the app's own
+dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
+it exists under another name.
+
+**STILL VERIFIED, BY THE MOVED DRIVER.** The dictionary-compile half of this invariant is still
+measured: `tools/verify/espeaktree.sh` compiles every dictionary of the catalogue with the app's
+own espeakCompile and checks the inputs against the catalogue, and `piper` and `registernatives`
+run it. The data UNPACK half is the part with no harness left.
+
 
 ## 60. A chunk on its way to an engine is always somewhere, and never goes back into the next utterance
 
@@ -2725,6 +2761,24 @@ dictionaries are byte for byte the same on x86_64, x86_64 unsigned-char and i686
 each file with exactly the app's options (target flags, then a size-first file's own) and links with LTO and ICF.
 Measured and NOT taken: PPMd for the eSpeak archive (best 4,740,887 bytes against xz's 4,703,012, decoding 3-4 s against
 0.7), bzip2 (5,917,158), zstd -22 --long (5,318,814).
+
+**WHAT THE RETIREMENT TOOK, AND WHAT IT DID NOT (corrected 2026-12-23).** Two harnesses were
+retired: `tools/verify/espeakdata` (which read the whole-data archive
+`piper/espeak-ng-data.zip.xz` that the app replaced with a core archive plus per-language
+downloads - that asset is gone, so its proof of the data UNPACK is gone with it) and
+`tools/verify/espeakcompile` (which compiled every dictionary with the app's own
+`piper_bridge.c` espeakCompile). The second proof did NOT die: the harness's driver survives
+as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compile-dicts`, and
+`tools/verify/espeaktree.sh` runs it over every dictionary of the catalogue, so `piper` and
+`registernatives` - which call piperhost in their build - still exercise the app's own
+dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
+it exists under another name.
+
+**STILL VERIFIED, BY THE MOVED DRIVER.** The dictionary-compile half of this invariant is still
+measured: `tools/verify/espeaktree.sh` compiles every dictionary of the catalogue with the app's
+own espeakCompile and checks the inputs against the catalogue, and `piper` and `registernatives`
+run it. The data UNPACK half is the part with no harness left.
+
 
 ## 69. eSpeak NG's data: the tables ship, a language comes with its voice
 

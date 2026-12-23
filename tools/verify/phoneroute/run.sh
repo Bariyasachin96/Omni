@@ -42,6 +42,9 @@ build() {
   [ -f "$WORK/$1.jar" ] || { echo "$1 did not compile"; exit 1; }
 }
 build tree
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/tree.jar" SimKt "$N" "$S" 2>&1 | grep -v JAVA_TOOL | grep -v _JAVA_OPTIONS | tee "$WORK/tree.out"
 res=$(grep '^RESULT' "$WORK/tree.out")
 val() { printf '%s\n' "$res" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }

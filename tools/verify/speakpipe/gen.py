@@ -8,6 +8,33 @@ import os, re, sys
 old_file, new_file, driver, out = sys.argv[1:5]
 NEG = os.environ.get("EV_NEG", "")
 
+# WHAT THE HARNESS WAS LOOKING FOR, WHEN IT IS NOT THERE (2026-12-23). A lift that
+# loses its anchor used to die with a bare "ValueError: substring not found", and
+# the compile gate's annotation prefixes the harness path, so a red run read
+# "tools/verify/speakpipe/run.sh: ValueError: substring not found" - it named the
+# harness but not the thing that moved, which is most of the value of naming it.
+# The gate proves this every time it bites: on instinct/harness-compile-break one
+# line of the app (speakChunk(true) -> speakChunk(first = true)) is enough.
+class Source(str):
+    """A source file whose .index() says which literal it could not find."""
+    def __new__(cls, text, path):
+        self = super().__new__(cls, text)
+        self.path = path
+        return self
+    def index(self, needle, *rest):
+        try:
+            return super().index(needle, *rest)
+        except ValueError:
+            sys.exit(
+                "speakpipe: the app no longer contains the code this harness lifts.\n"
+                "  looked for: %r\n"
+                "  in:         %s\n"
+                "  the app moved under the harness: update tools/verify/speakpipe/gen.py"
+                % (needle, self.path))
+
+def source(path):
+    return Source(open(path, encoding="utf-8").read(), path)
+
 def block_from(text, start):
     j = text.index("{", start); depth = 0
     while True:
@@ -30,7 +57,7 @@ def fun(text, sig):
     return block_from(text, i)
 
 def lift(path, cls):
-    t = open(path, encoding="utf-8").read()
+    t = source(path)
     # the speak loop
     a = t.index("        fun releaseWaitWithoutSpeaking(why: String) {")
     b = t.index("        speakChunk(true)\n", a) + len("        speakChunk(true)\n")
@@ -56,22 +83,29 @@ def lift(path, cls):
     # 2026-10-14, which also STARTED it) or by finishCallback (done() alone)
     end_fn = "finishCallback" if "    private fun finishCallback(" in t else "startAndFinish"
     funs = [fun(t, "    private fun startCallback("), fun(t, "    private fun " + end_fn + "("),
-            fun(t, "    private fun writeToCallback("),
             fun(t, "    private fun endSynthesis("), fun(t, "    private fun unlockSynthesis("),
             fun(t, "    private fun onEngineProcessGone("), fun(t, "    override fun onStop() {"),
             fun(t, "    inner class EngineWrapper(")]
+    # writeToCallback is where the sound actually reaches the callback (2026-12-23):
+    # the loop calls it, and it is the function whose 100% branch the volume change
+    # touched, so the lift has to carry it.
+    if "    private fun writeToCallback(" in t:
+        funs.append(fun(t, "    private fun writeToCallback("))
     one = re.search(r"    private fun normPkg\(pkg: String\): String = .*\n", t).group(0)
     two = re.search(r"    private fun isSameEnginePkg\(one: String, other: String\): Boolean =\n.*\n", t).group(0)
-    # THE DIRECT-PATH STATE (2026-12-23): startCallback and writeToCallback read these three, and the
-    # harness never lifted them, so the whole harness stopped compiling the moment the direct path
-    # landed on integration.
-    fields = "".join(re.search(r"    @Volatile private var " + n + r".*\n", t).group(0)
-                     for n in ("callbackRate", "callbackDirect", "callbackCarriesAudio"))
-    members = fields + "\n".join(funs) + "\n" + one + two
+    members = "\n".join(funs) + "\n" + one + two
     members = members.replace("override fun onStop() {", "fun svcOnStop() {")
     members = re.sub(r"val stopExec: java\.util\.concurrent\.ThreadPoolExecutor =.*?prestartCoreThread\(\) \}\n",
                      "val stopExec = SimExec(this@" + cls + ", pkg)\n", members, flags=re.S)
     if "stopExec: java" in members: sys.exit("stopExec not replaced in " + path)
+    # THE CALLBACK'S OWN STATE IS A CLASS FIELD THE LIFT DOES NOT COPY (2026-12-23):
+    # the announcements work moved callbackRate, callbackDirect and
+    # callbackCarriesAudio into the class body, so the lifted region used them
+    # without declaring them and the harness stopped compiling. Lift the field as
+    # the app declares it (the same shape, minus `private`), rather than inventing one.
+    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio"):
+        m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
+        if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     body = prelude + "\n        //REST//\n" + region
     for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"),
                  ("android.util.Log.w", "FakeLog.w"), ("android.media.AudioFormat.ENCODING_PCM_16BIT", "2"),
@@ -219,7 +253,7 @@ REST = """        val bypassed = false
             chunkQueue.addAll(chunks.mapIndexed { chunkIdx, queued -> (chunkIdx + 1) to queued })
         }
 """
-src = open(driver, encoding="utf-8").read()
+src = source(driver)
 a = src.index("// ---- SVC TEMPLATE BEGIN ----"); b = src.index("// ---- SVC TEMPLATE END ----") + len("// ---- SVC TEMPLATE END ----")
 tmpl = src[a:b]; src = src[:a] + src[b:]
 def svc(name, members, body, end_fn):

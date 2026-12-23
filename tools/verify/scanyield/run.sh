@@ -26,4 +26,7 @@ esac
 cat "$WORK/Y.kt" "$HERE/Driver.kt" > "$WORK/Check.kt"
 "$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -jar "$WORK/check.jar" "$N" 2>&1 | grep -v JAVA_TOOL

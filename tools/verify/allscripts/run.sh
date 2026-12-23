@@ -82,6 +82,9 @@ rm -f "$WORK/check.jar"
 
 python3 -I "$HERE/texts.py" "$ROOT/tools/unicode/ucd" > "$WORK/scripts.tsv"
 python3 -I "$HERE/langs.py" "$ROOT/tools/unicode/ucd" "$ROOT/tools/unicode/cldr" > "$WORK/langs.tsv"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/check.jar:$COLL" CheckKt prep "$WORK/langs.tsv" > "$WORK/own.tsv"
 "$WORK/probe" "$WORK/scripts.tsv" "$WORK/own.tsv" > "$WORK/probe.txt"
 [ -n "${EV_VERBOSE:-}" ] && cat "$WORK/probe.txt"

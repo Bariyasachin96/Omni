@@ -51,6 +51,9 @@ cp "$HERE/main.cpp" "$WORK/"
      "$ESB/src/libespeak-ng/libespeak-ng.a" "$ESB/src/ucd-tools/libucd.a" -lm -lpthread)
 
 echo "3/3  speaking every case, before and after"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 "$WORK/probe" "$ESB/espeak-ng-data" "$CASES" --raw > "$WORK/raw.txt"
 "$WORK/probe" "$ESB/espeak-ng-data" "$CASES" > "$WORK/prepared.txt"
 echo

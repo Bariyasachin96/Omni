@@ -239,14 +239,12 @@ class OldP(val run: () -> Run) : P {
         override val pitch = c.pitch
         override val volume = c.volume
         override val speed = 1f
-        // The Item interface grew these two with the held chunks (2026-12-08); the
-        // old player here never holds one and is never taken back, so they answer
-        // as an item that is always its own turn and never cancelled. They exist so
-        // the harness can compare the tree against a ref that already has them
-        // (2026-12-22: the default ref c6fd349~1 predates them, and comparing
-        // against HEAD is what a before/after run of the same tree needs).
-        override val released = true
-        override val cancelled = false
+        // THE OLD ITEM HAS NEITHER `released` NOR `cancelled` (2026-12-23): the
+        // default ref c6fd349~1 predates the held chunks, so declaring them here
+        // overrode nothing and the harness stopped compiling - the same rot that
+        // left it dark on 2026-12-16. The old player never holds a chunk and is
+        // never taken back, so there is nothing to answer; a HEAD-against-HEAD run
+        // would need a driver written for the current interface instead.
     }
     val items = HashMap<Chunk, It>()
     fun of(c: Chunk) = items.getOrPut(c) { It(c) }

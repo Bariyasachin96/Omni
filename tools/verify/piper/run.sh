@@ -117,6 +117,9 @@ fi
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
 
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 MODELS=${PIPER_MODELS:-$CACHE/piper-models}
 sed -n '9,16p;41,48p' "$WORK/texts.jsonl" > "$WORK/audio.jsonl"
 if [ -z "${STREAM_NEG:-}" ]; then

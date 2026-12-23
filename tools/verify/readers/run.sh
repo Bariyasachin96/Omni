@@ -20,4 +20,7 @@ python3 "$HERE/gen.py" "$WORK/old.kt" "$ROOT/app/src/main/java/com/sachinbaria/e
 rm -f "$WORK/check.jar"
 "$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "Check.kt did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/check.jar" CheckKt "$ANS"

@@ -19,8 +19,9 @@
 # "medium" voice has) and its fp16 variant from IhorShevchuk's collection (the
 # other catalog the app reads), into tools/.cache/modelfmt.
 #
-# NEEDS python3 with onnx and onnxruntime (pip install onnx onnxruntime); nothing
-# here is built into the app, and no file it writes is ever committed.
+# NEEDS python3 with onnx and onnxruntime, pinned in requirements.txt beside this
+# script (pip install -r tools/verify/modelfmt/requirements.txt); nothing here is
+# built into the app, and no file it writes is ever committed.
 #
 # MEASURED 2026-12-22 (onnx 1.23.2, onnxruntime 1.23.2):
 #   en_US-amy-medium  63,221,984 B: 405 initializers, all 405 read by the graph,
@@ -58,6 +59,9 @@ if [ ${#models[@]} -eq 0 ]; then
     "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/en/en_US/amy/medium/en_US-amy-medium.onnx"
   models=("$amy" "$fp16")
 fi
+
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
 for m in "${models[@]}"; do
   "$python" "$here/audit.py" "$m" --work "$cache"

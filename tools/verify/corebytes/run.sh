@@ -71,6 +71,9 @@ PY
 # EV_LINES=n: the first n texts only (a quick negative run)
 [ -n "${EV_LINES:-}" ] && { head -n "$EV_LINES" "$CORPUS" > "$CORPUS.cut"; mv "$CORPUS.cut" "$CORPUS"; }
 
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 "$WORK/probe-old" "$CORPUS" > "$WORK/old.txt"
 "$WORK/probe-new" "$CORPUS" > "$WORK/new.txt"
 python3 "$HERE/compare.py" "$WORK/old.txt" "$WORK/new.txt" "$MASK"

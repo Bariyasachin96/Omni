@@ -15,6 +15,12 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
+# COMPILE ONLY, AND THERE IS NOTHING HERE TO BUILD (tools/ci/harness-compile.sh):
+# this harness reads the app's compiled classes from app/build/intermediates,
+# which only a Gradle build makes - build.yml's gate does that. Stopping here
+# keeps a runner without that build from failing a compile gate.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 CLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/EasyVoiceTtsService.class" | head -1)
 [ -n "$CLS" ] || { echo "no compiled EasyVoiceTtsService.class -- run tools/check/gradle-compile.sh"; exit 2; }
 CORE="$ROOT/app/src/main/cpp/tts_engine_core.cpp"

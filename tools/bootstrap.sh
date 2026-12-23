@@ -74,6 +74,41 @@ fetch() {
   return 1
 }
 
+
+bootstrap_kotlinc() {
+# ------------------------------------------------------------------- kotlinc
+# The catalog's Kotlin, exactly: a kotlinc from an older catalog is replaced
+# (its build.txt names its version).
+if [ -x "$CACHE/kotlinc/bin/kotlinc" ] && [ "$(cut -d- -f1 "$CACHE/kotlinc/build.txt" 2>/dev/null)" = "$KOTLIN_VERSION" ]; then
+  echo "kotlinc        $KOTLIN_VERSION already present"
+else
+  rm -rf "$CACHE/kotlinc"
+  echo "kotlinc        downloading ${KOTLIN_VERSION}..."
+  fetch "$KOTLINC_URL" "$CACHE/kotlin-compiler.zip" || { echo "kotlinc unavailable"; exit 1; }
+  unzip -q -o "$CACHE/kotlin-compiler.zip" -d "$CACHE"
+  rm -f "$CACHE/kotlin-compiler.zip"
+  echo "kotlinc        ok"
+fi
+}
+
+# THE HARNESSES' TOOLS, AND ONLY THOSE (2026-12-23). tools/ci/harness-compile.sh
+# builds every tools/verify harness in CI, and a harness needs kotlinc and a JDK
+# and nothing else: no Android SDK, no Gradle, no eSpeak. --harness-tools
+# provisions that set from this same script, so the Kotlin version still comes
+# from gradle/libs.versions.toml rather than from a second download step.
+if [ "${1:-}" = "--harness-tools" ]; then
+  bootstrap_kotlinc
+  missing=""
+  command -v java >/dev/null || missing="$missing java"
+  command -v g++ >/dev/null || missing="$missing g++"
+  command -v python3 >/dev/null || missing="$missing python3"
+  [ -z "$missing" ] || { echo "missing on PATH:$missing" >&2; exit 1; }
+  echo
+  echo "Ready (harness tools only): kotlinc, java, g++, python3."
+  exit 0
+fi
+
+
 # --------------------------------------------------------------------- gradle
 # The wrapper downloads its own Gradle the first time and verifies it against
 # distributionSha256Sum; asking it for its version is enough to do that here.
@@ -110,19 +145,11 @@ else
   echo "sdk packages   ok (platform $COMPILE_SDK.$COMPILE_SDK_MINOR, build-tools $BUILD_TOOLS)"
 fi
 
-# ------------------------------------------------------------------- kotlinc
-# The catalog's Kotlin, exactly: a kotlinc from an older catalog is replaced
-# (its build.txt names its version).
-if [ -x "$CACHE/kotlinc/bin/kotlinc" ] && [ "$(cut -d- -f1 "$CACHE/kotlinc/build.txt" 2>/dev/null)" = "$KOTLIN_VERSION" ]; then
-  echo "kotlinc        $KOTLIN_VERSION already present"
-else
-  rm -rf "$CACHE/kotlinc"
-  echo "kotlinc        downloading ${KOTLIN_VERSION}..."
-  fetch "$KOTLINC_URL" "$CACHE/kotlin-compiler.zip" || { echo "kotlinc unavailable"; exit 1; }
-  unzip -q -o "$CACHE/kotlin-compiler.zip" -d "$CACHE"
-  rm -f "$CACHE/kotlin-compiler.zip"
-  echo "kotlinc        ok"
-fi
+
+# kotlinc, on the default path as well: the harnesses and tools/check/minsdk-api.sh
+# read it from here, and --harness-tools is a narrower way to ask for it, not the
+# only one.
+bootstrap_kotlinc
 
 # ------------------------------------------------------ compose compiler plugin
 if [ -f "$CACHE/compose-plugin.jar" ] && [ "$(cat "$CACHE/compose-plugin.version" 2>/dev/null)" = "$KOTLIN_VERSION" ]; then

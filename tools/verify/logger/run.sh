@@ -52,6 +52,9 @@ check() {  # $1 = log size cap in bytes
   fi
   "$KOTLINC" -nowarn -cp "$ICU:$OKIO" "$W"/src/*.kt -include-runtime -d "$W/logger.jar" 2>&1 | grep -v '^warning' || true
   [ -f "$W/logger.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
   # Several zones, and two starts just before a DST change (US spring forward
   # 2024-03-10 07:00Z, UK fall back 2024-10-27 01:00Z): a run covers ~28 s.
   local case tz base seed

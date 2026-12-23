@@ -65,6 +65,9 @@ cp "$HERE"/cpp/main.cpp "$HERE"/cpp/main2.cpp "$WORK/"
 echo "3/3  sweeping all 1,114,112 code points"
 fail=0
 
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/java" Fam 2>/dev/null | grep -v "^Picked up" > "$WORK/a.out"
 "$WORK/unfiltered" > "$WORK/b.out"
 added=0

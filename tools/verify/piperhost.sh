@@ -5,15 +5,18 @@
 # CMakeLists.txt or the compile driver change:
 #   obj/*.o           eSpeak NG's objects (tools/verify/registernatives links them)
 #   libpiperhost.so   the bridge + eSpeak NG, for a JVM (tools/verify/piper, espeakdata)
-#   compile-dicts     tools/verify/espeakcompile/driver.c on that library: the app's
-#                     own dictionary compile, for tools/verify/espeaktree.sh
+#   compile-dicts     tools/verify/espeakdicts.c on that library: the app's own
+#                     dictionary compile, for tools/verify/espeaktree.sh. (It lived in
+#                     tools/verify/espeakcompile until that harness was retired on
+#                     2026-12-23; the driver itself is still needed, so it moved here
+#                     as a shared file rather than going with the harness.)
 # Prints the directory. (Moved here from tools/verify/piper/run.sh, 2026-12-16.)
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 CACHE="$ROOT/tools/.cache/piper-host"
 CPP="$ROOT/app/src/main/cpp"
 ESRC="$CPP/espeak_src"
-DRIVER="$ROOT/tools/verify/espeakcompile/driver.c"
+DRIVER="$ROOT/tools/verify/espeakdicts.c"
 bash "$ROOT/tools/ci/espeak.sh" > /dev/null
 STAMP="$(git -C "$ESRC" rev-parse HEAD) $(sha256sum "$CPP/piper_bridge.c" "$CPP/CMakeLists.txt" "$DRIVER" | sha256sum | cut -c1-16)"
 if [ ! -s "$CACHE/libpiperhost.so" ] || [ ! -x "$CACHE/compile-dicts" ] || [ "$(cat "$CACHE/stamp" 2>/dev/null)" != "$STAMP" ]; then

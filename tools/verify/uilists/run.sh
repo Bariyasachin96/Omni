@@ -19,4 +19,7 @@ for f in VoiceRows LanguagesActivity; do git -C "$ROOT" show "$REF:app/src/main/
 python3 "$HERE/gen.py" "$WORK/OldVoiceRows.kt" "$SRC/VoiceRows.kt" "$WORK/OldLanguagesActivity.kt" "$SRC/LanguagesActivity.kt" "$HERE/Driver.kt" "$WORK/Check.kt" "$SRC/NameSearch.kt"
 "$KOTLINC" -nowarn -cp "$ICU" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -cp "$WORK/check.jar:$ICU" CheckKt ${2:+broken} 2>&1 | grep -v JAVA_TOOL
