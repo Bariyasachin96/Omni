@@ -2065,8 +2065,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val added = EngineWrapper(rawPkg)
                         added.state = -1
                         enginePool.add(added)
-                        bindEngineKeepAlive(rawPkg)
                     }
+                    // THE POOL CHANGED, SO THE BINDINGS FOLLOW IT - one decision, after the loop, instead of
+                    // one bind per engine it happened to add.
+                    reconcileKeepAlive()
                 }
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onScanFinished: " + ex.toString())
@@ -2598,10 +2600,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // its process: the next connect starts it again (keepEngineStarted).
         engineServicesStarted.remove(wrapper.rawPkg)
         engineStartRefused.remove(wrapper.rawPkg)
-        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) {
-            unbindEngineKeepAlive(wrapper.rawPkg)
-            bindEngineKeepAlive(wrapper.rawPkg)
-        }
+        // AN ENGINE WAS REPLACED: its old binding is dead and the pool may not have changed, so the
+        // reconciliation rebinds what the pool holds and drops what it does not.
+        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) reconcileKeepAlive()
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
     @Volatile private var packageReceiverRegistered = false
@@ -2705,6 +2706,24 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun keepAliveLockFor(pkg: String): Any {
         return keepAliveLocks.computeIfAbsent(pkg) { Any() }
+    }
+    // ONE PLACE DECIDES WHAT IS BOUND (owner, 2026-12-23, via main: "you have made the binding long and
+    // sprawling too. Keep the binding short, do the binding properly. Restore probably rides with the
+    // binding"). The keep-alive was asked for wherever something happened to notice an engine; this is that
+    // intention once: bind every engine the pool holds, unbind every engine it does not. Called from the
+    // three moments that actually change the pool - an engine added, an engine removed or replaced, a scan
+    // applied - so the set of bindings and the set of pool members cannot drift apart.
+    //
+    // WHAT WOULD BREAK IF THIS WENT: the documented events fire for an engine installed, updated, removed, or
+    // its voice data downloaded. NONE of them fires when the system KILLS the engine's process, and
+    // TextToSpeech reports onInit and not onDeath. This binding is the only signal for that, which is the
+    // owner's actual fault - so it is a guard for a signal the platform does not send, not machinery standing
+    // in for a call that exists. That sentence is the whole defence for keeping it.
+    private fun reconcileKeepAlive() {
+        val wanted = HashSet<String>()
+        for (wrapper in ArrayList(enginePool)) wanted.add(wrapper.rawPkg)
+        for (pkg in ArrayList(engineBinders.keys)) if (pkg !in wanted) unbindEngineKeepAlive(pkg)
+        for (pkg in wanted) bindEngineKeepAlive(pkg)
     }
     private fun bindEngineKeepAlive(pkg: String) {
         synchronized(keepAliveLockFor(pkg)) {
