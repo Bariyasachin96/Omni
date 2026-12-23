@@ -13,6 +13,13 @@ def block(text, start):
         j += 1
 o = open(old).read(); n = open(new).read()
 isotext = open(iso).read().replace("package com.sachinbaria.easyvoice\n", "")
+# Locale.of IS JAVA 19+, AND THIS HARNESS RUNS ON THE JVM (2026-12-23, CI health). IsoCodes.kt is lifted whole
+# here, so its Android 16 branch comes with it, and `Locale.of` does not exist before Java 19 - which is what
+# stopped Check.kt compiling on the gate's own stated floor. Same fix, same wording, as allscripts/run.sh: the
+# three-argument constructor is the same call, not a stand-in (Java 19's javadoc for Locale.of says it is
+# equivalent to new Locale(language, country, variant)), so the branch under test is unchanged.
+_a = "Locale.of(language, country, variant)"
+assert _a in isotext; isotext = isotext.replace(_a, "Locale(language, country, variant)")
 # localeOf asks the Android version; on this JVM it takes the Android 16 branch.
 isotext = isotext.replace("android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA", "true")
 # IsoCodes knows the languages of the scripts in use today from the generated

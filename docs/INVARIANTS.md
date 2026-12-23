@@ -2356,6 +2356,15 @@ checked byte for byte - SHA-256 and size - against the catalogue. It runs in the
 `tools/**`. The gate's own log at 7e4f4f6a shows the compile walking every dictionary to the last
 one (`yue`) before `piper` moved on to its Kotlin half.
 
+**THE GATE'S PRICE, COUNTED (2026-12-23).** Six app changes made tonight each broke a harness
+that lifts app code, and the compile gate found every one of them (patches 41, 42, 44, 45, 46, 47 -
+the last two also harness-only: `runlang`'s `Locale.of` inside the lifted `IsoCodes.kt`, and
+`scansched`'s stand-in service needing a counting no-op for `startFromVisibleMoment`). Six is not
+bad luck; it is the cost of changing an app that sixty-odd harnesses reach into, and it is cheaper
+than the alternative, which is a lift that silently stops lifting and reports green against a
+lookalike. When an app change touches a function a harness lifts, budget for the harness in the
+same change.
+
 **THE APP'S OWN INSTALL PATH IS COVERED TOO, SINCE LATER THE SAME DAY.**
 `tools/verify/espeakunpack` lifts `PiperEngine`'s install code itself (`catalog`, `ensureEspeak`,
 `unpackCore`, `ready`, `install`, `fetch`) and runs it, so the Kotlin path is not the gap it was:

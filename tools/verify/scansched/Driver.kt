@@ -48,6 +48,11 @@ object Announcements { fun refresh(ctx: Any?, why: String) {} }
 object EasyVoiceTtsService {
     fun startupWalkPending(): Boolean = EngineFinder.w.serviceRunning && EngineFinder.w.walkPending
     fun scanFinished() {}
+    // THE VISIBLE-MOMENT START (2026-12-23, CI health): engineChanged now asks the service to start itself when
+    // the app is in front. Nothing here starts a service - this harness drives the scan's scheduling, not the
+    // process - so the stand-in counts the ask instead, which is the fact the scheduling can be checked against.
+    var visibleStarts = 0
+    fun startFromVisibleMoment(ctx: Any?) { visibleStarts++ }
 }
 
 object EngineFinder {
