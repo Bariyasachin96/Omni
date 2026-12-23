@@ -149,12 +149,6 @@ for v in "x86_64:" "x86_64:-funsigned-char" "i686:-funsigned-char"; do
   "$CLANG" --target="$arch-linux-android24" -static $LINKFLAGS -Wl,--gc-sections "${objs[@]}" -o "$WORK/$label" -lm || { echo "could not build $label"; exit 1; }
   run_one "$label" "$WORK/$label"
 done
-# COMPILE ONLY: build the three bionic executables and stop
-# (tools/ci/harness-compile.sh). The guard sits after the clang build and before the
-# first run_one, so the gate still compiles everything it is meant to and a
-# dictionary mismatch is never read as a compile failure.
-[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
-
 if command -v valgrind > /dev/null; then
   JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
   # shellcheck disable=SC2086
