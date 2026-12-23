@@ -84,6 +84,33 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 PREFS=files/datastore/easy_voice_settings.preferences_pb
 
 say() { printf '%s\n' "$*"; }
+# THE ANNOTATION IS 4 KB AND THAT IS ALL ANYONE OUTSIDE CAN READ (2026-12-23). GitHub truncated this run's
+# ::error at 4096 characters, mid-logcat, so everything after the first scenario was lost -- and the step log
+# needs admin rights and the artifact needs authentication, so neither is readable. Every evidence line is
+# bounded here, and no raw log goes in.
+cap() { printf '%s' "${2:-}" | tr '\n\t' '  ' | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-"${1:-120}"; }
+# The whole annotation, from the tokens and the per-scenario evidence, cut to fit and encoded for a workflow
+# command (%25 first, then %0A for each newline). Kept as a function so it can be tested without a device.
+build_annotation() {
+  local fails=$1 ev=$2 out line
+  out=$(printf '%s' "$fails" | tr ';' '\n' | sed '/^[[:space:]]*$/d')
+  if [ -n "$ev" ]; then
+    out="$out
+-- evidence, one line per scenario --"
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      out="$out
+$(printf '%s' "$line" | cut -c1-200)"
+    done <<ANNOTATION_EV
+$(printf '%s' "$ev" | tr ';' '\n')
+ANNOTATION_EV
+  fi
+  if [ "${#out}" -gt 2900 ]; then
+    out="$(printf '%s' "$out" | cut -c1-2900)
+[cut at 2900 characters; the rest of the evidence is in the step log]"
+  fi
+  printf '%s' "$out" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g'
+}
 # THE STUB'S CHAIN, PROVED RATHER THAN ASSUMED (2026-12-23). "The app does not list the stub engine" and "the
 # stub was never installed" look identical from outside, and no run has ever separated them. Four facts, in
 # order, each a command's own answer: the app is installed, the stub is installed, the platform lists the stub
@@ -111,14 +138,18 @@ tail_log() {
 }
 fails=""
 notes=""
-# WHY, PER FAILURE, not just WHICH (2026-12-23). The token list says a scenario lost; the two facts that
-# say what to do about it are what am start answered and the first crash line. Both go in the annotation,
-# because the artifacts that hold them need admin rights to download.
-details=""
+# WHY, PER SCENARIO, not just WHICH (2026-12-23). One bounded line per window, appended by no_crash and by
+# scan_failure: what the device said before the start, am start's own answer, the pid after it, the three
+# chain facts, that window's own app list, and the app's last line for the window. It is the annotation.
+ev=""
 # What the last am start answered, so a failed launch can be quoted rather than guessed.
 LAUNCH_SAID=""
 # The pid that survived its own force-stop, if any (2026-12-23).
 LAUNCH_SURVIVED=""
+# START_DELIVERED_TO_TOP, result code 3: the platform handed the intent to an activity it believed was already
+# on top and started NO process (2026-12-23). That is not a failed launch of the app -- the app was never
+# started at all, so the scenario says nothing about it in either direction, and it is named as such.
+LAUNCH_TO_TOP=0
 
 # ---- the device ------------------------------------------------------------
 adb wait-for-device
@@ -159,27 +190,93 @@ mem_engines() {
 }
 mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -d '\r'; }
 
+# THE THREE CHAIN FACTS AS THEY STAND RIGHT NOW: the app is installed, the stub is installed, the platform
+# lists the stub as a TTS engine. The fourth (the app's own list) belongs to one window, so it is read from
+# that window's own file in window_evidence.
+chain_platform() {
+  local app_inst stub_inst pm_n
+  app_inst=$(adb shell pm path "$PKG" 2>/dev/null | tr -d '\r' | head -1)
+  stub_inst=$(adb shell pm path "$STUB" 2>/dev/null | tr -d '\r' | head -1)
+  pm_n=$(engines_now | grep -cx "$STUB" 2>/dev/null || true)
+  printf 'app=%s stub=%s plat=%s' \
+    "$([ -n "$app_inst" ] && echo y || echo n)" \
+    "$([ -n "$stub_inst" ] && echo y || echo n)" "${pm_n:-0}"
+}
+
+# ONE SCENARIO'S EVIDENCE, ONE LINE (2026-12-23). The launch record app_launch wrote for this window (pid
+# before, pid after the stop, what the platform believed was on top, am start's answer, pid after), the chain
+# as it stands now, this window's own app list, and the app's own last log line for the window -- which is the
+# app's enumeration speaking, not the harness's reading of its file.
+window_evidence() {
+  local name=$1 rec="pids[no-record] am[none] to-top=?" stub=n tts=n n=none app_log
+  [ -s "$OUT/launch-$name.txt" ] && rec=$(sed -n '1p' "$OUT/launch-$name.txt")
+  # a window with a second launch (stub-mid-update restarts the app) carries both records
+  [ -s "$OUT/launch-$name-restart.txt" ] && rec="$rec then[$(sed -n '1p' "$OUT/launch-$name-restart.txt")]"
+  if [ -s "$OUT/memory-$name.pb" ]; then
+    n=$(mem_engines "$OUT/memory-$name.pb" | grep -c . || true)
+    mem_engines "$OUT/memory-$name.pb" | grep -qx "$STUB" && stub=y
+    mem_engines "$OUT/memory-$name.pb" | grep -qx "$GOOGLE" && tts=y
+  fi
+  if [ -s "$OUT/logcat-$name.txt" ]; then
+    app_log=$(grep -a 'EasyVoice' "$OUT/logcat-$name.txt" 2>/dev/null | tail -1)
+  else
+    app_log=$(adb logcat -d -s EasyVoice:E 2>/dev/null | tail -1)
+  fi
+  printf 'chain[%s] list[stub=%s tts=%s n=%s] %s log[%s]' \
+    "$(chain_platform)" "$stub" "$tts" "$n" "$rec" "$(cap 40 "${app_log:-no EasyVoice line}")"
+}
+
 # ---- one scenario's shared steps ------------------------------------------
 # A FRESH PROCESS EVERY TIME. The scan is owed at every process start
 # (EngineFinder.changeSeq starts at 1 with nothing covered), so a force-stop and a
 # start is what guarantees a scan rather than the app reusing its memory.
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
+  local name=${1:-scenario}
   adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
   app_stop
-  # THE PID IS OBSERVED, NOT CAUSED (2026-12-23). Two runs died on the same inference: this function used to
-  # assume that its own `am start` produced the process, so when the platform re-bound the engine it had just
-  # been told is the default synth - restarting the app between the force-stop and the start - `am start`
-  # answered "delivered to currently running top-most instance" and the scenario was called a launch failure
-  # even though a genuinely cold process was already there. A cold process is a NEW pid, whoever started it.
-  # So: stop, ask for the activity, then wait for a pid that is not the previous scenario's. Its own answer is
-  # still recorded and printed, but it is evidence, not the assertion.
-  local out
-  out=$(adb shell am start -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -2)
-  LAUNCH_SAID=$(printf '%s' "$out" | tr '\n' ' ')
+  # WHAT THE DEVICE SAID, BEFORE AND AFTER, IN BOTH DIRECTIONS (2026-12-23). Two runs read this function two
+  # different ways: `am start` answering "delivered to currently running top-most instance" was taken for a
+  # reattached process, and the integrator's device log showed the truth -- result code=3,
+  # START_DELIVERED_TO_TOP, no process started at all. So the record now holds the pid before the stop, the
+  # pid after it (an empty one, or the stop did not take), what the platform believed was on top, am start's
+  # answer verbatim, and the pid after the start. It is written per scenario and printed into the annotation,
+  # so it cannot be read two ways again.
+  local before after_stop out pid="" i task
+  before=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  after_stop=""
+  for i in $(seq 1 20); do
+    after_stop=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+    [ -z "$after_stop" ] && break
+    sleep 0.25
+  done
+  task=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' |
+         grep -m1 -E 'topResumedActivity|mResumedActivity' | sed 's/^ *//')
+  case "$task" in
+    *"$PKG"*) task="app" ;;
+    "") task="none" ;;
+    *) task=$(cap 22 "$task") ;;
+  esac
+  # -S so the platform stops the target itself before starting it: the last two runs' starts were answered
+  # START_DELIVERED_TO_TOP because the task record still said this activity was on top, and no process was
+  # ever started. The stop is asked for twice on purpose, once by app_stop and once by -S.
+  # --activity-clear-task is the other half of that (integrator, 2026-12-23): -S stops the process, but the
+  # stale TASK record is what ATMS delivered the intent to (wm_finish_activity "proc died without state
+  # saved" at 07:45:23, then result code=3 at 07:45:24 in 51277825783). Clearing the task removes the record
+  # the intent was going to, so the start cannot be answered with "already on top", and every launch gets a
+  # fresh task, which is what these scenarios want anyway.
+  out=$(adb shell am start -S --activity-clear-task -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -4)
+  LAUNCH_SAID=$(printf '%s' "$out" | tr '\n' ' ' | tr -s ' ')
+  LAUNCH_TO_TOP=0
+  case "$LAUNCH_SAID" in
+    *"delivered to currently running top-most instance"*|*"result code=3"*) LAUNCH_TO_TOP=1 ;;
+  esac
   say "  launch: $LAUNCH_SAID"
-  local pid="" i
-  for i in $(seq 1 60); do
+  # A START THE PLATFORM ANSWERED START_DELIVERED_TO_TOP is not going to produce a process by waiting longer:
+  # six seconds is enough to see one appear. The full window is kept for a start that looked normal.
+  local steps=60
+  [ "$LAUNCH_TO_TOP" = 1 ] && steps=12
+  for i in $(seq 1 "$steps"); do
     pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
     [ -n "$pid" ] && [ "$pid" != "${LAST_PID:-}" ] && break
     sleep 0.5
@@ -187,7 +284,7 @@ app_launch() {
   LAUNCH_REUSED=0
   if [ -z "$pid" ]; then
     LAUNCH_SURVIVED=""
-    say "  the app's pid: none (no process appeared in 30 s)"
+    say "  the app's pid: none (no process appeared in $((steps / 2)) s)"
   elif [ "$pid" = "${LAST_PID:-}" ]; then
     # THE PROCESS NEVER CHANGED: that is its own fault, named -launch-not-cold, not a launch that produced
     # nothing. The two have different fixes and a scenario must not report the wrong one.
@@ -198,6 +295,16 @@ app_launch() {
     LAUNCH_SURVIVED=""
     say "  the app's pid: $pid (new)$( [ -n "${LAST_PID:-}" ] && printf ' (was %s)' "$LAST_PID")"
   fi
+  # THE RECORD, IN THE SHAPE THE ANNOTATION NEEDS (2026-12-23): line 1 is the bounded form that goes into the
+  # ::error, line 2 keeps am start's answer whole for the step log. am start's own last line is the one that
+  # says what happened -- "Warning: Activity not started ..." or "Status: ok" -- so that is the one recorded.
+  local am_last
+  am_last=$(printf '%s' "$out" | sed -n '2p')
+  [ -n "$am_last" ] || am_last=$(printf '%s' "$out" | sed -n '1p')
+  printf 'pids[%s/%s/%s] top[%s] am[%s] to-top=%s\n' \
+    "${before:-none}" "${after_stop:-none}" "${pid:-none}" "$task" \
+    "$(cap 58 "${am_last:-am start said nothing}")" "$LAUNCH_TO_TOP" > "$OUT/launch-$name.txt" 2>/dev/null || true
+  printf 'am start said: %s\n' "$LAUNCH_SAID" >> "$OUT/launch-$name.txt" 2>/dev/null || true
   LAST_PID=$pid
 }
 # EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
@@ -248,15 +355,15 @@ wait_list_rewritten() {
 no_crash() {
   local name=$1
   if adb logcat -d 2>/dev/null | grep -qE "FATAL EXCEPTION.*$PKG|Process: $PKG"; then
-    cp /dev/null "$OUT/crash-$name.txt" 2>/dev/null || true
     adb logcat -d > "$OUT/crash-$name.txt" 2>/dev/null || true
     fails="$fails $name-crashed;"
-    details="$details $name:crashed[$(grep -m1 -A2 "FATAL EXCEPTION" "$OUT/crash-$name.txt" 2>/dev/null | tr -s "\n\t" "  ")]"
+    ev="$ev $name:crash[$(cap 110 "$(grep -m1 -A2 "FATAL EXCEPTION" "$OUT/crash-$name.txt" 2>/dev/null | tr -s "\n\t" "  ")")];"
   fi
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
-    details="$details $name:process-gone-last-log[$(tail_log "$name")]"
   fi
+  # THIS WINDOW'S OWN EVIDENCE, bounded to one line, whatever its verdict was.
+  ev="$ev $name:$(window_evidence "$name");"
 }
 
 # WHICH SILENCE WAS IT (2026-12-23). "the app never asked for a scan" is three different
@@ -277,13 +384,24 @@ scan_failure() {
     say "  DIAGNOSIS: the app started and DIED -- the crash is in logcat-$name.txt:"
     grep -A6 -m1 "FATAL EXCEPTION" "$OUT/logcat-$name.txt" | sed 's/^/             /'
     fails="$fails $name-died-after-launch;"
-    details="$details $name:died-last-log[$(tail_log "$name")]"
+    ev="$ev $name:died-last-log[$(cap 140 "$(tail_log "$name")")];"
     return
   fi
   if [ -n "${LAUNCH_SURVIVED:-}" ]; then
     say "  DIAGNOSIS: the process ($LAUNCH_SURVIVED) survived its own force-stop, so this launch was never cold."
     fails="$fails $name-launch-not-cold;"
-    details="$details $name:survived-force-stop[$LAUNCH_SURVIVED]"
+    ev="$ev $name:force-stop-did-not-take[pid $LAUNCH_SURVIVED];"
+    return
+  fi
+  # NEVER STARTED IS NOT A FAILED LAUNCH (2026-12-23). START_DELIVERED_TO_TOP (result code 3) means the
+  # platform handed the intent to an activity it believed was already on top and started no process: the app
+  # was not started, not started-and-died. Naming it separately is what stops a scenario that measured nothing
+  # from being read as evidence about the app.
+  if [ "${LAUNCH_TO_TOP:-0}" = 1 ]; then
+    say "  DIAGNOSIS: the platform answered START_DELIVERED_TO_TOP (result code 3) -- it handed the intent to an"
+    say "             activity it believed was already on top and started NO process. This scenario never"
+    say "             started the app, so it says nothing about the app in either direction."
+    fails="$fails $name-launch-never-started;"
     return
   fi
   say "  DIAGNOSIS: no app process and no crash for it -- the LAUNCH failed."
@@ -292,7 +410,6 @@ scan_failure() {
   fi
   say "             am start said: $LAUNCH_SAID"
   fails="$fails $name-launch-failed;"
-  details="$details $name:am-start-said[$LAUNCH_SAID]"
 }
 
 # THE STUB ENGINE'S MODE, one word in its private files/mode (testttsengine/README.md).
@@ -377,7 +494,7 @@ adb install -r -t "$APK" || { echo "the APK did not install" >&2; exit 1; }
 talkback_on
 # One launch before the scenarios so the app has a list at all, and so its own TTS
 # service is registered with the system.
-app_launch
+app_launch first-launch
 say "first launch done; letting the first scan finish (60 s)"
 sleep 60
 
@@ -425,7 +542,7 @@ fi
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch
+app_launch google-disabled
 if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-disabled; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s (a scan that never finished looks like this)"; fails="$fails google-disabled-list-not-written;"; fi
 mem_read "$OUT/memory-1-disabled.pb"
@@ -454,7 +571,7 @@ fi
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch
+app_launch google-back
 if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-back; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-back-list-not-written;"; fi
 mem_read "$OUT/memory-2-back.pb"
@@ -478,7 +595,7 @@ say "  $GOOGLE force-stopped; it is still installed, so the app must keep it"
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch
+app_launch google-stopped
 if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-stopped; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-stopped-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
 mem_read "$OUT/memory-3-stopped.pb"
@@ -521,7 +638,7 @@ fi
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch
+app_launch google-uninstalled
 if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-uninstalled; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-uninstalled-list-not-written;"; fi
 mem_read "$OUT/memory-4-uninstalled.pb"
@@ -560,7 +677,7 @@ else
 fi
 adb logcat -c || true
 app_stop
-app_launch
+app_launch no-engines
 sleep 45
 dump_logcat no-engines
 if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
@@ -605,7 +722,7 @@ else
   adb logcat -c || true
   before=$(mem_stat)
   app_stop
-  app_launch
+  app_launch stub-empty
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
   mem_read "$OUT/memory-5-stub-empty.pb"
@@ -625,7 +742,7 @@ dump_logcat stub-empty
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
-  app_launch
+  app_launch stub-slow
   if wait_log_line "restore init never arrived for $STUB" 150; then
     say "  the app named the silence:"
     adb logcat -d -s EasyVoice:E 2>/dev/null | grep -F "restore init never arrived for $STUB" | tail -2 | sed 's/^/    /'
@@ -651,7 +768,7 @@ dump_logcat stub-slow
   adb logcat -c || true
   before=$(mem_stat)
   app_stop
-  app_launch
+  app_launch stub-mid-update
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
   mem_read "$OUT/memory-7-before-update.pb"
@@ -669,7 +786,7 @@ dump_logcat stub-slow
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   say "  the stub was reinstalled over itself and the app force-stopped"
   adb logcat -c || true
-  app_launch
+  app_launch stub-mid-update-restart
   if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update-restart; fi
   sleep 20
   mem_read "$OUT/memory-7-after-restart.pb"
@@ -698,7 +815,7 @@ dump_logcat stub-mid-update
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
-  app_launch
+  app_launch stub-uninstalled
   sleep 8
   adb shell pm uninstall --user 0 "$STUB" >/dev/null 2>&1 || true
   say "  the stub was uninstalled for the user while the app was starting"
@@ -740,19 +857,15 @@ if [ -n "$fails" ]; then
   [ -n "$notes" ] && say "  notes:$notes"
   say "  evidence is under $OUT/"
   say "  the stub's chain: $(stub_chain)"
-  details="$details stub-chain[$(stub_chain)]"
   # THE VERDICT MUST BE READABLE FROM THE COMMIT (2026-12-23). This job's log needs admin rights to
   # download, so a red said only "The process '/usr/bin/sh' failed with exit code 1" and a person had to
   # open the browser to learn which scenario lost. The failed scenarios are the annotation.
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
     n_red=$(printf '%s' "$fails" | tr ';' '\n' | grep -c . || true)
-    msg=$(printf '%s' "$fails" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
-    # AND WHY, for the scenarios that had a reason to give: am start's own answer, or the crash's first line.
-    if [ -n "$details" ]; then
-      why=$(printf '%s' "$details" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
-      msg="$msg%0A-- why --$why"
-    fi
-    echo "::error title=engine scenarios: $n_red red::$(printf '%s' "$msg" | sed -e 's/\r/%0D/g')"
+    # THE WHOLE VERDICT, BOUNDED, FROM THE ANNOTATION ALONE (2026-12-23): the tokens, then one line per
+    # scenario with the pids before and after, what was on top, am start's answer, the chain and that window's
+    # own list. No raw logs: the last run's 4096-character truncation lost eight of nine scenarios.
+    echo "::error title=engine scenarios: $n_red red::$(build_annotation "$fails" "$ev")"
   fi
   exit 1
 fi
