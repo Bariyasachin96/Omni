@@ -664,74 +664,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var refusedLasting: Boolean = false
         @Volatile var refusedIso3: String? = null
         @Volatile var refusedWhy: String? = null
-        // A LOAD OF THAT LANGUAGE SUCCEEDED ON THIS CLIENT (2026-11-21). The
-        // refusal above is cached so a language the engine refuses does not pay
-        // a getVoices marshal per chunk -- "the same answer from the same client
-        // until that client is replaced or its process dies". It was not: an
-        // engine that refused while it was still loading its voices (a cold
-        // start), or before its voice data was downloaded, later loads that
-        // language, and the refusal stayed. The next failure of that language on
-        // this client then skipped the probe -- a dead client was "kept" instead
-        // of restored -- and reused the old "lasting", with which Invert TTS
-        // moves the language off this engine for good. A success is the engine's
-        // own answer that the refusal is over. Another language's success leaves
-        // it alone (that is what keeps the marshal off mixed text).
+        // A LOAD OF THAT LANGUAGE SUCCEEDED ON THIS CLIENT: the refusal above is
+        // the engine's own answer that it is over, so it is dropped. Another
+        // language's success leaves it alone, which is what keeps the marshal off
+        // mixed text. See docs/CODE_NOTES.md.
         fun loadSucceeded(loc: java.util.Locale?) {
             val refused = refusedLocale ?: return
             val same = loc != null && (refused == loc.toString() ||
                 (refusedIso3 != null && try { loc.cachedIso3Language() == refusedIso3 } catch (_: Exception) { false }))
             if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }
         }
-        // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11).
-        //
-        // getVoice() is NOT a local read. AOSP:
-        //     public Voice getVoice() { ... return getVoice(service, voiceName); }
-        //     private Voice getVoice(service, name) { List<Voice> voices = service.getVoices(); ... }
-        // -- so every call marshals the engine's ENTIRE voice set across a binder
-        // and then picks one entry out of it by name, client-side. For Google TTS
-        // that is hundreds of Voice objects, each with a name, a Locale, two ints,
-        // a boolean and a feature Set. It is the same expensive call the 2026-09-02
-        // pass already cached for the VARIANT SCAN, and it was left uncached here.
-        //
-        // The name it looks up is `mParams[KEY_PARAM_VOICE_NAME]`, which AOSP writes
-        // in exactly two places, so this pair can mirror it EXACTLY rather than
-        // approximately:
-        //   setVoice(v)      -> on SUCCESS only, param = v.name  => currentVoice = v
-        //   setLanguage(loc) -> on success, param = the engine's own
-        //                       getDefaultVoiceNameFor(...), a name we are never
-        //                       told  => currentVoiceKnown = false, ask next time
-        //   a failed call writes nothing                         => leave both alone
-        //   a replaced `tts` is a new client with no params       => null, known
-        //
-        // So a binder call happens only where we genuinely do not know the answer,
-        // and never on the repeat path.
+        // WHAT `TextToSpeech.getVoice()` WOULD ANSWER, WITHOUT ASKING (2026-09-11):
+        // the name it looks up is AOSP's KEY_PARAM_VOICE_NAME, which is written in
+        // exactly two places, so this pair mirrors it rather than approximating it.
+        // A binder call only where the answer is genuinely unknown, never on the
+        // repeat path. See docs/CODE_NOTES.md.
         @Volatile var currentVoice: android.speech.tts.Voice? = null
         @Volatile var currentVoiceKnown: Boolean = true
             set(value) { field = value; if (!value) paramLocale = null }
         // The current voice's locale as loadVoice last read it from the client's
-        // params (paramsLocaleNow) while the voice NAME was unknown. Kept exactly
-        // as long as voiceNow() would keep the voice it reads: dropped whenever a
-        // setLanguage makes the voice unknown again, and with the client.
+        // params while the voice NAME was unknown. Kept exactly as long as
+        // voiceNow() would keep the voice it reads, and with the client.
         @Volatile var paramLocale: Array<String>? = null
-        // WHOSE NAMED VOICE THE CLIENT IS ON (per-app voice, owner 2026-11-11:
-        // "WhatsApp ke liye Samantha ... Telegram ke liye Lekha ... donon app mein
-        // alag-alag kaam nahin kar rahe"). 0: the engine's own default voice for
-        // its language (the last change was a setLanguage), or nothing loaded
-        // yet; 1: a named voice a language's MAIN setup asked for (setVoice);
-        // 2: a named voice an APP's voice (or its Test) asked for. A *Default
-        // request whose locale matches the current voice did nothing at all, so
-        // once two apps -- or an app and the main setup -- put different voices
-        // of ONE engine and ONE language on the client, the named one stayed for
-        // whoever came next. With 2 here the main setup puts its own voice back;
-        // an app's load puts back the engine's default over any named voice.
-        // Nothing sets 2 without an app's voice, so without per-app voice every
-        // load is decided exactly as before.
+        // WHOSE NAMED VOICE THE CLIENT IS ON (per-app voice, owner 2026-11-11):
+        // 0 the engine's own default for its language, or nothing loaded yet;
+        // 1 a named voice a language's MAIN setup asked for; 2 a named voice an
+        // APP's voice (or its Test) asked for. See docs/CODE_NOTES.md.
         @Volatile var namedBy: Int = 0
         // The last change to the client's voice was an APP's load (its own voice
         // or its Test), named or the engine's default. "Use dedicated engines"
-        // keeps whatever a language loaded first (loadVoiceDedicated's guard);
-        // a voice an app put on the engine is not that, so the language's own
-        // voice is loaded back first and then kept again.
+        // keeps whatever a language loaded first; a voice an app put on the engine
+        // is not that, so the language's own voice is loaded back first and then
+        // kept again.
         @Volatile var appLoaded: Boolean = false
         // Called wherever `tts` is replaced. A new TextToSpeech is a new connection
         // with empty mParams, so getVoice() would answer null and the old engine's
