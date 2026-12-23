@@ -12,7 +12,6 @@ echo "1/3  the core (g++)"
 python3 "$ROOT/tools/verify/make_core_inc.py" --source "$ROOT/app/src/main/cpp/tts_engine_core.cpp" \
     --until scanScriptRuns --out "$WORK/core.inc" >/dev/null
 cp "$HERE/cpp.cpp" "$WORK/"
-sed -i '1i #include "compact_lang_det.h"' "$WORK/cpp.cpp"
 (cd "$WORK" && g++ ${EV_CXXFLAGS:--O2} -std=c++17 -I. -I"$ROOT/app/src/main/cpp/cld2_src/public" -I"$ROOT/app/src/main/cpp/cld2_src/internal" -o cpp cpp.cpp)
 echo "2/3  the Kotlin (kotlinc)"
 JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/spans.jar" \

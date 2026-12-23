@@ -7,7 +7,7 @@ boundary it makes is visible, then the mixed sentences that the real cases have.
 import sys
 out = sys.stdout
 for cp in range(0, 0x110000, 509):
-    if 0xD800 <= cp <= 0xDFFF or cp in (0x0A, 0x0D):
+    if 0xD800 <= cp <= 0xDFFF or cp in (0x00, 0x0A, 0x0D):
         continue
     ch = chr(cp)
     out.write("a" + ch + "b\n")
