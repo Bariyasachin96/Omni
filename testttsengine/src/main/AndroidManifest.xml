@@ -11,8 +11,19 @@
             android:name=".StubTtsService"
             android:exported="true"
             android:label="Easy Voice test stub engine (test only)">
+            <!-- THE DEFAULT CATEGORY IS NOT DECORATION (2026-12-23, and it cost us a whole day's
+                 scenarios). The framework finds engines with
+                 pm.queryIntentServices(intent, PackageManager.MATCH_DEFAULT_ONLY) - TtsEngines.getEngineInfo,
+                 the call behind TextToSpeech's isEngineInstalled - and MATCH_DEFAULT_ONLY makes a filter
+                 without this category invisible. So until now TextToSpeech never saw this engine: asking for
+                 it fell through to the user's default engine (Google) with no error, and every stub scenario
+                 measured "an engine the platform will not bind" rather than the app's handling of a second
+                 engine. Run 18's own system log proves it: the framework logs "Trying to start connection to
+                 TTS engine: com.google.android.tts" and never mentions the stub. The app listed it because
+                 EngineFinder queries with MATCH_ALL, which ignores categories. -->
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
     </application>

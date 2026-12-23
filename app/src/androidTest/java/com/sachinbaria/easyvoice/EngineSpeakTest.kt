@@ -77,6 +77,21 @@ class EngineSpeakTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         // THE APP'S OWN LIST, from the same query the scan uses, minus ourselves: an
         // engine the app does not list is not one a user can choose.
+        // THE TWO QUERIES, SIDE BY SIDE (2026-12-23). The framework finds engines with MATCH_DEFAULT_ONLY and
+        // this app finds them with MATCH_ALL, and the difference is not academic: an engine whose intent
+        // filter has no DEFAULT category is listed by the app and invisible to TextToSpeech, which then falls
+        // back to the default engine with no error. That is how every stub window came out bound[google]
+        // while the app listed the stub. Printed once per window so the rig sees it rather than reasoning
+        // about it.
+        val ttsIntent = android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
+        val defaultOnly = ctx.packageManager
+            .queryIntentServices(ttsIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            .mapNotNull { it.serviceInfo?.packageName }.distinct().sorted()
+        val matchAll = ctx.packageManager
+            .queryIntentServices(ttsIntent, android.content.pm.PackageManager.MATCH_ALL)
+            .mapNotNull { it.serviceInfo?.packageName }.distinct().sorted()
+        line("SPEAK queries framework_default_only=[" + defaultOnly.joinToString(",") +
+            "] app_match_all=[" + matchAll.joinToString(",") + "]")
         val engines = EngineFinder.installedEngines(ctx).filter { it.pkg != ctx.packageName }
         line("SPEAK begin engines=" + engines.size + " init_timeout_ms=" + initTimeoutMs +
             " speak_timeout_ms=" + speakTimeoutMs)
