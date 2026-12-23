@@ -1854,6 +1854,47 @@ lines than the wrongness it removes. Do it with a change that already touches
 `engineLabel`.
 
 
+### J-56 - G2: a client that answers setLanguage SUCCESS with no voices is not replaced
+**Where** `EasyVoiceTtsService.kt` (`languageLoaded`, the five success sites it collapsed), and
+`setLanguageFailed` for the branch that does test this
+**What it is** 463f5f3e put the empty-voice-list test inside the REFUSAL branch, so it only sees an
+engine that refused the language. The owner's phone shows the other shape: setLanguage answers
+SUCCESS and the client lists no voices, and nothing replaces that client. 1181 was built on the
+narrower test and he installed it and reported the same result - the proof that this is his shape.
+**Why it is not fixed yet** the test needs the client's whole voice list on the speaking path, which
+INVARIANT #32 forbids for a measured reason (hundreds of Voice objects across a binder, on the path
+the first word waits on), and no window in `tools/ci/engine-scenarios.sh` reaches the shape: the app
+only loads a language on the engine its own configuration names, and the speak probe uses its own
+clients, so the stub is scanned and never asked to load. A fix that cannot be proved is not shipped.
+**If it stays** an engine that answers SUCCESS with an empty list keeps a client that never speaks,
+and only a process restart clears it - "Clear all fixed it", recurring.
+**If it is fixed** the read has to be one named function of its own (`clientListsNoVoices()`), guarded
+so it can only fire once per client rebind, allowlisted by name in `tools/check/invariants.sh`, with
+#32's own text updated beside it to say why that one call is the exception.
+**What the proof needs, before the fix** a window with three beats: a healthy stub that loads a
+language, then the client replaced (killed and rebound, or updated under it), then the new one
+answering LANG_AVAILABLE and SUCCESS with an empty list. And the rig has to make the APP load a
+language on the stub - which it cannot do today (see J-57).
+**Risk** the fix touches the speaking path; the proof is the missing half, not the code.
+**State** OPEN, deliberately, 2026-12-23. The five-site collapse it was written inside is kept - that
+part is proven and it is seam 1's first step.
+
+
+### J-57 - The stub's `silent` mode answers LANG_NOT_SUPPORTED while the job log says `silent`
+**Where** `testttsengine/.../StubTtsService.java` (`onIsLanguageAvailable`), `tools/ci/engine-scenarios.sh`
+**What it is** run 51333471229, window `stub-silent`: the harness logged `stub mode: silent` (written and
+read back), and the speak probe's line for the same engine read `detail="setLanguage(en_US) answered -2"`
+- LANG_NOT_SUPPORTED - while the mode returns LANG_AVAILABLE for `eng`. Either the client is not asking
+the build the tree produced, or a path reaches the engine that does not pass through
+`onIsLanguageAvailable`.
+**Why it matters** every window built on that stub inherits the doubt. Until it is explained, a green
+window there proves nothing - the same trap as the rest of today, one level further down.
+**If it stays** G2's proof (J-56) cannot be trusted even once the window exists.
+**If it is fixed** the answer names the path: which APK the run staged, and what the probe's
+`setLanguage` actually calls.
+**State** OPEN, 2026-12-23, and it goes ahead of the three-beat window.
+
+
 # Order of work, and what is done
 
 **Done on this branch** (one commit each, CI still to prove them): J-09, J-10,
