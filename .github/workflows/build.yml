@@ -227,6 +227,32 @@ jobs:
             echo "EV_ORT=the official package (the smaller build was not available for this run)" >> "$GITHUB_ENV"
           fi
 
+      # THE DEPENDENCY CACHE (2026-12-23). Run 51388356065's accessibility job died on
+      # "Could not download nativeruntime-dist-compat-1.0.20.jar ... Received status code 429
+      # from server: Too Many Requests" from repo.maven.apache.org, four times, with the
+      # retry's waits of 60, 120 and 180 seconds all inside the same twenty minutes: a rate
+      # limit that lasts that long is not something a backoff can ride out, so the fix is to
+      # stop asking it. The same 429 is what took build 1179 down at the Unit tests step.
+      #
+      # This is actions/cache, NOT setup-gradle's cache: cache-disabled stays true below for
+      # the reason recorded there (setup-gradle writes only on the default branch, and every
+      # run here is a dispatch on a feature branch). This cache is written by whichever branch
+      # runs it and restored by that branch's next run -- which is where the 429s land, since
+      # every dispatch on instinct/integration resolves the same artifacts. A cold branch pays
+      # one download, as it does today; the retry still covers that one.
+      #
+      # modules-2 is Gradle's own dependency cache: a hit means the artifact is read from
+      # disk and repo.maven.apache.org is never asked for it. The key follows the build
+      # files, so a dependency change starts a new entry instead of serving a stale one.
+      - name: Gradle dependency cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-${{ github.job }}-
+            gradle-deps-${{ runner.os }}-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -785,6 +811,16 @@ jobs:
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
 
+      # The same dependency cache as the build job; the note there says why it exists.
+      - name: Gradle dependency cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-${{ github.job }}-
+            gradle-deps-${{ runner.os }}-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -1024,6 +1060,16 @@ jobs:
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
+
+      # The same dependency cache as the build job; the note there says why it exists.
+      - name: Gradle dependency cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-${{ github.job }}-
+            gradle-deps-${{ runner.os }}-
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
