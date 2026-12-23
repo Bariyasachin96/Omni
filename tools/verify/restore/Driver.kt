@@ -75,7 +75,7 @@ class FakeHandler {
 }
 object Looper { object Main { val isCurrentThread = true }; fun getMainLooper() = Main }
 // J-21: the clock the restore's bound and its own timing are measured on.
-object SystemClock { var now = 0L; fun uptimeMillis() = now }
+object SystemClock { var now = 0L; fun uptimeMillis() = now; fun elapsedRealtime() = now }
 
 class Svc {
     val enginePool = ArrayList<EngineWrapper>()

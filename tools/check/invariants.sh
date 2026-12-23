@@ -625,7 +625,9 @@ for m in re.finditer(r"\.voices\b", svc):
     # clientListsNoVoices IS THE ONE ALLOWED EXCEPTION (G2, 2026-12-23): one named function whose whole job is
     # that question, guarded so it fires once per client and never per utterance. INVARIANTS.md says why beside
     # #32. Every other read of .voices in this file is still a failure.
-    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices"):
+    # pollVoices IS THE SECOND ALLOWED EXCEPTION (2026-12-23): the restore's own readiness check, bounded to sixteen
+    # reads and stopping at the first voice or at COLD_WAIT_MS. INVARIANTS.md says why beside #37.
+    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices", "pollVoices"):
         fails.append("an engine's voice list is read in " + (owner[-1] if owner else "?"))
 if re.search(r"\bvoicesCache\b", svc): fails.append("a per-client voice list is back (voicesCache)")
 # THE ONE BOUNDED EXCEPTION ON THE LOAD PATH (2026-12-23, setVoice with the engine's own default name).

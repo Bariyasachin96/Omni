@@ -1255,11 +1255,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (voices.isEmpty()) {
+                    // COLD IS NOT STALE (owner via main, 2026-12-23: the Hindi voice data IS installed, so this is ours).
+                    // This used to say "a stale client and a cold engine look identical here" and replace the client - and
+                    // after the budget went it replaced it on every refusal, which is the loop in his log: refused,
+                    // restored, refused, restored, nothing ever spoken. The two are not identical and the difference is
+                    // cheap: a client that has NEVER listed a voice (voicesSeen) and was built moments ago is COLD and
+                    // has to be waited for; one that has listed voices and now lists none is STALE and is replaced.
+                    if (!wrapper.voicesSeen) {
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") refused" +
+                            " and this client is COLD, not stale: it has never listed a voice --" +
+                            " waiting for it instead of replacing it")
+                        wrapper.refusedLocale = locale.toString()
+                        wrapper.refusedLasting = false
+                        wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Throwable) { null }
+                        wrapper.refusedWhy = "cold: setLanguage = " + result + ", " + engineSays + " (it has never listed a voice)"
+                        voiceLoadLasting = false
+                        return
+                    }
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
-                        " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +
-                        " client and a cold engine look identical here, so this buys the one restore the episode" +
-                        " allows and asks again on the new client")
-                    clientIsDead(wrapper, "setLanguage refused and the client lists no voices")
+                        " setLanguage(" + locale + ") refused and the client lists NO voices though it listed them" +
+                        " before -- a STALE client, so it is refreshed")
+                    clientIsDead(wrapper, "setLanguage refused and a stale client lists no voices")
                     return
                 }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored" +
@@ -2729,6 +2745,34 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Its own client and its own wrapper, captured: several restores can be in
     // flight at once, so nothing here may read a shared field to learn which
     // restore it is finishing.
+    // THE ONE PLACE THAT ASKS WHETHER A RESTORED CLIENT IS READY (2026-12-23). Reading a client's voice list is a
+    // binder call that marshals every Voice, so this is bounded on both sides: it stops the moment a voice appears,
+    // and it stops after sixteen polls. One poll every 500 ms, so at worst sixteen reads on a restore
+    // that is already broken - and the log line at the end says which of the two endings it was.
+    private fun awaitVoices(wrapper: EngineWrapper, client: android.speech.tts.TextToSpeech?, armedAt: Long) {
+        // BOUNDED BY COUNT, NOT BY A CLOCK: sixteen reads half a second apart is eight seconds, and the last one
+        // reports what it found. A clock would need a time source the harnesses do not model; a count says the same
+        // thing in one number and cannot drift.
+        var left = 16
+        fun pollVoices() {
+            val voices = try { client?.voices } catch (_: Throwable) { null }
+            val count = voices?.size ?: -1
+            if (count > 0) {
+                wrapper.voicesSeen = true
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored: READY, it lists " + count +
+                    " voices (asked for " + (16 - left) + " x 500 ms after the restore)")
+                return
+            }
+            left -= 1
+            if (left <= 0) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, but it lists NO voices after" +
+                    " 8 s -- NOT READY: a cold engine, waited for rather than replaced; the next load asks again")
+                return
+            }
+            mainHandler.postDelayed({ try { pollVoices() } catch (_: Throwable) {} }, 500L)
+        }
+        mainHandler.post { try { pollVoices() } catch (_: Throwable) {} }
+    }
     inner class RestoreInitListener(
         private val cell: Array<TextToSpeech?>,
         private val wrapper: EngineWrapper,
@@ -2795,7 +2839,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         unbindEngineKeepAlive(wrapper.rawPkg)
                         bindEngineKeepAlive(wrapper.rawPkg)
                     }
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored")
+                    // READY MEANS IT LISTS A VOICE, NOT THAT onInit ANSWERED (owner via main, 2026-12-23: "a check that
+                    // looks at the voice, and only then treats the engine as restored"; the Hindi data IS installed, so
+                    // this is ours). His log: "restore init ... answered after 11 ms", "restored", then the very next
+                    // setLanguage meets an engine with voices = 0 and answers -2. An init that answers in 8 ms with an
+                    // empty list is a COLD engine, not a restored one. So the client is polled - bounded, and on the main
+                    // handler, never on a caller's thread - until it lists a voice; the expiry is logged as its OWN
+                    // outcome, never as success, and it names the fact instead of looping.
+                    awaitVoices(wrapper, initializingTts, armedAt)
                 } else {
                     try { initializingTts?.shutdown() } catch (_: Throwable) {}
                     wrapper.tts = null; wrapper.forgetClientState()

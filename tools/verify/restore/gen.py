@@ -41,7 +41,7 @@ def cls(name):
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "engineProcessState", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
+        "engineProcessUp", "engineProcessState", "awaitVoices", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
         "buyRestore", "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
@@ -53,6 +53,9 @@ body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n"
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself
 body = body.replace("android.speech.tts.Voice", "Voice")
+# THE RESTORE'S OWN READINESS CHECK takes a client (2026-12-23): the lifted awaitVoices names the type, so the
+# harness's fake carries the name the app uses.
+body = body.replace("android.speech.tts.TextToSpeech", "TextToSpeech")
 # and the two platform calls the lifted class makes on its way: a log line, and the audio thread priority
 # (2026-12-23, CI health). The priority call is a hint to the runtime; this harness drives the decision, not
 # the scheduling, so it is dropped rather than faked.
