@@ -4,7 +4,7 @@ phonemize, ids, infer and the helpers they call, PiperVoices.phonemeType -- out
 of the real source files into one Kotlin file that runs on the desktop JVM, with
 stand-ins only for what touches Android (the Context, eSpeak's data being
 unpacked, stop and the shared environment). Usage: gen.py <app src dir> <out.kt>"""
-import re, sys
+import os, re, sys
 
 src_dir, out = sys.argv[1], sys.argv[2]
 engine = open(src_dir + "/PiperEngine.kt", encoding="utf-8").read()
@@ -115,8 +115,8 @@ if not any("private fun phonemize(" in p and "PiperText.prepare" not in p for p 
 # the Android ones (AudioAttributes, UtteranceProgressListener) cannot be named in this file, and the lifted
 # code does not read them. Nothing here constructs a Request, so a property the lift never uses costs
 # nothing, and a property the app adds is here the next time this runs.
-def request_fields(path):
-    text = open(path, encoding="utf-8").read()
+def request_fields(src_dir):
+    text = open(os.path.join(src_dir, "PiperEngine.kt"), encoding="utf-8").read()
     i = text.index("class Request(")
     j = text.index("\n    )", i)
     body = text[i:j]
