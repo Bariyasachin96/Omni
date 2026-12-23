@@ -18,6 +18,14 @@ name: "Engine scenarios: disabled, back, stopped, uninstalled"
 # and builds the app, so it must never fire on a push and never compete with a
 # build.yml round. There is no `push:` trigger on purpose.
 #
+# THE LAST FOUR SCENARIOS NEED AN ENGINE THAT MISBEHAVES ON DEMAND, which no engine on
+# the image can be made to do: an engine whose init succeeds and then reports NO VOICES
+# (J-22), one whose init never answers (J-21), one updated in place while the app holds
+# it and killed with the app (the device test J-12 owes), and one removed while the app
+# is waiting on it (J-21). testttsengine/ is that engine: a separate test-only
+# application, built here for the emulator, never part of the app, and proven absent
+# from every published artifact by tools/check/stub-engine-absent.sh.
+#
 # WHAT GREEN MEANS: in all four states the app's persisted engine list agreed with
 # the list the platform gives, no scan went unfinished inside its window, and the
 # app did not crash. RED means one of those four transitions lost, added or kept an
@@ -153,12 +161,26 @@ jobs:
             exit 1
           }
 
-      - name: Stage the APK
+      # THE TEST-ONLY STUB ENGINE, BUILT BESIDE THE APP AND NEVER INTO IT (2026-12-23).
+      # It is a separate application (testttsengine/), it has no release variant, and
+      # tools/check/stub-engine-absent.sh proves on every build that no published
+      # artifact carries it. Here it is built for the emulator only, so the scenarios
+      # can produce the two states no real engine on the image can be put into: init
+      # with no voices, and init that never answers.
+      - name: "Build the test-only stub engine (debug)"
+        working-directory: new
+        timeout-minutes: 20
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :testttsengine:assembleDebug
+
+      - name: Stage the APK and the stub engine
         run: |
           mkdir -p dist
           cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
+          cp new/testttsengine/build/outputs/apk/debug/*.apk dist/stub.apk
           ls -l dist
-          sha256sum dist/new.apk | tee dist/SHA256SUMS.txt
+          sha256sum dist/new.apk dist/stub.apk | tee dist/SHA256SUMS.txt
 
       # ONE line: reactivecircus/android-emulator-runner runs each line of its
       # script as its own `sh -c`, so an if/then across lines is a syntax error.
@@ -170,7 +192,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash new/tools/ci/engine-scenarios.sh --apk dist/new.apk --out artifacts
+          script: bash new/tools/ci/engine-scenarios.sh --apk dist/new.apk --stub dist/stub.apk --out artifacts
 
       - name: Upload the evidence
         if: always()

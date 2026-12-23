@@ -14,6 +14,17 @@
 #   3. google-stopped    its process is killed, and the app must still hold it
 #   4. google-uninstalled  it is removed for the user, and the app must drop it
 #
+# and, when --stub names the test-only stub engine (testttsengine/, built for this
+# job), the two states no real engine on the image can be put into:
+#
+#   5. stub-empty        its init succeeds and it reports NO VOICES (J-22)
+#   6. stub-slow         its init never answers, and the app must name that silence
+#                        rather than wait for ever (J-21)
+#   7. stub-mid-update   it is updated in place while the app holds it, the app's
+#                        process is killed, and the engine must still be there after
+#                        the restart (the device test J-12 owes)
+#   8. stub-uninstalled  it is removed while the app is waiting on it (J-21)
+#
 # THE EVIDENCE IS THE LIST THE APP PERSISTS, read back off the device. Every scan
 # writes its whole result to the settings store (scan_memory, a JSON document:
 # ScanMemory.encode), so `run-as ... cat files/datastore/easy_voice_settings.preferences_pb`
@@ -44,10 +55,12 @@
 set -u
 
 APK=""
+STUB_APK=""
 OUT="engine-scenarios"
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK=${2:-}; shift 2 ;;
+    --stub) STUB_APK=${2:-}; shift 2 ;;
     --out) OUT=${2:-}; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -57,6 +70,11 @@ mkdir -p "$OUT"
 
 PKG=com.sachinbaria.easyvoice
 GOOGLE=com.google.android.tts
+# THE TEST-ONLY STUB ENGINE (testttsengine/). It is not part of Easy Voice: its own
+# application, no release variant, and tools/check/stub-engine-absent.sh proves it is
+# in no published artifact. Here it is installed on the emulator and told what to do
+# through one word in its private files/mode.
+STUB=com.sachinbaria.easyvoice.testonly.stubengine
 TALKBACK_PKG=com.google.android.marvin.talkback
 TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 # WHERE THE APP KEEPS ITS SETTINGS, AND SO ITS SCAN'S RESULT. Jetpack DataStore's
@@ -342,6 +360,153 @@ if engines_now | tr -d '\r' | grep -qx "$GOOGLE"; then
 else
   say "  cleanup: $GOOGLE did not come back on this device (it is gone for this run only)"
   notes="$notes the-engine-could-not-be-reinstalled-after-the-run;"
+fi
+
+# ==========================================================================
+# THE STUB ENGINE: THE STATES NO REAL ENGINE ON THE IMAGE CAN BE PUT INTO
+# ==========================================================================
+# testttsengine (see its README) answers its init and then reports no voices, or holds
+# its binder back until the client gives up. A real engine does neither on demand, so
+# without it these states cannot be produced at all.
+stub_mode() {
+  printf '%s' "$1" | adb shell run-as "$STUB" sh -c 'mkdir -p files; cat > files/mode' >/dev/null 2>&1 || true
+  adb shell run-as "$STUB" cat files/mode 2>/dev/null | tr -d '\r'
+}
+# Look for a line in logcat for up to N seconds. Only E and I reach logcat (the logger
+# sends nothing else there), and the lines these scenarios look for are E.
+wait_log_line() {
+  local pattern=$1 limit=$2 waited=0
+  while [ "$waited" -lt "$limit" ]; do
+    if adb logcat -d -s EasyVoice:E 2>/dev/null | grep -qF "$pattern"; then return 0; fi
+    sleep 5; waited=$((waited + 5))
+  done
+  return 1
+}
+
+if [ -z "$STUB_APK" ] || [ ! -f "$STUB_APK" ]; then
+  say ""
+  say "== the stub-engine scenarios are SKIPPED: no --stub APK was given"
+  notes="$notes the-stub-engine-scenarios-did-not-run-so-the-no-voices-never-answered-and-mid-update-states-are-unproven;"
+else
+  say ""
+  say "install the test-only stub engine: $STUB_APK"
+  adb install -r -t "$STUB_APK" || { echo "the stub engine did not install" >&2; exit 1; }
+
+  # ---- 5. INIT SUCCEEDS AND THERE ARE NO VOICES (J-22) --------------------
+  say ""
+  say "== 5. stub-empty: the engine answers its init and reports no voices"
+  say "  stub mode: $(stub_mode empty)"
+  adb logcat -c || true
+  before=$(mem_stat)
+  app_stop
+  app_launch
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-empty-no-scan-started;"; fi
+  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
+  mem_read "$OUT/memory-5-stub-empty.pb"
+  if mem_engines "$OUT/memory-5-stub-empty.pb" | grep -qx "$STUB"; then
+    say "  the app lists the stub engine, which reports no voices"
+  else
+    say "  FAIL: the app does not list an installed engine whose init succeeded, only because it has no voices"
+    fails="$fails stub-empty-engine-not-listed;"
+  fi
+  assert_set stub-empty "$(platform_set)" "$OUT/memory-5-stub-empty.pb"
+  no_crash stub-empty
+
+  # ---- 6. THE INIT NEVER ANSWERS, AND THE APP MUST NAME THE SILENCE (J-21) --
+  say ""
+  say "== 6. stub-slow: the engine holds its binder back; the app must say so"
+  say "  stub mode: $(stub_mode slow)"
+  adb logcat -c || true
+  app_stop
+  app_launch
+  if wait_log_line "restore init never arrived for $STUB" 150; then
+    say "  the app named the silence:"
+    adb logcat -d -s EasyVoice:E 2>/dev/null | grep -F "restore init never arrived for $STUB" | tail -2 | sed 's/^/    /'
+  else
+    say "  NOTE: no 'restore init never arrived' line for the stub in 150 s."
+    say "        Reported, not failed: the app may only restore an engine it has already"
+    say "        held, and this run's job is to show whether that path is reached at all."
+    notes="$notes stub-slow-the-watchdog-line-was-not-seen-so-whether-the-app-reaches-that-path-is-unproven;"
+  fi
+  if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+    say "  the app is still running, so it did not wait inside a dead process"
+  else
+    say "  FAIL: the app's process is gone after the silent engine"
+    fails="$fails stub-slow-the-app-process-died;"
+  fi
+  no_crash stub-slow
+
+  # ---- 7. AN ENGINE MID-UPDATE SURVIVES A PROCESS RESTART (J-12's device test)
+  say ""
+  say "== 7. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
+  say "  stub mode: $(stub_mode normal)"
+  adb logcat -c || true
+  before=$(mem_stat)
+  app_stop
+  app_launch
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-mid-update-no-scan-started;"; fi
+  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
+  mem_read "$OUT/memory-7-before-update.pb"
+  if mem_engines "$OUT/memory-7-before-update.pb" | grep -qx "$STUB"; then
+    say "  precondition: the app lists the stub engine before the update"
+  else
+    say "  FAIL: the app does not list the stub engine before the update, so the update proves nothing"
+    fails="$fails stub-mid-update-not-listed-before-the-update;"
+  fi
+  # THE UPDATE AND THE KILL, BACK TO BACK: the engine's package is replaced while the
+  # app holds it, and the app's own process goes away before it can settle. That is the
+  # state the union of the three engine sources exists for -- an engine mid-update is
+  # absent from the scan's result and present in the other two.
+  adb install -r -t "$STUB_APK" >/dev/null 2>&1 || true
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  say "  the stub was reinstalled over itself and the app force-stopped"
+  adb logcat -c || true
+  app_launch
+  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s"; fails="$fails stub-mid-update-restart-no-scan-started;"; fi
+  sleep 20
+  mem_read "$OUT/memory-7-after-restart.pb"
+  if mem_engines "$OUT/memory-7-after-restart.pb" | grep -qx "$STUB"; then
+    say "  the engine is still in the app's list after the update and the restart"
+  else
+    say "  FAIL: an engine mid-update was lost from the list across the restart -- the defect the union exists for"
+    fails="$fails stub-mid-update-lost-from-the-list;"
+  fi
+  adb shell dumpsys activity services "$STUB" > "$OUT/dumpsys-7-mid-update.txt" 2>/dev/null || true
+  if grep -q 'startRequested=true' "$OUT/dumpsys-7-mid-update.txt" 2>/dev/null; then
+    say "  the engine's service is started again (startRequested=true)"
+  elif [ -s "$OUT/dumpsys-7-mid-update.txt" ]; then
+    say "  NOTE: the engine's service is present but not started in this sample"
+    notes="$notes stub-mid-update-the-engine-service-was-not-started-in-this-sample;"
+  else
+    say "  the dumpsys read came back empty; the service state is unknown, not proven either way"
+    notes="$notes stub-mid-update-the-dumpsys-read-was-empty;"
+  fi
+  no_crash stub-mid-update
+
+  # ---- 8. THE ENGINE IS REMOVED WHILE THE APP WAITS ON IT (J-21) ----------
+  say ""
+  say "== 8. stub-uninstalled: the engine goes away while the app is waiting on it"
+  say "  stub mode: $(stub_mode slow)"
+  adb logcat -c || true
+  app_stop
+  app_launch
+  sleep 8
+  adb shell pm uninstall --user 0 "$STUB" >/dev/null 2>&1 || true
+  say "  the stub was uninstalled for the user while the app was starting"
+  if wait_log_line "restore init never arrived for $STUB" 150; then
+    say "  the app named the silence, and what it named is:"
+    adb logcat -d -s EasyVoice:E 2>/dev/null | grep -F "restore init never arrived for $STUB" | tail -1 | sed 's/^/    /'
+  else
+    say "  NOTE: no 'restore init never arrived' line for the stub in 150 s (reported, not failed; see 6.)"
+    notes="$notes stub-uninstalled-the-watchdog-line-was-not-seen-so-the-not-installed-branch-is-unproven;"
+  fi
+  if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+    say "  the app is still running"
+  else
+    say "  FAIL: the app's process is gone after the engine was uninstalled under it"
+    fails="$fails stub-uninstalled-the-app-process-died;"
+  fi
+  no_crash stub-uninstalled
 fi
 
 # ---- the verdict -----------------------------------------------------------
