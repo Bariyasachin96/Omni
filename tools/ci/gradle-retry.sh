@@ -70,22 +70,34 @@ GRADLE=${EV_GRADLE:-$(cd "$(dirname "$0")/../.." && pwd)/gradlew}
 # thing anyone reads afterwards.
 CMD=$(basename "$GRADLE")
 
+# FOUR ATTEMPTS, AND THE WAITS ARE MINUTES (2026-12-23). Three runs in forty minutes died on this same
+# transient fetch at twelve minutes each (f53db3c 51369566558, d0384240 51370279013, 0326de4 51375101162),
+# with 20 s and 40 s between the attempts. A repository outage that lasts a few minutes is not ridden out by
+# 60 s of patience in total, so the waits are now a minute, two minutes and three, and there is a fourth
+# attempt: the cost of a genuine outage is paid once, and a real failure still exits on its FIRST attempt
+# because nothing below changes that test.
+ATTEMPTS=4
 n=0
-until [ "$n" -ge 3 ]; do
+while : ; do
+  n=$((n + 1))
   if "$GRADLE" "$@" 2>&1 | tee "$LOG"; then exit 0; fi
   if grep -qEi "$TRANSIENT" "$LOG"; then
-    n=$((n + 1))
-    echo "::warning::$CMD hit a transient repository failure (attempt $n of 3); retrying"
+    echo "::warning::$CMD hit a transient repository failure (attempt $n of $ATTEMPTS); retrying"
+    # THE LAST ATTEMPT DOES NOT SLEEP, AND THE COUNT IS THE ONE THAT RAN (2026-12-23): the first cut of this
+    # loop incremented after the attempt and tested `n >= ATTEMPTS - 1`, so it ran three attempts and then
+    # said "after 4 attempts". A message that names a count the code did not reach is the same defect as a
+    # check that passes without looking.
+    [ "$n" -ge "$ATTEMPTS" ] && break
     if grep -qE 'status code 429|Too Many Requests' "$LOG"; then
-      # A rate limit is not a hiccup: give the mirror minutes, not seconds.
-      [ "$n" -lt 3 ] && sleep $((n * 90))
+      # A rate limit is not a hiccup: give the mirror longer still.
+      sleep $((n * 180))
     else
-      [ "$n" -lt 3 ] && sleep $((n * 20))
+      sleep $((n * 60))
     fi
   else
     echo "::error::$CMD failed for a real reason -- not retrying."
     exit 1
   fi
 done
-echo "::error::$CMD still failing after 3 attempts; the last log is above."
+echo "::error::$CMD still failing after $ATTEMPTS attempts; the last log is above."
 exit 1
