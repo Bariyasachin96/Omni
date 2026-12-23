@@ -1379,10 +1379,42 @@ object PiperEngine {
     // The second is the number that matters, because a reader with two languages holds two,
     // and it is larger than the first because the first voice's ONNX Runtime arena has room
     // to spare and the second cannot share it. So a held set is nearer 100-180 MB per voice
-    // than the 60 the first one costs, and this constant is what the log compares the total
-    // against, so a set larger than the measurement covers is visible as such. It closes
-    // nothing and refuses nothing (owner, 2026-12-23).
-    private const val HELD_REFERENCE_BYTES = 400L * 1024 * 1024
+    // than the 60 the first one costs.
+    //
+    // THE SCALE COMES FROM THE PHONE, NOT FROM A NUMBER WE PICKED (owner via main, 2026-12-23).
+    // A fixed 400 MB was right for a 4 GB phone and needlessly tight for an 8 GB one, and no
+    // fixed figure is right for both. So the reference is read from the platform: the larger
+    // of the measured 400 MB (the floor, so a small device is never held to less than what the
+    // measurement covers) and twice the memory class -- the platform's own statement of how
+    // much this process may hold in the heap, doubled because the voices are NATIVE, not Java,
+    // and the measurement above shows native running at about the PSS figure, so the heap limit
+    // alone understates what one voice costs. Every hold line prints the reading and both
+    // figures it came from, so a 4 GB phone holding two voices and an 8 GB phone holding four
+    // are both explained by the log rather than mysterious. It closes nothing and refuses
+    // nothing (owner, 2026-12-23): no voice is ever refused or released because of this number.
+    private const val HELD_REFERENCE_FLOOR_BYTES = 400L * 1024 * 1024
+    private class HeldScale(val referenceBytes: Long, val totalMb: Long, val classMb: Int, val largeClassMb: Int)
+    private fun heldScale(ctx: Context): HeldScale {
+        var totalMb = 0L
+        var classMb = 0
+        var largeMb = 0
+        try {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            classMb = am.memoryClass
+            largeMb = am.largeMemoryClass
+            val info = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(info)
+            totalMb = info.totalMem / 1048576L
+        } catch (ex: Throwable) {
+            // A READING THAT FAILS LEAVES THE FLOOR IN PLACE AND SAYS SO, rather than quietly
+            // pretending the phone is small.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "piper hold: this phone's memory class could not be read (" + ex.toString() +
+                    "), so the reference stays at the " + (HELD_REFERENCE_FLOOR_BYTES / 1048576L) + " MB floor")
+        }
+        val fromClass = if (classMb > 0) classMb.toLong() * 2L * 1048576L else 0L
+        return HeldScale(maxOf(HELD_REFERENCE_FLOOR_BYTES, fromClass), totalMb, classMb, largeMb)
+    }
     private val heldOrder = java.util.ArrayDeque<String>()
     private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
     private fun markHeld(key: String) = synchronized(heldOrder) {
@@ -1420,6 +1452,7 @@ object PiperEngine {
             try {
                 for (old in release) closeVoice(old)
                 val baseline = pssKb()
+                val scale = heldScale(ctx)
                 var spent = 0L
                 val held = ArrayList<String>()
                 val failed = ArrayList<String>()
@@ -1462,9 +1495,11 @@ object PiperEngine {
                         held.joinToString(", ") + " - " + (spent / 1048576L) + " MB pss above the " +
                         (baseline / 1024L) + " MB the process used before the first hold, now " +
                         (pssKb() / 1024L) + " MB pss" +
-                        (if (spent > HELD_REFERENCE_BYTES)
-                            " (past the " + (HELD_REFERENCE_BYTES / 1048576L) + " MB two voices measured; held anyway)"
-                        else ""))
+                        " (reference " + (scale.referenceBytes / 1048576L) + " MB on this phone: " +
+                        scale.totalMb + " MB total memory, " + scale.classMb + " MB memory class, " +
+                        scale.largeClassMb + " MB large class, floor " +
+                        (HELD_REFERENCE_FLOOR_BYTES / 1048576L) + " MB" +
+                        (if (spent > scale.referenceBytes) "; past it, held anyway" else "") + ")")
                 if (failed.isNotEmpty()) EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                     "piper hold: " + failed.size + " of " + wanted.size + " enabled voice(s) could NOT be held: " +
                         failed.joinToString(", ") + " - every utterance in those languages pays the load, and the " +
