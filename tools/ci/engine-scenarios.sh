@@ -827,7 +827,14 @@ if launched; then
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-killed-the-scan-finished-without-saving;"
   else notes="$notes google-killed-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-google-killed.pb"
-  if mem_engines "$OUT/memory-google-killed.pb" | grep -qx "$GOOGLE"; then
+  # A READ THAT RETURNED NOTHING IS NOT "THE ENGINE IS GONE" (2026-12-23, CI health's patch 33 and the audit that
+  # found it). assert_set grew this check an hour ago and these three sites, three inches earlier in the same
+  # script, still piped a zero-byte file into mem_engines: a failed run-as then reads as the app having dropped
+  # the engine, which is a fact about our read dressed as a fact about the app.
+  if [ ! -s "$OUT/memory-google-killed.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
+    fails="$fails google-killed-list-read-failed;"
+  elif mem_engines "$OUT/memory-google-killed.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its process died"
   else
     say "  FAIL: a killed-but-installed engine was dropped from the list"
@@ -972,7 +979,10 @@ dump_logcat stub-slow
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-mid-update-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes stub-mid-update-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-stub-mid-update.pb"
-  if mem_engines "$OUT/memory-stub-mid-update.pb" | grep -qx "$STUB"; then
+  if [ ! -s "$OUT/memory-stub-mid-update.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all, so the precondition was never checked"
+    fails="$fails stub-mid-update-list-read-failed;"
+  elif mem_engines "$OUT/memory-stub-mid-update.pb" | grep -qx "$STUB"; then
     say "  precondition: the app lists the stub engine before the update"
   else
     say "  FAIL: the app does not list the stub engine before the update, so the update proves nothing"
@@ -990,7 +1000,10 @@ dump_logcat stub-slow
   if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update-restart; fi
   sleep 20
   mem_read "$OUT/memory-stub-mid-update-restart.pb"
-  if mem_engines "$OUT/memory-stub-mid-update-restart.pb" | grep -qx "$STUB"; then
+  if [ ! -s "$OUT/memory-stub-mid-update-restart.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all after the restart, so nothing was measured"
+    fails="$fails stub-mid-update-restart-list-read-failed;"
+  elif mem_engines "$OUT/memory-stub-mid-update-restart.pb" | grep -qx "$STUB"; then
     say "  the engine is still in the app's list after the update and the restart"
   else
     say "  FAIL: an engine mid-update was lost from the list across the restart -- the defect the union exists for"
