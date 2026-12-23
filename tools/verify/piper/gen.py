@@ -147,7 +147,14 @@ import java.nio.ShortBuffer
 import java.text.Normalizer
 import org.json.JSONObject
 
-typealias Context = Any
+// THE ANDROID CONTEXT, IN THE SHAPE THE LIFTED CODE NEEDS (2026-12-23). The pinyin branch of
+// phonemize reads the phrase dictionary from the app's assets, and assets.open is the only member
+// of Context that any lifted function touches. This harness speaks eSpeak's voices, so that branch
+// never runs here; it only has to compile. Anything the app starts reading from Context later is a
+// compile error here, which is the point of naming the member instead of aliasing Context to Any.
+interface Context { val assets: Assets }
+class Assets { fun open(name: String): java.io.InputStream = java.io.ByteArrayInputStream(ByteArray(0)) }
+object HarnessContext : Context { override val assets = Assets() }
 
 """)
     fh.write(native + "\n\n")
@@ -163,6 +170,9 @@ typealias Context = Any
     private fun stopped(order: Long) = false
     // Since the one speak pipeline (2026-12-08) a run carries its request, not
     // only its order: the harness's request is never stopped nor taken back.
+    // The pinyin voices' phrase dictionary: a stand-in field, because phonemize's pinyin branch
+    // reads and caches it (Pinyin.kt) and the branch only has to compile here.
+    @Volatile private var zhPhrases: Pinyin.Phrases? = null
     class Request(__REQUEST_FIELDS__)
     private var currentRunRequest: Request? = null
     private fun dead(request: Request) = false
@@ -173,17 +183,17 @@ typealias Context = Any
         fh.write("\n" + p + "\n")
     fh.write("""
     // The harness's ways in.
-    fun phonemesOf(configJson: String, text: String): List<List<String>> = phonemize(Unit, Config(JSONObject(configJson)), text)
+    fun phonemesOf(configJson: String, text: String): List<List<String>> = phonemize(HarnessContext, Config(JSONObject(configJson)), text)
     fun piecesOf(configJson: String, text: String): List<LongArray> {
         val config = Config(JSONObject(configJson))
-        return pieces(config, phonemize(Unit, config, text))
+        return pieces(config, phonemize(HarnessContext, config, text))
     }
     fun audioOf(model: String, configJson: String, text: String): List<ShortArray> {
         val config = Config(JSONObject(configJson))
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val voice = Loaded("harness", config, session)
         val out = ArrayList<ShortArray>()
-        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(order = 0L)))
+        for (piece in pieces(config, phonemize(HarnessContext, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(order = 0L)))
         session.close()
         return out
     }
@@ -193,7 +203,7 @@ typealias Context = Any
         val config = Config(JSONObject(configJson))
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val out = ArrayList<FloatArray>()
-        for (piece in pieces(config, phonemize(Unit, config, text))) {
+        for (piece in pieces(config, phonemize(HarnessContext, config, text))) {
             out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), Request(order = 0L)).use { floatsOf(it) } })
         }
         session.close()
@@ -208,7 +218,7 @@ typealias Context = Any
             environment().createSession(decoder, sessionOptions(4, keepWorkingMemory = true)), PiperVoices.SplitInfo(0f, float16), decoderKeepsMemory = true)
         val out = ArrayList<FloatArray>()
         val clock = StreamClock()
-        val all = pieces(config, phonemize(Unit, config, text))
+        val all = pieces(config, phonemize(HarnessContext, config, text))
         for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
             streamPiece(voice, piece, config.lengthScale, Request(order = 0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
@@ -222,6 +232,15 @@ typealias Context = Any
         val voice = Loaded("harness", Config(JSONObject().put("audio", JSONObject().put("sample_rate", 22050))), null, null, null, PiperVoices.SplitInfo(peak, false))
         return chunks.map { level(voice, it) }
     }
+}
+
+// THE PINYIN FRONTEND'S SHAPE, NOT ITS RULES (2026-12-23). The two Chinese voices are not what
+// this harness measures: phonemize's pinyin branch and ids' group-end padding only have to compile,
+// and the real Pinyin.kt needs pinyin4j plus the phrase dictionary asset.
+object Pinyin {
+    class Phrases { companion object { fun load(stream: java.io.InputStream): Phrases = Phrases() } }
+    fun tokens(text: String, phrases: Phrases? = null): List<String> = emptyList()
+    const val GROUP_END = "12345\u3002\uFF1F?\uFF01!\u2014\u2026\u3001\uFF0C,\uFF1A:\uFF1B; "
 }
 """)
 print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType")
