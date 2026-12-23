@@ -504,6 +504,16 @@ object EngineFinder {
     // phone has neither, which is where "Google installed" used to be false.
     // Asked on the first attach and on a package change.
     private const val GOOGLE_NAMESPACE = "com.google."
+
+    // AN ENGINE THAT ANSWERED BEFORE ITS VOICES WERE LOADED IS NOT A FAILURE
+    // (J-22, 2026-12-23). It used to be retried the same way an ERROR was - with a
+    // fresh bind - which starts the same race again and, when it lost twice, left
+    // the engine out of the list the scan persists. It is asked again on the
+    // client it already answered on, eight times at a quarter second: two seconds
+    // is far past any real engine's voice load, and the per-engine bound still
+    // covers an engine that never answers at all.
+    private const val EMPTY_VOICES_WAIT_MS = 250L
+    private const val EMPTY_VOICES_ATTEMPTS = 8
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
     @JvmStatic fun refreshBuiltInEngine() {
@@ -1069,6 +1079,12 @@ object EngineFinder {
             walkingPkg = pkg
             scanPending.remove(pkg)
             val cell = arrayOfNulls<TextToSpeech>(1)
+            // The client this attempt is reading: cell[0] when the walk bound one
+            // itself, or the service's ready client when one was lent (2026-10-01).
+            // The waits in applyRead read the SAME client again, so they need
+            // whichever it was (J-22).
+            var liveClient: TextToSpeech? = null
+            var readStarted = false
             var handled = false
 
             // Off the main thread: shutdown() waits on the same lock a stuck
@@ -1090,6 +1106,11 @@ object EngineFinder {
             timeout = Runnable {
                 if (handled) return@Runnable
                 handled = true
+                // A SILENT ENGINE IS THE ONE CASE THAT IS NOT AN ANSWER (J-22): it
+                // keeps the bound, and the bound now says so in the log instead of
+                // dropping the engine with no trace.
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                    "Scan of " + pkg + ": no answer in " + ScanYield.PER_ENGINE_BUDGET_MS + " ms -- this scan leaves it unread")
                 release()
                 failed.add(myIndex)
                 scanNextEngine()
@@ -1104,10 +1125,14 @@ object EngineFinder {
             // binding it at all, so every language configured on it went silent
             // until some later scan happened to succeed. The causes are all
             // transient -- an engine mid-update or frozen, the system session
-            // answering ERROR, or an engine that reports SUCCESS before its voice
-            // list is loaded and hands back no voices. One fresh bind clears
+            // answering ERROR, a read that came back null. One fresh bind clears
             // them. The 30 s timeout does NOT retry: an engine that hung once
             // would cost the scan another 30 s.
+            //
+            // AN EMPTY VOICE LIST IS NOT ONE OF THEM ANY MORE (J-22, 2026-12-23):
+            // the engine answered SUCCESS and had nothing loaded yet, so a fresh
+            // bind starts the same race over. That case waits on the client it
+            // already answered on -- see applyRead.
             fun retryOrFail(why: String): Boolean {
                 if (!retried.add(myIndex)) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + " failed again (" + why + ")")
@@ -1118,10 +1143,17 @@ object EngineFinder {
                 walk.step { if (!finalized) startEngine("(retry)") }
                 return true
             }
-            fun applyRead(engineVoices: Set<android.speech.tts.Voice>?) {
-                // The 30 s timeout got there first: it already released the client
-                // and moved the walk on.
-                if (!takeOver()) return
+            fun applyRead(engineVoices: Set<android.speech.tts.Voice>?, attempt: Int = 0) {
+                // The per-engine timeout got there first: it already released the
+                // client and moved the walk on. Checked rather than taken over,
+                // because the empty-list wait below runs with that bound still
+                // armed (J-22) -- and the attempt is claimed here, once, so a
+                // second answer cannot drive the same step twice.
+                if (handled) return
+                if (attempt == 0) {
+                    if (readStarted) return
+                    readStarted = true
+                }
                 val expectedPkg = engines[myIndex].pkg
                 var added = 0
                 // null and empty are different failures and the log said "no
@@ -1141,8 +1173,57 @@ object EngineFinder {
                         mergeVoice(voiceEntries, rowByKey, expectedPkg, engines[myIndex].name, loc, code, scannedVoiceName)
                     }
                 } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
-                if (added == 0 && retryOrFail(noVoicesWhy)) return
-                if (added == 0) failed.add(myIndex) else { succeeded.add(myIndex); readVoices[expectedPkg] = saved }
+                if (added == 0) {
+                    // THE ENGINE ANSWERED AND ITS LIST IS EMPTY (J-22): that is not a
+                    // failure, it is the "reports SUCCESS before its voices are
+                    // loaded" race the retry was really for -- and a re-bind starts
+                    // that race again. It is asked again on the client it already
+                    // answered on, a quarter second apart, eight times; the
+                    // per-engine bound is still armed above, so a client that never
+                    // fills is still cut.
+                    val answeredEmpty = engineVoices != null && engineVoices.isEmpty()
+                    val client = cell[0] ?: liveClient
+                    if (answeredEmpty && attempt < EMPTY_VOICES_ATTEMPTS && !finalized && client != null) {
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                            "Scan of " + pkg + ": " + noVoicesWhy + " -- asking again in " + EMPTY_VOICES_WAIT_MS + " ms")
+                        mainHandler.postDelayed({
+                            if (handled || finalized) return@postDelayed
+                            try {
+                                engineCalls.execute {
+                                    val voices = try { client.voices } catch (ex: Exception) {
+                                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
+                                    }
+                                    mainHandler.post { applyRead(voices, attempt + 1) }
+                                }
+                            } catch (ex: Exception) { applyRead(null, attempt + 1) }
+                        }, EMPTY_VOICES_WAIT_MS)
+                        return
+                    }
+                    if (answeredEmpty) {
+                        // Two seconds of empty lists is an engine that cannot answer
+                        // this scan, and a fresh bind does not help: it has already
+                        // said SUCCESS. Failed for THIS scan only, so the persisted
+                        // list keeps its entry.
+                        if (!takeOver()) return
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                            "Scan of " + pkg + " failed (" + noVoicesWhy + ") after " + attempt + " waits")
+                        failed.add(myIndex)
+                        release()
+                        scanNextEngine()
+                        return
+                    }
+                    // Null (the read threw, or the connection is not up) and a list
+                    // whose voices are all unusable are the failures a fresh bind
+                    // does clear: unchanged, one retry (2026-09-23).
+                    if (retryOrFail(noVoicesWhy)) return
+                    failed.add(myIndex)
+                    release()
+                    scanNextEngine()
+                    return
+                }
+                if (!takeOver()) return
+                succeeded.add(myIndex)
+                readVoices[expectedPkg] = saved
                 release()
                 scanNextEngine()
             }
@@ -1203,6 +1284,7 @@ object EngineFinder {
             // down; a retry (no voices) builds its own, exactly as before.
             val live = if (suffix == "(retry)") null else EasyVoiceTtsService.liveClientFor(pkg)
             if (live != null) {
+                liveClient = live
                 try {
                     engineCalls.execute {
                         val voices = try { live.voices } catch (ex: Exception) {

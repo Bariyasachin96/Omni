@@ -61,9 +61,9 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-23, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-21, J-22, J-24, J-25, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-21, J-24, J-25, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
@@ -639,7 +639,49 @@ shell am force-stop` on its package between scans), (c) answers SUCCESS with an
 empty list, and the persist harness on the result, since a wrong outcome writes
 the wrong list.
 **Risk** medium.
-**State** PROPOSAL — not coded; needs the emulator matrix.
+**How it is fixed (2026-12-23)** the four outcomes are now four routes, and only
+the one the engine actually reported is taken. `applyRead` gains an `attempt`
+count and an early `handled` check instead of taking the step over, so the
+per-engine bound stays armed while it waits; an answer with an **empty list** is
+asked again on the client it already answered on — `mainHandler.postDelayed`,
+`EMPTY_VOICES_WAIT_MS = 250` up to `EMPTY_VOICES_ATTEMPTS = 8`, two seconds — and
+then failed for this scan only, with no re-bind. A **null** read (the call threw,
+or the connection is not up) and a list whose voices are all unusable keep the
+2026-09-23 single retry untouched, because a fresh bind does clear those. A
+**silent** engine keeps the 30 s and the bound now says so in the log, with the
+engine named. The client being read is held in `liveClient` as well as `cell[0]`,
+because the service's ready client is lent rather than bound and the wait has to
+read the same one back.
+**The design's item 1 was rejected, and this is why** it proposed that `onInit`
+ERROR end the step with no retry at all ("the engine has spoken"), which
+contradicts item 4 of the same design ("the retry becomes *the engine said
+ERROR*, one attempt"). Item 4 is the one that is right: ERROR is exactly the
+transient the 2026-09-23 comment was written about — an engine mid-update, a
+frozen engine, the system session refusing — and the fresh bind is what cleared
+it for the owner. Removing that retry would have re-opened the defect the retry
+was added for, so the ERROR path is untouched and only the empty-list case moved
+off the retry, which is where re-binding was the wrong tool.
+**Evidence, run rather than argued** `tools/verify/enginewait/run.sh` lifts
+`retryOrFail` and `applyRead` verbatim from the old commit and from the working
+tree, stubs only what they read, and drives the four outcomes with a virtual main
+looper. The engine is modelled as a device: on a fresh bind its first read comes
+back empty while the voices load. Old code: **the engine is left unread**
+(`read=false binds=2`) — the owner's "Google fir ismein dikhta hi nahin hai".
+New code: `read=true binds=1 reads=2 waited=250 ms`. Empty for ever: both leave it
+unread, the new code on one bind after 8 waits and 2 s, the old on a second bind.
+Voices on the first read: one bind, one read, no wait, both. A null read and an
+unusable list: both re-bind once, unchanged, and the new code waits 0 ms on them.
+The harness is run with the old file as the "new" one and then fails 6 assertions,
+so it cannot pass by the fix being copied into it. `tools/verify/enginefinder/run.sh`
+is unchanged by this commit: same 8234 differing cases before and after (it is red
+for a pre-existing reason, J-50), and `docs/jugaad.md`'s own note that its pure
+rules are untouched is that comparison.
+**Still owed** the emulator matrix above: an engine that is disabled, one
+force-stopped between scans, and one that answers SUCCESS with an empty list, with
+`tools/verify/persist/run.sh` on the list each scan writes.
+**Risk** medium.
+**State** FIXED on this branch, 2026-12-23 (code + harness); the emulator matrix
+still owed before it is trusted on a device.
 
 ### J-23 — The scan's 180 s watchdog
 **Where** `EngineFinder.kt:835` (`ScanYield(..., 180000L, ...)`), `ScanYield.kt`
