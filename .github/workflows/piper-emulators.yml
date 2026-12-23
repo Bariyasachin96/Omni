@@ -24,16 +24,20 @@ name: Piper on Android emulators
 # NOTHING HERE PUBLISHES, TAGS OR TOUCHES A RELEASE: read-only permissions, a
 # dispatch only, no secrets, and no step that writes to the repository.
 on:
-  # THE TRIGGER NAMES BRANCHES THAT EXIST (2026-12-23). It named
-  # instinct/piper-emulators, a branch that was never created and was deleted in the
-  # meantime, so this workflow has not run on a push at all - whatever it guards was
-  # unguarded while it looked wired up. It now runs where the code it guards lives:
-  # integration on every push, and main because that is the branch that publishes.
-  # workflow_dispatch stays: dispatching against a ref is how a change here is proven
-  # without waiting for the next push (the API dispatch works for a file that is not
-  # on the default branch; the Actions button does not).
+  # THE TRIGGER NAMES A BRANCH THAT EXISTS (2026-12-23). It named
+  # instinct/piper-emulators, a branch that was never created and is gone, so this
+  # workflow had not run on a push at all - whatever it guards was unguarded while it
+  # looked wired up. It runs on main, the branch that publishes, and by dispatch.
+  #
+  # NOT ON EVERY INTEGRATION PUSH, deliberately: this is one emulator per API level
+  # from 24 up plus an x86_64 APK build, and integration takes several pushes an
+  # hour. The cost is minutes of emulator per push, and the thing it protects is the
+  # engine speaking on old Android versions, which does not change between two pushes
+  # of a catalogue or a harness. Dispatching against a ref is how a change here is
+  # proven now (the API dispatch works for a file that is not on the default branch;
+  # the Actions button does not), and a push to main runs it before anything ships.
   push:
-    branches: ["instinct/integration", "main"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
