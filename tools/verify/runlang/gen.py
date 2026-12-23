@@ -27,6 +27,10 @@ with open(out, "w") as f:
     f.write(memo + "\n")
     # per-app voice (2026-11-10): the app in front's own languages; none here,
     # which is the switch-off path every comparison below is about
-    f.write("class NewX(val prefs: P, val modeInt: Int) {\nval appRoutedLangs: Set<String> = emptySet()\n" + block(n, "private fun detectedLangOf(") + "\n" + block(n, "private fun languageForDetectedRun(") +
+    # J-11 (2026-12-23): the working tree's languageForDetectedRun asks appRoutesLanguage, one
+    # predicate the service now has instead of three copies. It is lifted with the functions
+    # that call it, or the copy compiles against nothing - which is what the gate said:
+    # "unresolved reference 'appRoutesLanguage'" at the generated file's line 424.
+    f.write("class NewX(val prefs: P, val modeInt: Int) {\nval appRoutedLangs: Set<String> = emptySet()\n" + block(n, "private fun appRoutesLanguage(") + "\n" + block(n, "private fun detectedLangOf(") + "\n" + block(n, "private fun languageForDetectedRun(") +
             "\nfun lang(r: DetectedRun, a: String, b: String, m: RunLangMemo?) = detectedLangOf(r.lang, r.latin, a, b, m)\n}\n")
     f.write(open(driver).read())
