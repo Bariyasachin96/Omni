@@ -2643,8 +2643,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         for (wrapper in ArrayList(enginePool)) {
             try { rearmRestore(wrapper, "voice data was installed", viaSystem = true) } catch (_: Throwable) {}
         }
-        try { EngineFinder.rescanWhenBack() } catch (_: Throwable) {}
-        try { EngineFinder.scanIfOwed(this, "an engine's voice data was installed") } catch (_: Throwable) {}
+        // ONE WAY IN (2026-12-23). This used to mark the return (rescanWhenBack) AND
+        // ask for a scan now, so an event that arrived while a scan was already owed
+        // ran one then and another when the main screen came back. The change is
+        // numbered and the scan that runs covers it -- now, or when the startup walk
+        // ends -- which is easyVoiceChosen's own shape (see its note above).
+        try { EngineFinder.voiceDataChanged(this, "an engine's voice data was installed") } catch (_: Throwable) {}
     }
     private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
         // An update or a force stop of the engine ended its started state with

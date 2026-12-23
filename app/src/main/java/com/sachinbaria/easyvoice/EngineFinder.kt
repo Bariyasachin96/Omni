@@ -574,6 +574,15 @@ object EngineFinder {
     // must see (no package event says so: voice data lives inside the engine).
     @Volatile private var rescanOnReturn = false
     @JvmStatic fun rescanWhenBack() { rescanOnReturn = true }
+    // A CHANGE THE PLATFORM ANNOUNCES WITH NO PACKAGE EVENT: voice data installed
+    // inside an engine that was already there. One event, one way in -- the change
+    // is numbered here and the scan that runs covers it, now or when the startup
+    // walk ends. The service used to also set rescanOnReturn for the same event, so
+    // a scan that was already owed ran once for the ask and again on the return.
+    @JvmStatic fun voiceDataChanged(ctx: Context, why: String) {
+        changeSeq.incrementAndGet()
+        scanIfOwed(ctx, why)
+    }
     // THE MAIN SCREEN'S LIFECYCLE (it adds this observer in onCreate). In front:
     // a return from installing voices is counted, a held result is applied, and
     // an owed scan starts (a process with no scan in memory at all -- the
