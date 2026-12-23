@@ -50,6 +50,7 @@ body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # ComponentName and IBinder; startService is the driver's (what AMS answers)
 body = body.replace("android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component)", "FakeIntent(component)")
 body = body.replace("android.os.IBinder", "FakeBinder").replace("android.content.ComponentName", "FakeComponent")
+body = body.replace("android.os.SystemClock", "SystemClock")
 # Negatives: each puts back one piece of the old behaviour; the scenario that
 # piece exists for must then FAIL.
 import os
@@ -86,6 +87,13 @@ NEG = {
     "nopending": [("if (!done.get()) cell[0]?.let { pendingClients.add(it) }", "")],
     # the walk's end does not ask the screen reader back
     "norecall": [("            recallScreenReader(this, recallWhy)\n", "")],
+    # a silence is a silence: the package manager is never asked which one it was (J-21)
+    "noinstall": [("val installed = EngineFinder.isTtsEngine(applicationContext, wrapper.rawPkg, whenUnknown = true)",
+                   "val installed = true")],
+    # "not installed" does not stop the next restore from trying anyway (J-21)
+    "nonotinstalled": [("            if (wrapper.notInstalled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { \"restoreTts \" + wrapper.pkg + \" (\" + why + \"): its package is not installed any more\" }; return }\n", "")],
+    # the init's own time is not logged, so the bound can never be measured (J-21)
+    "notiming": [("EasyVoiceLogger.error(EasyVoiceLogger.TAG,\n                \"restore init for \" + wrapper.pkg + \" answered after \" + (SystemClock.uptimeMillis() - armedAt) + \" ms\")", "")],
     # an engine missing before the walk has begun is added and restored
     "noinitwait": [("if (!initDone || initializingIndex < walkList.size) return", "if (initializingIndex < walkList.size) return")],
 }
@@ -94,6 +102,11 @@ if neg:
     for a, b in NEG[neg]:
         if a not in body: sys.exit("negative " + neg + ": pattern not found: " + a)
         body = body.replace(a, b)
+# The restore's own bound is the app's, read out of the file rather than copied,
+# so the harness keeps measuring whatever number the service actually uses (J-21).
+m = re.search(r"^private const val RESTORE_INIT_BOUND_MS = (\d+L)", text, re.M)
+if not m: sys.exit("no RESTORE_INIT_BOUND_MS in the service")
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST")\n')
+    f.write("const val RESTORE_INIT_BOUND_MS = " + m.group(1) + "\n")
     f.write(open(driver, encoding="utf-8").read().replace("//LIFTED//", body))

@@ -25,6 +25,12 @@ import androidx.core.text.toSpannable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
+// HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21). It is
+// 30 s because EngineFinder's scan uses 30 s and that is the only number the app
+// had; it is NOT derived from anything. The restore now logs the time every init
+// actually took (RestoreInitListener), so a week of the owner's own use can set
+// this above the slowest legitimate answer instead of guessing it.
+private const val RESTORE_INIT_BOUND_MS = 30000L
 data class TextChunk(var text: String, var lang: String, var typeCode: Int = 0, var forcedEngine: String? = null, var forcedLocale: String? = null, var forcedVariant: String? = null) {
     // toIso3(lang) worked out once per chunk (owner, 2026-10-06): the prefetch,
     // the queue-ahead, speakChunk and onDone each converted the same chunk's
@@ -1046,6 +1052,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                  used. Given back with the restore by every event
         //                  (rearmRestore), so it is at most two per episode.
         @Volatile var needRetryUsed: Boolean = false
+        //   notInstalled   the engine's package was gone when a restore's init
+        //                  never answered (J-21). Not a timeout: no restore is
+        //                  tried again until an event says it is back
+        //                  (rearmRestore clears it).
+        @Volatile var notInstalled: Boolean = false
         // The last locale this client refused while provably live (see
         // setLanguageFailed). Describes the client, so forgetClientState clears it.
         @Volatile var refusedLocale: String? = null
@@ -2705,6 +2716,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // (initFinished, afterStartupFailure) is what follows instead.
             if (wrapper.state == 0 && wrapper.tts == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its first start is still pending" }; return }
             if (wrapper.restoreSpent) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): restored once already -- waiting for it to come back" }; return }
+            // NOT INSTALLED ANY MORE (J-21, 2026-12-23): the watchdog asked the
+            // package manager when this engine's init never answered and found it
+            // gone. Waiting for it again is what the clock already proved
+            // pointless; rearmRestore clears the flag the moment an event says the
+            // engine is back.
+            if (wrapper.notInstalled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its package is not installed any more" }; return }
             if (viaSystem) {
                 // The system binds it (see restoreEngine); our binding's view of
                 // the process is not asked. A failure sets processGone again
@@ -2746,7 +2763,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             try { wrapper.stop(); wrapper.shutdown() } catch (_: Exception) {}
             wrapper.tts = null; wrapper.forgetClientState()
             wrapper.voiceName = ""; wrapper.locale = null
-            // THE 30 s WATCHDOG STAYS, and it is not a clock on the speaking path.
+            // THE WATCHDOG STAYS, and it is not a clock on the speaking path.
             // AOSP's initTts returns SUCCESS the moment bindService does and
             // dispatches NOTHING; the init callback comes later, from the
             // connection. A bind that succeeds against a process that never
@@ -2757,21 +2774,41 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the belt to that brace for a callback already queued.
             val cell = arrayOfNulls<TextToSpeech>(1)
             val done = java.util.concurrent.atomic.AtomicBoolean(false)
+            val armedAt = android.os.SystemClock.uptimeMillis()
+            // TWO SILENCES, TWO ANSWERS (J-21, 2026-12-23). The clock is the only
+            // signal the platform gives for a bind that never connects, but it does
+            // not have to be the answer: when it fires, the engine's own package
+            // says which silence this was. An engine that is no longer installed
+            // cannot be restored by waiting for it, so that is not a timeout -- the
+            // wrapper is marked and no later restore tries it until an event says
+            // it is back. An engine that is installed and never connected is the
+            // engine's own failure, and stays a timeout.
             val watchdog = Runnable {
                 if (!done.compareAndSet(false, true)) return@Runnable
                 cell[0]?.let { pendingClients.remove(it) }
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore init never arrived for " + wrapper.pkg + " -- giving that client up")
+                // whenUnknown = true: a query that cannot answer is not evidence
+                // that the engine is gone, and this must not throw a restore away.
+                val installed = EngineFinder.isTtsEngine(applicationContext, wrapper.rawPkg, whenUnknown = true)
+                // An event that arrived while this restore was in flight already
+                // says the engine is reachable (restoreWanted), and that event is
+                // answered below -- so it is not overruled by this query.
+                if (!installed && !wrapper.restoreWanted) wrapper.notInstalled = true
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore init never arrived for " + wrapper.pkg +
+                    " in " + RESTORE_INIT_BOUND_MS + " ms -- " + (if (installed)
+                        "the engine is installed and never connected: giving that client up"
+                    else "its package is not installed any more: not restoring it again until it is"))
                 try { cell[0]?.shutdown() } catch (_: Throwable) {}
                 wrapper.tts = null; wrapper.forgetClientState()
                 wrapper.state = -1
                 wrapper.restoring = false
                 engineSettled()
-                restoreFailed(wrapper, "no answer in 30 s")
+                restoreFailed(wrapper, if (installed) "no answer in " + RESTORE_INIT_BOUND_MS + " ms"
+                                          else "its package is not installed any more")
             }
             try {
-                cell[0] = TextToSpeech(applicationContext, RestoreInitListener(cell, wrapper, done, watchdog), wrapper.rawPkg)
+                cell[0] = TextToSpeech(applicationContext, RestoreInitListener(cell, wrapper, done, watchdog, armedAt), wrapper.rawPkg)
                 if (!done.get()) cell[0]?.let { pendingClients.add(it) }
-                mainHandler.postDelayed(watchdog, 30000L)
+                mainHandler.postDelayed(watchdog, RESTORE_INIT_BOUND_MS)
             } catch (ex: Throwable) {
                 // The constructor reads Settings.Secure, resolves the engine and
                 // calls bindService, so it can throw exactly when the engine is
@@ -2832,6 +2869,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
         wrapper.restoreSpent = false
         wrapper.needRetryUsed = false
+        // An event that says the engine can be reached again also unsays "its
+        // package is gone" (J-21): an install, a process that came back, Easy
+        // Voice being chosen in the settings.
+        wrapper.notInstalled = false
         if (wrapper.restoring) { wrapper.restoreWanted = true; return }
         if (wrapper.state == -1) restoreEngine(wrapper.pkg, why, viaSystem)
     }
@@ -2919,7 +2960,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         private val cell: Array<TextToSpeech?>,
         private val wrapper: EngineWrapper,
         private val done: java.util.concurrent.atomic.AtomicBoolean,
-        private val watchdog: Runnable
+        private val watchdog: Runnable,
+        private val armedAt: Long
     ) : TextToSpeech.OnInitListener {
         // ERROR arrives on a BINDER thread (SystemConnection's onError dispatches
         // inline); everything below is main-thread state.
@@ -2933,6 +2975,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 return
             }
             mainHandler.removeCallbacks(watchdog)
+            // HOW LONG A RESTORE'S INIT ACTUALLY TOOK (J-21): the number the bound
+            // above should be derived from, logged for every restore so a week of
+            // the owner's use can set it instead of the 30 s guess.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "restore init for " + wrapper.pkg + " answered after " + (android.os.SystemClock.uptimeMillis() - armedAt) + " ms")
             cell[0]?.let { pendingClients.remove(it) }
             if (destroyed) { try { cell[0]?.shutdown() } catch (_: Throwable) {}; wrapper.restoring = false; return }
             var failure: String? = null

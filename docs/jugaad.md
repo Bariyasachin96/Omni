@@ -61,9 +61,9 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-22, J-23, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-21, J-24, J-25, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-24, J-25, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
@@ -597,7 +597,49 @@ state machine verbatim from the service and drives it through what an update
 produces; plus a device run with an engine force-stopped between the restore's
 bind and its init.
 **Risk** medium-high.
-**State** PROPOSAL — not coded; needs `tools/verify/restore` and a device.
+**How it is fixed (2026-12-23)** the watchdog is now two answers instead of one.
+When it fires it asks `EngineFinder.isTtsEngine(applicationContext, rawPkg,
+whenUnknown = true)` — the app's own question, "is this still an installed TTS
+engine", and not a deprecated `getPackageInfo`. Gone: `wrapper.notInstalled` is
+set and the failure says *its package is not installed any more*, and
+`restoreEngineMain` refuses every later restore until an event says the engine is
+back (`rearmRestore` clears the flag — an install, a process that came back, Easy
+Voice being chosen). Installed and never connected: unchanged, a timeout, because
+that one is the engine's own failure. `whenUnknown = true` matters: a query that
+cannot answer is not evidence that the engine is gone, and this must not throw a
+restore away. One case is left to the existing machinery: an event that arrived
+while the restore was in flight (`restoreWanted`) is answered by `restoreFailed`
+rather than overruled by the query, so the flag is not set in that case.
+**The bound is named and its measurement is now in place, not guessed.** The 30 s
+is `RESTORE_INIT_BOUND_MS`, used for the `postDelayed` and for the message, and
+`RestoreInitListener` logs the time every restore's init actually took
+("answered after N ms"). Item 3 of the design says to set the bound above the
+slowest legitimate answer after a week of the owner's use; that data does not
+exist yet, so the number is still 30 s and the entry says so rather than pretending
+it was measured.
+**Item 4 was already true, and is recorded rather than changed.** The design said
+a refused engine costs 30 s because "the watchdog is the only thing that can end
+it". It was wrong: `RestoreInitListener.handleInit` ends the restore at once on any
+`status != SUCCESS` with `init answered N`, and has since the listener was
+written. Nothing was changed for it.
+**Evidence, run rather than argued** `tools/verify/restore/run.sh` — the harness
+that lifts this state machine verbatim — grew S24 and S25:
+  S24 installed, never connected: a timeout, and the next event restores it (client 3 built)
+  S24 package gone: `notInstalled` set, the log says "its package is not installed
+      any more", the client is still given up, the wrapper is still -1, and three
+      more restore attempts build nothing; an install event clears it and the
+      restore then works
+  S25 the restore logs "answered after 1200 ms" for an init the harness answered
+      after 1200 ms of its clock
+Every other scenario in that harness still passes. Three negatives were added to
+`gen.py`, each putting one piece of the old behaviour back, and each fails the
+scenario it exists for: `noinstall` (the package manager is never asked) fails 2,
+`nonotinstalled` (the flag does not stop the next restore) fails 1, `notiming`
+(the init's time is not logged) fails 1.
+**Still owed** the device run: an engine force-stopped between the restore's bind
+and its init, and one uninstalled during a restore, on a real update.
+**State** FIXED on this branch, 2026-12-23 (code + harness); the device run still
+owed.
 
 ### J-22 — The scan gives an engine 30 s and one blind retry
 **Where** `EngineFinder.kt:1084` (`postDelayed(timeout, 30000L)`), `:1098-1109`

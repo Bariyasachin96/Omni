@@ -19,8 +19,10 @@ class TextToSpeech(ctx: Any?, val listener: OnInitListener, val pkg: String) {
 object EngineFinder {
     var builtInEngine = "com.google.android.tts"
     var boundTo: String? = null
+    // J-21: the packages the package manager no longer knows about.
+    val gone = HashSet<String>()
     fun boundEngineOf(c: TextToSpeech?, expected: String): String = boundTo ?: expected
-    fun isTtsEngine(ctx: Any, pkg: String) = true
+    fun isTtsEngine(ctx: Any, pkg: String, whenUnknown: Boolean = false) = pkg !in gone
     fun isSelfEngine(pkg: String) = false
     val changeSeq = java.util.concurrent.atomic.AtomicLong(0)
     // the one scan (2026-11-19): the service only asks; whether a scan runs --
@@ -40,6 +42,8 @@ class FakeHandler {
     fun fireAll() { val l = ArrayList(delayed); delayed.clear(); for (r in l) r.run() }
 }
 object Looper { object Main { val isCurrentThread = true }; fun getMainLooper() = Main }
+// J-21: the clock the restore's bound and its own timing are measured on.
+object SystemClock { var now = 0L; fun uptimeMillis() = now }
 
 class Svc {
     val enginePool = ArrayList<EngineWrapper>()
@@ -117,6 +121,7 @@ class Svc {
         var processGone = false
         var restoreWanted = false
         var needRetryUsed = false
+        var notInstalled = false
         fun stop() {}
         fun shutdown() { tts?.shutdown() }
         fun forgetClientState() {}
@@ -129,7 +134,11 @@ fun check(name: String, ok: Boolean, extra: String = "") { println((if (ok) "ok 
 // A scenario that throws (an index past the clients built, because a restore
 // that should have happened did not) counts as a failure and the rest still run.
 fun scenario(body: () -> Unit) { try { body() } catch (e: Throwable) { println("FAIL scenario threw " + e); bad++ } }
-fun fresh(): Svc { TextToSpeech.built.clear(); EngineFinder.boundTo = null; EngineFinder.changeSeq.set(0); EngineFinder.scanAsks = 0; return Svc() }
+fun fresh(): Svc {
+    TextToSpeech.built.clear(); EngineFinder.boundTo = null; EngineFinder.changeSeq.set(0); EngineFinder.scanAsks = 0
+    EngineFinder.gone.clear(); SystemClock.now = 0L; EasyVoiceLogger.lines.clear()
+    return Svc()
+}
 const val G = "com.google.android.tts"
 
 fun main() {
@@ -471,6 +480,53 @@ fun main() {
         check("S23 before the walk: no client built, nothing bound", TextToSpeech.built.isEmpty() && s.binds.isEmpty(), "built=${TextToSpeech.built.map { it.pkg }} binds=${s.binds}")
         s.initDone = true; s.walkList = arrayListOf(G); s.startNextInitEngine()
         check("S23 the walk builds the engine once", TextToSpeech.built.size == 1 && s.enginePool.size == 1, "built=${TextToSpeech.built.size}")
+    }
+    // S24 (J-21, 2026-12-23): an init that never answers is TWO silences, and the
+    // clock is the only signal the platform gives for either. The package manager
+    // says which one it was.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
+        s.mainHandler.fireAll()                                                       // first start silent -> a restore
+        s.mainHandler.fireAll()                                                       // the RESTORE's bound fires
+        val w = s.enginePool[0]
+        check("S24 installed and never connected: a timeout, and an event still restores it",
+            w.state == -1 && !w.notInstalled && EasyVoiceLogger.lines.any { it.contains("installed and never connected") },
+            "state=${w.state} notInstalled=${w.notInstalled}")
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
+        check("S24 that engine is restored by the next event", TextToSpeech.built.size == 3, "clients=${TextToSpeech.built.size}")
+    }
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
+        s.mainHandler.fireAll()                                                       // first start silent -> a restore
+        EngineFinder.gone.add(G)                                                      // uninstalled while it never answered
+        s.mainHandler.fireAll()                                                       // the RESTORE's bound fires
+        val w = s.enginePool[0]
+        check("S24 not installed: said so, instead of 'no answer in 30 s'",
+            w.notInstalled && EasyVoiceLogger.lines.any { it.contains("not installed any more") },
+            "notInstalled=${w.notInstalled} lines=${EasyVoiceLogger.lines}")
+        check("S24 not installed: the client is still given up, the wrapper still -1",
+            TextToSpeech.built[1].shut && w.state == -1 && !w.restoring,
+            "shut=${TextToSpeech.built[1].shut} state=${w.state}")
+        repeat(3) { s.recoverEngineNotReadyMain(G); s.restoreEngineMain(G, "test") }
+        check("S24 not installed: no later restore tries it", TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size}")
+        s.enginePackageChanged(w, "replaced")                                         // an event: it is back
+        check("S24 an install event clears it and restores", !w.notInstalled && TextToSpeech.built.size == 3,
+            "clients=${TextToSpeech.built.size}")
+        TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
+        check("S24 and that restore works", w.state == 2, "state=${w.state}")
+    }
+    // S25 (J-21): the time a restore's init takes is logged, so the 30 s can be
+    // measured instead of guessed.
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
+        s.mainHandler.fireAll()                                                       // first start silent -> a restore
+        SystemClock.now = 1200
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S25 the restore logs how long its init took",
+            EasyVoiceLogger.lines.any { it.contains("answered after 1200 ms") }, "lines=${EasyVoiceLogger.lines}")
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
