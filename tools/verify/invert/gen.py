@@ -53,15 +53,13 @@ FUNS = ["setLanguageFailed", "clientIsDead", "buyRestore", "clientListsNoVoices"
         "isSameEnginePkg", "walkPending", "appEngineUsable", "findAppBackup"]
 body = "\n".join(fun(n) for n in FUNS)
 
-# THE RELEASE IS NOT THIS HARNESS'S SUBJECT (2026-12-24). setLanguageFailed calls releaseHeldEngine, and these
-# scenarios measure the decision that follows it, so the stand-in answers "not released" and the path they were
-# written for is the path they still measure. NOTHING ELSE COMPILES THE RELEASE: it is proven by the app's own
-# build and by no scenario yet - a scenario for it is owed, and docs/DELETION-PLAN-restore-and-keepalive.md says so.
-RELEASE_STAND_IN = """
-// the release, as this harness sees it: it never fires, so the decision after it is the one measured here.
-fun releaseHeldEngine(pkg: String, why: String): Boolean = false
-"""
-body = body + "\n" + RELEASE_STAND_IN
+# THE RELEASE IS LIFTED HERE, NOT STOOD IN FOR (2026-12-24). This is the harness whose subject is the refusal and
+# what follows it, so the release is the real function and the driver carries the four things it touches: the
+# started set, the component map, the binding map and stopService. invert and prefetch keep a stand-in because
+# their scenarios end where this one begins.
+body = body + "\n" + fun("releaseHeldEngine") + "\n" + fun("alreadyReleasedThisEngine")
+body = body + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()'
+body = body.replace("stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))", "stopService(pkg)")
 
 body = body.replace("private fun", "fun").replace("LangStore.AppLangVoice", "AppVoice")
 sites = """
@@ -98,6 +96,9 @@ body += "\n" + sites
 # Negatives: each puts back one piece of the old behaviour, or breaks one piece
 # of the new; a scenario must then FAIL.
 NEGS = {
+    # the release fires again on the same engine (2026-12-24): S31b must fail
+    "noreleaseguard": [("        val released = releasedInstance[pkg] ?: return false\n        val held = engineServiceBinders[pkg] ?: return false\n        return held === released",
+                        "        return false")],
     # every failure moves the setting again (the code before 2026-11-12)
     "always": [("!walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&\n            failureIsLasting(rawPkg, kind)",
                 "!walkPending(rawPkg)")],

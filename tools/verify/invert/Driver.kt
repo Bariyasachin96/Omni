@@ -55,6 +55,15 @@ class Svc {
     val FAIL_SPEAK = 2
     var modeInt = 4
     val enginePool = ArrayList<EngineWrapper>()
+    // WHAT THE RELEASE TOUCHES (2026-12-24): the service we started, the component we resolved, the binding we
+    // hold, and the call that stops a started service. The release is lifted whole into this harness, so these
+    // are the only fakes it needs - and `stops` is how a scenario sees that it fired.
+    val engineServicesStarted = HashSet<String>()
+    val engineComponents = HashMap<String, String>()
+    val engineServiceBinders = HashMap<String, Any>()
+    val stops = ArrayList<String>()
+    fun unbindEngineKeepAlive(pkg: String) { engineServiceBinders.remove(pkg) }
+    fun stopService(pkg: String) { stops.add(pkg) }
     var walkList = ArrayList<String>()
     var initializingIndex = 0
     var voiceLoadFailed = false
@@ -301,6 +310,44 @@ fun main() {
         expect("S29 Hindi loading, in another spelling, ends it", w.refusedLocale == null && !w.refusedLasting && w.refusedIso3 == null)
         s.refused(w, -2)
         expect("S30 the next refusal asks the engine: it has a Hindi voice now, not lasting", !s.voiceLoadLasting && !w.refusedLasting)
+    }
+
+    // S31-S31c (2026-12-24): THE RELEASE. An engine that answers with an EMPTY voice list is let go of - its
+    // client, the service we started, our binding - and the guard is which engine it was, not how long ago.
+    run {   // S31: the first empty list releases
+        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
+        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        expect("S31 an empty voice list releases the engine", s.stops.contains(A), "stops=${s.stops}")
+        expect("S31 the binding is released", !s.engineServiceBinders.containsKey(A))
+        expect("S31 the started flag is cleared", !s.engineServicesStarted.contains(A))
+    }
+    run {   // S31b: the same instance answering again is not released again
+        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
+        val instance = Any()
+        s.engineServiceBinders[A] = instance; s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        s.engineServiceBinders[A] = instance          // our unbind did not take it away: the same engine
+        s.refused(w, -2)
+        // the guard is what leaves the binding alone: a release would remove it again
+        expect("S31b the same engine is not released twice", s.engineServiceBinders[A] === instance,
+            "binding=${s.engineServiceBinders[A]}")
+    }
+    run {   // S31c: a new instance is a new question
+        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
+        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        // the system created a fresh engine, and its connect started the service again - so the second
+        // release has the same two things to do as the first
+        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        expect("S31c a fresh engine instance is released again", s.stops.count { it == A } == 2, "stops=${s.stops}")
+    }
+    run {   // S31d: a list that could not be read is not evidence, so nothing is released
+        val s = fresh(); val w = s.wrap(A, voices = null)
+        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        expect("S31d no release on a list that could not be read", s.stops.isEmpty(), "stops=${s.stops}")
     }
 
     // ---- every combination, against the rule written out independently ----
