@@ -31,7 +31,7 @@ def lift(path):
         if "{" in head and head.rstrip().endswith("}"): return head
         return block(i)
     parsed = "private class ParsedVoices(" in text   # 2026-11-20: the list's lookups, lifted as one piece
-    FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "loadVoiceImpl", "loadLanguageByVoice",
+    FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "loadVoiceImpl",
             "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if parsed else ["voiceEntries"]) + ["parseVoiceNameAsLocale",
             "parseVoiceNameAsLocaleUncached", "isSameEnginePkg", "normPkg", "nullableIso3",
             "nullableIso3Country", "localeIso3", "localeMatches"]

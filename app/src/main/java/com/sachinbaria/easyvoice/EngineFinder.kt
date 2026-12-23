@@ -836,40 +836,6 @@ object EngineFinder {
         }
         return byName[name]
     }
-    // THE VOICE FOR A LANGUAGE, CHOSEN FROM THE SCAN (owner, 2026-12-23, via main: "everything in the whole
-    // application should use the official way"). There is no client API that answers "what is the engine's
-    // default voice for this locale": getDefaultVoiceNameFor lives on ITextToSpeechService and on
-    // TextToSpeechService (the engine's side), not on TextToSpeech; getDefaultVoice() answers only for the
-    // engine's default language; and getVoices() carries no marker saying which voice is the default. So the
-    // app chooses, from the record it already holds - and setVoice's single loadVoice binder call cannot
-    // contradict itself the way setLanguage's four calls can.
-    //
-    // THE ORDER IS THE ONE THE VOICE LIST SHOWS AND THE ONE A BLIND USER WOULD PICK: a voice that works
-    // without a network first, then the highest quality, then the lowest latency, then the name so the same
-    // record always answers the same voice. A language with no recorded voice answers null and the caller
-    // asks the engine for its default instead.
-    @JvmStatic fun bestVoiceFor(pkg: String, locale: java.util.Locale): android.speech.tts.Voice? {
-        val known = knownVoices[pkg] ?: return null
-        // NO ELVIS HERE (2026-12-23): cachedIso3Language() is declared non-null and throws when the locale has no
-        // three-letter code, so "?: return null" is dead code and -Werror rejects it. A language that cannot be
-        // named answers "no recorded voice" rather than taking the load path down with it.
-        val lang = try { locale.cachedIso3Language() } catch (_: Exception) { return null }
-        var best: ScanMemory.SavedVoice? = null
-        for (saved in known) {
-            val savedLang = try { saved.locale.cachedIso3Language() } catch (_: Exception) { continue }
-            if (savedLang != lang) continue
-            val held = best
-            if (held == null || betterVoice(saved, held)) best = saved
-        }
-        val pick = best ?: return null
-        return android.speech.tts.Voice(pick.name, pick.locale, pick.quality, pick.latency, pick.network, HashSet())
-    }
-    private fun betterVoice(a: ScanMemory.SavedVoice, b: ScanMemory.SavedVoice): Boolean {
-        if (a.network != b.network) return !a.network
-        if (a.quality != b.quality) return a.quality > b.quality
-        if (a.latency != b.latency) return a.latency < b.latency
-        return a.name < b.name
-    }
     // THE SAVED SCAN, BACK IN MEMORY AS THE PROCESS STARTS (owner, 2026-11-19).
     // LangStore.preload reads the settings file off the main thread the moment
     // the process starts and hands the saved scan here, still off it: it is
