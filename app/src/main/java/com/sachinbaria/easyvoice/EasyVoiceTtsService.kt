@@ -580,34 +580,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Cancelled in onDestroy: structured concurrency, not a GlobalScope launch.
     private val backgroundWork = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
-    // THE VERSION IN THAT LOG LINE COMES FROM THE BUILD (2026-09-24). It used to be
-    // c3.a0.a/b/c ported: ask PackageManager for our OWN PackageInfo -- a binder
-    // call, and an API-33 branch for PackageInfoFlags -- with "Unknown" / -1 for
-    // a lookup that cannot fail for the package asking about itself.
-    // BuildConfig.VERSION_NAME / VERSION_CODE are written by AGP from the same
-    // versionName / versionCode in app/build.gradle.kts, so the line prints the
-    // same two values, the way the About screen already reads them.
-    // "SHOW PERSISTENT NOTIFICATION" TAKES EFFECT THE MOMENT IT IS SWITCHED ON
-    // (2026-09-24). It used to wait for the next utterance, which is in the
-    // background, where Android 12+ may refuse a foreground start -- so the one
-    // setting that keeps Easy Voice alive through Clear all and battery
-    // optimization could stay off without a word. The app's screens now send a
-    // start (applyForegroundSetting) while they are showing, and Android lets an
-    // app on screen start its foreground service. Switched off, the foreground
-    // is dropped.
-    //
-    // THE START IS NO LONGER UNDONE WHEN THE SWITCH IS OFF (2026-11-11). It was
-    // (stopSelf), so that "off" meant "only as long as the system keeps us
-    // bound". The service now keeps itself started while it is in use
-    // (keepStarted, above), because the start is what makes Android restart it
-    // after a kill; the switch decides only the FOREGROUND state and its
-    // notification. Android ends the start itself once nothing uses us.
-    //
-    // Three kinds of start arrive here: a screen's (applyForegroundSetting), ours
-    // (ACTION_KEEP_STARTED) and Android's restart after a kill (intent == null:
-    // START_STICKY with no pending start). Only a screen's clears an earlier
-    // foreground refusal -- Android lets a screen in front start the foreground
-    // service; for the other two onCreate has just tried, from the background.
+    // Three kinds of start arrive here: a screen's, ours (ACTION_KEEP_STARTED),
+    // and Android's restart after a kill (intent == null). Only a screen's clears
+    // an earlier foreground refusal. Switching the notification off drops the
+    // foreground only, never the start: the start is what Android restarts us on.
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
         keptStarted = true
         try {
