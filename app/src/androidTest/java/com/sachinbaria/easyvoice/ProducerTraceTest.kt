@@ -114,6 +114,8 @@ class ProducerTraceTest {
         log("hold took " + (System.currentTimeMillis() - holdStart) + " ms, and the request is made " +
             "after the hold has finished, not after a sleep")
         memory("after the held load")
+        Thread.sleep(3000)
+        memory("after the held load, settled")
         SynthTrace.clear()
         speak("held-label", texts.getValue("label"), 2 * 60 * 1000)
         assertNothingLoadedOnTheRequest("held-label")
@@ -139,6 +141,11 @@ class ProducerTraceTest {
             // alone would prove something the app never does.
             holdAndWait(listOf(voiceKey, second))
             memory("after a SECOND held voice (" + second + ")")
+            // AND AGAIN AFTER A SETTLE: the first reading is taken the instant the hold
+            // finishes, when ONNX Runtime's arena for the new voice may still be growing.
+            // The two together are what say whether a per-voice cost is real or a snapshot.
+            Thread.sleep(3000)
+            memory("after a SECOND held voice, settled (" + second + ")")
             SynthTrace.clear()
             log("== second held voice, first utterance")
             speak("held-second", texts.getValue("label"), 2 * 60 * 1000, second)

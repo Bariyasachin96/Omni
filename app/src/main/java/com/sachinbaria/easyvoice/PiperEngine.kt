@@ -1306,13 +1306,21 @@ object PiperEngine {
     // own pressure signal (this service hears them in onTrimMemory).
     //
     // MEASURED, THEN CHOSEN AGAINST THE TRADE ABOVE - not against "what fits". The measurement
-    // (tools/verify/producertrace, producer-out/*.txt on this branch) gives one voice's PSS
-    // cost on two Android images; the budget is that cost times the number of languages a
-    // reader realistically alternates between in one stretch of reading, with headroom, and
-    // it stays under the point where the process would start to look like a candidate for
-    // reclaim on a 4 GB phone. One constant, so raising it is a deliberate act with this
-    // paragraph in front of whoever raises it.
-    private const val HELD_BUDGET_BYTES = 200L * 1024 * 1024
+    // (ProducerTraceTest, producer-out/*.txt on this branch, API 30 and API 34) is:
+    //   the FIRST held voice      +62 MB / +64 MB PSS  (native +72 / +73 MB)
+    //   a SECOND voice beside it  +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB
+    // and the second is the number that matters, because a reader with two languages holds
+    // two. It is larger than the first because the first voice's ONNX Runtime arena has room
+    // to spare and the second cannot share it, so each further voice is nearer 100-180 MB than
+    // 60. The earlier 200 MB here was set from a reading taken while the second voice's load
+    // was still in flight, which is why it was too small (2026-12-23: the hold path was fixed
+    // to wait for the load, and the honest figure came out at once).
+    //
+    // 400 MB is two voices measured, plus room for a third inside the budget rather than
+    // against it, on a 4 GB phone where the app's own baseline is about 200 MB: the process
+    // sits around 400-600 MB with three voices, which that device keeps. It is one constant,
+    // so raising it is a deliberate act with this paragraph in front of whoever raises it.
+    private const val HELD_BUDGET_BYTES = 400L * 1024 * 1024
     private val heldOrder = java.util.ArrayDeque<String>()
     private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
     private fun markHeld(key: String) = synchronized(heldOrder) {
@@ -1364,6 +1372,22 @@ object PiperEngine {
                     }
                     val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
                     val nativeCost = (android.os.Debug.getNativeHeapAllocatedSize() - nativeBefore).coerceAtLeast(0L)
+                    // WHAT DOES NOT FIT IS NOT KEPT (2026-12-23). Checking the budget only
+                    // BEFORE a load let a voice past it: the second voice costs 123-182 MB,
+                    // so a 200 MB budget admitted it at "spent 62" and the process ended at
+                    // 433 MB. A budget that can be overshot by a voice and a half is not a
+                    // budget. So the voice is loaded, measured, and closed again if it would
+                    // take the set past the limit, and it is named as not held. The load is
+                    // paid once at start; the memory is not paid for the life of the process.
+                    if (spent > 0L && spent + cost > HELD_BUDGET_BYTES) {
+                        closeVoice(key)
+                        skipped.add(key)
+                        EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                            "piper hold " + key + ": " + (cost / 1048576L) + " MB would take the held set to " +
+                                ((spent + cost) / 1048576L) + " MB of " + (HELD_BUDGET_BYTES / 1048576L) +
+                                " MB, so it is not held")
+                        continue
+                    }
                     spent += cost
                     markHeld(key)
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG,
