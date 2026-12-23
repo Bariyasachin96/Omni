@@ -2195,7 +2195,7 @@ It is ordered service first, because that is where tonight's damage was, then th
 | 8 | the one-line `launcherApps` wrapper beside the member that does the work | `PerAppScreens.kt:111`, `:131` | DONE - `61cc129b` |
 | 9 | the 7,279-line service class itself | `EasyVoiceTtsService.kt` | STRUCTURAL - not started, at the owner's and main's instruction |
 | 10 | the `isLatinCommonInherited` alias that only forwarded to `UnicodeTables` | `EasyVoiceTtsService.kt:3982` | DONE - `a9e942ca` |
-| 11 | `loadedCodes`, the duplicate-row guard for a pre-2026-11-04 build | `LangStore.kt:241-247` | WAITING ON THE OWNER (same question as 1: any install from before 2026-11-04?) |
+| 11 | `loadedCodes`, the duplicate-row guard for a pre-2026-11-04 build | `LangStore.kt` (removed) | DONE (2026-12-24) - same ruling as 1: default deletion, and a duplicate row on a pre-2026-11-04 install is the cost he accepted |
 | 12 | 17 `Build.VERSION.SDK_INT` branches (7 in the service, 3 in `InAppPlayer`, 2 in `AudioFocus`, one each in six other files) | `app/` | OWNER DECISION - a minSdk question, not a tidy-up |
 | 13 | `sender/` | `sender/` | NOTHING - 578 lines, three files, no compatibility branches, no duplicated rules |
 

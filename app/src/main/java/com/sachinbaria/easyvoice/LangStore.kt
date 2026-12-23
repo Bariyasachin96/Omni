@@ -238,14 +238,9 @@ object LangStore {
         //   two "keep the previous state" early returns -- e0 always clears and
         //     replaces, even with nothing parsed.
         var index = 0
-        // An older build could save one code twice (two rows of one language, see
-        // rebuildFromScan); both rows read the same keys, so the second is the
-        // first again and is skipped.
-        val loadedCodes = HashSet<String>()
         while (true) {
             val iso = settings[stringPreferencesKey("language_$index")] ?: ""
             if (iso.isEmpty()) break
-            if (!loadedCodes.add(iso.lowercase(java.util.Locale.ROOT))) { index++; continue }
             val speed = settings[intPreferencesKey(iso + "_speed")] ?: 100
             val pitch = settings[intPreferencesKey(iso + "_pitch")] ?: 100
             val volume = settings[intPreferencesKey(iso + "_volume")] ?: 100
