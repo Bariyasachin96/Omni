@@ -57,5 +57,10 @@ xz -T1 -0 -c "$WORK/changed.zip" > "$WORK/changed.xz"
 cp "$HERE/Driver.kt" "$WORK/Driver.kt"
 "$KOTLINC" -nowarn -cp "$XZ:$OKIO" "$WORK/Unpack.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). Without
+# it the gate would unpack and verify the whole eSpeak tree, and a mismatch would
+# read as a compile failure.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
 java -Dev.piperlib="$HOST/libpiperhost.so" -cp "$WORK/check.jar:$XZ:$OKIO" com.sachinbaria.easyvoice.DriverKt \
   "$ASSET" "$WORK/unpacked" "$WORK" "$WORK/changed.xz" ${EV_REFERENCE:+"$EV_REFERENCE"} 2>&1 | grep -v -e JAVA_TOOL -e '^Picked up'
