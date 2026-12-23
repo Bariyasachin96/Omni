@@ -1193,6 +1193,85 @@ dump_logcat stub-mid-update
   fi
   no_crash stub-uninstalled
 dump_logcat stub-uninstalled
+
+  # ---- 8. THE CLIENT REFUSES, IS REFRESHED, AND THE NEXT SENTENCE SPEAKS -----
+  # THE PROOF WINDOW OWED SINCE THE RESTORE BUDGET WAS DELETED (owner, 2026-12-23: "whatever happens -- update,
+  # or restore, or closed, or anything at all -- the client should restore again, meaning refresh again"). The
+  # stub's `stale` mode answers an EMPTY voice list on a NEW client's first reads and its voice after that, so a
+  # fresh client refuses once on its own: refuse -> refresh -> speak happens, and it happens AGAIN on the client
+  # that refresh built, which is exactly the case the old budget made impossible.
+  say ""
+  say "== 8. stub-stale: the client refuses, the app refreshes it, the next sentence speaks, and a second refusal refreshes again"
+  say "  stub mode: $(stub_mode stale)"
+  adb logcat -c || true
+  app_stop
+  app_launch stub-stale
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-stale; fi
+  wait_scan_published 240 "$scans_before" || true
+  mem_read "$OUT/memory-stub-stale.pb"
+  if list_saved "$OUT/memory-stub-stale.pb" && mem_engines "$OUT/memory-stub-stale.pb" | grep -qx "$STUB"; then
+    say "  the app lists the stub engine"
+  else
+    say "  FAIL: the app does not list the stub engine in this window, so nothing here measured the restore path"
+    fails="$fails stub-stale-engine-not-listed;"
+  fi
+  speak_probe stub-stale
+  # THE REFRESH IS THE APP'S OWN LINE, AND THE SECOND ONE IS THE POINT: one refresh would also happen on the tree
+  # that still had the budget, so a window that stopped at one would pass there and prove nothing.
+  if wait_log_line "the client is refreshed" 150; then
+    say "  the app named the refresh:"
+    adb logcat -d -s EasyVoice:E 2>/dev/null | grep -F "the client is refreshed" | tail -2 | sed 's/^/    /'
+  else
+    say "  FAIL: no refresh line in 150 s after a refusal the stub produced on purpose"
+    fails="$fails stub-stale-no-refresh;"
+  fi
+  refreshes=$(adb logcat -d -s EasyVoice:E 2>/dev/null | grep -cF "the client is refreshed" || true)
+  if [ "${refreshes:-0}" -ge 2 ]; then
+    say "  the SECOND refusal refreshed the client again ($refreshes refreshes in this window)"
+  else
+    say "  FAIL: only ${refreshes:-0} refresh(es) after the second refusal -- a spent budget is back, or the refresh is a one-off"
+    fails="$fails stub-stale-the-second-refusal-did-not-refresh;"
+  fi
+  # A REFRESH THAT DID NOT REPLACE THE CLIENT IS A LOG LINE, NOT A RESTORE. The stub logs the caller's pid on
+  # every voice-list read, so two pids mean two clients were really built and asked.
+  stub_pids=$(adb logcat -d -s StubTtsEngine:I 2>/dev/null | grep -o 'from pid [0-9]*' | awk '{print $3}' | sort -u | grep -c . || true)
+  if [ "${stub_pids:-0}" -ge 2 ]; then
+    say "  the stub was asked by $stub_pids different client processes, so a client was really replaced"
+  else
+    say "  FAIL: the stub was asked by ${stub_pids:-0} client process(es); the refresh did not build a new client"
+    fails="$fails stub-stale-the-client-was-not-replaced;"
+  fi
+  no_crash stub-stale
+dump_logcat stub-stale
+
+  # ---- 9. THE ENGINE SAYS AVAILABLE AND THE CLIENT REFUSES (THE OWNER'S OWN SHAPE) ----
+  # His 1185 log: isLanguageAvailable = 0 and setLanguage = -2 from the same client, nine times in 22 s. The
+  # stub's `mismatch` mode reproduces it exactly - the language is available and the list holds a voice the
+  # platform does not ask for - so this window is his fault, not a simulation of a different one.
+  say ""
+  say "== 9. stub-mismatch: the engine says the language is available and the client refuses it -- the app refreshes the client"
+  say "  stub mode: $(stub_mode mismatch)"
+  adb logcat -c || true
+  app_stop
+  app_launch stub-mismatch
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mismatch; fi
+  wait_scan_published 240 "$scans_before" || true
+  speak_probe stub-mismatch
+  if wait_log_line "while isLanguageAvailable" 150; then
+    say "  the app named his shape - available, and refused:"
+    adb logcat -d -s EasyVoice:E 2>/dev/null | grep -F "while isLanguageAvailable" | tail -1 | sed 's/^/    /'
+  else
+    say "  NOTE: no 'while isLanguageAvailable' line in 150 s (reported, not failed: the probe may not have reached that path in this window)"
+    notes="$notes stub-mismatch-the-available-and-refused-line-was-not-seen;"
+  fi
+  if adb logcat -d -s EasyVoice:E 2>/dev/null | grep -qF "the client is refreshed"; then
+    say "  the app refreshed the client on that refusal"
+  else
+    say "  FAIL: the app did not refresh a client that refuses a language the engine says is available"
+    fails="$fails stub-mismatch-no-refresh;"
+  fi
+  no_crash stub-mismatch
+dump_logcat stub-mismatch
 fi
 
 # ---- the verdict -----------------------------------------------------------
