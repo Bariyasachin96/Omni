@@ -1110,6 +1110,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // broke it again). Now every refusal that names a stale client asks for the one restore path, and the only
     // guard left is the coalescing inside it (restoring, restoreWanted), which stops two refreshes at the same
     // instant rather than counting them.
+    // THE THREE TRIGGERS ARE NAMED IN THE LOG (owner via main, 2026-12-23), because his next log has to say WHICH one
+    // his phone is on instead of us inferring it from a build that works: refresh[ask-refused] - the engine refused the
+    // language it says is available; refresh[spoke-nothing] - the sentence did not speak on a client that answers every
+    // call; refresh[stale-client] - the language loaded and the client lists no voices at all.
     private fun buyRestore(wrapper: EngineWrapper, evidence: String) {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + evidence + " -- the engine is fine and" +
             " the client is stale, so the client is refreshed")
@@ -1125,7 +1129,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // REFUSAL branch only, so a client that answers SUCCESS and lists nothing - the owner's shape, which
         // 1181 did not fix - was never tested. The question is asked here, once, for every way a language loads.
         if (!clientListsNoVoices(wrapper)) return
-        buyRestore(wrapper, "setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all")
+        buyRestore(wrapper, "refresh[stale-client] setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all")
     }
     private fun setLanguageFailed(wrapper: EngineWrapper, locale: java.util.Locale, result: Int?) {
         voiceLoadFailed = true
@@ -1232,7 +1236,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // client ended up with no voice at all" - a client to replace, not an engine to blame. It comes
                 // BEFORE the empty-list test because his list is NOT empty.
                 if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
-                    buyRestore(wrapper, "setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
+                    buyRestore(wrapper, "refresh[ask-refused] setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
                         " (the engine says available, the client refuses: its list is stale)")
                     return
                 }
@@ -1331,7 +1335,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // one refresh per client at a time, and the utterance that failed is handed on as before.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " while it is connected and" +
                     " answering -- the client is stale, so it is refreshed")
-                buyRestore(wrapper, why + " while the engine answers")
+                buyRestore(wrapper, "refresh[spoke-nothing] " + why + " while the engine answers")
                 return
             }
             clientIsDead(wrapper, why + " and the engine does not answer")
