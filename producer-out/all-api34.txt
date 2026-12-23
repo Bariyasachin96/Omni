@@ -1,0 +1,62 @@
+I/System.out( 4729): PRODUCER service path: init status 0
+I/System.out( 4729): PRODUCER service path: setLanguage -> -2
+I/System.out( 4729): PRODUCER == service-label
+I/System.out( 4729): PRODUCER service-label: service onStart=-1 ms onDone=31 ms error=0
+I/System.out( 4729): PRODUCER == service-long
+I/System.out( 4729): PRODUCER service-long: service onStart=-1 ms onDone=2 ms error=0
+I/System.out( 4729): PRODUCER warmup: onStart=553 ms onDone=1284 ms error=-1
+I/System.out( 4729): PRODUCER split: yes
+I/System.out( 4729): PRODUCER cores 2, heap max 192 MB, sdk 34, abis x86_64,arm64-v8a
+I/System.out( 4729): PRODUCER memory before any load: pss 201 MB, java heap 13 MB of 192 MB, native allocated 15 MB, VmRSS:	  282232 kB
+I/EasyVoice( 4729): piper load en_US-amy-low: wall 369 ms, encoder 367 ms, decoder 29 ms; one after the other would be 396 ms
+I/System.out( 4729): PRODUCER == held voice, first utterance (nothing is cold: the voice was loaded at hold)
+I/System.out( 4729): PRODUCER hold to first utterance: 5001 ms of waiting before the request
+I/System.out( 4729): PRODUCER memory after the held load: pss 265 MB, java heap 13 MB of 192 MB, native allocated 88 MB, VmRSS:	  347012 kB
+I/EasyVoice( 4729): synth held-label: total 298 ms engine@0 loaded@0 phonemes@2 pieces@2 enc@182 dec@246x2 begin@250 deliver@256x2 enc:n1/t179/max179 dec:n2/t101/max63 track:n1/t0/max0 hand:n2/t6/max6 deliver:n2/t13/max10 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.083] [chunk 21f 5376s r 0.066]
+I/System.out( 4729): PRODUCER held-label: onStart=250 ms onDone=1077 ms error=-1
+I/System.out( 4729): PRODUCER == warm label 1
+I/EasyVoice( 4729): synth label-1: total 173 ms engine@0 loaded@0 phonemes@0 pieces@0 enc@39 dec@118x2 begin@121 deliver@122x2 enc:n1/t38/max38 dec:n2/t127/max78 track:n1/t0/max0 hand:n2/t0/max0 deliver:n2/t4/max3 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.102] [chunk 20f 5120s r 0.086]
+I/System.out( 4729): PRODUCER label-1: onStart=122 ms onDone=969 ms error=-1
+I/System.out( 4729): PRODUCER == warm sentence 1
+I/EasyVoice( 4729): synth sentence-1: total 847 ms engine@0 loaded@0 phonemes@1 pieces@1 enc@231 dec@417x4 deliver@417x4 begin@420 enc:n1/t229/max229 dec:n4/t609/max198 hand:n4/t0/max0 deliver:n4/t2/max1 track:n1/t0/max0 [prio -16 cores 2] [pieces 1 chars 44] [chunk 32f 8192s r 0.242] [chunk 33f 8448s r 0.191] [chunk 105f 26880s r 0.080] [chunk 36f 9216s r 0.062]
+I/System.out( 4729): PRODUCER sentence-1: onStart=421 ms onDone=3744 ms error=-1
+I/System.out( 4729): PRODUCER == warm paragraph 1
+I/EasyVoice( 4729): synth paragraph-1: total 2539 ms engine@0 loaded@0 phonemes@9 pieces@11 enc@152x3 dec@210x8 deliver@210x8 begin@211 enc:n3/t594/max268 dec:n8/t1913/max473 hand:n8/t0/max0 deliver:n8/t10/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 3 chars 353] [chunk 32f 8192s r 0.075] [chunk 181f 46336s r 0.080] [chunk 64f 16384s r 0.070] [chunk 256f 65536s r 0.106] [chunk 121f 30976s r 0.089] [chunk 256f 65536s r 0.109] [chunk 256f 65536s r 0.071] [chunk 39f 9984s r 0.046]
+I/System.out( 4729): PRODUCER paragraph-1: onStart=212 ms onDone=19525 ms error=-1
+I/System.out( 4729): PRODUCER == warm long 1
+I/EasyVoice( 4729): synth long-1: total 2857 ms engine@0 loaded@0 phonemes@14 pieces@19 enc@104x8 dec@146x16 deliver@147x16 begin@147 enc:n8/t840/max179 dec:n16/t1950/max297 hand:n16/t0/max0 deliver:n16/t23/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 8 chars 740] [chunk 32f 8192s r 0.054] [chunk 242f 61952s r 0.041] [chunk 256f 65536s r 0.039] [chunk 112f 28672s r 0.041] [chunk 256f 65536s r 0.040] [chunk 24f 6144s r 0.040] [chunk 256f 65536s r 0.068] [chunk 105f 26880s r 0.040] [chunk 256f 65536s r 0.041] [chunk 28f 7168s r 0.041] [chunk 256f 65536s r 0.037] [chunk 111f 28416s r 0.038] [chunk 256f 65536s r 0.038] [chunk 24f 6144s r 0.053] [chunk 256f 65536s r 0.040] [chunk 116f 29696s r 0.050]
+I/System.out( 4729): PRODUCER long-1: onStart=147 ms onDone=41560 ms error=-1
+I/System.out( 4729): PRODUCER == warm label 2
+I/EasyVoice( 4729): synth label-2: total 80 ms engine@0 loaded@0 phonemes@0 pieces@0 enc@22 dec@55x2 deliver@55x2 begin@56 enc:n1/t21/max21 dec:n2/t56/max32 hand:n2/t0/max0 deliver:n2/t0/max0 track:n1/t0/max0 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.042] [chunk 21f 5376s r 0.041]
+I/System.out( 4729): PRODUCER label-2: onStart=56 ms onDone=928 ms error=-1
+I/System.out( 4729): PRODUCER == warm sentence 2
+I/EasyVoice( 4729): synth sentence-2: total 236 ms engine@0 loaded@0 phonemes@1 pieces@2 enc@60 dec@93x2 deliver@94x2 begin@94 enc:n1/t58/max58 dec:n2/t172/max139 hand:n2/t0/max0 deliver:n2/t2/max2 track:n1/t0/max0 [prio -16 cores 2] [pieces 1 chars 44] [chunk 32f 8192s r 0.043] [chunk 181f 46336s r 0.044]
+I/System.out( 4729): PRODUCER sentence-2: onStart=94 ms onDone=3532 ms error=-1
+I/System.out( 4729): PRODUCER == warm paragraph 2
+I/EasyVoice( 4729): synth paragraph-2: total 1193 ms engine@0 loaded@0 phonemes@7 pieces@9 enc@87x3 dec@122x7 deliver@123x7 begin@123 enc:n3/t342/max156 dec:n7/t821/max174 hand:n7/t0/max0 deliver:n7/t10/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 3 chars 353] [chunk 32f 8192s r 0.046] [chunk 253f 64768s r 0.041] [chunk 256f 65536s r 0.039] [chunk 123f 31488s r 0.038] [chunk 256f 65536s r 0.036] [chunk 256f 65536s r 0.036] [chunk 41f 10496s r 0.043]
+I/System.out( 4729): PRODUCER paragraph-2: onStart=123 ms onDone=19634 ms error=-1
+I/System.out( 4729): PRODUCER == warm long 2
+I/EasyVoice( 4729): synth long-2: total 2391 ms engine@0 loaded@0 phonemes@13 pieces@18 enc@101x8 dec@134x16 deliver@135x16 begin@135 enc:n8/t753/max111 dec:n16/t1575/max173 hand:n16/t0/max0 deliver:n16/t22/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 8 chars 740] [chunk 32f 8192s r 0.043] [chunk 254f 65024s r 0.039] [chunk 256f 65536s r 0.036] [chunk 117f 29952s r 0.036] [chunk 256f 65536s r 0.035] [chunk 25f 6400s r 0.037] [chunk 256f 65536s r 0.040] [chunk 115f 29440s r 0.034] [chunk 256f 65536s r 0.031] [chunk 26f 6656s r 0.033] [chunk 256f 65536s r 0.031] [chunk 112f 28672s r 0.031] [chunk 256f 65536s r 0.031] [chunk 35f 8960s r 0.032] [chunk 256f 65536s r 0.031] [chunk 114f 29184s r 0.034]
+I/System.out( 4729): PRODUCER long-2: onStart=135 ms onDone=42116 ms error=-1
+I/System.out( 4729): PRODUCER == warm label 3
+I/EasyVoice( 4729): synth label-3: total 76 ms engine@0 loaded@0 phonemes@0 pieces@0 enc@22 dec@54x2 begin@55 deliver@55x2 enc:n1/t21/max21 dec:n2/t51/max32 track:n1/t0/max0 hand:n2/t0/max0 deliver:n2/t0/max0 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.042] [chunk 21f 5376s r 0.033]
+I/System.out( 4729): PRODUCER label-3: onStart=55 ms onDone=924 ms error=-1
+I/System.out( 4729): PRODUCER == warm sentence 3
+I/EasyVoice( 4729): synth sentence-3: total 205 ms engine@0 loaded@0 phonemes@2 pieces@2 enc@66 dec@94x2 begin@94 deliver@95x2 enc:n1/t64/max64 dec:n2/t135/max108 track:n1/t0/max0 hand:n2/t0/max0 deliver:n2/t2/max2 [prio -16 cores 2] [pieces 1 chars 44] [chunk 32f 8192s r 0.035] [chunk 183f 46848s r 0.034]
+I/System.out( 4729): PRODUCER sentence-3: onStart=95 ms onDone=3560 ms error=-1
+I/System.out( 4729): PRODUCER == warm paragraph 3
+I/EasyVoice( 4729): synth paragraph-3: total 1045 ms engine@0 loaded@0 phonemes@6 pieces@8 enc@87x3 dec@116x7 deliver@116x7 begin@116 enc:n3/t341/max156 dec:n7/t676/max145 hand:n7/t0/max0 deliver:n7/t10/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 3 chars 353] [chunk 32f 8192s r 0.037] [chunk 255f 65280s r 0.034] [chunk 256f 65536s r 0.031] [chunk 119f 30464s r 0.032] [chunk 256f 65536s r 0.029] [chunk 256f 65536s r 0.029] [chunk 52f 13312s r 0.034]
+I/System.out( 4729): PRODUCER paragraph-3: onStart=117 ms onDone=19765 ms error=-1
+I/System.out( 4729): PRODUCER == warm long 3
+I/EasyVoice( 4729): synth long-3: total 2200 ms engine@0 loaded@0 phonemes@11 pieces@16 enc@93x8 dec@126x16 deliver@126x16 begin@126 enc:n8/t747/max109 dec:n16/t1390/max141 hand:n16/t0/max0 deliver:n16/t22/max3 track:n1/t0/max0 [prio -16 cores 2] [pieces 8 chars 740] [chunk 32f 8192s r 0.043] [chunk 248f 63488s r 0.034] [chunk 256f 65536s r 0.029] [chunk 115f 29440s r 0.030] [chunk 256f 65536s r 0.029] [chunk 26f 6656s r 0.032] [chunk 256f 65536s r 0.029] [chunk 117f 29952s r 0.029] [chunk 256f 65536s r 0.029] [chunk 28f 7168s r 0.035] [chunk 256f 65536s r 0.029] [chunk 124f 31744s r 0.029] [chunk 256f 65536s r 0.029] [chunk 33f 8448s r 0.030] [chunk 256f 65536s r 0.032] [chunk 121f 30976s r 0.032]
+I/System.out( 4729): PRODUCER long-3: onStart=127 ms onDone=42307 ms error=-1
+I/System.out( 4729): PRODUCER memory after a SECOND held voice (en_GB-alan-low): pss 254 MB, java heap 14 MB of 192 MB, native allocated 88 MB, VmRSS:	  235776 kB
+I/System.out( 4729): PRODUCER == second held voice, first utterance
+I/EasyVoice( 4729): piper load en_GB-alan-low: wall 357 ms, encoder 357 ms, decoder 28 ms; one after the other would be 385 ms
+I/EasyVoice( 4729): synth held-second: total 425 ms engine@0 loaded@361 phonemes@362 pieces@362 enc@380 dec@404x2 deliver@405x2 begin@406 enc:n1/t18/max18 dec:n2/t43/max24 hand:n2/t0/max0 deliver:n2/t0/max0 track:n1/t0/max0 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.032] [chunk 15f 3840s r 0.039]
+I/System.out( 4729): PRODUCER held-second: onStart=406 ms onDone=1118 ms error=-1
+I/EasyVoice( 4729): piper load en_US-amy-low: wall 351 ms, encoder 351 ms, decoder 23 ms; one after the other would be 374 ms
+I/System.out( 4729): PRODUCER == held voice again after a reclaim (page cache warm); hold to request 5000 ms
+I/System.out( 4729): PRODUCER memory after the second held load: pss 311 MB, java heap 15 MB of 192 MB, native allocated 162 MB, VmRSS:	  294180 kB
+I/EasyVoice( 4729): synth held-label-2: total 79 ms engine@0 loaded@0 phonemes@2 pieces@2 enc@29 dec@56x2 deliver@57x2 begin@57 enc:n1/t27/max27 dec:n2/t48/max27 hand:n2/t0/max0 deliver:n2/t0/max0 track:n1/t0/max0 [prio -16 cores 2] [pieces 1 chars 8] [chunk 32f 8192s r 0.035] [chunk 21f 5376s r 0.037]
+I/System.out( 4729): PRODUCER held-label-2: onStart=57 ms onDone=883 ms error=-1
