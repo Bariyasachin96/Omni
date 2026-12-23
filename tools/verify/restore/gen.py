@@ -38,18 +38,25 @@ def fun(name):
 def cls(name):
     i = text.index("inner class " + name + "(")
     return block(i)
+def decl(name):
+    """A one-line `private val` the lifted functions read (2026-12-24). The release's own window and its
+    per-package timestamp are class state that restoreEngineMain consults, so the harness carries them the
+    same way it carries the functions - lifted, not restated."""
+    m = re.search(r"^[ \t]*private val " + name + r"\b.*$", text, re.M)
+    if not m: sys.exit("no val " + name)
+    return m.group(0)
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "engineProcessState", "awaitVoices", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
-        "buyRestore", "clientListsNoVoices",
+        "buyRestore", "clientListsNoVoices", "releasedRecently",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
 # EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained a per-episode
 # restore budget and then a second one, and the fake had neither. A hand-written copy of a class the app owns is a second
 # source of truth that goes stale silently; prefetch and voicenow already lift this class whole.
-body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
+body = "\n".join(fun(n) for n in FUNS) + "\n" + decl("RELEASE_BACKOFF_MS") + "\n" + decl("releasedAt") + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself
 body = body.replace("android.speech.tts.Voice", "Voice")

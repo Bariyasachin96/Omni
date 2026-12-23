@@ -1102,6 +1102,53 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //
     // IT CAN FIRE ONCE PER CLIENT: voicesSeen is false only until a read sees voices, and a client that lists
     // nothing is asked once per rebind, never once per utterance.
+    // LET GO OF WHAT WE HOLD (owner, 2026-12-24: "If I force-stop Easy Voice ... then it starts working ...
+    // it looks like Easy Voice is getting Google shut down"). Force-stopping us releases every handle we hold,
+    // and the engine comes back; that is the whole diagnosis. So when an engine answers with an EMPTY voice
+    // list - the engine saying "I have none", not a read that failed - we stop holding it: the client is shut
+    // down, the service we started is stopped, and our binding is released. The system then creates the engine
+    // fresh the next time anything needs it, which is what force-stop was doing for him by hand.
+    //
+    // ONE RELEASE PER WINDOW, AND NOT ON A GUESS. An empty list is evidence; a list we could not read (-1) is
+    // not, and nothing here fires on it. And a release that is followed by another empty list must not become a
+    // teardown per sentence, so a package that has just been released is left alone for RELEASE_BACKOFF_MS -
+    // the window is also what stops restoreEngine rebuilding into the engine we just let go of.
+    private val releasedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val RELEASE_BACKOFF_MS = 30_000L
+    private fun releasedRecently(pkg: String): Boolean {
+        val at = releasedAt[pkg] ?: return false
+        return android.os.SystemClock.elapsedRealtime() - at < RELEASE_BACKOFF_MS
+    }
+    private fun releaseHeldEngine(pkg: String, why: String): Boolean {
+        if (releasedRecently(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- and it was let go of " +
+                (android.os.SystemClock.elapsedRealtime() - (releasedAt[pkg] ?: 0L)) + " ms ago, so the connection" +
+                " is not cycled again; the next load asks the engine once it has been rebuilt")
+            return false
+        }
+        releasedAt[pkg] = android.os.SystemClock.elapsedRealtime()
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it:" +
+            " its client, the service we started, and our binding, so the system can create the engine fresh")
+        // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
+        for (w in ArrayList(enginePool)) {
+            if (w.rawPkg != pkg) continue
+            try { w.stop() } catch (_: Throwable) {}
+            try { w.shutdown() } catch (_: Throwable) {}
+        }
+        // 2. THE SERVICE WE STARTED (keepEngineStarted). A started service outlives the engine that stopped
+        // answering, and nothing else in this file ever stops one.
+        val started = engineServicesStarted.remove(pkg)
+        val component = engineComponents[pkg]
+        if (started && component != null) {
+            try {
+                stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": its service is stopped as well")
+            } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": stopService failed: " + ex) }
+        }
+        // 3. OUR BINDING. The last handle: with it gone nothing of ours keeps the engine's process alive.
+        unbindEngineKeepAlive(pkg)
+        return true
+    }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
         val voices = try { wrapper.tts?.voices } catch (_: Exception) { null } ?: return false
@@ -1258,6 +1305,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (voices.isEmpty()) {
+                    // AN EMPTY LIST IS THE ONE PIECE OF EVIDENCE (owner, 2026-12-24). Let go of the engine
+                    // before deciding anything else: a client rebuilt over a connection we never dropped is
+                    // what kept Google dead behind a live binder on his phone.
+                    if (releaseHeldEngine(wrapper.rawPkg, "setLanguage(" + locale + ") refused and the engine lists" +
+                            " NO voices at all (voices = 0)")) {
+                        wrapper.refusedLocale = locale.toString()
+                        wrapper.refusedLasting = false
+                        wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Throwable) { null }
+                        wrapper.refusedWhy = "released: setLanguage = " + result + ", " + engineSays
+                        voiceLoadLasting = false
+                        return
+                    }
                     // COLD IS NOT STALE (owner via main, 2026-12-23: the Hindi voice data IS installed, so this is ours).
                     // This used to say "a stale client and a cold engine look identical here" and replace the client - and
                     // after the budget went it replaced it on every refusal, which is the loop in his log: refused,
@@ -2454,6 +2513,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // releases its client instead of handing it to a dead service.
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
+        // NOT INTO AN ENGINE WE JUST LET GO OF (2026-12-24). A release shuts the client down, which asks for a
+        // restore; rebuilding it at once would re-take every handle we dropped and put the engine back where it
+        // was. The window is releaseHeldEngine's own, and the next load after it asks a freshly created engine.
+        if (releasedRecently(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): not now -- it was let go of" +
+                " moments ago, and rebuilding it would take back the connection that was just dropped")
+            return
+        }
         if (destroyed) return
         try {
             // NORMALISED, like every other pool lookup in this file (2026-09-16):
