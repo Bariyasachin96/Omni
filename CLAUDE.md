@@ -235,7 +235,7 @@ Sahi karo ... fatafat"*. docs/INVARIANTS.md **#67**, **#68**, invariants.sh **#5
   `$S/swipe/SwipeTest.kt`): pieces are cut only where the LANGUAGE changes, never by a character count. One-language
   labels are ONE piece ("Settings" 8 chars, "सेटिंग्स, बटन" 13, "Battery 85 percent" 18); "Wi-Fi नेटवर्क" two; a chat
   row "Rahul Sharma, नमस्ते भाई कैसे हो, 10:23 am" three. **There is no pause anywhere on the speaking path**: no
-  sleep, delay or timed wait (the only timed waits are the 30 s init watchdogs and the keep-alive's `wait(100)`). The
+  sleep, delay or timed wait (the only timed waits are the 30 s init watchdogs). The
   "1 ms" of earlier reports was our processing time, never silence.
 - **Request to our `speak()`: median 0.29-0.37 ms** (logging off), 0.47-0.70 ms (on); a language switch on a shared
   engine is ONE call (`setVoice` named, `setLanguage` `*Default` -- the latter is four binder calls inside AOSP, one of
@@ -11934,29 +11934,58 @@ skipped. A restore therefore costs a bind plus an init before another can begin,
 and the loop can never be tight. The `k < 10` cap stays as the runaway guard, and
 `onStart` zeroes the streak -- an event, not an interval.
 
-### The keep-alive `wait(100)`: KEPT, and here is why it must be
-It looks like the same kind of constant and it is not. `k0`/`t0` feeds 32 bytes of
-silence per round, and the AOSP call it feeds **already blocks by itself**:
+### The keep-alive `wait(100)`: REMOVED (2026-12-23), and what it had been defending
+The section that stood here said the wait must stay. It was right about one thing and
+wrong about another, and both matter to the next person who finds this in the history.
+
+**Right, and still true.** `k0`/`t0` fed 32 bytes of silence per round, and the AOSP
+call it fed already blocks by itself:
 
     // Might block on mItem.this, if there are too many buffers waiting
     // to be consumed.
     item.put(bufferCopy);            // PlaybackSynthesisCallback.audioAvailable
 
 and `SynthesisPlaybackQueueItem.put` waits on `mNotFull` whenever more than
-**`MAX_UNCONSUMED_AUDIO_MS = 500`** of audio is unconsumed, waking on stop as well.
-So the backpressure is real -- but it only bites once 500 ms is buffered. **32
-bytes at 16 kHz 16-bit mono is 1 ms of audio.** Removing the `wait(100)` would not
-make the loop event-paced; it would make it spin about **a thousand times a second**
-to keep half a second of silence queued, burning CPU and battery for nothing. With
-the wait it pokes ten times a second and never fills the queue at all.
+**`MAX_UNCONSUMED_AUDIO_MS = 500`** of audio is unconsumed. 32 bytes at 16 kHz 16-bit
+mono is 1 ms of audio, so deleting the wait alone would not have made the loop
+event-paced: it would have spun about **a thousand times a second** until half a second
+of silence was queued. That is why the change was not "delete the wait".
 
-**And it adds no latency**, which is the actual question: the loop is inside
-`synchronized(syncLock)`, and every stop path does
-`synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }`, so it is woken
-immediately rather than after the remainder of the 100 ms. It also runs **only when
-keep-alive is switched on**, which is off by default, and never on the speaking
-path. Leaving AutoTTS's own pacing alone here is the correct answer; replacing it
-would be the change that costs performance.
+**Wrong, and it is the part that mattered.** The old section treated the trickle as
+load-bearing for the framework -- "the callback needs a steady trickle to stay open".
+It does not. Read at **android-14.0.0_r1** and at **main** (`frameworks/base`,
+`core/java/android/speech/tts`):
+- `PlaybackSynthesisCallback.audioAvailable` answers non-`SUCCESS` for two reasons only:
+  the queue item is gone (`mItem == null`, :179) or the utterance was stopped
+  (`mStatusCode != SUCCESS`, :183). There is no "you have not fed me recently"
+  condition, and no timer in it.
+- `SynthesisPlaybackQueueItem`'s playback thread waits on `mReadReady` while its list is
+  empty and `!mStopped && !mDone` (:293). There is no timeout: an item given nothing
+  waits, it does not end.
+- `mDone` is set in `done()` alone (:193). So an utterance ends when the service says so
+  or the client stops it: an event, never a silence.
+- `TextToSpeechService` (main, 1,634 lines) carries no watchdog on a silent synthesis.
+
+**What replaced it** (`EasyVoiceTtsService.kt`, the keep-alive branch of
+`onSynthesizeTextImpl`): the loop and the 32-byte block are gone. The keep-alive path
+keeps only the part that was doing work -- `startCallback` when the utterance is live --
+and then holds the utterance exactly as the path beside it already holds it:
+`synchronized(syncLock) { while (!isStopped && !isFlushed) syncLock.wait() }`, woken by
+the utterance listener, by `onStop` and by `onEngineProcessGone`. Nothing is polled,
+paced or delayed; no silence is queued in front of the first word; the buffer and the
+write path are untouched. It also removes the last timed wait outside the 30 s init
+watchdogs, so the sentence above about there being no pause on the speaking path is now
+true without an exception.
+
+**What is still untested, and it is why this went to a phone.** AOSP's sources say the
+framework does not need the trickle; they cannot say that no *client* gives up on a
+silent utterance. A TalkBack or a head unit with its own watchdog is exactly what
+AutoTTS's trickle may have been written for, and that motive is not in this repository.
+So the change rests on the framework's sources plus one named test, not on the sources
+alone: **keep-alive on, a five-second silent gap between chunks -- does it speak, or
+does the utterance end early.** If it ends early, the answer is not to bring the clock
+back: it is to feed the callback the sound the app is actually making, which is what the
+direct path already does.
 
 ## Accessibility swept again against the CURRENT APIs (owner request, 2026-09-02)
 *"accessibility attributes … usko bhi sahi karna hai sab jagah se properly … jo

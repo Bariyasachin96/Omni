@@ -61,13 +61,13 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-20, J-21, J-22, J-23, J-24, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 (blocked with J-01: all build files) |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-20 (the loop now says why), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -570,7 +570,19 @@ sound under the utterance), the blocking `put`, why the wait is a spin guard
 rather than a pace, and what a non-`SUCCESS` from `audioAvailable` actually means.
 Comments only; no behaviour changed, and no device measurement is needed because
 the constant does not move.
-**State** NOT A JUGAAD (2026-12-23; the loop now states its own policy).
+**FIXED (2026-12-23).** The loop is gone, not re-paced: the owner's rule is that no
+timing mechanism remains, and the framework does not need one. Read at
+android-14.0.0_r1 and main, `PlaybackSynthesisCallback.audioAvailable` answers
+non-`SUCCESS` only when the item is gone or the utterance was stopped, and
+`SynthesisPlaybackQueueItem`'s playback thread waits on `mReadReady` with no timeout
+while `mDone` is set by `done()` alone -- so an utterance ends on an event, never on a
+silence. The keep-alive path now holds the utterance the way the path beside it already
+does (the utterance listener, `onStop`, `onEngineProcessGone`), with no silence queued
+in front of the first word and the buffer and write path untouched. What the old
+reasoning got right -- that deleting the wait alone would spin the loop, because `put`
+only blocks at 500 ms unconsumed -- is kept in CLAUDE.md beside the AOSP lines, and so
+is what is still untested: a CLIENT with its own watchdog. The phone test that settles
+it: keep-alive on, a five-second silent gap, does it speak or does it end early.
 
 ### J-21 — A 30 s watchdog gives up on an engine's init
 **Where** `EasyVoiceTtsService.kt:2655-2672`
