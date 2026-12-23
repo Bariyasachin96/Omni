@@ -183,3 +183,58 @@ karo properly TTS ka jo properly jo system hota hai na exactly A to Z."*
   of those spelled the constants as `11` and `1`, a leftover from an
   API-15 check jar that had no `AudioAttributes` (the values were right).
   `AudioAttributes` is immutable, so one instance serves every caller.
+
+### The foreground service and its flag
+
+**Decisions**
+
+- The foreground service no longer waits for the notification permission
+  (2026-09-24). It used to return at once when `POST_NOTIFICATIONS` was not
+  granted, so on Android 13+ a user who switched "Show persistent notification"
+  on and then said "Don't allow" got nothing at all: no foreground service, and
+  Android free to stop Easy Voice again. Android's own page says otherwise,
+  verbatim: *"Apps don't need to request the POST_NOTIFICATIONS permission in
+  order to launch a foreground service. However, apps must include a
+  notification"* : which is still passed. With the permission off the
+  notification is kept out of the drawer (the app is listed in the Task Manager
+  instead) and the service is foreground all the same.
+- **The flag alone** (owner, 2026-10-01). Only this service starts its foreground
+  state, a new instance starts without it, and stopping the service removes it,
+  so `foregroundStarted` is exact, and that is the reasoning the OFF branch of
+  `onSynthesizeText` already uses. The `activeNotifications()` binder call it
+  replaces ran on EVERY utterance while the switch was on and the start had been
+  refused.
+- **A refused start is not retried from an utterance.** From the background
+  Android 12+ refuses it every time, so each retry was an exception and a log
+  line per utterance. It is cleared by `onStartCommand` (an app screen asked,
+  which Android allows), and a new instance starts with it clear.
+
+**Traps**
+
+- `InlinedApi` is suppressed with a reason, not to hide a defect: the type is an
+  int constant (API 29) compiled into the call, and `ServiceCompat`'s own source
+  passes it on only at 29+ (`Api29Impl`/`Api34Impl`) and calls the plain
+  `startForeground(id, notification)` below that, so on API 24-28 the number is
+  never handed to the platform.
+- One call for every API level: `ServiceCompat.startForeground` picks the
+  platform overload itself.
+- A refusal is still logged by class and message: a TTS engine is NOT on Android
+  12's exemption list for starting a foreground service from the background, so
+  `ForegroundServiceStartNotAllowedException` is a real outcome when this runs
+  from an utterance.
+- `ex.toString()`, never `ex.message`: `toString()` carries the class and is
+  never empty, and `message` can be.
+
+### Audio attributes in a request
+
+**Decisions**
+
+- `inAppAttributes` mirrors AOSP's `AudioOutputParams.createFromParamsBundle`:
+  the request's `audioAttributes`, else its stream type (default
+  `STREAM_MUSIC`) with `CONTENT_TYPE_SPEECH`, after the two switches : "Force to
+  use audio accessibility stream" plays the chunk as accessibility speech, and
+  "strip audio attributes" drops the request's.
+- The bundle key is `@hide`: `"audioAttributes"`, which the reader's own
+  `TextToSpeech` client merges in from `setAudioAttributes`. `BundleCompat` reads
+  the typed parcelable on every API level; a bundle that cannot be read answers
+  false, i.e. ours are forced as before.

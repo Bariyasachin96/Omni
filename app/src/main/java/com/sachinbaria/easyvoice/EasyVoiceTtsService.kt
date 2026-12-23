@@ -439,17 +439,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
     }
-    // TRUE when the reader's own request already asks for the accessibility
-    // stream: KEY_PARAM_AUDIO_ATTRIBUTES ("audioAttributes", @hide), which its
-    // TextToSpeech client merges in from setAudioAttributes. BundleCompat reads
-    // the typed parcelable on every API level; a bundle that cannot be read
-    // answers false, i.e. ours are forced as before.
-    // The attributes an in-app voice's chunk (Piper) plays with, as AOSP's TextToSpeechService
-    // builds them for an engine's own playback (AudioOutputParams.
-    // createFromParamsBundle): the request's audioAttributes, else its stream
-    // type (default STREAM_MUSIC) with CONTENT_TYPE_SPEECH -- after our two
-    // switches: "Force to use audio accessibility stream" plays it as
-    // accessibility speech, "strip audio attributes" drops the request's.
+    // The bundle key is @hide: "audioAttributes" on the request, merged in by the
+    // reader's own client. See docs/CODE_NOTES.md, "The speech service".
     private fun inAppAttributes(force: Boolean, strip: Boolean): AudioAttributes {
         if (force) return accessibilitySpeech
         val params = requestParams
@@ -472,53 +463,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             .setOngoing(true)
             .build()
     }
-    // Only for the log: from Android 13 notifications need POST_NOTIFICATIONS to
-    // SHOW. The foreground service does not need it (below).
     private fun notificationsShown(): Boolean = NotificationManagerCompat.from(this).areNotificationsEnabled()
-    // True while THIS instance runs in the foreground. Only this service starts
-    // and stops its foreground state, so the flag is exact; the notification
-    // check beside it (AutoTTS's a0()) cannot see a notification the user has
-    // blocked, and would ask for startForeground again on every utterance.
     @Volatile private var foregroundStarted = false
-    // The flag alone (owner, 2026-10-01). Only this service starts its foreground
-    // state, a new instance starts without it, and stopping the service removes
-    // it, so foregroundStarted is exact -- the reasoning the OFF branch of
-    // onSynthesizeText already uses. The activeNotifications() binder call it
-    // replaces ran on EVERY utterance while the switch was on and the start had
-    // been refused.
+    // The flag alone, never activeNotifications(): that binder call ran on every
+    // utterance while the switch was on and the start had been refused.
     private fun isForegroundActive(): Boolean = foregroundStarted
     // A refused start is not retried from an utterance: from the background
-    // Android 12+ refuses it every time, so each retry was an exception and a
-    // log line per utterance. Cleared by onStartCommand (an app screen asked,
-    // which Android allows); a new instance starts with it clear.
+    // Android 12+ refuses it every time.
     @Volatile private var foregroundRefused = false
     private fun stopForegroundNow() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         foregroundStarted = false
     }
-    // THE FOREGROUND SERVICE NO LONGER WAITS FOR THE NOTIFICATION PERMISSION
-    // (2026-09-24). It used to return at once when POST_NOTIFICATIONS was not
-    // granted, so on Android 13+ a user who switched "Show persistent
-    // notification" on and then said "Don't allow" got nothing at all: no
-    // foreground service, and Android free to stop Easy Voice again. Android's
-    // own page says otherwise, verbatim: "Apps don't need to request the
-    // POST_NOTIFICATIONS permission in order to launch a foreground service.
-    // However, apps must include a notification" -- which is still passed. With
-    // the permission off the notification is kept out of the drawer (the app is
-    // listed in the Task Manager instead) and the service is foreground all the
-    // same. developer.android.com/develop/ui/views/notifications/notification-permission
-    //
-    // A refusal is still logged by class and message: a TTS engine is NOT on
-    // Android 12's exemption list for starting a foreground service from the
-    // background, so ForegroundServiceStartNotAllowedException is a real outcome
-    // when this runs from an utterance. The app's own screens start it while
-    // they are showing instead (onStartCommand), which Android allows.
-    //
-    // InlinedApi is suppressed with a reason, not to hide a defect: the type is
-    // an int constant (API 29) compiled into the call, and ServiceCompat's own
-    // source passes it on only at 29+ ("Api29Impl"/"Api34Impl") and calls the
-    // plain startForeground(id, notification) below that, so on API 24-28 the
-    // number is never handed to the platform.
+    // InlinedApi, with a reason: the type is an int constant compiled into the
+    // call, and ServiceCompat passes it on only at 29+, so 24-28 never see it.
     @android.annotation.SuppressLint("InlinedApi")
     private fun startForegroundIfPossible() {
         try {
@@ -527,15 +485,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     "notifications are off: the foreground service runs, its notification is not shown" }
             }
             createNotificationChannel()
-            // ONE CALL FOR EVERY API LEVEL: ServiceCompat picks the platform
-            // overload itself -- the typed one on 29+, the plain one below.
             ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, buildNotification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             foregroundStarted = true
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "foreground service started (mediaPlayback)" }
         } catch (ex: Exception) {
-            // `ex.toString()` carries the class and the message and is never
-            // empty, which `ex.message` can be.
+            // toString(), not message: it carries the class and is never empty.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "foreground service refused: " + ex.toString())
             foregroundRefused = true
         }
