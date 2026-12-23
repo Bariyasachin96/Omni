@@ -6434,7 +6434,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try { syncLock.wait() } catch (ex: InterruptedException) { break }
             }
         }
-        }
         speakingPkg = null
         if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
