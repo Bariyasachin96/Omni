@@ -29,5 +29,9 @@ BIN="$WORK/cache_test"
 g++ -std=c++17 -O1 -pthread -Wall -Wextra -Werror \
     -I "$ROOT/app/src/main/cpp" \
     "$HERE/cache_test.cpp" -o "$BIN"
+# THE COMPILE GATE STOPS HERE (tools/check builds every harness with this set).
+# Without it the gate would run the whole contract -- both shapes, the reader and
+# writer threads -- and a contract failure would read as a compile failure.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
 "$BIN"
