@@ -1053,6 +1053,37 @@ else
   no_crash stub-empty
 dump_logcat stub-empty
 
+  # ---- 4b. THE OWNER'S SHAPE: setLanguage SUCCEEDS AND THE CLIENT LISTS NO VOICES (G2/G3, 2026-12-23) ----
+  # Every other window reaches only the REFUSAL branch of setLanguage. The stub's silent mode is the one
+  # shape that answers SUCCESS on an empty voice list -- the owner's phone, a stale client -- and it is the
+  # only thing that reaches languageLoaded's check. This window proves itself: zero hits is a FAIL, because
+  # a window that is green because the mode never fired is the trap this whole harness exists to avoid.
+  say ""
+  say "== stub-silent: the language is available and there are still no voices -- the owner's shape"
+  say "  stub mode: $(stub_mode silent)"
+  adb logcat -c || true
+  app_stop
+  app_launch stub-silent
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-silent; fi
+  if wait_log_line "answered SUCCESS and the client lists NO voices" 120; then
+    say "  the app took the SUCCESS-with-no-voices path"
+  else
+    say "  FAIL: the app never took the path this window exists for -- setLanguage SUCCESS on a client with no"
+    say "        voices. The stub's silent mode did not reach it, so this window proves nothing about G2 or G3"
+    fails="$fails stub-silent-path-never-taken;"
+  fi
+  silent_lines=$(adb logcat -d -s EasyVoice:E 2>/dev/null | grep -c "answered SUCCESS and the client lists NO voices" || true)
+  [ -z "$silent_lines" ] && silent_lines=0
+  say "  the app took that path $silent_lines time(s)"
+  if [ "$silent_lines" -gt 2 ]; then
+    say "  FAIL: more than the two restores an episode allows were bought on this event -- G3's bound is not holding"
+    fails="$fails stub-silent-budget-exceeded;"
+  fi
+  mem_read "$OUT/memory-stub-silent.pb"
+  assert_set stub-silent "$(platform_set)" "$OUT/memory-stub-silent.pb"
+  no_crash stub-silent
+  dump_logcat stub-silent
+
   # ---- 6. THE INIT NEVER ANSWERS, AND THE APP MUST NAME THE SILENCE (J-21) --
   say ""
   say "== 5. stub-slow: the engine holds its binder back; the app must say so"

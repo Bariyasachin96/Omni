@@ -35,6 +35,9 @@ import java.util.Locale;
  *       binder over, so the client's init never arrives. That is the silence J-21
  *       names: installed and never connected is a timeout, and if the package is
  *       removed while the client waits it is not a timeout at all.</li>
+ *   <li>{@code silent} -- the language IS available and there are still NO voices: setLanguage
+ *       answers SUCCESS on an empty list. That is the owner's phone (a stale client), and it is
+ *       the only mode that reaches the app's G2 check.</li>
  * </ul>
  *
  * <p>Every mode is read on each call, so one installed copy covers every scenario and
@@ -102,6 +105,11 @@ public class StubTtsService extends TextToSpeechService {
     @Override
     protected int onIsLanguageAvailable(String lang, String country, String variant) {
         if ("normal".equals(mode()) && "eng".equals(lang)) return TextToSpeech.LANG_AVAILABLE;
+        // THE SHAPE THE OWNER'S PHONE SHOWS (2026-12-23): the language IS available, so setLanguage
+        // answers SUCCESS, and the engine still lists no voices. That is what makes a stale client
+        // indistinguishable from a cold one, and it is the one path the app's own client fix could not
+        // reach until G2 -- no other mode in this stub produces it.
+        if ("silent".equals(mode()) && "eng".equals(lang)) return TextToSpeech.LANG_AVAILABLE;
         return TextToSpeech.LANG_NOT_SUPPORTED;
     }
 
