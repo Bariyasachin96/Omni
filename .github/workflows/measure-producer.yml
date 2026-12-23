@@ -102,10 +102,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f producer-lines.txt ]; then echo "no lines were written"; exit 0; fi
+          # A NUMBER WITHOUT PROVENANCE LOOKS CURRENT WHEN IT IS NOT. The first line of
+          # the published file names the commit it measured, when, and on which API
+          # level, so a stale record is visibly stale instead of quietly authoritative.
+          {
+            echo "# measured $(date -u +%Y-%m-%dT%H:%M:%SZ) on $GITHUB_SHA (API ${{ matrix['api-level'] }}, run $GITHUB_RUN_ID)"
+            cat producer-lines.txt
+          } > producer-lines-headed.txt
           path="producer-out/api${{ matrix['api-level'] }}.txt"
           for i in 1 2 3 4; do
             sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=instinct/producer-latency" --jq .sha 2>/dev/null || true)
-            content=$(base64 -w0 producer-lines.txt)
+            content=$(base64 -w0 producer-lines-headed.txt)
             if [ -n "$sha" ]; then
               gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$path" \
                 -f message="producer trace: the lines from API ${{ matrix['api-level'] }}" \
@@ -129,7 +136,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           path="producer-out/api${{ matrix['api-level'] }}.txt"
-          want=$(wc -c < producer-lines.txt 2>/dev/null || echo 0)
+          want=$(wc -c < producer-lines-headed.txt 2>/dev/null || echo 0)
           got=$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=instinct/producer-latency" --jq .size 2>/dev/null || echo missing)
           echo "$path on the branch: $got bytes (this run wrote $want)"
           if [ "$got" = "missing" ] || [ "$got" != "$want" ]; then
