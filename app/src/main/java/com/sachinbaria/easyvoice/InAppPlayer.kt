@@ -125,7 +125,12 @@ class InAppPlayer(threadName: String,
         // what starves it. That is emulator evidence, not a phone's: the value that
         // lands is the one the owner tests on his own device, and the rule stands that
         // no glitch is bought with a smaller buffer.
-        const val BUFFER_FLOOR_MS = 100
+        // 91.5 AND NOT 92: the first step of the sweep is the emulator's own platform
+        // minimum (1464 frames at 16 kHz), which sits below the old 100 ms floor, so this
+        // value hands the decision to the platform - the track takes its own answer and the
+        // printed buffer says which. The type is Double because 91.5 is not a whole number
+        // of milliseconds; every later step is still one number on this line.
+        const val BUFFER_FLOOR_MS = 91.5
     }
 
     // What a chunk is played with.
@@ -483,7 +488,7 @@ class InAppPlayer(threadName: String,
     // speaks.
     private fun bufferFrames(rate: Int): Int {
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val floor = (rate * BUFFER_FLOOR_MS / 1000).coerceAtLeast(1)
+        val floor = (rate * BUFFER_FLOOR_MS / 1000.0).toInt().coerceAtLeast(1)
         // THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track
         // takes the larger of the platform's own minimum and the floor: a phone whose minimum is
         // already bigger than the floor is unaffected by it, and the emulator's 91.5 ms minimum

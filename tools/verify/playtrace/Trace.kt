@@ -45,9 +45,24 @@ private fun num(line: String, re: Regex, what: String): Int {
     return m.groupValues[1].toInt()
 }
 
+fun frames(line: String): Int =
+    Regex("buffer \\d+ ms \\((\\d+) frames\\)").find(line)?.groupValues?.get(1)?.toInt() ?: -1
+
 fun main() {
     Build.VERSION.SDK_INT = 31
     val buffer = Regex("buffer (\\d+) ms")
+    val bufferFramesRe = Regex("buffer \\d+ ms \\((\\d+) frames\\)")
+
+    // THE FLOOR IS ONE NUMBER IN THE CODE, SO THE EXPECTATION IS COMPUTED FROM IT. A step of
+    // the sweep changes BUFFER_FLOOR_MS and nothing in this file, and the check still means
+    // "the track's buffer is the floor at this rate" rather than "the number is 100". The
+    // frames are computed the way bufferFrames does, and the milliseconds the way the line
+    // prints them (whole milliseconds, truncated), so the two are checked separately: a
+    // truncation that lost a frame shows up in the frames, not hidden by the rounding.
+    fun floorFrames(rate: Int): Int =
+        (rate * InAppPlayer.BUFFER_FLOOR_MS / 1000.0).toInt().coerceAtLeast(1)
+    fun floorMs(rate: Int): Int =
+        (floorFrames(rate).toLong() * 1_000_000_000L / rate / 1_000_000L).toInt()
     val gap = Regex("producer gap max (\\d+) ms")
     val starved = Regex("starved (\\d+) windows")
     val starvedMax = Regex("windows, (\\d+) ms, max (\\d+) ms")
@@ -57,11 +72,15 @@ fun main() {
 
     val keepsUp = play(16000, listOf(0.0 to 320, 10.0 to 320, 20.0 to 320, 30.0 to 320, 40.0 to 320), 60.0)
     println("keepsUp   $keepsUp")
-    check("keepsUp: the buffer is the floor, 100 ms", num(keepsUp, buffer, "buffer") == 100, "100 ms")
+    check("keepsUp: the buffer is the floor at this rate", num(keepsUp, buffer, "buffer") == floorMs(16000),
+        "${floorMs(16000)} ms for BUFFER_FLOOR_MS ${InAppPlayer.BUFFER_FLOOR_MS}")
+    check("keepsUp: and it is the floor's own frames", frames(keepsUp) == floorFrames(16000),
+        "${frames(keepsUp)} frames, the floor is ${floorFrames(16000)}")
     check("keepsUp: pieces were counted", num(keepsUp, pieces, "pieces") >= 1, "${num(keepsUp, pieces, "pieces")} of 5")
     check("keepsUp: the track never starved", num(keepsUp, starved, "starved") == 0, "0 windows")
     check("keepsUp: no underrun", num(keepsUp, underruns, "underruns") == 0, "+0")
-    check("keepsUp: no gap longer than the buffer", num(keepsUp, gap, "gap") <= 100, "${num(keepsUp, gap, "gap")} ms")
+    check("keepsUp: no gap longer than the buffer", num(keepsUp, gap, "gap") <= num(keepsUp, buffer, "buffer"),
+        "${num(keepsUp, gap, "gap")} ms against a ${num(keepsUp, buffer, "buffer")} ms buffer")
 
     val pause = play(16000, listOf(0.0 to 320, 300.0 to 320), 340.0)
     println("pause     $pause")
@@ -92,7 +111,10 @@ fun main() {
     val other = play(22050, listOf(0.0 to 441, 10.0 to 441), 60.0)
     println("otherRate $other")
     check("otherRate: the line carries the voice's own rate", other.contains("22050 Hz"), other.take(40))
-    check("otherRate: its buffer is the floor at that rate", num(other, buffer, "buffer") == 100, "100 ms")
+    check("otherRate: its buffer is the floor at that rate", num(other, buffer, "buffer") == floorMs(22050),
+        "${floorMs(22050)} ms for BUFFER_FLOOR_MS ${InAppPlayer.BUFFER_FLOOR_MS}")
+    check("otherRate: and it is the floor's own frames at 22050", frames(other) == floorFrames(22050),
+        "${frames(other)} frames, the floor is ${floorFrames(22050)}")
 
     println(if (failures == 0) "the playback trace says what it claims: all checks passed" else "$failures checks failed")
     if (failures != 0) throw IllegalStateException("$failures checks failed")
