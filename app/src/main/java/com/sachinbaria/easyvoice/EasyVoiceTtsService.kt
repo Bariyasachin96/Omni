@@ -377,12 +377,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun finishCallback(callback: SynthesisCallback?) {
         if (callback?.hasFinished() == false) callback.done()
     }
-    // The rate of the sound actually written; 16 kHz only while it carries the
-    // keep-alive's silence.
-    @Volatile private var callbackRate = 16000
+    // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the
+    // 16 kHz line itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate
+    // comes from the voice that produced the sound - the Piper voice's own sample_rate, or the rate a piece
+    // arrives with - and until one of those exists there is nothing to play at any rate.
+    @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
     private fun startCallback(callback: SynthesisCallback?) {
+        // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the
+        // callback with that piece's own rate.
+        if (callbackRate <= 0) return
         if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
     }
     // The rate is the voice's, never a constant: 22,050 played as 16,000 is
@@ -4191,7 +4196,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // otherwise.
             callbackDirect = false
             callbackCarriesAudio = false
-            callbackRate = 16000
+            callbackRate = 0
             syncLock.notifyAll()
         }
         val rawCharSeq = request?.charSequenceText ?: ""
@@ -4250,7 +4255,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // (one AudioTrack, on this rare path only) and done() at the end
         // finishes it, as for every utterance; it is spoken normally.
         if (stoppedBeforeStart) {
-            val started = callback?.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
+            // THE ONE CALL THAT ANSWERS "WAS THIS STOPPED" WITHOUT STARTING ANYTHING, made only when a rate is
+            // known: at an unknown rate there is nothing to start, and the utterance is treated as stopped -
+            // which is what this path is for.
+            val started = if (callbackRate <= 0) TextToSpeech.ERROR
+                else callback?.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
             if (started != TextToSpeech.SUCCESS) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Interrupted before it began: not spoken" }
                 synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }

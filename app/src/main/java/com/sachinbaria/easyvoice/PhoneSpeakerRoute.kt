@@ -327,11 +327,19 @@ object PhoneSpeakerRoute {
         return old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING
     }
 
-    // Starts the empty player if it is not started already. It is never written to.
+    // Starts the empty player if it is not started already. It is never written to, so ITS RATE CANNOT COLOUR
+    // ANYTHING - and it is no longer a bare number either (owner, 2026-12-23: "remove the 16 kHz line itself").
+    // The rate asked for is the one the platform reports for this output, which is the only rate this empty
+    // track has any business naming; if the platform does not answer, the track is not made at all rather than
+    // made at a number we invented.
     private fun startKeeper(speaker: AudioDeviceInfo) {
         if (keeperPlaying()) return
         stopKeeper()
-        val rate = 16000
+        val rate = try { speaker.sampleRates.firstOrNull { it > 0 } } catch (_: Throwable) { null }
+        if (rate == null || rate <= 0) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "keeper: the platform reported no sample rate for this output; not making the track" }
+            return
+        }
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder()
