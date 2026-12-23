@@ -41,7 +41,7 @@ def cls(name):
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
+        "engineProcessUp", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write

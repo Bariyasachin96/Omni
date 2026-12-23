@@ -2600,9 +2600,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // its process: the next connect starts it again (keepEngineStarted).
         engineServicesStarted.remove(wrapper.rawPkg)
         engineStartRefused.remove(wrapper.rawPkg)
-        // AN ENGINE WAS REPLACED: its old binding is dead and the pool may not have changed, so the
-        // reconciliation rebinds what the pool holds and drops what it does not.
-        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) reconcileKeepAlive()
+        // AN ENGINE WAS REPLACED: ITS OLD BINDING IS DEAD, and the reconciliation alone would not notice -
+        // it sees a package that is already in engineBinders and leaves the dead connection in place. So the
+        // dead one is dropped first and the reconciliation then makes it again (the pool did not change, so
+        // this is the one case where "already bound" does not mean "bound to something alive").
+        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) {
+            unbindEngineKeepAlive(wrapper.rawPkg)
+            reconcileKeepAlive()
+        }
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
     @Volatile private var packageReceiverRegistered = false
