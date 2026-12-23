@@ -27,9 +27,22 @@ for name in $harnesses; do
   kts=$(ls "$work"/ev-verify-"$name"/*.kt 2>/dev/null)
   [ -z "$kts" ] && { echo "$name: no generated Kotlin found under $work"; continue; }
   checked=$((checked + 1))
-  if python3 "$ROOT/tools/ci/liftcheck.py" \
-       --app "$APP/EngineFinder.kt" --app "$APP/PiperEngine.kt" --app "$APP/PiperVoices.kt" \
-       --app "$APP/LangStore.kt" --app "$APP/EasyVoiceTtsService.kt" $kts; then
+  # ONLY THE SOURCES THIS HARNESS ACTUALLY LIFTS FROM (2026-12-23). The rule the check is built on is "a name the
+  # app's own source for the code being lifted declares", so the app files are the ones this harness's gen.py
+  # names -- passing every file made a member of another class (ready on the service, add on a list) look like a
+  # name the lift was missing.
+  appsfiles=""
+  for f in $(grep -ohE '"[A-Za-z]+[A-Za-z0-9]*\.kt"' "$ROOT/tools/verify/$name/gen.py" 2>/dev/null | tr -d '"' | sort -u); do
+    [ -f "$APP/$f" ] && appsfiles="$appsfiles --app $APP/$f"
+  done
+  [ -z "$appsfiles" ] && appsfiles="--app $APP/EngineFinder.kt"
+  # THE HARNESS'S OWN FILES COUNT AS PROVIDED (2026-12-23): its scaffolding and its driver are compiled beside
+  # the generated file, so what they declare is declared. They are not checked themselves.
+  declares=""
+  for f in "$ROOT/tools/verify/$name"/*.kt; do
+    [ -f "$f" ] && declares="$declares --declares $f"
+  done
+  if python3 "$ROOT/tools/ci/liftcheck.py" $appsfiles $declares $kts; then
     echo "$name: clean"
   else
     flagged=$((flagged + 1))

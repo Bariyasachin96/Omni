@@ -26,12 +26,20 @@ FUN = re.compile(r'\bfun\s+(?:<[^>]*>\s*)?(\w+)\s*\(')
 KEYWORDS = {"val", "var", "return", "if", "else", "when", "for", "while", "do", "try", "catch", "finally", "is",
             "in", "as", "throw", "object", "class", "fun", "super", "this"}
 
-def app_functions(paths):
-    out = set()
+def app_members(paths):
+    """The names the app's own sources declare as members: the functions, and the properties written with val/var.
+
+    THE RULE THIS CHECK IS BUILT ON (owner via main, 2026-12-23): a name only counts against the harness when the
+    app's own source for the code being lifted declares it. That is exactly the shape of both real breaks -- a
+    name the app had just introduced inside a lifted function -- and it is why a receiver's member
+    (connectTimeout inside with(urlConnection), add on a list, ready on the surrounding service) is not reported:
+    those live in another class, and the file the lift comes from does not declare them."""
+    funs, props = set(), set()
     for p in paths:
         text = open(p, encoding="utf-8", errors="replace").read()
-        out.update(FUN.findall(text))
-    return out
+        funs.update(FUN.findall(text))
+        props.update(re.findall(r'\b(?:val|var)\s+(\w+)', text))
+    return funs, props
 
 def declarations(lines):
     declared = set()
@@ -48,7 +56,7 @@ def declarations(lines):
     return declared
 
 
-def check(path, app_funs, declared):
+def check(path, app_funs, app_props, declared):
     lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
     bad, current, depth = [], "?", 0
     for number, ln in enumerate(lines, 1):
@@ -66,7 +74,7 @@ def check(path, app_funs, declared):
         if inside_call:
             continue
         a = ASSIGN.match(code)
-        if a and a.group(1) not in KEYWORDS and a.group(1) not in declared:
+        if a and a.group(1) in app_props and a.group(1) not in declared:
             bad.append((number, current, a.group(1), "assigns to"))
             continue
         for name in CALL.findall(code):
@@ -76,22 +84,26 @@ def check(path, app_funs, declared):
     return bad
 
 args = sys.argv[1:]
-apps, files = [], []
+apps, files, declares = [], [], []
 while args:
     a = args.pop(0)
     if a == "--app":
         apps.append(args.pop(0))
+    elif a == "--declares":
+        # A FILE THAT ONLY PROVIDES DECLARATIONS: the harness's own scaffolding, its driver, anything compiled
+        # beside the generated file. It is not checked, but what it declares counts as provided.
+        declares.append(args.pop(0))
     else:
         files.append(a)
-app_funs = app_functions(apps)
+app_funs, app_props = app_members(apps)
 # EVERY FILE THE HARNESS COMPILES COUNTS (2026-12-23). A property or function declared in the scaffolding, the
 # driver or a second generated file is not missing just because it is not in the file being checked.
 all_declared = set()
-for path in files:
+for path in files + declares:
     all_declared |= declarations(open(path, encoding="utf-8", errors="replace").read().split("\n"))
 failed = False
 for path in files:
-    for number, func, name, verb in check(path, app_funs, all_declared):
+    for number, func, name, verb in check(path, app_funs, app_props, all_declared):
         failed = True
         print("%s:%d: in %s: the lift %s '%s', and nothing in this file declares it." % (path, number, func, verb, name))
         print("  The app now uses %s inside %s. Add it to the harness's own state -- the STATE block in its gen.py"
