@@ -52,6 +52,10 @@ if PARSED:
 for decl in ("    private val parsedLocales", "    private val NO_LOCALE"):
     k = text.index(decl); body += "\n" + text[k:text.index("\n", k)]
 body = body.replace("private fun", "fun").replace("private inner class", "inner class")
+# THE APP'S OWN CLASS LABEL (2026-12-23, CI health): the lifted load path passes `this@EasyVoiceTtsService` to
+# EngineFinder.rememberDefaultVoice. The harness renames the class, so the label has to be renamed with it or
+# the lift does not compile - a label is part of the code being lifted, not a comment about it.
+body = body.replace("this@EasyVoiceTtsService", "this@Svc")
 body = body.replace("android.speech.tts.Voice", "Voice").replace("android.util.Log.w", "FakeLog.w")
 body = re.sub(r"val stopExec:.*?prestartCoreThread\(\) \}\n", "", body, flags=re.S)
 if "stopExec:" in body: sys.exit("stopExec not removed")

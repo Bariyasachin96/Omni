@@ -63,6 +63,11 @@ def lift(path):
     if "stopExec:" in body: sys.exit("stopExec not removed")
     return body.replace("stopExec.execute {", "run {").replace("return@execute", "return@run").replace("if (stopExec.isShutdown) return\n", "").replace("stopExec.execute(work)", "work.run()").replace("try { stopExec.shutdown() } catch (_: Throwable) {}", "")  # release() (2026-11-21)
 old_body = lift(old_svc); new_body = lift(new_svc)
+# THE APP'S OWN CLASS LABEL, per arm (2026-12-23, CI health): the lifted load path passes
+# `this@EasyVoiceTtsService` to EngineFinder.rememberDefaultVoice, and this harness runs two copies of that code
+# in two differently named classes, so the label is renamed per arm rather than once.
+old_body = old_body.replace("this@EasyVoiceTtsService", "this@SvcOld")
+new_body = new_body.replace("this@EasyVoiceTtsService", "this@SvcNew")
 import os
 neg = os.environ.get("EV_NEG", "")
 if neg == "nameowed":   # a named voice wanted after all, but the name never fetched.

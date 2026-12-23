@@ -104,6 +104,19 @@ class TextToSpeech(val engine: FakeEngine) {
 
 object EngineFinder {
     fun boundEngineOf(c: TextToSpeech?, expected: String): String = c?.engine?.boundTo ?: expected
+    // THE ENGINE'S OWN DEFAULT NAME, AS A SCAN RECORDED IT (2026-12-23, CI health). The load path now asks for
+    // it first and sets the voice BY NAME when one was kept, so that setLanguage is not needed for a language
+    // whose answer is already known. That map is filled by a scan; these harnesses begin before any scan and
+    // model no default names, so the honest stand-in answers "nothing recorded" - which is the documented
+    // fall-through to setLanguage, the path these scenarios were written for.
+    private val defaultNames = HashMap<String, String>()
+    fun knownDefaultVoice(pkg: String, locale: java.util.Locale): String? = defaultNames[pkg + "/" + locale]
+    // What the load path records after an engine answers a language with a name: kept so the NEXT load of that
+    // language sets the voice by name instead of asking again. The app persists it through LangStore; a harness
+    // has no store, so this keeps it for the run - which is exactly what the app's own map does within a process.
+    fun rememberDefaultVoice(app: Any?, pkg: String, locale: java.util.Locale, name: String) {
+        defaultNames[pkg + "/" + locale] = name
+    }
     // The scan's memory of every engine's voices (2026-11-19): what each engine
     // listed when the arm was set up, by package -- a voice uninstalled later
     // stays in it, as it does in memory until the next scan.
