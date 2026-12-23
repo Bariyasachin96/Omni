@@ -212,7 +212,10 @@ while [ "$i" -le "$n" ]; do
 done
 
 echo
-echo "$built harnesses built, $skipped skipped, $ran checks run, fail=$fail"
+# THE COUNT IS WHAT IT NAMES (2026-12-23). This said "fail=1" while naming two failed harnesses, because it
+# printed the exit flag instead of the number: a reader of that line alone was told one thing broke when two
+# did. The failures are counted; the exit status is decided separately, below.
+echo "$built harnesses built, $skipped skipped, $ran checks run, ${#fails[@]} failed"
 if [ "$fail" != 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
   msg="$built built, $skipped skipped, $ran checks run"
   for f in "${fails[@]}"; do msg="${msg:+$msg$'\n'}$f"; done

@@ -244,8 +244,18 @@ jobs:
       # modules-2 is Gradle's own dependency cache: a hit means the artifact is read from
       # disk and repo.maven.apache.org is never asked for it. The key follows the build
       # files, so a dependency change starts a new entry instead of serving a stale one.
-      - name: Gradle dependency cache
-        uses: actions/cache@v6
+      #
+      # RESTORE AND SAVE ARE TWO STEPS, AND THE SAVE RUNS ON A RED JOB (2026-12-23). The single
+      # actions/cache step saves only at post-job, and post-job does not run when the job fails:
+      # on run 51398432268 the build job hit the 429 and the cache it had just filled was thrown
+      # away ("Cache not found for input keys: gradle-deps-Linux-build-4f75bcff..."), so the next
+      # run resolved cold and met the same 429. `save-always: true` does NOT fix this - actions/cache
+      # deprecated that input because post-if cannot see the input context, and says a separate
+      # restore and save step is the way (actions/cache PR 1452, and save/README "Always save
+      # cache"). So: restore here, and a save step at the end of the job with `if: always()`.
+      - name: Restore the Gradle dependency cache
+        id: gradle_deps
+        uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/modules-2
           key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
@@ -713,6 +723,19 @@ jobs:
   # API 34 is the floor: enableAccessibilityChecks() requires it and is a no-op
   # below. The AVD needs KVM, which ubuntu-latest has once the udev rule below
   # grants access to it -- that step is from the emulator action's own README.
+      # SAVE THE DEPENDENCY CACHE EVEN WHEN THE JOB FAILED (2026-12-23). A red run is exactly when the cache
+      # matters: it is the run that resolved the artifacts before it died, and with a single actions/cache
+      # step its post-job save never ran (run 51398432268). `if: always()` is the documented way to save on a
+      # failed job (actions/cache save/README, "Always save cache"); the input `save-always` is deprecated and
+      # does not work, as the note at the restore step says. cache-primary-key is the key restore computed, so
+      # a run that matched only a restore-key prefix saves under a fresh key instead of doing nothing.
+      - name: Save the Gradle dependency cache
+        if: always() && steps.gradle_deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle_deps.outputs.cache-primary-key }}
+
   accessibility:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -823,9 +846,11 @@ jobs:
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
 
-      # The same dependency cache as the build job; the note there says why it exists.
-      - name: Gradle dependency cache
-        uses: actions/cache@v6
+      # The same dependency cache as the build job, restored here and saved at the end of the
+      # job on `if: always()`; the note there says why it is two steps and not `save-always`.
+      - name: Restore the Gradle dependency cache
+        id: gradle_deps
+        uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/modules-2
           key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
@@ -930,6 +955,19 @@ jobs:
   # baseline-profile-* artifact is kept or the newest is older than 6 days --
   # before the 7-day retention lets it expire -- so the emulator runs about
   # once a week and every build in between compiles in the kept profile.
+      # SAVE THE DEPENDENCY CACHE EVEN WHEN THE JOB FAILED (2026-12-23). A red run is exactly when the cache
+      # matters: it is the run that resolved the artifacts before it died, and with a single actions/cache
+      # step its post-job save never ran (run 51398432268). `if: always()` is the documented way to save on a
+      # failed job (actions/cache save/README, "Always save cache"); the input `save-always` is deprecated and
+      # does not work, as the note at the restore step says. cache-primary-key is the key restore computed, so
+      # a run that matched only a restore-key prefix saves under a fresh key instead of doing nothing.
+      - name: Save the Gradle dependency cache
+        if: always() && steps.gradle_deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle_deps.outputs.cache-primary-key }}
+
   profile-due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1073,9 +1111,11 @@ jobs:
         timeout-minutes: 15
         run: bash tools/ci/espeak.sh
 
-      # The same dependency cache as the build job; the note there says why it exists.
-      - name: Gradle dependency cache
-        uses: actions/cache@v6
+      # The same dependency cache as the build job, restored here and saved at the end of the
+      # job on `if: always()`; the note there says why it is two steps and not `save-always`.
+      - name: Restore the Gradle dependency cache
+        id: gradle_deps
+        uses: actions/cache/restore@v6
         with:
           path: ~/.gradle/caches/modules-2
           key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
@@ -1149,3 +1189,16 @@ jobs:
           path: app/src/main/generated/baselineProfiles/
           retention-days: 7
           if-no-files-found: error
+
+      # SAVE THE DEPENDENCY CACHE EVEN WHEN THE JOB FAILED (2026-12-23). A red run is exactly when the cache
+      # matters: it is the run that resolved the artifacts before it died, and with a single actions/cache
+      # step its post-job save never ran (run 51398432268). `if: always()` is the documented way to save on a
+      # failed job (actions/cache save/README, "Always save cache"); the input `save-always` is deprecated and
+      # does not work, as the note at the restore step says. cache-primary-key is the key restore computed, so
+      # a run that matched only a restore-key prefix saves under a fresh key instead of doing nothing.
+      - name: Save the Gradle dependency cache
+        if: always() && steps.gradle_deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle_deps.outputs.cache-primary-key }}
