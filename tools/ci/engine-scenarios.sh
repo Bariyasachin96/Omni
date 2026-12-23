@@ -86,6 +86,10 @@ PREFS=files/datastore/easy_voice_settings.preferences_pb
 say() { printf '%s\n' "$*"; }
 fails=""
 notes=""
+# WHY, PER FAILURE, not just WHICH (2026-12-23). The token list says a scenario lost; the two facts that
+# say what to do about it are what am start answered and the first crash line. Both go in the annotation,
+# because the artifacts that hold them need admin rights to download.
+details=""
 # What the last am start answered, so a failed launch can be quoted rather than guessed.
 LAUNCH_SAID=""
 
@@ -215,6 +219,7 @@ no_crash() {
     cp /dev/null "$OUT/crash-$name.txt" 2>/dev/null || true
     adb logcat -d > "$OUT/crash-$name.txt" 2>/dev/null || true
     fails="$fails $name-crashed;"
+    details="$details $name:crashed[$(grep -m1 -A2 "FATAL EXCEPTION" "$OUT/crash-$name.txt" 2>/dev/null | tr -s "\n\t" "  ")]"
   fi
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
@@ -247,6 +252,7 @@ scan_failure() {
   fi
   say "             am start said: $LAUNCH_SAID"
   fails="$fails $name-launch-failed;"
+  details="$details $name:am-start-said[$LAUNCH_SAID]"
 }
 
 # THE STUB ENGINE'S MODE, one word in its private files/mode (testttsengine/README.md).
@@ -689,6 +695,11 @@ if [ -n "$fails" ]; then
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
     n_red=$(printf '%s' "$fails" | tr ';' '\n' | grep -c . || true)
     msg=$(printf '%s' "$fails" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
+    # AND WHY, for the scenarios that had a reason to give: am start's own answer, or the crash's first line.
+    if [ -n "$details" ]; then
+      why=$(printf '%s' "$details" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
+      msg="$msg%0A-- why --$why"
+    fi
     echo "::error title=engine scenarios: $n_red red::$(printf '%s' "$msg" | sed -e 's/\r/%0D/g')"
   fi
   exit 1
