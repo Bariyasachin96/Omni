@@ -125,11 +125,23 @@ class InAppPlayer(threadName: String,
         // what starves it. That is emulator evidence, not a phone's: the value that
         // lands is the one the owner tests on his own device, and the rule stands that
         // no glitch is bought with a smaller buffer.
-        // 91.5 AND NOT 92: the first step of the sweep is the emulator's own platform
-        // minimum (1464 frames at 16 kHz), which sits below the old 100 ms floor, so this
-        // value hands the decision to the platform - the track takes its own answer and the
-        // printed buffer says which. The type is Double because 91.5 is not a whole number
-        // of milliseconds; every later step is still one number on this line.
+        // 44 IS THE LANDED VALUE, AND IT IS THE SMALLEST NUMBER ANY SUPPORTED PLATFORM
+        // ACCEPTS (owner, 2026-12-23). Measured, not picked: every Android level the app
+        // supports was asked its own getMinBufferSize at 16 kHz, one utterance each
+        // (tools/ci/platform-min.sh, twelve levels):
+        //   API 24, 25, 26, 28, 29 -> 48 ms (776 frames; 29 gives 774)
+        //   API 30, 31, 32, 33     -> 44 ms (716 frames; 33 gives 712)
+        //   API 34, 35, 36         -> 91.5 ms (1464 frames)
+        // At 44 the floor stops being ours on the images that accept it and becomes the
+        // platform's everywhere else, because bufferFrames takes maxOf(platform, floor).
+        // 48 would only be a smaller arbitrary number; 44 is the one with a reason.
+        //
+        // WHAT IT BUYS, STATED PLAINLY SO NOBODY OVERREADS IT LATER: 4 ms on API 30 to 33.
+        // Nothing on 24 to 29, nothing on 34 and up - and on Android 14 and 15 the
+        // platform's own 91.5 ms stands whatever this constant says, so the buffer cannot be
+        // the reason for lag on those phones. The descent was clean at every step on API 30
+        // (91.5, 80, 64, 48, 44: all 32 lines, underruns +0, starved 0 windows, 0 ms), which
+        // is what makes 44 safe rather than merely small.
         const val BUFFER_FLOOR_MS = 44.0
     }
 
