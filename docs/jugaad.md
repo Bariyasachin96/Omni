@@ -65,7 +65,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
-| (unassigned) | 4 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet |
+| (unassigned) | 5 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement |
 
 ## Where every entry stands, 2026-12-23
 
@@ -80,8 +80,8 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **OPEN** (found, recorded, deliberately not worked yet) | 4 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job) |
-| **total** | **57** | every entry in this file is in exactly one row above |
+| **OPEN** (found, recorded, deliberately not worked yet) | 5 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done) |
+| **total** | **58** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -2054,3 +2054,23 @@ Recorded so the next sweep does not report "no dead code" and stop - and so nobo
 removes a branch because a grep could not see its caller, since reflection, JNI,
 resources and the manifest can all keep code alive.
 **State** OPEN, deliberately not worked, no class assigned.
+
+### J-60 — Our foreground start happens in the background, and the visible moment is not where it is
+**Where** `EasyVoiceTtsService.kt` `keepStarted` (:552, from `onCreate`), `applyForegroundSetting`
+(:6344), `recallWhenBound` (:6505), and `ServiceCompat.startForeground` (:488) with
+`FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`; manifest `foregroundServiceType="mediaPlayback"`.
+**What it is** while-in-use capability is conferred by STARTING the service while the app is
+visible, and every start we have is a background one. `onCreate` runs because TalkBack bound us,
+not because anyone opened anything; `recallWhenBound` is a background start by design; the only
+reliably visible start is the settings toggle.
+**What was done (2026-12-23)** an ADDITIVE start from `EngineFinder.mainScreen.onResume`
+(`EasyVoiceTtsService.startFromVisibleMoment`), a moment that already runs and that the platform
+counts. Nothing was removed: the started state is what makes the system restart us after a kill,
+which is the recovery path the owner relies on ("Clear all" from Recents).
+**What is NOT decided, and is the owner's** whether the visible-moment start can be the ONLY one.
+That is a measurement, not an opinion: open the app, leave it, kill it, and see whether the service
+comes back and speech still works after TalkBack re-binds. The measurement must be audible output
+or frames presented, never `onDone` - `AudioTrack.write` returns success while the platform
+silences the output. The `throw` adb test forces full enforcement, so it confirms the fault and is
+never evidence of normal behaviour.
+**State** OPEN - the additive start is in, the removal waits on that measurement.

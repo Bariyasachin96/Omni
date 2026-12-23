@@ -588,6 +588,10 @@ object EngineFinder {
             // started there already covers the return counted above.
             applyHeld()
             val ctx = appContext ?: (owner as? Context)?.applicationContext
+            // THE APP IS ON SCREEN: start the service here, where the platform counts it as a while-in-use
+            // start (see startFromVisibleMoment). Additive - every other start stays until a device measurement
+            // says otherwise.
+            if (ctx != null) try { EasyVoiceTtsService.startFromVisibleMoment(ctx) } catch (_: Throwable) {}
             if (ctx != null) scanIfOwed(ctx, when {
                 back -> "the app came back from installing voices"
                 scanFlow.value.applied == 0 -> "the app is open and no scan has finished in this process"
