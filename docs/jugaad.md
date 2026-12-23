@@ -2175,3 +2175,39 @@ equivalence itself, over 150,678 inputs. Rule: shim the lifted source, write the
 **What changed** the workflow runs the gate AT 17, and `harness-compile.sh` prints the java version it ran under
 and refuses to start below 17. A harness that reaches for a newer API now fails on the commit that adds it.
 **State** DONE - the three harnesses fixed, the floor enforced where it is claimed.
+
+# The deletion list (owner, 2026-12-24)
+
+The owner asked for the piles removed, not tidied ("बाकी सारे ढेर हटा दो यार। बहुत सारे ढेर लगा दिए
+हमने।"), and this is the list that answers it: what can go, what it costs, and where each item stands.
+It is ordered service first, because that is where tonight's damage was, then the rest of `app/` and
+`sender/`. Each entry keeps a state, and the state is the only thing that changes here.
+
+| # | pile | where | state |
+|---|---|---|---|
+| 1 | `undoMainCopies` - a one-time migration undoing a copy a two-day build wrote | `LangStore.kt:1136`, `:1239-1272` | WAITING ON THE OWNER (does any install other than his own come from the 2026-11-10/11 window?) |
+| 2 | the first design's six per-app key shapes in the delete sweep, and the thirty lines explaining three generations | `LangStore.kt:1390-1422` | DONE - `fbb6bbd1` |
+| 3 | (same change as 2) | `LangStore.kt` | DONE - `fbb6bbd1` |
+| 4 | `legacyCritical` - the `onTrimMemory` branch for API < 34 | `EasyVoiceTtsService.kt:6422` | DEVICE TEST NEEDED (API 24-33) |
+| 5 | the deprecated `mParams` read | `EasyVoiceTtsService.kt:750` | DELIBERATE - not a pile; measured, allowlisted by name |
+| 6 | the one-restore budget (`clientListsNoVoices`, `buyRestore`) | `EasyVoiceTtsService.kt:1105`, `:1134` | DELIBERATE - the open question is J-56, not deletion |
+| 7 | the per-app Invert stand-in machinery (one cache, two maps, a memo) | `EasyVoiceTtsService.kt:3385` and the stand-in block near `:4773` | DEVICE TEST NEEDED (an app whose engine is disabled) |
+| 8 | the one-line `launcherApps` wrapper beside the member that does the work | `PerAppScreens.kt:111`, `:131` | DONE - `61cc129b` |
+| 9 | the 7,279-line service class itself | `EasyVoiceTtsService.kt` | STRUCTURAL - not started, at the owner's and main's instruction |
+| 10 | the `isLatinCommonInherited` alias that only forwarded to `UnicodeTables` | `EasyVoiceTtsService.kt:3982` | DONE - `a9e942ca` |
+| 11 | `loadedCodes`, the duplicate-row guard for a pre-2026-11-04 build | `LangStore.kt:241-247` | WAITING ON THE OWNER (same question as 1: any install from before 2026-11-04?) |
+| 12 | 17 `Build.VERSION.SDK_INT` branches (7 in the service, 3 in `InAppPlayer`, 2 in `AudioFocus`, one each in six other files) | `app/` | OWNER DECISION - a minSdk question, not a tidy-up |
+| 13 | `sender/` | `sender/` | NOTHING - 578 lines, three files, no compatibility branches, no duplicated rules |
+
+**Why the list is short, and why that is the answer rather than a failure.** The rest of `app/` is not piles.
+I checked every Kotlin file for private functions and fields referenced nowhere (none in the service, none in
+`app/`), for identical function bodies in two places (three, all in the test-only TTS test files), and for
+duplicate function names across files (35, of which 34 are overrides or members of different types; the one
+real duplicate was item 10). What is left is features with the owner's own words quoted at the code -
+`ScanMemory` (the last scan kept across a process kill), `ScanYield` (a scan waits for speech), `SynthTrace`
+(where the milliseconds go), `PhoneSpeakerRoute` (the screen reader on the phone speaker, media on Bluetooth),
+`Announcements`. Deleting those would be deleting features, and the entry for each says so.
+
+**Not in this list, and not to be touched** (owner, 2026-12-24): the `setLanguage` fix including the
+unconditional ask at `EasyVoiceTtsService.kt:1547-1552`, the 16 kHz removal, the pitch fix, `testttsengine`,
+and the frozen Google Cloud admin key.
