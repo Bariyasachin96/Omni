@@ -6402,52 +6402,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         speakChunkRef = { isFirst -> speakChunk(isFirst) }
         speakChunk(true)
-        // THE KEEP-ALIVE STAYS OUT OF THE DIRECT PATH'S WAY: that utterance's own
-        // sound is what keeps AOSP's item alive, and silence at another rate written
-        // into the same stream would be played under it.
+        // NO TIMING IN THE KEEP-ALIVE (owner, 2026-12-23: "timing wala jo hai wo
+        // nahi rehna chahiye, timing se delay aata hai, mujhe delay nahi chahiye aur
+        // kaam sahi chahiye"). This used to feed 32 bytes of silence every 100 ms to
+        // keep the client's utterance open, and it is gone: nothing in the framework
+        // needs it. Read at android-14.0.0_r1 and at main (frameworks/base,
+        // core/java/android/speech/tts), PlaybackSynthesisCallback.audioAvailable
+        // answers non-SUCCESS only when the queue item is gone (mItem == null, :179)
+        // or the utterance was stopped (mStatusCode != SUCCESS, :183) -- there is no
+        // "you have not fed me recently" condition and no timer -- and
+        // SynthesisPlaybackQueueItem's playback thread waits on mReadReady while its
+        // list is empty and !mStopped && !mDone (:293) with no timeout. mDone is set
+        // by done() alone (:193), so an utterance ends when the service says so or
+        // the client stops it: an event, never a silence.
+        // So the keep-alive holds the utterance the way the path beside it already
+        // holds it -- woken by the utterance listener, by onStop and by
+        // onEngineProcessGone -- and nothing is polled, paced or delayed. One fewer
+        // thread waking ten times a second for the length of every utterance, no
+        // queue of silence in front of the first word, and the buffer and the write
+        // path untouched.
         if (keepAliveFlag && !callbackDirect) {
             // AutoTTS logs this immediately before k0(callback), and spells it
             // "Keep-live", not "Keep-alive".
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
             synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
-            // WHAT THE TRICKLE AND THE 100 ms ARE FOR (J-20, 2026-12-23; the
-            // reasoning is in CLAUDE.md, "The keep-alive wait(100): KEPT, and here
-            // is why it must be"). The loop writes one 32-byte block per round --
-            // 1 ms of 16 kHz 16-bit mono audio, 320 B/s -- so the callback stays
-            // unfinished without putting audible sound under the utterance. The
-            // wait is not the trickle's pace: AOSP's PlaybackSynthesisCallback
-            // hands the block to SynthesisPlaybackQueueItem.put, which BLOCKS on
-            // mNotFull once 500 ms of audio is unconsumed, so backpressure arrives
-            // as a blocking call and never as an error code. Without the wait the
-            // loop would spin about a thousand times a second to keep half a
-            // second of silence queued. It adds no latency either: every stop path
-            // sets isStopped and notifyAll() on syncLock, which wakes it at once.
-            val silenceBuf = ByteArray(32)
-            val maxBuf = callback?.maxBufferSize ?: silenceBuf.size
-            keepAlive@ while (!isStopped) {
-                var offset = 0
-                while (offset < silenceBuf.size && !isStopped) {
-                    val chunkLen = kotlin.math.min(maxBuf, silenceBuf.size - offset)
-                    // NOT "THE BUFFER IS FULL": audioAvailable answers non-SUCCESS
-                    // only when the utterance is detached or finished (AOSP's
-                    // PlaybackSynthesisCallback checks mDetached and mIsFinished),
-                    // and a full queue blocks inside put() instead. So this is
-                    // "gone", and the loop ends with the utterance.
-                    if (callback?.audioAvailable(silenceBuf, offset, chunkLen) != TextToSpeech.SUCCESS) break@keepAlive
-                    offset += chunkLen
-                }
-                var keepAliveInterrupted = false
-                synchronized(syncLock) { try { syncLock.wait(100) } catch (ex: InterruptedException) { keepAliveInterrupted = true } }
-                if (keepAliveInterrupted) break@keepAlive
+        }
+        // Byte for byte AutoTtsService:2165. It is woken by the utterance listener,
+        // by onStop, or by onEngineProcessGone -- never by a clock.
+        synchronized(syncLock) {
+            while (!isStopped && !isFlushed) {
+                try { syncLock.wait() } catch (ex: InterruptedException) { break }
             }
-        } else {
-            // Byte for byte AutoTtsService:2165. It is woken by the utterance
-            // listener, by onStop, or by onEngineProcessGone -- never by a clock.
-            synchronized(syncLock) {
-                while (!isStopped && !isFlushed) {
-                    try { syncLock.wait() } catch (ex: InterruptedException) { break }
-                }
-            }
+        }
         }
         speakingPkg = null
         if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
