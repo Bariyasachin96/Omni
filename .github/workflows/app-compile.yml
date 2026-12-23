@@ -96,15 +96,28 @@ jobs:
           # be written and never be found. Do not "fix" this into a cache.
           cache-disabled: true
 
-      # THE QUESTION THIS JOB EXISTS FOR: does the Kotlin compile. Both modules, and
-      # both modules' androidTest sources - a change to app code breaks the tests
-      # that compile against it just as often as it breaks the app.
+      # THE QUESTION THIS JOB EXISTS FOR: does the Kotlin compile. These are the tasks
+      # it asks, listed so nobody has to trust a summary:
+      #   :app:compileDebugKotlin               the app's own sources
+      #   :app:compileDebugAndroidTestKotlin    the app's instrumented tests
+      #   :app:compileDebugUnitTestKotlin       the app's JVM tests (app/src/test)
+      #   :sender:compileDebugKotlin            the sender's sources
+      #   :sender:compileDebugAndroidTestKotlin its instrumented tests
+      #   :sender:compileDebugUnitTestKotlin    its JVM test (FcmSenderTest.kt)
+      # The two unit test tasks were added on 2026-12-23: this job claimed to compile
+      # the test sources and compiled only androidTest, so a JVM test could land
+      # uncompiled and first meet a compiler in build.yml. It compiles them and does
+      # not run them -- tools/ci/unit-tests.sh runs them in the build.
+      # A change to app code breaks the tests that compile against it just as often as
+      # it breaks the app.
       - name: The app and the sender compile, tests included
         timeout-minutes: 30
         run: |
           bash tools/ci/gradle-retry.sh \
             :app:compileDebugKotlin \
             :app:compileDebugAndroidTestKotlin \
+            :app:compileDebugUnitTestKotlin \
             :sender:compileDebugKotlin \
             :sender:compileDebugAndroidTestKotlin \
+            :sender:compileDebugUnitTestKotlin \
             --console=plain
