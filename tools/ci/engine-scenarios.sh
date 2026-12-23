@@ -603,7 +603,11 @@ no_crash() {
     say "  NOTE: $((rc_n - rc_can)) of the $rc_n engines in the list cannot be spoken with in this window:"
     unread_pkgs "$name" | sed 's/^/    /'
     case "$name" in
-      stub-slow)
+      # BOTH MUTE SCENARIOS ARE EXEMPT, NOT JUST ONE (2026-12-23, run 51324651819): stub-slow holds its
+      # binder back, and stub-empty answers its init and reports NO voices -- the app reading one of two
+      # engines in that window is the setup working, not the "read but silent" fault this check exists for.
+      # Run 21 failed on this one token and nothing else.
+      stub-slow|stub-empty)
         notes="$notes $name-one-listed-engine-cannot-be-spoken-with-and-this-scenario-makes-it-mute-on-purpose;" ;;
       *)
         fails="$fails $name-one-listed-engine-cannot-be-spoken-with;";;
