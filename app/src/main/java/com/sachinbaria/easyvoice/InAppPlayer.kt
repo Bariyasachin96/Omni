@@ -553,7 +553,9 @@ class InAppPlayer(threadName: String,
     // was stopped and flushed). False when it could not, its error already told.
     private fun begin(item: Item, rate: Int): Boolean {
         try {
+            val trackStart = nowNs()
             val t = trackFor(rate, item.attributes)
+            SynthTrace.span(item.id, "track", trackStart)
             synchronized(trackLock) {
                 if (dead(item)) return false
                 playingOrder = item.order
@@ -567,6 +569,7 @@ class InAppPlayer(threadName: String,
             trace = Trace(rate, t.bufferCapacityInFrames, t.underrunCount,
                 if (lastMarkerNs != 0L) nowNs() - lastMarkerNs else -1L)
             item.listener.onStart(item.id)
+            SynthTrace.at(item.id, "begin")
             return true
         } catch (ex: Throwable) {
             if (dead(item)) return false

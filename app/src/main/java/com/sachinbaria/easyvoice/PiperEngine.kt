@@ -1150,10 +1150,13 @@ object PiperEngine {
         val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
         val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
         val config = voice.config
+        val encodeStart = System.nanoTime()
         val z = Tensors().use { made ->
             runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), request)
                 .use { Latent.of(it, voice.float16) }
         }
+        SynthTrace.span(request.id, "enc", encodeStart)
+        SynthTrace.at(request.id, "enc")
         clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
@@ -1164,9 +1167,16 @@ object PiperEngine {
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
+            SynthTrace.span(request.id, "dec", decodeStart)
+            SynthTrace.at(request.id, "dec")
+            SynthTrace.note(request.id, "chunk " + (end - pos) + "f " + sound.size + "s r " +
+                String.format(java.util.Locale.US, "%.3f", clock.secondsPerFrame / clock.frameSeconds))
             if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
             clock.audioSeconds += sound.size.toDouble() / config.sampleRate
+            val deliverStart = System.nanoTime()
             deliver(sound)
+            SynthTrace.span(request.id, "deliver", deliverStart)
+            SynthTrace.at(request.id, "deliver")
             pos = end
         }
     }
@@ -1253,8 +1263,14 @@ object PiperEngine {
 
     private fun synthesize(ctx: Context, request: Request) {
         if (dead(request)) return
+        // THE PRODUCER'S OWN TIMELINE (SynthTrace): every step from here to the
+        // request's end, so one run can say where the milliseconds are.
+        SynthTrace.at(request.id, "engine")
+        SynthTrace.note(request.id, "prio " + try { Process.getThreadPriority(Process.myTid()) } catch (_: Throwable) { 0 } +
+            " cores " + Runtime.getRuntime().availableProcessors())
         try {
             val voice = load(ctx, request.key)
+            SynthTrace.at(request.id, "loaded")
             if (voice == null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + request.key + " is not on the phone")
                 request.listener.onError(request.id, TextToSpeech.ERROR_NOT_INSTALLED_YET)
@@ -1262,7 +1278,11 @@ object PiperEngine {
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
-            val pieces = pieces(voice.config, phonemize(ctx, voice.config, request.text, voice.key))
+            val phonemes = phonemize(ctx, voice.config, request.text, voice.key)
+            SynthTrace.at(request.id, "phonemes")
+            val pieces = pieces(voice.config, phonemes)
+            SynthTrace.at(request.id, "pieces")
+            SynthTrace.note(request.id, "pieces " + pieces.size + " chars " + request.text.length)
             for ((index, piece) in pieces.withIndex()) {
                 if (dead(request)) return
                 if (voice.decoder != null) {
@@ -1295,13 +1315,22 @@ object PiperEngine {
     // with a sink has no track, so there is no marker to come.
     private fun playPiece(request: Request, rate: Int, pcm: ShortArray): Boolean {
         val sink = request.sink
-        if (sink == null) { player.play(request, rate, pcm); return true }
-        return sink(pcm, rate)
+        if (sink == null) {
+            val t = System.nanoTime()
+            player.play(request, rate, pcm)
+            SynthTrace.span(request.id, "hand", t)
+            return true
+        }
+        val t = System.nanoTime()
+        val took = sink(pcm, rate)
+        SynthTrace.span(request.id, "sink", t)
+        return took
     }
     private fun endRequest(request: Request) {
-        if (request.sink == null) { player.end(request); return }
+        if (request.sink == null) { player.end(request); SynthTrace.finish(request.id); return }
         if (dead(request)) return
         request.listener.onDone(request.id)
+        SynthTrace.finish(request.id)
     }
     // THE OTHER END CANNOT TAKE ANY MORE OF THIS REQUEST'S SOUND. A request that
     // was stopped needs nothing -- the service's own stop ended its utterance --
