@@ -52,7 +52,6 @@ parts = [
     declaration('    private const val BASE_KEY'),
     declaration('    private const val PREVIEW_KEY'),
     declaration('    private val OTHER_PHONEMIZER_FAMILIES'),
-    declaration('    private val OTHER_PHONEMIZER_KEYS'),
     declaration('    private val SPOKEN_PHONEME_TYPES'),
     declaration('    private const val SPEAKER_MARK'),
     block('    class FileInfo('),
