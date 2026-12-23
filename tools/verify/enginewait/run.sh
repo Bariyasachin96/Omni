@@ -7,7 +7,12 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
-REF=${1:-6186ccd5}
+# THE PINNED REF MUST BE A COMMIT THIS REPOSITORY HAS (2026-12-23). It was 6186ccd5,
+# the commit the fix was written as on the author's box, and that object does not exist
+# here: the harness stopped with "fatal: invalid object name" for anyone else, which is
+# the same rot as a harness that does not compile. It is the commit before this fix, the
+# way enginefinder pins 9800ce1 and persist pins 7d8649e.
+REF=${1:-8823f6ae}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-enginewait
 rm -rf "$WORK"; mkdir -p "$WORK"
