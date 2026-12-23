@@ -143,6 +143,16 @@ class Svc(val engines: List<FakeEngine>) {
     fun restoreEngine(pkg: String, why: String) { events.add("restore " + pkg + " / " + why) }
     fun recoverEngineNotReady(raw: String) { events.add("recover " + raw) }
 
+    // THE ONE SUCCESS TAIL, AS THE APP KEEPS IT (2026-12-23). The lifted setLanguage success lines call
+    // languageLoaded now, so the harness carries the same four assignments. The stale-client question inside
+    // the app's version is not carried: these harnesses drive the load path, not the client's voice list.
+    fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
+        wrapper.localeSet = true
+        wrapper.loadSucceeded(locale)
+        wrapper.currentVoiceKnown = false
+        wrapper.namedBy = 0
+        wrapper.appLoaded = appLoaded
+    }
 //LIFTED//
 }
 

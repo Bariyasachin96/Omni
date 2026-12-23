@@ -117,6 +117,8 @@ class Svc {
         var audioAttrSet = false
         var restoring = false
         var restoreSpent = false
+        // the second and last restore of an episode (audit G3, 2026-12-23)
+        var restoreSpentSecond = false
         var processGone = false
         var restoreWanted = false
         var needRetryUsed = false
