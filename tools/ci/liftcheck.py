@@ -8,7 +8,8 @@ enginewait, both on 2026-12-23 -- the generated file stops compiling, and the re
 about a name nobody has heard of, thirty seconds and one dispatch later. This reads the generated file and says
 what to do instead.
 
-Usage: liftcheck.py --app <app source the harness lifts from> [--app more] <generated.kt> ...
+Usage: liftcheck.py --app <app source the harness lifts from> [--app more] [--provided <support source>]
+                    [--declares <file compiled beside it>] <generated.kt> ...
 
 Two things are reported:
   * a bare assignment (x = ...) whose identifier is declared nowhere in the generated file;
@@ -84,11 +85,16 @@ def check(path, app_funs, app_props, declared):
     return bad
 
 args = sys.argv[1:]
-apps, files, declares = [], [], []
+apps, files, declares, provided = [], [], [], []
 while args:
     a = args.pop(0)
     if a == "--app":
         apps.append(args.pop(0))
+    elif a == "--provided":
+        # APP SOURCES THE HARNESS DOES NOT LIFT FROM: support code it compiles or takes from a collection (IsoCodes,
+        # LangStore). Their names count as provided, because the harness has them; the files it DOES lift from are
+        # the ones whose names it must provide itself. That is the difference between the two flags.
+        provided.append(args.pop(0))
     elif a == "--declares":
         # A FILE THAT ONLY PROVIDES DECLARATIONS: the harness's own scaffolding, its driver, anything compiled
         # beside the generated file. It is not checked, but what it declares counts as provided.
@@ -99,7 +105,7 @@ app_funs, app_props = app_members(apps)
 # EVERY FILE THE HARNESS COMPILES COUNTS (2026-12-23). A property or function declared in the scaffolding, the
 # driver or a second generated file is not missing just because it is not in the file being checked.
 all_declared = set()
-for path in files + declares:
+for path in files + declares + provided:
     all_declared |= declarations(open(path, encoding="utf-8", errors="replace").read().split("\n"))
 failed = False
 for path in files:

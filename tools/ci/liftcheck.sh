@@ -36,13 +36,21 @@ for name in $harnesses; do
     [ -f "$APP/$f" ] && appsfiles="$appsfiles --app $APP/$f"
   done
   [ -z "$appsfiles" ] && appsfiles="--app $APP/EngineFinder.kt"
+  # AND EVERY OTHER APP FILE COUNTS AS PROVIDED (2026-12-23): support code the harness compiles or takes from a
+  # collection -- IsoCodes, LangStore -- is code it HAS. Only the names in the files it lifts from must be
+  # provided by the harness itself, which is exactly the fault this looks for.
+  provided=""
+  for f in "$APP"/*.kt; do
+    case " $appsfiles " in *" $f "*) continue ;; esac
+    provided="$provided --provided $f"
+  done
   # THE HARNESS'S OWN FILES COUNT AS PROVIDED (2026-12-23): its scaffolding and its driver are compiled beside
   # the generated file, so what they declare is declared. They are not checked themselves.
   declares=""
   for f in "$ROOT/tools/verify/$name"/*.kt; do
     [ -f "$f" ] && declares="$declares --declares $f"
   done
-  if python3 "$ROOT/tools/ci/liftcheck.py" $appsfiles $declares $kts; then
+  if python3 "$ROOT/tools/ci/liftcheck.py" $appsfiles $provided $declares $kts; then
     echo "$name: clean"
   else
     flagged=$((flagged + 1))
