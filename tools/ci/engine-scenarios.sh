@@ -5,26 +5,36 @@
 #
 # The owner's report (2026-12-23): "jaise hi main application ko update karta hun
 # ... turant Google TTS mar jata hai, vo bind hi nahin ho pata ... system ke jo
-# installed TTS hote hain, vo acche se bind nahin ho pa rahe". Four scenarios put
-# Google's engine into the four states that report can be about, one at a time, and
-# read what Easy Voice persists for each:
+# installed TTS hote hain, vo acche se bind nahin ho pa rahe".
 #
-#   1. google-disabled   the engine is turned OFF before the app ever starts
-#   2. google-back       it is turned back ON, and the app must pick it up again
-#   3. google-stopped    its process is killed, and the app must still hold it
-#   4. google-uninstalled  it is removed for the user, and the app must drop it
-#   5. no-engines        the platform lists NO engine at all, and the app must survive
+# AND THE STATE THAT MATTERS IS A NORMAL DEVICE (owner, 2026-12-23, 14:20): "main
+# Google TTS band nahin kar sakta, ye by default engine hota hai ... emulator mein
+# Google TTS ko properly install karo aur uske baad application ko install karke
+# saari cheezein karo". Turning Google off or removing it is not a state a real user
+# is in, and three hours of this rig went on fighting the platform to produce it. So
+# the device here is normal -- Google on the image, installed, and the platform's
+# default engine -- and the scenarios are the failure states a real user hits with
+# Google still present:
+#
+#   1. baseline          Google installed and default, our app installed beside it,
+#                        and the app reads the engine list. The control.
+#   2. google-killed     Google's process is killed under the app; it is still
+#                        installed and still the default engine, and the app must
+#                        keep it listed and restart its service.
+#   3. google-data-cleared  Google's data is wiped; it is still installed and
+#                        default, and the app must still list it and say what it
+#                        read.
 #
 # and, when --stub names the test-only stub engine (testttsengine/, built for this
-# job), the two states no real engine on the image can be put into:
+# job), the states no real engine on the image can be put into:
 #
-#   6. stub-empty        its init succeeds and it reports NO VOICES (J-22)
-#   7. stub-slow         its init never answers, and the app must name that silence
+#   4. stub-empty        its init succeeds and it reports NO VOICES (J-22)
+#   5. stub-slow         its init never answers, and the app must name that silence
 #                        rather than wait for ever (J-21)
-#   8. stub-mid-update   it is updated in place while the app holds it, the app's
+#   6. stub-mid-update   it is updated in place while the app holds it, the app's
 #                        process is killed, and the engine must still be there after
 #                        the restart (the device test J-12 owes)
-#   9. stub-uninstalled  it is removed while the app is waiting on it (J-21)
+#   7. stub-uninstalled  it is removed while the app is waiting on it (J-21)
 #
 # THE EVIDENCE IS THE LIST THE APP PERSISTS, read back off the device. Every scan
 # writes its whole result to the settings store (scan_memory, a JSON document:
@@ -35,6 +45,12 @@
 # is the only scan line this logger always sends to logcat; the scan's finish is
 # the persisted list changing, and where the list legitimately does not change the
 # script says so instead of claiming a finish it did not see.
+#
+# WHAT IS NOT REPRODUCIBLE FROM OUTSIDE, and is therefore not a scenario: an engine
+# that is installed, selected and DEFAULT, and that the framework nevertheless refuses
+# to bind. Nothing a harness can do from adb produces that -- it is the engine's own
+# failure or the framework's, and only the owner's phone shows it. The three states
+# above are the closest reachable stand-ins, and the run says so.
 #
 # WHAT THIS PROVES, AND WHAT IT DOES NOT -- read this before reading a green run.
 # A disabled, force-stopped or uninstalled Google engine is a MODEL of the failure
@@ -575,178 +591,111 @@ else
 fi
 
 # ==========================================================================
-# 1. THE ENGINE IS TURNED OFF BEFORE THE APP EVER SCANS IT
+# 1. BASELINE: A NORMAL DEVICE, GOOGLE INSTALLED AND DEFAULT, OUR APP INSTALLED
 # ==========================================================================
 say ""
-say "== 1. google-disabled: the engine is off, so the app must not list it"
-scenario_failed_before=$fails
-adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-adb shell pm disable-user --user 0 "$GOOGLE" >/dev/null 2>&1 || true
-if adb shell pm list packages -d 2>/dev/null | tr -d '\r' | grep -qx "package:$GOOGLE"; then
-  say "  setup: $GOOGLE is disabled for the user"
-else
-  say "  setup FAILED: the platform did not report $GOOGLE as disabled, so this scenario would prove nothing"
-  fails="$fails google-disabled-could-not-disable-the-engine;"
-fi
-adb logcat -c || true
-before=$(mem_stat)
-app_stop
-app_launch google-disabled
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-disabled; fi
-if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s (a scan that never finished looks like this)"; fails="$fails google-disabled-list-not-written;"; fi
-mem_read "$OUT/memory-1-disabled.pb"
-say "  Google in the persisted list: $(mem_engines "$OUT/memory-1-disabled.pb" | grep -cx "$GOOGLE" || true)"
-if mem_engines "$OUT/memory-1-disabled.pb" | grep -qx "$GOOGLE"; then
-  say "  FAIL: the app lists an engine that is turned off"
-  fails="$fails google-disabled-still-listed;"
-fi
-assert_set google-disabled "$(platform_set)" "$OUT/memory-1-disabled.pb"
-no_crash google-disabled
-dump_logcat google-disabled
-
-# ==========================================================================
-# 2. THE ENGINE IS TURNED BACK ON, AND THE APP MUST PICK IT UP AGAIN
-# ==========================================================================
-say ""
-say "== 2. google-back: the engine is on again, so the app must list it again"
+say "== 1. baseline: Google installed and default, our app installed beside it"
+adb shell pm install-existing --user 0 "$GOOGLE" >/dev/null 2>&1 || true
 adb shell pm enable "$GOOGLE" >/dev/null 2>&1 || true
-sleep 3
+adb shell settings put secure tts_default_synth "$GOOGLE" >/dev/null 2>&1 || true
 if engines_now | tr -d '\r' | grep -qx "$GOOGLE"; then
-  say "  setup: the platform lists $GOOGLE again"
+  say "  setup: the platform lists $GOOGLE"
 else
-  say "  setup FAILED: the platform still does not list $GOOGLE after enabling it"
-  fails="$fails google-back-could-not-enable-the-engine;"
+  say "  setup FAILED: the platform does not list $GOOGLE, so this is not a normal device"
+  fails="$fails baseline-google-not-on-the-image;"
 fi
+say "  setup: the platform's default engine is $(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')"
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch google-back
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-back; fi
-if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-back-list-not-written;"; fi
-mem_read "$OUT/memory-2-back.pb"
-if mem_engines "$OUT/memory-2-back.pb" | grep -qx "$GOOGLE"; then
-  say "  the app lists $GOOGLE again"
-else
-  say "  FAIL: the app does not list an engine the platform lists -- this is the owner's symptom"
-  fails="$fails google-back-not-listed-again;"
+app_launch baseline
+if launched; then
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure baseline; fi
+  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails baseline-list-not-written;"; fi
+  mem_read "$OUT/memory-1-baseline.pb"
+  if mem_engines "$OUT/memory-1-baseline.pb" | grep -qx "$GOOGLE"; then
+    say "  the app lists Google's engine on a normal device"
+  else
+    say "  FAIL: the app does not list Google's engine on a normal device -- this is the owner's symptom"
+    fails="$fails baseline-google-not-listed;"
+  fi
+  assert_set baseline "$(platform_set)" "$OUT/memory-1-baseline.pb"
+  no_crash baseline
 fi
-assert_set google-back "$(platform_set)" "$OUT/memory-2-back.pb"
-no_crash google-back
-dump_logcat google-back
+dump_logcat baseline
 
 # ==========================================================================
-# 3. THE ENGINE'S PROCESS IS KILLED, AND THE APP MUST STILL HOLD IT
+# 2. THE SYMPTOM HE REPORTED: THE ENGINE IS INSTALLED AND DEFAULT, AND ITS PROCESS DIES
 # ==========================================================================
 say ""
-say "== 3. google-stopped: the engine's process is killed under the app"
+say "== 2. google-killed: Google's process is killed under the app; it must stay listed and come back"
 adb shell am force-stop "$GOOGLE" >/dev/null 2>&1 || true
-say "  $GOOGLE force-stopped; it is still installed, so the app must keep it"
+say "  setup: $GOOGLE force-stopped; it is installed and it is still the default engine"
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch google-stopped
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-stopped; fi
-if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-stopped-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
-mem_read "$OUT/memory-3-stopped.pb"
-if mem_engines "$OUT/memory-3-stopped.pb" | grep -qx "$GOOGLE"; then
-  say "  the app still lists $GOOGLE after its process died"
-else
-  say "  FAIL: a killed-but-installed engine was dropped from the list"
-  fails="$fails google-stopped-dropped-from-the-list;"
+app_launch google-killed
+if launched; then
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-killed; fi
+  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-killed-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
+  mem_read "$OUT/memory-2-killed.pb"
+  if mem_engines "$OUT/memory-2-killed.pb" | grep -qx "$GOOGLE"; then
+    say "  the app still lists Google after its process died"
+  else
+    say "  FAIL: a killed-but-installed engine was dropped from the list"
+    fails="$fails google-killed-dropped-from-the-list;"
+  fi
+  # THE KEEP-ALIVE IS THE APP'S OTHER HALF: it starts the engine's service so the engine stays
+  # alive between utterances. A list that still names the engine but a service nothing started
+  # is the state the owner reported ("bind hi nahin ho pata").
+  adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-2-killed.txt" 2>/dev/null || true
+  if grep -q 'startRequested=true' "$OUT/dumpsys-2-killed.txt" 2>/dev/null; then
+    say "  the engine's service is started again (startRequested=true): the keep-alive reached it"
+  elif [ -s "$OUT/dumpsys-2-killed.txt" ]; then
+    say "  NOTE: the engine's service is present but not started in this sample; the keep-alive is what should start it"
+    notes="$notes google-killed-the-engine-service-was-not-started-in-this-sample;"
+  else
+    say "  the dumpsys read came back empty; the service state is unknown, not proven either way"
+    notes="$notes google-killed-the-dumpsys-read-was-empty;"
+  fi
+  assert_set google-killed "$(platform_set)" "$OUT/memory-2-killed.pb"
+  no_crash google-killed
 fi
-# THE KEEP-ALIVE IS THE APP'S OTHER HALF: it starts the engine's service so the
-# engine stays alive between utterances. A list that still names the engine but a
-# service nothing started is the state the owner reported ("bind hi nahin ho pata").
-adb shell dumpsys activity services "$GOOGLE" > "$OUT/dumpsys-3-stopped.txt" 2>/dev/null || true
-if grep -q 'startRequested=true' "$OUT/dumpsys-3-stopped.txt" 2>/dev/null; then
-  say "  the engine's service is started again (startRequested=true): the keep-alive reached it"
-elif [ -s "$OUT/dumpsys-3-stopped.txt" ]; then
-  say "  NOTE: the engine's service is present but not started in this sample; the keep-alive is what should start it"
-  notes="$notes google-stopped-the-engine-service-was-not-started-in-this-sample;"
-else
-  say "  the dumpsys read came back empty; the service state is unknown, not proven either way"
-  notes="$notes google-stopped-the-dumpsys-read-was-empty;"
-fi
-assert_set google-stopped "$(platform_set)" "$OUT/memory-3-stopped.pb"
-no_crash google-stopped
-dump_logcat google-stopped
+dump_logcat google-killed
 
 # ==========================================================================
-# 4. THE ENGINE IS REMOVED FOR THE USER, AND THE APP MUST DROP IT
+# 3. THE ENGINE'S DATA IS WIPED, AND IT IS STILL INSTALLED AND STILL DEFAULT
 # ==========================================================================
 say ""
-say "== 4. google-uninstalled: the engine is gone, and the app must drop it"
-adb shell pm uninstall --user 0 "$GOOGLE" >/dev/null 2>&1 || true
-sleep 3
-if engines_now | tr -d '\r' | grep -qx "$GOOGLE"; then
-  say "  setup FAILED: the platform still lists $GOOGLE after uninstalling it for the user"
-  fails="$fails google-uninstalled-could-not-uninstall-the-engine;"
+say "== 3. google-data-cleared: Google's data is wiped; it is still installed and default"
+if adb shell pm clear "$GOOGLE" >/dev/null 2>&1; then
+  say "  setup: $GOOGLE's data cleared"
 else
-  say "  setup: the platform no longer lists $GOOGLE"
+  say "  setup: the platform refused to clear $GOOGLE's data; this scenario is then only a restart"
+  notes="$notes google-data-cleared-the-platform-refused-to-clear-the-engine-data;"
 fi
+adb shell settings put secure tts_default_synth "$GOOGLE" >/dev/null 2>&1 || true
 adb logcat -c || true
 before=$(mem_stat)
 app_stop
-app_launch google-uninstalled
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-uninstalled; fi
-if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-uninstalled-list-not-written;"; fi
-mem_read "$OUT/memory-4-uninstalled.pb"
-if mem_engines "$OUT/memory-4-uninstalled.pb" | grep -qx "$GOOGLE"; then
-  say "  FAIL: the app still lists an engine that is not installed"
-  fails="$fails google-uninstalled-still-listed;"
-else
-  say "  the app dropped $GOOGLE"
+app_launch google-data-cleared
+if launched; then
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-data-cleared; fi
+  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-data-cleared-list-not-written;"; fi
+  mem_read "$OUT/memory-3-data-cleared.pb"
+  if mem_engines "$OUT/memory-3-data-cleared.pb" | grep -qx "$GOOGLE"; then
+    say "  the app still lists Google after its data was wiped"
+  else
+    say "  FAIL: an installed engine whose data was wiped was dropped from the list"
+    fails="$fails google-data-cleared-dropped-from-the-list;"
+  fi
+  assert_set google-data-cleared "$(platform_set)" "$OUT/memory-3-data-cleared.pb"
+  no_crash google-data-cleared
 fi
-assert_set google-uninstalled "$(platform_set)" "$OUT/memory-4-uninstalled.pb"
-no_crash google-uninstalled
-dump_logcat google-uninstalled
-# PUT THE IMAGE BACK, so a later run of anything else on this device starts from the
-# image it expects. Failure here is recorded, not fatal to the verdict.
-adb shell pm install-existing --user 0 "$GOOGLE" >/dev/null 2>&1 || true
-if engines_now | tr -d '\r' | grep -qx "$GOOGLE"; then
-  say "  cleanup: $GOOGLE is installed again"
-else
-  say "  cleanup: $GOOGLE did not come back on this device (it is gone for this run only)"
-  notes="$notes the-engine-could-not-be-reinstalled-after-the-run;"
-fi
-
-# ==========================================================================
-# 5. NO ENGINE AT ALL, WHICH IS A REAL STATE THE APP MUST SURVIVE
-# ==========================================================================
-say ""
-say "== 5. no-engines: the platform lists no engine at all, and the app must survive it"
-adb shell pm uninstall --user 0 "$STUB" >/dev/null 2>&1 || true
-sleep 2
-if [ -n "$(engines_now | tr -d '\r')" ]; then
-  say "  setup: the platform still lists:"
-  engines_now | sed 's/^/    /'
-  notes="$notes no-engines-the-platform-still-listed-an-engine-so-this-is-not-the-empty-case;"
-else
-  say "  setup: the platform lists no TTS engine at all"
-fi
-adb logcat -c || true
-app_stop
-app_launch no-engines
-sleep 45
-dump_logcat no-engines
-if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
-  say "  the app is still running with no engine to find"
-else
-  say "  FAIL: the app's process is gone when the platform has no engine"
-  fails="$fails no-engines-the-app-died;"
-fi
-mem_read "$OUT/memory-5-no-engines.pb"
-if [ -s "$OUT/memory-5-no-engines.pb" ]; then
-  say "  the app persisted: $(mem_engines "$OUT/memory-5-no-engines.pb" | tr '\n' ' ')"
-else
-  say "  the app wrote no settings file in this window (nothing to scan, so nothing saved)"
-fi
-no_crash no-engines
-# put the engines back for the scenarios that follow
-adb install -r -t "$STUB_APK" >/dev/null 2>&1 || true
-adb shell pm install-existing --user 0 "$GOOGLE" >/dev/null 2>&1 || true
-sleep 2
-say "  restored; the platform lists: $(engines_now | tr '\n' ' ')"
+dump_logcat google-data-cleared
+# LEAVE THE DEVICE NORMAL for the stub scenarios and for anything run after this.
+adb shell settings put secure tts_default_synth "$GOOGLE" >/dev/null 2>&1 || true
+say "  the platform's default engine is back to $GOOGLE"
 
 # ==========================================================================
 # THE STUB ENGINE: THE STATES NO REAL ENGINE ON THE IMAGE CAN BE PUT INTO
@@ -766,7 +715,7 @@ else
 
   # ---- 5. INIT SUCCEEDS AND THERE ARE NO VOICES (J-22) --------------------
   say ""
-  say "== 6. stub-empty: the engine answers its init and reports no voices"
+  say "== 4. stub-empty: the engine answers its init and reports no voices"
   say "  stub mode: $(stub_mode empty)"
   adb logcat -c || true
   before=$(mem_stat)
@@ -787,7 +736,7 @@ dump_logcat stub-empty
 
   # ---- 6. THE INIT NEVER ANSWERS, AND THE APP MUST NAME THE SILENCE (J-21) --
   say ""
-  say "== 7. stub-slow: the engine holds its binder back; the app must say so"
+  say "== 5. stub-slow: the engine holds its binder back; the app must say so"
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
@@ -812,7 +761,7 @@ dump_logcat stub-slow
 
   # ---- 7. AN ENGINE MID-UPDATE SURVIVES A PROCESS RESTART (J-12's device test)
   say ""
-  say "== 8. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
+  say "== 6. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
   say "  stub mode: $(stub_mode normal)"
   adb logcat -c || true
   before=$(mem_stat)
@@ -860,7 +809,7 @@ dump_logcat stub-mid-update
 
   # ---- 8. THE ENGINE IS REMOVED WHILE THE APP WAITS ON IT (J-21) ----------
   say ""
-  say "== 9. stub-uninstalled: the engine goes away while the app is waiting on it"
+  say "== 7. stub-uninstalled: the engine goes away while the app is waiting on it"
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
