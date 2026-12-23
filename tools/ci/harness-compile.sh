@@ -72,6 +72,22 @@ while IFS= read -r s; do
   python3 -m py_compile "$s" || { echo "FAIL python  $s"; fail=1; fails+=("$s: does not compile (py_compile)"); }
 done < <(find tools/verify -name '*.py' | sort)
 
+# A WHOLE-FILE EDIT CAN LEAVE A BRACE BEHIND THAT NO LIFTED HARNESS SEES (2026-12-23).
+# tools/check/brace.sh scans the app's Kotlin files for blocks that do not close in
+# order - the class of break that closes a function early, which every region-lifting
+# harness stays green about because the brace sits outside the slice. It is a brace
+# check and not a build; the header of that script says so, and so does the line here.
+echo "== braces: every app Kotlin file closes its blocks in order"
+ran=$((ran + 1))
+if out=$(bash tools/check/brace.sh 2>&1); then
+  echo "ok           $(printf '%s\n' "$out" | tail -1)"
+else
+  fail=1
+  fails+=("$(printf '%s\n' "$out" | head -1)")
+  echo "FAIL brace   tools/check/brace.sh"
+  printf '%s\n' "$out" | tail -10
+fi
+
 # A HARNESS THAT IGNORES THE FLAG BREAKS THE GATE'S PREMISE SILENTLY (2026-12-23).
 # Two harnesses written after this gate was built came through without the guard, so
 # the gate would have RUN them - one of them compiles all of CLD2 five times. The
