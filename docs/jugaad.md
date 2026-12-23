@@ -63,11 +63,11 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 |---|---|
 | **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-25, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-20 (the loop now says why), J-24 (measured), J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-20 (the loop now says why), J-24 (measured), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -824,36 +824,43 @@ default engine (which is Easy Voice itself) when the requested one is missing.
 **Why it is there** AOSP says in its own source that the API cannot tell the
 caller which engine it is connected to. The read is guarded and degrades to "the
 engine we asked for".
-**Proposal (design only, 2026-12-23 — not code).** Three routes, in the order
-they should be tried:
-1. **Ask whether a fallback is even possible, first.** AOSP's 3-argument
-   constructor falls back to the *default* engine, so the fallback can only land
-   on us when `TextToSpeech.getDefaultEngine()` is our own package. That is one
-   public call, it is already read elsewhere in the file, and when the answer is
-   "no" the reflection is not needed at all — which is most phones most of the
-   time, because the app is the default only while the user has chosen it.
-2. **When it can land on us, identify the client by its voices.** Our own
-   engine's voice rows are known (the scan produces them), so a client that
-   answers with our package's voices is the fallback, not the engine asked for.
-   That comparison is a `getVoices()` call, which is the marshal this app has
-   spent two branches removing from the speaking path — so it belongs on the
-   bind/scan path only, never per chunk.
-3. **Keep the reflection as the last answer**, with its comment: it is the only
-   route that works when the engine is installed, connected and simply not the
-   one asked for.
+**The two cheaper routes were written down, then checked against the call sites,
+and both are rejected (2026-12-23).** The reflection stays.
+1. **"Ask whether a fallback is even possible" does not work here.** The design
+   said: the fallback lands on the *default* engine, so when
+   `getDefaultEngine()` is not us the reflection is not needed. That is true only
+   for the question "could this client be us?", and **no call site asks that**.
+   All eleven ask the same thing — "is this client bound to the engine I asked
+   for?" (`EngineFinder.kt:1247` and ten sites in the service, `:1601`, `:1644`,
+   `:1689`, `:2336`, `:2583`, `:2996`, `:3564`, `:5953`, `:6237`). A fallback to
+   Google's TTS when Google is the default is just as wrong as a fallback to us,
+   and the cheap check would report "yes, the engine you asked for" for it — the
+   scan would then attribute another engine's voice list to the engine it asked
+   for, and the speak path would speak into a client that is not the one it
+   believes it holds. The direction the design called "most phones most of the
+   time" is the one where the field is *least* informative: when we are the
+   default, a failed bind falls back to us and the field says so, which is exactly
+   the case the field exists to catch.
+2. **Identifying the client by its voices is worse, not cheaper.** `getVoices()`
+   is the binder marshal this app spent two branches taking off the speaking path,
+   and it cannot answer the question at all for an engine that answers SUCCESS
+   before its voice list is loaded — the race J-22 exists for — so the fallback
+   would go undetected exactly when it is most likely (mid-update).
+3. **So the reflection is the last answer, and it is the only one.** AOSP's own
+   comment says the API cannot tell the caller which engine it is connected to;
+   the read is a READ, wrapped, degrades to "the engine we asked for" — every
+   caller's answer before the function existed — and the Field is looked up once
+   per process (2026-09-23), so a chunk costs one `Field.get`. It is on the
+   platform's `@UnsupportedAppUsage` list with no `maxTargetSdk`, i.e. readable at
+   any targetSdk with a logcat warning, which is why lint's
+   `DiscouragedPrivateApi` is suppressed there with the reason written out.
 **What could break** every decision that depends on knowing which engine a client
-is bound to — the guard against driving our own service from inside a synthesis
-(recursion), and the scan's "we read the engine we asked for". A wrong answer
-either loses an engine or recurses into ourselves, and the second is a silent
-phone.
-**Test that would settle it** `tools/verify/enginefinder/run.sh` for the scan's
-use of it, plus a device with an engine uninstalled but still configured on a
-language — the case the reflection exists for — asserting the same answer before
-and after.
-**Risk** medium. Reflection is the one route the platform documents no alternative
-to, so leaving it with its comment is defensible; the entry exists so the cheaper
-routes are on record first.
-**State** PROPOSAL — not coded; needs a phone with a missing engine.
+is bound to — the guard against driving our own service from inside a synthesis,
+and the scan's "we read the engine we asked for". A wrong answer either loses an
+engine or recurses into ourselves, and the second is a silent phone. That is why
+none of the three routes was taken on reasoning alone.
+**State** NOT A JUGAAD (2026-12-23; both cheaper routes are rejected with the call
+sites that rule them out, and the reflection keeps its comment).
 
 ### J-26 — "Screen reader on the phone" keeps an empty AudioTrack playing
 **Where** `PhoneSpeakerRoute.kt:40-75` and `:120-190`
