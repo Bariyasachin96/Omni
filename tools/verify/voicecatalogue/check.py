@@ -63,11 +63,12 @@ CACHE = os.path.join(os.environ.get('EV_WORK') or (os.environ.get('TMPDIR') or '
 MODEL = '{key}.fp16.onnx'
 CONFIG = '{key}.fp16.onnx.json'
 
-# The families the app cannot speak (PiperVoices.OTHER_PHONEMIZER_*): their text
-# needs a phonemizer that is not eSpeak NG, so they are in the catalogue and not
-# offered. They are still checked: a file we host for nothing is a fact to see.
-UNSPEAKABLE_FAMILIES = {'he', 'ja', 'lt', 'th'}
-UNSPEAKABLE_KEYS = {'zh_CN-chaowen-medium', 'zh_CN-xiao_ya-medium'}
+# WHICH VOICES THE APP CAN SPEAK IS THE APP'S ANSWER, NOT THIS FILE'S. PiperVoices
+# decides it (OTHER_PHONEMIZER_FAMILIES and SPOKEN_PHONEME_TYPES) and Driver.kt
+# asserts the asset against that list; this file used to restate the rule here, and
+# the restatement went stale twice in one day -- Lithuanian when eSpeak turned out
+# to read it, then the two pinyin Chinese voices when Pinyin.kt arrived. It is gone
+# rather than corrected a third time.
 
 
 def get(url, method='GET', timeout=120):

@@ -76,7 +76,7 @@ fun main(args: Array<String>) {
     // 2. THE LIST A SCREEN SHOWS: everything speakable, nothing else, in order.
     val voices = PV.parseCatalog(assetText)
     val unspeakable = listOf("he_IL-saspeech-medium", "ja_JP-hi_fi_captain-medium", "ja_JP-kokoro-medium",
-        "th_TH-tsync2-medium", "zh_CN-chaowen-medium", "zh_CN-xiao_ya-medium")
+        "th_TH-tsync2-medium")
     want("every voice in the asset is offered or unspeakable", voices.size + unspeakable.size == raw.length()) {
         "${voices.size} offered + ${unspeakable.size} unspeakable, ${raw.length()} in the asset"
     }
