@@ -92,7 +92,7 @@ fun main(args: Array<String>) {
     if (many != null) {
         want("it has nine speakers", many.speakers.size == 9) { many.speakers.size.toString() }
         val last = PV.previewUrlFor(many, 8)
-        want("its last speaker's recording is its own", last?.endsWith("/samples/speaker_8.mp3") == true) { last ?: "none" }
+        want("its last speaker's recording is its own", last?.endsWith("/speaker_8.mp3") == true) { last ?: "none" }
         want("its default recording is the voice's", PV.previewUrlFor(many, -1) == many.previewUrl)
     }
     val one = voices.firstOrNull { it.key == "hi_IN-pratham-medium" }

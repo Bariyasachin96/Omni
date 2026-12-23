@@ -148,8 +148,15 @@ def main():
                 'num_speakers': src.get('num_speakers', 1),
                 'speaker_id_map': src.get('speaker_id_map') or {},
             }
-            preview = (PREVIEW_SOURCE if key in catalog else COLLECTION_BASE) + quoted(
-                m['catalogPath'].rsplit('/', 1)[0] + ('/samples/speaker_0.mp3' if key in catalog else '/sample.mp3'))
+            # The recording is OURS now too (2026-12-23): every speaker's sample
+            # was copied into our repository beside its voice, so the catalogue
+            # points there and nowhere else. A voice of several speakers keeps one
+            # file per speaker (speaker_0.mp3 is the first; PiperVoices.previewUrlFor
+            # makes the others from its name); a voice whose publisher has only one
+            # recording keeps that one, and every speaker plays it, as before.
+            recording = ('speaker_0.mp3' if key in catalog
+                         else SINGLES[key]['sample'].rsplit('/', 1)[1] if key in SINGLES else 'sample.mp3')
+            preview = BASE + quoted('samples/' + key + '/' + recording)
         else:
             s = SINGLES.get(key)
             if s is None:
@@ -170,7 +177,7 @@ def main():
                 'num_speakers': 1,
                 'speaker_id_map': {},
             }
-            preview = s['repo'] + s['sample']
+            preview = BASE + quoted('samples/' + key + '/' + s['sample'].rsplit('/', 1)[1])
 
         # The config: ours, byte for byte, so its hash is taken from the file the
         # app will download rather than copied from a catalogue that published a

@@ -152,13 +152,16 @@ weekly, because the folder can change without a commit here.
 
 TWO THINGS ARE DELIBERATELY NOT OURS, and both are for the owner to decide:
 
-- **The recordings.** Preview plays the recording the voice's publisher
-  publishes (rhasspy's `samples/speaker_<id>.mp3`, and each single voice's own
-  sample). No recording was converted or uploaded, so making them ours is a
-  second upload: about 2,969 files, one per speaker of every voice, because the
-  app lets a speaker of a many-speaker voice be previewed on its own and one
-  file for all of them would preview a speaker nobody chose. Until then the
-  catalogue says where each recording is, and Preview works exactly as it did.
+- ~~**The recordings.**~~ They are ours now (2026-12-23, same day): 3,003 files,
+  one per speaker of every voice (2,965 for the rhasspy voices, one each for the
+  four singles and the 34 copied voices), in `piper-voices/samples/<key>/`, each
+  copied from the publisher and checked against the publisher's own size and
+  digest before upload and again after it. The catalogue's `easyvoice_preview`
+  points at ours for all 227 voices and at nothing else, so Preview no longer
+  touches the old source either. ONE VOICE KEEPS ONE RECORDING FOR ALL ITS
+  SPEAKERS: `en_GB-southern_english_male-medium` (one of the 34) has more than
+  one speaker and its publisher publishes a single sample, so every speaker of
+  it plays that file -- which is what it played before this change too.
 - ~~The 35 voices only the fp16 collection had.~~ 34 of them are ours now
   (2026-12-23): copied from the collection, verified by its own md5 and size,
   uploaded, and in the catalogue. The 35th, `fa_IR-haaniye-low`, is refused by

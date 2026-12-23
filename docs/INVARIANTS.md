@@ -1870,6 +1870,13 @@ data and not a second catalogue. Preview still plays the recording its publisher
 converted or uploaded, and one file for a voice of many speakers would preview a speaker nobody chose -- and the
 catalogue carries that address per voice.
 
+**AND THE RECORDINGS ARE OURS TOO (2026-12-23).** 3,003 of them -- one per speaker of every voice, which is 2,965 for
+the rhasspy voices plus one each for the four singles and the 34 copied voices -- in `piper-voices/samples/<key>/`,
+each copied from its publisher and checked against the publisher's own size and digest before upload and again after
+it. `easyvoice_preview` points at ours for all 227 voices and at nothing else. One voice,
+`en_GB-southern_english_male-medium`, has several speakers and only one published recording, so every speaker of it
+plays that one file, as it did before.
+
 **Proof:** `tools/verify/voicecatalogue/run.sh` checks every entry against the repository itself (Hugging Face's own
 record of each file's size and sha256, each config downloaded and hashed) and fails on a missing file, a wrong size, a
 wrong hash, a voice dropped, a voice invented, or a file in the repository that no entry names -- then puts nine

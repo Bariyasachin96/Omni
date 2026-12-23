@@ -1,7 +1,7 @@
 {
  "af_ZA-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/af/af_ZA/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/af_ZA-google-medium/speaker_0.mp3",
   "files": {
    "af_ZA-google-medium.fp16.onnx": {
     "sha256_digest": "a647e377c7ab4c2ba21fae91ffdc95c1e36a66b2c01ee6f13c5c2d5598eb90a5",
@@ -38,7 +38,7 @@
  },
  "ar_JO-clartts-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/clartts/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-clartts-medium/speaker_0.mp3",
   "files": {
    "ar_JO-clartts-medium.fp16.onnx": {
     "sha256_digest": "fb0e07e22b11340427a8bb379b5e8a33a92c157a3428fb824452211fc3656fa0",
@@ -65,7 +65,7 @@
  },
  "ar_JO-kareem-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-kareem-low/speaker_0.mp3",
   "files": {
    "ar_JO-kareem-low.fp16.onnx": {
     "sha256_digest": "c015ca1a471456596298465001d4647e82b826235e40555fa5990275cc87e466",
@@ -92,7 +92,7 @@
  },
  "ar_JO-kareem-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-kareem-medium/speaker_0.mp3",
   "files": {
    "ar_JO-kareem-medium.fp16.onnx": {
     "sha256_digest": "1e31c1282d3ca4957ae959237358693b88b52341e5d7a690e96edc9a685d0ef1",
@@ -119,7 +119,7 @@
  },
  "ar_JO-sa_dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/ar/ar_JO/sa_dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-sa_dii-high/sample.mp3",
   "files": {
    "ar_JO-sa_dii-high.fp16.onnx": {
     "sha256_digest": "ef8d7f3a6160c0394452ab65a20a9dc5f088374ed0f6f5f25effe328b4143be7",
@@ -146,7 +146,7 @@
  },
  "ar_JO-sa_miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/ar/ar_JO/sa_miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-sa_miro-high/sample.mp3",
   "files": {
    "ar_JO-sa_miro-high.fp16.onnx": {
     "sha256_digest": "c5c923ac5f60a017645faf3bdc638136c67ff1f9ed1ba22ca3aa8c5b6928cced",
@@ -173,7 +173,7 @@
  },
  "ar_JO-sa_miro_v2-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/ar/ar_JO/sa_miro_v2/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ar_JO-sa_miro_v2-high/sample.mp3",
   "files": {
    "ar_JO-sa_miro_v2-high.fp16.onnx": {
     "sha256_digest": "91cc047e07a74d91c6f0424e7fd2b54ca38034acdf93c01c28c8c1985bc40b01",
@@ -200,7 +200,7 @@
  },
  "bg_BG-dimitar-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/bg/bg_BG/dimitar/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/bg_BG-dimitar-medium/speaker_0.mp3",
   "files": {
    "bg_BG-dimitar-medium.fp16.onnx": {
     "sha256_digest": "d6a266a83da6fda9a74187113a06568b78055ceba473391a3840e4838ba1ac17",
@@ -227,7 +227,7 @@
  },
  "bn_BD-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/bn/bn_BD/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/bn_BD-google-medium/speaker_0.mp3",
   "files": {
    "bn_BD-google-medium.fp16.onnx": {
     "sha256_digest": "9240def282c43871d66a5936fd4ab794a2f883a994a07b5d37665a271dcfd45f",
@@ -271,7 +271,7 @@
  },
  "ca_ES-upc_ona-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_ona/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ca_ES-upc_ona-medium/speaker_0.mp3",
   "files": {
    "ca_ES-upc_ona-medium.fp16.onnx": {
     "sha256_digest": "2f863605a8cc753b1fd2e4c7e768d89a446f214b7ae24a3cc0b2c54e783acac9",
@@ -298,7 +298,7 @@
  },
  "ca_ES-upc_ona-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_ona/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ca_ES-upc_ona-x_low/speaker_0.mp3",
   "files": {
    "ca_ES-upc_ona-x_low.fp16.onnx": {
     "sha256_digest": "f2e1934aec25cf61a7f7a105dab5ae1a08152e4e599e1785e725ed0ffe02365d",
@@ -325,7 +325,7 @@
  },
  "ca_ES-upc_pau-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ca/ca_ES/upc_pau/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ca_ES-upc_pau-x_low/speaker_0.mp3",
   "files": {
    "ca_ES-upc_pau-x_low.fp16.onnx": {
     "sha256_digest": "1855099fc0b7892a91a2308114fafd7b40ec2643c04ada3c5fb407eacf7c4a41",
@@ -352,7 +352,7 @@
  },
  "cs_CZ-jirka-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/jirka/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/cs_CZ-jirka-low/speaker_0.mp3",
   "files": {
    "cs_CZ-jirka-low.fp16.onnx": {
     "sha256_digest": "4070fa44952e576807f3cd63f0b62e450019bd91cc80935a323886243d8fc23a",
@@ -379,7 +379,7 @@
  },
  "cs_CZ-jirka-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/jirka/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/cs_CZ-jirka-medium/speaker_0.mp3",
   "files": {
    "cs_CZ-jirka-medium.fp16.onnx": {
     "sha256_digest": "d14dc08cb99ba2a4385a1f0475f32485bd41f0a0822aef41947de61de2e8ee92",
@@ -406,7 +406,7 @@
  },
  "cs_CZ-kasandra-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cs/cs_CZ/kasandra/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/cs_CZ-kasandra-medium/speaker_0.mp3",
   "files": {
    "cs_CZ-kasandra-medium.fp16.onnx": {
     "sha256_digest": "cdd3159a905b6d1b73742b85879b60e5d66535ff363f9465b4b62b4fe03f9252",
@@ -433,7 +433,7 @@
  },
  "cy_GB-bu_tts-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cy/cy_GB/bu_tts/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/cy_GB-bu_tts-medium/speaker_0.mp3",
   "files": {
    "cy_GB-bu_tts-medium.fp16.onnx": {
     "sha256_digest": "e8e9ef069762f95cba6ed2b227330f6d4cf1335130d364de474fc4f625a7fddd",
@@ -468,7 +468,7 @@
  },
  "cy_GB-gwryw_gogleddol-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/cy/cy_GB/gwryw_gogleddol/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/cy_GB-gwryw_gogleddol-medium/speaker_0.mp3",
   "files": {
    "cy_GB-gwryw_gogleddol-medium.fp16.onnx": {
     "sha256_digest": "14f0602be46dfe22865ec6bd150c0ca1c6b9776a8c5ec616c3e3949b1fa11cfe",
@@ -495,7 +495,7 @@
  },
  "da_DK-talesyntese-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/da/da_DK/talesyntese/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/da_DK-talesyntese-medium/speaker_0.mp3",
   "files": {
    "da_DK-talesyntese-medium.fp16.onnx": {
     "sha256_digest": "e694f17994105803075271737d9e4846c3ee57232ca03c99bde714821ea43f02",
@@ -522,7 +522,7 @@
  },
  "de_DE-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/de/de_DE/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-dii-high/sample.mp3",
   "files": {
    "de_DE-dii-high.fp16.onnx": {
     "sha256_digest": "7d27e348a6ac435fe7dee087fdd2935f96a4e22101e2d55504897e6fff7ab0f6",
@@ -549,7 +549,7 @@
  },
  "de_DE-eva_k-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/eva_k/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-eva_k-x_low/speaker_0.mp3",
   "files": {
    "de_DE-eva_k-x_low.fp16.onnx": {
     "sha256_digest": "7ba35b1ffe9f8db5f31075b8366325b43506232ab713dbcb5563ceee523bc861",
@@ -576,7 +576,7 @@
  },
  "de_DE-karlsson-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/karlsson/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-karlsson-low/speaker_0.mp3",
   "files": {
    "de_DE-karlsson-low.fp16.onnx": {
     "sha256_digest": "a55497c148dcd03d9694a9467d497caa45ed40615a44ea05a915a9506609625c",
@@ -603,7 +603,7 @@
  },
  "de_DE-kerstin-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-kerstin-low/speaker_0.mp3",
   "files": {
    "de_DE-kerstin-low.fp16.onnx": {
     "sha256_digest": "1ebd62e5dc65cf800f49ee5aeda5695d9103478b4577e495d733a22c48286ae8",
@@ -630,7 +630,7 @@
  },
  "de_DE-kerstin-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-kerstin-medium/speaker_0.mp3",
   "files": {
    "de_DE-kerstin-medium.fp16.onnx": {
     "sha256_digest": "22417b0f4e637c2587a2b63f186f3e55870e13818193cb3f8f7865989520484b",
@@ -657,7 +657,7 @@
  },
  "de_DE-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/de/de_DE/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-miro-high/sample.mp3",
   "files": {
    "de_DE-miro-high.fp16.onnx": {
     "sha256_digest": "d6da68ec8a45d79db17f71754a66c2fde68f50a1c9e16d0b396c4d444041b969",
@@ -684,7 +684,7 @@
  },
  "de_DE-mls-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-mls-medium/speaker_0.mp3",
   "files": {
    "de_DE-mls-medium.fp16.onnx": {
     "sha256_digest": "1a94897719e10661d7755ae376c68ec90c27e3efa49488e0768ac8a16d0e0846",
@@ -948,7 +948,7 @@
  },
  "de_DE-pavoque-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/pavoque/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-pavoque-low/speaker_0.mp3",
   "files": {
    "de_DE-pavoque-low.fp16.onnx": {
     "sha256_digest": "cdaee77c7b14d05a48c7b325b98b0484d9b765fa8f433d8d0bb821117eecf2c4",
@@ -975,7 +975,7 @@
  },
  "de_DE-ramona-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-ramona-low/speaker_0.mp3",
   "files": {
    "de_DE-ramona-low.fp16.onnx": {
     "sha256_digest": "d0379370db0625f44ab9afc3e8c74b5b25a1c3c74a92c53ed3c7b33266b3541c",
@@ -1002,7 +1002,7 @@
  },
  "de_DE-thorsten-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-thorsten-high/speaker_0.mp3",
   "files": {
    "de_DE-thorsten-high.fp16.onnx": {
     "sha256_digest": "d33b58ca959adf1448007f1a039c9189c46653886e7983d108b08a83c6a25f1d",
@@ -1029,7 +1029,7 @@
  },
  "de_DE-thorsten-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-thorsten-low/speaker_0.mp3",
   "files": {
    "de_DE-thorsten-low.fp16.onnx": {
     "sha256_digest": "0067b21efd6dbc6770ad151171296bfde8995bc1685983ec9cb68afc2329bb7e",
@@ -1056,7 +1056,7 @@
  },
  "de_DE-thorsten-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-thorsten-medium/speaker_0.mp3",
   "files": {
    "de_DE-thorsten-medium.fp16.onnx": {
     "sha256_digest": "0ec521c2cb4feaba6a968e383da7a051aee00913e99748b20867419aedb850d1",
@@ -1083,7 +1083,7 @@
  },
  "de_DE-thorsten_emotional-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten_emotional/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/de_DE-thorsten_emotional-medium/speaker_0.mp3",
   "files": {
    "de_DE-thorsten_emotional-medium.fp16.onnx": {
     "sha256_digest": "75c3af20ed46e12bf5abea38b9c90bd594cfef239071cabebd1f2563cc861d84",
@@ -1119,7 +1119,7 @@
  },
  "el_GR-joy-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/joy/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/el_GR-joy-medium/speaker_0.mp3",
   "files": {
    "el_GR-joy-medium.fp16.onnx": {
     "sha256_digest": "7e312852a3b2c43bebc7d6789aab48f32b0a86134e0875ed9edd1b6aba7202e2",
@@ -1146,7 +1146,7 @@
  },
  "el_GR-rapunzelina-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/el_GR-rapunzelina-low/speaker_0.mp3",
   "files": {
    "el_GR-rapunzelina-low.fp16.onnx": {
     "sha256_digest": "b5ce1bb3290ff323c1ef8f632dd8781fdc2aaad735ad31aaaa4fceba2b9a27c0",
@@ -1173,7 +1173,7 @@
  },
  "el_GR-rapunzelina-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/el/el_GR/rapunzelina/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/el_GR-rapunzelina-medium/speaker_0.mp3",
   "files": {
    "el_GR-rapunzelina-medium.fp16.onnx": {
     "sha256_digest": "a4a31d05b30ba8e842ebad5f177c7d7dfef12b72599e0e21d1b6157044e51559",
@@ -1200,7 +1200,7 @@
  },
  "en_GB-alan-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-alan-low/speaker_0.mp3",
   "files": {
    "en_GB-alan-low.fp16.onnx": {
     "sha256_digest": "a528d3a6d7ae35e8ad612396d4274977842889886990f93da69d5b0653ce0ec1",
@@ -1227,7 +1227,7 @@
  },
  "en_GB-alan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-alan-medium/speaker_0.mp3",
   "files": {
    "en_GB-alan-medium.fp16.onnx": {
     "sha256_digest": "06dc4b29747533c53c8c74871b9e23d210841c96113ae5dd20c1af3a6a10ffe3",
@@ -1254,7 +1254,7 @@
  },
  "en_GB-alba-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-alba-medium/speaker_0.mp3",
   "files": {
    "en_GB-alba-medium.fp16.onnx": {
     "sha256_digest": "c57298b50925602f53217c80b0b26f21d988943dcfa6712e3501fbc7524beac0",
@@ -1281,7 +1281,7 @@
  },
  "en_GB-aru-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/aru/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-aru-medium/speaker_0.mp3",
   "files": {
    "en_GB-aru-medium.fp16.onnx": {
     "sha256_digest": "64531d60e4cf3ea32307a4520b1bb1ed4cd769b713e60e8d0b500be3c095b5ed",
@@ -1321,7 +1321,7 @@
  },
  "en_GB-cori-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-cori-high/speaker_0.mp3",
   "files": {
    "en_GB-cori-high.fp16.onnx": {
     "sha256_digest": "7c9245bdc1b07b07fada6e860af6a81d9223c17e88f6b1f722ce19f0750b9a8e",
@@ -1348,7 +1348,7 @@
  },
  "en_GB-cori-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-cori-medium/speaker_0.mp3",
   "files": {
    "en_GB-cori-medium.fp16.onnx": {
     "sha256_digest": "9f74623ca3dbbfabb17164291011ad58f1d9dc316701ffc4716c5f122f0b5e3a",
@@ -1375,7 +1375,7 @@
  },
  "en_GB-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/en/en_GB/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-dii-high/sample.mp3",
   "files": {
    "en_GB-dii-high.fp16.onnx": {
     "sha256_digest": "3554948ad013b8e6e6df00133e0f7e90b24ebf65fb85d5081dda5a959accae6a",
@@ -1402,7 +1402,7 @@
  },
  "en_GB-jenny_dioco-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/jenny_dioco/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-jenny_dioco-medium/speaker_0.mp3",
   "files": {
    "en_GB-jenny_dioco-medium.fp16.onnx": {
     "sha256_digest": "026061a17106abc49054985fac6c39b2ccdfde1121d095bd0e5c1809b9709b1a",
@@ -1429,7 +1429,7 @@
  },
  "en_GB-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/en/en_GB/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-miro-high/sample.mp3",
   "files": {
    "en_GB-miro-high.fp16.onnx": {
     "sha256_digest": "47f234605ae547432586ef3f18d982f60521c6665f7d78bfc360ab3022ad7f24",
@@ -1456,7 +1456,7 @@
  },
  "en_GB-northern_english_male-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-northern_english_male-medium/speaker_0.mp3",
   "files": {
    "en_GB-northern_english_male-medium.fp16.onnx": {
     "sha256_digest": "9a1dc14d70752ae58ebbfcf8207ad465889e9b25d6121d89c823e8d745fa98c2",
@@ -1483,7 +1483,7 @@
  },
  "en_GB-semaine-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/semaine/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-semaine-medium/speaker_0.mp3",
   "files": {
    "en_GB-semaine-medium.fp16.onnx": {
     "sha256_digest": "f7d79e7dc3c218ac3377c9516bb41d8f3b21c1ff76f5434ecfd72a14a718d95e",
@@ -1515,7 +1515,7 @@
  },
  "en_GB-southern_english_female-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/southern_english_female/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-southern_english_female-low/speaker_0.mp3",
   "files": {
    "en_GB-southern_english_female-low.fp16.onnx": {
     "sha256_digest": "ca4d6016aada771692eb64bc877929c405d59bdbca977361357b9006945089c9",
@@ -1542,7 +1542,7 @@
  },
  "en_GB-southern_english_female-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/southern_english_female/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-southern_english_female-medium/speaker_0.mp3",
   "files": {
    "en_GB-southern_english_female-medium.fp16.onnx": {
     "sha256_digest": "7f65a1fa689ba8269f30b056e4dd12589a83be40390b536b4efcd32f532c17e0",
@@ -1598,7 +1598,7 @@
  },
  "en_GB-southern_english_male-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/en/en_GB/southern_english_male/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-southern_english_male-medium/sample.mp3",
   "files": {
    "en_GB-southern_english_male-medium.fp16.onnx": {
     "sha256_digest": "d189924320564b9340892dc0059d1434504dbf1640d7caf5fa00ad48b408d993",
@@ -1634,7 +1634,7 @@
  },
  "en_GB-vctk-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/vctk/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_GB-vctk-medium/speaker_0.mp3",
   "files": {
    "en_GB-vctk-medium.fp16.onnx": {
     "sha256_digest": "f10c9a33fa4c6cce4fd6b12c3607fa6b1ae8a28586dfeb01ad0c9e799b187464",
@@ -1771,7 +1771,7 @@
  },
  "en_US-amy-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-amy-low/speaker_0.mp3",
   "files": {
    "en_US-amy-low.fp16.onnx": {
     "sha256_digest": "50cee2f385434c29315576a1844e9ec0c19bb8664339d822c34f8c7753b24aaf",
@@ -1798,7 +1798,7 @@
  },
  "en_US-amy-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/amy/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-amy-medium/speaker_0.mp3",
   "files": {
    "en_US-amy-medium.fp16.onnx": {
     "sha256_digest": "aacffdc6c209677be0bf9a2964f1a11b7fbbbd8a5940a62f1e3f17225ad423da",
@@ -1825,7 +1825,7 @@
  },
  "en_US-arctic-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/arctic/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-arctic-medium/speaker_0.mp3",
   "files": {
    "en_US-arctic-medium.fp16.onnx": {
     "sha256_digest": "5f7c925e296af494f0af7e2c9cb35b0abaae965fe5642843988454ef588515b9",
@@ -1871,7 +1871,7 @@
  },
  "en_US-bryce-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/bryce/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-bryce-medium/speaker_0.mp3",
   "files": {
    "en_US-bryce-medium.fp16.onnx": {
     "sha256_digest": "96f9f7ce84165d1e362735474f7b8ed7efc5eac596dd86261d78b657b5a5fd79",
@@ -1898,7 +1898,7 @@
  },
  "en_US-danny-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/danny/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-danny-low/speaker_0.mp3",
   "files": {
    "en_US-danny-low.fp16.onnx": {
     "sha256_digest": "8c7fad44179bb2f3a9800fef3fc6f3f8869c5ead05d40f1c4dd8260b514063cf",
@@ -1925,7 +1925,7 @@
  },
  "en_US-hfc_female-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hfc_female/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-hfc_female-medium/speaker_0.mp3",
   "files": {
    "en_US-hfc_female-medium.fp16.onnx": {
     "sha256_digest": "720e409704adf89694d33d486cf8a8389b9c44627aeb1b90fad813447adc8274",
@@ -1952,7 +1952,7 @@
  },
  "en_US-hfc_male-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hfc_male/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-hfc_male-medium/speaker_0.mp3",
   "files": {
    "en_US-hfc_male-medium.fp16.onnx": {
     "sha256_digest": "61b6cb9625b1e0319702d38fcd44b98ad8d3c71c5f213b01f45010192071051a",
@@ -1979,7 +1979,7 @@
  },
  "en_US-hifi_tts_92-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/hifi_tts_92/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-hifi_tts_92-medium/speaker_0.mp3",
   "files": {
    "en_US-hifi_tts_92-medium.fp16.onnx": {
     "sha256_digest": "5422086613e1e3aa81b2c1056d7226292020e5c01e94bd4a011a940b8bf79e14",
@@ -2006,7 +2006,7 @@
  },
  "en_US-joe-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/joe/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-joe-medium/speaker_0.mp3",
   "files": {
    "en_US-joe-medium.fp16.onnx": {
     "sha256_digest": "3993c507f109fc40641ec89a50ca66680bb4b94a5a0a48801c32c43ee4f08bed",
@@ -2033,7 +2033,7 @@
  },
  "en_US-john-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/john/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-john-medium/speaker_0.mp3",
   "files": {
    "en_US-john-medium.fp16.onnx": {
     "sha256_digest": "f6d8696ab592cf9ba1c1ca3f7214fd7d698dbd15c89bcf8c4ddacd2fc31132c3",
@@ -2060,7 +2060,7 @@
  },
  "en_US-kathleen-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kathleen/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-kathleen-low/speaker_0.mp3",
   "files": {
    "en_US-kathleen-low.fp16.onnx": {
     "sha256_digest": "5821f922071ef0989ddf18e190f18ae0dd2b176d34a1549aa9483f748834440a",
@@ -2087,7 +2087,7 @@
  },
  "en_US-kathleen-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kathleen/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-kathleen-medium/speaker_0.mp3",
   "files": {
    "en_US-kathleen-medium.fp16.onnx": {
     "sha256_digest": "2ffa1cf5ee0a2e692eeeef736037a9dca799a6c77f940e01275962792ee0455d",
@@ -2114,7 +2114,7 @@
  },
  "en_US-kristin-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kristin/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-kristin-medium/speaker_0.mp3",
   "files": {
    "en_US-kristin-medium.fp16.onnx": {
     "sha256_digest": "b5d74bd73e55ad9f6c0e9502af86b219fa1f4a57706cd97bcf1be524176565d2",
@@ -2141,7 +2141,7 @@
  },
  "en_US-kusal-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/kusal/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-kusal-medium/speaker_0.mp3",
   "files": {
    "en_US-kusal-medium.fp16.onnx": {
     "sha256_digest": "23777630638a424ff38365ed5567b15fc350dc522c97c21e3371251ad9031d45",
@@ -2168,7 +2168,7 @@
  },
  "en_US-l2arctic-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/l2arctic/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-l2arctic-medium/speaker_0.mp3",
   "files": {
    "en_US-l2arctic-medium.fp16.onnx": {
     "sha256_digest": "83b9a247883f690218b9549baa842a2df7bf1ea3593c6123a4fe1b561f754b6b",
@@ -2220,7 +2220,7 @@
  },
  "en_US-lessac-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-lessac-high/speaker_0.mp3",
   "files": {
    "en_US-lessac-high.fp16.onnx": {
     "sha256_digest": "0dbf6c18c6b4dfb507d9a770ebe891ee4f7b9c9dad59db34988ac19b0d0c461e",
@@ -2247,7 +2247,7 @@
  },
  "en_US-lessac-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-lessac-low/speaker_0.mp3",
   "files": {
    "en_US-lessac-low.fp16.onnx": {
     "sha256_digest": "c6707489399c6cd0606c8e5ec83b870acf751851ecf0b9cbc721cf3f088d813b",
@@ -2274,7 +2274,7 @@
  },
  "en_US-lessac-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-lessac-medium/speaker_0.mp3",
   "files": {
    "en_US-lessac-medium.fp16.onnx": {
     "sha256_digest": "1cd3dcd2b35914a0ecee61d28ce35e2445343d705e5b127ebe92d615a6000de5",
@@ -2301,7 +2301,7 @@
  },
  "en_US-libritts-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-libritts-high/speaker_0.mp3",
   "files": {
    "en_US-libritts-high.fp16.onnx": {
     "sha256_digest": "cfa32eb386be50b45d7c7668d1cbba0184ef31bff645a29b89d81e2fc953d947",
@@ -3233,7 +3233,7 @@
  },
  "en_US-libritts_r-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-libritts_r-medium/speaker_0.mp3",
   "files": {
    "en_US-libritts_r-medium.fp16.onnx": {
     "sha256_digest": "e865b2532982bd8588e5d38eaf3434dc5f9be9de996e4293cc5b2ac689c76a5c",
@@ -4165,7 +4165,7 @@
  },
  "en_US-ljspeech-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-ljspeech-high/speaker_0.mp3",
   "files": {
    "en_US-ljspeech-high.fp16.onnx": {
     "sha256_digest": "eee67bb9de566f3e6048bd0fb614d4699019edf4e8dbfce46bc8c25b79adab5e",
@@ -4192,7 +4192,7 @@
  },
  "en_US-ljspeech-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-ljspeech-medium/speaker_0.mp3",
   "files": {
    "en_US-ljspeech-medium.fp16.onnx": {
     "sha256_digest": "fd13bb56ef0f6e52f437ed6264b60883b3213b615c378175d2379105ef87e4d2",
@@ -4219,7 +4219,7 @@
  },
  "en_US-mike-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/mike/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-mike-medium/speaker_0.mp3",
   "files": {
    "en_US-mike-medium.fp16.onnx": {
     "sha256_digest": "53e3318da01a6b7b7f2b6f1726502dbd8317d0fabec8e25a15411d0309f85837",
@@ -4246,7 +4246,7 @@
  },
  "en_US-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/en/en_US/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-miro-high/sample.mp3",
   "files": {
    "en_US-miro-high.fp16.onnx": {
     "sha256_digest": "d03e9e430237190737ccc4f91bbd225bf721a3c4a96f7dd6570c46908cd77b62",
@@ -4273,7 +4273,7 @@
  },
  "en_US-norman-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/norman/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-norman-medium/speaker_0.mp3",
   "files": {
    "en_US-norman-medium.fp16.onnx": {
     "sha256_digest": "a1e8a8edb2f99303c8a9d0e5be9fd80ca96304e60e4de51ffa5eb909f387c668",
@@ -4300,7 +4300,7 @@
  },
  "en_US-reza_ibrahim-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/reza_ibrahim/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-reza_ibrahim-medium/speaker_0.mp3",
   "files": {
    "en_US-reza_ibrahim-medium.fp16.onnx": {
     "sha256_digest": "85f5058435bf288b06c71ee16b45caf14760134fbe322de2e11c47d3c7d30e5e",
@@ -4327,7 +4327,7 @@
  },
  "en_US-ryan-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-ryan-high/speaker_0.mp3",
   "files": {
    "en_US-ryan-high.fp16.onnx": {
     "sha256_digest": "5aa3de6df4a8eccaf70e42ee03b38866baf2b4c9868d7bc426fcc3a5f9383de2",
@@ -4354,7 +4354,7 @@
  },
  "en_US-ryan-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-ryan-low/speaker_0.mp3",
   "files": {
    "en_US-ryan-low.fp16.onnx": {
     "sha256_digest": "a8fe8142cb77aa9ea43595b92f38a3f6254110c188a9902c6a3d879bcd5aada6",
@@ -4381,7 +4381,7 @@
  },
  "en_US-ryan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-ryan-medium/speaker_0.mp3",
   "files": {
    "en_US-ryan-medium.fp16.onnx": {
     "sha256_digest": "9f471877a51f2127a654a5f133eaa7631ab6a8c10acbea3a83a65f76eb2f5c1b",
@@ -4408,7 +4408,7 @@
  },
  "en_US-sam-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/sam/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/en_US-sam-medium/speaker_0.mp3",
   "files": {
    "en_US-sam-medium.fp16.onnx": {
     "sha256_digest": "6909291fc1432ae48678b74bc86bf80947ef544a0ff1fd3d097ad78ce18b32a5",
@@ -4435,7 +4435,7 @@
  },
  "es_AR-daniela-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_AR/daniela/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_AR-daniela-high/speaker_0.mp3",
   "files": {
    "es_AR-daniela-high.fp16.onnx": {
     "sha256_digest": "b19249ec73c3e960282a02f63d91d5c58f752fa526b66aed5e1bfb9979768219",
@@ -4462,7 +4462,7 @@
  },
  "es_ES-carlfm-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/carlfm/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-carlfm-medium/speaker_0.mp3",
   "files": {
    "es_ES-carlfm-medium.fp16.onnx": {
     "sha256_digest": "179c3ce59f8b16d71fc3e22501ddf80de2ccbeb391238c4566536ca7b75de722",
@@ -4489,7 +4489,7 @@
  },
  "es_ES-carlfm-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/es/es_ES/carlfm/x_low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-carlfm-x_low/sample.mp3",
   "files": {
    "es_ES-carlfm-x_low.fp16.onnx": {
     "sha256_digest": "cb5c35a6fd9ea53bcdb79aa6adf0ab8b6ec87ec85d29b46779ce018cb6dddb5e",
@@ -4516,7 +4516,7 @@
  },
  "es_ES-davefx-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-davefx-medium/speaker_0.mp3",
   "files": {
    "es_ES-davefx-medium.fp16.onnx": {
     "sha256_digest": "001e1c9bd0824e16bf025fa6fef6c626f726025c3a4e225d48b847996ad9ac41",
@@ -4543,7 +4543,7 @@
  },
  "es_ES-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/es/es_ES/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-miro-high/sample.mp3",
   "files": {
    "es_ES-miro-high.fp16.onnx": {
     "sha256_digest": "ed5ff00a6cb749fa6798ef739f558d27dc0358666121685efd593b9ae97def74",
@@ -4570,7 +4570,7 @@
  },
  "es_ES-mls_10246-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/es/es_ES/mls_10246/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-mls_10246-low/sample.mp3",
   "files": {
    "es_ES-mls_10246-low.fp16.onnx": {
     "sha256_digest": "06dc43dd29fd9fad4a465b4676a1be29daf600a7851a0a1b06cf89170bae904c",
@@ -4597,7 +4597,7 @@
  },
  "es_ES-mls_9972-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/es/es_ES/mls_9972/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-mls_9972-low/sample.mp3",
   "files": {
    "es_ES-mls_9972-low.fp16.onnx": {
     "sha256_digest": "363524705361206d265402d8d3725b273e307ec727e84bad331f67d4b3eceec4",
@@ -4624,7 +4624,7 @@
  },
  "es_ES-sharvard-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_ES-sharvard-medium/speaker_0.mp3",
   "files": {
    "es_ES-sharvard-medium.fp16.onnx": {
     "sha256_digest": "0c816ae01820c0f6ded20156cb88c466a9341baf6435510057173242db202ebb",
@@ -4654,7 +4654,7 @@
  },
  "es_MX-ald-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_MX-ald-medium/speaker_0.mp3",
   "files": {
    "es_MX-ald-medium.fp16.onnx": {
     "sha256_digest": "55f1683491bc0c8a4af8cd0802ff37f04a6cf76776231c62194148a6687565e1",
@@ -4681,7 +4681,7 @@
  },
  "es_MX-ald-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_MX-ald-x_low/speaker_0.mp3",
   "files": {
    "es_MX-ald-x_low.fp16.onnx": {
     "sha256_digest": "54300b744de68e810b470156ea1ea638347147960e2131fdfc62d40f9a26aa7b",
@@ -4708,7 +4708,7 @@
  },
  "es_MX-claude-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/es_MX-claude-high/speaker_0.mp3",
   "files": {
    "es_MX-claude-high.fp16.onnx": {
     "sha256_digest": "9f2b1b9492c8c4491934c38ac9afe76d7013649d76657efe111fdd0f54fe5145",
@@ -4735,7 +4735,7 @@
  },
  "et_EE-news-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/et/et_EE/news/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/et_EE-news-medium/speaker_0.mp3",
   "files": {
    "et_EE-news-medium.fp16.onnx": {
     "sha256_digest": "781d4da006551936e5be315ceab5a6b7cf4d089939b774ec3ca9e584acb98a1a",
@@ -4767,7 +4767,7 @@
  },
  "eu_ES-antton-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/eu/eu_ES/antton/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/eu_ES-antton-medium/speaker_0.mp3",
   "files": {
    "eu_ES-antton-medium.fp16.onnx": {
     "sha256_digest": "0fe34800e35e7645091b4c48d8ad992e4387b75a2219312450706148327f3e10",
@@ -4794,7 +4794,7 @@
  },
  "eu_ES-maider-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/eu/eu_ES/maider/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/eu_ES-maider-medium/speaker_0.mp3",
   "files": {
    "eu_ES-maider-medium.fp16.onnx": {
     "sha256_digest": "0f24e4c86bc5551e3f64904cc007093d5f09dc81dc9f2016f2e4b958fb783c21",
@@ -4821,7 +4821,7 @@
  },
  "fa_IR-amir-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-amir-medium/speaker_0.mp3",
   "files": {
    "fa_IR-amir-medium.fp16.onnx": {
     "sha256_digest": "7447388c39c04e9099614090ccfa5d60095d583e27c7844119772e739870b18c",
@@ -4848,7 +4848,7 @@
  },
  "fa_IR-ganji-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/ganji/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-ganji-medium/speaker_0.mp3",
   "files": {
    "fa_IR-ganji-medium.fp16.onnx": {
     "sha256_digest": "b15e78d2a784cc58c41cccb6d4745b571bb34c61cd1cadf0922fbad07c32aaeb",
@@ -4875,7 +4875,7 @@
  },
  "fa_IR-ganji_adabi-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/ganji_adabi/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-ganji_adabi-medium/speaker_0.mp3",
   "files": {
    "fa_IR-ganji_adabi-medium.fp16.onnx": {
     "sha256_digest": "81d689ef8f25881fa9a91785e8514519245c9040c79b88f754bac9fd371ff985",
@@ -4902,7 +4902,7 @@
  },
  "fa_IR-gyro-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/gyro/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-gyro-medium/speaker_0.mp3",
   "files": {
    "fa_IR-gyro-medium.fp16.onnx": {
     "sha256_digest": "0118329c320f77251d55b3bfba97cc1aa95a04057e517c027790844d7af9b8ae",
@@ -4929,7 +4929,7 @@
  },
  "fa_IR-magnoliasis-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/magnoliasis/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-magnoliasis-medium/speaker_0.mp3",
   "files": {
    "fa_IR-magnoliasis-medium.fp16.onnx": {
     "sha256_digest": "d70dc1ba13ff6096e7365d8210abc3a1937ede67848373ed9189ef16e28f4e15",
@@ -4956,7 +4956,7 @@
  },
  "fa_IR-reza_ibrahim-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/reza_ibrahim/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-reza_ibrahim-medium/speaker_0.mp3",
   "files": {
    "fa_IR-reza_ibrahim-medium.fp16.onnx": {
     "sha256_digest": "85f5058435bf288b06c71ee16b45caf14760134fbe322de2e11c47d3c7d30e5e",
@@ -4983,7 +4983,7 @@
  },
  "fi_FI-harri-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fi/fi_FI/harri/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fi_FI-harri-low/speaker_0.mp3",
   "files": {
    "fi_FI-harri-low.fp16.onnx": {
     "sha256_digest": "3eae6bf3dbd4a67dd9304126ef360145e5be6f61f9d4468d3f2d9230b753ecd2",
@@ -5010,7 +5010,7 @@
  },
  "fi_FI-harri-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fi/fi_FI/harri/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fi_FI-harri-medium/speaker_0.mp3",
   "files": {
    "fi_FI-harri-medium.fp16.onnx": {
     "sha256_digest": "42be21e18431f57bf8cc2506115a1091a972656dc392054834c509bc304dd327",
@@ -5037,7 +5037,7 @@
  },
  "fr_FR-gilles-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/gilles/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-gilles-low/speaker_0.mp3",
   "files": {
    "fr_FR-gilles-low.fp16.onnx": {
     "sha256_digest": "b28eee55382b373e71db77ddde16524c8d8afdd648743d7ca99a1be0054a79a0",
@@ -5064,7 +5064,7 @@
  },
  "fr_FR-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/fr/fr_FR/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-miro-high/sample.mp3",
   "files": {
    "fr_FR-miro-high.fp16.onnx": {
     "sha256_digest": "689562623b973b00f63f24ce542c56cbf5d5b5c3634191b29d0bbdf5e521f99b",
@@ -5091,7 +5091,7 @@
  },
  "fr_FR-mls-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/mls/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-mls-medium/speaker_0.mp3",
   "files": {
    "fr_FR-mls-medium.fp16.onnx": {
     "sha256_digest": "aa31862527fa8c077be4b6e87bf4c234f5cc4f7b878a3afb55bc6f1d1a23e73c",
@@ -5244,7 +5244,7 @@
  },
  "fr_FR-mls_1840-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/fr/fr_FR/mls_1840/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-mls_1840-low/sample.mp3",
   "files": {
    "fr_FR-mls_1840-low.fp16.onnx": {
     "sha256_digest": "0a4a10307acaa16966248f1a336b4185d1c194cea1e4a0a385fc7c77405119f4",
@@ -5271,7 +5271,7 @@
  },
  "fr_FR-siwis-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-siwis-low/speaker_0.mp3",
   "files": {
    "fr_FR-siwis-low.fp16.onnx": {
     "sha256_digest": "74fdbad46b7983ca59b24a9d01a513fce14d2a383e048c893e0a2036a419b475",
@@ -5298,7 +5298,7 @@
  },
  "fr_FR-siwis-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-siwis-medium/speaker_0.mp3",
   "files": {
    "fr_FR-siwis-medium.fp16.onnx": {
     "sha256_digest": "fc60a7203b9e3fd0acb7496ae31751616468605ded48d056a1970403b279e527",
@@ -5325,7 +5325,7 @@
  },
  "fr_FR-tom-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/tom/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-tom-medium/speaker_0.mp3",
   "files": {
    "fr_FR-tom-medium.fp16.onnx": {
     "sha256_digest": "51808223da96dc34d3fd5216be9bb2cb94c258381fbbca91aa66d7fb6dbd1336",
@@ -5352,7 +5352,7 @@
  },
  "fr_FR-upmc-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/upmc/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fr_FR-upmc-medium/speaker_0.mp3",
   "files": {
    "fr_FR-upmc-medium.fp16.onnx": {
     "sha256_digest": "29b35c39a9868e55602b6c64a6b925a028612c0b935a2028bbf0f1aba01250c8",
@@ -5382,7 +5382,7 @@
  },
  "gu_IN-arjun-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper-voice-gu-arjun/resolve/9379c78a2fcb11fbfbaa75044058cef2f827c5d3/samples/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/gu_IN-arjun-medium/sample.mp3",
   "files": {
    "gu_IN-arjun-medium.fp16.onnx": {
     "sha256_digest": "42015d11155dbb3c69df436c91a96c914bcff91b5c19225d857dcc4c183abbb4",
@@ -5409,7 +5409,7 @@
  },
  "gu_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/gu/gu_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/gu_IN-google-medium/speaker_0.mp3",
   "files": {
    "gu_IN-google-medium.fp16.onnx": {
     "sha256_digest": "99bb38229636c34ed5e1fec3fbc448982fd3b7b69657aba04cbd84c9de508555",
@@ -5472,7 +5472,7 @@
  },
  "gu_IN-nita-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper-voice-gu-nita/resolve/404b11175f9fead73581c9092067933c7e49f4fe/samples/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/gu_IN-nita-medium/sample.mp3",
   "files": {
    "gu_IN-nita-medium.fp16.onnx": {
     "sha256_digest": "cd98e9034ac86e22d56a7d8f800d71126accda2e8c66053298db770aedb4ffe2",
@@ -5499,7 +5499,7 @@
  },
  "he_IL-saspeech-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/he/he_IL/saspeech/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/he_IL-saspeech-medium/speaker_0.mp3",
   "files": {
    "he_IL-saspeech-medium.fp16.onnx": {
     "sha256_digest": "0f1cf1a6ee3e235598f61598ec5be64d26cf50108380e2c37b830b31194b9513",
@@ -5526,7 +5526,7 @@
  },
  "hi_IN-pratham-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hi_IN-pratham-medium/speaker_0.mp3",
   "files": {
    "hi_IN-pratham-medium.fp16.onnx": {
     "sha256_digest": "2d0807139dc4754a4fb6edd764f1217d4598a49f89244e7e41fc83efe7398f9a",
@@ -5553,7 +5553,7 @@
  },
  "hi_IN-priyamvada-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hi_IN-priyamvada-medium/speaker_0.mp3",
   "files": {
    "hi_IN-priyamvada-medium.fp16.onnx": {
     "sha256_digest": "13097c91140f4e01b94e8e26eb0e71fd422c5063d24c6589334bf2df4a8056f2",
@@ -5580,7 +5580,7 @@
  },
  "hi_IN-rohan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hi_IN-rohan-medium/speaker_0.mp3",
   "files": {
    "hi_IN-rohan-medium.fp16.onnx": {
     "sha256_digest": "62650fa60d9cf6d6ccb2b5be6e21ea73dacdfa1309d61c36c81425b99813cda4",
@@ -5607,7 +5607,7 @@
  },
  "hu_HU-anna-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/anna/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hu_HU-anna-medium/speaker_0.mp3",
   "files": {
    "hu_HU-anna-medium.fp16.onnx": {
     "sha256_digest": "0db644bc9843701c6b0002b4055988270e764554376c2bd765726fac5939ac92",
@@ -5634,7 +5634,7 @@
  },
  "hu_HU-berta-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/berta/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hu_HU-berta-medium/speaker_0.mp3",
   "files": {
    "hu_HU-berta-medium.fp16.onnx": {
     "sha256_digest": "a5d6e50de55dc601ea73423fc59c6ddddc012a2dabd6372bc3b75a9ca07191df",
@@ -5661,7 +5661,7 @@
  },
  "hu_HU-imre-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hu/hu_HU/imre/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hu_HU-imre-medium/speaker_0.mp3",
   "files": {
    "hu_HU-imre-medium.fp16.onnx": {
     "sha256_digest": "629294e6f7f8923cca33bf96a43fa278a7394148988ecc3d5d06870c74eded78",
@@ -5688,7 +5688,7 @@
  },
  "hy_AM-gor-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/hy/hy_AM/gor/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/hy_AM-gor-medium/speaker_0.mp3",
   "files": {
    "hy_AM-gor-medium.fp16.onnx": {
     "sha256_digest": "dce8e9cfa4e14846af88467595d27711c035cd119e6de889eda4343a8812a586",
@@ -5715,7 +5715,7 @@
  },
  "id_ID-news_tts-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/id_ID-news_tts-medium/speaker_0.mp3",
   "files": {
    "id_ID-news_tts-medium.fp16.onnx": {
     "sha256_digest": "f74e0220390bef306431da2a99d15341d3d9ad1d10470fe3bbc0327e05e80de4",
@@ -5742,7 +5742,7 @@
  },
  "is_IS-bui-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/bui/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/is_IS-bui-medium/speaker_0.mp3",
   "files": {
    "is_IS-bui-medium.fp16.onnx": {
     "sha256_digest": "7ec730e1dfcd35a411589ea7c5fef85a74c3c0257d5b3f620b019a2e205ff777",
@@ -5769,7 +5769,7 @@
  },
  "is_IS-salka-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/salka/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/is_IS-salka-medium/speaker_0.mp3",
   "files": {
    "is_IS-salka-medium.fp16.onnx": {
     "sha256_digest": "d91a4ef6431c3862848bdabe340219d1ff1b87050db1b0f88a2bbc7f588aa7e7",
@@ -5796,7 +5796,7 @@
  },
  "is_IS-steinn-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/steinn/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/is_IS-steinn-medium/speaker_0.mp3",
   "files": {
    "is_IS-steinn-medium.fp16.onnx": {
     "sha256_digest": "e566cfde4bab5e1bade7e9128cdf7b2bf0f8f5e7b66b65072f518c08015d47f7",
@@ -5823,7 +5823,7 @@
  },
  "is_IS-talromur-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/talromur/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/is_IS-talromur-medium/speaker_0.mp3",
   "files": {
    "is_IS-talromur-medium.fp16.onnx": {
     "sha256_digest": "76aaca16db019da4dd9f480ad35fe444d81b8b2c6133763d693680e3d0f33a8a",
@@ -5855,7 +5855,7 @@
  },
  "is_IS-ugla-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/is/is_IS/ugla/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/is_IS-ugla-medium/speaker_0.mp3",
   "files": {
    "is_IS-ugla-medium.fp16.onnx": {
     "sha256_digest": "8653ebcbb2d489d235fb439e245c6df3353a9d851d5425d48296abe52dff64cd",
@@ -5882,7 +5882,7 @@
  },
  "it_IT-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/it/it_IT/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-dii-high/sample.mp3",
   "files": {
    "it_IT-dii-high.fp16.onnx": {
     "sha256_digest": "fdf70349646547891b79853769b8c63aec38a1d6c0620da284919a3ce5849b05",
@@ -5909,7 +5909,7 @@
  },
  "it_IT-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/it/it_IT/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-miro-high/sample.mp3",
   "files": {
    "it_IT-miro-high.fp16.onnx": {
     "sha256_digest": "fdd3e321139d69531b0f96bed9aa51693f792bbb1928c3b2f61a7c14c50cc57c",
@@ -5936,7 +5936,7 @@
  },
  "it_IT-paola-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-paola-medium/speaker_0.mp3",
   "files": {
    "it_IT-paola-medium.fp16.onnx": {
     "sha256_digest": "c9fbb61ad10940c8daab98a8150b4dbd093041727a9ae69a176076bf91cf3c87",
@@ -5963,7 +5963,7 @@
  },
  "it_IT-riccardo-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/riccardo/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-riccardo-x_low/speaker_0.mp3",
   "files": {
    "it_IT-riccardo-x_low.fp16.onnx": {
     "sha256_digest": "2f1ab6fe1a5f3a92d580b9bc1adaa836a41cfa692c7b31508149c0e4cd0920ac",
@@ -5990,7 +5990,7 @@
  },
  "it_IT-serena-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/serena/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-serena-high/speaker_0.mp3",
   "files": {
    "it_IT-serena-high.fp16.onnx": {
     "sha256_digest": "533746fba59aa55938cace2fb78b52b7dffce7de62056ac4455272065174865e",
@@ -6017,7 +6017,7 @@
  },
  "it_IT-serena-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/serena/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/it_IT-serena-medium/speaker_0.mp3",
   "files": {
    "it_IT-serena-medium.fp16.onnx": {
     "sha256_digest": "e2f0063661604a2f8ee257c36b62be20b34614faf8e505fcf40dd74701951164",
@@ -6044,7 +6044,7 @@
  },
  "ja_JP-hi_fi_captain-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ja/ja_JP/hi_fi_captain/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ja_JP-hi_fi_captain-medium/speaker_0.mp3",
   "files": {
    "ja_JP-hi_fi_captain-medium.fp16.onnx": {
     "sha256_digest": "885233ebc7580209f144239a10e1e5ae361f9a3ed05bec94f31fc0afdeb5407a",
@@ -6074,7 +6074,7 @@
  },
  "ja_JP-kokoro-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ja/ja_JP/kokoro/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ja_JP-kokoro-medium/speaker_0.mp3",
   "files": {
    "ja_JP-kokoro-medium.fp16.onnx": {
     "sha256_digest": "86dccca60c130f2ce39afc286b596e0e491bd04dda85e13e8658c99988c3f8a9",
@@ -6101,7 +6101,7 @@
  },
  "ka_GE-natia-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ka/ka_GE/natia/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ka_GE-natia-medium/speaker_0.mp3",
   "files": {
    "ka_GE-natia-medium.fp16.onnx": {
     "sha256_digest": "a419fc6050a1f98f383cbc6d01b30364509395dcf726931a3a6a2e7dd378b046",
@@ -6128,7 +6128,7 @@
  },
  "kk_KZ-iseke-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/iseke/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/kk_KZ-iseke-x_low/speaker_0.mp3",
   "files": {
    "kk_KZ-iseke-x_low.fp16.onnx": {
     "sha256_digest": "0bbd7e896efbdb2532b128f036310dd338bb65f621889d86da6b0b2e701e6c8b",
@@ -6155,7 +6155,7 @@
  },
  "kk_KZ-issai-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/issai/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/kk_KZ-issai-high/speaker_0.mp3",
   "files": {
    "kk_KZ-issai-high.fp16.onnx": {
     "sha256_digest": "5e4f8ab108bcf4d6170d6c317cb40a7b2efe8e72f6cc90f25cb7dce639f1f9a8",
@@ -6189,7 +6189,7 @@
  },
  "kk_KZ-raya-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kk/kk_KZ/raya/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/kk_KZ-raya-x_low/speaker_0.mp3",
   "files": {
    "kk_KZ-raya-x_low.fp16.onnx": {
     "sha256_digest": "ac17281f686bb9e81c6e2bab9563174879545d3e570a080ff80fa462d456fa12",
@@ -6216,7 +6216,7 @@
  },
  "kn_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/kn/kn_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/kn_IN-google-medium/speaker_0.mp3",
   "files": {
    "kn_IN-google-medium.fp16.onnx": {
     "sha256_digest": "7affd37e213d3045f5d4154ef3dbfe414ba1fac1c6bdf29f2304e07844a56c04",
@@ -6289,7 +6289,7 @@
  },
  "ko_KR-kss-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ko/ko_KR/kss/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ko_KR-kss-medium/speaker_0.mp3",
   "files": {
    "ko_KR-kss-medium.fp16.onnx": {
     "sha256_digest": "8c24df59111ec71375a2c6ab6d3f213b3d0a736326ab72e3d597868ed537bcd4",
@@ -6316,7 +6316,7 @@
  },
  "ku_TR-berfin_renas-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ku/ku_TR/berfin_renas/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ku_TR-berfin_renas-medium/speaker_0.mp3",
   "files": {
    "ku_TR-berfin_renas-medium.fp16.onnx": {
     "sha256_digest": "0e48f347486adc010a6a4711327addf5bc4b7b8067c18b0c6defb68ae22f8811",
@@ -6346,7 +6346,7 @@
  },
  "lb_LU-marylux-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lb/lb_LU/marylux/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/lb_LU-marylux-medium/speaker_0.mp3",
   "files": {
    "lb_LU-marylux-medium.fp16.onnx": {
     "sha256_digest": "c0395d542e0c40632478b6d4159eb6bb4b131a273375ee1ceda228de717556e1",
@@ -6373,7 +6373,7 @@
  },
  "lt_LT-ingute-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lt/lt_LT/ingute/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/lt_LT-ingute-medium/speaker_0.mp3",
   "files": {
    "lt_LT-ingute-medium.fp16.onnx": {
     "sha256_digest": "8d315d957ffa6ada38525ea9248d0096dacd46583d18273c6fc3a3140d143295",
@@ -6400,7 +6400,7 @@
  },
  "lt_LT-reginute1-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lt/lt_LT/reginute1/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/lt_LT-reginute1-medium/speaker_0.mp3",
   "files": {
    "lt_LT-reginute1-medium.fp16.onnx": {
     "sha256_digest": "0359d13889ab95602e2be691239f7d9eb2e2dc622f7a95da4c9141da23d77545",
@@ -6427,7 +6427,7 @@
  },
  "lv_LV-aivars-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/lv/lv_LV/aivars/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/lv_LV-aivars-medium/speaker_0.mp3",
   "files": {
    "lv_LV-aivars-medium.fp16.onnx": {
     "sha256_digest": "917aff835aa1089a568c5dcbc9e38ecd287cf5e579ecca993617a57b53538e2c",
@@ -6454,7 +6454,7 @@
  },
  "ml_IN-arjun-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/arjun/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ml_IN-arjun-medium/speaker_0.mp3",
   "files": {
    "ml_IN-arjun-medium.fp16.onnx": {
     "sha256_digest": "2dd59ab5cecbeae24db2c7b29515b02ee8dd07b7c690a52741282a57311d8e33",
@@ -6481,7 +6481,7 @@
  },
  "ml_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ml_IN-google-medium/speaker_0.mp3",
   "files": {
    "ml_IN-google-medium.fp16.onnx": {
     "sha256_digest": "4db92160e3953ab9a9172c864f5d00435e710e63125398a2dcc8b910478d85ff",
@@ -6547,7 +6547,7 @@
  },
  "ml_IN-meera-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/meera/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ml_IN-meera-medium/speaker_0.mp3",
   "files": {
    "ml_IN-meera-medium.fp16.onnx": {
     "sha256_digest": "3e9eb8afcccbf204341d3281279959089be27b7577e87f9bec8e7abe465795fb",
@@ -6574,7 +6574,7 @@
  },
  "mr_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/mr/mr_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/mr_IN-google-medium/speaker_0.mp3",
   "files": {
    "mr_IN-google-medium.fp16.onnx": {
     "sha256_digest": "65315b84871d340c0cc67a239c7895f6b14a04dfb667dc43ac9fce47ef796873",
@@ -6611,7 +6611,7 @@
  },
  "ne_NP-chitwan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/chitwan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ne_NP-chitwan-medium/speaker_0.mp3",
   "files": {
    "ne_NP-chitwan-medium.fp16.onnx": {
     "sha256_digest": "bf8986f830c417d05e52ae22689eb5a008a248072234169db2e286357961d11b",
@@ -6638,7 +6638,7 @@
  },
  "ne_NP-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ne_NP-google-medium/speaker_0.mp3",
   "files": {
    "ne_NP-google-medium.fp16.onnx": {
     "sha256_digest": "d198738f54df1d5b79d9d4732b6148f6d2354b2d84677b713db7cd999d1ee781",
@@ -6684,7 +6684,7 @@
  },
  "ne_NP-google-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ne/ne_NP/google/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ne_NP-google-x_low/speaker_0.mp3",
   "files": {
    "ne_NP-google-x_low.fp16.onnx": {
     "sha256_digest": "c2d4920d11d12e064ac796dddbbaa0adb243511fd250725b74b326b4aed54c77",
@@ -6730,7 +6730,7 @@
  },
  "nl_BE-flemishguy-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/flemishguy/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_BE-flemishguy-medium/speaker_0.mp3",
   "files": {
    "nl_BE-flemishguy-medium.fp16.onnx": {
     "sha256_digest": "95c9af26c617fd69385629c29be41f2320d0545219fad1f30f2c409b80d20aa9",
@@ -6757,7 +6757,7 @@
  },
  "nl_BE-nathalie-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/nathalie/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_BE-nathalie-medium/speaker_0.mp3",
   "files": {
    "nl_BE-nathalie-medium.fp16.onnx": {
     "sha256_digest": "394379e0f2e7d486e7e01cfbeef078292b7b0ea338b995abc806c69623db68bf",
@@ -6784,7 +6784,7 @@
  },
  "nl_BE-nathalie-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/nathalie/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_BE-nathalie-x_low/speaker_0.mp3",
   "files": {
    "nl_BE-nathalie-x_low.fp16.onnx": {
     "sha256_digest": "73d8c728b0889d231ff40a22e83bde75f43cfe06708b15cafa7ad4e76141057a",
@@ -6811,7 +6811,7 @@
  },
  "nl_BE-rdh-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/rdh/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_BE-rdh-medium/speaker_0.mp3",
   "files": {
    "nl_BE-rdh-medium.fp16.onnx": {
     "sha256_digest": "9de3adcdb86bcdc7a11736c32c0b4b38a1d689073192d3d7e4520ec4ca49f6ce",
@@ -6838,7 +6838,7 @@
  },
  "nl_BE-rdh-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_BE/rdh/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_BE-rdh-x_low/speaker_0.mp3",
   "files": {
    "nl_BE-rdh-x_low.fp16.onnx": {
     "sha256_digest": "4fbcad1f6abec66c24a5fa58e090bc82b255b6ea09d82c99d307c2501e41405d",
@@ -6865,7 +6865,7 @@
  },
  "nl_NL-alex-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/alex/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-alex-medium/speaker_0.mp3",
   "files": {
    "nl_NL-alex-medium.fp16.onnx": {
     "sha256_digest": "f6d752d1f5898d34e9ab6fc2ad2f1118d046ce9ad6a7b523a0779b5fe4710f2e",
@@ -6892,7 +6892,7 @@
  },
  "nl_NL-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/nl/nl_NL/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-dii-high/sample.mp3",
   "files": {
    "nl_NL-dii-high.fp16.onnx": {
     "sha256_digest": "f29dccb14adc44d6f7bc6d19edf05a1993ed9191a330982fd614f53ab59b9e5f",
@@ -6919,7 +6919,7 @@
  },
  "nl_NL-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/nl/nl_NL/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-miro-high/sample.mp3",
   "files": {
    "nl_NL-miro-high.fp16.onnx": {
     "sha256_digest": "56d3731e4f8822a60d0a8b1b1360d5ff80e545dac853b95120e4a8b6ded531e4",
@@ -6946,7 +6946,7 @@
  },
  "nl_NL-mls-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/mls/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-mls-medium/speaker_0.mp3",
   "files": {
    "nl_NL-mls-medium.fp16.onnx": {
     "sha256_digest": "855ea55de3b2cb0fa828ef6f3bd687b8c94770b915e11f5f14d2b5542f0f27b7",
@@ -7026,7 +7026,7 @@
  },
  "nl_NL-mls_5809-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/nl/nl_NL/mls_5809/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-mls_5809-low/sample.mp3",
   "files": {
    "nl_NL-mls_5809-low.fp16.onnx": {
     "sha256_digest": "0bf4cd0dab6cca1903479d442f90ff1df1a2768072be1007d6b41b50e1e55ef7",
@@ -7053,7 +7053,7 @@
  },
  "nl_NL-mls_7432-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/nl/nl_NL/mls_7432/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-mls_7432-low/sample.mp3",
   "files": {
    "nl_NL-mls_7432-low.fp16.onnx": {
     "sha256_digest": "1f56873d044f7eb4d43331cc89688749b040e2d3f4bed8c8997e15a8397bc1ba",
@@ -7080,7 +7080,7 @@
  },
  "nl_NL-pim-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/pim/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-pim-medium/speaker_0.mp3",
   "files": {
    "nl_NL-pim-medium.fp16.onnx": {
     "sha256_digest": "b856a5629e1e1a047dd29b998f72a3c36d444e1fbd3f2b6e2c2e3b3a6ed671bb",
@@ -7107,7 +7107,7 @@
  },
  "nl_NL-ronnie-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/ronnie/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/nl_NL-ronnie-medium/speaker_0.mp3",
   "files": {
    "nl_NL-ronnie-medium.fp16.onnx": {
     "sha256_digest": "7eeefad8c5ac874298e8cd42e536be2598223db6bf6de2ff5bee818345660ba0",
@@ -7134,7 +7134,7 @@
  },
  "no_NO-nvcc-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/no/no_NO/nvcc/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/no_NO-nvcc-medium/speaker_0.mp3",
   "files": {
    "no_NO-nvcc-medium.fp16.onnx": {
     "sha256_digest": "0e1015c0c8706c76cf9d784d6b9e0e21742b026685b68adda348b9d9840abbfa",
@@ -7172,7 +7172,7 @@
  },
  "no_NO-talesyntese-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/no/no_NO/talesyntese/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/no_NO-talesyntese-medium/speaker_0.mp3",
   "files": {
    "no_NO-talesyntese-medium.fp16.onnx": {
     "sha256_digest": "37713306d605bd40eb4b73f0dddc1e51e4e790186d3ab4e300e30cd071b300b1",
@@ -7199,7 +7199,7 @@
  },
  "or_IN-ananya-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper-voice-or-ananya/resolve/d401d7620571b72c3ef0c59267ad7ef601577db1/samples/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/or_IN-ananya-medium/sample.mp3",
   "files": {
    "or_IN-ananya-medium.fp16.onnx": {
     "sha256_digest": "c608f3ce27f58c846059a9248bee82c3c0f6576a8b7b8b99ba883729f1bea607",
@@ -7226,7 +7226,7 @@
  },
  "pl_PL-bass-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/bass/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-bass-high/sample.mp3",
   "files": {
    "pl_PL-bass-high.fp16.onnx": {
     "sha256_digest": "7f129d2f605cb3625a877299bb2783897fbfa2b4c18012c090fa713eb14c003e",
@@ -7253,7 +7253,7 @@
  },
  "pl_PL-darkman-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-darkman-medium/speaker_0.mp3",
   "files": {
    "pl_PL-darkman-medium.fp16.onnx": {
     "sha256_digest": "5de19e43268791435ac375395964572fd34a0fe36d40a43a039ab405b4c6d29b",
@@ -7280,7 +7280,7 @@
  },
  "pl_PL-gosia-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/gosia/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-gosia-medium/speaker_0.mp3",
   "files": {
    "pl_PL-gosia-medium.fp16.onnx": {
     "sha256_digest": "acdb725f8ab431078d56c0b7d172f9731fad74c3c5b8873ba4ad55db882150d1",
@@ -7307,7 +7307,7 @@
  },
  "pl_PL-jarvis_wg_glos-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/jarvis_wg_glos/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-jarvis_wg_glos-medium/sample.mp3",
   "files": {
    "pl_PL-jarvis_wg_glos-medium.fp16.onnx": {
     "sha256_digest": "2b254fa30aafbc29d054e4f4a3d3c8e675718b706a3ec84e0a320d73b0e807b7",
@@ -7334,7 +7334,7 @@
  },
  "pl_PL-justyna_wg_glos-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/justyna_wg_glos/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-justyna_wg_glos-medium/sample.mp3",
   "files": {
    "pl_PL-justyna_wg_glos-medium.fp16.onnx": {
     "sha256_digest": "9892bfa0f3a29377723e42c1d5787869970b057a2520b58259ed3be57c8e0016",
@@ -7361,7 +7361,7 @@
  },
  "pl_PL-mc_speech-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/mc_speech/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-mc_speech-medium/speaker_0.mp3",
   "files": {
    "pl_PL-mc_speech-medium.fp16.onnx": {
     "sha256_digest": "df88a138d560781dcb64d6ded7b13df99554000633584ea136b849494bf3f571",
@@ -7388,7 +7388,7 @@
  },
  "pl_PL-meski_wg_glos-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/meski_wg_glos/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-meski_wg_glos-medium/sample.mp3",
   "files": {
    "pl_PL-meski_wg_glos-medium.fp16.onnx": {
     "sha256_digest": "c824a06686949a704a48075c21d86741681c8e6f4f413019a25743514487da43",
@@ -7415,7 +7415,7 @@
  },
  "pl_PL-mls_6892-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/mls_6892/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-mls_6892-low/sample.mp3",
   "files": {
    "pl_PL-mls_6892-low.fp16.onnx": {
     "sha256_digest": "1d17fee7aba6e79d14ab2448c5a39d45962cc53965702c619813c08e3c64afaa",
@@ -7442,7 +7442,7 @@
  },
  "pl_PL-zenski_wg_glos-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pl/pl_PL/zenski_wg_glos/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pl_PL-zenski_wg_glos-medium/sample.mp3",
   "files": {
    "pl_PL-zenski_wg_glos-medium.fp16.onnx": {
     "sha256_digest": "cc614be7ccb437d74fb1b2560c8517b0e72df19b16ddbb92bdfbb7bb8dc7df8f",
@@ -7469,7 +7469,7 @@
  },
  "pt_BR-cadu-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/cadu/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-cadu-medium/speaker_0.mp3",
   "files": {
    "pt_BR-cadu-medium.fp16.onnx": {
     "sha256_digest": "b71f1dce0a33cec6b0e992184a9bd2e2aa873874289b80b066ca52159f984714",
@@ -7496,7 +7496,7 @@
  },
  "pt_BR-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pt/pt_BR/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-dii-high/sample.mp3",
   "files": {
    "pt_BR-dii-high.fp16.onnx": {
     "sha256_digest": "d29f3642f363936ae4b0fbeffc1ff87e6b9b1fa78f0ede1877888d43e7569d7a",
@@ -7523,7 +7523,7 @@
  },
  "pt_BR-edresson-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pt/pt_BR/edresson/low/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-edresson-low/sample.mp3",
   "files": {
    "pt_BR-edresson-low.fp16.onnx": {
     "sha256_digest": "14f402cfa644ba6ae459d687ce9adacd3ff908bf7a9a727bcc89e5df2874de74",
@@ -7550,7 +7550,7 @@
  },
  "pt_BR-edresson-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/edresson/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-edresson-medium/speaker_0.mp3",
   "files": {
    "pt_BR-edresson-medium.fp16.onnx": {
     "sha256_digest": "257ac3f730e58757323ae26074cf4b36898e08028f5abcac4f6f23ce5f1f67e1",
@@ -7577,7 +7577,7 @@
  },
  "pt_BR-faber-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-faber-medium/speaker_0.mp3",
   "files": {
    "pt_BR-faber-medium.fp16.onnx": {
     "sha256_digest": "c4f628c99b3fe73a87f63348851ce90aebf9e29e5af0c652c099b52146cec18a",
@@ -7604,7 +7604,7 @@
  },
  "pt_BR-jeff-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/jeff/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-jeff-medium/speaker_0.mp3",
   "files": {
    "pt_BR-jeff-medium.fp16.onnx": {
     "sha256_digest": "87f698741d2a04e69f03b7c9d006ba3a4e611d97c1d5523a58984470e424d634",
@@ -7631,7 +7631,7 @@
  },
  "pt_BR-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pt/pt_BR/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_BR-miro-high/sample.mp3",
   "files": {
    "pt_BR-miro-high.fp16.onnx": {
     "sha256_digest": "4b33694c346ba788d74f51860d71a3f81bd841ea03f50248b9122f72b0735acc",
@@ -7658,7 +7658,7 @@
  },
  "pt_PT-dii-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pt/pt_PT/dii/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_PT-dii-high/sample.mp3",
   "files": {
    "pt_PT-dii-high.fp16.onnx": {
     "sha256_digest": "9b490d0e7cb3d424c65708e0142a15d572f36f93b2803353b0011252709cc427",
@@ -7685,7 +7685,7 @@
  },
  "pt_PT-miro-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/pt/pt_PT/miro/high/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_PT-miro-high/sample.mp3",
   "files": {
    "pt_PT-miro-high.fp16.onnx": {
     "sha256_digest": "ab704761f00ac5cf08617b5cfea9a59eeded49e53c272d8b671ab946e8fcee76",
@@ -7712,7 +7712,7 @@
  },
  "pt_PT-tugão-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_PT/tug%C3%A3o/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/pt_PT-tug%C3%A3o-medium/speaker_0.mp3",
   "files": {
    "pt_PT-tugão-medium.fp16.onnx": {
     "sha256_digest": "8c0eb11334adf4850a557e9ffe4007a9427950c89d197f77b271f7e477b50181",
@@ -7739,7 +7739,7 @@
  },
  "ro_RO-mihai-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ro/ro_RO/mihai/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ro_RO-mihai-medium/speaker_0.mp3",
   "files": {
    "ro_RO-mihai-medium.fp16.onnx": {
     "sha256_digest": "8f7b8c4d02795913d8acd1f9dd2b1fb8458f1f93d07c0bee017b87a222a1dc67",
@@ -7766,7 +7766,7 @@
  },
  "ru_RU-denis-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/denis/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ru_RU-denis-medium/speaker_0.mp3",
   "files": {
    "ru_RU-denis-medium.fp16.onnx": {
     "sha256_digest": "7098c7d6530e8c754c281347b286a5468d38a9ff26b9fd2655e443ff50e81294",
@@ -7793,7 +7793,7 @@
  },
  "ru_RU-dmitri-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ru_RU-dmitri-medium/speaker_0.mp3",
   "files": {
    "ru_RU-dmitri-medium.fp16.onnx": {
     "sha256_digest": "1ec9d10752f85dadfb38378efb0971a7ee4b0653969be1d5067d4d1b38399a7b",
@@ -7820,7 +7820,7 @@
  },
  "ru_RU-irina-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ru_RU-irina-medium/speaker_0.mp3",
   "files": {
    "ru_RU-irina-medium.fp16.onnx": {
     "sha256_digest": "b2e4b157fbe712fb5d60d86c72e578d877aa4314b082b731f680fa17714f29fc",
@@ -7847,7 +7847,7 @@
  },
  "ru_RU-natasha-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/natasha/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ru_RU-natasha-medium/speaker_0.mp3",
   "files": {
    "ru_RU-natasha-medium.fp16.onnx": {
     "sha256_digest": "fec45e25810ccb3696a4bac3480e9ed08f7ea197586004d663e415f135e9d6c7",
@@ -7874,7 +7874,7 @@
  },
  "ru_RU-ruslan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/ruslan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ru_RU-ruslan-medium/speaker_0.mp3",
   "files": {
    "ru_RU-ruslan-medium.fp16.onnx": {
     "sha256_digest": "34c8776c6065192a26d9ab0e0abe5fb8e382e00f2e1e44a46dc927acf0b189a1",
@@ -7901,7 +7901,7 @@
  },
  "si_LK-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/si/si_LK/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/si_LK-google-medium/speaker_0.mp3",
   "files": {
    "si_LK-google-medium.fp16.onnx": {
     "sha256_digest": "14b32571f02ff31ecf15c9c5e455750e5daf4a3163a6c9dff7847ced0869fb44",
@@ -7940,7 +7940,7 @@
  },
  "sk_SK-lili-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sk/sk_SK/lili/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sk_SK-lili-medium/speaker_0.mp3",
   "files": {
    "sk_SK-lili-medium.fp16.onnx": {
     "sha256_digest": "f2d7727ab5adb6276ac1272cd3ddf9fce0cef9347c0d3e79d0a5435d17148d5f",
@@ -7967,7 +7967,7 @@
  },
  "sl_SI-artur-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sl/sl_SI/artur/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sl_SI-artur-medium/speaker_0.mp3",
   "files": {
    "sl_SI-artur-medium.fp16.onnx": {
     "sha256_digest": "a0b52bd31079c685ec77e336d0478f3e91784d171bb80b28da6f3792d27496c5",
@@ -7994,7 +7994,7 @@
  },
  "sq_AL-edon-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sq/sq_AL/edon/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sq_AL-edon-medium/speaker_0.mp3",
   "files": {
    "sq_AL-edon-medium.fp16.onnx": {
     "sha256_digest": "d2bc0b5a4ff93ccf2e409d920df97380026c734460b72bcae04f92b8eecd4ae4",
@@ -8021,7 +8021,7 @@
  },
  "sr_RS-serbski_institut-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sr/sr_RS/serbski_institut/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sr_RS-serbski_institut-medium/speaker_0.mp3",
   "files": {
    "sr_RS-serbski_institut-medium.fp16.onnx": {
     "sha256_digest": "22634ea48f6c4f27954113a6feb8a1ba9edee43e3e4fe90d733a41ffe6f403dd",
@@ -8051,7 +8051,7 @@
  },
  "sv_SE-alma-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/alma/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sv_SE-alma-medium/speaker_0.mp3",
   "files": {
    "sv_SE-alma-medium.fp16.onnx": {
     "sha256_digest": "52ecbc18ad4cd4a019f6c8e41f26a74e19ea669edfa2657a3d50555f1ee89813",
@@ -8078,7 +8078,7 @@
  },
  "sv_SE-lisa-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/lisa/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sv_SE-lisa-medium/speaker_0.mp3",
   "files": {
    "sv_SE-lisa-medium.fp16.onnx": {
     "sha256_digest": "7f406a76c8f3ac19e62e6a50fc8f53d039cd0501cdbd79a16a7f0cf0cb6e15bb",
@@ -8105,7 +8105,7 @@
  },
  "sv_SE-nst-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sv/sv_SE/nst/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sv_SE-nst-medium/speaker_0.mp3",
   "files": {
    "sv_SE-nst-medium.fp16.onnx": {
     "sha256_digest": "40699404099a295ca75fb60855d24738c65021130d7daeafeffe5f307e98d993",
@@ -8132,7 +8132,7 @@
  },
  "sw_CD-lanfrica-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/sw/sw_CD/lanfrica/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/sw_CD-lanfrica-medium/speaker_0.mp3",
   "files": {
    "sw_CD-lanfrica-medium.fp16.onnx": {
     "sha256_digest": "565edb8f10447a78a331792efca07d559eb41c3b0672cd32e51eeb06732df543",
@@ -8159,7 +8159,7 @@
  },
  "ta_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ta/ta_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ta_IN-google-medium/speaker_0.mp3",
   "files": {
    "ta_IN-google-medium.fp16.onnx": {
     "sha256_digest": "8a94b0322f24d1139fe7c538914ec0b7a3eb87f07d00dc8ca5d22f22553d6978",
@@ -8227,7 +8227,7 @@
  },
  "te_IN-google-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/google/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/te_IN-google-medium/speaker_0.mp3",
   "files": {
    "te_IN-google-medium.fp16.onnx": {
     "sha256_digest": "97a5a4228891ad0719763e4e794dfcfc65ba3d3caf095e4adaa4694b1a2bcd84",
@@ -8294,7 +8294,7 @@
  },
  "te_IN-maya-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/te_IN-maya-medium/speaker_0.mp3",
   "files": {
    "te_IN-maya-medium.fp16.onnx": {
     "sha256_digest": "70ee3cdd67f819b95fb93325211c43f875771f8381663f6c0d62496aa25ad509",
@@ -8321,7 +8321,7 @@
  },
  "te_IN-padmavathi-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/padmavathi/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/te_IN-padmavathi-medium/speaker_0.mp3",
   "files": {
    "te_IN-padmavathi-medium.fp16.onnx": {
     "sha256_digest": "04aa0b2a12e41c2b9bc611e202b840b0280385b8f6fed42c25efeb4765df829e",
@@ -8348,7 +8348,7 @@
  },
  "te_IN-venkatesh-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/venkatesh/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/te_IN-venkatesh-medium/speaker_0.mp3",
   "files": {
    "te_IN-venkatesh-medium.fp16.onnx": {
     "sha256_digest": "6144a69f036d2f8d95a1985b37485dc2a700f48dc2c3be4035821182b0415e4c",
@@ -8375,7 +8375,7 @@
  },
  "th_TH-tsync2-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/th/th_TH/tsync2/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/th_TH-tsync2-medium/speaker_0.mp3",
   "files": {
    "th_TH-tsync2-medium.fp16.onnx": {
     "sha256_digest": "fa291014bf4ddeeebd4193efa537f5133011e6736747b651b01ddb3e7b1b3cbb",
@@ -8402,7 +8402,7 @@
  },
  "tl_PH-filipino-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper-voice-tl-filipino/resolve/f2cfe5d746916654b656a441bee21d5bb6e0886b/samples/sample.wav",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/tl_PH-filipino-medium/sample.wav",
   "files": {
    "tl_PH-filipino-medium.fp16.onnx": {
     "sha256_digest": "fe3a1036976b2e78fce54969b1592f85024617c498769cdb802f09b63448a106",
@@ -8429,7 +8429,7 @@
  },
  "tr_TR-dfki-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/tr_TR-dfki-medium/speaker_0.mp3",
   "files": {
    "tr_TR-dfki-medium.fp16.onnx": {
     "sha256_digest": "1a3117e2974bcfd1fc4a204f37199440422d5c2fdbf473d03fc9869fe2667076",
@@ -8456,7 +8456,7 @@
  },
  "tr_TR-fahrettin-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/tr/tr_TR/fahrettin/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/tr_TR-fahrettin-medium/sample.mp3",
   "files": {
    "tr_TR-fahrettin-medium.fp16.onnx": {
     "sha256_digest": "6b285fcfea5163b72a0164ba65475a57b392740e64f70297bad06ee7e6675516",
@@ -8483,7 +8483,7 @@
  },
  "tr_TR-fettah-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/tr/tr_TR/fettah/medium/sample.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/tr_TR-fettah-medium/sample.mp3",
   "files": {
    "tr_TR-fettah-medium.fp16.onnx": {
     "sha256_digest": "9746d3c732520a22252a77fb50b5c7efe5afd061f1b161c39524f205dab2f9ed",
@@ -8510,7 +8510,7 @@
  },
  "uk_UA-lada-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/lada/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-lada-medium/speaker_0.mp3",
   "files": {
    "uk_UA-lada-medium.fp16.onnx": {
     "sha256_digest": "5cb92c6dded06263bdc1fb8985c0bc68362de60682fab47c427c3b230e2ceb7f",
@@ -8537,7 +8537,7 @@
  },
  "uk_UA-lada-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/lada/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-lada-x_low/speaker_0.mp3",
   "files": {
    "uk_UA-lada-x_low.fp16.onnx": {
     "sha256_digest": "ce7ea5f2adc6dea31114d66fd50230a5ea64b517d759da792f0b3e4306b89ce2",
@@ -8564,7 +8564,7 @@
  },
  "uk_UA-mykyta-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/mykyta/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-mykyta-high/speaker_0.mp3",
   "files": {
    "uk_UA-mykyta-high.fp16.onnx": {
     "sha256_digest": "5ff790c0dc951d106784a911fb55067f05896dfb9d9431ea99b73ff7b9d9280b",
@@ -8591,7 +8591,7 @@
  },
  "uk_UA-oleksa-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/oleksa/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-oleksa-high/speaker_0.mp3",
   "files": {
    "uk_UA-oleksa-high.fp16.onnx": {
     "sha256_digest": "eafb35732ee085826a6977934b574d2235730faa400dd06156b9a0961861984c",
@@ -8618,7 +8618,7 @@
  },
  "uk_UA-tetiana-high": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/tetiana/high/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-tetiana-high/speaker_0.mp3",
   "files": {
    "uk_UA-tetiana-high.fp16.onnx": {
     "sha256_digest": "f7713032591cceaefc5a0e21cede63e6f3591b78f0285f47e2c3b47ab8e06c84",
@@ -8645,7 +8645,7 @@
  },
  "uk_UA-ukrainian_tts-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/ukrainian_tts/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/uk_UA-ukrainian_tts-medium/speaker_0.mp3",
   "files": {
    "uk_UA-ukrainian_tts-medium.fp16.onnx": {
     "sha256_digest": "630df1aa2f6e5445cbb3b5ac8becfe36a00cd154f2b38e2152a27e0c0258847d",
@@ -8676,7 +8676,7 @@
  },
  "ur_PK-aegis_female-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/aegis_female/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ur_PK-aegis_female-medium/speaker_0.mp3",
   "files": {
    "ur_PK-aegis_female-medium.fp16.onnx": {
     "sha256_digest": "b81a08d119e8f93318a8b6a17a4e2567539d6b7f30667dbec826469d1ec546e8",
@@ -8703,7 +8703,7 @@
  },
  "ur_PK-fasih-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/fasih/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/ur_PK-fasih-medium/speaker_0.mp3",
   "files": {
    "ur_PK-fasih-medium.fp16.onnx": {
     "sha256_digest": "144d5295bd317f31d7d16c5d70408739b2b7c352e5412afcf1170c9b45c63a65",
@@ -8730,7 +8730,7 @@
  },
  "vi_VN-25hours_single-low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/25hours_single/low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/vi_VN-25hours_single-low/speaker_0.mp3",
   "files": {
    "vi_VN-25hours_single-low.fp16.onnx": {
     "sha256_digest": "f8b22ec89bad5feebb2e1fc0a1f8a789dde0076108abe4ea512879c49af7d511",
@@ -8757,7 +8757,7 @@
  },
  "vi_VN-vais1000-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/vi_VN-vais1000-medium/speaker_0.mp3",
   "files": {
    "vi_VN-vais1000-medium.fp16.onnx": {
     "sha256_digest": "5bda6aa9b71d34616d2177fa7211a7cdf07f8fc03e67f7778f43793ac234dbe0",
@@ -8784,7 +8784,7 @@
  },
  "vi_VN-vivos-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vivos/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/vi_VN-vivos-x_low/speaker_0.mp3",
   "files": {
    "vi_VN-vivos-x_low.fp16.onnx": {
     "sha256_digest": "50939cc4465a14070115f7b36b8fcd9a1065de9febf1a0bf133103aecae6d030",
@@ -8877,7 +8877,7 @@
  },
  "zh_CN-chaowen-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/chaowen/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/zh_CN-chaowen-medium/speaker_0.mp3",
   "files": {
    "zh_CN-chaowen-medium.fp16.onnx": {
     "sha256_digest": "de55dccdb7b3cc735a36ad59d2bd73b97e55519abd8ad9a31bab7d31daf6e207",
@@ -8904,7 +8904,7 @@
  },
  "zh_CN-huayan-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/huayan/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/zh_CN-huayan-medium/speaker_0.mp3",
   "files": {
    "zh_CN-huayan-medium.fp16.onnx": {
     "sha256_digest": "c6f6051126eeca1d6b55c3cec18dc15c2ee6aca95bac0187b7d8899a44a27798",
@@ -8931,7 +8931,7 @@
  },
  "zh_CN-huayan-x_low": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/huayan/x_low/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/zh_CN-huayan-x_low/speaker_0.mp3",
   "files": {
    "zh_CN-huayan-x_low.fp16.onnx": {
     "sha256_digest": "c08dd6098e617d52601ce41007a900caa10b343e0cf9fce5781048756731c5fe",
@@ -8958,7 +8958,7 @@
  },
  "zh_CN-xiao_ya-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
-  "easyvoice_preview": "https://huggingface.co/rhasspy/piper-voices/resolve/main/zh/zh_CN/xiao_ya/medium/samples/speaker_0.mp3",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/zh_CN-xiao_ya-medium/speaker_0.mp3",
   "files": {
    "zh_CN-xiao_ya-medium.fp16.onnx": {
     "sha256_digest": "616003b0292e246721fbfb79e34a3fed2e083ee69e965d19b3c3c9d83c4aba64",

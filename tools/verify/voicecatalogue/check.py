@@ -38,6 +38,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -196,10 +197,21 @@ def check_previews(asset):
             urls.append(url.replace('speaker_0.mp3', 'speaker_%d.mp3' % (speakers - 1)))
         for u in urls:
             checked += 1
-            try:
-                _, headers = get(u, method='HEAD')
-            except urllib.error.HTTPError as ex:
-                errors.append('%s: %s answers %s' % (key, u, ex.code))
+            headers = None
+            # A CDN answers 429 when it is asked for too many files in a row, and
+            # that is the CDN talking, not a missing recording: wait and ask again
+            # before calling a file that is there a failure.
+            for attempt in range(4):
+                try:
+                    _, headers = get(u, method='HEAD')
+                    break
+                except urllib.error.HTTPError as ex:
+                    if ex.code == 429 and attempt < 3:
+                        time.sleep(2 * (attempt + 1))
+                        continue
+                    errors.append('%s: %s answers %s' % (key, u, ex.code))
+                    break
+            if headers is None:
                 continue
             kind = headers.get('Content-Type', '')
             if not kind.startswith('audio/'):
