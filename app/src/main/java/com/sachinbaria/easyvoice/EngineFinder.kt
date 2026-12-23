@@ -117,8 +117,13 @@ object EngineFinder {
     //  that service's label; it is a system engine when its app is in the system
     //  image; and the intent filter's priority ranks it.
     //
-    //  ONE query, MATCH_ALL (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
-    //  kar do"). It was the union of three AutoTTS's B0() makes -- MATCH_ALL,
+    //  ONE query, WITHOUT MATCH_DEFAULT_ONLY (owner, 2026-11-20: "jo bhi item mili
+    //  hai sabhi fix kar do"). THE WIDTH COMES FROM OMITTING MATCH_DEFAULT_ONLY, NOT
+    //  FROM MATCH_ALL (audit, 2026-12-23): this comment used to credit MATCH_ALL, and
+    //  for a SERVICE query that flag is a no-op - the text further down says as much,
+    //  that it is read only for activities' browser candidates. MATCH_ALL is still
+    //  passed because it costs nothing and says the intent of the call, but nothing
+    //  here should be read as depending on it. It was the union of three AutoTTS's B0() makes -- MATCH_ALL,
     //  GET_META_DATA and no flags -- three binder calls to the package manager
     //  each time. Read in AOSP (android-7.0.0_r1, android-10.0.0_r1 and main)
     //  before dropping two: a service query is filtered by updateFlagsForResolve
