@@ -16,10 +16,14 @@ STUBS = '''
     object EasyVoiceLogger { const val TAG = "t"; fun error(tag: String, m: String) {} }
     fun nativeFoldAndDetect(text: String, q: Boolean): Array<String> = fold
 '''
-OLD = ["recordsOf", "detectLanguageRuns", "runsFromFlat", "detectedRunsOf", "foldAndDetect", "isLatinCommonInherited"]
-NEW = ["forEachRecord", "fieldInt", "forEachRun", "forEachDetectedRun", "foldAndDetect", "isLatinCommonInherited"]
+# isLatinCommonInherited is no longer lifted (2026-12-24): the app's alias is gone and the lifted code names
+# UnicodeTables directly, compiled beside it - a forwarding call proves nothing about the table behind it.
+OLD = ["recordsOf", "detectLanguageRuns", "runsFromFlat", "detectedRunsOf", "foldAndDetect"]
+NEW = ["forEachRecord", "fieldInt", "forEachRun", "forEachDetectedRun", "foldAndDetect"]
 def obj(name, path, fns):
-    return "object %s {\n%s\n%s\n}\n" % (name, STUBS, "\n".join("    " + lift(path, f).strip() for f in fns))
+    # the app's alias is gone (2026-12-24): the lifted code names UnicodeTables, which is compiled beside it
+    lifted = "\n".join("    " + lift(path, f).strip() for f in fns)
+    return "object %s {\n%s\n%s\n}\n" % (name, STUBS, lifted.replace("isLatinCommonInherited(", "UnicodeTables.isLatinCommonInherited("))
 with open(out, "w", encoding="utf-8") as f:
     f.write("@file:Suppress(\"UNUSED_PARAMETER\", \"NOTHING_TO_INLINE\")\n")
     f.write(obj("Old", old_src, OLD)); f.write(obj("New", new_src, NEW))
