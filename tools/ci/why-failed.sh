@@ -124,8 +124,14 @@ for path in files:
             for node in case.findall(kind):
                 shown += 1
                 print('--- %s.%s  (%s)' % (case.get('classname'), case.get('name'), path))
-                print((node.get('message') or '').strip()[:500])
-                print('\n'.join((node.text or '').strip().splitlines()[:30]))
+                msg = (node.get('message') or '').strip()
+                body = (node.text or '').strip()
+                # A FAILURE WITH NO MESSAGE ATTRIBUTE STILL HAS A REASON (2026-12-23). Run 51253621522's
+                # assertion arrived with an empty message attribute, so the annotation read "::" and said
+                # nothing at all. The exception's own first line carries the reason, so it is used when
+                # the attribute is blank - and said so when there is neither.
+                print(msg[:500] if msg else (body.splitlines()[0][:500] if body else '(no message on this failure)'))
+                print('\n'.join(body.splitlines()[:30]))
 print('(%d failing test(s) in %d result file(s))' % (shown, len(files)))
 PY
 )
