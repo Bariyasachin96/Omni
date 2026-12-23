@@ -65,7 +65,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
-| (unassigned) | 5 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement |
+| (unassigned) | 6 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement; J-61 - recorded voice features, gated |
 
 ## Where every entry stands, 2026-12-23
 
@@ -80,8 +80,8 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **OPEN** (found, recorded, deliberately not worked yet) | 5 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done) |
-| **total** | **58** | every entry in this file is in exactly one row above |
+| **OPEN** (found, recorded, deliberately not worked yet) | 6 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done), J-61 (recorded voice features, gated on a staleness proof) |
+| **total** | **59** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -2074,3 +2074,21 @@ or frames presented, never `onDone` - `AudioTrack.write` returns success while t
 silences the output. The `throw` adb test forces full enforcement, so it confirms the fault and is
 never evidence of normal behaviour.
 **State** OPEN - the additive start is in, the removal waits on that measurement.
+
+### J-61 — The voice-list marshal could be avoided by recording a voice's features, if the record cannot go stale
+**Where** `EasyVoiceTtsService.kt:1168` (counting the voices installed for a language, which reads the
+client's whole voice list) and `ScanMemory.SavedVoice` (name, locale, quality, latency, network - and
+NOT the features).
+**What it is** the refusal path asks the client for its voice list to decide whether a voice exists
+for a language and whether it is installed (`KEY_FEATURE_NOT_INSTALLED`). That read marshals every
+Voice - about 470 on Google TTS - on the path that runs when an engine is already misbehaving. The
+scan already records everything else about a voice; if it recorded the installed bit too, this
+question could be answered from memory with no binder call at all.
+**Why it is not done** the recorded bit can go STALE: install a voice after a scan and the record
+still says "not installed" until something rescans. A stale answer here is exactly the fault class
+of this whole day, and it is worse than the marshal it saves.
+**THE GATE, before any of it is written** install a voice AFTER a scan and show that the recorded
+bit changes without a manual rescan - which today means the ACTION_TTS_DATA_INSTALLED path (J-60's
+neighbour, `voiceDataInstalled`) actually causing a rescan that re-records it. If that cannot be
+shown cheaply, the change is not made.
+**State** OPEN - the gate is the whole entry, and it needs a device or a stub scenario.
