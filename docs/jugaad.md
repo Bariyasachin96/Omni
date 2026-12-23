@@ -881,9 +881,34 @@ moment (the latest resume that has both happened and been stored):
 The old code's 27,100 wrong answers are the defect the owner reported; they are
 now zero. The cost lines (events sent, queries) are printed and are not a failure:
 that is the deliberate trade.
-**State** FIXED on this branch, 2026-12-23 (code + harness). The 24-34 cost is the
-open question: if it is felt, the answer is a cheaper *correct* read on those
-levels, not a timer.
+**What it costs in TIME, which is the number that matters here** the harness counts
+events, not milliseconds, and the milliseconds cannot be produced off a phone: the
+call is a binder round trip whose cost is the events it returns plus
+UsageStatsService's own walk over the store's retention. What can be said from the
+counts: on API 24-34 a read returns ~675 events, i.e. roughly 40-70 KB across the
+binder, against the same utterance's engine calls (setLanguage, speak, and the
+rest) which are a handful of small parcels. So the read is plausibly the largest
+single parcel of an utterance on those levels - which is exactly why the owner's
+question deserves a number rather than an argument. **The number now comes from his
+own phone**: `foregroundAppPackage` logs `foreground read: <n> ms, answer <pkg>`
+(`EasyVoiceLogger.debug`, so it costs nothing when logging is off), and nothing in
+the decision reads it.
+**The cheaper read below 15, if that number is not negligible** it exists, and it is
+not a timer. Ask `queryEvents` for a **bounded span** (ten minutes is enough to
+cover every switch that could have just happened) and, when it holds no resume,
+ask `queryUsageStats` for the most recently used app over the **whole retention**
+instead of the four hours it uses today. That cannot lose a late event, and the
+reason is not a guess about how late the store is: a late-stored event's own
+timestamp is recent, so it is inside the span on the next read; and anything older
+than the span means the user has not switched apps for that long, which is exactly
+the question the summary answers - and the summary is updated when the store is
+written, so it is never behind an event. The span is a cost bound, not a
+correctness bound, which is the difference between this and the 800 ms it replaces.
+It needs the persist-free check the harness already gives it, and it should not be
+done until the millisecond number says it is worth doing.
+**State** FIXED on this branch, 2026-12-23 (code + harness). Open: the millisecond
+cost on API 24-34, measured from the log line above, and - if it is felt - the
+bounded-span-plus-summary read described here, which is still not a timer.
 
 ### J-25 — Which engine a client is really bound to is read by reflection
 **Where** `EngineFinder.kt:562-590` (`mCurrentEngine`, `boundEngineOf`)

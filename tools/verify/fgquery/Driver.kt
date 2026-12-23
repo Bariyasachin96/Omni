@@ -6,6 +6,12 @@
 typealias Context = Any
 fun <T> Any.getSystemService(): T? = null
 
+// The lifted function logs its own cost (J-24's diagnostic); the harness needs the
+// logger's shape, and nothing else of it.
+object EasyVoiceLogger {
+    const val TAG = "t"
+    inline fun debug(tag: String, msg: () -> String) { }
+}
 object Fake {
     var uptime = 0L
     var wall = 0L

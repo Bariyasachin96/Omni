@@ -3,6 +3,12 @@
 # REAL functions of <ref> (default HEAD) and of the working tree, against one
 # fake UsageStatsManager whose events reach its store up to seconds late.
 #   run.sh [ref] [histories]        EV_NEG=noslack|nokeep breaks the new code
+#
+# REF must still carry the 800 ms cache (e.g. 6186ccd5, the commit before J-24):
+# the old arm IS that code, and the comparison is against it. The new arm is always
+# the working tree. Since J-24 the pass condition is correctness - the new answer
+# must be the best the store allows at that moment - and the cost lines printed
+# beside it are the trade, not a failure.
 set -euo pipefail
 REF=${1:-HEAD}
 N=${2:-20000}

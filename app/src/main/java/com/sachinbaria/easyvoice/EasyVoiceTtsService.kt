@@ -7273,6 +7273,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // whole retained history every time means such an event is in
                     // the next read whatever its timestamp; a moving window is
                     // exactly what used to walk past it.
+                    // DIAGNOSTIC, NOT A DECISION (J-24, 2026-12-23): how long this
+                    // read actually takes on the phone, in milliseconds. The number
+                    // cannot be worked out from here -- it is a binder call whose
+                    // cost is the events it returns and the service-side walk over
+                    // the store's retention -- so the owner's own phone is where it
+                    // is measured, and nothing below reads this value.
+                    val readStarted = android.os.SystemClock.uptimeMillis()
                     var found: String? = lastResumedPackage(usm, 0L, end)
                     if (found == null) {
                         // Idle reading: no resume in the store at all, so the app in
@@ -7286,6 +7293,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             if (st.lastTimeUsed > best) { best = st.lastTimeUsed; found = st.packageName }
                         }
                     }
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "foreground read: " + (android.os.SystemClock.uptimeMillis() - readStarted) + " ms, answer " + found }
                     found
                 }
             } catch (_: Throwable) { null }
