@@ -6,16 +6,42 @@ object EasyVoiceLogger {
     inline fun debug(tag: String, msg: () -> String) { lines.add(msg()) }
     fun error(tag: String, msg: String) { lines.add(msg) }
 }
+// THE ENGINE'S VOICE TYPE, as the lifted class names it (2026-12-23, CI health): the app's EngineWrapper
+// records the current voice and the language the client is set to, and both are read by the lifted restore
+// path. They were not in this fake because the fake used to be hand-written and the class was not lifted.
+class Voice(val name: String, val locale: java.util.Locale)
+object FakeLog { fun w(tag: String, msg: String, ex: Throwable) {} }
+// THE APP'S STOP WORK RUNS ON ITS OWN THREAD, SO A CHECK ON THE NEXT LINE IS RACING IT (2026-12-23, CI
+// health). EngineWrapper.stopExec is a real single-thread pool: stop() and shutdown() queue their work and
+// return, which is the app's design and its own comment says so ("the moment the worker runs it, which can
+// be long after the call"). The hand-written fake this harness used to carry called tts?.shutdown() straight
+// from shutdown(), so the old assertions read a flag that was already set and never saw the queue at all.
+// Waiting for the worker, bounded, is what makes the same assertion honest against the real class.
+fun settled(ms: Long = 2000, what: () -> Boolean): Boolean {
+    val end = System.currentTimeMillis() + ms
+    while (System.currentTimeMillis() < end) {
+        if (what()) return true
+        Thread.sleep(5)
+    }
+    return what()
+}
 class TextToSpeech(ctx: Any?, val listener: OnInitListener, val pkg: String) {
     fun interface OnInitListener { fun onInit(status: Int) }
     companion object { const val SUCCESS = 0; const val ERROR = -1; val built = ArrayList<TextToSpeech>() }
     var shut = false
     // what getVoices() answers: null = no connection (AOSP runAction's errorResult)
     var voices: MutableSet<String>? = mutableSetOf("v")
+    var language: java.util.Locale? = null
+    var voice: Voice? = null
     init { built.add(this) }
     fun shutdown() { shut = true }
+    fun stop() {}
     fun setAudioAttributes(a: Any?): Int = 0
 }
+// THE APP'S CACHED ISO3 READ, WITHOUT ITS CACHE (2026-12-23, CI health). IsoCodes.kt caches ICU's answer per
+// Locale; the cache never changes the answer or the MissingResourceException it throws, so delegating to the
+// JDK is the same function with the same behaviour, and this harness does not lift IsoCodes.kt.
+fun java.util.Locale.cachedIso3Language(): String = getISO3Language()
 object EngineFinder {
     var builtInEngine = "com.google.android.tts"
     var boundTo: String? = null
@@ -107,26 +133,7 @@ class Svc {
     // the reason a start could not recall yet (2026-12-23): kept when the walk has not
     // held every engine, reported by the walk's end instead of "its engines are ready"
     var pendingRecallWhy: String? = null
-    inner class EngineWrapper(pkgName: String) {
-        val pkg: String = normPkg(pkgName)
-        val rawPkg: String = pkgName
-        var tts: TextToSpeech? = null
-        var state = 0
-        var locale: java.util.Locale? = null
-        var voiceName = ""
-        var audioAttrSet = false
-        var restoring = false
-        var restoreSpent = false
-        // the second and last restore of an episode (audit G3, 2026-12-23)
-        var restoreSpentSecond = false
-        var processGone = false
-        var restoreWanted = false
-        var needRetryUsed = false
-        var notInstalled = false
-        fun stop() {}
-        fun shutdown() { tts?.shutdown() }
-        fun forgetClientState() {}
-    }
+    // EngineWrapper is LIFTED from the app by gen.py, not written here (2026-12-23, CI health).
 //LIFTED//
 }
 
@@ -310,8 +317,8 @@ fun main() {
         check("S13 a connected client that refused this request is kept", w.state == 2 && TextToSpeech.built.size == 1)
         c.voices = null
         s.speakRefused(w, c, "refused to speak")
-        check("S13 a silent client that refused to speak is restored", TextToSpeech.built.size == 2 && w.state == 1 && c.shut,
-            "clients=${TextToSpeech.built.size} state=${w.state}")
+        check("S13 a silent client that refused to speak is restored", TextToSpeech.built.size == 2 && w.state == 1 && settled { c.shut },
+            "clients=${TextToSpeech.built.size} state=${w.state} shut=${c.shut}")
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S13 engine ready", w.state == 2)
     }
@@ -325,7 +332,7 @@ fun main() {
         val w = s.enginePool[0]
         val c = TextToSpeech.built[0]; c.voices = null                                // its session went away
         s.onLiveClientFailed(G, c)
-        check("S14 the silent client is taken out of use", w.state == -1 && c.shut)
+        check("S14 the silent client is taken out of use", w.state == -1 && settled { c.shut }, "state=${w.state} shut=${c.shut}")
         check("S14 the scan builds no client; the binding is asked for", TextToSpeech.built.size == 1 && s.binds.contains(G),
             "clients=${TextToSpeech.built.size}")
         s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)            // the binding connects

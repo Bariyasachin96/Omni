@@ -44,8 +44,19 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "engineProcessUp", "onMainThread", "enginePackageChanged", "clientIsDead",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
-body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener")
+# THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
+# EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained restoreSpent and
+# then restoreSpentSecond, and the fake had neither. A hand-written copy of a class the app owns is a second
+# source of truth that goes stale silently; prefetch and voicenow already lift this class whole.
+body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
+# the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself
+body = body.replace("android.speech.tts.Voice", "Voice")
+# and the two platform calls the lifted class makes on its way: a log line, and the audio thread priority
+# (2026-12-23, CI health). The priority call is a hint to the runtime; this harness drives the decision, not
+# the scheduling, so it is dropped rather than faked.
+body = body.replace("android.util.Log.w", "FakeLog.w")
+body = body.replace("android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)", "Unit")
 # the engine-start bookkeeping (2026-12-03) runs against fakes of Intent,
 # ComponentName and IBinder; startService is the driver's (what AMS answers)
 body = body.replace("android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component)", "FakeIntent(component)")
