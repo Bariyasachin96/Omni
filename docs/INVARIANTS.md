@@ -1221,6 +1221,12 @@ after its interrupt 7,782 / 1,905 / 3,287 times in the three windows (old; 18,51
 the late stop of the utterance before (8,915 scenarios) changes nothing heard either way.
 Silence between chunks identical (11,873,635 ms over 234,582 boundaries, both).
 
+**Reviewed by the owner, 2026-12-23**, after the 16 kHz constant was removed from the callback:
+*"the callback-stop one is ours and it is correct, nothing needs doing in it."* The stop path, the
+STOPPED-versus-ERROR handling and this rule are settled: do not reopen them on a future audit. The
+callback's rate now comes from the voice that produced the sound (`callbackRate` starts at 0 = not
+known, and nothing starts a callback at an unknown rate), which is the only change to the shape here.
+
 ## 33. Under "Auto language" a clock time that ENDS a text is read with the Latin text, in every script
 *(behaviour proven by `tools/verify/segmenter/run.sh` against an independent Java version of
 the rule, seven `EV_NEG` negatives; full path by `tools/verify/corebytes/run.sh`)*
