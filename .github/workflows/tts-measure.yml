@@ -96,9 +96,13 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          # THE NUMBERS GO INTO AN ANNOTATION, NOT ONLY INTO THE LOG (2026-12-23). A green run's
+          # TTSMEASURE lines were readable only inside GitHub, and a run that printed none of them
+          # looked exactly like a green one. tools/ci/tts-measure-run.sh runs the test, prints the
+          # lines, and puts them in a ::notice (or fails when there are none).
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.TtsMeasureTest -Pandroid.testInstrumentationRunnerArguments.evMeasure=true; s=$?; echo "== the numbers"; adb logcat -d -v brief | grep -E "TTSMEASURE" | tail -200; echo "== logcat: the engine"; adb logcat -d -v brief | grep -iE "piper|espeak|easyvoice|AndroidRuntime" | tail -200; exit $s'
+            bash tools/ci/tts-measure-run.sh
 
       - name: Show the test results
         if: always()

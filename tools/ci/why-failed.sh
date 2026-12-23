@@ -25,6 +25,22 @@ LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 
 say() { echo "::warning::$1"; echo; echo "=============================================================="; echo "  $1"; echo "=============================================================="; }
 
+# A PUBLISH THAT FAILED (2026-12-23). The producer trace's last step pushes the run's lines back onto its
+# branch. When that push is rejected the job ends red for a reason that has nothing to do with what it
+# measured, and the numbers the run existed for are simply not on the branch -- the worst kind, because the
+# run looks done. It is read from EV_STEP_LOG when the workflow writes the push's output to one
+# (`git push 2>&1 | tee /tmp/ev-push.log` and EV_STEP_LOG=/tmp/ev-push.log), and from the Gradle log
+# otherwise, because a step that runs inside it lands there.
+STEPS=${EV_STEP_LOG:-}
+pushlog() { [ -n "$STEPS" ] && [ -s "$STEPS" ] && cat "$STEPS"; printf '\n'; cat "$LOG"; }
+if pushlog | grep -qE '! \[rejected\]|failed to push some refs|remote: error: GH006|protected branch hook declined|non-fast-forward'; then
+  say "INFRASTRUCTURE: the PUBLISH failed, so this run's numbers are NOT on the branch. Nothing the app did
+  is in this red. Fetch the branch, rebase the run's commit onto it and re-run; the measurement itself was
+  probably fine and its result was lost."
+  pushlog | grep -m 5 -E '! \[rejected\]|failed to push some refs|GH006|protected branch|non-fast-forward' || true
+  exit 0
+fi
+
 if [ ! -s "$LOG" ]; then
   say "GRADLE NEVER RAN. The failure is BEFORE it -- a setup step, the shell that
   runs the emulator action's script, the SDK install, or the emulator itself.
@@ -108,8 +124,14 @@ for path in files:
             for node in case.findall(kind):
                 shown += 1
                 print('--- %s.%s  (%s)' % (case.get('classname'), case.get('name'), path))
-                print((node.get('message') or '').strip()[:500])
-                print('\n'.join((node.text or '').strip().splitlines()[:30]))
+                msg = (node.get('message') or '').strip()
+                body = (node.text or '').strip()
+                # A FAILURE WITH NO MESSAGE ATTRIBUTE STILL HAS A REASON (2026-12-23). Run 51253621522's
+                # assertion arrived with an empty message attribute, so the annotation read "::" and said
+                # nothing at all. The exception's own first line carries the reason, so it is used when
+                # the attribute is blank - and said so when there is neither.
+                print(msg[:500] if msg else (body.splitlines()[0][:500] if body else '(no message on this failure)'))
+                print('\n'.join(body.splitlines()[:30]))
 print('(%d failing test(s) in %d result file(s))' % (shown, len(files)))
 PY
 )
@@ -119,6 +141,15 @@ PY
   else
     say "A DEVICE TEST FAILED -- the test itself on the emulator, not the build.
   Its name, message and stack are below."
+  fi
+  # THE ANNOTATION HAS TO CARRY THE REASON, NOT ONLY THE KIND (2026-12-23). GitHub shows one line of a
+  # ::warning:: in the checks list and the rest only in the job log, and this repository's job log needs
+  # admin rights to download -- so a red said "a device test failed" and the assertion's own numbers were
+  # unreachable. The failing test's name and the first line of its message go into an ::error annotation
+  # as well, which is readable from the commit itself.
+  headline=$(printf '%s\n' "$failures" | awk '/^--- /{t=$0; getline; print t " :: " $0; exit}')
+  if [ -n "$headline" ]; then
+    echo "::error title=device test failed::$(printf '%s' "$headline" | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
   fi
   printf '%s\n' "$failures"
   exit 0

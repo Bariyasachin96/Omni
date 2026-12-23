@@ -84,10 +84,24 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 PREFS=files/datastore/easy_voice_settings.preferences_pb
 
 say() { printf '%s\n' "$*"; }
+# THE LAST WORDS BEFORE IT WENT (2026-12-23). A process that vanishes with no FATAL still leaves something in
+# logcat - a lowmemorykiller line, an ANR, a native abort - and the artifacts that hold it need admin rights to
+# download, so the next run is the only cheap chance to catch it. Thirty lines is what an annotation carries.
+tail_log() {
+  local name=$1 f="$OUT/logcat-$1.txt"
+  if [ -s "$f" ]; then tail -30 "$f" | tr -s '\n\t' '  '
+  else adb logcat -d 2>/dev/null | tail -30 | tr -s '\n\t' '  '; fi
+}
 fails=""
 notes=""
+# WHY, PER FAILURE, not just WHICH (2026-12-23). The token list says a scenario lost; the two facts that
+# say what to do about it are what am start answered and the first crash line. Both go in the annotation,
+# because the artifacts that hold them need admin rights to download.
+details=""
 # What the last am start answered, so a failed launch can be quoted rather than guessed.
 LAUNCH_SAID=""
+# The pid that survived its own force-stop, if any (2026-12-23).
+LAUNCH_SURVIVED=""
 
 # ---- the device ------------------------------------------------------------
 adb wait-for-device
@@ -135,12 +149,26 @@ mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
   adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
-  # A COLD PROCESS EVERY TIME (2026-12-23). The force-stop was missing, so from the second
-  # scenario on the app's activity was still the top-most one: am start delivered the intent
-  # to the process that was already running, no new process started, no scan was owed, and the
-  # harness waited out its 120 s and reported "the LAUNCH failed". Seven scenarios of run
-  # 51241741544 were that, and nothing they said about the app was evidence.
+  # STOP, WAIT UNTIL IT IS REALLY GONE, THEN START (2026-12-23). Run 51259268925 answered every launch after
+  # the first with "am start ... Warning: Activity not started, intent has been delivered to currently running
+  # top-most instance": the app was already there, so the launch was not cold and the six scenarios behind it
+  # measured nothing. The force-stop was already here, but it returns before the process is gone - and the
+  # platform re-binds the engine it has just been told is the default synth, which starts the process again -
+  # so `am start` found it running. The stop is now followed by a bounded wait on pidof, and a process that
+  # will not die is reported as ITS OWN fault rather than as a launch that produced nothing.
   app_stop
+  local pid="" i
+  for i in $(seq 1 40); do
+    pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+    [ -z "$pid" ] && break
+    sleep 0.25
+  done
+  if [ -n "$pid" ]; then
+    LAUNCH_SURVIVED=$pid
+    say "  FAIL: the app's process ($pid) survived the force-stop; nothing launched here can be cold"
+  else
+    LAUNCH_SURVIVED=""
+  fi
   # THE LAUNCH'S OWN ANSWER IS KEPT (2026-12-23). It used to be thrown away, so a
   # scenario whose app never started could not say whether the start failed or the app
   # died after it - which is exactly what the first run could not tell.
@@ -153,7 +181,7 @@ app_launch() {
   # as the pieces-0 line: a result that measured nothing. The pid is waited for, recorded, and
   # compared with the previous scenario's; a launch that did not produce a new one fails the
   # scenario by name instead of being read as the app's silence.
-  local pid="" i
+  pid=""
   for i in $(seq 1 20); do
     pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
     [ -n "$pid" ] && break
@@ -215,9 +243,11 @@ no_crash() {
     cp /dev/null "$OUT/crash-$name.txt" 2>/dev/null || true
     adb logcat -d > "$OUT/crash-$name.txt" 2>/dev/null || true
     fails="$fails $name-crashed;"
+    details="$details $name:crashed[$(grep -m1 -A2 "FATAL EXCEPTION" "$OUT/crash-$name.txt" 2>/dev/null | tr -s "\n\t" "  ")]"
   fi
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
+    details="$details $name:process-gone-last-log[$(tail_log "$name")]"
   fi
 }
 
@@ -239,6 +269,13 @@ scan_failure() {
     say "  DIAGNOSIS: the app started and DIED -- the crash is in logcat-$name.txt:"
     grep -A6 -m1 "FATAL EXCEPTION" "$OUT/logcat-$name.txt" | sed 's/^/             /'
     fails="$fails $name-died-after-launch;"
+    details="$details $name:died-last-log[$(tail_log "$name")]"
+    return
+  fi
+  if [ -n "${LAUNCH_SURVIVED:-}" ]; then
+    say "  DIAGNOSIS: the process ($LAUNCH_SURVIVED) survived its own force-stop, so this launch was never cold."
+    fails="$fails $name-launch-not-cold;"
+    details="$details $name:survived-force-stop[$LAUNCH_SURVIVED]"
     return
   fi
   say "  DIAGNOSIS: no app process and no crash for it -- the LAUNCH failed."
@@ -247,6 +284,7 @@ scan_failure() {
   fi
   say "             am start said: $LAUNCH_SAID"
   fails="$fails $name-launch-failed;"
+  details="$details $name:am-start-said[$LAUNCH_SAID]"
 }
 
 # THE STUB ENGINE'S MODE, one word in its private files/mode (testttsengine/README.md).
@@ -666,11 +704,36 @@ fi
 # ---- the verdict -----------------------------------------------------------
 adb logcat -d -s EasyVoice:E > "$OUT/logcat-easyvoice.txt" 2>/dev/null || true
 say ""
+# A GREEN THAT MEASURED NOTHING IS NOT GREEN (2026-12-23). Every scenario's evidence is one of these
+# files, read off the device with run-as; a run whose reads all came back empty proved nothing about the
+# app, and its "the lists agree" would be true of two things it never saw. The count is printed either
+# way, and zero of them is a red of its own.
+read_files=0
+for f in "$OUT"/memory-*.pb; do [ -s "$f" ] && read_files=$((read_files + 1)); done
+say "  the app's persisted list was read back in $read_files scenario window(s)"
+if [ "$read_files" -eq 0 ]; then
+  say "RESULT: RED -- no scenario read the app's persisted list, so nothing here was measured"
+  say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
+  exit 1
+fi
 if [ -n "$fails" ]; then
   say "RESULT: RED"
   say "  failed:$fails"
   [ -n "$notes" ] && say "  notes:$notes"
   say "  evidence is under $OUT/"
+  # THE VERDICT MUST BE READABLE FROM THE COMMIT (2026-12-23). This job's log needs admin rights to
+  # download, so a red said only "The process '/usr/bin/sh' failed with exit code 1" and a person had to
+  # open the browser to learn which scenario lost. The failed scenarios are the annotation.
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    n_red=$(printf '%s' "$fails" | tr ';' '\n' | grep -c . || true)
+    msg=$(printf '%s' "$fails" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
+    # AND WHY, for the scenarios that had a reason to give: am start's own answer, or the crash's first line.
+    if [ -n "$details" ]; then
+      why=$(printf '%s' "$details" | sed -e 's/%/%25/g' -e 's/;[[:space:]]*/%0A/g' -e 's/%0A$//')
+      msg="$msg%0A-- why --$why"
+    fi
+    echo "::error title=engine scenarios: $n_red red::$(printf '%s' "$msg" | sed -e 's/\r/%0D/g')"
+  fi
   exit 1
 fi
 say "RESULT: GREEN -- in every scenario the app's persisted engine list matched the"

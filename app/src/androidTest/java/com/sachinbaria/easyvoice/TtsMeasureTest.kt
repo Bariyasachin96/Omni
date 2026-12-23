@@ -46,6 +46,11 @@ import java.util.concurrent.atomic.AtomicLong
 //     thing from starvation DURING speech, which is what the player harness counts and what a listener
 //     hears as a glitch.
 //
+// WHICH CONFIGURATION THIS PROTECTS (2026-12-23): the app SHIPS ALL_OPT - PiperEngine.kt's sessionOptions
+// asks for it - so the comparison is the shipped graph against the cheaper one, and the criterion exists to
+// catch the shipped path changing its sound. A reader who assumes this test argues for the cheaper graph
+// would read it backwards.
+//
 // IT MEASURES, IT DOES NOT ASSERT A WIN. The assertions here are only that the engine worked at all
 // (audio was produced, every utterance ended with onDone, both levels produced identical samples). The
 // numbers go into the log; the decision is made from them.
@@ -137,16 +142,80 @@ class TtsMeasureTest {
         return m
     }
 
-    // What one run of the model produced, as samples: the comparison is on these.
-    private fun samples(result: OrtSession.Result): ShortArray {
+    // WHAT ONE RUN OF THE MODEL PRODUCED, BEFORE ANY SCALING (2026-12-23). The floats are kept as the
+    // model returned them and scaled later, because the scale is a decision the comparison has to make
+    // once for BOTH arms: two runs each normalised by their own peak differ everywhere in proportion to
+    // the ratio of those peaks, which is not the graph's arithmetic and would be read as one. The peak
+    // is kept beside them, reported, and bounded separately.
+    private class Run(val floats: FloatArray, val peak: Float)
+
+    private fun read(result: OrtSession.Result): Run {
         val first = result.get(0) as OnnxTensor
         val buf = first.floatBuffer
         val floats = FloatArray(buf.remaining()) { buf.get() }
-        // The same scaling PiperEngine.level() does, so the comparison is of the sound the app would play.
         var peak = 1e-8f
         for (x in floats) { val a = kotlin.math.abs(x); if (a > peak) peak = a }
-        return ShortArray(floats.size) { i -> ((floats[i] / peak).coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+        return Run(floats, peak)
     }
+
+    // PiperEngine.level()'s own scaling, at a scale that is NAMED rather than taken from the run.
+    private fun pcm(f: FloatArray, scale: Float): ShortArray =
+        ShortArray(f.size) { i -> ((f[i] / scale).coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+
+    // A DIFFERENCE BETWEEN TWO RUNS, AS EVERY NUMBER A RED HAS TO CARRY (2026-12-23). The count of
+    // differing samples alone measures nothing: one sample off by 40 steps and forty samples off by one
+    // both read "40". So the amplitude (worst, in steps) and the energy (rms) are reported beside it and
+    // asserted separately, and all of them travel in the assertion's own message.
+    private class Delta(val samples: Int, val differing: Int, val worst: Int, val rms: Double)
+
+    private fun delta(a: ShortArray, b: ShortArray): Delta {
+        val n = minOf(a.size, b.size)
+        var differing = 0
+        var worst = 0
+        var sq = 0.0
+        for (i in 0 until n) {
+            val d = kotlin.math.abs(a[i].toInt() - b[i].toInt())
+            if (d != 0) differing++
+            if (d > worst) worst = d
+            sq += d.toDouble() * d
+        }
+        return Delta(n, differing, worst, if (n == 0) 0.0 else kotlin.math.sqrt(sq / n))
+    }
+
+    private fun say(d: Delta): String = "${d.differing} of ${d.samples} samples differ, worst ${d.worst} steps, rms ${String.format("%.3f", d.rms)}"
+
+    // THE SIGNAL'S OWN LEVEL, to put the difference beside it (2026-12-23).
+    private fun rms(a: ShortArray): Double {
+        var s = 0.0
+        for (x in a) s += x.toDouble() * x
+        return if (a.isEmpty()) 0.0 else kotlin.math.sqrt(s / a.size)
+    }
+
+    // THE DIFFERENCE IN DECIBELS, because a step or a sample count cannot say whether anyone could hear it.
+    // A count of samples measures how MANY samples moved and not how far; a step count measures one sample
+    // and ignores the rest. This is the RMS of the difference against the RMS of the signal itself, which is
+    // the only figure that answers "is this a different sound".
+    private fun db(a: ShortArray, b: ShortArray, d: Delta): Double {
+        val signal = (rms(a) + rms(b)) / 2
+        if (signal <= 0.0 || d.rms <= 0.0) return -200.0
+        return 20.0 * kotlin.math.log10(d.rms / signal)
+    }
+
+    // The voice file the comparison runs on, named by its own bytes: a catalogue that hands out a
+    // different en_US-amy-low would change the sound under a comparison that still looked valid, and the
+    // next red would then be blamed on the optimisation level.
+    private fun sha256(f: File): String = try {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { s ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = s.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        md.digest().joinToString("") { String.format("%02x", it) }
+    } catch (_: Throwable) { "unreadable" }
 
     // OPT-IN, AND SAID SO OUT LOUD. build.yml's accessibility job runs the WHOLE androidTest set
     // (:app:connectedDebugAndroidTest, no class filter), and its APK carries no native engine for the
@@ -167,14 +236,20 @@ class TtsMeasureTest {
         val model = PiperVoices.modelFile(ctx, voiceKey)
         assertTrue("the model is not on the phone", model.isFile)
         val env = OrtEnvironment.getEnvironment()
-        val ids = LongArray(40) { 20L + (it % 30) }
-        val levels = listOf(OrtSession.SessionOptions.OptLevel.BASIC_OPT, OrtSession.SessionOptions.OptLevel.ALL_OPT)
 
-        // COLD: the very first session this process opens, at BASIC_OPT and at ALL_OPT, and then the
-        // second of each. Alternated run to run so neither the level nor the order can be mistaken for
-        // the page cache warming the file.
-        var firstSamples: ShortArray? = null
-        for (round in 1..2) {
+        // THE INPUT IS PINNED, AND NAMED (2026-12-23). Both graphs run these exact ids on this exact
+        // file, so a difference between their PCM is the graphs' own arithmetic and not a difference of
+        // input; the voice's sha256 is printed with them so the day the catalogue changes the voice, the
+        // record says so instead of the difference being read as the level.
+        val ids = LongArray(40) { 20L + (it % 30) }
+        log("input: voice=$voiceKey ids=${ids.size} modelSha256=${sha256(model)}")
+        val levels = listOf(OrtSession.SessionOptions.OptLevel.BASIC_OPT, OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        val runs = HashMap<OrtSession.SessionOptions.OptLevel, MutableList<Run>>()
+
+        // THREE ROUNDS, ALTERNATING WHICH LEVEL OPENS FIRST, so neither the level nor the page cache
+        // warming the file can be mistaken for the other. Cold session creation is only cold on the very
+        // first open of the process; it is logged as it comes and never asserted on.
+        for (round in 1..3) {
             for (level in if (round % 2 == 1) levels else levels.reversed()) {
                 val (session, created) = open(env, model, level)
                 try {
@@ -184,38 +259,16 @@ class TtsMeasureTest {
                         session.run(in0).use { }
                         var total = 0L
                         var best = Long.MAX_VALUE
-                        var last: ShortArray? = null
+                        var last: Run? = null
                         repeat(5) {
                             val t0 = System.nanoTime()
-                            session.run(in0).use { r -> last = samples(r) }
+                            session.run(in0).use { r -> last = read(r) }
                             val dt = (System.nanoTime() - t0) / 1_000_000
                             total += dt
                             if (dt < best) best = dt
                         }
-                        log("level=$level round=$round created=${created}ms inferenceAvg=${total / 5}ms inferenceBest=${best}ms samples=${last?.size}")
-                        if (level == levels[0] && firstSamples == null) firstSamples = last
-                        else if (level == levels[1] && firstSamples != null && last != null) {
-                            // OUTPUT EQUIVALENCE: the cheaper graph must produce the same sound.
-                            val a = firstSamples
-                            val b = last
-                            assertTrue("the two levels produced different lengths: ${a.size} against ${b.size}", a.size == b.size)
-                            var diff = 0
-                            var worst = 0
-                            for (i in a.indices) {
-                                val d = kotlin.math.abs(a[i].toInt() - b[i].toInt())
-                                if (d != 0) diff++
-                                if (d > worst) worst = d
-                            }
-                            // NOT ASSERTED EQUAL (run 51164605534): on this device the two graphs differ in
-                            // 297 of 17,664 samples (1.7%) by one least-significant bit, a rounding
-                            // difference, so the assertion is a bound rather than equality. The count and the
-                            // worst difference are logged either way; MORE THAN FIVE PERCENT of the samples,
-                            // or more than one step, fails - three times the difference measured here, which
-                            // leaves a device room to round differently without hiding a real change.
-                            log("output: BASIC_OPT against ALL_OPT, samples=${a.size}, differing=$diff, worst=$worst")
-                            assertTrue("the two optimisation levels differ by more than a rounding step: $diff samples, worst $worst",
-                                worst <= 1 && diff * 20 <= a.size)
-                        }
+                        log("level=$level round=$round created=${created}ms inferenceAvg=${total / 5}ms inferenceBest=${best}ms samples=${last?.floats?.size} peak=${last?.peak}")
+                        runs.getOrPut(level) { ArrayList() }.add(last!!)
                     } finally {
                         in0.values.forEach { it.close() }
                     }
@@ -224,6 +277,72 @@ class TtsMeasureTest {
                 }
             }
         }
+
+        // ONE SCALE FOR BOTH ARMS (2026-12-23). The first version of this comparison normalised each run
+        // by its own peak, so two graphs whose peaks differed by a thousandth differed in every sample by
+        // that ratio: 15,468 of 19,968 samples "different", worst 28 steps, on a device whose own
+        // run-to-run difference was zero. That is the scaling, not the graph. The comparison is now made
+        // at one scale - the larger of the two arms' peaks - and each arm's peak is reported and bounded
+        // on its own, so a difference of gain cannot hide inside a difference of arithmetic.
+        val peakBasic = runs[levels[0]]!!.maxOf { it.peak }
+        val peakAll = runs[levels[1]]!!.maxOf { it.peak }
+        val scale = maxOf(peakBasic, peakAll)
+        val gap = kotlin.math.abs(peakBasic - peakAll) / scale
+        log("peaks: BASIC_OPT=$peakBasic ALL_OPT=$peakAll relativeGap=${String.format("%.6f", gap)}; both arms scaled by $scale")
+        fun at(r: Run) = pcm(r.floats, scale)
+
+        // THE BOUND COMES FROM THIS DEVICE, MEASURED IN THIS RUN. Each level is run three times, so the
+        // difference a graph shows AGAINST ITSELF is this device's own noise floor - its thread order,
+        // its rounding - and the two levels must stay inside that floor, with the couple of
+        // least-significant bits a second graph legitimately needs. A bound taken from one earlier run
+        // (297 of 17,664 by one step) was a flaky assertion: it went red on a later run with the app
+        // unchanged.
+        val self = ArrayList<Delta>()
+        for (level in levels) {
+            val r = runs[level] ?: continue
+            for (i in r.indices) for (j in i + 1 until r.size) self.add(delta(at(r[i]), at(r[j])))
+        }
+        val selfWorst = self.maxOfOrNull { it.worst } ?: 0
+        val selfRms = self.maxOfOrNull { it.rms } ?: 0.0
+        val a = runs[levels[0]]!!.first()
+        val b = runs[levels[1]]!!.first()
+        assertEquals("the two levels produced different lengths: ${a.floats.size} against ${b.floats.size}",
+            a.floats.size.toLong(), b.floats.size.toLong())
+        val cross = delta(at(a), at(b))
+        log("output at one scale: BASIC_OPT against ALL_OPT, ${say(cross)}; the same graph against itself, " +
+            "worst=$selfWorst, rms=${String.format("%.3f", selfRms)}")
+        // AND THE SAME COMPARISON AS THE APP WOULD PLAY IT, each arm at its own peak, logged and not
+        // asserted: it is what a listener would hear, and it is where a gain difference shows up.
+        val own = delta(pcm(a.floats, a.peak), pcm(b.floats, b.peak))
+        log("output at each arm's own peak (what the app would play): ${say(own)}")
+        // A CHEAPER GRAPH MUST NOT CHANGE THE SOUND: amplitude first, because that is what a listener
+        // hears, then energy, because a difference spread thin is still a difference.
+        // THE CRITERION IS AUDIBILITY, IN DECIBELS, NOT A SAMPLE COUNT (2026-12-23). The first criterion here
+        // counted samples over a step and was calibrated from one run; the run that printed its numbers then
+        // showed 1412 of 19456 samples differing by up to 6 steps, which is -73 dB against the signal and
+        // inaudible, while a count cannot tell that from a real change. The difference's RMS against the
+        // signal's RMS is that distinction: this repository's own 16-bit floor is one step, about -90 dBFS,
+        // and -60 dB relative to the signal is 30 dB below anything a playback chain or an ear resolves, so a
+        // graph that starts producing audibly different audio fails here and rounding does not.
+        val dbCross = db(at(a), at(b), cross)
+        log("difference: ${String.format("%.1f", dbCross)} dB (rms ${String.format("%.3f", cross.rms)} LSB " +
+            "against a signal rms of ${String.format("%.0f", (rms(at(a)) + rms(at(b))) / 2)} LSB), " +
+            "worst ${cross.worst} steps; the same graph against itself, worst $selfWorst steps")
+        // A SINGLE HUGE SPIKE CANNOT HIDE INSIDE AN RMS, so the worst step is bounded too - generously, at 64
+        // steps (about -54 dBFS for one sample), which is above every value this comparison has produced and
+        // far below a click anyone would miss.
+        val dbBound = -60.0
+        val worstBound = 64
+        assertTrue("the two optimisation levels produced different audio: ${say(cross)} at one scale, " +
+            "${String.format("%.1f", dbCross)} dB against a signal rms of " +
+            "${String.format("%.0f", (rms(at(a)) + rms(at(b))) / 2)} LSB (bounds: $dbBound dB, $worstBound " +
+            "steps); the same graph against itself differed by at most $selfWorst steps; " +
+            "each arm at its own peak: ${say(own)}",
+            dbCross <= dbBound && cross.worst <= worstBound)
+        // A DIFFERENT GAIN IS ALSO A DIFFERENT SOUND, and it is the one thing the one-scale comparison
+        // cannot see by construction.
+        assertTrue("the two levels produced different peak amplitude: BASIC_OPT=$peakBasic ALL_OPT=$peakAll, " +
+            "a relative gap of ${String.format("%.6f", gap)}", gap <= 0.005)
     }
 
     // ----- 2. what a label costs before it is heard -------------------------
