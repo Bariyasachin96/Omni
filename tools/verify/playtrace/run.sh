@@ -49,7 +49,14 @@ if os.environ.get("EV_NEG") == "nostarve":
 open(out, "w", encoding="utf-8").write(t)
 EOF
 cp "$ROOT/tools/verify/inappplayer/Fakes.kt" "$HERE/Trace.kt" "$WORK/"
-"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/Player.kt" "$WORK/Trace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+# THE APP'S SynthTrace IS COMPILED IN, NOT FAKED, AND ITS PACKAGE LINE GOES (2026-12-23). The producer's
+# change gives InAppPlayer a SynthTrace to record into, and the lifted player calls it. It is plain Kotlin --
+# one import, java.util.concurrent.ConcurrentHashMap -- so the real file is compiled in beside the lift rather
+# than a stand-in kept in step by hand. The package line is stripped from the copy because this harness
+# compiles in the default package: with it the object lands in com.sachinbaria.easyvoice and the lift cannot
+# see it, the same strip tools/verify/runlang's gen.py does to IsoCodes.
+sed 's/^package com\.sachinbaria\.easyvoice$//' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/SynthTrace.kt" > "$WORK/SynthTrace.kt"
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/Player.kt" "$WORK/Trace.kt" "$WORK/SynthTrace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
