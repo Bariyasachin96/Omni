@@ -11,6 +11,11 @@ fun <T> Any.getSystemService(): T? = null
 object EasyVoiceLogger {
     const val TAG = "t"
     inline fun debug(tag: String, msg: () -> String) { }
+    // THE FOREGROUND READ LOGS AT INFO NOW (2026-12-23), because debug never reaches logcat and
+    // the owner's phone log has to show the number. The harness copies that line, so its stub
+    // needs the method the line calls - without it the copy does not compile, which is how this
+    // harness went red: "unresolved reference 'info'".
+    fun info(tag: String, msg: String) { }
 }
 object Fake {
     var uptime = 0L
