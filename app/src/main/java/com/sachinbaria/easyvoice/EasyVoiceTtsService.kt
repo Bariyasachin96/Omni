@@ -424,46 +424,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return true
     }
-    // ==========================================================================
-    //  THE TWO WAYS AN UTTERANCE ENDS          AutoTTS O(cb,int) and r0(int)
-    //
-    //  Owner, 2026-09-17: "on stop wala bahut sari jagahon per ... on done on
-    //  event is sab chijen lagi hui hai ... call back yah thoda ek bar research
-    //  karke complete karo properly TTS ka jo properly jo system hota hai na
-    //  exactly A to Z."
-    //
-    //  THEY ARE RIGHT, AND THE COUNT IS THE PROOF. This file had NINETEEN places
-    //  that wrote `synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }`
-    //  by hand. AutoTTS has FOUR, and three of them are these two named functions
-    //  plus the empty-text flush:
-    //
-    //      O(cb, n)  noexc:300  "endSynthesis #n", set the flag, notify, and then
-    //                           done() ONLY if the callback has already started
-    //                           and has not finished (ours: whenever it has not
-    //                           finished -- nothing starts it since 2026-10-14)
-    //      r0(n)     noexc:2250 "unlockSynthesis #n", set the flag, notify, and
-    //                           touch the callback NOT AT ALL
-    //
-    //  So AutoTTS funnels; we inlined. That is the whole of the owner's
-    //  complaint, and the repair is a REFACTOR WITH NO BEHAVIOUR CHANGE that
-    //  moves us TOWARDS AutoTTS rather than away: our sites already wrote the
-    //  identical log lines, in the identical order, with the identical guard --
-    //  they simply spelled the body out instead of calling the function.
-    //
-    //  Eight sites are now endSynthesis(): #2/#3, #4, #5, #6, #7, #8, #9, #14.
-    //  Two are unlockSynthesis(): #12 and #14.
-    //
-    //  WHAT DELIBERATELY DID NOT MOVE, because the body genuinely differs:
-    //    * our own onStop() override and the empty-text flush set BOTH flags --
-    //      that is AutoTTS's q0, a third shape;
-    //    * releaseWaitWithoutSpeaking and the onSynthesizeText catch-all
-    //      finish the callback themselves (AutoTTS's N, which also STARTED it;
-    //      nothing starts an utterance's callback since 2026-10-14 -- see
-    //      finishCallback);
-    //    * onEngineProcessGone releases on an event rather than at an exit.
-    //
-    //  `n` is a String, not an Int, because one site computes its own number
-    //  (`if (next.typeCode == 1) 2 else 3`), exactly as AutoTTS's caller does.
     private fun endSynthesis(callback: SynthesisCallback?, n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
@@ -473,12 +433,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
     }
-    // USAGE_ASSISTANCE_ACCESSIBILITY + CONTENT_TYPE_SPEECH, built ONCE (2026-09-24).
-    // The same attributes were built four times over -- the old audio focus request
-    // and the three places that install them on an engine client -- and three of those
-    // spelled the constants as 11 and 1 (a leftover from an API-15 check jar that
-    // had no AudioAttributes; the values were right). AudioAttributes is
-    // immutable, so one instance serves every caller.
     private val accessibilitySpeech: AudioAttributes by lazy {
         AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
