@@ -1279,33 +1279,71 @@ object PiperEngine {
     //
     // What it costs is the voice's own resident memory for as long as the process
     // lives, which the owner has accepted; tools/verify/producertrace prints it.
-    // TWO, NOT ONE (owner, 2026-12-23: the text his users read is Hindi and English
-    // line by line, so a screen reader switches voice sentence to sentence and a single
-    // held voice would reload on every switch). The set is the current language's voice
-    // and the one used before it: hold() puts a voice at the front and, past
-    // HELD_VOICES, closes the oldest. A voice dropped from the set becomes evictable
-    // again and is closed here, because the memory is the point of the bound.
-    private const val HELD_VOICES = 2
+    // THE HELD SET IS THE LANGUAGES THE USER HAS ENABLED, CAPPED BY MEASURED MEMORY
+    // (owner, 2026-12-23: "koi bhi language ho sakti hai" - nothing is Hindi and English
+    // only - and "memory ki dikkat nahi hai"). A fixed count was the first answer and it
+    // was arbitrary: a user with one language should hold one, a user with five should
+    // hold five. So there is no count. holdAll() is given the enabled languages' voices in
+    // the order the language list has them, loads them, and MEASURES what each one adds
+    // to this process's native heap; it stops when the running total reaches
+    // HELD_BUDGET_BYTES, and says in the log which voices it did not hold, so a user with
+    // more languages than fit is told rather than left to discover it.
+    //
+    // The budget is a share of what a 4 GB phone can give a TTS service that is alive
+    // while a screen reader reads: 200 MB of native allocation, with the rest of the
+    // process (Java heap, code, the audio path) outside it. It is deliberately a measured
+    // total and not a per-voice estimate: the per-voice cost is what the device says it is.
+    private const val HELD_BUDGET_BYTES = 200L * 1024 * 1024
     private val heldOrder = java.util.ArrayDeque<String>()
     private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
-    private fun holdOrder(key: String): List<String> {
-        val release = ArrayList<String>(1)
-        synchronized(heldOrder) {
-            heldOrder.remove(key)
-            heldOrder.addLast(key)
-            while (heldOrder.size > HELD_VOICES) release.add(heldOrder.removeFirst())
-        }
-        return release
+    private fun markHeld(key: String) = synchronized(heldOrder) {
+        heldOrder.remove(key)
+        heldOrder.addLast(key)
+    }
+    private fun closeVoice(key: String) {
+        val index = loaded.indexOfFirst { it.key == key }
+        if (index >= 0) loaded.removeAt(index).close()
     }
 
+    // THE WHOLE ENABLED SET, IN THE LANGUAGE LIST'S ORDER, UP TO THE BUDGET.
+    @JvmStatic fun holdAll(context: Context, keys: List<String>) {
+        val ctx = context.applicationContext
+        val wanted = LinkedHashSet(keys)
+        val release = ArrayList<String>()
+        synchronized(heldOrder) {
+            for (key in heldOrder.toList()) if (!wanted.contains(key)) release.add(key)
+            for (key in release) heldOrder.remove(key)
+        }
+        synthHandler.post {
+            for (old in release) closeVoice(old)
+            var spent = 0L
+            val skipped = ArrayList<String>()
+            for (key in wanted) {
+                if (spent >= HELD_BUDGET_BYTES) { skipped.add(key); continue }
+                val before = android.os.Debug.getNativeHeapAllocatedSize()
+                try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString())
+                    continue
+                }
+                val cost = (android.os.Debug.getNativeHeapAllocatedSize() - before).coerceAtLeast(0L)
+                spent += cost
+                markHeld(key)
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "piper hold " + key + ": " + (cost / 1048576L) + " MB, held now " + (spent / 1048576L) +
+                        " MB of " + (HELD_BUDGET_BYTES / 1048576L) + " MB")
+            }
+            if (skipped.isNotEmpty()) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "piper hold: " + skipped.size + " enabled voice(s) not held because the budget is full: " +
+                    skipped.joinToString(", ") + " - each pays its load on first use")
+        }
+    }
+
+    // ONE VOICE, HELD NOW: the language the service is about to speak with, when that
+    // language is not in the enabled list it already held (a per-app voice, a stand-in).
     @JvmStatic fun hold(context: Context, key: String) {
         val ctx = context.applicationContext
-        val release = holdOrder(key)
+        markHeld(key)
         synthHandler.post {
-            for (old in release) {
-                val index = loaded.indexOfFirst { it.key == old }
-                if (index >= 0) loaded.removeAt(index).close()
-            }
             try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) }
         }
     }

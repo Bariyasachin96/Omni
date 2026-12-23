@@ -6475,11 +6475,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // whole load back on the next utterance's path. The first voice in the list is
             // the one the engine speaks with; the rest stay preloaded, so they are warm
             // without being held.
-            val ordered = keys.take(PiperEngine.KEEP_LOADED).toList()
-            for ((index, key) in ordered.withIndex()) {
-                if (index == 0) PiperEngine.hold(this@EasyVoiceTtsService, key)
-                else PiperEngine.preload(this@EasyVoiceTtsService, key)
-            }
+            // EVERY ENABLED LANGUAGE, NOT A COUNT AND NOT THE TWO MOST RECENT: holdAll
+            // loads them in the list's order and stops at the measured memory budget,
+            // naming the ones it could not hold.
+            PiperEngine.holdAll(this@EasyVoiceTtsService, keys.toList())
             // A voice downloaded before streaming (or whose split did not finish)
             // is split now, in the background (PiperEngine.prepare).
             for (key in InAppVoices.allKeys(this@EasyVoiceTtsService)) {
