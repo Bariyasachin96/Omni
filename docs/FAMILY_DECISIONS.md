@@ -39,15 +39,17 @@ character *is* a language; it says which languages would explain it.
    **Recommendation: removed, as now.** User impact: none; they stop voting and
    the surrounding text decides. No mispronunciation is fixed by this.
 
-2. **U+0933 LLA carved out for Marathi.** *Core today:* the Devanagari family
-   branch special-cases U+0933 and answers "mr". *Correct:* ळ is a Devanagari
-   letter. Marathi writes it, and so do Konkani, Vedic Sanskrit and Nepali
-   transliteration; a Hindi sentence quoting a Marathi name writes it too. The
-   script is the fact; the language is not in the character. **Recommendation:
-   drop the carve-out, answer with the Devanagari family.** User impact: only
-   when Marathi is enabled and the text is not Marathi - the carve-out forces
-   "mr" where the family would pick the enabled language of the surrounding text.
-   Small, and in the right direction.
+2. **U+0933 LLA.** *Core today:* the Devanagari branch carves the code point out
+   and answers "mr". *Correct, and decided 2026-12-23:* the behaviour stays and the
+   mechanism changes. LLA is Devanagari's letter, and Marathi is what it is
+   evidence for: Marathi writes it, Konkani writes it, Nepali transliteration
+   writes it, and Hindi quoting a Marathi name writes it. It is rare enough
+   elsewhere to be a real signal. So the row is a candidate set of the languages
+   that write it - `mr|kok,ne`, Marathi first - with that reason recorded in
+   tools/unicode/gen_families.py, not a code-point carve-out inside a branch.
+   a.java's own answer is `mr|mr,kok`; ours adds Nepali, which is the only place
+   the two differ and the only place a set with Nepali but not Marathi would
+   notice. User impact: none in the fifteen sets the gate runs.
 
 3. **ASCII digits vote for a language.** *Core today:* `0`-`9` return the
    FAMILY_DIGIT set (en, es, fr, de, it, pt, ru, ja, zh, ko, ar, hi). *Correct:*

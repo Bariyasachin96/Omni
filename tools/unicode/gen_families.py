@@ -24,6 +24,17 @@ family does the enabled set pick.
 """
 import argparse, os, sys
 
+# Rows where we answer differently from a.java on purpose, with the reason. The
+# reason is a fact about the character, not a preference for one reference.
+OVERRIDES = {
+    # LLA is Devanagari's letter and Marathi is what it is evidence FOR: Marathi
+    # writes it, Konkani writes it, Nepali transliteration writes it, and Hindi
+    # quoting a Marathi name writes it -- rare enough elsewhere to be a signal. So
+    # the row's candidates are the languages that actually write it, Marathi first,
+    # not the whole Devanagari family and not a code-point carve-out in a branch.
+    0x0933: ("mr|kok,ne", "Marathi writes LLA; Konkani and Nepali transliteration do too"),
+}
+
 GATES = [
     ("latin", "en,es,fr,de,it,pt,nl,sv,no,da,fi,pl,cs,sk,hu,ro,tr,id,ms,vi,tl,sw,hr,sr,sl,et,lv,lt,is,ga,cy,sq,mt"),
     ("cyrillic", "ru,uk,be,bg,mk,sr,bs,hr,kk,ky,tg,mn,uz,tt,ba,cv,sah,ce,av,ab"),
@@ -106,6 +117,7 @@ def main():
         return ""
 
     OURS = 1 << 31
+    OVERRIDE = 1 << 30
     ours_rows = 0
     dropped_fallthrough = 0
     changed = 0
@@ -136,6 +148,15 @@ def main():
             gate[cp] = 0
             continue
         gate[cp] = mask
+        if cp in OVERRIDES:
+            fam[cp], reason = OVERRIDES[cp]
+            # The gate is the Devanagari one: the languages that write it are all
+            # Devanagari-family languages.
+            g = 0
+            for i in range(len(GATES)):
+                if pick(fam[cp], gate_langs[i]):
+                    g |= 1 << i
+            gate[cp] = g | OVERRIDE
 
     famids, famlist = {}, []
     rows = []
@@ -194,6 +215,8 @@ def main():
     open(a.out, "w", encoding="utf-8").write(text)
     print("wrote %s: %d families, %d rows, %d bytes" % (a.out, len(famlist), len(rows), len(text)))
     print("  %d code points answer from the Script property (a.java is silent there)" % ours_rows)
+    for cp, (f, why) in sorted(OVERRIDES.items()):
+        print("  U+%04X answers %s: %s" % (cp, f, why))
     print("  %d code points the core answered only through a fall-through branch; a.java is "
           "silent and the Script property does not hold them, so they no longer answer"
           % dropped_fallthrough)

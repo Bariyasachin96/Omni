@@ -75,6 +75,7 @@ JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/family.jar" \
 bad=0
 added=0
 dropped=0
+over=0
 for s in "${SETS[@]}"; do
     JAVA_HOME="$JH" PATH="$JH/bin:$PATH" java -cp "$WORK/java" Main "$s" > "$WORK/ref.txt"
     "$WORK/filtered" "$s" > "$WORK/cpp.txt"
@@ -82,8 +83,9 @@ for s in "${SETS[@]}"; do
     # a.java is the authority wherever it answers: any line where it answers and we
     # differ is a failure. Where it is silent, ours may answer from the Script
     # property, and those lines are counted.
-    if r=$(python3 "$ROOT/tools/verify/scriptfamily/compare.py" "$WORK/ref.txt" "$WORK/ours.txt"); then
+    if r=$(python3 "$HERE/compare_java.py" "$WORK/ref.txt" "$WORK/ours.txt" --allow 0933); then
         n=$(echo "$r" | sed -n 's/^ADDED \([0-9]*\).*/\1/p'); added=$((added + n))
+        o=$(echo "$r" | sed -n 's/.*OVERRIDE \([0-9]*\).*/\1/p'); over=$((over + o))
     else
         bad=$((bad + 1)); echo "     DIFFERS from a.java  ${s:0:40}"; echo "$r" | head -6
     fi
@@ -96,5 +98,5 @@ for s in "${SETS[@]}"; do
     fi
 done
 if [ "$bad" -gt 0 ]; then echo "FAIL: $bad comparison(s) differ"; exit 1; fi
-echo "IDENTICAL to a.java wherever a.java answers; $added lines added from the Script property;"
-echo "$dropped lines the core answered through a fall-through branch and no longer answer"
+echo "a.java: $added lines added from the Script property, $over lines overridden on purpose, 0 unexplained"
+echo "core:   $dropped lines it answered through a fall-through branch and no longer answer, 0 unexplained"
