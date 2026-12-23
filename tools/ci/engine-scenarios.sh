@@ -273,6 +273,20 @@ speak_probe() {
   adb logcat -d -s EVSPEAK:I > "$out" 2>/dev/null || true
   grep -a 'SPEAK ' "$out" 2>/dev/null | sed -E 's/^.*EVSPEAK *: //' | sed 's/^/    /' || true
 }
+# ENGINES THAT SAID THEY FINISHED BUT WERE NOT AUDIBLE (owner via main, 2026-12-23). onDone says a client
+# finished, not that anything was heard: an engine that returns silence still fires it. The probe times the
+# engine's own onStart, so audio_ms is how long the utterance was actually audible. A nineteen-character phrase
+# that reports single-digit audio_ms played nothing. Counted here, not failed on: the number is the evidence and
+# a threshold nobody has measured against a real silent engine would be a guess wearing a rule's clothes.
+silent_engines() {
+  local name=$1 n
+  n=$(grep -a 'SPEAK pkg=' "$OUT/speak-$name.txt" 2>/dev/null |
+    grep -a 'spoke=ok' |
+    sed -E 's/.*audio_ms=([0-9]+).*/\1/' |
+    awk '$1 < 100' | grep -c . || true)
+  [ -z "$n" ] && n=0
+  printf '%s' "$n"
+}
 # WHAT THE PROBE SAID, as ok/total, or n/a when it did not run. Read from the probe's own last line.
 spoke_counts() {
   local name=$1 line ok n
@@ -557,7 +571,13 @@ no_crash() {
   # instrumentation starts the app process.
   speak_probe "$name"
   sp_pair=$(spoke_counts "$name"); sp_ok=${sp_pair%%/*}
-  speak="$speak $name:read=$rc_pair,spoke=$sp_pair;"
+  speak="$speak $name:read=$rc_pair,spoke=$sp_pair,silent=$(silent_engines "$name");"
+  if [ "$(silent_engines "$name")" -gt 0 ]; then
+    say "  NOTE: $(silent_engines "$name") engine(s) reported done with under 100 ms of audible time:"
+    grep -a 'SPEAK pkg=' "$OUT/speak-$name.txt" 2>/dev/null | grep -a 'spoke=ok' |
+      sed -E 's/^.*EVSPEAK *: /    /' || true
+    notes="$notes $name-an-engine-reported-done-with-no-audible-time;"
+  fi
   if [ "$sp_pair" = "n/a" ]; then
     notes="$notes $name-speak-probe-wrote-no-result;"
   elif [ "$sp_ok" -lt "$rc_can" ]; then

@@ -15,6 +15,7 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 // ==========================================================================
 //  CAN THE APP ACTUALLY SPEAK, ENGINE BY ENGINE (owner via main, 2026-12-23).
@@ -40,7 +41,14 @@ import java.util.concurrent.atomic.AtomicInteger
 //     silently hands back another engine, this says which one, at the moment of
 //     speaking rather than at the moment of scanning.
 //   * ms, the time from speak() to the callback, so a slow engine and a silent one
-//     are not the same number.
+//     are not the same number;
+//   * ttfa_ms and audio_ms, from the engine's own onStart: time to the first sound and
+//     the utterance's own length. THESE ARE THE CLOSEST THIS RIG GETS TO PROVING SOUND.
+//     onDone says a client finished, not that anything was audible - an engine that
+//     returns silence still fires it. A phrase of nineteen characters that reports
+//     audio_ms in single digits played nothing, and that is the difference the number
+//     is here to show. What it cannot do is record the speaker: there is no audio
+//     capture on this image, so "audible" is the engine's own timing, said as such.
 //
 //  IT ASSERTS ALMOST NOTHING ON PURPOSE. The rig owns the verdict; this writes the
 //  numbers. Its one assertion is that at least one engine was found, because a test
@@ -82,6 +90,8 @@ class EngineSpeakTest {
                 " spoke=" + r.spoke +
                 " bound=" + (r.bound ?: "unknown") +
                 " ms=" + r.ms +
+                " ttfa_ms=" + r.ttfa +
+                " audio_ms=" + r.audio +
                 " timeout_ms=" + speakTimeoutMs +
                 (r.detail?.let { " detail=\"" + it.replace('"', ' ') + "\"" } ?: ""))
         }
@@ -95,19 +105,26 @@ class EngineSpeakTest {
         val spokeOk: Boolean,
         val bound: String?,
         val ms: Long,
-        val detail: String?
+        val detail: String?,
+        val ttfa: Long = 0L,
+        val audio: Long = 0L
     )
 
     private fun speakThrough(ctx: Context, pkg: String): Result {
         val inited = CountDownLatch(1)
         val done = CountDownLatch(1)
         val initCode = AtomicInteger(Int.MIN_VALUE)
+        // WHEN THE ENGINE SAID THE SOUND HAD BEGUN, so the line can carry time-to-first-sound and the
+        // utterance's own length. onDone alone says a client finished; these say how long it was audible.
+        val firstSound = AtomicLong(0L)
         val errorCode = AtomicInteger(0)
         var spokeOk = false
         var detail: String? = null
         var client: TextToSpeech? = null
         val started = System.currentTimeMillis()
         var ms = 0L
+        var ttfa = 0L
+        var audio = 0L
         try {
             client = TextToSpeech(ctx.applicationContext, { status ->
                 initCode.set(status)
@@ -127,7 +144,9 @@ class EngineSpeakTest {
             // (run 51312410192: "Unnecessary non-null assertion (!!) on a non-null receiver").
             val tts = client
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { /* the sound has begun */ }
+                override fun onStart(utteranceId: String?) {
+                    firstSound.set(System.currentTimeMillis())
+                }
                 override fun onDone(utteranceId: String?) {
                     spokeOk = true
                     done.countDown()
@@ -136,9 +155,11 @@ class EngineSpeakTest {
                 // overridden even though the platform has called the two-arg form since API 21
                 // (run 51310840723: "Class '<anonymous>' is not abstract and does not implement
                 // abstract base class member fun onError(p0: String!)"). TextToSpeech.ERROR is -1.
-                @Deprecated("Deprecated in Java") // the platform calls the two-arg form since API 21;
-                // the annotation is what the compiler requires of an override of a deprecated member, and
-                // EngineCompatTest marks its own the same way.
+                // THE BASE CLASS MAKES US IMPLEMENT THIS ONE, AND THE PLATFORM CALLS THE TWO-ARG FORM since
+                // API 21. @Suppress says exactly that; @Deprecated would say "do not call this", which is
+                // true of the platform's method and false of ours, and would put a deprecated member into a
+                // file that has to stay clean under -Werror (owner via main, 2026-12-23).
+                @Suppress("OVERRIDE_DEPRECATION")
                 override fun onError(utteranceId: String?) {
                     errorCode.set(TextToSpeech.ERROR)
                     done.countDown()
@@ -162,11 +183,15 @@ class EngineSpeakTest {
                     "no onDone and no onError in " + speakTimeoutMs + " ms")
             }
             ms = System.currentTimeMillis() - started
+            if (firstSound.get() > 0L) {
+                ttfa = firstSound.get() - started
+                audio = System.currentTimeMillis() - firstSound.get()
+            }
             if (!spokeOk) {
                 return Result("ok", "error:" + errorCode.get(), false, EngineFinder.boundEngineOrNull(tts),
                     ms, "the engine reported error " + errorCode.get() + " instead of speaking")
             }
-            return Result("ok", "ok", true, EngineFinder.boundEngineOrNull(tts), ms, detail)
+            return Result("ok", "ok", true, EngineFinder.boundEngineOrNull(tts), ms, detail, ttfa, audio)
         } catch (ex: Throwable) {
             return Result("threw", "threw", false, EngineFinder.boundEngineOrNull(client),
                 System.currentTimeMillis() - started, ex.toString())

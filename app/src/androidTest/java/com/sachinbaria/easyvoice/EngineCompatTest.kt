@@ -123,7 +123,10 @@ class EngineCompatTest {
         val listener = object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) { done.countDown() }
-            @Deprecated("Deprecated in Java")
+            // THE BASE CLASS MAKES US IMPLEMENT THIS ONE, AND THE PLATFORM CALLS THE TWO-ARG FORM since
+            // API 21. @Suppress says exactly that; @Deprecated would say "do not call this", which is true
+            // of the platform's method and false of ours (owner via main, 2026-12-23).
+            @Suppress("OVERRIDE_DEPRECATION")
             override fun onError(utteranceId: String?) { error.set(TextToSpeech.ERROR); done.countDown() }
             override fun onError(utteranceId: String?, errorCode: Int) { error.set(errorCode); done.countDown() }
         }
