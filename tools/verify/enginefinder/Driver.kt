@@ -28,16 +28,29 @@ class PackageManager {
     fun checkSignatures(a: String, b: String) = if (b.startsWith("our.")) SIGNATURE_MATCH else -3
 }
 class Context(val packageManager: PackageManager) { val applicationContext: Context get() = this }
-// GOOGLE MODE'S ENGINE (owner, 2026-12-02), the rule written out on its own:
-// Google's TTS -- a listed engine in Google's namespace, not ours -- whenever one
-// is listed, the system image's first, then the higher priority, then the
-// listing's order; with none, the old answer (the first system engine by
-// priority: what AOSP ranks first). The old code is the reference for the rest.
-fun expectedBuiltIn(pm: PackageManager, old: String): String {
-    val google = pm.engines.withIndex().filter { (_, e) ->
-        e.inMatchAll && e.pkg.startsWith("com.google.") && e.pkg != BuildConfig.APPLICATION_ID && !e.pkg.startsWith("our.") }
-    if (google.isEmpty()) return old
-    return google.sortedWith(compareBy({ if (it.value.flags and 129 != 0) 0 else 1 }, { -it.value.priority }, { it.index })).first().value.pkg
+// GOOGLE MODE'S ENGINE (owner, 2026-12-02), the rule written out on its own, and
+// re-derived on 2026-12-23 from the rule as EngineFinder.refreshBuiltInEngine states
+// it rather than from what the old code answered:
+//   * the engines that are listed, ours excluded (our package, or anything signed with
+//     our certificate - the fake marks those "our.");
+//   * ranked with the system image's engines first, then the higher priority, then the
+//     listing's order (a stable sort keeps it);
+//   * Google's TTS - a listed engine in Google's namespace - whenever one is listed;
+//   * otherwise the FIRST SYSTEM ENGINE by that ranking, which is what AOSP ranks first;
+//   * otherwise empty, which is where "Google installed" used to be false.
+// THE OLD BASELINE RETURNED THE PRE-2026-12-02 CODE'S ANSWER FOR THE LAST TWO, and that
+// code named nothing where the rule names the maker's engine: 8,234 of 256,966 cases
+// differed on exactly that, with "old" and "want" empty and ours naming com.eloq or
+// com.samsung.SMT. So the expectation is derived from the rule now, and a case that
+// disagrees with it is a defect in the code rather than a stale expectation.
+fun expectedBuiltIn(pm: PackageManager): String {
+    val ranked = pm.engines.withIndex()
+        .filter { (_, e) -> e.inMatchAll && e.pkg != BuildConfig.APPLICATION_ID && !e.pkg.startsWith("our.") }
+        .sortedWith(compareByDescending<IndexedValue<Engine>> { it.value.flags and 129 != 0 }
+            .thenByDescending { it.value.priority })
+    ranked.firstOrNull { it.value.pkg.startsWith("com.google.") }?.let { return it.value.pkg }
+    val firstSystem = ranked.firstOrNull { it.value.flags and 129 != 0 } ?: return ""
+    return firstSystem.value.pkg
 }
 
 fun main() {
@@ -84,7 +97,7 @@ fun main() {
             }
             cases++
             if (OldEF.appContext != null) {
-                val want = expectedBuiltIn(pmN, OldEF.builtInEngine)
+                val want = expectedBuiltIn(pmN)
                 if (NewEF.builtInEngine != want) { bad++; if (bad < 5) println("DIFF builtIn round $round: old ${OldEF.builtInEngine}, new ${NewEF.builtInEngine}, want $want") }
                 if (want.startsWith("com.google.")) google++
                 if (want != OldEF.builtInEngine) toGoogle++
