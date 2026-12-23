@@ -2778,9 +2778,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             // 10 reads at 100 ms = the first second; then 4 at 250 ms = about two seconds in all.
             if (reads >= 14) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, but it lists NO voices after " +
-                    (android.os.SystemClock.elapsedRealtime() - armedAt) + " ms -- NOT READY: a cold engine, waited for" +
-                    " rather than replaced; the next load asks again")
+                // TWO ENDINGS, NOT ONE (2026-12-23). This branch used to print "it lists NO voices" for every
+                // count <= 0, and count is -1 when there is no client or the read threw - so a state we never
+                // observed was named as a measurement. It matters beyond the log: an EMPTY list is the engine
+                // answering "I have none" (his 1214 log, twice), while an unreadable list is us not knowing, and
+                // only the first is evidence an engine has no voices at all.
+                val ms = android.os.SystemClock.elapsedRealtime() - armedAt
+                if (count == 0) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, but it lists NO voices after " +
+                        ms + " ms -- NOT READY: a cold engine, waited for" +
+                        " rather than replaced; the next load asks again")
+                } else {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored, and the voice list could not be" +
+                        " read after " + ms + " ms -- NOT READY: no client answered, or the call threw; nothing about" +
+                        " this engine's voices was measured, so this is not evidence that it has none")
+                }
                 return
             }
             val gap = if (reads < 10) 100L else 250L

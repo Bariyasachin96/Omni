@@ -1441,11 +1441,13 @@ binder calls; `EV_NEG=nomemory` FAILS). `tools/verify/scanyield` (#36).
 **The second bounded exception, same day** (ready means it lists a voice): `awaitVoices`/`pollVoices` reads a
 just-restored client's voice list until it answers with one, because an `onInit` that answers in 8 ms with an
 empty list is a COLD engine, not a restored one - the owner's log showed exactly that and then `setLanguage`
-answering -2 nine times. It is bounded on both sides: it stops at the first voice, and it stops at
-`COLD_WAIT_MS` (8 s) whatever happens, one read every 500 ms, so at worst sixteen reads on a restore that is
-already broken. Its two endings are logged as themselves - "restored: READY, it lists N voices" and "restored,
-but it lists NO voices after N ms - NOT READY" - so a log can never again show a restore claiming success over a
-client that could not speak.
+answering -2 nine times. It is bounded on both sides: it stops at the first voice, and it stops after fourteen
+reads whatever happens - every 100 ms for the first second, then every 250 ms, about two seconds in all (the
+wait is on the speaking path, so it is bounded by what a reader can feel; 2026-12-23). Its endings are logged as
+themselves - "restored: READY, it lists N voices", "restored, but it lists NO voices after N ms - NOT READY"
+when the engine answered with an empty list, and "the voice list could not be read" when there was no client or
+the call threw, which is not evidence that an engine has no voices - so a log can never again show a restore
+claiming success over a client that could not speak, and can never again name a state it did not observe.
 
 **The one bounded exception, 2026-12-23** (setVoice with the engine's own default name): a `*Default` load
 whose language has no recorded name yet reads the engine's chosen voice ONCE with `voiceNow()`, to learn
