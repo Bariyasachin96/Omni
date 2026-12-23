@@ -83,10 +83,50 @@ ENUM_BODY_RE = re.compile(r'\benum\s+class\s+\w+[^{]*\{([^;}]*)')
 
 
 def enum_entries(text):
+    # A one-line enum (2026-12-23: `enum class Mode { MASCULINE, FEMININE,
+    # DIGITS }` in HebrewNumbers.kt was read as three unimported types) puts its
+    # entries on the SAME line as the brace, where a line-anchored pattern never
+    # looks. Split the body on commas and newlines instead, and take the leading
+    # capitalised word of each part: that reads both shapes, and a constructor
+    # argument (`A(1)`) or an annotation (`@Deprecated B`) cannot be mistaken for
+    # an entry because the entry is always the first token of its part.
     out = set()
     for body in ENUM_BODY_RE.findall(text):
-        out |= set(re.findall(r'(?m)^\s*([A-Z][A-Z0-9_]*)\b', body))
+        for part in re.split(r'[,\n]', body):
+            m = re.match(r'\s*([A-Z][A-Z0-9_]*)\b', part)
+            if m:
+                out.add(m.group(1))
     return out
+
+
+def selftest():
+    """The enum-entry parsing, on the shapes that broke it. Exits non-zero on a miss."""
+    cases = [
+        # the one-line enum that was read as unimported types
+        ('enum class Mode { MASCULINE, FEMININE, DIGITS }',
+         {'MASCULINE', 'FEMININE', 'DIGITS'}),
+        # a multi-line body with entries that carry constructor arguments
+        ('enum class Kind {\n    A(1),\n    B("x"),\n    C\n}',
+         {'A', 'B', 'C'}),
+        # entries before a semicolon, members after it: only the entries count
+        ('enum class E {\n    ONE,\n    TWO;\n    fun f() = ONE\n}',
+         {'ONE', 'TWO'}),
+    ]
+    bad = 0
+    for src, want in cases:
+        got = enum_entries(src)
+        if got != want:
+            print('selftest FAIL: %r -> %s, wanted %s' % (src, sorted(got), sorted(want)))
+            bad += 1
+    # The regression itself: a name that IS an enum entry must not be reported.
+    src = 'enum class Mode { MASCULINE, FEMININE, DIGITS }\nval m = Mode.FEMININE\n'
+    known = declared_types(src) | enum_entries(src)
+    for name in ('FEMININE', 'DIGITS', 'MASCULINE'):
+        if name not in known:
+            print('selftest FAIL: %s would be reported as unimported' % name)
+            bad += 1
+    print('ktimports selftest: %s' % ('ok' if bad == 0 else '%d FAILED' % bad))
+    return 1 if bad else 0
 
 
 def main():
@@ -137,4 +177,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())
