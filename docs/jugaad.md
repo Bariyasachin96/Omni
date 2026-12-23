@@ -2185,18 +2185,18 @@ It is ordered service first, because that is where tonight's damage was, then th
 
 | # | pile | where | state |
 |---|---|---|---|
-| 1 | `undoMainCopies` - a one-time migration undoing a copy a two-day build wrote | `LangStore.kt` (removed) | DONE (2026-12-24) - his ruling: remove the piles that are not useful, default deletion, no item-by-item asking |
+| 1 | `undoMainCopies` - a one-time migration undoing a copy a two-day build wrote | `LangStore.kt` (removed) | DONE - `e8f56801` (his ruling: remove the piles that are not useful, default deletion, no item-by-item asking) |
 | 2 | the first design's six per-app key shapes in the delete sweep, and the thirty lines explaining three generations | `LangStore.kt:1390-1422` | DONE - `fbb6bbd1` |
 | 3 | (same change as 2) | `LangStore.kt` | DONE - `fbb6bbd1` |
-| 4 | `legacyCritical` - the `onTrimMemory` branch for API < 34 | `EasyVoiceTtsService.kt:6422` | DEVICE TEST NEEDED (API 24-33) |
+| 4 | `legacyCritical` - the `onTrimMemory` branch for API < 34 | `EasyVoiceTtsService.kt:6422` | KEEP, and it is the same decision as 12 (the app installs back to API 24) |
 | 5 | the deprecated `mParams` read | `EasyVoiceTtsService.kt:750` | DELIBERATE - not a pile; measured, allowlisted by name |
-| 6 | the one-restore budget (`clientListsNoVoices`, `buyRestore`) | `EasyVoiceTtsService.kt:1105`, `:1134` | DELIBERATE - the open question is J-56, not deletion |
-| 7 | the per-app Invert stand-in machinery (one cache, two maps, a memo) | `EasyVoiceTtsService.kt:3385` and the stand-in block near `:4773` | DEVICE TEST NEEDED (an app whose engine is disabled) |
+| 6 | the one-restore budget (`clientListsNoVoices`, `buyRestore`) | `EasyVoiceTtsService.kt:1105`, `:1134` | NOT DELETED HERE - it goes with the restore machinery, which the release path replaces; handed to the integrator (owner, 2026-12-24) |
+| 7 | the per-app Invert stand-in machinery (one cache, two maps, a memo) | `EasyVoiceTtsService.kt:3385` and the stand-in block near `:4773` | KEEP - a feature, not a pile: an app whose own engine is dead still speaks through its backup |
 | 8 | the one-line `launcherApps` wrapper beside the member that does the work | `PerAppScreens.kt:111`, `:131` | DONE - `61cc129b` |
-| 9 | the 7,279-line service class itself | `EasyVoiceTtsService.kt` | STRUCTURAL - not started, at the owner's and main's instruction |
+| 9 | the 7,279-line service class itself | `EasyVoiceTtsService.kt` | STRUCTURAL - its own question, put to the owner as one, not a row in this list |
 | 10 | the `isLatinCommonInherited` alias that only forwarded to `UnicodeTables` | `EasyVoiceTtsService.kt:3982` | DONE - `a9e942ca` |
-| 11 | `loadedCodes`, the duplicate-row guard for a pre-2026-11-04 build | `LangStore.kt` (removed) | DONE (2026-12-24) - same ruling as 1: default deletion, and a duplicate row on a pre-2026-11-04 install is the cost he accepted |
-| 12 | 17 `Build.VERSION.SDK_INT` branches (7 in the service, 3 in `InAppPlayer`, 2 in `AudioFocus`, one each in six other files) | `app/` | OWNER DECISION - a minSdk question, not a tidy-up |
+| 11 | `loadedCodes`, the duplicate-row guard for a pre-2026-11-04 build | `LangStore.kt` (removed) | DONE - `b696ad59` (same ruling as 1; a duplicate row on a pre-2026-11-04 install is the cost he accepted) |
+| 12 | 17 `Build.VERSION.SDK_INT` branches (7 in the service, 3 in `InAppPlayer`, 2 in `AudioFocus`, one each in six other files) | `app/` | KEEP until he says drop old Android; then 4 and 12 go together in one sweep |
 | 13 | `sender/` | `sender/` | NOTHING - 578 lines, three files, no compatibility branches, no duplicated rules |
 
 **Why the list is short, and why that is the answer rather than a failure.** The rest of `app/` is not piles.
@@ -2209,5 +2209,13 @@ real duplicate was item 10). What is left is features with the owner's own words
 `Announcements`. Deleting those would be deleting features, and the entry for each says so.
 
 **Not in this list, and not to be touched** (owner, 2026-12-24): the `setLanguage` fix including the
-unconditional ask at `EasyVoiceTtsService.kt:1547-1552`, the 16 kHz removal, the pitch fix, `testttsengine`,
-and the frozen Google Cloud admin key.
+unconditional ask at `EasyVoiceTtsService.kt:1547-1552`; the 16 kHz removal; the pitch fix; `testttsengine`;
+the frozen Google Cloud admin key; **and the release path** - a held engine is released rather than restored,
+its trigger is the engine answering `setLanguage` SUCCESS with an empty voice list (one trigger, not a
+condition list), and the wait around it is the 30 s window the rest of the service uses. That machinery
+replaces the one-restore budget in row 6, so a reader who finds both must not treat either as a pile.
+
+**What this list is not** it is not a claim that the app is tidy. It is the answer to "what can be removed
+without losing something that works", and for the rest of `app/` the answer is that the code is features with
+the owner's words at them. The two things that would still make it feel heavy are 9 (one 7,279-line class) and
+12 (the old-Android branches), and neither is a deletion until he decides the question behind it.
