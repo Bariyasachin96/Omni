@@ -4927,6 +4927,33 @@
   "quality": "medium",
   "speaker_id_map": {}
  },
+ "fa_IR-haaniye-low": {
+  "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
+  "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-haaniye-low/sample.mp3",
+  "files": {
+   "fa_IR-haaniye-low.fp16.onnx": {
+    "sha256_digest": "79dbb339bdf9bbfdd4dfc0ea3a11611c0b7cde826d907ec0a50341e5f574383a",
+    "size_bytes": 31690210
+   },
+   "fa_IR-haaniye-low.fp16.onnx.json": {
+    "sha256_digest": "0ad2a923bd5c51d43c535611c399ac6315cdade908874f6b61575de8d8bb5d4c",
+    "size_bytes": 1434
+   }
+  },
+  "key": "fa_IR-haaniye-low",
+  "language": {
+   "code": "fa_IR",
+   "country_english": "Iran",
+   "family": "fa",
+   "name_english": "Farsi",
+   "name_native": "فارسی",
+   "region": "IR"
+  },
+  "name": "haaniye",
+  "num_speakers": 1,
+  "quality": "low",
+  "speaker_id_map": {}
+ },
  "fa_IR-magnoliasis-medium": {
   "easyvoice_base": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/",
   "easyvoice_preview": "https://huggingface.co/sachinbaria/easyvoice/resolve/main/piper-voices/samples/fa_IR-magnoliasis-medium/speaker_0.mp3",

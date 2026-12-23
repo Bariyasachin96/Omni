@@ -139,10 +139,12 @@ that the fp16 collection publishes already in float16 (2026-12-23, second half o
 the same day): for those the converter found nothing to convert -- its output was
 byte-identical to its input -- so they were copied, checked against the
 publisher's own md5 and size, run through ONNX Runtime, and uploaded in the same
-layout. The 35th, `fa_IR-haaniye-low`, is NOT added: ONNX Runtime refuses it with
-INVALID_GRAPH (the same refusal the app's own runtime recorded for it), so it is
-a voice that cannot speak, and offering it would be a download that ends in "this
-voice cannot be used". Persian has no voice until a working model exists. `tools/verify/voicecatalogue/run.sh` checks every entry against the Hub
+layout. The 35th, `fa_IR-haaniye-low`, was held back that day on the INVALID_GRAPH
+the app's own runtime had recorded for it, and is added the next day with its
+opset declaration corrected from 13 to 14 -- no node touched, the same 31,690,210
+bytes (docs/INVARIANTS.md 53, "The voice", has the measurement). The refusal was
+the file's declaration, not the voice: the publisher's other Persian voices run
+CumSum on float16 too, at opset 15, and always loaded. `tools/verify/voicecatalogue/run.sh` checks every entry against the Hub
 itself -- each model's size and sha256 as the Hub records them, each config
 downloaded and hashed -- and fails on a missing file, a wrong size, a wrong hash,
 a voice dropped, a voice invented, or a file in the folder that no entry names;
@@ -162,7 +164,9 @@ TWO THINGS ARE DELIBERATELY NOT OURS, and both are for the owner to decide:
   SPEAKERS: `en_GB-southern_english_male-medium` (one of the 34) has more than
   one speaker and its publisher publishes a single sample, so every speaker of
   it plays that file -- which is what it played before this change too.
-- ~~The 35 voices only the fp16 collection had.~~ 34 of them are ours now
+- ~~The 35 voices only the fp16 collection had.~~ All 35 are ours now
   (2026-12-23): copied from the collection, verified by its own md5 and size,
-  uploaded, and in the catalogue. The 35th, `fa_IR-haaniye-low`, is refused by
-  ONNX Runtime (INVALID_GRAPH) and is left out rather than shipped broken.
+  uploaded, and in the catalogue. The 35th, `fa_IR-haaniye-low`, went in the next
+  day with its opset declaration corrected from 13 to 14 -- the same bytes, no
+  node touched -- because opset 13's CumSum takes no float16 and the file ran
+  CumSum on float16. The voice was never broken (docs/INVARIANTS.md 53).

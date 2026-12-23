@@ -2592,6 +2592,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "fa_IR-haaniye-low": {
+  "catalogPath": "fa/fa_IR/haaniye/low/fa_IR-haaniye-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already; its opset declaration was corrected 13 -> 14 (no node touched, the same bytes) because opset 13's CumSum takes no float16 -- docs/INVARIANTS.md 53, 'The voice'",
+  "fp16": {
+   "bytes": 31690210,
+   "file": "fa_IR-haaniye-low.onnx",
+   "sha256": "79dbb339bdf9bbfdd4dfc0ea3a11611c0b7cde826d907ec0a50341e5f574383a"
+  },
+  "fp32": {
+   "bytes": 31690210,
+   "md5": "65931aee9a1028f6951e734d35142045",
+   "sha256": "609bd479170003c02d60f72182ca3035d891ff62f214fdf9ccf93d9d792abc86"
+  },
+  "key": "fa_IR-haaniye-low",
+  "language": "fa_IR",
+  "license": {
+   "licenceId": "CC-BY-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-SA-4.0"
+  },
+  "preview": "fa/fa_IR/haaniye/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "fa_IR-magnoliasis-medium": {
   "catalogPath": "fa/fa_IR/magnoliasis/medium/fa_IR-magnoliasis-medium.onnx",
   "fp16": {

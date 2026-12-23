@@ -282,11 +282,11 @@ object PiperEngine {
     // A MODEL THIS RUNTIME CANNOT OPEN (2026-12-10). Opens the model the way a
     // voice is loaded to speak (the same session options, ORT_ENABLE_ALL) and
     // closes it again; answers true only when ONNX Runtime refuses the MODEL
-    // itself: an invalid graph (rhasspy's catalog is fine, but the fp16 copy of
-    // fa_IR-haaniye-low in IhorShevchuk's collection runs CumSum on float16
-    // under opset 13, whose CumSum takes no float16 -- ONNX Runtime 1.32 refuses
-    // it, measured), an operator it has no kernel for, or a file that is not a
-    // model. Anything else -- memory, a thread -- is no verdict on the voice, and
+    // itself: an invalid graph (the fp16 copy of fa_IR-haaniye-low in
+    // IhorShevchuk's collection ran CumSum on float16 while declaring opset 13,
+    // whose CumSum takes no float16 -- a defect in the file's declaration, since
+    // corrected to opset 14, not a property of the voice: docs/INVARIANTS.md 53),
+    // an operator it has no kernel for, or a file that is not a model. Anything else -- memory, a thread -- is no verdict on the voice, and
     // answers false. A download asks it before the voice is installed
     // (PiperVoices.download), and a voice already on the phone is asked once
     // (prepare), so a voice that can never speak is never listed as one that can.

@@ -1856,15 +1856,15 @@ asked whether the old source should stay as an option: *"the catalogue should no
 keep ours"*. The list is now ONE asset, `app/src/main/assets/piper/voices.json`, built by
 `tools/verify/voicecatalogue/make.py` from `tools/verify/ttslatency/fp16-manifest.json` and read by
 `PiperVoices.loadCatalog` -- nothing about it is fetched at run time, so a first launch cannot fail for want of a
-catalogue. 227 voices, each two files in `huggingface.co/sachinbaria/easyvoice/piper-voices`: the weight-only float16
+catalogue. 228 voices, each two files in `huggingface.co/sachinbaria/easyvoice/piper-voices`: the weight-only float16
 model and its config unchanged, named `<key>.fp16.onnx` and `<key>.fp16.onnx.json`, with the byte size and sha256 the
 download is checked by. The old sources are gone from the code, not kept as a fallback, and with them the 35 voices
 only the fp16 collection had (Dii and Miro in eight languages, Polish, Turkish, Persian, and six more Spanish,
 Portuguese, French, Italian and Dutch voices) were gone for a few hours: 34 of them were brought back the same day by
 copying the collection's own float16 files (already float16 as published, so nothing to convert), checking each
-against the publisher's md5 and size, and running each through ONNX Runtime. The 35th, `fa_IR-haaniye-low`, is refused
-by ONNX Runtime with INVALID_GRAPH -- the refusal this file already records for it -- so it is left out rather than
-offered as a voice that cannot speak. The 8 voices the app cannot speak
+against the publisher's md5 and size, and running each through ONNX Runtime. The 35th, `fa_IR-haaniye-low`, was left
+out for a day on that refusal; it is in the asset with its opset declaration corrected, and 53 ("The voice") records
+why the refusal was the file's declaration and not the voice. The 8 voices the app cannot speak
 (their own phonemizers) stay in the asset and are still filtered out of the list, so a later conversion is one line of
 data and not a second catalogue. Preview still plays the recording its publisher publishes -- a recording was never
 converted or uploaded, and one file for a voice of many speakers would preview a speaker nobody chose -- and the
@@ -2199,8 +2199,22 @@ Aisa Na Ho ki work na Karen Sare work karne chahie aur Optimisation bhi Rahe aur
 application ke andar ... Kuchh Bhi bag Mile ... usko fix karna hai"*.
 
 **The voice.** The fp16 collection (IhorShevchuk/piper1-voices-fp16-quantized) offers `fa_IR-haaniye-low`, whose graph
-runs CumSum on float16 under opset 13 -- opset 13's CumSum takes no float16 -- and ONNX Runtime 1.32 refuses the model
-(ORT_INVALID_GRAPH, measured on the desktop runtime). The app listed it, downloaded it, and it never spoke: no step asked
+runs CumSum on float16 while declaring opset 13 -- opset 13's CumSum takes no float16 -- so the graph is invalid per the
+ONNX schema and ONNX Runtime refuses it at load: ORT_INVALID_GRAPH, "Type 'tensor(float16)' of input parameter (5063)
+of operator (CumSum) in node (CumSum_3130) is invalid", the same on 1.22 and 1.23 here and the same message the app's
+own 1.32 recorded, and onnx.checker refuses it too. THE DECLARATION WAS THE DEFECT, NOT THE WEIGHTS (2026-12-23, owner:
+*"a voice should not be broken"*): at opset 14 -- the first opset whose CumSum admits float16, no node touched, the file
+still 31,690,210 bytes -- the same model opens at ORT_ENABLE_ALL and speaks (1.38 s of audio; envelope correlation 0.80
+with the publisher's own int8 copy of the voice on the same ids), and the publisher's five other Persian voices, which
+run CumSum on float16 at opset 15, always loaded. It is in the catalogue as `fa_IR-haaniye-low`, with its manifest entry
+and its recording. What was wrong here for a day was the reading, not the build: ONNX Runtime has no float16 CumSum
+kernel at any opset (float, double, int32 and int64 at 11-13 and again at 14), so at opset 14 it runs the float kernel
+behind a precision-free cast -- the kernel our reduced build keeps, as the 34 collection voices already shipped (fp16
+CumSum at opsets 15 and 17) show. The rule to carry: an opset declaration is not evidence about the weights, and a
+schema-level refusal is a statement about the file's declaration, not about whether a voice can speak. NOT VERIFIED,
+and not to be written as if it were: the corrected file has not been run on the app's own reduced 1.32 library (arm64
+only, and 1.32 is installable nowhere), so `cannotOpen` on a device in one build is what settles it.
+The app listed it, downloaded it, and it never spoke: no step asked
 whether the runtime can open a model. Now `PiperVoices.download` asks before the voice is marked installed
 (`PiperEngine.cannotOpen`: the model opened with the speaking session options, ORT_ENABLE_ALL, and closed). A refusal is
 exactly ORT_INVALID_GRAPH, ORT_NOT_IMPLEMENTED (no kernel), ORT_INVALID_PROTOBUF and ORT_NO_MODEL -- measured on ONNX
