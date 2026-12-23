@@ -845,6 +845,10 @@ object PiperEngine {
 
     private fun phonemize(ctx: Context, config: Config, text: String, key: String = ""): List<List<String>> {
         if (config.phonemeType == "text") return listOf(codePoints(Normalizer.normalize(text, Normalizer.Form.NFD)))
+        // THE PINYIN VOICES HAVE THEIR OWN FRONTEND (Pinyin.kt, 2026-12-23): their
+        // phonemes are pinyin syllables split into initial, final and tone, which
+        // eSpeak cannot give. One chunk, its tokens in order; eSpeak is not asked.
+        if (config.phonemeType == "pinyin") return listOf(Pinyin.tokens(text))
         if (!ensureEspeak(ctx)) throw IllegalStateException("eSpeak NG is not ready")
         if (espeakVoiceSet != config.espeakVoice) {
             val set = PiperNative.espeakVoice(config.espeakVoice.toByteArray(Charsets.UTF_8))
@@ -898,7 +902,11 @@ object PiperEngine {
         put("^"); put("_")
         for (phoneme in phonemes) {
             if (!config.idMap.containsKey(phoneme)) continue
-            put(phoneme); put("_")
+            put(phoneme)
+            // A pinyin voice pads after a tone or a punctuation mark, not after
+            // every phoneme (its syllables are initial+final+tone groups); every
+            // other voice pads after each phoneme, as eSpeak's output expects.
+            if (config.phonemeType != "pinyin" || (phoneme.length == 1 && phoneme[0] in Pinyin.GROUP_END)) put("_")
         }
         put("$")
         return out.toLongArray()

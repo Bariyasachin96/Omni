@@ -103,8 +103,10 @@ object PiperVoices {
     // languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py),
     // "thai" (TLTK, phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and
     // "hebrew" (Nakdimon then Hebrew to IPA, phonemize_hebrew.py). This app has
-    // eSpeak NG and nothing else, so a voice whose config names one of those four
-    // is not offered; a download also reads the config itself, before the model is
+    // eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize) and, since
+    // 2026-12-23, pinyin (Pinyin.kt, pinyin4j for the readings). A voice whose
+    // config names one of the remaining three -- Japanese, Thai, Hebrew -- is not
+    // offered; a download also reads the config itself, before the model is
     // fetched, for a voice added to the catalogue later.
     //
     // LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG
@@ -118,9 +120,8 @@ object PiperVoices {
     // the pitch accent of about half the words; Piper's dictionary for that is a
     // later step.
     private val OTHER_PHONEMIZER_FAMILIES = setOf("he", "ja", "th")
-    private val OTHER_PHONEMIZER_KEYS = setOf("zh_CN-chaowen-medium", "zh_CN-xiao_ya-medium")
     // The phoneme types eSpeak NG speaks here: Piper's own two, and Lithuanian's.
-    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian")
+    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian", "pinyin")
 
     // Whether this app can phonemise a voice whose config says this (PiperEngine's
     // guard, and the download's, ask the same question).
@@ -192,7 +193,7 @@ object PiperVoices {
     }
 
     private fun speakable(voice: Voice): Boolean =
-        voice.family !in OTHER_PHONEMIZER_FAMILIES && voice.key !in OTHER_PHONEMIZER_KEYS && voice.model != null && voice.config != null
+        voice.family !in OTHER_PHONEMIZER_FAMILIES && voice.model != null && voice.config != null
 
     // A KEY IS A PLAIN NAME. A voice's key is its folder on the phone, the lists
     // come from the network (rhasspy's, and a third party's collection), and

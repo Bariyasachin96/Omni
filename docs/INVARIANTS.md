@@ -1864,10 +1864,11 @@ Portuguese, French, Italian and Dutch voices) were gone for a few hours: 34 of t
 copying the collection's own float16 files (already float16 as published, so nothing to convert), checking each
 against the publisher's md5 and size, and running each through ONNX Runtime. The 35th, `fa_IR-haaniye-low`, was left
 out for a day on that refusal; it is in the asset with its opset declaration corrected, and 53 ("The voice") records
-why the refusal was the file's declaration and not the voice. The 6 voices the app cannot speak -- Japanese
-(OpenJTalk), Thai (TLTK), pinyin Chinese (g2pW) and Hebrew (Nakdimon), each a frontend Piper has and this app does
-not -- stay in the asset and are still filtered out of the list, so a later conversion is one line of data and not a
-second catalogue. The two Lithuanian voices are offered: Piper's Lithuanian frontend is eSpeak NG with a stress
+why the refusal was the file's declaration and not the voice. The 4 voices the app cannot speak -- Japanese
+(OpenJTalk) and Thai (TLTK), each a frontend Piper has and this app does not -- stay in the asset and are still
+filtered out of the list, so a later conversion is one line of data and not a second catalogue. The two pinyin Chinese
+voices speak through Pinyin.kt (pinyin4j readings, BSD, 324 KB): measured on the host 2026-12-23, "你好，今天天气很好。"
+through zh_CN-chaowen-medium transcribes back word for word. The two Lithuanian voices are offered: Piper's Lithuanian frontend is eSpeak NG with a stress
 dictionary, and eSpeak alone phonemises them (measured on the host 2026-12-23: `lt_LT-reginute1-medium` reading
 eSpeak's phonemes for "Labas rytas, kaip sekasi?" gives that sentence back), with eSpeak's stress until Piper's
 accent dictionary is carried. Preview still plays the recording its publisher publishes -- a recording was never

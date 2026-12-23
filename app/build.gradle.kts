@@ -485,6 +485,9 @@ dependencies {
     // 2026-11-25, is an EMPTY jar (0 classes) whose only dependency is core
     // 1.20.0, so `core` is the library the code actually calls.
     implementation(libs.androidx.core)
+    // pinyin4j (BSD): the reading of each Chinese character for the pinyin voices
+    // (Pinyin.kt). No model, no network: a 324 KB table of readings.
+    implementation(libs.belerweb.pinyin4j)
     // lifecycle-common: Lifecycle, LifecycleOwner, DefaultLifecycleObserver
     // (EngineFinder, the App voice configuration tab). It replaces
     // lifecycle-runtime-ktx (2026-11-25), which is empty since lifecycle moved
