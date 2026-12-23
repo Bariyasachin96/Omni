@@ -1279,48 +1279,50 @@ object PiperEngine {
     //
     // What it costs is the voice's own resident memory for as long as the process
     // lives, which the owner has accepted; tools/verify/producertrace prints it.
-    // THE HELD SET IS THE LANGUAGES THE USER HAS ENABLED, CAPPED BY MEASURED MEMORY
-    // (owner, 2026-12-23: "koi bhi language ho sakti hai" - nothing is Hindi and English
-    // only - and "memory ki dikkat nahi hai"). A fixed count was the first answer and it was
-    // arbitrary: a user with one language should hold one, a user with five should hold five.
-    // So there is no count. holdAll() is given the enabled languages' voices in the order
-    // the language list has them, loads them, and measures what each one adds to this
-    // process's PSS; it stops when the running total reaches HELD_BUDGET_BYTES, and says in
-    // the log which voices it did not hold, so a user with more languages than fit is told
-    // rather than left to discover it.
+    // THE HELD SET IS EVERY LANGUAGE THE USER HAS ENABLED, WITH NO CAP AND NO REFUSAL
+    // (owner, 2026-12-23: "koi bhi language ho sakti hai" - nothing is Hindi and English only -
+    // and at 11:46, when he was shown what a second voice costs: "har enabled language ki voice
+    // hold hogi, chahe kitni bhi ho, koi dikkat nahi ... sab kuch chalta rahe"). A fixed count
+    // was the first answer and it was arbitrary; a memory budget was the second, and it was a
+    // quiet degradation he does not want - a language that is enabled but not held pays its
+    // load on every switch, which is the very thing this work removes. So holdAll() loads
+    // every enabled language's voice, in the language list's order, and they all stay.
     //
-    // WHY THE BUDGET IS NOT "AS MUCH AS FITS". Holding a voice is not free in the currency
-    // that matters here. The cost of a held voice is not its RAM; it is that a fatter
-    // process is likelier to be reclaimed, and a reclaim costs the FULL load again - 475 ms
-    // on API 30 and 752 ms on API 34 measured, worse on a phone - for EVERY language, not
-    // just the one that was being switched to. So each further held voice buys "no load when
-    // I switch to that language" and pays "a little more chance that every language loads at
-    // once". Past some number of voices that trade goes backwards, and the budget belongs
-    // before that point, not at the largest number that still fits.
+    // WHAT IS MEASURED IS SAID, NOT ENFORCED. Each voice's added PSS is logged as it is held,
+    // and the whole set is logged by name with its total at the end, so the cost of the
+    // decision is on the record and a person can see what the phone is carrying. The
+    // reference figure (HELD_REFERENCE_BYTES) is only a scale in that line: the log says when a
+    // set has grown past what was measured, and nothing is closed because of it.
+    //
+    // IF A VOICE CANNOT BE ALLOCATED, THAT IS AN ERROR, NOT A POLICY. It is logged with the
+    // voice's name and the exception, and named again in a summary, so a failure looks like a
+    // failure instead of a language that quietly went back to loading on every utterance.
+    //
+    // THE PRICE OF HOLDING EVERYTHING, SAID PLAINLY: a fatter process is likelier to be
+    // reclaimed, and a reclaim costs the FULL load again - 475 ms on API 30 and 752 ms on API
+    // 34 measured, worse on a phone - for EVERY language at once. That is the trade the owner
+    // took, knowingly, and it is the reason the reclaim numbers stay in this file.
     //
     // Android's own accounting is PSS (the platform's killer and its trim callbacks look at
     // the process's total, not at what ONNX Runtime thinks it allocated), so the per-voice
     // figure this measures is PSS and the budget is stated in the same units. The reclaim
     // thresholds themselves are per-device and cannot be measured on an emulator; what is
     // knowable here is the per-voice cost and the fact that trim callbacks are the platform's
-    // own pressure signal (this service hears them in onTrimMemory).
+    // own pressure signal (this service hears them in onTrimMemory). The cost is therefore
+    // MEASURED in PSS and stated in PSS, per voice and for the whole held set, and nothing is
+    // decided from it here.
     //
-    // MEASURED, THEN CHOSEN AGAINST THE TRADE ABOVE - not against "what fits". The measurement
-    // (ProducerTraceTest, producer-out/*.txt on this branch, API 30 and API 34) is:
+    // A SCALE FOR THE LOG, NOT A GATE. The measurement (ProducerTraceTest,
+    // producer-out/*.txt on this branch, API 30 and API 34) is:
     //   the FIRST held voice      +62 MB / +64 MB PSS  (native +72 / +73 MB)
     //   a SECOND voice beside it  +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB
-    // and the second is the number that matters, because a reader with two languages holds
-    // two. It is larger than the first because the first voice's ONNX Runtime arena has room
-    // to spare and the second cannot share it, so each further voice is nearer 100-180 MB than
-    // 60. The earlier 200 MB here was set from a reading taken while the second voice's load
-    // was still in flight, which is why it was too small (2026-12-23: the hold path was fixed
-    // to wait for the load, and the honest figure came out at once).
-    //
-    // 400 MB is two voices measured, plus room for a third inside the budget rather than
-    // against it, on a 4 GB phone where the app's own baseline is about 200 MB: the process
-    // sits around 400-600 MB with three voices, which that device keeps. It is one constant,
-    // so raising it is a deliberate act with this paragraph in front of whoever raises it.
-    private const val HELD_BUDGET_BYTES = 400L * 1024 * 1024
+    // The second is the number that matters, because a reader with two languages holds two,
+    // and it is larger than the first because the first voice's ONNX Runtime arena has room
+    // to spare and the second cannot share it. So a held set is nearer 100-180 MB per voice
+    // than the 60 the first one costs, and this constant is what the log compares the total
+    // against, so a set larger than the measurement covers is visible as such. It closes
+    // nothing and refuses nothing (owner, 2026-12-23).
+    private const val HELD_REFERENCE_BYTES = 400L * 1024 * 1024
     private val heldOrder = java.util.ArrayDeque<String>()
     private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
     private fun markHeld(key: String) = synchronized(heldOrder) {
@@ -1357,46 +1359,53 @@ object PiperEngine {
         synthHandler.post {
             try {
                 for (old in release) closeVoice(old)
+                val baseline = pssKb()
                 var spent = 0L
-                val skipped = ArrayList<String>()
+                val held = ArrayList<String>()
+                val failed = ArrayList<String>()
                 for (key in wanted) {
-                    if (spent >= HELD_BUDGET_BYTES) { skipped.add(key); continue }
                     // PSS, because that is what the platform's killer and its trim callbacks
-                    // count (see the budget's comment). Native allocation is printed beside it
-                    // as the engine's own share, not as the cost.
+                    // count. Native allocation is printed beside it as the engine's own share,
+                    // not as the cost.
                     val before = pssKb()
                     val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
-                    try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) {
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString())
+                    try {
+                        load(ctx, key)
+                        ensureEspeak(ctx)
+                    } catch (ex: Throwable) {
+                        // A VOICE THAT CANNOT BE ALLOCATED IS A FAILURE, SAID OUT LOUD (owner,
+                        // 2026-12-23): named here with its exception, and named again in the
+                        // summary below, so it can never read as a language that is simply
+                        // held less.
+                        failed.add(key)
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                            "Piper hold " + key + ": " + ex.toString())
                         continue
                     }
                     val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
                     val nativeCost = (android.os.Debug.getNativeHeapAllocatedSize() - nativeBefore).coerceAtLeast(0L)
-                    // WHAT DOES NOT FIT IS NOT KEPT (2026-12-23). Checking the budget only
-                    // BEFORE a load let a voice past it: the second voice costs 123-182 MB,
-                    // so a 200 MB budget admitted it at "spent 62" and the process ended at
-                    // 433 MB. A budget that can be overshot by a voice and a half is not a
-                    // budget. So the voice is loaded, measured, and closed again if it would
-                    // take the set past the limit, and it is named as not held. The load is
-                    // paid once at start; the memory is not paid for the life of the process.
-                    if (spent > 0L && spent + cost > HELD_BUDGET_BYTES) {
-                        closeVoice(key)
-                        skipped.add(key)
-                        EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                            "piper hold " + key + ": " + (cost / 1048576L) + " MB would take the held set to " +
-                                ((spent + cost) / 1048576L) + " MB of " + (HELD_BUDGET_BYTES / 1048576L) +
-                                " MB, so it is not held")
-                        continue
-                    }
                     spent += cost
+                    held.add(key)
                     markHeld(key)
                     EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                         "piper hold " + key + ": pss +" + (cost / 1048576L) + " MB (native +" + (nativeCost / 1048576L) +
-                            " MB), held now " + (spent / 1048576L) + " MB of " + (HELD_BUDGET_BYTES / 1048576L) + " MB pss")
+                            " MB), " + held.size + " held, " + (spent / 1048576L) + " MB pss above the " +
+                            (baseline / 1024L) + " MB this process used before the first hold")
                 }
-                if (skipped.isNotEmpty()) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                    "piper hold: " + skipped.size + " enabled voice(s) not held because the budget is full: " +
-                        skipped.joinToString(", ") + " - each pays its load on first use")
+                // THE WHOLE SET, BY NAME, WITH WHAT IT COSTS: the decision to hold everything
+                // is only honest if the bill is on the record.
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "piper hold: " + held.size + " of " + wanted.size + " enabled voice(s) held: " +
+                        held.joinToString(", ") + " - " + (spent / 1048576L) + " MB pss above the " +
+                        (baseline / 1024L) + " MB the process used before the first hold, now " +
+                        (pssKb() / 1024L) + " MB pss" +
+                        (if (spent > HELD_REFERENCE_BYTES)
+                            " (past the " + (HELD_REFERENCE_BYTES / 1048576L) + " MB two voices measured; held anyway)"
+                        else ""))
+                if (failed.isNotEmpty()) EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                    "piper hold: " + failed.size + " of " + wanted.size + " enabled voice(s) could NOT be held: " +
+                        failed.joinToString(", ") + " - every utterance in those languages pays the load, and the " +
+                        "error above says why")
             } finally {
                 then?.invoke()
             }

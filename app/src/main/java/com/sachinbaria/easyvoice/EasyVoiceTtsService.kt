@@ -6476,8 +6476,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the one the engine speaks with; the rest stay preloaded, so they are warm
             // without being held.
             // EVERY ENABLED LANGUAGE, NOT A COUNT AND NOT THE TWO MOST RECENT: holdAll
-            // loads them in the list's order and stops at the measured memory budget,
-            // naming the ones it could not hold.
+            // loads every one of them, in the list's order, and logs the set by name with the
+            // PSS it costs. Nothing is refused for being large (owner, 2026-12-23 at 11:46).
             //
             // THE FLOOR, SAID PLAINLY, BECAUSE IT IS THE LIMIT OF THIS FIX: a hold cannot
             // outlive the process. When Android reclaims the service, the first utterance
