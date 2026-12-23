@@ -2,7 +2,7 @@
 
 The reasoning behind the code, kept out of the code.
 
-The source carries one short line where a specific line must not be undone — the
+The source carries one short line where a specific line must not be undone: the
 trap cases, where a future reader would otherwise delete the line as redundant.
 Everything else that used to sit in a comment in the source lives here, organised
 by area, so someone about to change an area can read that area's reasoning first
@@ -10,9 +10,9 @@ instead of scrolling past it while editing.
 
 Two neighbours, so this file does not repeat them:
 
-- `docs/INVARIANTS.md` — the rules that must hold across the app, each with the
+- `docs/INVARIANTS.md`, the rules that must hold across the app, each with the
   bug that proved it, and the ones a checker enforces.
-- `docs/AUTOTTS_MAP.md` — the correspondence between AutoTTS's code and ours,
+- `docs/AUTOTTS_MAP.md`, the correspondence between AutoTTS's code and ours,
   for anyone comparing the two.
 
 How to read an entry: **Decisions** say what was chosen and why, with the
@@ -22,7 +22,7 @@ looks wrong and is not, or what must not be undone.
 
 ---
 
-## The speech service — EasyVoiceTtsService.kt
+## The speech service: EasyVoiceTtsService.kt
 
 ### Foreground notification and audio focus
 
@@ -30,8 +30,8 @@ looks wrong and is not, or what must not be undone.
 
 - The notification channel is built with `NotificationChannelCompat` from
   androidx.core (owner, 2026-09-23: a library rather than code written by hand).
-  `NotificationChannel` is API 26 against minSdk 24 — the second of the two
-  Android 7 crashes found on 2026-09-10 — and the Compat builder carries that
+  `NotificationChannel` is API 26 against minSdk 24, the second of the two
+  Android 7 crashes found on 2026-09-10, and the Compat builder carries that
   check itself: below 26 `createNotificationChannel` does nothing, which is what
   the hand-written guard and its separate API-26 method did. Its defaults were
   read in core 1.19.0 and are the platform's own (the default notification
@@ -50,7 +50,7 @@ looks wrong and is not, or what must not be undone.
   `start()` would queue a `SynthesisPlaybackQueueItem` whose `run()` builds a
   real AudioTrack in this process (`BlockingAudioTrack`: `createTrack` in
   audioserver plus a native thread), writes nothing to it, then stops and
-  releases it — on every swipe, in audioserver beside the engine's own
+  releases it: on every swipe, in audioserver beside the engine's own
   `createTrack` for the same words, and with the screen reader's `onDone` held
   behind that release. All it would give the caller is `onStart` (and
   `onBeginSynthesis`), and TalkBack uses `onStart` only for its latency
@@ -66,7 +66,7 @@ looks wrong and is not, or what must not be undone.
   direct path writes, and 16 kHz only while the callback carries nothing but the
   keep-alive's silence (an utterance another engine speaks; the framework names
   no sample rate or channel count, and silence has no pitch). It used to declare
-  16 kHz always — the owner's "16 kbps" (2026-12-22) — which is a pitch an
+  16 kHz always, the owner's "16 kbps" (2026-12-22), which is a pitch an
   octave's fraction low the moment real sound of another rate is written under
   it. Its caller starts it under `syncLock` and only while the utterance is
   still running: `start()` after a `done()` would queue an item no `done()` ever
@@ -84,7 +84,7 @@ looks wrong and is not, or what must not be undone.
   there.
 - **The 100% branch** (owner, 2026-12-23): the gain is the per-voice share,
   `ownParams[2] / 100`, coerced to 0..1 just above, so the branch is entered
-  only at exactly 1.0 — and multiplying a short by `1.0f` is exact for every one
+  only at exactly 1.0, and multiplying a short by `1.0f` is exact for every one
   of the 65,536 values it can hold, so the bytes are identical either way.
   Below 1.0 the multiply stays, and on this path it is the only place the
   per-voice share is applied: the request's own volume is AOSP's
@@ -138,3 +138,48 @@ looks wrong and is not, or what must not be undone.
   the engine on its own screen (`VoiceSetupActivity.testWhenReady`, on
   `engineEvents`) and speaks once it has settled; this thread never waits for a
   Test.
+
+### The two ways an utterance ends
+
+`endSynthesis` and `unlockSynthesis` are AutoTTS's `O(cb,int)` and `r0(int)`.
+Owner, 2026-09-17: *"on stop wala bahut sari jagahon per ... on done on event is
+sab chijen lagi hui hai ... call back yah thoda ek bar research karke complete
+karo properly TTS ka jo properly jo system hota hai na exactly A to Z."*
+
+**Decisions**
+
+- The count was the complaint: this file had NINETEEN places that wrote
+  `synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }` by hand.
+  AutoTTS has four, and three of them are these two functions plus the
+  empty-text flush. Our sites already wrote the identical log lines, in the
+  identical order, with the identical guard; they spelled the body out instead
+  of calling the function. The repair was a refactor with no behaviour change
+  that moves towards AutoTTS rather than away from it.
+- Eight sites are now `endSynthesis()`: #2/#3, #4, #5, #6, #7, #8, #9, #14. Two
+  are `unlockSynthesis()`: #12 and #14.
+- `n` is a `String`, not an `Int`, because one site computes its own number
+  (`if (next.typeCode == 1) 2 else 3`), exactly as AutoTTS's caller does.
+
+**Traps**
+
+- What deliberately did NOT move, because the body genuinely differs: our own
+  `onStop()` override and the empty-text flush set BOTH flags (AutoTTS's `q0`, a
+  third shape); `releaseWaitWithoutSpeaking` and the `onSynthesizeText`
+  catch-all finish the callback themselves (AutoTTS's `N`, which also STARTED
+  it, and nothing starts an utterance's callback since 2026-10-14; see
+  `finishCallback`); `onEngineProcessGone` releases on an event rather than at
+  an exit.
+- `O(cb, n)` calls `done()` only if the callback has already started and has not
+  finished; ours calls it whenever it has not finished, because nothing starts
+  it. That is the one intended difference between the two.
+
+### Audio attributes, built once
+
+**Decisions**
+
+- `USAGE_ASSISTANCE_ACCESSIBILITY` + `CONTENT_TYPE_SPEECH`, built once
+  (2026-09-24). The same attributes were built four times over: the old audio
+  focus request and the three places that install them on an engine client. Three
+  of those spelled the constants as `11` and `1`, a leftover from an
+  API-15 check jar that had no `AudioAttributes` (the values were right).
+  `AudioAttributes` is immutable, so one instance serves every caller.
