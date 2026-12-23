@@ -1889,7 +1889,7 @@ record of each file's size and sha256, each config downloaded and hashed) and fa
 wrong hash, a voice dropped, a voice invented, or a file in the repository that no entry names -- then puts nine
 deliberate faults into a copy and requires all nine to be caught. `tools/verify/voicecatalogue/parse.sh` lifts
 `parseEntry`, `parseCatalog`, `speakable` and the preview out of `PiperVoices.kt`, compiles them, and reads the asset
-with the app's own parser: 228 entries parsed, 222 offered, each with two files, a size, a sha256, our base and an
+with the app's own parser: 228 entries parsed, 224 offered, each with two files, a size, a sha256, our base and an
 absolute preview, and each marker reading back as the same voice -- then breaks the catalogue four ways and requires
 each to fail.
 
