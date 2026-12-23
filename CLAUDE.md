@@ -9,6 +9,66 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## THE ACCESSIBILITY FRAMEWORK, AUDITED: WHAT IS HAND-WRITTEN AND WHY IT STAYS (owner, 2026-12-23)
+The owner asked for the framework to be re-read against the current platform: *"agar accessibility framework mein kuchh naya
+aaya hai to update karo ... jo hum haath se likh rahe hain jo naya API ab karta hai"* (12:21, 226834576), with minSdk fixed
+at 24. Read the code first, then the platform's own API diffs, not the other way round.
+
+**THE SCOPE, because the question assumed otherwise: there is no AccessibilityService and there never was.** The app's main
+source contains **zero** references to `android.view.accessibility`: no `AccessibilityManager`, no `AccessibilityEvent`, no
+`AccessibilityNodeInfo`. Text reaches the engine through `TextToSpeechService.onSynthesizeText`, never through an a11y
+service, and an AccessibilityService was considered and NOT used (2026-11-12, with MediaSession and a battery
+exemption: a notification was the mechanism chosen instead). So the app's accessibility surface is its own
+Compose UI, and "the platform API" for it is Compose semantics running on androidx's own delegate. That is why the audit
+found almost nothing to adopt: the framework underneath is not the app's to call.
+
+**THE SIX HAND-WRITTEN PIECES, each with the platform API that would replace it and why it cannot.**
+
+| piece | where | the platform API | level | why it stays |
+|---|---|---|---|---|
+| the accessible NAME, with the visible label silenced (INVARIANTS #7) | every control | `contentDescription` | 4 | a merged node that has children carries no name of its own for a reader that looks only at the focused node |
+| the switch's On/Off `stateDescription` | `SettingSwitch` | Compose's own event, `CONTENT_CHANGE_TYPE_CHECKED` | event 36, `setStateDescription` 30 | **see below: hand-written BECAUSE of API 36** |
+| the dropdown's Expanded/Collapsed `stateDescription` | `LabeledDropdown` | `CONTENT_CHANGE_TYPE_EXPANDED` | 36 | material3's `expandable` states it only on its SecondaryEditable anchor, and Compose has expand/collapse ACTIONS but no expanded STATE property (checked in the current `androidx.compose.ui.semantics` reference) |
+| `SilentText`, the label DRAWN with TextMeasurer | buttons, tabs, menu items | `clearAndSetSemantics`, `hideFromAccessibility()` | Compose 1.8.0 | every `Text` is a layout node with a semantics node even when cleared, so the control has a child and the delegate hangs the role and the name on FAKE children; `hideFromAccessibility` is for occlusion and does not remove the child (its own doc points at `clearAndSetSemantics`, which was already tried) |
+| `collectionItemInfo` on a list row | Configuration, PerApp | `CollectionItemInfo` | 19 | no component sets it on a lazy item or a menu item |
+| the slider's "100 of 500" | `ValueSlider` | `stateDescription` | 30 | the library's only fallback is a percentage, and 100 on Speed is the engine's rate, not 20 per cent |
+
+**THE SWITCH'S `stateDescription` IS HAND-WRITTEN BECAUSE OF API 36, NOT DESPITE IT. Do not delete it as redundant.**
+Compose 1.11+ reports a toggle change with `CONTENT_CHANGE_TYPE_CHECKED`, which is an **API 36** constant: API 24 to 35 and
+every TalkBack build that does not know it drop the event, and TalkBack's click rule says nothing for a node that already has
+a state description. So on the owner's phone the switch went silent (2026-10-07), and the hand-written line is what puts back
+a `STATE_DESCRIPTION` change, which every TalkBack speaks. `setStateDescription` itself is API 30, so below that the state
+word has no channel and the switch falls back to Compose's checked state. Verified against
+`developer.android.com/sdk/api_diff/36/changes/android.view.accessibility.AccessibilityEvent`, which lists
+`CONTENT_CHANGE_TYPE_CHECKED` (with `_EXPANDED` and `_SUPPLEMENTAL_DESCRIPTION`) as ADDED at 36.
+
+**ON THE ANNOUNCEMENT APIs THE APP IS A YEAR AHEAD OF THE PLATFORM, not behind it.** The same API 36 diff deprecates
+`TYPE_ANNOUNCEMENT`, and `View.announceForAccessibility` with it. This app banned both on 2026-08-13 and `invariants.sh` #5
+fails the build on the string. The three semantic alternatives Google names for them, descriptive labels, window and pane
+titles, and live regions, are all in use here already.
+
+**API 37 ADDS NOTHING THIS APP CAN USE, read off the diffs rather than recalled.** `AccessibilityEvent` gained
+`getTextChangeTypes` plus `TEXT_CHANGE_TYPE_COMMITTED_BY_IME` and friends, and `CONTENT_CHANGE_TYPE_SORT_DIRECTION`;
+`AccessibilityNodeInfo` gained `get/setSelection`, `getStructuredDataInfo` and `setExtraRenderingInfo`. Every one is a channel
+for an accessibility SERVICE or an IME to describe its own UI. `AccessibilityManager` has no API 37 diff at all.
+
+**THE ONE REAL GAP: `getRecommendedTimeoutMillis` is never read.** The app's only timed UI is the Toast (27 call sites in
+8 files), which is also its only "something happened" channel: the slider's value, every delete confirmation, every refusal.
+`AccessibilityManager.getRecommendedTimeoutMillis` (API 29) is the API for exactly that, and a Toast cannot be given a
+duration past `LENGTH_SHORT`/`LENGTH_LONG`, so honouring it needs an in-app message surface rather than a one-line change.
+TalkBack users are unaffected either way, because TalkBack reads a Toast as it arrives; the people who lose the message are
+those using "Time to take action" and low-vision users reading it on screen. **OPEN, not done.**
+
+**OPEN: the tab labels do not follow the font scale, and the obvious fix is not available.** `MainTab` auto-sizes its
+label between 6.sp and the style size so four labels fit a fixed quarter-width tab. Measured (Arial metrics and DejaVu, both
+wider than Roboto, so the numbers are conservative), the largest size at which the longest word, "Configuration", stays on
+one line is: 320dp 12.5sp at scale 1.0, 9.6sp at 1.3, 6.2sp at 2.0; 393dp 15.4sp, 11.9sp, 7.7sp. So the label is drawn at
+roughly the SAME pixel size at 200 per cent as at 100 per cent, and at the narrow end slightly smaller. A scrollable tab row
+is NOT the answer, and the reason is already recorded where it belongs, in the comment above `PrimaryTabRow` in
+`MainActivity.kt` (2026-12-03, with 2026-08-19 behind it): read it there rather than here, and do not re-litigate it. Three
+options went to the owner on 2026-12-23: icon-only tabs above a font-scale threshold, shorter visible labels, or accepting
+it. **Owner's call, nothing changed.**
+
 ## THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22)
 The owner asked for the Piper engine to be properly good on Android and for the reading itself to be right in Hindi and
 English, then for a library to do the job wherever one already does it: *"wherever a library or component already does
