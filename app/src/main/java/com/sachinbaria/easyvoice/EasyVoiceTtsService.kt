@@ -6594,11 +6594,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallWhenBound: " + ex.toString())
             }
         }
-        @JvmStatic fun restoreForegroundFromScreen(ctx: android.content.Context) {
+        // THE ONE PLACE A SCREEN'S RESUME IS HANDLED (2026-12-23). A cold open made three onStartCommands
+        // for one moment - MainActivity's recallWhenBound, EngineFinder.mainScreen's visible-moment start,
+        // and restoreForegroundFromScreen - and every later return made two. Now there is one function, and
+        // what it does is exactly what happened before, not more:
+        //   * notification switch ON: one visible-moment start per resume (that is the start that confers
+        //     while-in-use), and the foreground is put up on the instance already there instead of asking
+        //     for a second start;
+        //   * notification switch OFF: NO start from here. That start stays where it already was - the main
+        //     screen's own visible moment (EngineFinder.mainScreen) - so a screen that never started the
+        //     service still does not. Widening it to every screen would be a behaviour change nobody asked
+        //     for, and this function is named for where it is called, not for how wide it reaches.
+        @JvmStatic fun screenInFront(ctx: android.content.Context) {
             if (!showNotificationFlag) return
-            val service = running?.get()
-            if (service != null && service.isForegroundActive()) return
-            applyForegroundSetting(ctx)
+            startFromVisibleMoment(ctx)
+            val service = running?.get() ?: return
+            if (service.destroyed || service.isForegroundActive()) return
+            service.onMainThread {
+                // A screen in front is allowed to start it, so an earlier refusal
+                // is cleared here, as onStartCommand clears it for a screen's start.
+                service.foregroundRefused = false
+                if (!service.isForegroundActive()) service.startForegroundIfPossible()
+            }
         }
         // Every scan ends here, whichever screen or service started it.
         @JvmStatic fun scanFinished() {

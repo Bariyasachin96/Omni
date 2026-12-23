@@ -598,9 +598,10 @@ object EngineFinder {
             applyHeld()
             val ctx = appContext ?: (owner as? Context)?.applicationContext
             // THE APP IS ON SCREEN: start the service here, where the platform counts it as a while-in-use
-            // start (see startFromVisibleMoment). Additive - every other start stays until a device measurement
-            // says otherwise.
-            if (ctx != null) try { EasyVoiceTtsService.startFromVisibleMoment(ctx) } catch (_: Throwable) {}
+            // start (see startFromVisibleMoment). This is the ONLY start a resume makes while the notification
+            // switch is OFF; with it ON the screen's own entry point (EvActivity.onResume -> screenInFront)
+            // makes that start, and doing it here too is what made a cold open start the service twice.
+            if (ctx != null && !EasyVoiceTtsService.showNotificationFlag) try { EasyVoiceTtsService.startFromVisibleMoment(ctx) } catch (_: Throwable) {}
             if (ctx != null) scanIfOwed(ctx, when {
                 back -> "the app came back from installing voices"
                 scanFlow.value.applied == 0 -> "the app is open and no scan has finished in this process"

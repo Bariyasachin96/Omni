@@ -66,9 +66,10 @@ abstract class EvActivity : ComponentActivity() {
     // TalkBack is what starts Easy Voice -- after a reboot, an update, a kill --
     // unless battery optimization is off; a screen in front is allowed to start
     // it. Before, only switching the setting started it again. One field read
-    // when it is already running. See EasyVoiceTtsService.restoreForegroundFromScreen.
+    // when it is already running. This is also the visible-moment start, so it is
+    // one call per resume, not two: see EasyVoiceTtsService.screenInFront.
     override fun onResume() {
         super.onResume()
-        EasyVoiceTtsService.restoreForegroundFromScreen(this)
+        EasyVoiceTtsService.screenInFront(this)
     }
 }
