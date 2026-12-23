@@ -363,9 +363,53 @@ object PiperEngine {
         val started = android.os.SystemClock.uptimeMillis()
         val split = PiperVoices.splitInfo(ctx, key)
         val made = if (split != null) {
-            val encoder = createSession(PiperVoices.encoderFile(ctx, key), speakingThreads())
-            val decoder = try { createSession(PiperVoices.decoderFile(ctx, key), speakingThreads(), keepWorkingMemory = true) } catch (ex: Throwable) { encoder.close(); throw ex }
-            Loaded(key, config, null, encoder, decoder, split, decoderKeepsMemory = true)
+            // THE TWO HALVES ARE TWO INDEPENDENT MODELS, SO THEY ARE OPENED TOGETHER
+            // (2026-12-23, measured). A cold first word was 475 ms on API 30 and 752 ms
+            // on API 34, and 87% of it was this load - while everything the synthesiser
+            // does warm is 40-150 ms. The encoder and the decoder share nothing at open
+            // time: each reads its own file, parses its own graph and registers its own
+            // kernels. Opened one after the other that work is added; opened together it
+            // overlaps, and the load costs the longer of the two instead of both. Nothing
+            // about the sessions themselves changes: same files, same options, same
+            // threads, and either failing closes the other and throws as before.
+            val encoderFile = PiperVoices.encoderFile(ctx, key)
+            val decoderFile = PiperVoices.decoderFile(ctx, key)
+            val enc = arrayOfNulls<OrtSession>(1)
+            val dec = arrayOfNulls<OrtSession>(1)
+            val encMs = longArrayOf(-1L)
+            val decMs = longArrayOf(-1L)
+            val failed = arrayOfNulls<Throwable>(1)
+            val encoderThread = Thread({
+                val t = System.nanoTime()
+                try {
+                    enc[0] = createSession(encoderFile, speakingThreads())
+                    encMs[0] = (System.nanoTime() - t) / 1_000_000L
+                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
+            }, "EasyVoicePiperEncoder")
+            val decoderThread = Thread({
+                val t = System.nanoTime()
+                try {
+                    dec[0] = createSession(decoderFile, speakingThreads(), keepWorkingMemory = true)
+                    decMs[0] = (System.nanoTime() - t) / 1_000_000L
+                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
+            }, "EasyVoicePiperDecoder")
+            val wallStart = System.nanoTime()
+            encoderThread.start()
+            decoderThread.start()
+            encoderThread.join()
+            decoderThread.join()
+            val wallMs = (System.nanoTime() - wallStart) / 1_000_000L
+            val problem = synchronized(failed) { failed[0] }
+            if (problem != null) {
+                try { enc[0]?.close() } catch (_: Throwable) {}
+                try { dec[0]?.close() } catch (_: Throwable) {}
+                throw problem
+            }
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "piper load " + key + ": wall " + wallMs + " ms, encoder " + encMs[0] +
+                    " ms, decoder " + decMs[0] + " ms; one after the other would be " +
+                    (encMs[0] + decMs[0]) + " ms")
+            Loaded(key, config, null, enc[0], dec[0], split, decoderKeepsMemory = true)
         } else {
             val model = PiperVoices.modelFile(ctx, key)
             if (!model.isFile) return null

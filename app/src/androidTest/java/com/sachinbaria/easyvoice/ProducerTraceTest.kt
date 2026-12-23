@@ -116,6 +116,17 @@ class ProducerTraceTest {
                 speak(name + "-" + round, text, 4 * 60 * 1000)
             }
         }
+
+        // A SECOND COLD LOAD, WITH THE FILES ALREADY IN THE PAGE CACHE. The first
+        // one reads 60 MB of model from the emulator's disk for the first time in
+        // this process; this one does not, so the difference between the two is
+        // what the disk costs and what the load itself costs. Without it, a change
+        // to how the load is done could be credited with the page cache's work.
+        PiperEngine.trim()
+        Thread.sleep(300)
+        SynthTrace.clear()
+        log("== cold label, second load (page cache warm)")
+        speak("cold-label-2", texts.getValue("label"), 2 * 60 * 1000)
         SynthTrace.on = false
         PiperEngine.release(1L)
     }
