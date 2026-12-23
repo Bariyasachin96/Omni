@@ -14,10 +14,15 @@ python3 "$ROOT/tools/verify/make_core_inc.py" --source "$ROOT/app/src/main/cpp/t
 cp "$HERE/cpp.cpp" "$WORK/"
 (cd "$WORK" && g++ ${EV_CXXFLAGS:--O2} -std=c++17 -I. -I"$ROOT/app/src/main/cpp/cld2_src/public" -I"$ROOT/app/src/main/cpp/cld2_src/internal" -o cpp cpp.cpp)
 echo "2/3  the Kotlin (kotlinc)"
+# THE COMPILE MUST BE ABLE TO FAIL (2026-12-23): "| grep -v warning || true" made a harness that stopped
+# compiling exit 0, and the compile gate counted it as built.
 JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/spans.jar" \
     "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/UnicodeData.kt" \
     "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/Spans.kt" \
-    "$HERE/kotlin/Driver.kt" 2>&1 | grep -vE "^(warning:|Picked up)" || true
+    "$HERE/kotlin/Driver.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
+grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 echo "3/3  comparing over every code point and the mixed corpus"
 python3 "$HERE/gen.py" > "$WORK/cases.txt"
 "$WORK/cpp" < "$WORK/cases.txt" > "$WORK/cpp.out"

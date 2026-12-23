@@ -107,6 +107,29 @@ pieces = [p.replace("PiperText.prepare(spoken, localeOfVoice(key, config))", "sp
 if not any("private fun phonemize(" in p and "PiperText.prepare" not in p for p in pieces):
     sys.exit("gen.py: phonemize no longer calls PiperText.prepare -- update this lift")
 
+# THE PINYIN FRONTEND IS NOT LIFTED (2026-12-23). phonemize gained a "pinyin" branch that reads the app's
+# own phrase dictionary -- Pinyin.Phrases.load over an asset stream, cached in a private field -- and the
+# lift emitted it as written. The object this script writes has never had that field, so the harness
+# stopped compiling on `zhPhrases`: a lift break that says nothing about what the harness measures, which
+# compares the eSpeak and text frontends only. The branch is replaced by a throw that names why, so a
+# pinyin voice reaching this harness fails loudly instead of comparing nothing.
+def drop_pinyin(text):
+    start = text.find('if (config.phonemeType == "pinyin") {')
+    if start < 0:
+        return text, False
+    end = text.find("\n        }\n", start)
+    if end < 0:
+        sys.exit("gen.py: the pinyin branch of phonemize has no closing brace where this shim expects one")
+    return (text[:start] +
+            'if (config.phonemeType == "pinyin") throw IllegalStateException("the pinyin frontend is not' +
+            ' lifted: this harness compares the eSpeak and text frontends")\n' +
+            text[end + len("\n        }\n"):]), True
+
+pieces = [(drop_pinyin(p)[0] if "private fun phonemize(" in p else p) for p in pieces]
+if not any("private fun phonemize(" in p and "zhPhrases" not in p and 'phonemeType == "pinyin"' in p
+           for p in pieces):
+    sys.exit("gen.py: the pinyin branch of phonemize is still lifted -- update this shim")
+
 
 # THE STAND-IN'S SHAPE COMES FROM THE APP'S OWN Request (2026-12-23). It used to be
 # `class Request(val order: Long)`, and the day the producer's change made the lifted code read
@@ -152,6 +175,16 @@ typealias Context = Any
 """)
     fh.write(native + "\n\n")
     fh.write("object PiperVoices {\n" + phoneme_type + "\n    class SplitInfo(val peak: Float, val float16: Boolean)\n}\n\n")
+    # THE PINYIN FRONTEND IS NOT LIFTED (2026-12-23). A lifted function asks Pinyin.GROUP_END, the app's
+    # const val of the characters that end a pinyin group. The harness compares the eSpeak and text
+    # frontends, so the property is a stand-in that THROWS when read: it compiles, and a pinyin voice
+    # reaching this harness fails loudly instead of being grouped by a made-up table.
+    fh.write("""object Pinyin {
+    // Stand-in, not the app's: see tools/verify/piper/gen.py (the pinyin frontend is not lifted).
+    val GROUP_END: String get() = throw IllegalStateException("the pinyin frontend is not lifted: this harness compares the eSpeak and text frontends")
+}
+
+""")
     fh.write("object PiperEngine {\n")
     fh.write("""    // Stand-ins: eSpeak NG is started by the harness, nothing is stopped, one
     // environment.

@@ -36,7 +36,10 @@ rm -rf "$WORK"; mkdir -p "$WORK/java" "$WORK/gates"
 echo "1/4  building the AutoTTS reference (javac)"
 cp "$ROOT"/tools/verify/scriptfamily/java/*.java "$WORK/java/"
 cp "$HERE"/java/*.java "$WORK/java/"
-(cd "$WORK/java" && JAVA_HOME="$JH" PATH="$JH/bin:$PATH" javac -encoding UTF-8 -nowarn *.java 2>&1 | grep -vE "^(Note:|Picked up)" || true)
+# THE COMPILE MUST BE ABLE TO FAIL (2026-12-23): both compiles here ended in "|| true", so a harness that
+# stopped compiling exited 0 and the compile gate counted it as built.
+(cd "$WORK/java" && JAVA_HOME="$JH" PATH="$JH/bin:$PATH" javac -encoding UTF-8 -nowarn *.java > "$WORK/javac.log" 2>&1 \
+   || { cat "$WORK/javac.log"; exit 1; })
 
 echo "2/4  sweeping a.java: every family, and each gate family on its own"
 JAVA_HOME="$JH" PATH="$JH/bin:$PATH" java -cp "$WORK/java" FamDump > "$WORK/fam.txt"
@@ -70,7 +73,10 @@ echo "5/5  compiling the Kotlin side and comparing"
 JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/family.jar" \
     "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/FamiliesData.kt" \
     "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/Families.kt" \
-    "$HERE/kotlin/Driver.kt" 2>&1 | grep -vE "^(warning:|Picked up)" || true
+    "$HERE/kotlin/Driver.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
+grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
 bad=0
 added=0

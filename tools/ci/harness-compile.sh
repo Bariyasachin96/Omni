@@ -117,6 +117,48 @@ for r in tools/verify/*/run.sh; do
   fi
 done
 
+# A COMPILE THAT CANNOT REPORT A FAILURE IS NOT A COMPILE (2026-12-23). Five harnesses added that night
+# ended their kotlinc line in "2>&1 | grep -v warning || true", so a harness that stopped compiling exited
+# 0 and the loop below counted it as built: the green-that-measured-nothing the guard above exists to stop,
+# one layer down. The shape is checked structurally, because it is a shape: a compiler invocation
+# (kotlinc, javac, g++) whose status is thrown away by "|| true".
+#
+# THE FILES THAT STILL DO IT ARE LISTED, as debt, in tools/ci/compile-mask-allowlist.txt - without that the
+# gate would fail on 56 harnesses that were green all along and block everything. The list may only shrink:
+# anything not on it fails here, and the count of listed files is printed on every run so the debt is
+# visible instead of assumed fixed.
+echo "== guard: a compile must be able to report its own failure"
+MASK_LIST=tools/ci/compile-mask-allowlist.txt
+masked_known=0
+for r in tools/verify/*/run.sh; do
+  wanted "$r" || continue
+  lines=$(awk -f tools/ci/masked-compile.awk "$r")
+  if [ -z "$lines" ]; then
+    if grep -qx "$r" "$MASK_LIST" 2>/dev/null; then
+      echo "::warning::$r no longer masks its compile; remove it from $MASK_LIST so the list keeps shrinking."
+    fi
+    continue
+  fi
+  if grep -qx "$r" "$MASK_LIST" 2>/dev/null; then
+    masked_known=$((masked_known + 1))
+    continue
+  fi
+  fail=1
+  fails+=("$r: its compile swallows a failure (line $(printf '%s\n' "$lines" | head -1))")
+  echo "FAIL masked  $r"
+  for l in $lines; do
+    echo "             line $l: the compile's own status is thrown away by '|| true', so a harness that"
+    echo "             stops compiling still exits 0 and would be counted as built."
+  done
+  echo "             Run the compiler into a log and fail on its status, as tools/verify/piper/run.sh does:"
+  echo '               "$KOTLINC" ... > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }'
+  echo '               grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true'
+done
+if [ "$masked_known" -gt 0 ]; then
+  echo "::warning::$masked_known harness(es) still mask their compile - see $MASK_LIST. The list may only shrink."
+fi
+echo "             $masked_known listed, 0 unlisted"
+
 echo "== build: every harness's own build step, run.sh stopping at EV_COMPILE_ONLY"
 for r in tools/verify/*/run.sh; do
   wanted "$r" || continue
