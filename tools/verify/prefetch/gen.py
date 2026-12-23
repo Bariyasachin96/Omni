@@ -40,7 +40,7 @@ def cls(name):
 # 2026-11-20: the split voice list carries its lookups (ParsedVoices,
 # parsedVoiceList; voiceEntries is one line of it), lifted as one piece.
 PARSED = "private class ParsedVoices(" in text
-FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "loadVoiceImpl",
+FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "loadVoiceImpl", "loadLanguageByVoice",
         "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if PARSED else ["voiceEntries"]) + ["parseVoiceNameAsLocale", "parseVoiceNameAsLocaleUncached",
         "isSameEnginePkg", "normPkg", "nullableIso3", "nullableIso3Country", "localeIso3", "localeMatches", "localeMatchesParams",
         "languageDiffersFromParams"]

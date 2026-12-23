@@ -109,6 +109,18 @@ object EngineFinder {
     // stays in it, as it does in memory until the next scan.
     var known: Map<String, List<Voice>> = emptyMap()
     fun knownVoice(pkg: String, name: String): Voice? = known[pkg]?.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    // THE CHOOSER (2026-12-23). Every language left on *Default now goes through the app's
+    // EngineFinder.bestVoiceFor, which ranks the scan's record (not network-required, highest quality, lowest
+    // latency, then name) and hands the winner to setVoice. THIS IS A FAKE, NOT A LIFT: this harness's Voice
+    // carries a name and a locale and nothing else, and these arms measure which call the load path makes and
+    // what it does when that call fails - not which voice the ranking picks. So it takes the first voice in the
+    // language, and says so here rather than looking like the app's own function.
+    fun bestVoiceFor(pkg: String, l: Locale): Voice? {
+        val lang = try { l.isO3Language } catch (_: Exception) { return null }
+        return (known[pkg] ?: emptyList()).firstOrNull { v ->
+            (try { v.locale.isO3Language } catch (_: Exception) { null }) == lang
+        }
+    }
 }
 class LangEntry(val enginePkg: String, val localeTag: String, val variant: String)
 object LangStore {
