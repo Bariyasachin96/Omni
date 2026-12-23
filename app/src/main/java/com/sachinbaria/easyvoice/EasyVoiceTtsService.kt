@@ -625,20 +625,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     inner class EngineWrapper(pkgName: String) {
         val pkg: String = normPkg(pkgName)
-        // THE NAME AS ANDROID KNOWS IT, KEPT BESIDE THE NORMALISED ONE.
-        //
-        // `pkg` above is AutoTTS's own loose comparison key and every lookup in
-        // this file matches on it, so it must stay stripped. But it is NOT a
-        // package name any more: "_" is legal in an Android package and "com.x
-        // .my_tts" normalises to "com.x.mytts", which is not installed.
-        //
-        // restoreEngine used to hand `pkg` straight to the TextToSpeech
-        // constructor, and that is the SECOND way into the defect the init
-        // guards now catch: an engine name the system cannot resolve makes
-        // AOSP's initTts() fall through step 1 and bind the USER'S DEFAULT
-        // engine instead -- Easy Voice -- and report SUCCESS. So for any engine
-        // with an underscore in its package, every restore produced a client
-        // pointed back at us. Construct with this one; compare with the other.
+        // THE NAME AS ANDROID KNOWS IT, KEPT BESIDE THE NORMALISED ONE: construct a
+        // TextToSpeech with this, compare engines with `pkg`. `pkg` is stripped and
+        // is not a package name any more; the constructor needs the real one.
+        // See docs/CODE_NOTES.md.
         val rawPkg: String = pkgName
         var tts: TextToSpeech? = null
         var state: Int = 0
@@ -646,22 +636,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var voiceName: String = ""
         var localeSet: Boolean = false
         var listenerSet: Boolean = false
-        // TRUE means "the TextToSpeech client currently in `tts` has had our
-        // USAGE_ASSISTANCE_ACCESSIBILITY attributes installed on it". AutoTTS's
-        // k0.h is the same flag, but it is only ever set to true (AutoTtsService
-        // noexc:2052, :2130, :2438) and never cleared, which is wrong for a
-        // field that describes a client object AutoTTS itself replaces on
-        // restore. Cleared wherever `tts` is replaced -- see RestoreInitListener.
+        // True while the client in `tts` carries our USAGE_ASSISTANCE_ACCESSIBILITY
+        // attributes. Cleared wherever `tts` is replaced (RestoreInitListener).
         var audioAttrSet: Boolean = false
-        // ONE RESTORE PER EPISODE (owner, 2026-09-23) -- read restoreEngine.
+        // ONE RESTORE PER EPISODE (owner, 2026-09-23) -- read restoreEngine and
+        // docs/CODE_NOTES.md before changing any of these.
         //   restoring     a restore of THIS engine is in flight
-        //   restoreSpent  this episode's one restore has been used; only an
-        //                 event clears it (the engine spoke, its process came
-        //                 back, its package was updated, Easy Voice was chosen
-        //                 in the system's TTS settings)
-        //   processGone   our keep-alive binding saw the process die and has
-        //                 not seen it come back; a restore now would only wait
-        //                 for the same restart, so it waits for the event
+        //   restoreSpent  this episode's one restore is used; only an event clears it
+        //   processGone   the keep-alive binding saw the process die and not return
+        //   restoreWanted an event arrived mid-restore; a failed restore is made once more
+        //   needRetryUsed the language's one extra restore after a failed one is used
+        //   notInstalled  the package was gone when a restore's init never answered (J-21)
         @Volatile var restoring: Boolean = false
         @Volatile var restoreSpent: Boolean = false
         //   restoreSpentSecond  the SECOND and last restore of this episode has been used (G3, 2026-12-23).
@@ -675,37 +660,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 forgetClientState), so the stale-client question is asked once per client and never
         //                 once per utterance.
         @Volatile var voicesSeen: Boolean = false
-        //   restoreWanted an event that hands the restore back arrived WHILE a
-        //                 restore was in flight; if that restore fails, it is
-        //                 made once more instead of the event being lost
         @Volatile var restoreWanted: Boolean = false
-        //   needRetryUsed  the one extra restore a language may ask for after a
-        //                  restore FAILED with the engine's process up has been
-        //                  used. Given back with the restore by every event
-        //                  (rearmRestore), so it is at most two per episode.
         @Volatile var needRetryUsed: Boolean = false
-        //   notInstalled   the engine's package was gone when a restore's init
-        //                  never answered (J-21). Not a timeout: no restore is
-        //                  tried again until an event says it is back
-        //                  (rearmRestore clears it).
         @Volatile var notInstalled: Boolean = false
-        // The last locale this client refused while provably live (see
-        // setLanguageFailed). Describes the client, so forgetClientState clears it.
+        // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
+        // a load of the same language ends it (loadSucceeded). Set by
+        // setLanguageFailed. See docs/CODE_NOTES.md.
+        //   refusedLocale  the last locale this client refused while provably live
+        //   refusedLasting waiting will not end it: voices exist, none for that language
+        //   refusedIso3   the refused locale's ISO3, so another spelling is recognised
+        //   refusedWhy    what the engine said when it first refused
         @Volatile var refusedLocale: String? = null
-        // That refusal would not end by waiting (Invert TTS, failureIsLasting):
-        // the engine lists voices and none installed for that language. False
-        // while it has no voices at all yet (still loading them) or one for it.
         @Volatile var refusedLasting: Boolean = false
-        // The refused locale's ISO3 language, so a success of the same language
-        // in another spelling (a voice's hi_IN against a refused hin_IND) is
-        // recognised by loadSucceeded.
         @Volatile var refusedIso3: String? = null
-        // WHAT THE ENGINE ITSELF SAID WHEN IT FIRST REFUSED (owner's log,
-        // 2026-11-25). The refusal above is asked about once, so every later
-        // failure of that language logged only "again -- kept" -- and a log
-        // switched on after the first refusal (the owner's, after an update)
-        // never showed the engine's own answers at all. Kept with the refusal,
-        // printed with every repeat and in the "Logging on" summary.
         @Volatile var refusedWhy: String? = null
         // A LOAD OF THAT LANGUAGE SUCCEEDED ON THIS CLIENT (2026-11-21). The
         // refusal above is cached so a language the engine refuses does not pay

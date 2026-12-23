@@ -430,3 +430,76 @@ Google TTS mar jata hai, vo bind hi nahin ho pata"*.
   price of never calling it back before we hold anything, and it is the right way
   round: late speech is recoverable, an engine torn down under its own sentence is
   not.
+
+### The engine pool: one client per engine, and what its fields mean
+
+`EngineWrapper` holds one `TextToSpeech` client per installed engine. `state == 2`
+means ready. These are the fields that describe one client, and the two reasons
+they exist in the shapes they do.
+
+**Decisions**
+
+- **`rawPkg` beside `pkg`.** `pkg` is AutoTTS's own loose comparison key: every
+  lookup in this file matches on it, so it must stay stripped. But it is NOT a
+  package name any more: `_` is legal in an Android package, and `com.x.my_tts`
+  normalises to `com.x.mytts`, which is not installed. Construct a
+  `TextToSpeech` with `rawPkg`; compare engines with `pkg`.
+- **`audioAttrSet` is ours, and it is cleared.** True means "the client currently
+  in `tts` has had our `USAGE_ASSISTANCE_ACCESSIBILITY` attributes installed on
+  it". It is cleared wherever `tts` is replaced, in `RestoreInitListener`.
+- **One restore per episode (owner, 2026-09-23).** Read `restoreEngine` before
+  changing any of the six flags:
+  - `restoring` a restore of THIS engine is in flight.
+  - `restoreSpent` this episode's one restore has been used. Only an event
+    clears it: the engine spoke, its process came back, its package was updated,
+    or Easy Voice was chosen in the system's TTS settings.
+  - `processGone` our keep-alive binding saw the process die and has not seen it
+    come back. A restore now would only wait for the same restart, so it waits
+    for the event.
+  - `restoreWanted` an event that hands the restore back arrived WHILE a restore
+    was in flight. If that restore fails, it is made once more instead of the
+    event being lost.
+  - `needRetryUsed` the one extra restore a language may ask for after a restore
+    FAILED with the engine's process up has been used. Given back with the
+    restore by every event (`rearmRestore`), so it is at most two per episode.
+  - `notInstalled` the engine's package was gone when a restore's init never
+    answered (J-21). Not a timeout: no restore is tried again until an event
+    says it is back, which `rearmRestore` clears.
+- **The refusal cache describes the client**, so `forgetClientState` clears it.
+  `refusedLocale` is the last locale this client refused while provably live,
+  set by `setLanguageFailed`; `refusedLasting` says waiting will not end that
+  refusal (the engine lists voices and none installed for that language, and is
+  false while it has no voices at all yet or one for it); `refusedIso3` is the
+  refused locale's ISO3 language so that a success of the same language in
+  another spelling (a voice's `hi_IN` against a refused `hin_IND`) is recognised
+  by `loadSucceeded`; `refusedWhy` is what the engine itself said when it first
+  refused.
+
+**Traps**
+
+- **The constructor defect.** `restoreEngine` used to hand `pkg` straight to the
+  `TextToSpeech` constructor, and that is the SECOND way into the defect the init
+  guards catch: an engine name the system cannot resolve makes AOSP's `initTts()`
+  fall through step 1 and bind the USER'S DEFAULT engine instead, Easy Voice, and
+  report SUCCESS. So for any engine with an underscore in its package, every
+  restore produced a client pointed back at us. Hence `rawPkg`.
+- **Do not copy AutoTTS's flag.** AutoTTS's `k0.h` is the same `audioAttrSet`,
+  but it is only ever set to true (`AutoTtsService` noexc:2052, :2130, :2438) and
+  never cleared, which is wrong for a field that describes a client object
+  AutoTTS itself replaces on restore.
+- **Why `refusedWhy` is kept at all (owner's log, 2026-11-25).** The refusal
+  above is asked about once, so every later failure of that language logged only
+  "again -- kept", and a log switched on after the first refusal (the owner's,
+  after an update) never showed the engine's own answers at all. It is kept with
+  the refusal, printed with every repeat, and in the "Logging on" summary.
+- **The refusal cache must not outlive the refusal (2026-11-21).** It is cached
+  so that a language the engine refuses does not pay a `getVoices` marshal per
+  chunk: "the same answer from the same client until that client is replaced or
+  its process dies". It was not. An engine that refused while it was still
+  loading its voices (a cold start), or before its voice data was downloaded,
+  later loads that language, and the refusal stayed. The next failure of that
+  language on this client then skipped the probe, so a dead client was "kept"
+  instead of restored, and reused the old "lasting", with which Invert TTS moves
+  the language off that engine for good. A success is the engine's own answer
+  that the refusal is over. Another language's success leaves it alone, and that
+  is what keeps the marshal off mixed text.
