@@ -3,11 +3,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecordingConfiguration
-import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
@@ -88,14 +86,14 @@ import androidx.core.content.getSystemService
 object PhoneSpeakerRoute {
     private val lock = Any()
     private var requested = false
-    // When the request was last made (elapsedRealtime), for the log only: from
-    // Android 15 AudioDeviceBroker checks the requesting app's activity 6 s after a
-    // request (CHECK_CLIENT_STATE_DELAY_MS), so a route lost about 6 s after every
-    // request says the empty player is not counted on that phone.
+    // When the request was last made (elapsedRealtime), for the log only: AudioDeviceBroker
+    // re-checks the requesting app's activity 6 s after a request
+    // (setForceCommunicationClientStateAndDelayedCheck / CHECK_CLIENT_STATE_DELAY_MS), so a route
+    // lost about 6 s after every request means the app was not counted as playing on that phone.
+    // That line is the diagnostic for the device check now that there is no empty player.
     @Volatile private var askedAt = 0L
     private var watching = false
     private var appContext: Context? = null
-    private var keeper: AudioTrack? = null
     // The listeners and their thread (Android 13+ only, made when watching starts).
     private var watch: Watch33? = null
 
@@ -135,27 +133,20 @@ object PhoneSpeakerRoute {
             val speaker = if (want) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else null
             if (want && !requested) {
                 if (speaker != null) {
-                    // From Android 14 the request counts only while this app plays (AOSP 43e951b21d7d: an
-                    // idle app's routing request is ignored), so the empty player starts first and it counts
-                    // the moment it arrives. Deleting the keeper does not simplify this, it silently stops it.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        try { startKeeper(speaker) }
-                        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the empty player did not start: " + ex.toString()) }
-                    }
+                    // An idle app's request is honoured at once and re-checked six seconds later
+                    // (AudioDeviceBroker.addCommunicationRouteClient / setForceCommunicationClientStateAndDelayedCheck,
+                    // CHECK_CLIENT_STATE_DELAY_MS; isActive() = privileged || recording || playing). While we speak we
+                    // are playing, so the route holds. It is no longer propped open while we are silent: the owner had
+                    // the empty player removed (2026-12-23), and a route lost about six seconds after a request is the
+                    // first thing to look for on a phone where that matters. Device check, not build check.
                     requested = am.setCommunicationDevice(speaker)
                     if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
                 }
-                if (!requested) stopKeeper()
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
             } else if (!want && requested) {
                 am.clearCommunicationDevice()
                 requested = false
-                stopKeeper()
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" }
-            } else if (requested && speaker != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // The request stands: the empty player must still be started (the audio
-                // server restarting kills it).
-                startKeeper(speaker)
             }
         }
     }
@@ -203,7 +194,6 @@ object PhoneSpeakerRoute {
                     return
                 }
                 val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startKeeper(speaker)
                 requested = am.setCommunicationDevice(speaker)
                 if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
@@ -323,58 +313,4 @@ object PhoneSpeakerRoute {
     // The listener's "no communication device" (it may hand over null).
     private const val NONE = -1
 
-    private fun keeperPlaying(): Boolean {
-        val old = keeper ?: return false
-        return old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING
-    }
-
-    // Starts the empty player if it is not started already. DO NOT DELETE THIS AS DEAD CODE: an idle app's
-    // setCommunicationDevice request is ignored by the platform. AOSP "AudioDeviceBroker: ignore communication
-    // route requests by idle apps" (Eric Laurent, June 2023, bug 286545833): "Monitor playback and recording
-    // activity for apps in the communication clients stack. If the client is not the audio mode owner or not
-    // privileged, do not take its routing request into account. The inactive client remains in the stack."
-    // (https://android.googlesource.com/platform/frameworks/base/+/43e951b21d7d%5E%21/)
-    // The two other ways to count are owning MODE_IN_COMMUNICATION, which as a screen reader would change how
-    // every other app on the phone routes its own audio, and MODIFY_PHONE_STATE, which we do not hold. So this
-    // empty track is the documented way for us to be playing. Device check, not build check: speech from the
-    // speaker, and from a headset when one is connected.
-    // It is never written to, so ITS RATE CANNOT COLOUR ANYTHING - and it is not a bare number either (owner,
-    // 2026-12-23: "remove the 16 kHz line itself"). The rate asked for is the one the platform reports for this
-    // output; if the platform does not answer, the track is not made at all rather than made at a number we
-    // invented.
-    private fun startKeeper(speaker: AudioDeviceInfo) {
-        if (keeperPlaying()) return
-        stopKeeper()
-        val rate = try { speaker.sampleRates.firstOrNull { it > 0 } } catch (_: Throwable) { null }
-        if (rate == null || rate <= 0) {
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "keeper: the platform reported no sample rate for this output; not making the track" }
-            return
-        }
-        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setAudioFormat(AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(rate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(min, 2048))
-            .build()
-        try {
-            // On the phone speaker from the start: the empty player never wakes Bluetooth.
-            track.setPreferredDevice(speaker)
-            track.play()
-        } catch (ex: Throwable) {
-            track.release()
-            throw ex
-        }
-        keeper = track
-    }
-
-    private fun stopKeeper() {
-        keeper?.let { try { it.release() } catch (_: Throwable) {} }
-        keeper = null
-    }
 }

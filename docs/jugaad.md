@@ -1159,7 +1159,14 @@ speaker while media stays on Bluetooth.
 speaker". The entry stays open only as a watch: if a future Android exposes the
 strategy route, this file goes.
 **Risk** high to touch (it is the owner's feature), low to leave.
-**State** NOT A JUGAAD TODAY — kept here so the trick is never "cleaned up"
+**Removed 2026-12-23** on the owner's word (*"the empty one -- remove that as well. There is no
+need for it"*), after reading AudioDeviceBroker's own source: an idle client's request is honoured
+at once and re-checked after 6 s, and `isActive()` is `privileged || recording || playing`, so the
+track never bought more than the 6 s grace. The route now holds while we speak. **Device check
+owed**: speaker with no headset, and headset when one is connected; if the route misbehaves there,
+the entry reopens with that reason at the line. invariants.sh #36 now fails if an AudioTrack comes
+back into the file.
+**State** REMOVED (2026-12-23); the reason is written at the line in `PhoneSpeakerRoute.kt`.
 
 ### J-27 — The Test sentence is read through a hidden activity intent
 **Where** `VoiceRows.kt:274-300` (the reasoning) and `:327-334` (`intentFor`),

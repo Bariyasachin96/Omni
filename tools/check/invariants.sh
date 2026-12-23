@@ -523,7 +523,12 @@ fails = []
 reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
 if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
     fails.append("the reset does not ask about a stop that came before it")
-if not re.search(r"if \(stoppedBeforeStart\) \{\s*val started = callback\?\.start\(", code):
+# The rate is the voice's own (owner, 2026-12-23: "remove the 16 kHz line itself"), so the answer
+# is asked for only once a rate is known; at an unknown rate there is nothing to start and the
+# utterance is stopped, which is what this path is for.
+m = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
+if not (m and "callbackRate <= 0" in m.group(1) and "callback?.start(callbackRate," in m.group(1)
+        and "TextToSpeech.ERROR" in m.group(1)):
     fails.append("a stop before the utterance is not answered by its callback")
 stop = blocks(code, "override fun onStop() {")
 inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
@@ -723,22 +728,22 @@ done
   && ok "#35 names come from LocaleDisplayNames, searches from NameSearch" \
   || bad "#35$f35"
 
-# --- 36. the phone speaker route's empty player stays empty -----------------
+# --- 36. the phone speaker route asks Android and answers its events --------
 # Owner, 2026-11-24: no silent sound ("lagatar awaaz bahane na pade") and no
-# calls from the speaking path ("Kahin per bhi call mat karo"). From Android 14
-# the request holds only while this app "plays", and a STARTED player counts
-# whether or not a sample flows (AudioPlaybackConfiguration.isActive). So the
-# player is started and never written to; a write is sound, a volume of 0 is
-# MUTED_BY_CLIENT_VOLUME (no longer counted), a loop is the rejected silent
-# track. It starts before the request so the request counts at once. Only the
-# switch (AdvancedScreen) and the service's onCreate call the feature.
+# calls from the speaking path ("Kahin per bhi call mat karo"). The empty player
+# that used to hold the request open is GONE (owner, 2026-12-23, twice: "there
+# is no need for it"); AudioDeviceBroker honours an idle app's request at once and
+# re-checks it after 6 s (addCommunicationRouteClient ->
+# setForceCommunicationClientStateAndDelayedCheck, isActive() = privileged ||
+# recording || playing), so while we speak the route holds and the request is
+# made again on Android's own events. This check now keeps the player OUT, so it
+# cannot come back as a "cleanup". Only the switch (AdvancedScreen) and the
+# service's onCreate call the feature.
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
-echo "$psr" | grep -qE '\.write\(|setVolume\(|setLoopPoints\(|MODE_STATIC' && f36="$f36 the empty player gets audio, a volume or a loop;"
-echo "$psr" | grep -q 'MODE_STREAM' || f36="$f36 the empty player is not a stream track;"
-keep=$(echo "$psr" | grep -n 'startKeeper(speaker)' | head -1 | cut -d: -f1)
+echo "$psr" | grep -q 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
 ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut -d: -f1)
-{ [ -n "$keep" ] && [ -n "$ask" ] && [ "$keep" -lt "$ask" ]; } || f36="$f36 the empty player does not start before the request;"
+[ -n "$ask" ] || f36="$f36 nothing asks for the speaker;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
 [ "$callers" = "AdvancedScreen.kt EasyVoiceTtsService.kt " ] || f36="$f36 called from: $callers;"
 [ "$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | grep -c 'PhoneSpeakerRoute\.')" = 1 ] || f36="$f36 the service calls it more than once (only onCreate may);"
@@ -758,7 +763,7 @@ echo "$re" | grep -q 'if (!immediate) {' || f36="$f36 a device change is answere
 echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }' \
   || f36="$f36 a device change is answered at once;"
 [ -z "$f36" ] \
-  && ok "#36 the phone speaker route's player stays empty; only the switch and onCreate call it; the request comes back" \
+  && ok "#36 the phone speaker route has no player of its own; it asks for the speaker and answers Android's events" \
   || bad "#36$f36"
 
 # --- 37. the screen reader is recalled only once Easy Voice holds its engines --

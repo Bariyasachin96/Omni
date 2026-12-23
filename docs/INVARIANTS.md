@@ -1679,12 +1679,19 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
 - `PhoneSpeakerRoute` alone decides: switch on, Android 13+, and a Bluetooth media output connected -> the built-in
   speaker is the communication device (Android then routes accessibility audio there); anything else -> cleared.
   It reads and changes no other setting (not Keep alive, not the accessibility stream).
-- From Android 14 its own EMPTY player is started for exactly as long as the request stands, so the request counts
-  (AudioDeviceBroker.topCommunicationRouteClient: a client counts with no call only while active, and 6 s after;
-  AudioPlaybackConfiguration.isActive: STARTED and not muted by its own volume). It is a MODE_STREAM track that is
-  started and NEVER written to and never given a volume (owner, 2026-11-24: no silent sound): the mixer drops it
-  within a second (Threads.cpp, BUFFER TIMEOUT) while Android still counts it as playing. It starts before
-  setCommunicationDevice, so the request counts at once. invariants.sh #36. Owner, 2026-11-24 (*"Kahin per bhi call mat karo"*): nothing on the speaking path calls
+- **The EMPTY player is gone** (owner, 2026-12-23, twice: *"the empty one -- remove that as well. There is no need
+  for it"*). It was there to hold the request open while we were silent. AOSP says that is not what it does:
+  `AudioDeviceBroker.addCommunicationRouteClient` honours an inactive client's request at once and then
+  `setForceCommunicationClientStateAndDelayedCheck(client, ...)` re-checks it after `CHECK_CLIENT_STATE_DELAY_MS`
+  (6 s), and `CommunicationRouteClient.isActive()` is `mIsPrivileged || mRecordingActive || mPlaybackActive`
+  (commit 43e951b21d7d, "ignore communication route requests by idle apps"). While we speak we ARE playing, so the
+  route holds for the sentence; it is held no longer than that plus the 6 s grace. The two other ways to count are
+  owning `MODE_IN_COMMUNICATION`, which as a screen reader would change how every other app on the phone routes its
+  own audio, and `MODIFY_PHONE_STATE`, which we do not hold. invariants.sh #36 now keeps the track OUT.
+  **Device check owed, not build-proven**: the speech comes out of the speaker with no headset, and out of the
+  headset when one is connected; the route log line names the device Android uses and how long after our request,
+  so a route lost about 6 s after every request on a phone means the app is not counted as playing there.
+- Owner, 2026-11-24 (*"Kahin per bhi call mat karo"*): nothing on the speaking path calls
   the feature -- played only while a text was spoken, the request lapsed after 6 s of quiet and the next text
   began on Bluetooth. Only the switch and the service's onCreate call `PhoneSpeakerRoute.sync`.
 - The key `speech_on_phone_speaker` is named in LangStore.kt only (#4b) and written with the other flags.
@@ -1721,6 +1728,9 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
   `oneway` (android16-release), so Binder catches and logs it in our process and nothing reaches the system.
 
 Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
+STALE since 2026-12-23: the model below still gives the tree the empty player that was removed, so its sentence
+counts describe the tree with the player and not the tree as it is; CI health owns the harness and it is owed the
+same removal before its numbers mean anything again.
 `tools/verify/phoneroute/run.sh`: the REAL PhoneSpeakerRoute.kt of 6625ddc and the tree on a model of AudioDeviceBroker's
 rules, 20,000 random histories x 60 events (other apps' requests, clears, deaths, voice playback and recording, media,
 voice chats, calls, Bluetooth, the switch, 6 s passing, the screen reader's sentences), Android 13-16, one in five with
