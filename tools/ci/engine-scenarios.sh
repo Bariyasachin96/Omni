@@ -331,6 +331,16 @@ assert_set() {
     notes="$notes $name-the-platform-listed-no-engine-so-the-comparison-proves-nothing;"
     return 0
   fi
+  # AN EMPTY APP LIST OVER A NON-EMPTY PLATFORM LIST IS THE DEFECT ITSELF (owner via main,
+  # 2026-12-23). It is not one missing package among several: the app wrote a list with
+  # nothing in it while the platform named engines, so every language has no engine to
+  # bind and goes silent -- which is the owner's symptom. Named on its own, so the run
+  # cannot report it as a MISSING line among eight others.
+  if [ -z "$(printf '%s' "$got" | tr -d '[:space:]')" ]; then
+    say "  FAIL: the app persisted an EMPTY engine list while the platform lists:"
+    printf '%s\n' "$want" | sed 's/^/    /'
+    fails="$fails $name-app-persisted-an-empty-list-over-a-non-empty-platform;"
+  fi
   local missing extra
   missing=$(comm -23 <(printf '%s\n' "$want" | sed '/^$/d' | sort -u) <(printf '%s\n' "$got" | sort -u))
   extra=$(comm -13 <(printf '%s\n' "$want" | sed '/^$/d' | sort -u) <(printf '%s\n' "$got" | sort -u))

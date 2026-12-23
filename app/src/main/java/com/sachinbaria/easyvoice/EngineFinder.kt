@@ -939,6 +939,35 @@ object EngineFinder {
                 listed.add(pkg)
                 engines.add(EngineInfo(pkg, engineLabel(ctx, pkg)))
             }
+            // AN EMPTY LIST IS NEVER WRITTEN OVER A PLATFORM THAT NAMES AN ENGINE
+            // (owner via main, 2026-12-23). Engine scenario 1 of run 51267731211: Google's
+            // engine disabled, a second engine installed and listed by the platform, and
+            // this scan persisted an EMPTY list -- so nothing bound and every language
+            // went silent. The rule is: the app either lists what the platform lists or
+            // records why it dropped each one.
+            //
+            // The second opinion has to be a source this scan does not already use:
+            // TextToSpeech.getEngines() is @hide (see above), so the platform's own
+            // answer to "which engine speaks" is tts_default_synth in Settings.Secure --
+            // public, one binder read, and it is the engine the framework would bind. If
+            // this scan found nothing and that setting names an engine that is installed,
+            // the engine is listed here and the disagreement is said out loud, because a
+            // silent empty list is the whole defect.
+            if (engines.isEmpty()) {
+                val named = try {
+                    android.provider.Settings.Secure.getString(ctx.contentResolver, "tts_default_synth")
+                } catch (ex: Throwable) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: the default engine setting could not be read: " + ex)
+                    null
+                }
+                if (named != null && named.isNotEmpty() && !isSelfEngine(named) && isInstalled(ctx, named)) {
+                    listed.add(named)
+                    engines.add(EngineInfo(named, engineLabel(ctx, named)))
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: this scan found NO engine and the platform's default engine is " + named +
+                            " -- listing it rather than persisting an empty list")
+                }
+            }
             // A FAILED ENGINE IS STILL INSTALLED -- it came out of this scan's
             // own queryIntentServices -- so it stays in the engine list and keeps
             // the voices it had (2026-09-23). Dropping it is what made Google
