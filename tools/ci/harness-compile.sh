@@ -120,44 +120,61 @@ done
 # A COMPILE THAT CANNOT REPORT A FAILURE IS NOT A COMPILE (2026-12-23). Five harnesses added that night
 # ended their kotlinc line in "2>&1 | grep -v warning || true", so a harness that stopped compiling exited
 # 0 and the loop below counted it as built: the green-that-measured-nothing the guard above exists to stop,
-# one layer down. The shape is checked structurally, because it is a shape: a compiler invocation
-# (kotlinc, javac, g++) whose status is thrown away by "|| true".
+# one layer down.
 #
-# THE FILES THAT STILL DO IT ARE LISTED, as debt, in tools/ci/compile-mask-allowlist.txt - without that the
-# gate would fail on 56 harnesses that were green all along and block everything. The list may only shrink:
-# anything not on it fails here, and the count of listed files is printed on every run so the debt is
-# visible instead of assumed fixed.
-echo "== guard: a compile must be able to report its own failure"
-MASK_LIST=tools/ci/compile-mask-allowlist.txt
-masked_known=0
+# TWO CHECKS, AND ONLY ONE OF THEM IS THE RULE. The text is scanned first because it is free: it names the
+# files whose compile line throws its status away, and it is a WARNING, because most of them are fine - a
+# harness that ends the line with "|| true" and then tests that the jar exists (invert, and 55 others) does
+# report a compile failure, and failing them would be a rule about style dressed up as a rule about truth.
+# The rule is the behavioural check after it: every harness's compile-only path is run with a kotlinc that
+# always fails, and a harness that stays green cannot report a compile failure in ANY shape.
+echo "== guard: compiles that throw their status away (warning: the behavioural check decides)"
+masked_text=0
+masked_names=""
 for r in tools/verify/*/run.sh; do
   wanted "$r" || continue
-  lines=$(awk -f tools/ci/masked-compile.awk "$r")
-  if [ -z "$lines" ]; then
-    if grep -qx "$r" "$MASK_LIST" 2>/dev/null; then
-      echo "::warning::$r no longer masks its compile; remove it from $MASK_LIST so the list keeps shrinking."
-    fi
-    continue
+  if awk -f tools/ci/masked-compile.awk "$r" | grep -q .; then
+    masked_text=$((masked_text + 1))
+    masked_names="$masked_names $r"
   fi
-  if grep -qx "$r" "$MASK_LIST" 2>/dev/null; then
-    masked_known=$((masked_known + 1))
-    continue
-  fi
-  fail=1
-  fails+=("$r: its compile swallows a failure (line $(printf '%s\n' "$lines" | head -1))")
-  echo "FAIL masked  $r"
-  for l in $lines; do
-    echo "             line $l: the compile's own status is thrown away by '|| true', so a harness that"
-    echo "             stops compiling still exits 0 and would be counted as built."
-  done
-  echo "             Run the compiler into a log and fail on its status, as tools/verify/piper/run.sh does:"
-  echo '               "$KOTLINC" ... > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }'
-  echo '               grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true'
 done
-if [ "$masked_known" -gt 0 ]; then
-  echo "::warning::$masked_known harness(es) still mask their compile - see $MASK_LIST. The list may only shrink."
+if [ "$masked_text" -gt 0 ]; then
+  echo "::warning::$masked_text harness(es) end a compiler line with '|| true', so the compiler's own status is not what decides. That is only a fault where nothing else tests the result - see the behavioural check below."
+  for n in $masked_names; do echo "             $n"; done | head -12
+  [ "$masked_text" -gt 12 ] && echo "             ... and $((masked_text - 12)) more"
 fi
-echo "             $masked_known listed, 0 unlisted"
+
+echo "== guard: the compile must fail when the compiler fails (behavioural)"
+REAL_KC=tools/.cache/kotlinc/bin/kotlinc
+STUB_DIR=$(mktemp -d)
+restore_kotlinc() { [ -f "$STUB_DIR/real-kotlinc" ] && cp -p "$STUB_DIR/real-kotlinc" "$REAL_KC" 2>/dev/null; }
+trap 'restore_kotlinc; rm -rf "$STUB_DIR"' EXIT
+printf '#!/bin/sh\necho "error: tools/ci/harness-compile.sh broke kotlinc on purpose" >&2\nexit 1\n' > "$STUB_DIR/kotlinc"
+chmod +x "$STUB_DIR/kotlinc"
+behav_ran=0
+behav_skipped=0
+if [ -f "$REAL_KC" ]; then
+  cp -p "$REAL_KC" "$STUB_DIR/real-kotlinc"
+  cp "$STUB_DIR/kotlinc" "$REAL_KC"
+  for r in tools/verify/*/run.sh; do
+    wanted "$r" || continue
+    # A harness that never calls kotlinc has nothing this check can break: it is counted, not assumed good.
+    grep -q 'kotlinc\|KOTLINC' "$r" || { behav_skipped=$((behav_skipped + 1)); continue; }
+    behav_ran=$((behav_ran + 1))
+    if EV_COMPILE_ONLY=1 KOTLINC="$STUB_DIR/kotlinc" timeout "$TIMEOUT" bash "$r" >/dev/null 2>&1; then
+      fail=1
+      fails+=("$r: a compile that cannot fail (a kotlinc that always fails still left it green)")
+      echo "FAIL cannot-fail $r"
+      echo "             ran with a kotlinc that always fails and exited 0, so this harness reports a"
+      echo "             build it did not make. Make the compile's own status decide, as piper does:"
+      echo '               "$KOTLINC" ... > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }'
+    fi
+  done
+  restore_kotlinc
+else
+  echo "             no kotlinc at $REAL_KC -- nothing to break; run tools/bootstrap.sh --harness-tools"
+fi
+echo "             $behav_ran tested, $behav_skipped without kotlinc"
 
 echo "== build: every harness's own build step, run.sh stopping at EV_COMPILE_ONLY"
 for r in tools/verify/*/run.sh; do

@@ -30,6 +30,11 @@ javac -d "$WORK" "$HERE/Check.java"
 # The Kotlin side: UnicodeTables.scriptOf against Character.UnicodeScript.
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 "$KOTLINC" -nowarn "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt" "$HERE/ScriptCheck.kt" -include-runtime -d "$WORK/script.jar" 2>&1 | grep -v '^warning' || true
+# THE COMPILE MUST BE ABLE TO FAIL (2026-12-23). The line above throws kotlinc's status away to keep the
+# warnings quiet, and the guard below then exits 0 - so this harness reported a build it had not made. The
+# jar is the evidence: no jar, no build. tools/ci/harness-compile.sh proves it by running this file with a
+# kotlinc that always fails and requiring a red exit.
+[ -f "$WORK/script.jar" ] || { echo "did not compile: kotlinc produced no $WORK/script.jar"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
