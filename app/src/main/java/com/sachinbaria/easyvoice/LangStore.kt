@@ -1389,29 +1389,20 @@ object LangStore {
     }
     // An app and everything set up for it, gone: off the list, and every key it
     // has -- its language list and the voice of every language it ever had,
-    // ticked now or not, and the six keys of the first one-voice-per-app design
-    // (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch). Matched by
-    // those exact shapes, so another app whose package merely starts the same
-    // way ("com.x" and "com.x_y") is untouched.
-    // EVERY KEY SHAPE A PER-APP SETUP HAS EVER HAD, ONE LINE EACH (2026-12-23).
-    // Deleting an app's setup has to find keys written by three generations of
-    // this feature, and it found them with one regular expression whose
-    // alternation grew with each generation:
+    // ticked now or not. Matched by those exact shapes, so another app whose
+    // package merely starts the same way ("com.x" and "com.x_y") is untouched.
     //
-    //     app_<pkg>_(langs|engine|locale|variant|speed|volume|pitch|[a-z]{3}(_variant|_speed|_volume|_pitch|_backup)?)
-    //
-    // The shapes are right; what was wrong is that they lived inside one line, so
-    // the next retired shape had to be threaded into an alternation and read back
-    // out of a regex to be understood. They are a list now, each entry naming the
-    // generation that wrote it, and the pattern is built from the list. A new
-    // shape is one line here, and nothing else changes.
+    // THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23). The first one-voice-per-app
+    // design's six keys (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch)
+    // were retired on 2026-11-10 and are no longer matched: nothing has written them
+    // since, and an install that still holds them keeps three unused strings rather
+    // than losing a setting it can reach. A new shape is one line here.
     //
     // "[a-z]{3}" is the language code as the settings key it: three letters, which
     // is what every stored row and every engine uses (IsoCodes.toIso3). A key
     // whose code is any other length is not one this app wrote.
     private val APP_KEY_SHAPES = listOf(
         "langs",                                                     // the app's own language list
-        "engine", "locale", "variant", "speed", "volume", "pitch",    // the first one-voice-per-app design
         "[a-z]{3}",                                                  // a language's voice: "<pkg>#<locale>"
         "[a-z]{3}_variant", "[a-z]{3}_speed", "[a-z]{3}_volume", "[a-z]{3}_pitch",  // that voice's settings
         "[a-z]{3}_backup",                                           // Invert TTS for that language
