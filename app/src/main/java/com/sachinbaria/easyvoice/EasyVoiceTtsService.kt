@@ -496,105 +496,40 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    // ==========================================================================
-    //  LIFECYCLE
-    //  onCreate is ordering-critical: context, logger and the logging flag
-    //  come BEFORE super.onCreate(), and the language sets are pushed only after
-    //  loadAllSettings has filled them.
-    // ==========================================================================
+    // Ordering matters: context, logger and the logging flag come before
+    // super.onCreate(), and the language sets are pushed only after
+    // loadAllSettings has filled them. See docs/CODE_NOTES.md.
     override fun onCreate() {
         EasyVoiceLogger.init(this)
-        // Which installed engine is the phone's built-in one, and which are ours,
-        // are asked of the package manager -- see EngineFinder.attach.
         try { EngineFinder.attach(this) } catch (_: Throwable) {}
         ScanYield.speechInFlight = { synthesizingNow }
-        // Guarded like every step below (2026-10-08): this is the process's first
-        // settings read, and before DataStore that read could not throw.
-        // ONE settings snapshot for the whole start (owner, 2026-11-20): the
-        // logging flag, the engine order, the voice list, the language list and
-        // ensureSettings's four loaders each took their own -- eight blocking reads.
         val settings = try { LangStore.prefs(this) }
             catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the settings failed: " + ex.toString()); null }
         if (settings != null) {
             try { EasyVoiceLogger.setLoggingEnabled(LangStore.loggingEnabled(settings)) }
             catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "reading the logging flag failed: " + ex.toString()) }
         }
-        // AutoTtsService.onCreate opens with c3.a0.c/c3.a0.b, so every log a
-        // user shares names the build it came from -- "Unknown" and -1 are the
-        // values a0 answers with when PackageManager cannot find the package.
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onCreate Version Name: " + BuildConfig.VERSION_NAME + " Version Code: " + BuildConfig.VERSION_CODE }
         super.onCreate()
-        // THE `!!` HERE WAS A CRASH, AND THE OWNER OVERRODE THE PARITY DEFENCE
-        // (2026-09-10). It was `ex.message!!`, which is AutoTTS's own
-        // `Objects.requireNonNull(exception2.getMessage())` byte for byte -- and
-        // that is exactly what makes it a defect rather than a style point: a
-        // great many exceptions carry a NULL message (a bare SecurityException,
-        // a framework NullPointerException, any `throw Foo()`), so on the one
-        // path that exists to REPORT a failure it would throw a second
-        // exception, out of onCreate, and take the whole TTS service down with
-        // it. The phone would then have no voice at all.
-        //
-        // I had answered this with "unreachable", and the reachability argument
-        // is real but it is not a licence to leave a landmine on the reporting
-        // path: startForegroundIfPossible() wraps its whole body in its own
-        // `catch (Exception)`, so the only things that reach here are an Error
-        // (which `catch (ex: Exception)` does not hold anyway) or a throw from
-        // EasyVoiceLogger inside that inner catch. The owner asked for it fixed
-        // and they are right -- the cost of being wrong is total.
-        //
-        // `?: ""` is what AutoTTS's OWN p0() does at the identical site
-        // (`c3.n.a.d("AutoTTS", exception2.getMessage())`, no requireNonNull),
-        // so this is not even a shape AutoTTS lacks; it is the one of its two
-        // spellings that does not crash.
-        // Through the app's one logger, as AutoTTS's p0() writes it through its
-        // own (c3.n.a.d): logcat as before, and the shared log file as well.
-        // (The foreground start moved below loadAllSettings -- see there.)
-        // EVERY STEP IS GUARDED SEPARATELY (2026-09-11), and this is the most
-        // catastrophic failure in the whole app: a throw anywhere in onCreate
-        // leaves the TTS service dead, the phone with no voice at all, and
-        // START_STICKY restarting it straight back into the same state. Two real
-        // crashes of exactly this shape were found on 2026-09-10 (AudioFocusRequest
-        // and NotificationChannel, both API 26 against minSdk 24), and both were
-        // total for every Android 7 device.
-        //
-        // Guarding each step SEPARATELY rather than the block as a whole is the
-        // point: these steps are independent, so a device on which one of them
-        // fails should still get the others. An app that has loaded its settings
-        // but whose ISO maps failed still starts its engines, and the reverse.
-        //
-        // NO AUDIO FOCUS HERE ANY MORE (owner, 2026-10-15: what the screen reader
-        // does itself, we do not). AutoTTS's l0() asked for permanent
-        // AUDIOFOCUS_GAIN the moment the service was created, i.e. every time our
-        // process started: whatever was playing (music, a podcast) got
-        // AUDIOFOCUS_LOSS and stopped for good, and it did nothing for the speech,
-        // which the engine plays in its own process. The reader takes focus for
-        // its own speech: TalkBack's SpeechControllerImpl.handleSpeechStarting
-        // requests AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK and handleSpeechCompleted
-        // abandons it (its "Audio ducking" setting), around every utterance.
-        // From Android 15 the request was refused in the background anyway.
-        // DELIBERATE DEPARTURE.
+        // Each step below is guarded separately on purpose: on a device where
+        // one fails, the others still run. One try/catch around the block
+        // loses that, and a throw anywhere here leaves the phone with no voice.
+        // No audio focus is requested here any more: the reader takes it for
+        // its own speech, and taking it at service start stopped the music.
         try { initIsoMaps() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initIsoMaps failed: " + ex.toString()) }
         try { loadAllSettings(settings) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "loadAllSettings failed: " + ex.toString()) }
-        // AFTER loadAllSettings, not before it (owner, 2026-10-01). The flag is a
-        // static that loadAllSettings fills, so in a fresh process -- boot, Clear
-        // all, a memory kill: exactly when it matters -- it was still false
-        // above and the foreground service never started at service start, only
-        // at the first utterance. AutoTTS has the same order (onCreate tests a0
-        // before n.q() loads it); a DELIBERATE DEPARTURE.
+        // AFTER loadAllSettings: showNotificationFlag is a static that
+        // loadAllSettings fills, and in a fresh process it was still false here.
+        // The catch keeps the message, never `message!!`: many exceptions carry
+        // a null message, and this is the reporting path.
         try { if (showNotificationFlag) startForegroundIfPossible() } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ex.toString()) }
-        // The screen reader's voice on the phone while Bluetooth carries the media
-        // (PhoneSpeakerRoute): asked again in every process, since Android drops
-        // the request with the process that made it.
+        // Asked again in every process: Android drops the request with the
+        // process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
-        // e0() ends with s0(): the list has just been loaded, so hints go too.
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         try { preloadInAppVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voices preload failed: " + ex.toString()) }
-        // The two event sources restoreEngine waits on besides the keep-alive
-        // bindings: an engine's package being installed or updated, and Easy
-        // Voice being chosen in the system's TTS settings. Each its own step, like
-        // the five above.
         try { registerPackageReceiver() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "registerPackageReceiver failed: " + ex.toString()) }
         try { watchDefaultEngine() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the preferred engine failed: " + ex.toString()) }
         try { logRecentExits() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "exit reasons failed: " + ex.toString()) }
