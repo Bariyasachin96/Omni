@@ -154,10 +154,20 @@ class TtsLatencyTest {
         check(cold.await(WAIT_S))
         rows.add(Row("label", "cold", 0, cold))
 
+        // A SHORT RUN FOR THE PER-LEVEL QUESTION (2026-12-23). The full sweep is for
+        // starvation and latency; "what is this platform's own buffer minimum" needs one
+        // utterance on each Android level and nothing more. -e evRounds N and -e evCases N
+        // narrow the run; both default to the full sweep, so every existing caller is
+        // unchanged.
+        val args = InstrumentationRegistry.getArguments()
+        val rounds = args.getString("evRounds")?.toIntOrNull() ?: ROUNDS
+        val cases = args.getString("evCases")?.toIntOrNull() ?: texts.size
+        val chosen = texts.entries.take(cases).associate { it.key to it.value }
+
         // WARM: every case, round-robin, so a slow first round cannot fall on
         // one case alone.
-        for (round in 1..ROUNDS) {
-            for ((name, text) in texts) {
+        for (round in 1..rounds) {
+            for ((name, text) in chosen) {
                 val row = speak(key, text, "warm-$name-$round")
                 check(row.await(WAIT_S))
                 rows.add(Row(name, "warm", round, row))
@@ -165,7 +175,7 @@ class TtsLatencyTest {
         }
 
         val summary = JSONObject()
-        for (name in texts.keys) {
+        for (name in chosen.keys) {
             val warm = rows.filter { it.case == name && it.phase == "warm" }
             summary.put(name, JSONObject()
                 .put("ttfa", stats(warm.map { it.ttfaMs }))
@@ -186,7 +196,7 @@ class TtsLatencyTest {
             .put("engine", "PiperEngine direct (no TTS service, no other engine)")
             .put("voice", JSONObject().put("key", key).put("bytes", voiceBytes)
                 .put("quality", voice.quality))
-            .put("rounds", ROUNDS)
+            .put("rounds", rounds)
             // Whether this run spoke the split halves or the whole model: a voice that
             // cannot be cut reads whole, and two runs on different paths are not a
             // comparison of their files.
