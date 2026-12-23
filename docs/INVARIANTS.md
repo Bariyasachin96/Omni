@@ -1868,7 +1868,9 @@ why the refusal was the file's declaration and not the voice. The 4 voices the a
 (OpenJTalk), one Thai (TLTK) and one Hebrew (Nakdimon), each a frontend Piper has and this app does not -- stay in the asset and are still
 filtered out of the list, so a later conversion is one line of data and not a second catalogue. The two pinyin Chinese
 voices speak through Pinyin.kt: pinyin4j for the readings (BSD, 324 KB), pypinyin's phrase dictionary for the
-polyphones (MIT, 483 KB gzipped in the APK), and ICU's rule-based numbers through android.icu for the digits. Measured
+polyphones (MIT, 483 KB gzipped in the APK), and the digits spelled by the table in Pinyin.kt (the platform's
+RuleBasedNumberFormat is @hide in AOSP and cannot be called from an app; ICU4J would be 14.5 MB for this one
+function). Measured
 on the host 2026-12-23 through zh_CN-chaowen-medium: "你好，今天天气很好。" and "我有3个苹果。" transcribe back word for
 word, and "银行在哪里？" reads yin2-hang2, not yin2-xing2. The two Lithuanian voices are offered: Piper's Lithuanian frontend is eSpeak NG with a stress
 dictionary, and eSpeak alone phonemises them (measured on the host 2026-12-23: `lt_LT-reginute1-medium` reading

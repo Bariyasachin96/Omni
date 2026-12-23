@@ -1,16 +1,14 @@
-package easyvoice
+package com.sachinbaria.easyvoice
 
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
-import java.util.Locale
 import java.util.zip.GZIPInputStream
 import net.sourceforge.pinyin4j.PinyinHelper
 import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType
 import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat
 import net.sourceforge.pinyin4j.format.HanyuPinyinToneType
 import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
-import android.icu.text.RuleBasedNumberFormat
 
 // ==========================================================================
 //  THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23). zh_CN-chaowen
@@ -21,10 +19,11 @@ import android.icu.text.RuleBasedNumberFormat
 //  phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers.
 //
 //  WHAT THIS FILE IS, in the order a text goes through it:
-//   1. NUMBERS ARE SPOKEN, not dropped. Piper expands them with unicode-rbnf,
-//      which is ICU's rule-based number format; Android has the same engine in
-//      android.icu.text, so a run of digits becomes Chinese words with it ("3"
-//      -> 三, "5%" -> 百分之五). Nothing is hand-written but the glue.
+//   1. NUMBERS ARE SPOKEN, not dropped ("3" -> 三, "5%" -> 百分之五). The words
+//      are made in this file: android.icu.text.RuleBasedNumberFormat is @hide in
+//      AOSP, so it is in no public SDK and the app cannot compile against it, and
+//      ICU4J is 14.5 MB for this one function. The table below is tested in
+//      app/src/test/.../PinyinNumbersTest.kt.
 //   2. POLYPHONES COME FROM A PHRASE DICTIONARY, not from each character's first
 //      reading: 银行 is yin2-hang2, not yin2-xing2. The asset
 //      piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152
@@ -66,8 +65,60 @@ object Pinyin {
 
     // ----- numbers ---------------------------------------------------------
 
-    private val RBNF: RuleBasedNumberFormat by lazy {
-        RuleBasedNumberFormat(Locale.CHINESE, RuleBasedNumberFormat.SPELLOUT)
+    // CHINESE NUMERALS ARE SPELLED HERE (2026-12-23). The first version called
+    // android.icu.text.RuleBasedNumberFormat, which is @hide in AOSP: not in the public
+    // SDK at any API level, so the app could not compile ("Unresolved reference
+    // 'RuleBasedNumberFormat'", App compiles 51272426208) while the host proof passed,
+    // because kotlinc there compiled against ICU4J where the class IS public. ICU4J is
+    // 14.5 MB and no small library does number-to-Chinese-words (io.github.yuku123:
+    // z-util-ch only maps digits one by one), so the table is here and it is tested.
+    //
+    // THE RULES IT FOLLOWS, all of them in PinyinNumbersTest: 10 is 十 and not 一十, and
+    // a leading 一十 loses its 一 (100000 is 十万); a run of zeros inside a group is one
+    // 零 (105 is 一百零五); a group that starts below a thousand takes a 零 before it
+    // (10005 is 一万零五, 100010000 is 一亿零一万); a decimal point is 点 and its digits
+    // are read one by one (3.5 is 三点五); a percentage is 百分之 first (5% is 百分之五).
+    // 二 IS USED FOR TWO, never 两: this is the written form and it is what ICU's own
+    // Chinese rules produce, so 200 reads 二百 where fast speech might say 两百.
+    private const val DIGITS = "零一二三四五六七八九"
+    private val UNITS4 = arrayOf("", "十", "百", "千")
+    private val GROUPS4 = arrayOf("", "万", "亿", "万亿")
+    private val POW10 = intArrayOf(1, 10, 100, 1000)
+
+    // 1..9999 as words, without a leading zero: 105 -> 一百零五, 1005 -> 一千零五.
+    private fun spellGroup(n: Int): String {
+        val sb = StringBuilder()
+        var pendingZero = false
+        for (i in 3 downTo 0) {
+            val d = (n / POW10[i]) % 10
+            if (d == 0) {
+                if (sb.isNotEmpty()) pendingZero = true
+            } else {
+                if (pendingZero) { sb.append('零'); pendingZero = false }
+                sb.append(DIGITS[d]).append(UNITS4[i])
+            }
+        }
+        return sb.toString()
+    }
+
+    // A whole number, in four-digit groups: 12345 -> 一万二千三百四十五.
+    private fun spellLong(n: Long): String {
+        if (n == 0L) return "零"
+        if (n in 10L..19L) return "十" + (if (n % 10 == 0L) "" else DIGITS[(n % 10).toInt()].toString())
+        val groups = ArrayList<Int>()
+        var m = n
+        while (m > 0) { groups.add((m % 10000).toInt()); m /= 10000 }
+        val sb = StringBuilder()
+        var pendingZero = false
+        for (idx in groups.indices.reversed()) {
+            val v = groups[idx]
+            if (v == 0) { if (sb.isNotEmpty()) pendingZero = true; continue }
+            if (sb.isNotEmpty() && (pendingZero || v < 1000)) sb.append('零')
+            pendingZero = false
+            sb.append(spellGroup(v)).append(GROUPS4[idx])
+        }
+        val out = sb.toString()
+        return if (out.startsWith("一十")) out.substring(1) else out
     }
 
     private val NUMBER_RUN = Regex("\\d+(?:\\.\\d+)?")
@@ -77,10 +128,10 @@ object Pinyin {
     private fun number(match: String): String {
         val parts = match.split('.')
         val whole = parts[0].trimStart('0').ifEmpty { "0" }
-        var words = RBNF.format(whole.toLong())
+        var words = whole.toLongOrNull()?.let { spellLong(it) } ?: whole
         if (parts.size > 1) {
             words += "点"
-            for (digit in parts[1]) words += RBNF.format((digit - '0').toLong())
+            for (digit in parts[1]) words += DIGITS[digit - '0']
         }
         return words
     }
@@ -89,7 +140,7 @@ object Pinyin {
     // percent sign is turned into its words before the digits are spelled.
     private val PERCENT = Regex("(\\d+(?:\\.\\d+)?)\\s*[%％]")
 
-    private fun spellNumbers(text: String): String =
+    internal fun spellNumbers(text: String): String =
         PERCENT.replace(text) { m -> "百分之" + number(m.groupValues[1]) }
             .let { spelled -> NUMBER_RUN.replace(spelled) { m -> number(m.value) } }
 
