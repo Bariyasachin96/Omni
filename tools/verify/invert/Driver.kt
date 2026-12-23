@@ -77,6 +77,11 @@ class Svc {
         var tts: TextToSpeech? = null
         var state = 2
         var restoring = false
+        // coldWaits (2026-12-23): the app's EngineWrapper counts how many times a client has been believed COLD
+        // rather than stale, and the lifted decision code reads it. The stand-in carries it for the same reason
+        // it carries restoring: a lift that names a field this class does not have is a compile break that says
+        // nothing about what the harness measures.
+        var coldWaits = 0
         // THE VOICES-SEEN MARK (2026-12-23, CI health): the app's languageLoaded and setLanguageFailed now
         // buy a restore through buyRestore, which reads it. This is the last hand-written EngineWrapper in
         // the tree; restore's was lifted onto the app's real class today for exactly this reason, and this
