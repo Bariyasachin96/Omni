@@ -569,3 +569,40 @@ means ready.
   came next. `namedBy` is what tells the main setup to put its own voice back.
   Nothing sets 2 without an app's voice, so without per-app voice every load is
   decided exactly as it was before.
+
+#### The client was replaced: forgetClientState
+
+**Decisions**
+
+- **Its contract is "the client in `tts` was replaced"**, and all four replacement
+  sites go through it. A new `TextToSpeech` is a new connection with empty
+  `mParams`, so `getVoice()` would answer null, and the old engine's `Voice`
+  objects belong to the old connection. It clears `currentVoice`,
+  `currentVoiceKnown`, `localeSet`, `paramLocale`, the four refusal fields,
+  `namedBy` and `appLoaded`.
+- **`localeSet` joined this set on 2026-09-16, and it is the "use dedicated
+  engines" silence** (owner: *"jaise hi maine on kiya tha to vah sabhi TTS bolna
+  band ho gaya tha"*). `localeSet` means "`setLanguage` or `setVoice` has
+  succeeded on the client currently in `tts`"; replace `tts` and that is simply
+  no longer true. `RestoreInitListener` already clears `voiceName`, `locale` and
+  `audioAttrSet` for exactly this reason, and `localeSet` is the one field of
+  that set the 2026-09-03 pass missed. Putting it HERE rather than at the
+  listener is what stops it being missed again.
+
+**Traps**
+
+- **A stale `true` is fatal, not untidy.** `loadVoiceDedicated`'s first act is
+  `if (dedicated && localeSet) return`, so with the switch ON a wrapper carrying
+  a stale true is never handed a language or a voice again and, far worse, never
+  calls `setLanguage` or `setVoice` at all. Those two calls are the only things
+  that can notice the client is dead, and their failure branch is the only thing
+  that calls `restoreEngine`. The ordinary `loadVoice` path heals itself after a
+  bad restore: it tries, fails, and restores again. The dedicated path cannot,
+  because it returns before it can discover anything. The engine stays at
+  `state == 2` holding a client that can never speak, nothing in the app looks at
+  it again, and only force-stopping the process clears it.
+- **AutoTTS leaves its `k0.f` stale here too**, and its restore listener
+  (noexc:2404-2406) clears only `e` and `d`. This is the same deliberate
+  departure already taken for `audioAttrSet` on 2026-09-03, on the same reasoning
+  and at the same site: a flag that describes a client must not outlive the
+  client it describes.

@@ -707,40 +707,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // is not that, so the language's own voice is loaded back first and then
         // kept again.
         @Volatile var appLoaded: Boolean = false
-        // Called wherever `tts` is replaced. A new TextToSpeech is a new connection
-        // with empty mParams, so getVoice() would answer null and the old engine's
-        // Voice objects belong to the old connection.
-        //
-        // localeSet JOINED THIS SET ON 2026-09-16, AND IT IS THE "USE DEDICATED
-        // ENGINES" SILENCE (owner: "jaise hi maine on kiya tha to vah sabhi TTS
-        // bolna band ho gaya tha").
-        //
-        // localeSet means "setLanguage or setVoice has succeeded on the client
-        // currently in `tts`". Replace `tts` and that is simply no longer true --
-        // the new client has had neither call made on it. RestoreInitListener
-        // already clears voiceName, locale and audioAttrSet for exactly this
-        // reason; localeSet is the one field of that set the 2026-09-03 pass
-        // missed. Putting it HERE rather than at the listener is what stops it
-        // being missed again: this function's whole contract is "the client was
-        // replaced", and all four replacement sites go through it.
-        //
-        // WHY A STALE `true` IS FATAL RATHER THAN UNTIDY. loadVoiceDedicated's
-        // first act is `if (dedicated && localeSet) return` -- so with the switch
-        // ON, a wrapper carrying a stale true is never handed a language or a
-        // voice again, and, far worse, NEVER CALLS setLanguage OR setVoice AT
-        // ALL. Those two calls are the only things that can notice the client is
-        // dead, and their failure branch is the only thing that calls
-        // restoreEngine. So the ordinary loadVoice path heals itself after a bad
-        // restore -- it tries, fails, and restores again -- and the dedicated
-        // path cannot: it returns before it can discover anything. The engine
-        // stays at state 2 holding a client that can never speak, nothing in the
-        // app looks at it again, and only force-stopping the process clears it.
-        //
-        // AutoTTS leaves its k0.f stale here too, and its restore listener
-        // (noexc:2404-2406) clears only `e` and `d`. This is the same DELIBERATE
-        // DEPARTURE already taken for audioAttrSet on 2026-09-03, on the same
-        // reasoning and at the same site: a flag that describes a client must not
-        // outlive the client it describes.
+        // CALLED WHEREVER `tts` IS REPLACED. A new TextToSpeech is a new connection
+        // with empty mParams, so everything cleared here describes the client that
+        // just went away. localeSet belongs in this set because a stale true is
+        // fatal, not merely untidy, once "use dedicated engines" is on. See
+        // docs/CODE_NOTES.md.
         fun forgetClientState() {
             currentVoice = null
             currentVoiceKnown = true
