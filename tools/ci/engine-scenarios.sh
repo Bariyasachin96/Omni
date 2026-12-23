@@ -390,8 +390,13 @@ window_evidence() {
   fi
   # The app's line is capped at 110 and the stub's at 80 so that BOTH fit inside the 300-character line the
   # annotation carries; the whole of each is still in logcat-<scenario>.txt.
+  # The stub's line gets the same treatment as the app's: the timestamp is kept (it says whether the engine was
+  # asked before or after the app's complaint) and the pid, tid and level go.
+  local stub_short
+  stub_short=$(printf '%s' "${stub_log:-no stub line}" |
+    sed -E 's/^[0-9-]+ ([0-9:.]+) +[0-9]+ +[0-9]+ [A-Z] StubTtsEngine: /\1 /')
   printf 'log[%s] stublog[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] spoke[%s] bound[%s] key[%s] dsynth[%s] %s' \
-    "$(cap 110 "$app_short")" "$(cap 80 "${stub_log:-no stub line}")" "$(chain_platform)" \
+    "$(cap 110 "$app_short")" "$(cap 60 "$stub_short")" "$(chain_platform)" \
     "$stub" "$tts" "$n" "$(read_counts "$name")" \
     "$(spoke_counts "$name")" "$bound" \
     "$key" "$ds" "$rec"
