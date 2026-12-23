@@ -537,58 +537,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         keepStarted("service created")
     }
 
-    // ==========================================================================
-    //  STAYING STARTED, SO ANDROID BRINGS EASY VOICE BACK AFTER A KILL
-    //  (owner, 2026-11-11: "Xiaomi jaise devices mein app apne aap band ho jaati
-    //  hai ... Android ka jo source hai usi ko chhan maro")
-    //
-    //  Read in AOSP main, not assumed:
-    //   - ActiveServices.scheduleServiceRestartLocked: after a process dies, a
-    //     service is brought back ONLY if it was STARTED and not stop-if-killed
-    //     (START_STICKY), or while a BIND_AUTO_CREATE connection is still there
-    //     ("start-requested" / "connection"); bringDownServiceIfNeededLocked
-    //     cancels the restart once neither is left.
-    //   - Easy Voice was never started, only BOUND: TalkBack's TextToSpeech binds
-    //     us through the system (TextToSpeechManagerPerUserService, a
-    //     ServiceConnector.Impl), and ServiceConnector.binderDied() calls unbind()
-    //     the moment our process dies. So no connection was left either, and the
-    //     START_STICKY we have always returned never applied: after ANY kill --
-    //     an OEM's, the low-memory killer's -- Easy Voice stayed dead until
-    //     TalkBack tried again, and then started cold while TalkBack was speaking.
-    //   - TalkBack's FailoverTextToSpeech counts every failed speak against the
-    //     dead client (trySpeak returns ERROR, attemptTtsFailover), and at
-    //     MAX_TTS_FAILURES = 3 it moves to the next engine (Google) and stays
-    //     there until TTS_DEFAULT_SYNTH changes or TalkBack restarts. A cold start
-    //     that takes a few utterances is all it needs.
-    //
-    //  So the service starts ITSELF while it is in use (startService of its own
-    //  class, the documented way a bound service also becomes started). Android
-    //  allows that only while our uid is active (ActiveServices.startServiceLocked
-    //  -> getAppStartModeLOSP: a uid that is not idle), which it is whenever the
-    //  system binds us for a screen reader (IMPORTANT_FOREGROUND) or a screen of
-    //  ours is in front. Then a kill is followed by Android's own restart
-    //  ("start-requested"), and the screen reader's next attempt finds us running.
-    //  It ends by itself, too: when nothing binds us any more the uid goes idle
-    //  and ActiveServices.stopInBackgroundLocked stops the service ("Stopping
-    //  service due to app idle") -- nothing of ours keeps it, no clock, no
-    //  notification, no permission.
-    //  Two tries per service instance: from onCreate, and at the first utterance
-    //  if the start has not arrived. Android's own restart after a kill creates
-    //  us while the uid is still idle, so the onCreate try is refused there --
-    //  harmless, that restart keeps the service started itself (onStartCommand
-    //  with a null intent sets keptStarted) -- hence a debug line, not an error.
-    // ==========================================================================
     @Volatile private var keptStarted = false
     @Volatile private var keepStartTries = 0
-    // THE REASON A START COULD NOT RECALL YET (owner, 2026-12-23: "engines stop binding
-    // after an update" -- and the log should say which event that was). A start that
-    // arrives before the walk holds every engine defers the recall
-    // (recallWhenEveryEngineIsHeld), and the walk's end is what recalls; that line used to
-    // name only the moment ("its engines are ready"), never the cause, so a field report
-    // could not be settled from logcat. The first reason to arrive is kept and reported at
-    // the walk's end. The deferral itself is unchanged: the recall still waits for every
-    // engine.
+    // The first reason a deferred recall is waiting for, reported at the walk's
+    // end so a field log says which event it was.
     @Volatile private var pendingRecallWhy: String? = null
+    // Two tries per instance: here from onCreate, and at the first utterance if
+    // the start has not arrived. A refusal here is harmless, because Android's
+    // own restart after a kill keeps the service started itself.
     private fun keepStarted(why: String) {
         if (keptStarted || keepStartTries >= 2) return
         keepStartTries++
@@ -598,17 +554,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "not started yet (" + why + "): " + ex.toString() }
         }
     }
-    // WHY THE LAST PROCESS ENDED, IN THE LOG THE OWNER SHARES (2026-10-08).
-    // Android 11+ keeps the reason each of the app's processes ended --
-    // killed for memory, by Clear all or force stop, by the freezer, a crash, an
-    // ANR -- in ActivityManager.getHistoricalProcessExitReasons (the platform's
-    // own record; there is no androidx form). A "it suddenly stopped speaking"
-    // report is very often one of those, and until now the log could not say
-    // which. With logging ON, each service start writes the exits since the last
-    // one it wrote (ApplicationExitInfo's own toString: reason name, status,
-    // importance, memory, description). Off the main thread -- it is a binder
-    // call -- and each exit once: the newest timestamp written is kept in the
-    // settings.
+    // Off the main thread (a binder call), and each exit once: the newest
+    // timestamp written is kept in the settings.
     private fun logRecentExits() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !EasyVoiceLogger.isLoggingEnabled()) return
         val app = applicationContext
@@ -630,11 +577,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (newest > seen) LangStore.persistLastExitLogged(app, newest)
     }
-    // THE SERVICE'S OWN BACKGROUND WORK HAS A SCOPE THAT ENDS WITH IT (2026-10-13).
-    // A throwaway CoroutineScope(...).launch belongs to nothing -- it is the
-    // GlobalScope pattern kotlinx.coroutines warns about, outliving the service
-    // that started it. This one is cancelled in onDestroy (structured
-    // concurrency). SupervisorJob: one failed job does not cancel the others.
+    // Cancelled in onDestroy: structured concurrency, not a GlobalScope launch.
     private val backgroundWork = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     // THE VERSION IN THAT LOG LINE COMES FROM THE BUILD (2026-09-24). It used to be

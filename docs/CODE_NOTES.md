@@ -293,3 +293,60 @@ karo properly TTS ka jo properly jo system hota hai na exactly A to Z."*
   is not a licence to leave a landmine on the reporting path; the owner asked for
   it fixed and the cost of being wrong is total. AutoTTS's own `p0()` uses the
   same `?: ""` shape at the identical site.
+
+### Staying started, so Android brings Easy Voice back after a kill
+
+Owner, 2026-11-11: *"Xiaomi jaise devices mein app apne aap band ho jaati hai ...
+Android ka jo source hai usi ko chhan maro"*.
+
+**Decisions**
+
+- The service starts ITSELF while it is in use: `startService` of its own class,
+  the documented way a bound service also becomes started. Android allows that
+  only while our uid is active (`ActiveServices.startServiceLocked` →
+  `getAppStartModeLOSP`: a uid that is not idle), which it is whenever the system
+  binds us for a screen reader (IMPORTANT_FOREGROUND) or a screen of ours is in
+  front. Then a kill is followed by Android's own restart ("start-requested"), and
+  the screen reader's next attempt finds us running.
+- It ends by itself too: when nothing binds us any more the uid goes idle and
+  `ActiveServices.stopInBackgroundLocked` stops the service ("Stopping service due
+  to app idle"). Nothing of ours keeps it: no clock, no notification, no
+  permission.
+- **Two tries per service instance**: from `onCreate`, and at the first utterance
+  if the start has not arrived. Android's own restart after a kill creates us
+  while the uid is still idle, so the `onCreate` try is refused there; that is
+  harmless, because the restart keeps the service started itself
+  (`onStartCommand` with a null intent sets `keptStarted`). Hence a debug line,
+  not an error.
+- The exit-reason log (2026-10-08) exists because a "it suddenly stopped speaking"
+  report is very often one of Android 11+'s own process-exit reasons, and until
+  then the log could not say which.
+
+**Traps**
+
+- **Read in AOSP main, not assumed**, and the finding is the whole reason this
+  code exists: `ActiveServices.scheduleServiceRestartLocked` brings a service
+  back after a process dies ONLY if it was STARTED and not stop-if-killed
+  (START_STICKY), or while a BIND_AUTO_CREATE connection is still there;
+  `bringDownServiceIfNeededLocked` cancels the restart once neither is left. Easy
+  Voice was never started, only BOUND: TalkBack's `TextToSpeech` binds us through
+  the system (`TextToSpeechManagerPerUserService`, a `ServiceConnector.Impl`), and
+  `ServiceConnector.binderDied()` calls `unbind()` the moment our process dies. So
+  no connection was left either, and the START_STICKY we have always returned
+  never applied: after ANY kill, an OEM's or the low-memory killer's, Easy Voice
+  stayed dead until TalkBack tried again, and then started cold while TalkBack was
+  speaking.
+- **Why that mattered for the reader, not just for us**: TalkBack's
+  `FailoverTextToSpeech` counts every failed speak against the dead client
+  (`trySpeak` returns ERROR, `attemptTtsFailover`), and at
+  `MAX_TTS_FAILURES = 3` it moves to the next engine (Google) and stays there
+  until `TTS_DEFAULT_SYNTH` changes or TalkBack restarts. A cold start that takes
+  a few utterances is all it needs.
+- The exit-reason read is a binder call (`ActivityManager`
+  `getHistoricalProcessExitReasons`, the platform's own record, with no androidx
+  form), so it runs off the main thread on `backgroundWork`, and each exit is
+  written once: the newest timestamp written is kept in the settings.
+- `backgroundWork` is cancelled in `onDestroy` (structured concurrency). A
+  throwaway `CoroutineScope(...).launch` belongs to nothing, which is the
+  GlobalScope pattern kotlinx.coroutines warns about, outliving the service that
+  started it. `SupervisorJob`: one failed job does not cancel the others.
