@@ -11,6 +11,15 @@
 # run.sh records it), speakpipe on 2026-12-23, inappplayer again on 2026-12-23 in
 # run 51161529625. This script is what notices instead.
 #
+# THE ONE WAY A HARNESS GOES DARK THAT THIS CANNOT SEE (2026-12-23). A harness whose
+# DEFAULT REF has drifted past the code it compares against still compiles here, because
+# it compiles whichever two versions its default names - fgquery defaulted its old arm to
+# HEAD, the J-24 rework removed the 800 ms cache HEAD used to hold, and the harness only
+# failed when someone ran it. That is a different failure from "the lift no longer
+# matches", and this gate caught it only by accident (that time the driver's own
+# reference to the removed field stopped it compiling). A harness that names a ref should
+# pin it to a commit that still contains the code it means, and say so in its header.
+#
 # IT BUILDS AND DOES NOT RUN. Every run.sh stops after its own build when
 # EV_COMPILE_ONLY=1, so the build recipe stays in the harness that owns it and
 # this script owns no second one. Shell scripts are parsed with bash -n and

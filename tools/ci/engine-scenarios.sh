@@ -13,17 +13,18 @@
 #   2. google-back       it is turned back ON, and the app must pick it up again
 #   3. google-stopped    its process is killed, and the app must still hold it
 #   4. google-uninstalled  it is removed for the user, and the app must drop it
+#   5. no-engines        the platform lists NO engine at all, and the app must survive
 #
 # and, when --stub names the test-only stub engine (testttsengine/, built for this
 # job), the two states no real engine on the image can be put into:
 #
-#   5. stub-empty        its init succeeds and it reports NO VOICES (J-22)
-#   6. stub-slow         its init never answers, and the app must name that silence
+#   6. stub-empty        its init succeeds and it reports NO VOICES (J-22)
+#   7. stub-slow         its init never answers, and the app must name that silence
 #                        rather than wait for ever (J-21)
-#   7. stub-mid-update   it is updated in place while the app holds it, the app's
+#   8. stub-mid-update   it is updated in place while the app holds it, the app's
 #                        process is killed, and the engine must still be there after
 #                        the restart (the device test J-12 owes)
-#   8. stub-uninstalled  it is removed while the app is waiting on it (J-21)
+#   9. stub-uninstalled  it is removed while the app is waiting on it (J-21)
 #
 # THE EVIDENCE IS THE LIST THE APP PERSISTS, read back off the device. Every scan
 # writes its whole result to the settings store (scan_memory, a JSON document:
@@ -85,6 +86,8 @@ PREFS=files/datastore/easy_voice_settings.preferences_pb
 say() { printf '%s\n' "$*"; }
 fails=""
 notes=""
+# What the last am start answered, so a failed launch can be quoted rather than guessed.
+LAUNCH_SAID=""
 
 # ---- the device ------------------------------------------------------------
 adb wait-for-device
@@ -137,7 +140,8 @@ app_launch() {
   # died after it - which is exactly what the first run could not tell.
   local out
   out=$(adb shell am start -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -2)
-  say "  launch: $(printf '%s' "$out" | tr '\n' ' ')"
+  LAUNCH_SAID=$(printf '%s' "$out" | tr '\n' ' ')
+  say "  launch: $LAUNCH_SAID"
 }
 # EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
 # never asked for a scan" and nothing about why; with it the crash, the ANR or the
@@ -194,6 +198,47 @@ no_crash() {
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
   fi
+}
+
+# WHICH SILENCE WAS IT (2026-12-23). "the app never asked for a scan" is three different
+# findings with three different fixes: the launch failed, the app started and died, or it
+# started and stayed alive without scanning. The first run could not tell them apart
+# because it threw am start's answer away and kept no log; this asks the device at the
+# moment of the failure and puts the answer in the failure's own name.
+scan_failure() {
+  local name=$1 pid
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -n "$pid" ]; then
+    say "  DIAGNOSIS: the app is running (pid $pid) and never asked for a scan in the window"
+    say "             -- the app deciding not to scan, not a launch failure or a crash."
+    fails="$fails $name-no-scan-although-running;"
+    return
+  fi
+  if grep -qE "FATAL EXCEPTION|Process: $PKG" "$OUT/logcat-$name.txt" 2>/dev/null; then
+    say "  DIAGNOSIS: the app started and DIED -- the crash is in logcat-$name.txt:"
+    grep -A6 -m1 "FATAL EXCEPTION" "$OUT/logcat-$name.txt" | sed 's/^/             /'
+    fails="$fails $name-died-after-launch;"
+    return
+  fi
+  say "  DIAGNOSIS: no app process and no crash for it -- the LAUNCH failed."
+  say "             am start said: $LAUNCH_SAID"
+  fails="$fails $name-launch-failed;"
+}
+
+# THE STUB ENGINE'S MODE, one word in its private files/mode (testttsengine/README.md).
+stub_mode() {
+  printf '%s' "$1" | adb shell run-as "$STUB" sh -c 'mkdir -p files; cat > files/mode' >/dev/null 2>&1 || true
+  adb shell run-as "$STUB" cat files/mode 2>/dev/null | tr -d '\r'
+}
+# Look for a line in logcat for up to N seconds. Only E and I reach logcat (the logger
+# sends nothing else there), and the lines these scenarios look for are E.
+wait_log_line() {
+  local pattern=$1 limit=$2 waited=0
+  while [ "$waited" -lt "$limit" ]; do
+    if adb logcat -d -s EasyVoice:E 2>/dev/null | grep -qF "$pattern"; then return 0; fi
+    sleep 5; waited=$((waited + 5))
+  done
+  return 1
 }
 
 # Compare what the app persisted with what the platform lists. `want` is a sorted
@@ -256,6 +301,33 @@ app_launch
 say "first launch done; letting the first scan finish (60 s)"
 sleep 60
 
+# THE SECOND ENGINE IS INSTALLED BEFORE ANY ENGINE SCENARIO (2026-12-23). This image
+# carries exactly ONE TTS engine - Google's - so the first run's scenario 1 disabled it
+# and left the platform with zero: "the two sets agree" was two empty lists, and
+# scenarios 2-8 were asking the app to find an engine that was not there. The stub engine
+# (testttsengine/) is what makes these scenarios about an engine being lost and found
+# rather than about an empty list, so it goes on before scenario 1. The empty case still
+# has its own scenario below, because "no engine at all" is a real state and the app
+# should survive it.
+if [ -z "$STUB_APK" ] || [ ! -f "$STUB_APK" ]; then
+  say ""
+  say "RESULT: RED -- no --stub APK was given."
+  say "  This image has one TTS engine, so every engine scenario here needs the stub"
+  say "  engine as the second one. The workflow builds it; pass --stub <path>."
+  exit 1
+fi
+say ""
+say "install the test-only stub engine before the engine scenarios: $STUB_APK"
+adb install -r -t "$STUB_APK" || { echo "the stub engine did not install" >&2; exit 1; }
+say "  stub mode: $(stub_mode normal)"
+if engines_now | tr -d '\r' | grep -qx "$STUB"; then
+  say "  the platform lists the stub engine, so there are two engines on this device"
+else
+  say "  WARNING: the platform does not list the stub engine, so the engine scenarios"
+  say "           below are back to the single-engine case they cannot judge"
+  notes="$notes the-stub-engine-did-not-register-so-the-engine-scenarios-are-single-engine;"
+fi
+
 # ==========================================================================
 # 1. THE ENGINE IS TURNED OFF BEFORE THE APP EVER SCANS IT
 # ==========================================================================
@@ -274,7 +346,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-disabled-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-disabled; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s (a scan that never finished looks like this)"; fails="$fails google-disabled-list-not-written;"; fi
 mem_read "$OUT/memory-1-disabled.pb"
 say "  Google in the persisted list: $(mem_engines "$OUT/memory-1-disabled.pb" | grep -cx "$GOOGLE" || true)"
@@ -303,7 +375,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-back-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-back; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-back-list-not-written;"; fi
 mem_read "$OUT/memory-2-back.pb"
 if mem_engines "$OUT/memory-2-back.pb" | grep -qx "$GOOGLE"; then
@@ -327,7 +399,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-stopped-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-stopped; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-stopped-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
 mem_read "$OUT/memory-3-stopped.pb"
 if mem_engines "$OUT/memory-3-stopped.pb" | grep -qx "$GOOGLE"; then
@@ -370,7 +442,7 @@ adb logcat -c || true
 before=$(mem_stat)
 app_stop
 app_launch
-if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails google-uninstalled-no-scan-started;"; fi
+if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-uninstalled; fi
 if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-uninstalled-list-not-written;"; fi
 mem_read "$OUT/memory-4-uninstalled.pb"
 if mem_engines "$OUT/memory-4-uninstalled.pb" | grep -qx "$GOOGLE"; then
@@ -393,25 +465,49 @@ else
 fi
 
 # ==========================================================================
+# 5. NO ENGINE AT ALL, WHICH IS A REAL STATE THE APP MUST SURVIVE
+# ==========================================================================
+say ""
+say "== 5. no-engines: the platform lists no engine at all, and the app must survive it"
+adb shell pm uninstall --user 0 "$STUB" >/dev/null 2>&1 || true
+sleep 2
+if [ -n "$(engines_now | tr -d '\r')" ]; then
+  say "  setup: the platform still lists:"
+  engines_now | sed 's/^/    /'
+  notes="$notes no-engines-the-platform-still-listed-an-engine-so-this-is-not-the-empty-case;"
+else
+  say "  setup: the platform lists no TTS engine at all"
+fi
+adb logcat -c || true
+app_stop
+app_launch
+sleep 45
+dump_logcat no-engines
+if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+  say "  the app is still running with no engine to find"
+else
+  say "  FAIL: the app's process is gone when the platform has no engine"
+  fails="$fails no-engines-the-app-died;"
+fi
+mem_read "$OUT/memory-5-no-engines.pb"
+if [ -s "$OUT/memory-5-no-engines.pb" ]; then
+  say "  the app persisted: $(mem_engines "$OUT/memory-5-no-engines.pb" | tr '\n' ' ')"
+else
+  say "  the app wrote no settings file in this window (nothing to scan, so nothing saved)"
+fi
+no_crash no-engines
+# put the engines back for the scenarios that follow
+adb install -r -t "$STUB_APK" >/dev/null 2>&1 || true
+adb shell pm install-existing --user 0 "$GOOGLE" >/dev/null 2>&1 || true
+sleep 2
+say "  restored; the platform lists: $(engines_now | tr '\n' ' ')"
+
+# ==========================================================================
 # THE STUB ENGINE: THE STATES NO REAL ENGINE ON THE IMAGE CAN BE PUT INTO
 # ==========================================================================
 # testttsengine (see its README) answers its init and then reports no voices, or holds
 # its binder back until the client gives up. A real engine does neither on demand, so
 # without it these states cannot be produced at all.
-stub_mode() {
-  printf '%s' "$1" | adb shell run-as "$STUB" sh -c 'mkdir -p files; cat > files/mode' >/dev/null 2>&1 || true
-  adb shell run-as "$STUB" cat files/mode 2>/dev/null | tr -d '\r'
-}
-# Look for a line in logcat for up to N seconds. Only E and I reach logcat (the logger
-# sends nothing else there), and the lines these scenarios look for are E.
-wait_log_line() {
-  local pattern=$1 limit=$2 waited=0
-  while [ "$waited" -lt "$limit" ]; do
-    if adb logcat -d -s EasyVoice:E 2>/dev/null | grep -qF "$pattern"; then return 0; fi
-    sleep 5; waited=$((waited + 5))
-  done
-  return 1
-}
 
 if [ -z "$STUB_APK" ] || [ ! -f "$STUB_APK" ]; then
   say ""
@@ -424,13 +520,13 @@ else
 
   # ---- 5. INIT SUCCEEDS AND THERE ARE NO VOICES (J-22) --------------------
   say ""
-  say "== 5. stub-empty: the engine answers its init and reports no voices"
+  say "== 6. stub-empty: the engine answers its init and reports no voices"
   say "  stub mode: $(stub_mode empty)"
   adb logcat -c || true
   before=$(mem_stat)
   app_stop
   app_launch
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-empty-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
   mem_read "$OUT/memory-5-stub-empty.pb"
   if mem_engines "$OUT/memory-5-stub-empty.pb" | grep -qx "$STUB"; then
@@ -445,7 +541,7 @@ dump_logcat stub-empty
 
   # ---- 6. THE INIT NEVER ANSWERS, AND THE APP MUST NAME THE SILENCE (J-21) --
   say ""
-  say "== 6. stub-slow: the engine holds its binder back; the app must say so"
+  say "== 7. stub-slow: the engine holds its binder back; the app must say so"
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
@@ -470,13 +566,13 @@ dump_logcat stub-slow
 
   # ---- 7. AN ENGINE MID-UPDATE SURVIVES A PROCESS RESTART (J-12's device test)
   say ""
-  say "== 7. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
+  say "== 8. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
   say "  stub mode: $(stub_mode normal)"
   adb logcat -c || true
   before=$(mem_stat)
   app_stop
   app_launch
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-mid-update-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
   if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
   mem_read "$OUT/memory-7-before-update.pb"
   if mem_engines "$OUT/memory-7-before-update.pb" | grep -qx "$STUB"; then
@@ -494,7 +590,7 @@ dump_logcat stub-slow
   say "  the stub was reinstalled over itself and the app force-stopped"
   adb logcat -c || true
   app_launch
-  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; fails="$fails stub-mid-update-restart-no-scan-started;"; fi
+  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update-restart; fi
   sleep 20
   mem_read "$OUT/memory-7-after-restart.pb"
   if mem_engines "$OUT/memory-7-after-restart.pb" | grep -qx "$STUB"; then
@@ -518,7 +614,7 @@ dump_logcat stub-mid-update
 
   # ---- 8. THE ENGINE IS REMOVED WHILE THE APP WAITS ON IT (J-21) ----------
   say ""
-  say "== 8. stub-uninstalled: the engine goes away while the app is waiting on it"
+  say "== 9. stub-uninstalled: the engine goes away while the app is waiting on it"
   say "  stub mode: $(stub_mode slow)"
   adb logcat -c || true
   app_stop
@@ -553,7 +649,7 @@ if [ -n "$fails" ]; then
   say "  evidence is under $OUT/"
   exit 1
 fi
-say "RESULT: GREEN -- in all four states the app's persisted engine list matched the"
+say "RESULT: GREEN -- in every scenario the app's persisted engine list matched the"
 say "  platform's, no scan went unfinished inside its window, and the app did not crash."
 say "  WHAT THIS DOES NOT PROVE: a disabled, force-stopped or uninstalled engine is a"
 say "  model of the owner's failure, not the failure. Google coming back and refusing"
