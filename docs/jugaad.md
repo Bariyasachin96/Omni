@@ -689,6 +689,21 @@ where today's path is four and one - cheaper than the deprecated read's path, no
 merely equal - and it removes `getLanguage()` completely. It rewrites the
 language-selection step of the speaking path, so it needs the device run J-19's
 neighbours need before it can be trusted.
+**AUDIT CORRECTION (2026-12-23, evening) - THE PROPOSAL ABOVE CANNOT BE BUILT, and it is
+withdrawn.** `getDefaultVoiceNameFor` is not a client API: it exists on `ITextToSpeechService`
+(what `TextToSpeech` calls at 1609, 1838 and 2303) and on `TextToSpeechService` (the engine's
+side, AOSP `TextToSpeechService.java:1478`), and it is on neither `TextToSpeech` nor any other
+public client class. `getDefaultVoice()` answers only for the engine's default language, and
+`getVoices()` returns a set with no marker saying which voice is the default for a locale. So
+"the engine's default voice for this locale" is expressible from a client **only** as
+`setLanguage`, and the two-binder-call version above would need reflection into a private
+binder to exist at all - which is the opposite of the rule this file is audited against. The
+five `setLanguage` calls in the speaking path are therefore not a roundabout; they are the
+documented API for that exact request. What remains open is a product decision, not a
+workaround: keep asking the engine for its default, or stop asking and let the app choose from
+the scan's own data (installed, not network-required, highest quality, then lowest latency) and
+call `setVoice` - which deletes code, and changes which voice speaks for every language left on
+default, which for a blind user is audible. That choice is the owner's.
 **State** NOT A JUGAAD TODAY, and the reason is now measured rather than asserted:
 the deprecated read is the only zero-cost exact read of a client's params the
 platform offers, `tools/verify/voicenow/run.sh` counts it (1.0 per switch, and the
