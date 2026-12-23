@@ -19,20 +19,10 @@ until [ "$n" -ge 3 ]; do
     # translation unit that includes it first fails to parse from there on and
     # every declaration after it silently never arrives - which surfaces as a
     # "not a member of CLD2" error at a call site far away. The core survives only
-    # because it includes <cstdio> itself first. Idempotent: applied once.
-    python3 - "$DEST/public/compact_lang_det.h" <<'PATCH'
-import sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-if "#include <cstdio>" not in s:
-    marker = "// Author: dsites@google.com (Dick Sites)
-//"
-    if marker in s:
-        s = s.replace(marker, marker + "
-
-#include <cstdio>  // FILE* below, and no stdio header of our own", 1)
-        open(p, "w", encoding="utf-8").write(s)
-PATCH
+    # because it includes <cstdio> itself first. The patch lives in its own file
+    # and FAILS the job if it cannot apply: a silent no-op here is the same defect
+    # it is fixing.
+    python3 "$ROOT/tools/ci/patch-cld2-header.py" "$DEST/public/compact_lang_det.h" || exit 1
     exit 0
   fi
   n=$((n + 1)); echo "clone attempt $n failed, trying again"; sleep $((n * 5))
