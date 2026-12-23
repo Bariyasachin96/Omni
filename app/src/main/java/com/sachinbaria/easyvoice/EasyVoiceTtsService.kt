@@ -1636,6 +1636,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // spoke, its process came back, it was updated), so this cannot become the 2026-09-23 loop of
                 // ten restores that gave an engine up for the life of the process. A cold engine costs one
                 // restore and settles; a stale client is replaced and speaks.
+                // HIS OWN PHONE DEMONSTRATED IT BEFORE WE WROTE IT. In the log of 2026-12-23 the only time
+                // Google spoke Hindi in the whole file - 17:00:22, first sound 1799.9 ms - was 2.5 seconds
+                // after "com.google.android.tts restored" at 17:00:19, on the fresh client that restore built.
+                // The same engine then went stale again and hung, five times, with no onStop at all: never
+                // stopped, never started. The five utterances on the other engine that produced no sound in
+                // that log all DO have an onStop - they were cut off by the next announcement, which is the
+                // app working normally. That is the difference between "we stopped it" and "it never started".
                 if (voices.isEmpty() && !wrapper.restoreSpent) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +
