@@ -77,10 +77,18 @@ public class StubTtsService extends TextToSpeechService {
     @Override
     public List<Voice> onGetVoices() {
         String mode = mode();
-        Log.i(TAG, "onGetVoices in mode " + mode);
+        // THE ASKER, IN THE LINE (owner via main, 2026-12-23): this line's own pid is the ENGINE's, so a
+        // reader could not tell which of two clients was answered -- the app or the speak probe -- and run
+        // 51320656644 was read as "the app stopped listening before the answer arrived" on exactly that.
+        // The caller's pid is what separates them, and it is one field.
+        Log.i(TAG, "onGetVoices in mode " + mode + " from pid " + android.os.Binder.getCallingPid());
         if ("normal".equals(mode)) {
+            // THE FEATURES SET IS NOT OPTIONAL (owner via main, 2026-12-23). It was null, and AOSP's
+            // Voice.writeToParcel does `new ArrayList<String>(mFeatures)`, which is a toArray() on a null
+            // reference: the engine's answer threw on its way across the binder and the client saw only
+            // "getVoices gave null". Every window where this mode was on, the app and the probe both got it.
             return Collections.singletonList(
-                    new Voice("stub-eng-usa", Locale.US, 400, 100, false, null));
+                    new Voice("stub-eng-usa", Locale.US, 400, 100, false, Collections.<String>emptySet()));
         }
         // EMPTY, ON PURPOSE: init answered, and there is still nothing to speak with.
         return Collections.emptyList();

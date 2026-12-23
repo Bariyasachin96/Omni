@@ -324,7 +324,11 @@ spoke_counts() {
 # the app itself. Printed as read[r/n] in the evidence and spoken once per window.
 read_counts() {
   local name=$1 listed unread
-  listed=$( [ -s "$OUT/memory-$name.pb" ] && mem_engines "$OUT/memory-$name.pb" | grep -c . || echo 0 )
+  # `grep -c .` PRINTS 0 AND EXITS 1, SO `|| echo 0` PRINTED A SECOND ONE (2026-12-23): the value became
+  # "0\n0", $((listed - unread)) died with "arithmetic syntax error", and read[] printed empty in the two
+  # windows that had no list. `|| true` keeps the 0 grep already wrote.
+  listed=$( [ -s "$OUT/memory-$name.pb" ] && mem_engines "$OUT/memory-$name.pb" | grep -c . || true )
+  [ -z "$listed" ] && listed=0
   unread=$(unread_pkgs "$name" | grep -c . || true)
   [ -z "$unread" ] && unread=0
   local can=$((listed - unread)); [ "$can" -lt 0 ] && can=0
@@ -714,6 +718,19 @@ wait_log_line() {
   return 1
 }
 
+# IS THERE A LIST TO ASK ABOUT? (2026-12-23, CI health's patch 36). Three scenarios asked mem_engines directly
+# and, when it answered nothing, failed with "not listed" -- but a window whose settings file has no "engines"
+# key has no list in it at all, and "not listed" is then a fact about our read dressed as a fact about the app.
+# Run 51320656644 reported baseline-google-not-listed and google-killed-dropped-from-the-list off exactly that.
+# The key is the test because ScanMemory.encode is the only writer of it and a scan's own publishScan is its only
+# caller: no key means no scan saved a list in that window. assert_set names that missing list as its own red, so
+# the per-engine assertions below stay silent and say why instead of inventing a verdict.
+list_saved() {
+  local file=$1
+  [ -s "$file" ] || return 1
+  grep -aq '"engines"' "$file" 2>/dev/null
+}
+
 # Compare what the app persisted with what the platform lists. `want` is a sorted
 # list of packages, one per line; `got_file` is the settings file just read.
 assert_set() {
@@ -871,7 +888,15 @@ if launched; then
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes baseline-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes baseline-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-baseline.pb"
-  if mem_engines "$OUT/memory-baseline.pb" | grep -qx "$GOOGLE"; then
+  # A FILE WE COULD NOT READ IS NOT A WINDOW THAT SAVED NOTHING (2026-12-23, and patch 36's own rule applied to
+  # patch 36): list_saved answers "is there a list", and a zero-byte file would have been reported below as "no
+  # list was saved", which is a fact about our read dressed as a fact about the app. Named first, on its own.
+  if [ ! -s "$OUT/memory-baseline.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
+    fails="$fails baseline-list-read-failed;"
+  elif ! list_saved "$OUT/memory-baseline.pb"; then
+    say "  no list was saved in this window, so it cannot say what the app lists; the missing list is named once, below"
+  elif mem_engines "$OUT/memory-baseline.pb" | grep -qx "$GOOGLE"; then
     say "  the app lists Google's engine on a normal device"
   else
     say "  FAIL: the app does not list Google's engine on a normal device -- this is the owner's symptom"
@@ -910,6 +935,8 @@ if launched; then
   if [ ! -s "$OUT/memory-google-killed.pb" ]; then
     say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
     fails="$fails google-killed-list-read-failed;"
+  elif ! list_saved "$OUT/memory-google-killed.pb"; then
+    say "  no list was saved in this window, so it cannot say whether the app kept Google; the missing list is named once, below"
   elif mem_engines "$OUT/memory-google-killed.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its process died"
   else
@@ -960,7 +987,12 @@ if launched; then
   elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-data-cleared-the-scan-finished-without-saving;"
   else say "  no scan finished in 240 s"; notes="$notes google-data-cleared-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-google-data-cleared.pb"
-  if mem_engines "$OUT/memory-google-data-cleared.pb" | grep -qx "$GOOGLE"; then
+  if [ ! -s "$OUT/memory-google-data-cleared.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
+    fails="$fails google-data-cleared-list-read-failed;"
+  elif ! list_saved "$OUT/memory-google-data-cleared.pb"; then
+    say "  no list was saved in this window, so it cannot say whether the app kept Google; the missing list is named once, below"
+  elif mem_engines "$OUT/memory-google-data-cleared.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its data was wiped"
   else
     say "  FAIL: an installed engine whose data was wiped was dropped from the list"

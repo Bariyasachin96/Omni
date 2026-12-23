@@ -1455,7 +1455,7 @@ object EngineFinder {
                 walk.step { if (!finalized) startEngine("(retry)") }
                 return true
             }
-            fun applyRead(engineVoices: Set<android.speech.tts.Voice>?, attempt: Int = 0) {
+            fun applyRead(engineVoices: Set<android.speech.tts.Voice>?, attempt: Int = 0, threw: String? = null) {
                 // The per-engine timeout got there first: it already released the
                 // client and moved the walk on. Checked rather than taken over,
                 // because the empty-list wait below runs with that bound still
@@ -1470,8 +1470,14 @@ object EngineFinder {
                 var added = 0
                 // null and empty are different failures and the log said "no
                 // voices yet" for both.
-                val noVoicesWhy = if (engineVoices == null) "no voices yet: getVoices gave null, connection lost"
-                                  else "no voices yet: the engine listed 0 voices"
+                // A THROW IS NOT "CONNECTION LOST" (owner via main, 2026-12-23). This line used to give a cause
+                // it had never established: on the owner's rig the read threw a NullPointerException and the log
+                // said the connection was lost, which sent two people looking at the wrong thing for an hour.
+                val noVoicesWhy = when {
+                    threw != null -> "the voice read THREW (" + threw + ")"
+                    engineVoices == null -> "no voices yet: getVoices gave null, connection lost"
+                    else -> "no voices yet: the engine listed 0 voices"
+                }
                 val saved = ArrayList<ScanMemory.SavedVoice>()
                 try {
                     if (engineVoices != null) for (voice in engineVoices) {
@@ -1502,10 +1508,12 @@ object EngineFinder {
                             if (handled || finalized) return@postDelayed
                             try {
                                 engineCalls.execute {
+                                    var threw: String? = null
                                     val voices = try { client.voices } catch (ex: Exception) {
+                                        threw = ex.toString()
                                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                                     }
-                                    mainHandler.post { applyRead(voices, attempt + 1) }
+                                    mainHandler.post { applyRead(voices, attempt + 1, threw) }
                                 }
                             } catch (ex: Exception) { applyRead(null, attempt + 1) }
                         }, EMPTY_VOICES_WAIT_MS)
@@ -1592,10 +1600,12 @@ object EngineFinder {
                 // answers getVoices never, and the walk must still move on.
                 try {
                     engineCalls.execute {
+                        var threw: String? = null
                         val voices = try { client.voices } catch (ex: Exception) {
+                            threw = ex.toString()
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                         }
-                        mainHandler.post { applyRead(voices) }
+                        mainHandler.post { applyRead(voices, threw = threw) }
                     }
                 } catch (ex: Exception) {
                     // The pool refused the job (never, for an unbounded cached pool);
@@ -1623,7 +1633,9 @@ object EngineFinder {
                 liveClient = live
                 try {
                     engineCalls.execute {
+                        var threw: String? = null
                         val voices = try { live.voices } catch (ex: Exception) {
+                            threw = ex.toString()
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                         }
                         mainHandler.post {
@@ -1632,7 +1644,7 @@ object EngineFinder {
                             // before this read retries with a fresh client, so that
                             // client's answer gives the engine's restore back.
                             if (voices == null) EasyVoiceTtsService.liveClientFailed(pkg, live)
-                            applyRead(voices)
+                            applyRead(voices, threw = threw)
                         }
                     }
                 } catch (ex: Exception) { applyRead(null) }
