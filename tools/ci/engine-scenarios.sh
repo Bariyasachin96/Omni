@@ -116,7 +116,7 @@ build_annotation() {
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       out="$out
-$(printf '%s' "$line" | cut -c1-200)"
+$(printf '%s' "$line" | cut -c1-260)"
     done <<ANNOTATION_EV
 $(printf '%s' "$ev" | tr ';' '\n')
 ANNOTATION_EV
@@ -253,9 +253,10 @@ window_evidence() {
     "") ds=none ;;
     *) ds=$(cap 20 "$ds") ;;
   esac
-  printf 'chain[%s] list[stub=%s tts=%s n=%s] key[%s] dsynth[%s] %s log[%s]' \
-    "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec" \
-    "$(cap 40 "${app_log:-no EasyVoice line}")"
+  # THE APP'S OWN LINE COMES FIRST (2026-12-23): it is the one field that says what the APP did, and at the end
+  # of the line it was the first thing the 200-character cut removed.
+  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] key[%s] dsynth[%s] %s' \
+    "$(cap 70 "${app_log:-no EasyVoice line}")" "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec"
 }
 
 # THE APP IS AN ENGINE, NOT THE PLATFORM'S DEFAULT ENGINE (owner via main, 2026-12-23). app_launch used to set
@@ -360,6 +361,18 @@ app_launch() {
   printf 'am start said: %s\n' "$LAUNCH_SAID" >> "$OUT/launch-$name.txt" 2>/dev/null || true
   LAST_PID=$pid
 }
+# DID THE APP ACTUALLY START? (2026-12-23) Three scenarios are wrapped in `if launched`, and this function did
+# not exist anywhere in this script: `if launched` ran a command that is not there, took the false branch every
+# single time, and skipped the whole body -- no scan wait, no list read, no assertion, and no failure either.
+# Baseline, google-killed and google-data-cleared measured nothing and said nothing, which is the exact defect
+# this harness exists to catch, in the harness. The else branches below make the skip a named failure, so it can
+# never be quiet again.
+# "Started" means a FRESH process, which is what app_launch already decided: a pid that appeared and was not the
+# previous scenario's. pidof alone would call a reattached old process a start, and a scenario that reused the
+# last process measured nothing either.
+# app_launch's own verdict, not a second pidof: LAST_PID is the pid it saw, and LAUNCH_REUSED says that pid was
+# the previous scenario's (so no fresh scan was owed and the body would measure nothing).
+launched() { [ -n "${LAST_PID:-}" ] && [ "${LAUNCH_REUSED:-0}" = 0 ]; }
 # EVERY SCENARIO KEEPS THE DEVICE'S LOG (2026-12-23). Without it a run says "the app
 # never asked for a scan" and nothing about why; with it the crash, the ANR or the
 # permission refusal is in the artifact. -b all so a crash buffer counts.
@@ -621,6 +634,10 @@ if launched; then
   fi
   assert_set baseline "$(platform_set)" "$OUT/memory-1-baseline.pb"
   no_crash baseline
+else
+  say "  the app is NOT running after its launch, so this scenario measured nothing"
+  fails="$fails baseline-launch-failed;"
+  ev="$ev baseline:not-running[$(window_evidence baseline)];"
 fi
 dump_logcat baseline
 
@@ -660,6 +677,10 @@ if launched; then
   fi
   assert_set google-killed "$(platform_set)" "$OUT/memory-2-killed.pb"
   no_crash google-killed
+else
+  say "  the app is NOT running after its launch, so this scenario measured nothing"
+  fails="$fails google-killed-launch-failed;"
+  ev="$ev google-killed:not-running[$(window_evidence google-killed)];"
 fi
 dump_logcat google-killed
 
@@ -691,6 +712,10 @@ if launched; then
   fi
   assert_set google-data-cleared "$(platform_set)" "$OUT/memory-3-data-cleared.pb"
   no_crash google-data-cleared
+else
+  say "  the app is NOT running after its launch, so this scenario measured nothing"
+  fails="$fails google-data-cleared-launch-failed;"
+  ev="$ev google-data-cleared:not-running[$(window_evidence google-data-cleared)];"
 fi
 dump_logcat google-data-cleared
 # LEAVE THE DEVICE NORMAL for the stub scenarios and for anything run after this.
