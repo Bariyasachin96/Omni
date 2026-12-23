@@ -13,8 +13,8 @@ without a second generator to keep in step.
 import argparse, re, sys
 
 WANT = ["kUniEmoji", "kUniBidiControl", "kUniLetter", "kUniMark", "kUniLatin",
-        "kUniJavaSpace", "kUniDigit", "kUniCurrency", "kUniNoSpace",
-        "kUniLowerDelta", "kUniCased", "kUniCaseIgnorable", "kUniFold",
+        "kUniJavaSpace", "kUniDigit", "kUniCurrency", "kUniNoSpace", "kUniNoSpaceScript",
+        "kUniPunctSpace", "kUniLowerDelta", "kUniCased", "kUniCaseIgnorable", "kUniFold",
         "kUniSpanSlot", "kUniAttach", "kUniFamilyScript"]
 # kUniScxMask is NOT here on purpose: its values are 64-bit slot masks (up to
 # 1 << 40) and do not fit an IntArray. When the span walk needs it, emit it as a

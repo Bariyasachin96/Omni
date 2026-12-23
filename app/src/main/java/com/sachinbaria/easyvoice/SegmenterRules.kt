@@ -159,19 +159,16 @@ internal object SegmenterRules {
         return out.toString()
     }
 
-    // AutoTTS d0.p's blocks, then every letter of a script written without
-    // spaces (Line_Break, kUniNoSpace).
+    // Does the keyword start in a script written without spaces, where it can sit
+    // inside a word? The six blocks AutoTTS named (Thai, Myanmar, Khmer, CJK,
+    // Hangul, CJK compatibility) are replaced by the scripts themselves, derived
+    // from Line_Break: a script is written without spaces when more than half of
+    // its letters are (kUniNoSpaceScript). That covers the digits and signs of
+    // those scripts too, and the scripts the blocks missed -- Tai Le, Tai Tham,
+    // Tai Viet, New Tai Lue, Bopomofo, and every ideograph above U+9FFF.
     fun keywordMatchesAnywhere(keyword: String): Boolean {
         if (keyword.isEmpty()) return false
-        val first = keyword.codePointAt(0)
-        if (UnicodeData.inRanges(UnicodeData.noSpace, first)) return true
-        if (first in 0x0E00..0x0EFF) return true
-        if (first in 0x1000..0x109F) return true
-        if (first in 0x1780..0x17FF) return true
-        if (first in 0x2E80..0x9FFF) return true
-        if (first in 0xAC00..0xD7AF) return true
-        if (first in 0xF900..0xFAFF) return true
-        return false
+        return UnicodeData.inRanges(UnicodeData.noSpaceScript, keyword.codePointAt(0))
     }
 
     fun contextHasKeyword(text: String, keywords: List<String>): Boolean {

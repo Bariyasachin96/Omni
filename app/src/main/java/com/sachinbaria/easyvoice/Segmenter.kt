@@ -70,9 +70,15 @@ internal object Segmenter {
         (cp in 0x21..0x2F) || (cp in 0x3A..0x40) || cp == 0x5B || (cp in 0x5D..0x60) || (cp in 0x7B..0x7E)
 
     fun isPosixPunct(cp: Int): Boolean = isAsciiPunct(cp) || cp == 0x5C
-    fun isGeneralPunct(cp: Int): Boolean = cp in 0x2000..0x206F
+
+    // Punctuation and the spaces between words: General_Category P* or Zs, from
+    // the UCD, for every script. This used to be the block U+2000-206F, which
+    // counted unassigned code points, format characters and the line separator as
+    // punctuation, and missed the Arabic comma, the danda and every other script's
+    // punctuation. A thin space between digit groups (U+2009) stays in, as it was.
+    fun isPunctOrSpace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.punctSpace, cp)
     fun isPosixSpace(cp: Int): Boolean = cp == 0x20 || (cp in 0x09..0x0D)
-    fun isPunctRun(cp: Int): Boolean = isGeneralPunct(cp) || isAsciiPunct(cp) || isPosixSpace(cp)
+    fun isPunctRun(cp: Int): Boolean = isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp)
     fun isJavaSpace(cp: Int): Boolean = isJavaWhitespace(cp)
     fun isEmojiRunChar(cp: Int): Boolean = isEmoji(cp) || cp == 0x200D
     fun isNumericCore(cp: Int): Boolean =
@@ -125,7 +131,7 @@ internal object Segmenter {
             if (!isJavaSpace(cp)) allSpace = false
             if (!isPunctRun(cp)) allPunct = false
             if (isDecimalDigit(cp)) sawDigit = true
-            else if (!(isNumericCore(cp) || isGeneralPunct(cp) || isPosixPunct(cp) || isPosixSpace(cp))) allNumber = false
+            else if (!(isNumericCore(cp) || isPunctOrSpace(cp) || isPosixPunct(cp) || isPosixSpace(cp))) allNumber = false
             if (allEmoji) {
                 val emojiLen = emojiRunLength(text, at, cp, cpLen)
                 if (emojiLen <= 0) allEmoji = false

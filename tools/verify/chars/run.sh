@@ -15,3 +15,6 @@ JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/chars.jar" \
     "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/Devanagari.kt" \
     "$HERE/Main.kt" 2>&1 | grep -vE "^(warning:|Picked up)" || true
 "$JH/bin/java" -Dfile.encoding=UTF-8 -cp "$WORK/chars.jar" MainKt "$HERE/expected.txt"
+echo
+echo "the generated predicate tables, against the UCD"
+python3 "$HERE/predicates.py" --repo "$ROOT"
