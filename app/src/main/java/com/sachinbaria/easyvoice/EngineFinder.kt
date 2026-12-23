@@ -1023,7 +1023,7 @@ object EngineFinder {
                 val declined = when {
                     named.isNullOrEmpty() -> "no engine is named at all"
                     isSelfEngine(named) -> "the engine named is THIS APP ITSELF (" + named + ", signed with this app's key)"
-                    !isInstalled(named) -> "the engine named is not installed (" + named + ")"
+                    !isInstalled(ctx, named) -> "the engine named is not installed (" + named + ")"
                     else -> null
                 }
                 if (declined == null && named != null) {

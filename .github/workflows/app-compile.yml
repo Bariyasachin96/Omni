@@ -121,3 +121,14 @@ jobs:
             :sender:compileDebugAndroidTestKotlin \
             :sender:compileDebugUnitTestKotlin \
             --console=plain
+
+      # SAY WHY THIS WENT RED, IN AN ANNOTATION (2026-12-23). Run 51289226025 failed in two and a half minutes
+      # and the job published exactly two annotations: "Process completed with exit code 1" and "gradlew failed
+      # for a real reason -- not retrying". The compiler's own line was in /tmp/ev-gradle.log, and that log needs
+      # admin rights to download, so nobody outside the organisation could learn what broke -- again. build.yml
+      # has had this step since the producer trace's reds; this workflow, whose red is most often a Kotlin line,
+      # did not. why-failed.sh writes the first compiler lines into an ::error, and it never fails the run: the
+      # step above already did that.
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
