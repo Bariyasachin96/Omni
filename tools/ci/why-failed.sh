@@ -120,6 +120,15 @@ PY
     say "A DEVICE TEST FAILED -- the test itself on the emulator, not the build.
   Its name, message and stack are below."
   fi
+  # THE ANNOTATION HAS TO CARRY THE REASON, NOT ONLY THE KIND (2026-12-23). GitHub shows one line of a
+  # ::warning:: in the checks list and the rest only in the job log, and this repository's job log needs
+  # admin rights to download -- so a red said "a device test failed" and the assertion's own numbers were
+  # unreachable. The failing test's name and the first line of its message go into an ::error annotation
+  # as well, which is readable from the commit itself.
+  headline=$(printf '%s\n' "$failures" | awk '/^--- /{t=$0; getline; print t " :: " $0; exit}')
+  if [ -n "$headline" ]; then
+    echo "::error title=device test failed::$(printf '%s' "$headline" | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
+  fi
   printf '%s\n' "$failures"
   exit 0
 fi
