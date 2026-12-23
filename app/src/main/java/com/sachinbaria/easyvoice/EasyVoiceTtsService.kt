@@ -7278,7 +7278,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             if (st.lastTimeUsed > best) { best = st.lastTimeUsed; found = st.packageName }
                         }
                     }
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "foreground read: " + (android.os.SystemClock.uptimeMillis() - readStarted) + " ms, answer " + found }
+                    // AT INFO, NOT DEBUG (2026-12-23). This is the one number the owner asked for -
+                    // how long the app-in-front read takes - and debug never reaches logcat, so a
+                    // phone's log could not show it: the harness wrote the logging switch into the
+                    // app's own store, correctly, and the line still never appeared because the file
+                    // log is only written when that switch is on. One line per utterance, the same
+                    // precedent as the recall line and the playback trace. The switch still governs
+                    // everything else.
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                        "foreground read: " + (android.os.SystemClock.uptimeMillis() - readStarted) + " ms, answer " + found)
                     found
                 }
             } catch (_: Throwable) { null }
