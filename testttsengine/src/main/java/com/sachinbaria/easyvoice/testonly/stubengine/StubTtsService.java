@@ -125,8 +125,10 @@ public class StubTtsService extends TextToSpeechService {
     // list and looks for that name. Without this override the platform asks for "en", nothing matches, and
     // setLanguage returns -2 in EVERY mode. Every setLanguage against this stub was measuring the platform's
     // own name lookup rather than the app.
+    // PUBLIC, not protected: TextToSpeechService declares it public (AOSP, api 21+), so a protected override
+    // does not compile -- "cannot override ... in TextToSpeechService". Caught by the stub's own build.
     @Override
-    protected String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
+    public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         if (onIsLanguageAvailable(lang, country, variant) >= TextToSpeech.LANG_AVAILABLE) return VOICE_NAME;
         return null;
     }
