@@ -4,14 +4,14 @@
 //   held      each time the screen reader starts a sentence (its engine's
 //             accessibility player starts) with the switch on, Bluetooth media
 //             connected, no call or voice chat (mode NORMAL), no other app in a
-//             voice session, and -- from Android 15 -- the empty player counted
-//             as playing, Android's communication device is the phone speaker;
+//             voice session, Android's communication device is the phone speaker;
 //   no fight  the request is never made again while a call or voice chat holds
 //             the route or another app is in a voice session;
 //   settles   every event settles (no endless round of callbacks), each event
 //             makes the request again at most once, and an idle phone (time
 //             passing, no sentence) never makes it again;
-//   one keeper at most one empty player is alive.
+//   one keeper at most one empty player is alive -- a check on the REFERENCE only now: the
+//             tree keeps no player of its own (8d0c0e23), so for it this is always 0.
 // Prints the counts; run.sh compares the tree's against HEAD's and the negatives.
 import android.content.Context
 import android.media.AudioAttributes
@@ -49,7 +49,6 @@ fun resetRoute() {
 
 var held = 0; var notHeld = 0; var fights = 0; var unsettled = 0; var doubleAsks = 0; var idleAsks = 0
 var keeperLeaks = 0; var checks = 0; var reasks = 0; var heldExcused = 0; var overrides = 0; var askThenTalk = 0
-var uncountedChecks = 0; var uncountedHeld = 0
 val notHeldExamples = ArrayList<String>()
 
 fun otherVoice(uid: Int) = Broker.players.any { it.uid == uid && it.started && it.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION } ||
@@ -164,20 +163,19 @@ fun main(args: Array<String>) {
                     if (readerPlayer.started) event("reader stops") { readerPlayer.started = false; Broker.players.remove(readerPlayer); Broker.playbackChanged() }
                     event("reader speaks") { readerPlayer.started = true; Broker.players.add(readerPlayer); Broker.playbackChanged() }
                     val bt = Broker.outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                    // NO EMPTY PLAYER IS PART OF THIS ANY MORE (2026-12-23, CI health): the app stopped
+                    // creating one (8d0c0e23), so whether a phone "counts" a player that never plays a sample is
+                    // no longer a dimension of the tree's behaviour. What decides the route now is AOSP's own
+                    // rule, which the model already applies: from Android 14 an app that is not playing or
+                    // recording is active for six seconds after it asks and not after that.
                     val expected = EasyVoiceTtsService.phoneSpeakerFlag && bt && Broker.mode == AudioManager.MODE_NORMAL &&
-                        !anyOtherVoice() && (version < 35 || counted)
+                        !anyOtherVoice()
                     if (expected) {
                         checks++
                         if (Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) held++
                         else { notHeld++; if (notHeldExamples.size < 5) notHeldExamples.add("NOT HELD v$version: " + trail.takeLast(8).joinToString(" > ")) }
                     } else if (EasyVoiceTtsService.phoneSpeakerFlag && bt) {
                         heldExcused++
-                        // Reported apart, not required: a phone that does not count the
-                        // empty player (Android 15+) -- the request lapses 6 s after it is made.
-                        if (Broker.mode == AudioManager.MODE_NORMAL && !anyOtherVoice()) {
-                            uncountedChecks++
-                            if (Broker.commDevice() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) uncountedHeld++
-                        }
                     }
                 }
             }
@@ -189,11 +187,10 @@ fun main(args: Array<String>) {
         EasyVoiceTtsService.phoneSpeakerFlag = false
         event("switch off") { PhoneSpeakerRoute.sync(ctx) }
     }
-    println("histories $histories x $steps events, Android 13-16, one in five with the empty player not counted")
-    println("sentences checked $checks: on the phone speaker $held, NOT $notHeld (excused: a call, a voice session or an uncounted player $heldExcused)")
+    println("histories $histories x $steps events, Android 13-16; the tree keeps no player of its own, so on 14+ its route lives six seconds past each request")
+    println("sentences checked $checks: on the phone speaker $held, NOT $notHeld (excused: a call or a voice session $heldExcused)")
     println("requests made again $reasks; while someone talked $fights; more than once for one event $doubleAsks; on an idle phone $idleAsks")
     println("an app asked for the earpiece and talked at once: $askThenTalk times; its voice sent to our speaker instead $overrides")
-    println("(reported only) a phone that does not count the empty player, Android 15+: on the phone speaker at $uncountedHeld of $uncountedChecks sentences")
     println("events that never settled $unsettled; more than one empty player alive $keeperLeaks")
     for (e in notHeldExamples) println("  " + e)
     println("RESULT held=$held notheld=$notHeld fights=$fights overrides=$overrides double=$doubleAsks idle=$idleAsks unsettled=$unsettled leaks=$keeperLeaks")

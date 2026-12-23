@@ -1734,9 +1734,17 @@ Owner, 2026-11-21: *"yah ek alag feature hai ... aur kisi ke sath yah link Mat K
   `oneway` (android16-release), so Binder catches and logs it in our process and nothing reaches the system.
 
 Proof: tools/verify/persist (the key, with its value, where the flags go; a wrong value is caught).
-STALE since 2026-12-23: the model below still gives the tree the empty player that was removed, so its sentence
-counts describe the tree with the player and not the tree as it is; CI health owns the harness and it is owed the
-same removal before its numbers mean anything again.
+The model no longer gives the tree the empty player (patch 46, 2026-12-23, base 8d0c0e23/3b2891a4): whether a
+phone "counts" a player that never plays a sample is not a dimension of our behaviour any more, and the histories
+that dimension excused are ordinary checks again. CI health's run, their numbers, not mine: **5,084 of 5,084
+sentences on the phone speaker with the keeper gone**, against 4,336 held and 748 not on the old model - the count
+went UP because an excuse went away, not because coverage was lost. The old 4,590 figure was inflated by that
+dimension.
+What the model still cannot see, in the harness's own words: it grants the route synchronously inside the playback
+callback, so the first syllable is assumed routed, while on a phone the ask is a binder round trip and the route may
+land a few milliseconds later. That gap IS the device check, and the route log line (the device Android used, and how
+long after our request) is the instrument for it. The green above is not evidence that the first syllable of a
+sentence is on the speaker on a real phone.
 `tools/verify/phoneroute/run.sh`: the REAL PhoneSpeakerRoute.kt of 6625ddc and the tree on a model of AudioDeviceBroker's
 rules, 20,000 random histories x 60 events (other apps' requests, clears, deaths, voice playback and recording, media,
 voice chats, calls, Bluetooth, the switch, 6 s passing, the screen reader's sentences), Android 13-16, one in five with
