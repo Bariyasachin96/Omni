@@ -1,3 +1,9 @@
+// THE THREE-STATE ANSWER (2026-12-23): the app asks whether an engine's process is UP, DOWN, or NOT WATCHING
+// (no binding of ours to read). This harness models a process that is either up or down and never a missing
+// binding, so its stand-in answers UP or DOWN - NOT WATCHING is the app's answer about itself, not about the
+// engine, and there is nothing in this model for it to be true of.
+enum class ProcessState { UP, DOWN, NOT_WATCHING }
+
 // Restore state machine, driven through the situations an update produces.
 // The class body below the fakes is lifted verbatim from EasyVoiceTtsService.kt.
 object EasyVoiceLogger {

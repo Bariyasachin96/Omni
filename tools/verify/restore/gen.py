@@ -41,7 +41,7 @@ def cls(name):
 FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
+        "engineProcessUp", "engineProcessState", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
         "buyRestore", "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
