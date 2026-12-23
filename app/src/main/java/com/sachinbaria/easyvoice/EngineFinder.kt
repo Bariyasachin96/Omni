@@ -167,26 +167,32 @@ object EngineFinder {
         } catch (ex: Exception) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
         }
-        if (!answered) queryThrewLastTime = true
+        // SET BOTH WAYS (2026-12-23): the first version only ever set it to true, so one throw in a process made
+        // every later decline line claim the query had thrown. A diagnostic that goes stale is how this
+        // afternoon was spent.
+        queryThrewLastTime = !answered
         return if (answered) out else null
     }
     // THE FRAMEWORK'S OWN ANSWERS, PUBLIC SINCE API 14 (owner via main, 2026-12-23).
-    // Both are binder calls into the system's TextToSpeechManager: they read the package
-    // manager and one setting, and neither binds or wakes an engine, so neither can block
-    // on another app the way getVoices/synthesize can -- which is why they may run where
-    // the scan runs. getEngines() is filtered by package visibility under our uid, so it
-    // can only ever be a SUBSET of installedEngines(): never present it as more.
-    private fun frameworkEngines(): List<String> = try {
-        android.speech.tts.TextToSpeech.getEngines()?.map { it.name } ?: emptyList()
-    } catch (ex: Throwable) {
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: TextToSpeech.getEngines() threw: " + ex)
-        emptyList()
-    }
-    private fun frameworkDefaultEngine(): String? = try {
-        android.speech.tts.TextToSpeech.getDefaultEngine()
-    } catch (ex: Throwable) {
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: TextToSpeech.getDefaultEngine() threw: " + ex)
-        null
+    // getEngines() and getDefaultEngine() are INSTANCE methods of TextToSpeech, not statics: asking them as
+    // TextToSpeech.getEngines() does not compile, and that is why these go through one instance. The instance
+    // is constructed with OUR OWN package, so the connection its constructor opens is to us and no other
+    // engine's process is started; both calls read TtsEngines on the context and do not wait for that
+    // connection. Neither binds or wakes another app the way getVoices/synthesize can, which is why they may
+    // run where the scan runs. getEngines() is filtered by package visibility under our uid, so it can only
+    // ever be a SUBSET of installedEngines(): never present it as more.
+    class FrameworkEngines(val defaultEngine: String?, val names: List<String>)
+    private fun frameworkEngines(ctx: Context): FrameworkEngines {
+        var tts: android.speech.tts.TextToSpeech? = null
+        return try {
+            tts = android.speech.tts.TextToSpeech(ctx.applicationContext, { }, BuildConfig.APPLICATION_ID)
+            FrameworkEngines(tts.defaultEngine, tts.engines?.mapNotNull { it.name } ?: emptyList())
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: the framework's engines could not be asked: " + ex)
+            FrameworkEngines(null, emptyList())
+        } finally {
+            try { tts?.shutdown() } catch (_: Throwable) { }
+        }
     }
     // Did OUR OWN query throw? queryEngines answers null only when it did, and a scan
     // that found nothing because the question could not be asked is a different finding
@@ -1008,8 +1014,8 @@ object EngineFinder {
                 val rawSetting = try {
                     android.provider.Settings.Secure.getString(ctx.contentResolver, "tts_default_synth")
                 } catch (ex: Throwable) { null }
-                val defaultEngine = frameworkDefaultEngine()
-                val framework = frameworkEngines()
+                val framework = frameworkEngines(ctx)
+                val defaultEngine = framework.defaultEngine
                 val named = defaultEngine ?: rawSetting
                 // WHY IT DECLINED, IN WORDS (owner via main, 2026-12-23). A floor that declines silently
                 // is indistinguishable from a scan that never finished -- that is exactly how a correct
@@ -1031,7 +1037,7 @@ object EngineFinder {
                         "Scan: this scan found NO engine and the floor declined: " + declined +
                             ". tts_default_synth=[" + (rawSetting ?: "unreadable") + "]" +
                             " getDefaultEngine=[" + (defaultEngine ?: "none") + "]" +
-                            " getEngines=" + framework.size + " " + framework +
+                            " getEngines=" + framework.names.size + " " + framework.names +
                             " our own query threw=" + queryThrewLastTime +
                             " -- persisting the empty list, with this line as the reason")
                 }
@@ -1168,7 +1174,7 @@ object EngineFinder {
         // for a different reason (the framework's own filter, which drops a service with no
         // CATEGORY_DEFAULT -- a service the framework would never bind either).
         if (engines.isEmpty()) {
-            val framework = frameworkEngines()
+            val framework = frameworkEngines(ctx).names
             var added = 0
             for (pkg in framework) {
                 if (isSelfEngine(pkg) || seen.containsKey(pkg) || !isInstalled(ctx, pkg)) continue
