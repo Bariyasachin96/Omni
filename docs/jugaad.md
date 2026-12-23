@@ -72,7 +72,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | A | 20 | J-01 … J-18 (J-04 removed), J-49 (the update-path harness), J-50 (the harness-compile job), J-52 (Google's engine or none) |
 | B | 11 | J-19 … J-27, J-48 and J-51 (J-26, J-27 and J-48 are the platform tricks and the native cache; all of B needs a device or a harness run) |
 | C | 5 | J-28 … J-32 |
-| D | 9 | J-33 … J-41 |
+| D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
 
 ## Where every entry stands, 2026-12-23
@@ -85,10 +85,10 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NEEDS OWNER** | 1 | J-01 (the signing key) |
 | **OPEN, class B** (needs a device or a harness run) | 2 | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | 1 | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | 19 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **total** | **50** | every entry in this file is in exactly one row above |
+| **total** | **52** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -264,7 +264,9 @@ that is a prefix of another, and a key with the wrong case) and agreed on all 22
 14 matched, 8 did not. CI: compile and lint; no harness covers the delete path.
 
 ### J-08 — Google's engine is found by a package prefix
-**Where** `EngineFinder.kt:506` (`GOOGLE_NAMESPACE = "com.google."`), used at `:527` (`refreshBuiltInEngine`)
+**Where** `EngineFinder.kt:627` (`GOOGLE_NAMESPACE = "com.google."`), used by
+`pickBuiltIn` at `:651-655` - and the identity question is now one of THREE the
+engine area asks (see below)
 **The workaround** the engine that "Google TTS mode" reads with is the first
 installed engine whose package starts with `com.google.`, system image first,
 then by the intent filter's priority.
@@ -298,6 +300,28 @@ measurement).
 after; and an emulator image with Google's TTS but no Play services, where the
 prefix must still answer.
 **Risk** medium-high for that reason.
+**THE ENTRY IS NOW THREE AXES, NOT ONE (2026-12-23, after the engine area moved).**
+"What engine is Google's" turned out to be three separate questions, each with its
+own mechanism, and only the first is what this entry was written about:
+1. **IDENTITY** - which installed engine is Google's: the package prefix here, with
+   A1's signer check still parked on his phone. **Modelled, not measured**: the
+   signer question is what the phone settles; the prefix itself is harness-measured
+   (`tools/verify/googlepick`).
+2. **VISIBILITY** - whether the framework itself can see and bind that engine at
+   all: AOSP's `TtsEngines` asks with `MATCH_DEFAULT_ONLY`, so an engine whose TTS
+   filter has no `CATEGORY_DEFAULT` is found by this app and by nothing in
+   `TextToSpeech`. The app now asks the framework's own question
+   (`frameworkVisible`, `EngineFinder.kt:236-249`) and marks such an engine
+   unavailable with its own sentence (J-53). **Modelled, not measured**: whether a
+   real phone drops a disabled engine from our `MATCH_ALL` query is the device case
+   named in J-52.
+3. **BINDING** - which engine the platform actually connects a client to:
+   `boundEngineOf`'s reflection (J-25), whose answer now also produces the second
+   unavailable reason (J-53). **Harness-measured in isolation**
+   (`tools/verify/voicenow`, `restore`); the phone run is still owed.
+So this entry's prefix is the identity answer and nothing more; the other two axes
+have their own entries and their own evidence, and the three together are what the
+proposal in `docs/google-engine.md` is about.
 **The area as a whole** is read and proposed in `docs/google-engine.md`
 (2026-12-23): what mode 3 means today, the five states Google's engine can be in,
 what is load-bearing, and this entry's change as acquisition item A1 of that
@@ -432,6 +456,14 @@ two dropped) fails 37,465, `nostored` (the stored list is not read) fails 24,799
 **Still owed** the restart test the design named: kill the process with an engine
 mid-update and assert the engine is still bound after the restart. That needs a
 device; the harness covers the list, not the binding.
+**The union did not grow when the engine area did (2026-12-23).** `previousEngines`
+(`EngineFinder.kt:1009-1014`) still reads exactly these three sources, while the
+file now holds two more ways of asking about engines - the framework's
+`MATCH_DEFAULT_ONLY` visibility answer and its `getEngines()` list (J-54). Neither is
+in this union, and neither should be: they answer "can the framework see it" and
+"what does the framework list", not "which engines has this app seen", which is the
+only question a scan's memory can answer. Written down because a reader who finds
+four engine sources in one file will otherwise assume the union is one of them.
 **The area as a whole** is read and proposed in `docs/google-engine.md`
 (2026-12-23); this union is one of the things it says must not be merged.
 **State** NOT A JUGAAD (2026-12-23; the union is the mechanism, now stated at the
@@ -1064,9 +1096,9 @@ and both are rejected (2026-12-23).** The reflection stays.
    said: the fallback lands on the *default* engine, so when
    `getDefaultEngine()` is not us the reflection is not needed. That is true only
    for the question "could this client be us?", and **no call site asks that**.
-   All ten ask the same thing — "is this client bound to the engine I asked
-   for?" (`EngineFinder.kt:1268` and nine sites in the service, `:1608`, `:1651`,
-   `:1696`, `:2343`, `:2590`, `:3002`, `:3570`, `:5963`, `:6239`). A fallback to
+   All nine ask the same thing — "is this client bound to the engine I asked
+   for?" (nine sites in the service: `:1611`, `:1654`, `:1699`, `:2346`, `:2593`,
+   `:3005`, `:3573`, `:5966`, `:6242`). A fallback to
    Google's TTS when Google is the default is just as wrong as a fallback to us,
    and the cheap check would report "yes, the engine you asked for" for it — the
    scan would then attribute another engine's voice list to the engine it asked
@@ -1093,6 +1125,14 @@ is bound to — the guard against driving our own service from inside a synthesi
 and the scan's "we read the engine we asked for". A wrong answer either loses an
 engine or recurses into ourselves, and the second is a silent phone. That is why
 none of the three routes was taken on reasoning alone.
+**The reflection now has a user-facing consumer, and that changes what it is for
+(2026-12-23).** One of its nine call sites (`EasyVoiceTtsService.kt:1563`) turns a
+wrong answer into the second unavailable reason - "the platform will not connect to
+it, it bound us to X instead" - which the voice list shows as a sentence (J-53). So
+the reflection is no longer only an internal guard: if it degrades to "the engine we
+asked for", the user is told nothing and the engine looks fine. That raises the
+stakes of the phone run rather than changing the reasoning, and it is why the entry
+keeps the reflection rather than trading it for a cheaper guess.
 **The area as a whole** is read and proposed in `docs/google-engine.md`
 (2026-12-23); the reflection is one of the things it says must not be removed.
 **State** NOT A JUGAAD (2026-12-23; both cheaper routes are rejected with the call
@@ -1730,6 +1770,75 @@ would have its stored mode changed to 0. His premise is that no phone is in that
 state; if he would rather the mode never change at all, it is the same one-line
 change J-51 made for the failed query.
 **State** FIXED on this branch, 2026-12-23 (code + harness).
+
+
+### J-53 — An engine the framework cannot see is marked, with its own reason
+**Where** `EngineFinder.kt:190-232` (`Unavailable`, `markUnavailable`, the two
+reasons), `:236-249` (`frameworkVisible`), `:1084-1095` (the mark, once per scan),
+`:1563` (the bound mark); shown by `VoiceRows.kt:32-38`; sentences at
+`strings.xml:193` (`voice_engine_not_recognised`) and `voice_engine_unavailable`.
+**What it is** two states a voice engine can be in where the app used to say
+nothing: the framework does not recognise it as an engine at all (its TTS filter has
+no `CATEGORY_DEFAULT`, so AOSP's `TtsEngines` cannot see it and asking for it falls
+through to the default engine with no error), and the platform refuses to connect to
+it and binds another engine instead. Each is marked on the engine, and the voice
+list says which one it is, in its own sentence, in the phone's language.
+**Why it is NOT a jugaad, and this is the point of the entry** it is a deliberate
+answer to a real platform behaviour, with a documented reason, a user-facing
+sentence, and no silent fallback anywhere in it:
+- the engine is **not hidden**: hiding something the user can see in their own
+  system settings would make this app disagree with the platform in silence;
+- the two reasons are kept apart because they are different situations with
+  different advice - one is only the engine's developer's to fix, the other can
+  change on its own;
+- the mark is compared by value, so a second scan that finds the same reason is not
+  a change (no version bump, no second log line), and it is a Compose state rather
+  than a counter because the voice list builds its rows once - a mark that does not
+  appear when the condition does is the same silent failure the sentence exists to
+  fix;
+- both questions can be unanswerable, and then **nothing is marked**: a question the
+  package manager refused is not evidence about the engine.
+**What a reader should not do** "tidy" it into one "unavailable" flag with one
+message, or drop the mark because the engine still appears in the list. Both undo
+the reason it exists.
+**What is modelled rather than measured** the disabled-engine case (whether a real
+phone drops a disabled engine from our `MATCH_ALL` query) and the bound case on a
+phone where the platform substitutes an engine - both on the phone list with A1.
+**State** NOT A JUGAAD (2026-12-23; deliberate, with the reasons above at the code
+and the sentences in the strings).
+
+### J-54 — Two sources of truth about engines: our query and the framework's
+**Where** `EngineFinder.kt:139-162` (`queryEngines`, `MATCH_ALL`), `:236-249`
+(`frameworkVisible`, `MATCH_DEFAULT_ONLY`), `:258-272` (`frameworkEngines`,
+`TextToSpeech.getEngines`/`getDefaultEngine`), `:1298` (the fallback when our own
+query finds nothing)
+**What it is** the app now asks the framework two questions it did not ask before,
+and the answers do not always agree with its own query. This entry is the precedence
+between them, because that is the thing a reader needs and the thing that produced
+an afternoon of confusion.
+**Which wins, and when**
+- **Listing an engine**: OURS wins. `MATCH_ALL` is the discovery source; the
+  framework's `getEngines()` runs under our uid and is filtered by package
+  visibility, so it can only ever be a subset - it is consulted **only when our own
+  query returns nothing** (`:1298`), as a last word rather than a second opinion.
+- **Whether the framework can see and bind it**: THE FRAMEWORK wins. That is
+  `MATCH_DEFAULT_ONLY`, the flag AOSP's own `TtsEngines.getEngineInfo` uses, and its
+  answer is what marks an engine unavailable (J-53). Our query finding an engine the
+  framework cannot see is exactly the case the mark exists for.
+- **Which engine a client is really bound to**: NEITHER query answers it. The
+  reflection does (J-25), and its answer is the second mark's reason.
+- **When a question cannot be answered** (`null`, a throw): nothing is concluded
+  from it - no mark, no removal, no fallback - and the next scan asks again.
+**Why it is NOT a jugaad** each source answers a different question and none is a
+substitute for another: our query is the widest, the framework's decides whether
+asking will work, and the reflection is the only one that can see a substitution.
+Reading any one of them as "the truth about engines" is the mistake this entry
+exists to prevent.
+**What is modelled rather than measured** the framework's answers are harness stubs
+(`tools/verify/googleinit`, `googlepick`); the real `MATCH_DEFAULT_ONLY` and
+`getEngines` behaviour on a phone with a stripped engine is the phone case.
+**State** NOT A JUGAAD (2026-12-23; two sources of truth, deliberately kept apart,
+with the precedence above).
 
 
 ---

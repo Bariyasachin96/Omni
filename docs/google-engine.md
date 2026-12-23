@@ -56,6 +56,30 @@ That promise is the yardstick for everything below.
 | **never there** (a phone with no Google TTS) | nothing to find | `builtInEngine` is the best system engine, or `""` | see the next row |
 | **query failed** (package manager refuses) | `queryEngines` answers `null` and `refreshBuiltInEngine` returns early (`:521`) | `builtInEngine` stays `""` and `builtInKnown` stays false | `LangStore.loadMode` (`:888-894`) then **changes the stored mode from 3 to 0**, and `putMode` (`:1495-1497`) writes `modeInt` back to the file - so the user's choice can be replaced by 0 and stay replaced |
 
+## 2b. The three axes, and the two marks (added 2026-12-23, after the area moved)
+
+"What engine is Google's" is three questions, and the app now asks all three:
+
+| axis | the question | who answers it | what happens when the answer is bad |
+|---|---|---|---|
+| **identity** | which installed engine is Google's | the package prefix (`EngineFinder.kt:627`, `pickBuiltIn`) - A1's signer check still parked | the field names the wrong engine, or none (J-52) |
+| **visibility** | can the framework itself see and bind it | the framework's own `MATCH_DEFAULT_ONLY` question (`frameworkVisible`, `:236-249`) | the engine stays listed and is marked `WHY_SYSTEM`, with `voice_engine_not_recognised` (J-53) |
+| **binding** | which engine does the platform actually connect | the reflection (`boundEngineOf`, J-25) | the engine is marked `WHY_BOUND` with `voice_engine_unavailable` (J-53) |
+
+Two rules that follow, and both are in the inventory as their own entries:
+- **the mark never hides an engine** - hiding something the user can see in their
+  system settings makes this app disagree with the platform in silence, so the
+  engine is listed and says why it cannot speak (J-53);
+- **the two sources of truth have a precedence, and it is written down** - our
+  `MATCH_ALL` query decides what is listed, the framework's `MATCH_DEFAULT_ONLY`
+  answer decides whether the framework can use it, and the reflection decides what
+  is bound; a question that cannot be answered marks nothing (J-54).
+
+What is measured and what is modelled, said plainly: the identity rule and the
+selection are harness-measured (`googlepick`, `googleinit`); the visibility and
+binding answers are modelled in the harnesses and still want the phone, together
+with A1's signer question.
+
 ## 3. What is load-bearing and must not be rewritten on a guess
 
 1. **Mode 3 means one engine for every language.** That is the whole feature, and
