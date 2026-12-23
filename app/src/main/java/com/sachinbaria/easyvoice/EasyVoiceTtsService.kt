@@ -1254,12 +1254,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // True when the client is connected and answering -- kept, the voice merely
     // refused -- and false when it was found dead (its restore is asked for).
     private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?): Boolean {
+        // THE RETURN VALUE IS THE ANSWER, AND THE getVoices() READ THAT USED TO DECIDE THIS IS GONE (2026-12-23).
+        // Read in AOSP rather than assumed: setVoice passes LANG_NOT_SUPPORTED as runAction's errorResult, so a
+        // client that is gone answers -2, while ERROR (-1) can only come back from the engine's own loadVoice
+        // refusing that name. The old code marshalled the client's whole voice list to ask a question the return
+        // value had already answered - the most expensive call in this class, on the path that runs when an
+        // engine is already misbehaving.
+        val client = wrapper.tts
+        val answered = result != null && result >= TextToSpeech.ERROR
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
+            (if (answered) " (the engine answered and refused this name)" else " (no client answered)"))
         try {
-            val client = wrapper.tts
-            val voices = try { client?.voices } catch (_: Exception) { null }
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
-                "; voices = " + (voices?.size?.toString() ?: "null (no connection)"))
-            if (client != null && voices != null &&
+            if (answered && client != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored")
                 return true
