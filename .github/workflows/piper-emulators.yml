@@ -24,11 +24,16 @@ name: Piper on Android emulators
 # NOTHING HERE PUBLISHES, TAGS OR TOUCHES A RELEASE: read-only permissions, a
 # dispatch only, no secrets, and no step that writes to the repository.
 on:
-  # A push to this workflow's own branch runs it: the Run workflow button only
-  # exists for a workflow on the DEFAULT branch, and this file lives on a feature
-  # branch until it is reviewed. workflow_dispatch stays for when it is merged.
+  # THE TRIGGER NAMES BRANCHES THAT EXIST (2026-12-23). It named
+  # instinct/piper-emulators, a branch that was never created and was deleted in the
+  # meantime, so this workflow has not run on a push at all - whatever it guards was
+  # unguarded while it looked wired up. It now runs where the code it guards lives:
+  # integration on every push, and main because that is the branch that publishes.
+  # workflow_dispatch stays: dispatching against a ref is how a change here is proven
+  # without waiting for the next push (the API dispatch works for a file that is not
+  # on the default branch; the Actions button does not).
   push:
-    branches: ["instinct/piper-emulators"]
+    branches: ["instinct/integration", "main"]
   workflow_dispatch:
 
 permissions:
@@ -263,7 +268,7 @@ jobs:
           echo "after:"; df -h / | tail -1
 
       - name: Download the APKs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: emulator-apks
           path: apks
@@ -398,7 +403,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Collect every API level's result
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: api-*
           path: results
