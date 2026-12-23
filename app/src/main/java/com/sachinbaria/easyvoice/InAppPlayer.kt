@@ -130,7 +130,7 @@ class InAppPlayer(threadName: String,
         // value hands the decision to the platform - the track takes its own answer and the
         // printed buffer says which. The type is Double because 91.5 is not a whole number
         // of milliseconds; every later step is still one number on this line.
-        const val BUFFER_FLOOR_MS = 91.5
+        const val BUFFER_FLOOR_MS = 80.0
     }
 
     // What a chunk is played with.
