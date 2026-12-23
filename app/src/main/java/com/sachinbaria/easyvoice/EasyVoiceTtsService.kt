@@ -1586,6 +1586,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }
         return true
     }
+    // THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23). One place, because there are TWO shapes
+    // that identify a stale client and they must spend the same budget and say the same thing:
+    //   * a SUCCESSFUL load on a client that lists no voices, and
+    //   * a REFUSAL while the engine itself says the language IS available - the owner's shape on 1185:
+    //     isLanguageAvailable(hin) = 0 and setLanguage(hi_IN) = -2, nine times in 22 seconds, because the
+    //     client's cached list holds an hi_IN voice whose locale is zxx, so the platform cannot find the name.
+    // The second was the missing one: clientListsNoVoices was only asked on the success path, so his case never
+    // reached it - the same mistake as 463f5f3e, in the other branch.
+    private fun buyRestore(wrapper: EngineWrapper, evidence: String) {
+        if (wrapper.restoreSpentSecond) return
+        val second = wrapper.restoreSpent
+        if (second) { wrapper.restoreSpent = false; wrapper.restoreSpentSecond = true }
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + evidence + " -- the engine is fine and" +
+            " the client is stale, so this buys " + (if (second) "the SECOND and last" else "the one") +
+            " restore the episode allows and asks again on the new client")
+        clientIsDead(wrapper, evidence)
+    }
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
@@ -1596,17 +1613,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // REFUSAL branch only, so a client that answers SUCCESS and lists nothing - the owner's shape, which
         // 1181 did not fix - was never tested. The question is asked here, once, for every way a language loads.
         if (!clientListsNoVoices(wrapper)) return
-        // G3: the budget's second restore, bought by the only event a wedged-but-alive engine produces. The
-        // first budget is cleared before the call because restoreEngine refuses while it is set - without that
-        // this would log and do nothing, which is the state G3 is about.
-        if (wrapper.restoreSpentSecond) return
-        val second = wrapper.restoreSpent
-        if (second) { wrapper.restoreSpent = false; wrapper.restoreSpentSecond = true }
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") answered" +
-            " SUCCESS and the client lists NO voices at all -- a stale client and a cold engine look identical" +
-            " here, so this buys " + (if (second) "the SECOND and last" else "the one") + " restore the episode" +
-            " allows and asks again on the new client")
-        clientIsDead(wrapper, "setLanguage succeeded and the client lists no voices")
+        buyRestore(wrapper, "setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all")
     }
     private fun setLanguageFailed(wrapper: EngineWrapper, locale: java.util.Locale, result: Int?) {
         voiceLoadFailed = true
@@ -1699,6 +1706,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // stopped, never started. The five utterances on the other engine that produced no sound in
                 // that log all DO have an onStop - they were cut off by the next announcement, which is the
                 // app working normally. That is the difference between "we stopped it" and "it never started".
+                // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): the engine
+                // answers isLanguageAvailable = 0 - available - while this client refuses the language, because
+                // the list it cached holds a voice for that language whose locale is zxx and the platform cannot
+                // find the name it asks for. Nothing is wrong with the engine; the client is stale, and that is
+                // the evidence to restore on. It comes BEFORE the empty-list test because his list is NOT empty.
+                if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
+                    buyRestore(wrapper, "setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
+                        " (the engine says available, the client refuses: its list is stale)")
+                    return
+                }
                 if (voices.isEmpty() && !wrapper.restoreSpent) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +

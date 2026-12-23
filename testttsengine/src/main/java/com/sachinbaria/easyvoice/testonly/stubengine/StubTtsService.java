@@ -95,6 +95,12 @@ public class StubTtsService extends TextToSpeechService {
         // A MODE WITH A MEMORY (2026-12-23): the owner's shape is a client that got an EMPTY list and kept it,
         // on an engine that lists the voice afterwards. A mode that is always empty cannot produce it -- the
         // platform's setVoice would never find the voice, so setLanguage would fail in every mode.
+        // THE OWNER'S SHAPE (2026-12-23, from his 1185 log): the language IS available, and the client's list
+        // holds a voice whose name is not the one the platform asks for -- so setLanguage answers -2 while
+        // isLanguageAvailable answers available. That is a stale client, and it needs no rebind to produce.
+        if ("mismatch".equals(mode)) {
+            return Collections.singletonList(new Voice(VOICE_NAME + "-old", Locale.US, 400, 100, false, Collections.<String>emptySet()));
+        }
         if ("stale".equals(mode)) {
             if (seen < STALE_EMPTY_READS) {
                 Log.i(TAG, "stale: empty for pid " + caller + " (read " + (seen + 1) + " of " + STALE_EMPTY_READS + ")");
@@ -136,6 +142,7 @@ public class StubTtsService extends TextToSpeechService {
     @Override
     protected int onIsLanguageAvailable(String lang, String country, String variant) {
         if ("normal".equals(mode()) && "eng".equals(lang)) return TextToSpeech.LANG_AVAILABLE;
+        if ("mismatch".equals(mode()) && "eng".equals(lang)) return TextToSpeech.LANG_AVAILABLE;
         return TextToSpeech.LANG_NOT_SUPPORTED;
     }
 
