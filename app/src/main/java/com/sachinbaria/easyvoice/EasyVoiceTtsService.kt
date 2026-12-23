@@ -604,47 +604,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return START_STICKY
     }
-    // THE RECALL WAITS FOR THE WHOLE WALK, NOT FOR onCreate (owner, 2026-12-23:
-    // "jaise hi main application ko update karta hun ... turant Google TTS mar
-    // jata hai, vo bind hi nahin ho pata").
-    //
-    // onCreate binds only the FIRST wave: the engines a language is set up on
-    // (startNextInitEngine -> startEngineClient). Every other installed engine
-    // is bound later, and only once EVERY first-wave init has landed
-    // (initFinished -> startEngineClient, when initializingIndex reaches
-    // firstWaveSize). onCreate and onStartCommand are back-to-back messages on
-    // the main looper (handleCreateService, then handleServiceArgs), and each
-    // first-wave init is a binder round trip through the system's TTS manager,
-    // so the second wave is certainly not bound when the start's recall runs.
-    //
-    // What that costs is docs/INVARIANTS.md #45 and #49, read in AOSP: the recall
-    // (notifyChange of TTS_DEFAULT_SYNTH) reaches TalkBack's
-    // FailoverTextToSpeech.updateDefaultEngine -> setTtsEngine, whose first act is
-    // attemptTtsShutdown on the client it failed over to; and ActiveServices
-    // brings a service that is neither STARTED nor bound down at once
-    // (bringDownServiceIfNeededLocked -> isServiceNeededLocked). The engine torn
-    // down mid-sentence is the one that comes back refusing every language and
-    // never answering -- the reported symptom, on every engine the walk had not
-    // reached yet.
-    //
-    // So a start does not recall by itself: the walk's own end does, and it is
-    // the first moment every engine the walk knows is bound. A warm process (the
-    // walk long over) recalls at once, which is what a screen opening the app
-    // needs. An empty pool recalls nothing: calling the reader back with no
-    // engine of ours behind it is the same teardown with nothing to lose.
-    //
-    // THE TRADE, stated: an engine whose init never lands holds the recall back
-    // until its own 30 s watchdog gives up (startEngineClient's postDelayed), so
-    // a reader that failed over can wait that much longer than it used to. That
-    // is the price of never calling it back before we hold anything, and it is
-    // the right way round: late speech is recoverable, an engine torn down under
-    // its own sentence is not.
+    // A start does not recall by itself: the walk's own end does, and that is the
+    // first moment every engine it knows is bound. Recalling earlier tears an
+    // engine down mid-sentence (docs/INVARIANTS.md #45, #49) and it comes back
+    // refusing every language. See docs/CODE_NOTES.md.
     private fun recallWhenEveryEngineIsHeld(why: String) {
         if (initializingIndex < walkList.size || enginePool.isEmpty()) {
-            // KEPT, NOT DROPPED (2026-12-23): this start cannot recall yet, and the walk's
-            // end will. Without this the end would report only that the engines were ready,
-            // which is true of every cold start and names no cause. The first reason wins:
-            // it is the event that started this process, and a later one is an addition.
+            // Kept, not dropped: the walk's end recalls, and the first reason
+            // names the event that started this process.
             if (pendingRecallWhy == null) pendingRecallWhy = why
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "the walk has not held every engine yet -- no recall (" + why + ")" }
             return

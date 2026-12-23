@@ -387,3 +387,46 @@ Android ka jo source hai usi ko chhan maro"*.
 - Switching the notification off must not become `stopSelf` again: the foreground
   state and the start are two different things, and the second is what survives a
   kill.
+
+### The recall waits for the whole walk, not for onCreate
+
+Owner, 2026-12-23: *"jaise hi main application ko update karta hun ... turant
+Google TTS mar jata hai, vo bind hi nahin ho pata"*.
+
+**Decisions**
+
+- A start does not recall by itself; the walk's own end does, and that is the
+  first moment every engine the walk knows is bound. A warm process (the walk
+  long over) recalls at once, which is what a screen opening the app needs. An
+  empty pool recalls nothing: calling the reader back with no engine of ours
+  behind it is the same teardown with nothing to lose.
+- A start that cannot recall yet is KEPT, not dropped (2026-12-23): the walk's
+  end will recall, and the first reason to arrive names the event that started
+  this process. Without it the end would report only that the engines were ready,
+  which is true of every cold start and names no cause.
+
+**Traps**
+
+- `onCreate` binds only the FIRST wave: the engines a language is set up on
+  (`startNextInitEngine` → `startEngineClient`). Every other installed engine is
+  bound later, and only once EVERY first-wave init has landed (`initFinished` →
+  `startEngineClient`, when `initializingIndex` reaches `firstWaveSize`).
+  `onCreate` and `onStartCommand` are back-to-back messages on the main looper
+  (`handleCreateService`, then `handleServiceArgs`), and each first-wave init is
+  a binder round trip through the system's TTS manager, so the second wave is
+  certainly not bound when the start's recall runs.
+- **What recalling early costs**, from AOSP and recorded as docs/INVARIANTS.md
+  #45 and #49: the recall (`notifyChange` of `TTS_DEFAULT_SYNTH`) reaches
+  TalkBack's `FailoverTextToSpeech.updateDefaultEngine` → `setTtsEngine`, whose
+  first act is `attemptTtsShutdown` on the client it failed over to; and
+  `ActiveServices` brings a service that is neither STARTED nor bound down at once
+  (`bringDownServiceIfNeededLocked` → `isServiceNeededLocked`). The engine torn
+  down mid-sentence is the one that comes back refusing every language and never
+  answering, which is the reported symptom, on every engine the walk had not
+  reached yet.
+- **The trade, stated**: an engine whose init never lands holds the recall back
+  until its own 30 s watchdog gives up (`startEngineClient`'s `postDelayed`), so a
+  reader that failed over can wait that much longer than it used to. That is the
+  price of never calling it back before we hold anything, and it is the right way
+  round: late speech is recoverable, an engine torn down under its own sentence is
+  not.
