@@ -2233,10 +2233,26 @@ as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compi
 dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
 it exists under another name.
 
-**UNVERIFIED SINCE 2026-12-23.** This invariant rests on the data UNPACK, whose harness
-(`tools/verify/espeakdata`) is the one that actually went: what is stated above still describes
-what the code does, but the measurement behind it no longer has a harness, and a check against
-the split-data shape is its own item rather than something this entry can claim.
+**VERIFIED AGAIN SINCE 2026-12-23, BY `tools/verify/espeaktree.sh`.** The unpack's harness
+(`tools/verify/espeakdata`) is the one that went, but the proof was rebuilt under another name and
+it runs in CI: `tools/verify/espeaktree.sh` reads the assets the app SHIPS
+(`app/espeak/assets/piper`, the same directory `app/build.gradle.kts` adds as an assets source
+set), unpacks the core archive the phone unpacks (`espeak-ng-core.zip.xz`), takes every language's
+files from the catalogue (`espeak-languages.txt.xz` F lines) and checks each against the
+catalogue's SHA-256 and size, builds the manifest from the L lines, and compiles all of the
+catalogue's dictionaries with the app's own `espeakCompile`. Every compiled dictionary is then
+checked byte for byte - SHA-256 and size - against the catalogue. It runs in the compile gate:
+`tools/verify/piper/run.sh` calls it before its `EV_COMPILE_ONLY` exit, and
+`tools/ci/harness-compile.sh` builds every harness on each push that touches `app/**` or
+`tools/**`. The gate's own log at 7e4f4f6a shows the compile walking every dictionary to the last
+one (`yue`) before `piper` moved on to its Kotlin half.
+
+**WHAT IT STILL DOES NOT COVER, and it is the app's half rather than the data's.**
+`espeaktree.sh` unpacks with its own `xz` and `zipfile` calls, so it proves the ARCHIVES are what
+the catalogue describes and that the app's own compile produces the catalogue's bytes - it does
+not run `PiperEngine`'s Kotlin install path (`CORE_ASSET` / `CATALOG_ASSET`, PiperEngine.kt), so a
+change there that wrote a different tree would be seen by nothing. The per-language DOWNLOAD is
+not exercised either: the files come off the disk, not over the network.
 
 
 ## 54. Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched
@@ -2445,10 +2461,15 @@ as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compi
 dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
 it exists under another name.
 
-**STILL VERIFIED, BY THE MOVED DRIVER.** The dictionary-compile half of this invariant is still
-measured: `tools/verify/espeaktree.sh` compiles every dictionary of the catalogue with the app's
-own espeakCompile and checks the inputs against the catalogue, and `piper` and `registernatives`
-run it. The data UNPACK half is the part with no harness left.
+**VERIFIED, BY THE MOVED DRIVER AND THE REBUILT TREE (2026-12-23).** Both halves are measured
+again by one script: `tools/verify/espeaktree.sh` unpacks the shipped core, takes every language's
+files from the catalogue and checks each against its SHA-256 and size, compiles every dictionary of
+the catalogue with the app's own espeakCompile, and then checks every compiled dictionary byte for
+byte against the catalogue. `piper` calls it in its build section (before the compile gate's
+`EV_COMPILE_ONLY` exit) and `registernatives` calls it too, so `tools/ci/harness-compile.sh` runs
+it on every push that touches `app/**` or `tools/**`. What it does not cover is `PiperEngine`'s own
+Kotlin install path, which unpacks with different code, and the per-language download: see
+invariant 53 for both limits.
 
 
 ## 60. A chunk on its way to an engine is always somewhere, and never goes back into the next utterance
@@ -2774,10 +2795,15 @@ as `tools/verify/espeakdicts.c`, `tools/verify/piperhost.sh` builds it as `compi
 dictionary compile, and the compile gate builds them. Do not rebuild a dictionary harness:
 it exists under another name.
 
-**STILL VERIFIED, BY THE MOVED DRIVER.** The dictionary-compile half of this invariant is still
-measured: `tools/verify/espeaktree.sh` compiles every dictionary of the catalogue with the app's
-own espeakCompile and checks the inputs against the catalogue, and `piper` and `registernatives`
-run it. The data UNPACK half is the part with no harness left.
+**VERIFIED, BY THE MOVED DRIVER AND THE REBUILT TREE (2026-12-23).** Both halves are measured
+again by one script: `tools/verify/espeaktree.sh` unpacks the shipped core, takes every language's
+files from the catalogue and checks each against its SHA-256 and size, compiles every dictionary of
+the catalogue with the app's own espeakCompile, and then checks every compiled dictionary byte for
+byte against the catalogue. `piper` calls it in its build section (before the compile gate's
+`EV_COMPILE_ONLY` exit) and `registernatives` calls it too, so `tools/ci/harness-compile.sh` runs
+it on every push that touches `app/**` or `tools/**`. What it does not cover is `PiperEngine`'s own
+Kotlin install path, which unpacks with different code, and the per-language download: see
+invariant 53 for both limits.
 
 
 ## 69. eSpeak NG's data: the tables ship, a language comes with its voice
