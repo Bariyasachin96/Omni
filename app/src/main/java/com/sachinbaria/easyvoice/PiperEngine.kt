@@ -1279,13 +1279,33 @@ object PiperEngine {
     //
     // What it costs is the voice's own resident memory for as long as the process
     // lives, which the owner has accepted; tools/verify/producertrace prints it.
-    private val held = java.util.Collections.synchronizedSet(HashSet<String>())
-    private fun isHeld(key: String): Boolean = held.contains(key)
+    // TWO, NOT ONE (owner, 2026-12-23: the text his users read is Hindi and English
+    // line by line, so a screen reader switches voice sentence to sentence and a single
+    // held voice would reload on every switch). The set is the current language's voice
+    // and the one used before it: hold() puts a voice at the front and, past
+    // HELD_VOICES, closes the oldest. A voice dropped from the set becomes evictable
+    // again and is closed here, because the memory is the point of the bound.
+    private const val HELD_VOICES = 2
+    private val heldOrder = java.util.ArrayDeque<String>()
+    private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
+    private fun holdOrder(key: String): List<String> {
+        val release = ArrayList<String>(1)
+        synchronized(heldOrder) {
+            heldOrder.remove(key)
+            heldOrder.addLast(key)
+            while (heldOrder.size > HELD_VOICES) release.add(heldOrder.removeFirst())
+        }
+        return release
+    }
 
     @JvmStatic fun hold(context: Context, key: String) {
         val ctx = context.applicationContext
-        held.add(key)
+        val release = holdOrder(key)
         synthHandler.post {
+            for (old in release) {
+                val index = loaded.indexOfFirst { it.key == old }
+                if (index >= 0) loaded.removeAt(index).close()
+            }
             try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) }
         }
     }

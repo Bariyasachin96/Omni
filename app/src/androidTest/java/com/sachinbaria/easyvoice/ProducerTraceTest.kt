@@ -128,6 +128,21 @@ class ProducerTraceTest {
             }
         }
 
+        // TWO HELD VOICES, THE WAY THE OWNER'S USERS READ: Hindi and English line by line,
+        // so the current language's voice and the one before it are both held. This is the
+        // measurement that decides whether two is affordable on a 4 GB phone.
+        val second = secondVoiceKey()
+        if (second != null) {
+            PiperEngine.hold(ctx, second)
+            Thread.sleep(5000)
+            memory("after a SECOND held voice (" + second + ")")
+            SynthTrace.clear()
+            log("== second held voice, first utterance")
+            speak("held-second", texts.getValue("label"), 2 * 60 * 1000, second)
+        } else {
+            log("no second voice could be installed, so the two-voice cost is not measured in this run")
+        }
+
         // THE SAME HOLD AGAIN, WITH THE FILES IN THE PAGE CACHE: the first one read 60 MB
         // of model from the emulator's disk for the first time in this process, this one
         // does not, so the difference between the two is what the disk costs and what the
@@ -217,7 +232,7 @@ class ProducerTraceTest {
 
     // ----- one utterance -----------------------------------------------------
 
-    private fun speak(id: String, text: String, timeoutMs: Int) {
+    private fun speak(id: String, text: String, timeoutMs: Int, key: String = voiceKey) {
         val started = AtomicLong(0)
         val ended = AtomicLong(0)
         val err = AtomicInteger(-1)
@@ -230,7 +245,7 @@ class ProducerTraceTest {
             override fun onError(utteranceId: String?) { err.set(TextToSpeech.ERROR); done.countDown() }
             override fun onError(utteranceId: String?, errorCode: Int) { err.set(errorCode); done.countDown() }
         }
-        PiperEngine.speak(ctx, PiperEngine.Request(voiceKey, text, 1f, 1f, 1f,
+        PiperEngine.speak(ctx, PiperEngine.Request(key, text, 1f, 1f, 1f,
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             1L, id, listener))
@@ -265,6 +280,29 @@ class ProducerTraceTest {
             Thread.sleep(5000)
         }
         assertTrue("$voiceKey is not installed", PiperVoices.isInstalled(ctx, voiceKey))
+    }
+
+    // THE NEXT SMALLEST ENGLISH VOICE IN THE CATALOGUE, installed the way the app installs
+    // one. null when the catalogue has none to add, which the run says rather than hides.
+    private fun secondVoiceKey(): String? {
+        PiperVoices.loadCatalog(ctx)
+        val end = System.currentTimeMillis() + 120_000
+        while (System.currentTimeMillis() < end && PiperVoices.catalog.value == null) {
+            if (PiperVoices.catalogFailed.value) return null
+            Thread.sleep(250)
+        }
+        val other = PiperVoices.catalog.value?.firstOrNull {
+            it.key != voiceKey && it.key.startsWith("en_")
+        } ?: return null
+        if (PiperVoices.isInstalled(ctx, other.key)) return other.key
+        PiperVoices.download(ctx, other)
+        val until = System.currentTimeMillis() + 20 * 60 * 1000
+        while (System.currentTimeMillis() < until) {
+            PiperVoices.failures.value[other.key]?.let { return null }
+            if (PiperVoices.isInstalled(ctx, other.key)) return other.key
+            Thread.sleep(250)
+        }
+        return null
     }
 
     private fun awaitDownload(timeoutMs: Long): String? {
