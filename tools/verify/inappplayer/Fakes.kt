@@ -25,6 +25,11 @@ object Clock {
     class Ev(val t: Double, val seq: Long, val run: () -> Unit)
     val q = PriorityQueue<Ev>(compareBy<Ev>({ it.t }, { it.seq }))
     fun at(t: Double, r: () -> Unit) { q.add(Ev(t, seq++, r)) }
+    // The same clock in nanoseconds, for the player's playback trace (2026-12-23):
+    // the harness replaces InAppPlayer's nowNs() with this, so the gaps, the time
+    // inside a write and the starvation windows it reports are the ones this clock
+    // made, not the wall clock of a machine running the test.
+    fun nowNs(): Long = (now * 1_000_000.0).toLong()
     fun reset() { now = 0.0; seq = 0; q.clear() }
     fun runUntilIdle(limit: Int = 2_000_000): Boolean {
         var n = 0
@@ -114,6 +119,11 @@ abstract class UtteranceProgressListener {
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
+    // The trace is an INFO line per chunk (InAppPlayer.reportTrace); the harness reads
+    // it back from here and asserts what it says, which is how the instrumentation is
+    // proven rather than believed.
+    val infos = ArrayList<String>()
+    fun info(tag: String, msg: String) { infos.add(msg) }
     fun error(tag: String, msg: String) { errors.add(msg) }
 }
 
@@ -184,6 +194,12 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
     private var handler: Handler? = null
     var paddedFrames = 0L                  // silence written by the player
     var underrunMs = 0.0                   // time a playing track had nothing to play
+    // AudioTrack.getUnderrunCount, which the player's trace reads (2026-12-23): the
+    // number of times a PLAYING track ran out of frames, not the time it spent empty.
+    // Counted on the transition, the way the platform counts it: one per episode, so
+    // a track empty for 300 ms and one empty for 3 ms are both one underrun.
+    var underrunCount = 0
+    private var starving = false
     val bufferCapacityInFrames: Int get() = capacity
     val playbackHeadPosition: Int get() { advance(); return played.toInt() }
     var notificationMarkerPosition: Int
@@ -217,7 +233,11 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
                     t += dt; played += n; budget -= n; r[1] -= n
                     if (r[1] == 0L) runs.removeFirst()
                 }
-                if (runs.isEmpty()) { frac = 0.0; if (filled) underrunMs += (now - lastT) }   // an underrun: nothing waits to be played
+                if (runs.isEmpty()) {
+                    frac = 0.0
+                    if (filled) underrunMs += (now - lastT)   // an underrun: nothing waits to be played
+                    if (filled && !starving) { starving = true; underrunCount++ }
+                } else starving = false
             }
         }
         lastT = now

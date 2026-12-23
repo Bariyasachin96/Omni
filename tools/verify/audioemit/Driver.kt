@@ -98,6 +98,8 @@ object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
     fun debug(tag: String, msg: () -> String) {}
+    val infos = ArrayList<String>()
+    fun info(tag: String, msg: String) { infos.add(msg) }
     fun error(tag: String, msg: String) { errors.add(msg) }
 }
 
@@ -164,6 +166,11 @@ class AudioTrack private constructor(val format: AudioFormat.Format, val capacit
     private var handler: Handler? = null
     val bufferCapacityInFrames: Int get() = capacity
     val playbackHeadPosition: Int get() = frames   // an idle track plays at once
+    // AudioTrack.getUnderrunCount, which the player's trace reads (2026-12-23). This
+    // track keeps what it is given and plays it at once, so it never starves: the
+    // number is here so the lift compiles, and the harness that models starvation is
+    // tools/verify/inappplayer, on its own clock.
+    val underrunCount = 0
     var notificationMarkerPosition: Int = 0
         set(v) {
             field = v

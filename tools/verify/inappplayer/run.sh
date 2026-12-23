@@ -21,6 +21,11 @@ import re, sys
 src, out, neg = sys.argv[1:4]
 t = open(src, encoding="utf-8").read()
 t = re.sub(r"(?m)^(package|import) .*\n", "", t)
+# THE TRACE READS THIS HARNESS'S CLOCK (2026-12-23): every number the player reports
+# -- the producer gaps, the time inside a write, the starvation windows -- is then the
+# time this harness made, so a run can assert what the instrumentation says instead of
+# watching a wall clock it cannot control.
+t = t.replace("private fun nowNs(): Long = System.nanoTime()", "private fun nowNs(): Long = Clock.nowNs()", 1)
 before = t
 if neg == "noheld":
     # a held chunk plays as soon as its sound is made
