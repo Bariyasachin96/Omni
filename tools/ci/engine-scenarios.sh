@@ -378,8 +378,21 @@ window_evidence() {
   # engine than the one it asked for.
   local bound
   bound=$(short_pkg "$(bound_to "$name")")
-  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] spoke[%s] bound[%s] key[%s] dsynth[%s] %s' \
-    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$(read_counts "$name")" \
+  # AND THE STUB'S OWN LINE, BESIDE THE APP'S (owner via main, 2026-12-23). The app's line says it could not read
+  # the stub's voices. The stub logs "onGetVoices in mode X" every time it is asked, so this one field separates
+  # the two explanations that could not be told apart all afternoon: the app never asked, or it asked and dropped
+  # the answer. It is the stub's own words, not the harness's reading of anything.
+  local stub_log
+  if [ -s "$OUT/logcat-$name.txt" ]; then
+    stub_log=$(grep -a 'StubTtsEngine' "$OUT/logcat-$name.txt" 2>/dev/null | tail -1)
+  else
+    stub_log=$(adb logcat -d -s StubTtsEngine 2>/dev/null | tail -1)
+  fi
+  # The app's line is capped at 110 and the stub's at 80 so that BOTH fit inside the 300-character line the
+  # annotation carries; the whole of each is still in logcat-<scenario>.txt.
+  printf 'log[%s] stublog[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] spoke[%s] bound[%s] key[%s] dsynth[%s] %s' \
+    "$(cap 110 "$app_short")" "$(cap 80 "${stub_log:-no stub line}")" "$(chain_platform)" \
+    "$stub" "$tts" "$n" "$(read_counts "$name")" \
     "$(spoke_counts "$name")" "$bound" \
     "$key" "$ds" "$rec"
 }
@@ -665,9 +678,25 @@ scan_failure() {
 }
 
 # THE STUB ENGINE'S MODE, one word in its private files/mode (testttsengine/README.md).
+# THE STUB'S MODE, AND PROOF THAT IT TOOK (2026-12-23). This wrote the mode with
+#   adb shell run-as "$STUB" sh -c 'mkdir -p files; cat > files/mode'
+# and adb RE-SPLITS its arguments on the device: the device shell saw
+#   run-as pkg sh -c mkdir -p files; cat > files/mode
+# so sh -c got only "mkdir", and the cat ran as the shell user, not as the stub. The file was never
+# written, the stub's own default ("empty") applied in EVERY window of every run, and the harness printed
+# "stub mode: " with nothing after it while nobody read it. Run 19 is the proof: every window's log says
+# "onGetVoices in mode empty", so the app was right to read no voices from it, and read[1/2] was our bug,
+# not the app's. The write is one device-shell string now, and the mode is READ BACK and checked: a window
+# whose stub is not in the mode its scenario asked for is a failure, not a note.
 stub_mode() {
-  printf '%s' "$1" | adb shell run-as "$STUB" sh -c 'mkdir -p files; cat > files/mode' >/dev/null 2>&1 || true
-  adb shell run-as "$STUB" cat files/mode 2>/dev/null | tr -d '\r'
+  local want=$1 got
+  adb shell "run-as $STUB sh -c 'mkdir -p files; echo $want > files/mode'" >/dev/null 2>&1 || true
+  got=$(adb shell run-as "$STUB" cat files/mode 2>/dev/null | tr -d '\r\n')
+  if [ "$got" != "$want" ]; then
+    say "  FAIL: the stub engine's mode is '${got:-nothing}', not '$want' -- this window cannot measure what it claims"
+    fails="$fails stub-mode-not-applied;"
+  fi
+  printf '%s' "$got"
 }
 # Look for a line in logcat for up to N seconds. Only E and I reach logcat (the logger
 # sends nothing else there), and the lines these scenarios look for are E.
@@ -1004,6 +1033,17 @@ dump_logcat stub-empty
   else
     say "  FAIL: the app's process is gone after the silent engine"
     fails="$fails stub-slow-the-app-process-died;"
+  fi
+  # A WINDOW THAT COULD NOT MEASURE IS NOT GREEN (owner via main, 2026-12-23). stub-slow makes the engine mute on
+  # purpose, so "cannot speak with it" is the setup and not a finding -- but this window reported read[0/0], no
+  # engines key and no list, and was called fine. A list that is not there measured nothing, mute or not.
+  mem_read "$OUT/memory-stub-slow.pb"
+  if [ ! -s "$OUT/memory-stub-slow.pb" ]; then
+    say "  FAIL: the app's settings file could not be read at all in this window, so nothing here was measured"
+    fails="$fails stub-slow-list-read-failed;"
+  elif ! grep -aq '"engines"' "$OUT/memory-stub-slow.pb"; then
+    say "  FAIL: no scan list was saved in this window at all, so this window measured nothing"
+    fails="$fails stub-slow-no-scan-list-saved;"
   fi
   no_crash stub-slow
 dump_logcat stub-slow
