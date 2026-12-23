@@ -61,17 +61,17 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | class | count | entries |
 |---|---|---|
 | A | 21 | J-01 … J-18 (J-04 removed), J-49 (the update-path harness), J-50 (the harness-compile job), J-52 (Google's engine or none), J-58 (the copied lift) |
-| B | 11 | J-19 … J-27, J-48 and J-51 (J-26, J-27 and J-48 are the platform tricks and the native cache; all of B needs a device or a harness run) |
+| B | 10 | J-19 … J-27, J-48 and J-51 (J-26 removed 2026-12-23: the empty player; J-27 and J-48 are the platform trick and the native cache; all of B needs a device or a harness run) |
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
-| (unassigned) | 8 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement; J-61 - recorded voice features, gated; J-63 - per-language speed and pitch; J-64 - the 16 kHz callback start |
+| (unassigned) | 9 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement; J-61 - recorded voice features, gated; J-63 - per-language speed and pitch; J-64 - the 16 kHz callback start; J-65 - the JDK floor and the lifted line (DONE) |
 
 ## Where every entry stands, 2026-12-23
 
 | state | count | entries |
 |---|---|---|
-| **FIXED** (patch on the branch, CI to prove) | 24 | J-02, J-03, J-05, J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-28, J-31, J-42, J-48, J-49, J-51, J-52, J-62 |
+| **FIXED** (patch on the branch, CI to prove) | 26 | J-02, J-03, J-05, J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-28, J-31, J-42, J-48, J-49, J-51, J-52, J-62, J-65 (DONE), and the empty player (J-26, removed) |
 | **PARTLY FIXED** (the duplication is gone, the branches stay) | 1 | J-29 |
 | **PROPOSAL** (design in this file, not code) | 2 | J-50, J-58 |
 | **NEEDS OWNER** | 1 | J-01 (the signing key) |
@@ -2155,3 +2155,23 @@ half is starting it at a rate that then has to be refused.
 **What should change** the callback should not be started until the first piece of real audio knows
 its rate, and the keep-alive should not need a started callback to stay alive.
 **State** OPEN - recorded, not changed.
+
+### J-65 — The gate promised JDK 17 and ran on 21, so two harnesses were green in CI and unbuildable at the floor
+**Where** `tools/ci/harness-compile.sh` (its header: "a JDK (17 or newer)"), `.github/workflows/harness-compile.yml`
+(`java-version: '21'`), `tools/verify/chunkiso3`, `toiso3` and `runlang` (each lifts `IsoCodes.kt`, whose Android
+16 branch calls `Locale.of`), `app/src/main/java/com/sachinbaria/easyvoice/IsoCodes.kt:115`.
+**What it is** `Locale.of` is Java 19+. The gate's own header promised 17 and its only machine was CI's 21, so
+three harnesses compiled there and failed everywhere else with "unresolved reference 'of'". A requirement written
+in a comment is not a requirement.
+**Why the first sweep missed one of them** a grep for `Locale.of` across each harness's `run.sh`, `gen.py` and
+`Driver.kt` found chunkiso3 and toiso3 and missed runlang, because runlang's `Locale.of` is in the LIFTED app
+source it feeds to gen.py, not in any file the harness authors. A grep over a harness's own files cannot see a
+lifted line; only the compile sees everything, which is why the compile is the gate.
+**The two forms, and why they are one rule** a lifted app file cannot be edited, so there the call is routed
+through a named shim (`jvmLocale`, chunkiso3 and toiso3); where the harness authors the code, it calls the
+constructor directly with a comment (runlang, allscripts). Both are the same call - Java 19's javadoc for
+`Locale.of` says it is equivalent to `new Locale(language, country, variant)` - and toiso3 measures that
+equivalence itself, over 150,678 inputs. Rule: shim the lifted source, write the constructor where we author.
+**What changed** the workflow runs the gate AT 17, and `harness-compile.sh` prints the java version it ran under
+and refuses to start below 17. A harness that reaches for a newer API now fails on the commit that adds it.
+**State** DONE - the three harnesses fixed, the floor enforced where it is claimed.
