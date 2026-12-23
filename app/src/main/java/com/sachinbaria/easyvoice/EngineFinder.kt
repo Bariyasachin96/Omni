@@ -1012,8 +1012,25 @@ object EngineFinder {
         out.addAll(LangStore.storedList(prefs, "engine_", "end"))
         return out
     }
+    // "NOT INSTALLED" IS AN ANSWER; A REFUSED QUERY IS NOT (owner via main, 2026-12-23). NameNotFoundException
+    // is the package manager SAYING there is no such app. Any other exception is the question not being asked,
+    // and it used to be read as "not installed" -- which at the empty-list floor below means "decline, and
+    // persist an empty engine list", so a package-manager hiccup could write silence to disk. The two are
+    // caught apart, and an unasked question answers TRUE: every caller either keeps an engine or drops one, and
+    // keeping costs a stale row where dropping costs a silent phone.
+    @Volatile private var installedUnknownSaid = false
+    private fun saidInstalledUnknown(pkg: String) {
+        if (installedUnknownSaid) return
+        installedUnknownSaid = true
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+            "Scan: the package manager could not be asked whether " + pkg + " is installed, so it is treated as" +
+                " installed -- nothing is dropped and no empty engine list is written from an unasked question." +
+                " Said once per process.")
+    }
     @JvmStatic fun isInstalled(ctx: Context, pkg: String): Boolean =
-        try { ctx.packageManager.getApplicationInfo(pkg, 0); true } catch (_: Exception) { false }
+        try { ctx.packageManager.getApplicationInfo(pkg, 0); true }
+        catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
+        catch (_: Exception) { saidInstalledUnknown(pkg); true }
     // THE scan: every engine's voices, read one engine at a time. Only
     // scanIfOwed starts it, and only when none is running.
     private fun runScan(ctx: Context) {

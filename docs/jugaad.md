@@ -16,15 +16,6 @@ J-21, J-22, J-23, J-24, J-25 and J-27; the rest keep their `d2c87423` numbers an
 should be re-pointed the next time anyone opens them. An entry whose claim is
 checked should be checked by the symbol it names, not by trusting the number.
 
-**HOW TO READ A `Where` LINE (audit, 2026-12-23).** The line numbers were taken at
-`d2c87423`, and about forty commits of fixes have landed since: they have DRIFTED,
-and the audit found that most of them no longer land on the code the entry names.
-So the symbol is the address and the number is only a hint. The entries whose
-pointers were re-checked and moved are J-06, J-09, J-11, J-12, J-14, J-15, J-20,
-J-21, J-22, J-23, J-24, J-25 and J-27; the rest keep their `d2c87423` numbers and
-should be re-pointed the next time anyone opens them. An entry whose claim is
-checked should be checked by the symbol it names, not by trusting the number.
-
 Written by the jugaad-inventory agent (its own branch never reached origin; the
 file was relayed through main and committed here unchanged except for the one
 redaction noted in the commit that added it), against `instinct/integration`
@@ -1842,6 +1833,26 @@ with the precedence above).
 
 
 ---
+
+### J-55 - A name derived from the package string is shown as the engine's own name
+**Where** `EngineFinder.kt` (`engineLabel`), the last line: `friendlyName(pkg)`
+**What it is** when the engine's label cannot be read from its APK - its package
+changed under us, the query is refused, the label comes back blank - the app falls
+back to a name it derives from the package string and shows it in the voice list as
+though it were the engine's own name.
+**Why it is there** a row with no name is worse than a row with an approximate one, and
+every route that reads the real label is a query that can fail.
+**If it stays** a user can be shown a name the engine never called itself, with nothing
+saying it is approximate. Cosmetic: the row is still the right engine and choosing it
+still does the right thing.
+**If it is fixed** the row says the name is unknown rather than inventing one;
+`friendlyName` stays for the paths that legitimately need a made-up name.
+**Risk** cosmetic only.
+**State** OPEN, deliberately. Found on 2026-12-23 and left in place because the owner's
+instruction that day was that the app carries too much code, and this fix costs more
+lines than the wrongness it removes. Do it with a change that already touches
+`engineLabel`.
+
 
 # Order of work, and what is done
 
