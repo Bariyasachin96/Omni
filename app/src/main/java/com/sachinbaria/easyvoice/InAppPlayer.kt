@@ -460,6 +460,20 @@ class InAppPlayer(threadName: String,
         // carry: 16-bit PCM, mono. It changes no sample and no rate.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
         val made = builder.build()
+        // WHAT THE PLATFORM'S OWN MINIMUM IS ON THIS DEVICE (owner, 2026-12-23: he tests the
+        // buffer on his own phone). This is the one number an emulator cannot answer for him:
+        // bufferFrames takes maxOf(min / 2, floor), so a phone whose minimum is below the floor
+        // plays the floor and a phone whose minimum is above it plays its own, and only this
+        // line says which happened. Once per track, at INFO, in the log he can send.
+        try {
+            val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val minFrames = minBytes / 2
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "track " + rate + " Hz: platform minimum " + minBytes + " bytes (" + minFrames + " frames, " +
+                (if (minBytes > 0) minFrames.toLong() * 1000L / rate else -1L) + " ms); asked " +
+                bufferFrames(rate) + " frames (" + BUFFER_FLOOR_MS + " ms floor); the track holds " +
+                made.bufferCapacityInFrames + " frames (" + made.bufferCapacityInFrames.toLong() * 1000L / rate + " ms)")
+        } catch (_: Throwable) {}
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try { startThreshold31(made, startThresholdFrames(rate)) } catch (_: Throwable) {}
         }
