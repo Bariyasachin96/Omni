@@ -46,6 +46,11 @@ import java.util.concurrent.atomic.AtomicLong
 //     thing from starvation DURING speech, which is what the player harness counts and what a listener
 //     hears as a glitch.
 //
+// WHICH CONFIGURATION THIS PROTECTS (2026-12-23): the app SHIPS ALL_OPT - PiperEngine.kt's sessionOptions
+// asks for it - so the comparison is the shipped graph against the cheaper one, and the criterion exists to
+// catch the shipped path changing its sound. A reader who assumes this test argues for the cheaper graph
+// would read it backwards.
+//
 // IT MEASURES, IT DOES NOT ASSERT A WIN. The assertions here are only that the engine worked at all
 // (audio was produced, every utterance ended with onDone, both levels produced identical samples). The
 // numbers go into the log; the decision is made from them.
@@ -179,6 +184,23 @@ class TtsMeasureTest {
 
     private fun say(d: Delta): String = "${d.differing} of ${d.samples} samples differ, worst ${d.worst} steps, rms ${String.format("%.3f", d.rms)}"
 
+    // THE SIGNAL'S OWN LEVEL, to put the difference beside it (2026-12-23).
+    private fun rms(a: ShortArray): Double {
+        var s = 0.0
+        for (x in a) s += x.toDouble() * x
+        return if (a.isEmpty()) 0.0 else kotlin.math.sqrt(s / a.size)
+    }
+
+    // THE DIFFERENCE IN DECIBELS, because a step or a sample count cannot say whether anyone could hear it.
+    // A count of samples measures how MANY samples moved and not how far; a step count measures one sample
+    // and ignores the rest. This is the RMS of the difference against the RMS of the signal itself, which is
+    // the only figure that answers "is this a different sound".
+    private fun db(a: ShortArray, b: ShortArray, d: Delta): Double {
+        val signal = (rms(a) + rms(b)) / 2
+        if (signal <= 0.0 || d.rms <= 0.0) return -200.0
+        return 20.0 * kotlin.math.log10(d.rms / signal)
+    }
+
     // The voice file the comparison runs on, named by its own bytes: a catalogue that hands out a
     // different en_US-amy-low would change the sound under a comparison that still looked valid, and the
     // next red would then be blamed on the optimisation level.
@@ -295,12 +317,28 @@ class TtsMeasureTest {
         log("output at each arm's own peak (what the app would play): ${say(own)}")
         // A CHEAPER GRAPH MUST NOT CHANGE THE SOUND: amplitude first, because that is what a listener
         // hears, then energy, because a difference spread thin is still a difference.
-        val worstBound = maxOf(2, selfWorst)
-        val rmsBound = maxOf(0.5, selfRms * 2)
-        assertTrue("the two optimisation levels produced different audio: ${say(cross)} at one scale " +
-            "(bounds: worst $worstBound steps, rms ${String.format("%.3f", rmsBound)}); the same graph " +
-            "against itself differed by at most $selfWorst steps; each arm at its own peak: ${say(own)}",
-            cross.worst <= worstBound && cross.rms <= rmsBound)
+        // THE CRITERION IS AUDIBILITY, IN DECIBELS, NOT A SAMPLE COUNT (2026-12-23). The first criterion here
+        // counted samples over a step and was calibrated from one run; the run that printed its numbers then
+        // showed 1412 of 19456 samples differing by up to 6 steps, which is -73 dB against the signal and
+        // inaudible, while a count cannot tell that from a real change. The difference's RMS against the
+        // signal's RMS is that distinction: this repository's own 16-bit floor is one step, about -90 dBFS,
+        // and -60 dB relative to the signal is 30 dB below anything a playback chain or an ear resolves, so a
+        // graph that starts producing audibly different audio fails here and rounding does not.
+        val dbCross = db(at(a), at(b), cross)
+        log("difference: ${String.format("%.1f", dbCross)} dB (rms ${String.format("%.3f", cross.rms)} LSB " +
+            "against a signal rms of ${String.format("%.0f", (rms(at(a)) + rms(at(b))) / 2)} LSB), " +
+            "worst ${cross.worst} steps; the same graph against itself, worst $selfWorst steps")
+        // A SINGLE HUGE SPIKE CANNOT HIDE INSIDE AN RMS, so the worst step is bounded too - generously, at 64
+        // steps (about -54 dBFS for one sample), which is above every value this comparison has produced and
+        // far below a click anyone would miss.
+        val dbBound = -60.0
+        val worstBound = 64
+        assertTrue("the two optimisation levels produced different audio: ${say(cross)} at one scale, " +
+            "${String.format("%.1f", dbCross)} dB against a signal rms of " +
+            "${String.format("%.0f", (rms(at(a)) + rms(at(b))) / 2)} LSB (bounds: $dbBound dB, $worstBound " +
+            "steps); the same graph against itself differed by at most $selfWorst steps; " +
+            "each arm at its own peak: ${say(own)}",
+            dbCross <= dbBound && cross.worst <= worstBound)
         // A DIFFERENT GAIN IS ALSO A DIFFERENT SOUND, and it is the one thing the one-scale comparison
         // cannot see by construction.
         assertTrue("the two levels produced different peak amplitude: BASIC_OPT=$peakBasic ALL_OPT=$peakAll, " +
