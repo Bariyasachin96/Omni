@@ -29,6 +29,7 @@ step() {
 step "kotlin structure"        python3 tools/check/ktcheck.py
 step "kotlin call signatures"  python3 tools/check/ktresolve.py
 step "kotlin imports"          python3 tools/check/ktimports.py
+step "kotlin imports selftest" python3 tools/check/ktimports.py --selftest
 step "xml resources"           python3 tools/check/xmlcheck.py
 step "invariants"              bash    tools/check/invariants.sh
 step "unicode tables current"  python3 tools/unicode/gen_tables.py --check
