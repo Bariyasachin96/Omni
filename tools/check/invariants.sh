@@ -464,16 +464,17 @@ printf '%s\n' "$svc" | sed -n '/inner class RestoreInitListener/,/^    }/p' | gr
 # and the bind that can never answer is bounded
 printf '%s\n' "$svc" | grep -q 'mainHandler.postDelayed(watchdog' \
   || fail29="$fail29 no-restore-bind-timeout;"
-# the process coming back hands the restore back whatever state the wrapper is in
-# (through rearmRestore, the one hand-back, which clears restoreSpent before it
-# looks at the state and remembers an event that arrives mid-restore)
+# the process coming back refreshes whatever state the wrapper is in (through
+# rearmRestore, the one event path), and an event that arrives mid-restore is
+# remembered rather than dropped. There is NO budget to hand back any more (owner,
+# 2026-12-23: "the client should restore again, meaning refresh again"), so this
+# check keeps the coalescing and stops a budget coming back.
 back=$(printf '%s\n' "$svc" | sed -n '/fun onEngineProcessBack/,/^    }/p')
-printf '%s\n' "$back" | grep -q 'rearmRestore(' || fail29="$fail29 reconnect-does-not-hand-the-restore-back;"
+printf '%s\n' "$back" | grep -q 'rearmRestore(' || fail29="$fail29 reconnect-does-not-refresh-the-client;"
 rearm=$(printf '%s\n' "$svc" | sed -n '/private fun rearmRestore/,/^    }/p')
-printf '%s\n' "$rearm" | grep -q 'restoreSpent = false' || fail29="$fail29 reconnect-does-not-hand-the-restore-back;"
-printf '%s\n' "$rearm" | grep -B2 'restoreSpent = false' | grep -q 'state == -1' \
-  && fail29="$fail29 restore-handed-back-only-at-state-1;"
 printf '%s\n' "$rearm" | grep -q 'restoreWanted = true' || fail29="$fail29 event-during-restore-is-dropped;"
+printf '%s\n' "$svc" | grep -q 'restoreSpent' && fail29="$fail29 a-restore-budget-is-back;"
+printf '%s\n' "$svc" | grep -q 'restoreSpentSecond' && fail29="$fail29 a-second-restore-budget-is-back;"
 # a process death takes the wrapper out of use (-1), so recovery can see it ...
 printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p' | grep -q 'state = -1' \
   || fail29="$fail29 a-dead-process-leaves-its-wrapper-selectable;"

@@ -653,19 +653,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // ONE RESTORE PER EPISODE (owner, 2026-09-23) -- read restoreEngine and
         // docs/CODE_NOTES.md before changing any of these.
         //   restoring     a restore of THIS engine is in flight
-        //   restoreSpent  this episode's one restore is used; only an event clears it
         //   processGone   the keep-alive binding saw the process die and not return
         //   restoreWanted an event arrived mid-restore; a failed restore is made once more
         //   needRetryUsed the language's one extra restore after a failed one is used
         //   notInstalled  the package was gone when a restore's init never answered (J-21)
         @Volatile var restoring: Boolean = false
-        @Volatile var restoreSpent: Boolean = false
-        //   restoreSpentSecond  the SECOND and last restore of this episode has been used (G3, 2026-12-23).
-        //                 One restore was not enough: a wedged-but-alive engine answers setLanguage SUCCESS
-        //                 with no voices, never speaks and never dies, so the one event that would hand the
-        //                 budget back can never arrive and the second wedge in an episode was permanent.
-        //                 The second restore is bought by the event that engine CAN produce (see languageLoaded).
-        @Volatile var restoreSpentSecond: Boolean = false
         @Volatile var processGone: Boolean = false
         //   voicesSeen    this client has listed voices since it was built. FALSE on a fresh client (see
         //                 forgetClientState), so the stale-client question is asked once per client and never
@@ -1107,13 +1099,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //     client's cached list holds an hi_IN voice whose locale is zxx, so the platform cannot find the name.
     // The second was the missing one: clientListsNoVoices was only asked on the success path, so his case never
     // reached it - the same mistake as 463f5f3e, in the other branch.
+    // ONE RESTORE PATH, AND NO BUDGET (owner, 2026-12-23: "why are you making double clients? There should be
+    // only ONE client. And whatever happens -- update, or restore, or closed, or anything at all -- the client
+    // should restore again, meaning refresh again. That is how it should work."). This function used to decide
+    // whether the episode could still afford a restore: the first was bought, the second was "the SECOND and
+    // last", and after that it returned in silence until an event handed the budget back. The one event that
+    // matters is the one a wedged-but-alive engine never produces - Google's client goes stale while its process
+    // stays up - so the state it created was permanent: a stale client, no line saying why nothing was done, and
+    // nothing but killing the process to clear it (Clear all from Recents fixed the owner's phone; an app update
+    // broke it again). Now every refusal that names a stale client asks for the one restore path, and the only
+    // guard left is the coalescing inside it (restoring, restoreWanted), which stops two refreshes at the same
+    // instant rather than counting them.
     private fun buyRestore(wrapper: EngineWrapper, evidence: String) {
-        if (wrapper.restoreSpentSecond) return
-        val second = wrapper.restoreSpent
-        if (second) { wrapper.restoreSpent = false; wrapper.restoreSpentSecond = true }
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + evidence + " -- the engine is fine and" +
-            " the client is stale, so this buys " + (if (second) "the SECOND and last" else "the one") +
-            " restore the episode allows and asks again on the new client")
+            " the client is stale, so the client is refreshed")
         clientIsDead(wrapper, evidence)
     }
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
@@ -1208,7 +1207,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // from Recents fixed it and an app update, which kills the process, broke it again.
                 //
                 // So an empty voice list no longer means "be patient" on its own: it buys ONE restore, through
-                // the same budget every other restore uses (restoreSpent, cleared only by an event - the engine
+                // the same one restore path every other refusal uses (clientIsDead -> restoreEngine) - the engine
                 // spoke, its process came back, it was updated), so this cannot become the 2026-09-23 loop of
                 // ten restores that gave an engine up for the life of the process. A cold engine costs one
                 // restore and settles; a stale client is replaced and speaks.
@@ -1236,7 +1235,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         " (the engine says available, the client refuses: its list is stale)")
                     return
                 }
-                if (voices.isEmpty() && !wrapper.restoreSpent) {
+                if (voices.isEmpty()) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +
                         " client and a cold engine look identical here, so this buys the one restore the episode" +
@@ -1678,10 +1677,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // still be mid-install. If it fails, the episode waits for events as
             // before (the binding, the package, the scan, the engine speaking).
             val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)
-            if (!wrapper.restoring && !wrapper.needRetryUsed && (wrapper.restoreSpent || keepAliveSaysDown)) {
+            if (!wrapper.restoring && !wrapper.needRetryUsed && keepAliveSaysDown) {
                 wrapper.needRetryUsed = true
-                wrapper.restoreSpent = false
-                wrapper.restoreSpentSecond = false
                 if (keepAliveSaysDown) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
                     restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
@@ -2343,12 +2340,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //   * per engine: `restoring` instead of the global slot, so every engine
     //     that needs one restores at the same time, and one engine's slow bind
     //     never holds another's back;
-    //   * ONE per episode: `restoreSpent`. The first failure spends it; every
-    //     later failure in the same episode is a log line. It is given back
-    //     only by an EVENT that means the engine can be reached again:
-    //         the engine spoke (onStart)
-    //         its process came back (keep-alive onServiceConnected)
-    //         its package was installed, updated or changed (packageReceiver)
+    //   * NO BUDGET (owner, 2026-12-23: "the client should restore again, meaning refresh again. That is how it
+    //     should work."). A restore used to be spent once per episode and handed back only by an event; an engine
+    //     that stayed alive and wedged never produced one, so the client stayed stale until its process was
+    //     killed. Every event below still refreshes, and a refusal that names a stale client refreshes too.
+    //     What is coalesced, not counted, is a second refresh while one is in flight (restoring, restoreWanted).
     //         Easy Voice was chosen in the system's TTS settings (easyVoiceChosen)
     //   * a known-dead process is waited for: `processGone` is set by the
     //     keep-alive binding's death callbacks, and the restore runs from
@@ -2413,7 +2409,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // client beside the one being built; the first start's own answer
             // (initFinished, afterStartupFailure) is what follows instead.
             if (wrapper.state == 0 && wrapper.tts == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its first start is still pending" }; return }
-            if (wrapper.restoreSpent) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): restored once already -- waiting for it to come back" }; return }
             // NOT INSTALLED ANY MORE (J-21, 2026-12-23): the watchdog asked the
             // package manager when this engine's init never answered and found it
             // gone. Waiting for it again is what the clock already proved
@@ -2449,7 +2444,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 return
             }
             wrapper.restoring = true
-            wrapper.restoreSpent = true
             // A quiet restore leaves the wrapper at -1 (see restoreEngine): no
             // loader picks it either way, and no utterance waits for it.
             wrapper.state = if (quiet) -1 else 1
@@ -2541,8 +2535,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (destroyed) return
         if (wrapper.restoreWanted) {
             wrapper.restoreWanted = false
-            wrapper.restoreSpent = false
-            wrapper.restoreSpentSecond = false
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + "); an event came in meanwhile -- restoring it again")
             // Every event that sets restoreWanted says the engine is wanted now
             // (its process back, its package installed, Easy Voice chosen), so
@@ -2566,8 +2558,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // installed, replaced or changed, or Easy Voice was just chosen in the
     // system's TTS settings (see restoreEngine).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
-        wrapper.restoreSpent = false
-        wrapper.restoreSpentSecond = false
         wrapper.needRetryUsed = false
         // An event that says the engine can be reached again also unsays "its
         // package is gone" (J-21): an install, a process that came back, Easy
@@ -5244,8 +5234,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // "it worked", instead of a "healthy for N seconds" clock.
                     // True whichever utterance it belongs to, so it is not gated.
                     try {
-                        wrapper.restoreSpent = false
-                        wrapper.restoreSpentSecond = false
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStart " + id }
                         if (id != expectedId) return
                         // No callback.start() here any more: see finishCallback.
