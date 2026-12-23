@@ -59,12 +59,13 @@ name: "Update path: engines after install -r"
 # of the APKs themselves rather than the gradle files, and prints both APKs' sha256 so
 # "these are two different builds" is visible rather than inferred.
 #
-# A PUSH TRIGGER, ON THIS BRANCH ONLY (2026-12-23, owner's go-ahead). A
-# workflow_dispatch event only fires for a workflow that exists on the DEFAULT
-# branch, and main carries nothing but build.yml - the API answered 404 for this
-# file - so the job could not be started at all. This branch-scoped trigger is the
-# registration route that does not touch main, and a push to main would publish a
-# release.
+# ON DEMAND ONLY (2026-12-23). It was registered with a branch-scoped push trigger
+# because the first dispatch of a workflow that has never run answers 404, and main carries
+# nothing but build.yml. That route has done its job: the workflow is registered, and
+# dispatching it at instinct/update-bind now answers 204 - checked, not assumed. So the push
+# trigger is gone. A trigger naming instinct/update-bind would fire on every push to a branch
+# that is merged and deleted, and this is a two-APK build plus an emulator job of forty to
+# fifty minutes: it runs when someone wants the answer.
 #
 # WHAT IT CANNOT DO, checked rather than promised: there is no publish, tag or
 # release step anywhere in this file, and `permissions: contents: read` means the
@@ -78,11 +79,11 @@ name: "Update path: engines after install -r"
 # release keystore or reads its secrets. The harness proves the ordering of the
 # recall against the engines, not anything about release signing.
 #
-# A PUSH RUN NEEDS THE OLD REF TOO, or it would compare the branch with itself:
-# `inputs.old_ref` is empty on a push, and actions/checkout with an empty ref takes
-# the pushed commit. The ref below falls back to the same release commit the
-# dispatch default names, and the step after the two checkouts refuses a run whose
-# two builds are the same commit.
+# THE OLD REF KEEPS ITS FALLBACK, for the same reason it always had: an empty
+# `inputs.old_ref` takes the commit the job runs on, and the two checkouts would then be
+# the build under test compared with itself. The ref below falls back to the same commit
+# the dispatch default names, and the step after the two checkouts refuses a run whose two
+# builds are the same commit.
 on:
   workflow_dispatch:
     inputs:
@@ -96,8 +97,6 @@ on:
           rename is a different application: neither can serve.
         required: false
         default: 34da4ebaa216a2522adaadd29210e6a26fbc70fd
-  push:
-    branches: ["instinct/update-bind"]
 
 permissions:
   contents: read

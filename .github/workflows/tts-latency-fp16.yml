@@ -14,10 +14,12 @@
 # a timing table says nothing about whether the voice still sounds the same.
 name: TTS latency fp16
 
+# ON DEMAND ONLY (2026-12-23). This is a two-APK build plus an emulator job of forty to
+# fifty minutes, so it runs when someone wants the answer rather than on every push. It
+# arrived with a push trigger naming instinct/tts-fp16, a branch that is merged and deleted,
+# and a trigger naming a branch that no longer exists is worse than no trigger at all: it
+# reads as coverage that is not there.
 on:
-  push:
-    branches:
-      - instinct/tts-fp16
   workflow_dispatch:
 
 jobs:
