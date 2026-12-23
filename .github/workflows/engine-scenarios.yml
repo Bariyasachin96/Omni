@@ -53,17 +53,14 @@ name: "Engine scenarios: disabled, back, stopped, uninstalled"
 # not create one if a step tried. The only artifact it uploads is `artifacts/`, the
 # harness's own evidence; the APK stays in `dist/` and is never uploaded, so nothing
 # here produces an installable file.
-# REGISTERED WITH A BRANCH-SCOPED PUSH TRIGGER, AND ONLY UNTIL IT HAS RUN ONCE
-# (2026-12-23). The first dispatch of a workflow that has never run answers 404 --
-# that is how GitHub registers a new workflow, and update-bind.yml was registered the
-# same way. The path filter keeps this narrow on purpose: it fires only when the
-# harness script itself changes, never for a push that touches the app, and the commit
-# that removes this trigger touches only this file, so it fires nothing.
+# ON DEMAND ONLY (2026-12-23). It was registered with a path-scoped push trigger
+# because the first dispatch of a workflow that has never run answers 404, and that
+# route has done its job: dispatching it now answers 204, checked rather than assumed.
+# The trigger is gone because it fired a second, cancelled run beside the one I
+# dispatched from the same commit - a forty-minute emulator job started twice is a
+# runner taken from someone else for nothing. This is a two-APK build plus an emulator
+# round, so it runs when someone wants the answer.
 on:
-  push:
-    branches: [instinct/integration]
-    paths:
-      - 'tools/ci/engine-scenarios.sh'
   workflow_dispatch:
 
 permissions:
