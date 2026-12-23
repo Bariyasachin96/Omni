@@ -9,6 +9,31 @@
 - **Working branch**: `claude/yaml-file-nk3czh`
 - **Build**: Manual `workflow_dispatch` trigger on GitHub Actions — must trigger manually after each push
 
+## HOW A PATCH IS REVIEWED BEFORE IT LANDS (2026-12-23, after three reds in one afternoon)
+Three reds today came from one class of mistake, and none of them was caught by review. Each was
+found by a compiler or by a run that had already spent time.
+
+1. `c496e66e`: `TextToSpeech.getEngines()` written as a static call. It is an instance method, the
+   reference page marks the statics explicitly, and nobody opened it. `App compiles` red.
+2. `e298262`: `isInstalled(named)` where the signature is `isInstalled(ctx, pkg)`. The new block had
+   been checked against a stand-in of the platform's signatures, which proves the shape of what was
+   written and says nothing about the app's own declarations. `App compiles` red:
+   `No value passed for parameter 'pkg'`, EngineFinder.kt:1026.
+3. `2ba9a21`: `if launched; then` in a shell harness whose `launched()` had been dropped in a rewrite.
+   Bash answers 127 for an unknown command, `if` reads a non-zero status as false, and three
+   scenarios skipped their whole bodies without a word - no scan wait, no list read, no assertion and
+   no failure token. The three that mattered most, including the baseline, measured nothing.
+
+**THE RULE: a fake proves the shape of what you wrote, never the signature of what you called.**
+
+Before a patch lands, for every call it adds:
+- open the declaration it calls - same file, same repo, or the platform's own reference page - and
+  check the parameter list, and whether the thing is static or an instance member;
+- for shell, prove every function name the patch calls exists (`grep -n '^name()' script`), and run
+  the branch you care about against a fake that makes it execute, then look for the ASSERTION's
+  output, not the scenario header - a header prints whether or not the body ran;
+- a green gate on a different commit is not a gate for this one.
+
 ## THE ACCESSIBILITY FRAMEWORK, AUDITED: WHAT IS HAND-WRITTEN AND WHY IT STAYS (owner, 2026-12-23)
 The owner asked for the framework to be re-read against the current platform: *"agar accessibility framework mein kuchh naya
 aaya hai to update karo ... jo hum haath se likh rahe hain jo naya API ab karta hai"* (12:21, 226834576), with minSdk fixed

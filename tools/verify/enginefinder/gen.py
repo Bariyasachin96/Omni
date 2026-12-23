@@ -52,6 +52,10 @@ STATE = """
  val labelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
  val selfCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
  @Volatile var scanLabels: Pair<List<ScanVoice>, Map<String, String>>? = null
+ // THE EMPTY-LIST FLOOR'S OWN FLAG (2026-12-23). queryEngines now records whether the package manager could be
+ // asked at all, and the lift takes queryEngines whole -- so the flag it writes has to exist here too, or the
+ // generated Check.kt does not compile. It is state, not behaviour: nothing in the comparison reads it.
+ @Volatile var queryThrewLastTime = false
  val lastScanVoices get() = Shared.lastScanVoices
  data class EngineService(val pkg: String, val label: String, val system: Boolean, val priority: Int)
  // attach registers the package receiver of the one scan (2026-11-19); an older
