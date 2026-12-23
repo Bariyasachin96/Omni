@@ -54,7 +54,12 @@ set -o pipefail
 # build 866's: one runner could not reach the repositories for a moment, and
 # `cache-disabled: true` means every job resolves the buildscript classpath over
 # the network. -i because Gradle writes both "Could not" and "could not".
-TRANSIENT='Could not (find|resolve|GET|HEAD|download)|could not resolve plugin artifact|was not found in any of the following sources|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway'
+# A THROTTLED MIRROR IS TRANSIENT AND NEEDS LONGER THAN 20 SECONDS (2026-12-23). Build 1179 spent three
+# attempts in under a minute on "Received status code 429 from server: Too Many Requests" from Maven
+# Central for org.robolectric:nativeruntime-dist-compat, and a 429 answers to being asked again LATER, not
+# sooner. It is matched here so it is retried, and the backoff below is minutes rather than seconds when
+# the log says 429.
+TRANSIENT='Could not (find|resolve|GET|HEAD|download)|could not resolve plugin artifact|was not found in any of the following sources|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway|status code 429|Too Many Requests'
 LOG=${EV_GRADLE_LOG:-/tmp/ev-gradle.log}
 # The project's own Gradle Wrapper (gradle/wrapper): the version and its
 # checksum are pinned there, and setup-gradle validates the wrapper jar.
@@ -71,7 +76,12 @@ until [ "$n" -ge 3 ]; do
   if grep -qEi "$TRANSIENT" "$LOG"; then
     n=$((n + 1))
     echo "::warning::$CMD hit a transient repository failure (attempt $n of 3); retrying"
-    [ "$n" -lt 3 ] && sleep $((n * 20))
+    if grep -qE 'status code 429|Too Many Requests' "$LOG"; then
+      # A rate limit is not a hiccup: give the mirror minutes, not seconds.
+      [ "$n" -lt 3 ] && sleep $((n * 90))
+    else
+      [ "$n" -lt 3 ] && sleep $((n * 20))
+    fi
   else
     echo "::error::$CMD failed for a real reason -- not retrying."
     exit 1
