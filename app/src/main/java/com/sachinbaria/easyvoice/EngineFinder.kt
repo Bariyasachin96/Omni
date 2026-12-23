@@ -43,6 +43,12 @@ object EngineFinder {
     // a scan no longer asks again), so attach asks only the first time in this
     // process.
     @Volatile private var builtInKnown = false
+    // WAS THE QUESTION ANSWERABLE AT ALL (J-51, 2026-12-23). builtInEngine is empty
+    // for two different reasons and only one of them is an answer: the query was
+    // answered and this phone has no engine, or the package manager could not be
+    // asked. A caller that is about to ACT on the empty field - LangStore.loadMode
+    // changes the stored mode with it - has to be able to tell them apart.
+    @JvmStatic fun builtInEngineKnown(): Boolean = builtInKnown
     @JvmStatic fun attach(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext
         if (!builtInKnown) refreshBuiltInEngine()
@@ -516,15 +522,33 @@ object EngineFinder {
     private const val EMPTY_VOICES_ATTEMPTS = 8
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
+    // WHICH ENGINE GOOGLE MODE READS WITH: GOOGLE'S OWN, OR NONE (2026-12-23).
+    //
+    // One rule in one place, so a harness can drive it. It used to end
+    // `?: ranked.firstOrNull { it.system }`, so a phone with no Google engine had
+    // mode 3 speaking with the maker's engine while the screen said "it only uses
+    // Google's voices" - a lie the field told, not a behaviour anyone chose (owner,
+    // 2026-12-23: every phone has Google TTS, so fetch it properly and run with it;
+    // nothing special is built for its absence). An empty answer is not a fallback:
+    // the speaking path already treats an empty built-in engine as "no forced
+    // engine" and speaks with the engine the language loaded (EasyVoiceTtsService,
+    // the forced-load branch), which is the behaviour the J-51 fix depends on.
+    @JvmStatic fun pickBuiltIn(engines: List<EngineService>): String {
+        return engines.filter { !isSelfEngine(it.pkg) }
+            .sortedWith(compareByDescending<EngineService> { it.system }.thenByDescending { it.priority })
+            .firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) }?.pkg ?: ""
+    }
+
     @JvmStatic fun refreshBuiltInEngine() {
         val ctx = appContext ?: return
         try {
             // null = the package manager could not be asked at all: the answer
-            // stays what it was, and the next attach asks again.
+            // stays what it was, and the next attach asks again -- which is how a
+            // first failure heals without the user opening a screen: the service's
+            // own onCreate calls attach(), and attach() asks again while this is
+            // false.
             val engines = queryEngines(ctx, null, withLabels = false) ?: return
-            val ranked = engines.filter { !isSelfEngine(it.pkg) }
-                .sortedWith(compareByDescending<EngineService> { it.system }.thenByDescending { it.priority })
-            builtInEngine = (ranked.firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) } ?: ranked.firstOrNull { it.system })?.pkg ?: ""
+            builtInEngine = pickBuiltIn(engines)
             builtInKnown = true
         } catch (ex: Exception) {
             // The answer stays what it was and the next attach asks again; this

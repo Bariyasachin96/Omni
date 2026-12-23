@@ -400,6 +400,26 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
+        // VERSION CURRENCY IS NOT A RULE, AND NO BUMP CAN SATISFY IT (2026-12-22).
+        // Three of lint's checks only ever say "a newer release exists":
+        // GradleDependency (a catalog library), NewerVersionAvailable (a dependency
+        // with a published update) and AndroidGradlePluginVersion (the Gradle
+        // wrapper). Under warningsAsErrors each one is an ERROR, so an upstream
+        // release turns the job red without one line of this app changing: 23 of
+        // the 24 red runs in this repository were this check and nothing else --
+        // Gradle 9.9.3 -> 9.9.4, xz 1.12 -> 1.13, androidx.core 1.19.1 -> 1.20.0 and
+        // androidx.activity 1.13.0 -> 1.13.1. The owner's rule is that no dependency
+        // version moves to make CI green, so the nag stops failing the build
+        // instead. Every check that looks at the CODE -- Android's own rules and
+        // every AndroidX library's -- stays an error.
+        //
+        // THIS LIST IS THE SAME ONE sender/build.gradle.kts CARRIES (J-31,
+        // 2026-12-23). The two modules are linted by the same `lintDebug` task and
+        // fail or pass together, so a list in one and not the other means the other
+        // module is the one that goes red on an upstream release. Until there is a
+        // convention plugin or a root `subprojects { }` block to hold it once, the
+        // two copies must be kept identical, and that sentence is the reason.
+        disable.addAll(listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion"))
     }
     // THE JVM TESTS RUN ANDROID'S OWN CLASSES (2026-12-22). Robolectric is the
     // harness that makes that possible, and it needs this module's resources on

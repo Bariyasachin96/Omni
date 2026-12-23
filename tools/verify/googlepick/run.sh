@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# J-08/A2 (owner, 2026-12-23): mode 3 means Google's engine. Lifts the REAL
+# EngineFinder.pickBuiltIn and drives it over the engine sets a phone can present,
+# asserting that the field names Google's engine or nothing - never the maker's.
+#
+#   run.sh                 every case must pass
+#   EV_NEG=vendorfb run.sh must FAIL: the old tail, which answered the maker's
+#                          engine when no Google engine was installed
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-googlepick
+rm -rf "$WORK"; mkdir -p "$WORK"
+python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
+"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+java -cp "$WORK/check.jar" CheckKt 2>&1 | grep -v JAVA_TOOL

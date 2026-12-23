@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The window before Compose draws; the screen itself is Material 3 and
-         follows the system's dark or light setting (SenderActivity). -->
+         follows the system's dark or light setting (SenderActivity).
+
+         THIS IS NOT A COPY OF THE APP'S AppTheme (J-31, 2026-12-23), and the two
+         are deliberately not unified: same one job and the same framework parent
+         (@android:style/Theme.Material.Light.NoActionBar, chosen for the reason
+         app/src/main/res/values/styles.xml gives - the activities are
+         ComponentActivity, which needs no AppCompat theme), but a different
+         background colour and none of the app's status/navigation bar attributes,
+         because this window is a plain sender screen with no splash handover. The
+         two files live in different modules and resources do not cross modules, so
+         "sharing" it would mean a resources-only library module for five lines.
+         What IS shared is the reasoning, and it is stated in the app's styles.xml;
+         a change to the parent or to the one-job rationale belongs in both. -->
     <style name="Theme.Sender" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sender_background</item>
     </style>

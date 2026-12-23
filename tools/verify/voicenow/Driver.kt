@@ -35,7 +35,7 @@ class FakeEngine(val pkg: String) {
     var preferLast = false          // which voice is the engine's default for a locale
     var dead = false
     var boundTo: String? = null
-    var calls = 0; var marshals = 0
+    var calls = 0; var marshals = 0; var langReads = 0
     fun call() { calls++ }
     fun iso3(l: Locale) = try { l.isO3Language } catch (_: Exception) { "" }
     fun iso3c(l: Locale) = try { l.isO3Country } catch (_: Exception) { "" }
@@ -96,7 +96,7 @@ class TextToSpeech(val engine: FakeEngine) {
         engine.call(); engine.marshals++
         return if (engine.dead) null else engine.voices.firstOrNull { it.name == pName }
     }
-    val language: Locale? get() = if (gone()) null else Locale(pLang, pCountry, pVariant)
+    val language: Locale? get() { engine.langReads++; return if (gone()) null else Locale(pLang, pCountry, pVariant) }
     fun stop(): Int = SUCCESS
     fun shutdown() { shut = true }
     override fun toString() = "tts:" + engine.pkg
@@ -226,7 +226,7 @@ class Scenario(seed: Long, val uninstall: Boolean, val deaths: Boolean) {
     val removalPick = (0 until nChunks).map { rnd.nextInt(1000) }
 }
 
-class Outcome(val lines: List<String>, val calls: Int, val marshals: Int)
+class Outcome(val lines: List<String>, val calls: Int, val marshals: Int, val langReads: Int)
 fun run(sc: Scenario, arm: Arm): Outcome {
     val engines = sc.specs.map { s -> FakeEngine(s.pkg).apply {
         for ((n, l) in s.voices) voices.add(Voice(n, l)); missingData.addAll(s.missing) } }
@@ -250,7 +250,7 @@ fun run(sc: Scenario, arm: Arm): Outcome {
             "chunk $i on ${c.first} voice=${tts.pName} params=${tts.pLang}_${tts.pCountry}_${tts.pVariant}")
     }
     out.addAll(arm.summary())
-    return Outcome(out, engines.sumOf { it.calls }, engines.sumOf { it.marshals })
+    return Outcome(out, engines.sumOf { it.calls }, engines.sumOf { it.marshals }, engines.sumOf { it.langReads })
 }
 
 fun alternation() {
@@ -264,9 +264,9 @@ fun alternation() {
         EasyVoiceLogger.loggingOn = logOn
         arm.setUp(listOf(e), 4, listOf("com.g.tts#hi_IN#hi-1", "com.g.tts#gu_IN#gu-1"))
         arm.load("com.g.tts", Locale("hi", "IN"), "*Default", false)
-        val c0 = e.calls; val m0 = e.marshals
+        val c0 = e.calls; val m0 = e.marshals; val l0 = e.langReads
         for (i in 0 until 100) arm.load("com.g.tts", if (i % 2 == 0) Locale("gu", "IN") else Locale("hi", "IN"), "*Default", false)
-        println((if (arm is SvcOld) "OLD" else "NEW") + " Hindi<->Gujarati, logging " + (if (logOn) "on" else "off") + ", per switch: binder calls " + (e.calls - c0) / 100.0 + ", voice-set marshals " + (e.marshals - m0) / 100.0)
+        println((if (arm is SvcOld) "OLD" else "NEW") + " Hindi<->Gujarati, logging " + (if (logOn) "on" else "off") + ", per switch: binder calls " + (e.calls - c0) / 100.0 + ", voice-set marshals " + (e.marshals - m0) / 100.0 + ", getLanguage reads " + (e.langReads - l0) / 100.0)
     }
     EasyVoiceLogger.loggingOn = false
     // Hindi on *Default, Gujarati on a NAMED voice, one engine (2026-10-15).
@@ -277,9 +277,9 @@ fun alternation() {
         EasyVoiceLogger.loggingOn = false
         arm.setUp(listOf(e), 4, listOf("com.g.tts#hi_IN#hi-1", "com.g.tts#gu_IN#gu-1", "com.g.tts#gu_IN#gu-2"))
         arm.load("com.g.tts", Locale("hi", "IN"), "*Default", false)
-        val c0 = e.calls; val m0 = e.marshals
+        val c0 = e.calls; val m0 = e.marshals; val l0 = e.langReads
         for (i in 0 until 100) if (i % 2 == 0) arm.load("com.g.tts", Locale("gu", "IN"), "gu-2", false) else arm.load("com.g.tts", Locale("hi", "IN"), "*Default", false)
-        println((if (arm is SvcOld) "OLD" else "NEW") + " Hindi(*Default)<->Gujarati(named), per switch: binder calls " + (e.calls - c0) / 100.0 + ", voice-set marshals " + (e.marshals - m0) / 100.0)
+        println((if (arm is SvcOld) "OLD" else "NEW") + " Hindi(*Default)<->Gujarati(named), per switch: binder calls " + (e.calls - c0) / 100.0 + ", voice-set marshals " + (e.marshals - m0) / 100.0 + ", getLanguage reads " + (e.langReads - l0) / 100.0)
     }
 }
 
@@ -355,10 +355,10 @@ fun main() {
                                               Triple("an engine dies unnoticed mid-run", false, true),
                                               Triple("a voice is uninstalled mid-run", true, false))) {
         var cases = 0; var differ = 0; var differLogging = 0; var first: String? = null
-        var cOld = 0L; var cNew = 0L; var mOld = 0L; var mNew = 0L
+        var cOld = 0L; var cNew = 0L; var mOld = 0L; var mNew = 0L; var lOld = 0L; var lNew = 0L
         // Logging on as well (2026-12-17): it took the old read, a voice-set
         // marshal per *Default switch, until the working tree's change.
-        var cOldL = 0L; var cNewL = 0L; var mOldL = 0L; var mNewL = 0L
+        var cOldL = 0L; var cNewL = 0L; var mOldL = 0L; var mNewL = 0L; var lOldL = 0L; var lNewL = 0L
         // chunks whose client is left in another language than the one asked for
         // (2026-11-19: a voice gone from the engine since the scan is refused and
         // the language is loaded, where a stale voice list left it as it was)
@@ -381,9 +381,9 @@ fun main() {
                 // Since 2026-11-19 a named voice comes from the scan's memory, not
                 // from the engine's voice list: the working tree may ask the engine
                 // less, never more.
-                if (!logging) { cOld += a.calls; cNew += b.calls; mOld += a.marshals; mNew += b.marshals
+                if (!logging) { cOld += a.calls; cNew += b.calls; mOld += a.marshals; mNew += b.marshals; lOld += a.langReads; lNew += b.langReads
                     wrongLangOld += wrongLang(sc, a.lines); wrongLangNew += wrongLang(sc, b.lines) }
-                else { cOldL += a.calls; cNewL += b.calls; mOldL += a.marshals; mNewL += b.marshals }
+                else { cOldL += a.calls; cNewL += b.calls; mOldL += a.marshals; mNewL += b.marshals; lOldL += a.langReads; lNewL += b.langReads }
                 if (b.calls > a.calls || b.marshals > a.marshals) { differ++; if (first == null) first = "seed $seed logging=$logging: calls ${a.calls}/${b.calls}, marshals ${a.marshals}/${b.marshals}" }
                 if (a.lines != b.lines) {
                     differ++; if (logging) differLogging++
@@ -391,9 +391,9 @@ fun main() {
                 }
             }
         }
-        println("$label: cases $cases, differ $differ ($differLogging with logging on); logging off: binder calls $cOld -> $cNew, voice-set marshals $mOld -> $mNew" +
+        println("$label: cases $cases, differ $differ ($differLogging with logging on); logging off: binder calls $cOld -> $cNew, voice-set marshals $mOld -> $mNew, getLanguage reads $lOld -> $lNew" +
             ", chunks left in another language $wrongLangOld -> $wrongLangNew" +
-            "; logging on: binder calls $cOldL -> $cNewL, voice-set marshals $mOldL -> $mNewL")
+            "; logging on: binder calls $cOldL -> $cNewL, voice-set marshals $mOldL -> $mNewL, getLanguage reads $lOldL -> $lNewL")
         if (!uninstall && !deaths) { if (differ != 0) { failed = true; println(first) } }
         else if (System.getenv("EV_TRACE") != null && first != null) println(first)
     }

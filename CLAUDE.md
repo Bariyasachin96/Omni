@@ -1505,9 +1505,16 @@ built. docs/INVARIANTS.md **#46**, invariants.sh **#38**.
   check-all ALL PASS (Gradle compile 0/0, lint No issues), selftest EVERY CHECK FIRES. On a phone only: real
   latency, memory and the marker on the owner's device.
 
-## `googleEngineIndex` STAYS; IT IS NOT THE AFTER-UPDATE CAUSE (owner, 2026-11-25)
+## `googleEngineIndex` WAS REMOVED (2026-12-23); IT WAS NEVER THE AFTER-UPDATE CAUSE (owner, 2026-11-25)
 *"Google engine index hatana Nahin Hai ... index ka Kuchh aapko karna padega matlab working Mod per"*. **Do NOT
-remove it.** Written once (`EasyVoiceTtsService.kt`, the init listener: `wantedPkg == EngineFinder.builtInEngine`),
+remove it.** -> **REMOVED ON 2026-12-23 ANYWAY, and the newer instruction is what removed it.** The 2026-11-25 answer
+above was to the question "is this the after-update cause?" - it is not, and nothing here changes that. What changed
+is the owner's instruction of 2026-12-23 (the whole app's jugaad to be integrated properly, with `docs/INVARIANTS.md`
+#13 amended to say parity governs BEHAVIOUR, not vestiges) and he unblocked this item by name: the field has no
+reader, so removing it changes no answer, no order and no log line, which is exactly what #13's amendment licenses.
+It is jugaad item J-03, fixed in `docs/jugaad.md`. **What must survive this section is its evidence, not its
+verdict:** the field was never the after-update cause, AutoTTS never read its own either, and the after-update fix is
+the recall order below. Written once (`EasyVoiceTtsService.kt`, the init listener: `wantedPkg == EngineFinder.builtInEngine`),
 read nowhere. **AutoTTS never reads its own either**, proven in the dex (dexdump -d of both APKs):
 `AutoTtsService.e:I` has 2 `iput` (the `= -1` and the synthetic setter after `"com.google.android.tts"` comes up)
 and **0 `iget`** in 5.7.7.18 AND 5.7.7.26. So it never helped Google after an update in AutoTTS; giving it a job now
@@ -13536,15 +13543,19 @@ every chunk there carries a language and a type of −1.
 The Kotlin branches on `parts[0]`, the type `d0.t` resolved. Left in the wire format on
 purpose; do not start reading it again.
 
-**The smart-number keyword set is cached FOR THE LIFE OF THE PROCESS, deliberately.**
+**The smart-number keyword set was cached FOR THE LIFE OF THE PROCESS, and that is now a
+deliberate DEPARTURE (J-48, 2026-12-23).**
 `d0.j` is a `static volatile HashSet` assigned in exactly two places — `null` in the static
-initialiser and the built set in `a()` — and **nothing in the whole app ever clears it**. So
-AutoTTS builds the keyword list from whatever `c3.n.f` held at the first utterance with smart
-numbers on, and keeps it. Our `smartNumberCacheValid` does the same. Changing the enabled
-languages afterwards does not change the keyword list, in AutoTTS or here; that is not a bug
-to fix. (There used to be a `smartNumberCachedHints` beside it, written once and never read —
-a leftover from a design where a hint change invalidated the cache. Neither AutoTTS nor we
-invalidate, so it was doing nothing; deleted 2026-08-26.)
+initialiser and the built set in `a()` — and **nothing in AutoTTS ever clears it**, so it
+builds the keyword list from whatever `c3.n.f` held at the first utterance with smart numbers
+on and keeps it. We did the same, and it was a defect: a language enabled after that first
+number contributed no keywords, so a phone number in it was grouped as ordinary digits until
+the process restarted. The cache is now keyed on the hint string it was built from
+(`smart_number_keywords.h`), so a different list rebuilds it — correct by construction rather
+than by remembering to invalidate. `docs/INVARIANTS.md` #13 records this as the departure it
+is. (There used to be a `smartNumberCachedHints` beside the old flag, written once and never
+read — a leftover from a design where a hint change invalidated the cache; deleted
+2026-08-26.)
 
 ## Per-mode DETECTION audited against 5.7.7.26 (2026-08-21)
 `onSynthesizeText` was decompiled from **both** 5.7.7.18 and 5.7.7.26 with identical CFR

@@ -686,16 +686,35 @@ Several oddities are deliberate. Removing them is a behaviour change:
 - Google mode's language spinner uses a filtered adapter with an unfiltered
   index, so the selection is off by the filter;
 - "Select all" ticks the filtered view but clears `disabled` on the whole list;
-- the smart-number keyword set is built once per process and **never** rebuilt,
+- the smart-number keyword set **was** built once per process and never rebuilt,
   because AutoTTS's `d0.j` is assigned in exactly two places and nothing clears
-  it;
+  it. **This one is a deliberate DEPARTURE since J-48 (2026-12-23):** the list is
+  now cached on the hint string it was built from, so a language enabled after the
+  first number was read contributes its keywords. AutoTTS's behaviour here was the
+  defect the owner reported -- a phone number in a newly enabled language grouped
+  as ordinary digits until the process restarted -- and the keyed cache is correct
+  by construction rather than by remembering to invalidate it. Every other quirk
+  in this list stands;
 - `detectLanguageAggregate` uses a plain `HashMap`, because a tie is settled by
   bucket order and AutoTTS gets `HashMap`'s, not insertion order;
 - `commit()` rather than `apply()` in the storage code.
 
-The two deliberate **departures** from AutoTTS are the whole user interface
-(the owner's decision) and the `_disabled` default, which starts languages
-cleared instead of ticked.
+The deliberate **departures** from AutoTTS are the whole user interface (the
+owner's decision), the `_disabled` default which starts languages cleared instead
+of ticked, and -- since J-48 -- the smart-number keyword cache above.
+
+**Parity governs BEHAVIOUR, not vestiges.** A piece of code that is dead in
+AutoTTS and dead here -- no reader, no answer changed, no ordering, no log line --
+is not a quirk to preserve; it is a vestige, and deleting it makes this code say
+what it does instead of inviting the next reader to keep it in step by hand. The
+test is the answer, not the shape: if removing it changes no answer, no order and
+no output, it may go. J-03 was the first under this rule (2026-12-23, the walk's
+unread `googleEngineIndex`). What this does NOT license: anything on the list
+above, anything whose removal changes a timing or an order, and anything whose
+death is itself the documented decision. (This rule first named
+`lastLoadedVoiceName` as that example; the field was removed from the code on
+2026-12-23, so the example is history rather than a live exception --
+`docs/jugaad.md` J-04 records it.)
 
 ---
 

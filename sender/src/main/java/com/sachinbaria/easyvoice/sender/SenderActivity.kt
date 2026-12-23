@@ -88,10 +88,14 @@ object KeyFile {
         val text = try {
             val f = file(ctx)
             if (f.baseFile.exists()) f.readFully().decodeToString()
-            // The key the build put inside the APK (assets/service-account.json),
-            // written there by CI from the repository's secret, so the app works on
-            // a fresh phone with nothing to import. A key imported on the phone
-            // above wins over it: that is how a key is replaced without a rebuild.
+            // A key the BUILD could have put inside the APK
+            // (assets/service-account.json), for a phone with nothing to import.
+            // NO BUILD IN THIS TREE WRITES IT (checked 2026-12-23: no step in
+            // .github/workflows/build.yml, no Gradle task, and sender/src/main/
+            // assets does not exist), so today this branch always answers absent
+            // and the phone imports its own key. It stays because the reader is
+            // right either way, and a key imported on the phone above wins over
+            // it: that is how a key would be replaced without a rebuild.
             else bundled(ctx) ?: return Loaded.Absent
         } catch (ex: Exception) {
             return Loaded.Unreadable(ex.message ?: ex.toString())

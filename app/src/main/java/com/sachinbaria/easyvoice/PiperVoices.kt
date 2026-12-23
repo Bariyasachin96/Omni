@@ -379,10 +379,22 @@ object PiperVoices {
     private fun connect(url: String): HttpURLConnection = answered(open(url), url)
     // Configured, not yet connected: the first call that needs the answer
     // (responseCode, answered) connects.
+    // THE TWO TIMEOUTS, NAMED AND EXPLAINED (J-42, 2026-12-23). They are this app's
+    // own numbers, not a platform default, and nothing in the sources publishes a
+    // recommendation for them -- so they are stated as what they are: a bound that
+    // turns a dead connection into a reported failure instead of a download that
+    // never finishes. A voice model is tens of megabytes over a mobile link, so the
+    // read bound has to survive a long silence on a slow network (30 s) while still
+    // being short enough that a stalled socket is retried by the user in the same
+    // minute; the connect bound (20 s) is a handshake, which either answers quickly
+    // or not at all. Every read is checked for cancellation per 64 KiB, so a long
+    // download is never cut by these -- only a connection that has stopped.
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 30_000
     private fun open(url: String): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 20_000
-        conn.readTimeout = 30_000
+        conn.connectTimeout = CONNECT_TIMEOUT_MS
+        conn.readTimeout = READ_TIMEOUT_MS
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("Accept-Encoding", "identity")
         return conn
@@ -832,6 +844,14 @@ object PiperVoices {
     // any voice not yet split. A sherpa-onnx model of its own (its entry has a
     // "sherpa" plan), a voice already here, or a file that does not check is
     // left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
+    // A DATED MIGRATION (J-42, 2026-12-23). This takes back the folders a build
+    // that shipped sherpa-onnx under Piper's name left behind. It is a migration,
+    // not a feature, and it has an end: retire it in the first build cut after
+    // 2027-03-23 (three months from this decision), by which time every installation
+    // that could hold those folders has updated twice. The evidence for retiring it
+    // is the debug line below -- if nothing has been adopted for months, the code is
+    // dead and the folders it reads are gone; if something is still adopted, the date
+    // moves with the reason written here rather than silently.
     @JvmStatic fun adoptSherpaVoices(ctx: Context) {
         val dirs = File(ctx.filesDir, "sherpa/voices").listFiles() ?: return
         var adopted = 0

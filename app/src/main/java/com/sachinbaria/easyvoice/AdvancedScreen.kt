@@ -19,6 +19,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -243,6 +245,22 @@ fun AdvancedScreen(
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
     var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
+    // THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23).
+    // On Android 13+ announcements are posted as notifications, so with
+    // POST_NOTIFICATIONS refused the switch used to show ON while nothing was ever
+    // heard -- worse than a switch that does not work, because it says it does. The
+    // stored choice is kept (the user may grant the permission later, and then their
+    // choice is honoured); what it is DRAWN as is the choice AND the capability, the
+    // same question the ask in MainActivity uses
+    // (NotificationManagerCompat.areNotificationsEnabled, which answers for every
+    // version with one call). Re-read on every resume, because the permission is
+    // granted or refused in a system dialog this screen does not see.
+    var notificationsAllowed by remember {
+        mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsAllowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
     var disableAdvanced by remember { mutableStateOf(EasyVoiceTtsService.disableAdvancedFlag) }
     var quickCharacter by remember { mutableStateOf(EasyVoiceTtsService.quickCharacterFlag) }
     var punctuationInFlow by remember { mutableStateOf(EasyVoiceTtsService.punctuationInFlowFlag) }
@@ -378,7 +396,7 @@ fun AdvancedScreen(
                 SettingOption(
                     stringResource(R.string.announcements),
                     stringResource(R.string.announcements_description),
-                    announcements
+                    announcements && notificationsAllowed
                 ) { picked ->
                     announcements = picked
                     LangStore.setAnnouncements(context, picked)

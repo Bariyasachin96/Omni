@@ -385,7 +385,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // strong reference to the Service object for the life of the process,
     // surviving onDestroy and every restart of the service. Our refactor's bug,
     // not AutoTTS's, and with no reader there is nothing to keep.
-    @Volatile var googleEngineIndex = -1
+    //
+    // `googleEngineIndex` SAT HERE TOO, AND IT WAS THE SAME MISTAKE (J-03,
+    // 2026-12-23). AutoTTS's instance field `h` -- the index of the built-in
+    // engine in its walk -- was moved into this companion by the port, where it
+    // was a static that nothing ever read: the walk keeps `walkList` and
+    // `initializingIndex`, which is what it actually uses. Written once in
+    // initFinished and read by no one, it only invited the next reader of the walk
+    // to keep it in step by hand. Deleted with its one assignment.
     var requestVolume = 1.0f
     var requestRate = 1.0f
     var requestPitch = 1.0f
@@ -2593,7 +2600,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } else if (status == TextToSpeech.SUCCESS) {
                 if (forceAccessibilityFlag) { try { initializingTts?.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.toString()) } }
                 wrapper.tts = initializingTts; wrapper.forgetClientState(); wrapper.state = 2
-                if (wantedPkg == EngineFinder.builtInEngine) googleEngineIndex = myIndex
             } else {
                 wrapper.tts = initializingTts; wrapper.forgetClientState(); wrapper.state = -1
                 afterStartupFailure(wrapper, "its first start answered " + status)
@@ -4248,6 +4254,30 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // instance starts without them and tells the core once.
     @Volatile private var readingFallbacks: Fallbacks? = null
     @Volatile private var coreReading: CoreReadingKey? = null
+    // THE LANGUAGE A DUAL-MODE CHUNK LOADS, BY ITS TYPE CODE (J-29, 2026-12-23).
+    // This mapping was written out at three places in the speaking path -- the
+    // prefetch, the queue-ahead and onDone's own advance -- with the comment "the
+    // same three branches" beside two of them. Three copies of one rule is how the
+    // rule drifts, and a drift here loads the wrong language before the chunk that
+    // needs it. One function; the callers keep their own comments about WHEN the
+    // load runs, which is what actually differs between them.
+    private fun dualLoadLang(typeCode: Int): String = when (typeCode) {
+        1 -> "eng"
+        2 -> dualLang
+        3 -> numberSpecificLang
+        4 -> puncSpecificLang
+        5 -> emojiSpecificLang
+        else -> ""
+    }
+    // THE LANGUAGE A CHUNK IS SPOKEN IN (J-29, 2026-12-23). Dual mode reads by type
+    // code, every other mode takes the chunk's own language; also written out at
+    // three places (the queue-ahead's handover and the two speakChunk paths).
+    private fun effectiveLangOf(chunk: TextChunk): String =
+        if (modeInt == 1) when (chunk.typeCode) {
+            2 -> iso3OfCode(dualLang)
+            3, 4, 5 -> chunk.iso3()
+            else -> "eng"
+        } else chunk.iso3()
     private fun fallbacksFor(readingMode: String): Fallbacks {
         val mixLatin = mixLatinLang; val mixNonLatin = mixNonLatinLang; val dual = dualLang; val auto = autoLang
         val held = readingFallbacks
@@ -4928,11 +4958,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // load the Test button uses), and its rate, volume and pitch come from
         // the app's voice. The language is the one speakChunk speaks it as.
         if (appSetup != null) for (chunk in chunks) {
-            val appLang = if (modeInt == 1) when (chunk.typeCode) {
-                2 -> iso3OfCode(dualLang)
-                3, 4, 5 -> chunk.iso3()
-                else -> "eng"
-            } else chunk.iso3()
+            val appLang = effectiveLangOf(chunk)
             val voice = appVoiceForLang(appLang) ?: continue
             val standIn = appStandIns[appLang]
             chunk.forcedEngine = standIn?.first ?: voice.enginePkg
@@ -5126,14 +5152,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (appVoiceOf(next) != null) { prefetchAppVoice(next); return }
             // The same three branches onDone resolves the next language with, and
             // they must stay the same three: this only decides WHEN the load runs.
-            val lang = if (modeInt == 1) when (next.typeCode) {
-                1 -> "eng"
-                2 -> dualLang
-                3 -> numberSpecificLang
-                4 -> puncSpecificLang
-                5 -> emojiSpecificLang
-                else -> ""
-            } else next.iso3()
+            val lang = if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
             if (lang.isEmpty()) return
             // loadLanguage(needEngine = true) finds "no engine" in the same lookup
             // the load uses and answers null (owner, 2026-10-06: one, not two).
@@ -5567,14 +5586,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (appVoiceOf(next) != null) { speakChunkRef(false); return@post }
                         var advance = true
                         if (modeInt == 1) {
-                            val nextLang = when (next.typeCode) {
-                                1 -> "eng"
-                                2 -> dualLang
-                                3 -> numberSpecificLang
-                                4 -> puncSpecificLang
-                                5 -> emojiSpecificLang
-                                else -> ""
-                            }
+                            val nextLang = dualLoadLang(next.typeCode)
                             if (nextLang.isNotEmpty()) {
                                 val loadRes = loadOrPrefetched(nextLang)
                                 if (loadRes == TextToSpeech.LANG_NOT_SUPPORTED || loadRes == TextToSpeech.LANG_MISSING_DATA) {
@@ -5888,11 +5900,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             else if (loadLang.isNotEmpty()) prefetchedLang = ""
             chunkCounter++
             val chunk = pair.second
-            val effectiveLang = if (modeInt == 1) when (chunk.typeCode) {
-                2 -> iso3OfCode(dualLang)
-                3, 4, 5 -> chunk.iso3()
-                else -> "eng"
-            } else chunk.iso3()
+            val effectiveLang = effectiveLangOf(chunk)
             // An app's voice reads at its own rate, pitch and volume, as in speakChunk.
             val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)
             val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
@@ -5937,14 +5945,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val nextApp = appVoiceOf(next)
             if (nextApp != null && prefetchedApp !== next) return
             // The language onDone would load for it, by the same three branches.
-            val loadLang = if (nextApp != null) "" else if (modeInt == 1) when (next.typeCode) {
-                1 -> "eng"
-                2 -> dualLang
-                3 -> numberSpecificLang
-                4 -> puncSpecificLang
-                5 -> emojiSpecificLang
-                else -> ""
-            } else next.iso3()
+            val loadLang = if (nextApp != null) "" else if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
             if (loadLang.isNotEmpty()) {
                 if (prefetchedLang != loadLang) return
                 if (prefetchedResult == TextToSpeech.LANG_NOT_SUPPORTED || prefetchedResult == TextToSpeech.LANG_MISSING_DATA) return
@@ -5974,11 +5975,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             else if (loadLang.isNotEmpty()) prefetchedLang = ""
             chunkCounter++
             val chunk = pair.second
-            val effectiveLang = if (modeInt == 1) when (chunk.typeCode) {
-                2 -> iso3OfCode(dualLang)
-                3, 4, 5 -> chunk.iso3()
-                else -> "eng"
-            } else chunk.iso3()
+            val effectiveLang = effectiveLangOf(chunk)
             // An app's voice reads at its own rate, pitch and volume, as speakChunk
             // reads it (chunkAppVoice).
             val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)
@@ -6051,11 +6048,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 return
             }
             val (currentChunk, chunk) = pair
-            val effectiveLang = if (modeInt == 1) when (chunk.typeCode) {
-                2 -> iso3OfCode(dualLang)
-                3, 4, 5 -> chunk.iso3()
-                else -> "eng"
-            } else chunk.iso3()
+            val effectiveLang = effectiveLangOf(chunk)
             val chunkText = chunk.text
             currentPair = pair
             currentPairFirst = first

@@ -1,432 +1,576 @@
-1	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-1	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya
-2	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-2	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello world
-3	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-3	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste hello duniya
-4	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-4	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 mein 15 minute
-5	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-5	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Meeting 10:00 baje
-6	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-6	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=theek hai, phir chalte hain.
-7	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-7	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=namaste duniya 123
-8	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-8	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 123 world 456
-9	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-9	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते दुनिया
-10	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=नमस्ते 
-10	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=hello 
-10	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-10	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	text=दुनिया
-11	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-11	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=majha nama Sachin aahe
-12	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-12	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Settings kholo aur Wi-Fi on karo
-13	dual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	dual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	dual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	dual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	dual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	dual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	mix	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-13	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் உலகம்
-14	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	dual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	mix	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-14	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	text=வணக்கம் 
-14	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-14	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-15	dual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	dual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	dual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	dual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	dual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	dual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	mix	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-15	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు భాష
-16	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	dual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	mix	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Hello 
-16	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=తెలుగు 
-16	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-16	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=world
-17	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-17	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Room 204 kholo
-18	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
-18	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	text=Order 1234 ready hai
+1	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+1	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya
+2	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+2	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello world
+3	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+3	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste hello duniya
+4	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+4	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 mein 15 minute
+5	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+5	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Meeting 10:00 baje
+6	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+6	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=theek hai, phir chalte hain.
+7	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+7	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=namaste duniya 123
+8	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+8	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 123 world 456
+9	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+9	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते दुनिया
+10	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	dual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	dual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	dual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	dual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	dual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	dual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	mix	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	mix	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=नमस्ते 
+10	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=hello 
+10	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+10	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=hin	resolved=hin	engine=com.google.android.tts	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=दुनिया
+11	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+11	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=majha nama Sachin aahe
+12	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+12	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Settings kholo aur Wi-Fi on karo
+13	dual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	dual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் உலகம்
+13	dual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	dual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	dual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	dual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	mix	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	mix	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் உலகம்
+13	mix	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	mix	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	mix	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	mix	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் உலகம்
+13	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+13	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் உலகம்
+14	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	dual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	dual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் 
+14	dual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	dual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	dual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	dual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	mix	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	mix	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் 
+14	mix	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	mix	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	mix	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	mix	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+14	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=hin	text=வணக்கம் 
+14	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tam	resolved=tam	engine=	hasEngine=true	routed=true	dualLoad=hin	spoken=tam	text=வணக்கம் 
+14	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+14	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+15	dual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	dual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు భాష
+15	dual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	dual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	dual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	dual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	mix	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	mix	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు భాష
+15	mix	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	mix	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	mix	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	mix	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు భాష
+15	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+15	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు భాష
+16	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	dual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	dual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు 
+16	dual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	dual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	dual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	dual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	mix	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	mix	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు 
+16	mix	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	mix	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	mix	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	mix	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Hello 
+16	multilingual	mode=0	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	multilingual	mode=1	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=hin	text=తెలుగు 
+16	multilingual	mode=2	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	multilingual	mode=3	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	multilingual	mode=4	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	multilingual	mode=5	type=2	cxxLang=NONLAT	detected=tel	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=tel	text=తెలుగు 
+16	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+16	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=world
+17	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+17	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 204 kholo
+18	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+18	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 1234 ready hai
+19	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	dual	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	dual	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	dual	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	dual	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	dual	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	dual	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	dual	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	dual	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	mix	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	mix	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	mix	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	mix	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Room 
+19	multilingual	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=204
+19	multilingual	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=, 
+19	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=ready
+19	multilingual	mode=0	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=1	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=2	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=3	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=4	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+19	multilingual	mode=5	type=4	cxxLang=P	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=hin	spoken=eng	text=!
+20	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	dual	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	dual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	dual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	dual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	dual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	dual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	dual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	mix	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	mix	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	mix	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=Order 
+20	multilingual	mode=0	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=1	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=2	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=3	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=4	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=5	type=3	cxxLang=N	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=1234 
+20	multilingual	mode=0	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=1	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=2	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=3	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=4	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo
+20	multilingual	mode=5	type=1	cxxLang=LAT	detected=eng	resolved=eng	engine=com.samsung.SMT	hasEngine=true	routed=false	dualLoad=eng	spoken=eng	text=kholo

@@ -24,6 +24,17 @@ object IsoCodes {
 // and has NO engine, which is the case only the routed test can answer -- that is
 // the case per-app voice exists for ("an app may tick a language the main setup
 // does not have"), and the case a harness without it would never exercise.
+// The dual-mode language fields and the specific-language fields the two J-29
+// helpers read: one device's setup, held constant so the golden pins the mapping
+// rather than the settings.
+var dualLang: String = "hin"
+var numberSpecificLang: String = "eng"
+var puncSpecificLang: String = "hin"
+var emojiSpecificLang: String = "eng"
+// A chunk as the speaking path sees it: the type code and the language it carries.
+class TextChunk(val text: String, val lang: String, val typeCode: Int) {
+    fun iso3(): String = ISO3[lang] ?: lang
+}
 var appRoutedLangs: Set<String> = setOf("hin", "tam")
 var modeInt: Int = 0
 val ISO3 = mapOf("hi" to "hin", "en" to "eng", "mr" to "mar", "hin" to "hin", "eng" to "eng", "und" to "und")
@@ -67,6 +78,12 @@ fun main() {
                     val engine = LangStore.engineFor(resolved, m)
                     val hasEngine = Svc.hasEngineForLang(resolved)
                     val routed = Svc.appRoutesLanguage(resolved)
+                    // J-29's two extractions, asked the same way for every chunk and
+                    // every mode: what dual mode would load for this type code, and
+                    // what language the chunk is spoken in.
+                    val chunk = TextChunk(text, lang, type.toIntOrNull() ?: -1)
+                    val load = Svc.dualLoadLang(chunk.typeCode)
+                    val spoken = Svc.effectiveLangOf(chunk)
                     out.append(id).append('\t').append(config).append('\t').append("mode=").append(m)
                        .append('\t').append("type=").append(type).append('\t').append("cxxLang=").append(cxxLang)
                        .append('\t').append("detected=").append(lang)
@@ -74,6 +91,8 @@ fun main() {
                        .append('\t').append("engine=").append(engine)
                        .append('\t').append("hasEngine=").append(hasEngine)
                        .append('\t').append("routed=").append(routed)
+                       .append('\t').append("dualLoad=").append(load)
+                       .append('\t').append("spoken=").append(spoken)
                        .append('\t').append("text=").append(text).append('\n')
                 }
             }

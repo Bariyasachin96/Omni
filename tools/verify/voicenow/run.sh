@@ -3,6 +3,14 @@
 # marshal: the REAL loadVoice family of a ref (default HEAD) and of the working
 # tree, against an AOSP-shaped engine whose setLanguage / setVoice / getVoice /
 # getLanguage follow TextToSpeech.java line for line. Usage: run.sh [ref]
+#
+# It counts THREE things per switch, not two: binder calls, voice-set marshals,
+# and getLanguage reads (the deprecated params read). The third was added on
+# 2026-12-23 for J-19, which asked whether the deprecated read can go: it reports
+# 1.0 per switch before the change and 0.0 after, with the other two unchanged --
+# and the run is what showed that the app's own record of the params is exact for
+# setVoice and language-only for setLanguage, which is why that change was
+# measured, rejected and written up in the entry instead of shipped.
 # EV_NEG=nameowed|anyvariant|nocountry|nostale|known|noexact|nonamed|pin|nomemory
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -15,7 +23,11 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 SVC=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 git -C "$ROOT" show "$REF:$SVC" > "$WORK/old.kt"
 python3 "$HERE/gen.py" "$WORK/old.kt" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+# The app compiles at 17; the bytecode target here only has to run on the JVM that
+# runs it, so it follows the JVM in use unless EV_JVM_TARGET says otherwise (this
+# box has an 11 runtime, and a harness that cannot run is not a check).
+JVM_TARGET=${EV_JVM_TARGET:-17}
+"$KOTLINC" -nowarn -jvm-target "$JVM_TARGET" -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

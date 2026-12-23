@@ -58,7 +58,6 @@ class Svc {
     val packageName = "com.sachinbaria.easyvoice"
     var forceAccessibilityFlag = false
     val accessibilitySpeech: Any? = null
-    var googleEngineIndex = -1
     var speakingPkg: String? = null
     var retryOnEngineDeath: ((String) -> Boolean)? = null
     val syncLock = Object()
