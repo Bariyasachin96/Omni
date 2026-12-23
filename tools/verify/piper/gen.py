@@ -107,6 +107,49 @@ pieces = [p.replace("PiperText.prepare(spoken, localeOfVoice(key, config))", "sp
 if not any("private fun phonemize(" in p and "PiperText.prepare" not in p for p in pieces):
     sys.exit("gen.py: phonemize no longer calls PiperText.prepare -- update this lift")
 
+# THE PINYIN VOICES' OWN FRONTEND IS NOT LIFTED (2026-12-23). phonemize grew a third frontend for
+# phoneme_type "pinyin" (zh_CN-chaowen, zh_CN-xiao_ya): Pinyin.tokens over a phrase dictionary read
+# from the APK's assets, which needs pinyin4j and an InputStream. run.sh compares the "espeak" and
+# "text" voices only, and Piper's own frontend for pinyin (phonemize_chinese.py, g2pW and
+# unicode-rbnf) is a different algorithm, so there is nothing here to compare them against. The
+# branch is replaced with a throw, so a pinyin voice reaching this harness fails loudly instead of
+# silently comparing two different frontends; the checks below turn the day this branch moves into
+# a gen.py failure instead of a compile error three steps later.
+pinyin = open(src_dir + "/Pinyin.kt", encoding="utf-8").read()
+# The one thing ids() needs from Pinyin.kt: which phonemes end a group. It is a plain String
+# constant, so it is lifted from the app's declaration rather than restated.
+GROUP_END = line(pinyin, r"^    const val GROUP_END = ")
+
+
+def without_pinyin_frontend(piece):
+    needle = '        if (config.phonemeType == "pinyin") {'
+    at = piece.find(needle)
+    if at < 0:
+        sys.exit("gen.py: phonemize has no pinyin branch any more -- update this lift")
+    if "Pinyin.tokens(text, phrases)" not in piece[at:]:
+        sys.exit("gen.py: the pinyin branch no longer calls Pinyin.tokens -- update this lift")
+    depth, j = 0, piece.index("{", at)
+    while j < len(piece):
+        if piece[j] == "{":
+            depth += 1
+        elif piece[j] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    else:
+        sys.exit("gen.py: unbalanced pinyin branch")
+    return piece[:at] + (
+        '        if (config.phonemeType == "pinyin") throw IllegalStateException(\n'
+        '            "piper harness: the pinyin frontend (Pinyin.kt) is not lifted into this harness; '
+        'it compares the eSpeak and text voices only")\n'
+    ) + piece[j + 1:]
+
+
+pieces = [without_pinyin_frontend(p) if "private fun phonemize(" in p else p for p in pieces]
+if any("zhPhrases" in p or "Pinyin.Phrases" in p or "Pinyin.tokens" in p for p in pieces):
+    sys.exit("gen.py: the lift still calls the pinyin frontend -- update this lift")
+
 
 # THE STAND-IN'S SHAPE COMES FROM THE APP'S OWN Request (2026-12-23). It used to be
 # `class Request(val order: Long)`, and the day the producer's change made the lifted code read
@@ -147,18 +190,12 @@ import java.nio.ShortBuffer
 import java.text.Normalizer
 import org.json.JSONObject
 
-// THE ANDROID CONTEXT, IN THE SHAPE THE LIFTED CODE NEEDS (2026-12-23). The pinyin branch of
-// phonemize reads the phrase dictionary from the app's assets, and assets.open is the only member
-// of Context that any lifted function touches. This harness speaks eSpeak's voices, so that branch
-// never runs here; it only has to compile. Anything the app starts reading from Context later is a
-// compile error here, which is the point of naming the member instead of aliasing Context to Any.
-interface Context { val assets: Assets }
-class Assets { fun open(name: String): java.io.InputStream = java.io.ByteArrayInputStream(ByteArray(0)) }
-object HarnessContext : Context { override val assets = Assets() }
+typealias Context = Any
 
 """)
     fh.write(native + "\n\n")
     fh.write("object PiperVoices {\n" + phoneme_type + "\n    class SplitInfo(val peak: Float, val float16: Boolean)\n}\n\n")
+    fh.write("object Pinyin {\n" + GROUP_END + "\n}\n\n")
     fh.write("object PiperEngine {\n")
     fh.write("""    // Stand-ins: eSpeak NG is started by the harness, nothing is stopped, one
     // environment.
@@ -170,9 +207,6 @@ object HarnessContext : Context { override val assets = Assets() }
     private fun stopped(order: Long) = false
     // Since the one speak pipeline (2026-12-08) a run carries its request, not
     // only its order: the harness's request is never stopped nor taken back.
-    // The pinyin voices' phrase dictionary: a stand-in field, because phonemize's pinyin branch
-    // reads and caches it (Pinyin.kt) and the branch only has to compile here.
-    @Volatile private var zhPhrases: Pinyin.Phrases? = null
     class Request(__REQUEST_FIELDS__)
     private var currentRunRequest: Request? = null
     private fun dead(request: Request) = false
@@ -183,17 +217,17 @@ object HarnessContext : Context { override val assets = Assets() }
         fh.write("\n" + p + "\n")
     fh.write("""
     // The harness's ways in.
-    fun phonemesOf(configJson: String, text: String): List<List<String>> = phonemize(HarnessContext, Config(JSONObject(configJson)), text)
+    fun phonemesOf(configJson: String, text: String): List<List<String>> = phonemize(Unit, Config(JSONObject(configJson)), text)
     fun piecesOf(configJson: String, text: String): List<LongArray> {
         val config = Config(JSONObject(configJson))
-        return pieces(config, phonemize(HarnessContext, config, text))
+        return pieces(config, phonemize(Unit, config, text))
     }
     fun audioOf(model: String, configJson: String, text: String): List<ShortArray> {
         val config = Config(JSONObject(configJson))
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val voice = Loaded("harness", config, session)
         val out = ArrayList<ShortArray>()
-        for (piece in pieces(config, phonemize(HarnessContext, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(order = 0L)))
+        for (piece in pieces(config, phonemize(Unit, config, text))) out.add(infer(voice, piece, config.lengthScale, Request(order = 0L)))
         session.close()
         return out
     }
@@ -203,7 +237,7 @@ object HarnessContext : Context { override val assets = Assets() }
         val config = Config(JSONObject(configJson))
         val session = environment().createSession(model, OrtSession.SessionOptions())
         val out = ArrayList<FloatArray>()
-        for (piece in pieces(config, phonemize(HarnessContext, config, text))) {
+        for (piece in pieces(config, phonemize(Unit, config, text))) {
             out.add(Tensors().use { made -> runStoppable(session, inputsFor(config, piece, floatArrayOf(config.noiseScale, config.lengthScale, config.noiseW), made), Request(order = 0L)).use { floatsOf(it) } })
         }
         session.close()
@@ -218,7 +252,7 @@ object HarnessContext : Context { override val assets = Assets() }
             environment().createSession(decoder, sessionOptions(4, keepWorkingMemory = true)), PiperVoices.SplitInfo(0f, float16), decoderKeepsMemory = true)
         val out = ArrayList<FloatArray>()
         val clock = StreamClock()
-        val all = pieces(config, phonemize(HarnessContext, config, text))
+        val all = pieces(config, phonemize(Unit, config, text))
         for ((index, piece) in all.withIndex()) {
             val chunks = ArrayList<FloatArray>()
             streamPiece(voice, piece, config.lengthScale, Request(order = 0L), clock, -1L, index == all.lastIndex) { chunks.add(it); chunkSizes.add(it.size) }
@@ -233,14 +267,5 @@ object HarnessContext : Context { override val assets = Assets() }
         return chunks.map { level(voice, it) }
     }
 }
-
-// THE PINYIN FRONTEND'S SHAPE, NOT ITS RULES (2026-12-23). The two Chinese voices are not what
-// this harness measures: phonemize's pinyin branch and ids' group-end padding only have to compile,
-// and the real Pinyin.kt needs pinyin4j plus the phrase dictionary asset.
-object Pinyin {
-    class Phrases { companion object { fun load(stream: java.io.InputStream): Phrases = Phrases() } }
-    fun tokens(text: String, phrases: Phrases? = null): List<String> = emptyList()
-    const val GROUP_END = "12345\u3002\uFF1F?\uFF01!\u2014\u2026\u3001\uFF0C,\uFF1A:\uFF1B; "
-}
 """)
-print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType")
+print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType, Pinyin.GROUP_END (the pinyin frontend itself is not lifted)")
