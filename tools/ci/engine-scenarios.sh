@@ -1330,6 +1330,15 @@ fi
 if [ "$read_files" -eq 0 ]; then
   say "RESULT: RED -- no scenario read the app's persisted list, so nothing here was measured"
   say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
+  # THE LAST SILENT RED IN THIS SCRIPT (2026-12-23, run 51381291232). This branch printed its reason to the
+  # step log and exited, so the commit showed only "The process '/usr/bin/sh' failed with exit code 1" and a
+  # person had to open the browser to learn that nothing was measured. It annotates now, with the same
+  # per-window evidence the failing scenarios use, so the next occurrence names its own windows.
+  say "  the stub's chain: $(stub_chain)"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "::error title=engine scenarios: nothing was measured::$(build_annotation "SPEAKABLE$speak
+no scenario read the app's persisted list (read_files=0)" "$ev")"
+  fi
   exit 1
 fi
 say "SPEAKABLE (engines the app can get voices from / engines it lists):$speak"
