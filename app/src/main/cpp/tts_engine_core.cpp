@@ -1730,13 +1730,26 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(JNIEnv* env, jc
 //  enabled member IN HashSet ORDER, so any other container is a different
 //  voice. It models ANDROID's HashSet, which is not JDK 19+'s.
 // ==========================================================================
-static std::unordered_map<std::string,std::string> g_iso2to3;
+// THE ISO MAP IS READ ON THE DETECTION PATH AND WRITTEN FROM TWO THREADS (2026-12-23, concurrency audit).
+// initIsoMaps runs on the main thread from onCreate AND from every onSynthesizeText on the synthesis
+// thread -- the Kotlin side says so in its own words at EasyVoiceTtsService's initIsoMaps comment, and its
+// guard is set AFTER the call, so both can be inside setIsoMap at once while detection reads the map here.
+// A rehash under a concurrent find is a native crash or a spinning synthesis thread, on the first
+// utterance after start. The same shape every other global in this file uses: a mutex and an immutable
+// snapshot. The writer builds a whole new map and swaps it in; the reader copies the pointer under the
+// lock and then reads a map nothing can change.
+static std::mutex g_iso2to3Mutex;
+using IsoMapPtr = std::shared_ptr<const std::unordered_map<std::string,std::string>>;
+static IsoMapPtr g_iso2to3 = std::make_shared<const std::unordered_map<std::string,std::string>>();
 static std::string toIso3(const std::string& lang){
     // One copy: the part before any '-' / '_' (owner, 2026-10-01).
     std::string normalised(lang, 0, lang.find_first_of("-_"));
     for (char& ch : normalised) if (ch >= 'A' && ch <= 'Z') ch = (char)(ch - 'A' + 'a');
     std::string iso3 = normalised;
-    if (normalised.size()==2){ auto found=g_iso2to3.find(normalised); if(found!=g_iso2to3.end() && !found->second.empty()) iso3=found->second; }
+    if (normalised.size()==2){
+        IsoMapPtr map; { std::lock_guard<std::mutex> lock(g_iso2to3Mutex); map = g_iso2to3; }
+        auto found=map->find(normalised); if(found!=map->end() && !found->second.empty()) iso3=found->second;
+    }
     if (iso3=="cmn"||iso3=="lzh"||iso3=="gan"||iso3=="hak") return "zho";
     return iso3;
 }
@@ -2377,6 +2390,12 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap(JNIEnv* env, jclass
     if(!jIso2||!jIso3) return;
     jsize iso2Count=env->GetArrayLength(jIso2); jsize iso3Count=env->GetArrayLength(jIso3);
     if(iso3Count<iso2Count) iso2Count=iso3Count;
+    // BUILT BESIDE, SWAPPED IN WHOLE (2026-12-23): a caller that returns early on a pending OOM must not
+    // leave a half-filled map behind, and a reader must never see one. The copy of the current map is taken
+    // under the lock; the loop then fills the new map with no lock held, so two callers build two maps and
+    // the last swap wins with a complete one either way.
+    auto next = std::make_shared<std::unordered_map<std::string,std::string>>();
+    { std::lock_guard<std::mutex> lock(g_iso2to3Mutex); if(g_iso2to3) *next = *g_iso2to3; }
     for(jsize i=0;i<iso2Count;i++){
         jstring jIso2Element=(jstring)env->GetObjectArrayElement(jIso2,i);
         jstring jIso3Element=(jstring)env->GetObjectArrayElement(jIso3,i);
@@ -2386,10 +2405,11 @@ Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap(JNIEnv* env, jclass
                 env->DeleteLocalRef(jIso2Element); env->DeleteLocalRef(jIso3Element);
                 return;                                    // OOM pending
             }
-            g_iso2to3[iso2Text]=iso3Text;
+            (*next)[iso2Text]=iso3Text;
         }
         if(jIso2Element) env->DeleteLocalRef(jIso2Element); if(jIso3Element) env->DeleteLocalRef(jIso3Element);
     }
+    { std::lock_guard<std::mutex> lock(g_iso2to3Mutex); g_iso2to3 = next; }
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv* env, jclass, jobjectArray jDetectOk, jobjectArray jEnabled){
