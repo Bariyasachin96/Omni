@@ -65,7 +65,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
-| (unassigned) | 6 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement; J-61 - recorded voice features, gated |
+| (unassigned) | 8 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet; J-60 - the foreground start, needs a device measurement; J-61 - recorded voice features, gated; J-63 - per-language speed and pitch; J-64 - the 16 kHz callback start |
 
 ## Where every entry stands, 2026-12-23
 
@@ -80,8 +80,8 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **OPEN** (found, recorded, deliberately not worked yet) | 6 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done), J-61 (recorded voice features, gated on a staleness proof) |
-| **total** | **60** | every entry in this file is in exactly one row above |
+| **OPEN** (found, recorded, deliberately not worked yet) | 8 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done), J-61 (recorded voice features, gated on a staleness proof), J-63 (per-language speed and pitch), J-64 (the 16 kHz callback start) |
+| **total** | **62** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -2118,3 +2118,33 @@ current language, and `getVoices()` carries no marker for which voice is the def
 `setLanguage` is the documented request for exactly that answer, and it is what we make.
 **State** FIXED - the ranking is gone (it was reverted in f2d326cc), and this entry is the rule that
 keeps it gone.
+
+### J-63 — A per-language speed and pitch multiply every voice in that language
+**Where** `EasyVoiceTtsService.kt:5670-5673` and `:5971-5974` (`finalRate = sysRate * speed/100`,
+`finalPitch = sysPitch * pitch/100`, then `setSpeechRate`/`setPitch` on the engine's client), and
+`LangStore.voiceParamsFor` (:1657), which returns the stored speed/pitch/volume for a language.
+**What it is** the stored values belong to a LANGUAGE, and they are applied to whichever voice ends up
+speaking it. A value tuned for one voice therefore carries to another voice the user never tuned -
+and a pitch offset on a voice that was not tuned with it is exactly how a voice comes out thin.
+Defaults are 100/100/100, so nothing is applied unless someone set something.
+**Why it is not obviously wrong** the setting exists so a language can be made faster or slower for a
+reader, and that intention is per language, not per voice.
+**What should change, if anything** the multiplication should not silently apply to a voice the user
+never tuned. The smallest honest shape is to apply it only to the voice it was set on, and to say so
+on the screen. That is a product decision as much as a code one.
+**State** OPEN - recorded, not changed.
+
+### J-64 — The synthesis callback can be started at 16 kHz before any audio exists, and then the audio is dropped
+**Where** `EasyVoiceTtsService.kt:382` (`callbackRate = 16000`), `:4194` (reset to 16000 at the start of
+every utterance), `:386` (`startCallback` starts the callback at that rate), `:392-400`
+(`writeToCallback` refuses to write when the callback has already been started by someone else).
+**What it is** if the callback is started before real audio exists - the keep-alive's silence, or the
+late-stop path - it is started at 16 kHz, and when the voice's own audio arrives at a different rate
+`writeToCallback` returns false instead of playing it at the wrong rate. Audio that vanishes is worse
+than audio that is thin, and it is silent: nothing says the utterance was dropped.
+**Why it is there** starting the callback at a placeholder rate keeps the keep-alive alive without a
+real utterance; refusing to write into an already-started callback is the correct half - the wrong
+half is starting it at a rate that then has to be refused.
+**What should change** the callback should not be started until the first piece of real audio knows
+its rate, and the keep-alive should not need a started callback to stay alive.
+**State** OPEN - recorded, not changed.
