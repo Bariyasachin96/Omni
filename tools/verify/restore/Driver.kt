@@ -343,23 +343,54 @@ fun main() {
         TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
         check("S13 engine ready", w.state == 2)
     }
-    // S14: the keep-alive missed the death (it was not connected); the wrapper
-    // still says ready. The scan finds our client silent: it is taken out of use
-    // and its restore waits for the process (2026-11-19: the scan's own answer
-    // restores nothing); the binding connecting restores it.
+    // S14 - THE THREE STATES OF "IS THE ENGINE'S PROCESS THERE?" (2026-12-23, owner: keep-alive itself should be
+    // fixed; main: a harness that cannot express NOT WATCHING can only test two thirds of the mechanism). Each of
+    // these fails by its own name if the three states are ever flattened back into a boolean:
+    //   S14  NOT WATCHING - we hold no binding for that engine: the binding is made AND the restore proceeds;
+    //   S14b DOWN         - a binding whose binder is dead: the restore WAITS, as it always did;
+    //   S14c UP           - a binding whose binder is alive: the restore proceeds and builds a client.
+    // The engine's silent client is taken out of use in all three; what differs is whether the restore waits.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)                    // ready, no keep-alive connected
         val w = s.enginePool[0]
         val c = TextToSpeech.built[0]; c.voices = null                                // its session went away
         s.onLiveClientFailed(G, c)
-        check("S14 the silent client is taken out of use", w.state == -1 && settled { c.shut }, "state=${w.state} shut=${c.shut}")
-        check("S14 the scan builds no client; the binding is asked for", TextToSpeech.built.size == 1 && s.binds.contains(G),
-            "clients=${TextToSpeech.built.size}")
-        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)            // the binding connects
-        check("S14 the process coming back restores it", TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size} state=${w.state}")
+        check("S14 NOT WATCHING: the silent client is taken out of use", settled { w.state != 2 && c.shut }, "state=${w.state} shut=${c.shut}")
+        check("S14 NOT WATCHING: the binding is made", s.binds.contains(G), "binds=${s.binds}")
+        check("S14 NOT WATCHING: and the restore PROCEEDS - a client is built without waiting for a callback",
+            TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size} state=${w.state}")
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
-        check("S14 engine ready", w.state == 2)
+        check("S14 engine ready on the new client", w.state == 2)
+    }
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
+        val w = s.enginePool[0]
+        s.engineServiceBinders[G] = FakeBinder().also { it.isBinderAlive = false }    // DOWN: a binding, dead binder
+        val c = TextToSpeech.built[0]; c.voices = null
+        s.onLiveClientFailed(G, c)
+        check("S14b DOWN: the silent client is taken out of use", settled { w.state != 2 && c.shut }, "state=${w.state} shut=${c.shut}")
+        check("S14b DOWN: the restore WAITS - no client is built while the process is down",
+            TextToSpeech.built.size == 1, "clients=${TextToSpeech.built.size}")
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)            // the process comes back
+        check("S14b DOWN: the process coming back builds the client", TextToSpeech.built.size == 2,
+            "clients=${TextToSpeech.built.size}")
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S14b engine ready", w.state == 2)
+    }
+    scenario {
+        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
+        TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)
+        val w = s.enginePool[0]
+        s.engineServiceBinders[G] = FakeBinder()                                      // UP: alive binder
+        val c = TextToSpeech.built[0]; c.voices = null
+        s.onLiveClientFailed(G, c)
+        check("S14c UP: the silent client is taken out of use", settled { w.state != 2 && c.shut }, "state=${w.state} shut=${c.shut}")
+        check("S14c UP: the restore proceeds and builds a client", TextToSpeech.built.size == 2,
+            "clients=${TextToSpeech.built.size}")
+        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
+        check("S14c engine ready", w.state == 2)
     }
     // S15: a notification that leaves the preferred engine as it was
     // (recallScreenReader, Settings writing the same engine) is not a choice,
