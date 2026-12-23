@@ -70,16 +70,14 @@ object IsoCodes {
             toIso3Map[code] = code
         }
     }
+    // KOTLIN'S OWN SPLIT AT THE FIRST SEPARATOR (2026-12-23). The loop that walked
+    // the tag to find the first '-' or '_' was substringBefore written out by hand;
+    // "en-US" and "en_US" both answer "en", and a tag that starts with a separator
+    // still answers "" exactly as the loop did.
     fun normalizeTag(tag: String?): String? {
-        if (tag == null) return null
-        val trimmed = tag.trim()
+        val trimmed = tag?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
-        var cut = trimmed.length
-        for (index in trimmed.indices) {
-            val character = trimmed[index]
-            if (character == '-' || character == '_') { cut = index; break }
-        }
-        return trimmed.substring(0, cut).lowercase(Locale.ROOT)
+        return trimmed.substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
     }
     fun toIso2(tag: String?): String? {
         val normalized = normalizeTag(tag) ?: return null
