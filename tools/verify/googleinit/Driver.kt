@@ -4,6 +4,11 @@
 // engine field and the reading mode are after the service's own start and after a
 // screen opens, for each of the three answers the package manager can give, and
 // across the transitions a phone actually goes through.
+//
+// The Preferences surface loadMode reads is stubbed for the reason written in
+// modekeep's driver: a check that needs a jar and a network before it can run stops
+// being a check (J-50), and this harness reads two keys with the lifted code
+// compiling against the stub. Do not replace it with the real library.
 
 class Context { val applicationContext: Context get() = this }
 class EngineService(val pkg: String, val system: Boolean, val priority: Int)

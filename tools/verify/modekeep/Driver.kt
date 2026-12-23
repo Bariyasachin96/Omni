@@ -4,6 +4,13 @@
 // real DataStore API has, so this harness needs no jar and no network: it asks one
 // question -- which reading mode comes out of loadMode, and does it survive a
 // query the app could not answer (J-51).
+//
+// THE STUB STAYS, AND THIS IS THE REASON WRITTEN DOWN (owner via main, 2026-12-23).
+// A check that needs a jar and a network before it can run stops being a check - that
+// is J-50's lesson, learned the hard way. The stub covers exactly what the lifted code
+// touches: a key constructor and a read. Nothing else is faked, and the lifted
+// function compiling against it is what keeps the two in step. Do not "fix" this into
+// the real library: settingsread and persist are the harnesses for the store itself.
 class PrefKey<T>(val name: String)
 fun intPreferencesKey(name: String): PrefKey<Int> = PrefKey(name)
 fun booleanPreferencesKey(name: String): PrefKey<Boolean> = PrefKey(name)

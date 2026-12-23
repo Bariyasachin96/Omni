@@ -60,11 +60,12 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | class | count | entries |
 |---|---|---|
-| A | 20 | J-01 … J-18 (J-04 removed), J-49 (the update-path harness), J-50 (the harness-compile job), J-52 (Google's engine or none) |
+| A | 21 | J-01 … J-18 (J-04 removed), J-49 (the update-path harness), J-50 (the harness-compile job), J-52 (Google's engine or none), J-58 (the copied lift) |
 | B | 11 | J-19 … J-27, J-48 and J-51 (J-26, J-27 and J-48 are the platform tricks and the native cache; all of B needs a device or a harness run) |
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
+| (unassigned) | 3 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device) |
 
 ## Where every entry stands, 2026-12-23
 
@@ -72,14 +73,15 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 |---|---|---|
 | **FIXED** (patch on the branch, CI to prove) | 23 | J-02, J-03, J-05, J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-28, J-31, J-42, J-48, J-49, J-51, J-52 |
 | **PARTLY FIXED** (the duplication is gone, the branches stay) | 1 | J-29 |
-| **PROPOSAL** (design in this file, not code) | 1 | J-50 |
+| **PROPOSAL** (design in this file, not code) | 2 | J-50, J-58 |
 | **NEEDS OWNER** | 1 | J-01 (the signing key) |
 | **OPEN, class B** (needs a device or a harness run) | 2 | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | 1 | J-15 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **total** | **52** | every entry in this file is in exactly one row above |
+| **OPEN** (found, recorded, deliberately not worked yet) | 3 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode) |
+| **total** | **56** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -1928,6 +1930,60 @@ window there proves nothing - the same trap as the rest of today, one level furt
 **If it is fixed** the answer names the path: which APK the run staged, and what the probe's
 `setLanguage` actually calls.
 **State** OPEN, 2026-12-23, and it goes ahead of the three-beat window.
+
+
+### J-58 - The lift is copied into every harness, so a fix reaches one of them
+**Where** `tools/verify/*/gen.py` - 36 generators, 21 of which carry their own copy of
+the brace-matching lift (find the function, walk its braces, skip string literals);
+`tools/verify/googlepick/gen.py:14-26` and `tools/verify/googleinit/gen.py:15-29` are
+two of them, character for character the same walk.
+**What it is** every harness that lifts app code re-implements the same extraction: a
+regex for the signature, then `text.index("{", i)` and a hand-rolled walk counting
+braces and skipping strings. Twenty to thirty lines, written when that harness was
+written, copied from the one before it.
+**Why it is there** there was never a shared place to put it. Each harness arrived with
+a job to do, and the lift was the smallest thing that made that job possible.
+**THE RISK IS NOT DUPLICATION, IT IS A SILENT WRONG TEST.** When a fix teaches one
+harness's lift a shape it did not handle, that harness tests the code correctly and the
+other twenty keep extracting the old way. They do not fail. A lift that cuts a function
+short still compiles often enough, and a harness that tests the wrong code PASSES. It
+is J-50's defect class - a check that has stopped checking without saying so - one
+level up: J-50 catches a lift that no longer compiles, and nothing catches a lift that
+compiles the wrong body.
+**Evidence from one day (2026-12-23), and both shapes are still in the walk:**
+1. `googlepick` lifts `pickBuiltIn`, which was an expression body that day
+   (`fun pickBuiltIn(...): String = engines.filter { ... }`). `text.index("{", i)` took
+   the first `{` inside the lambda for the body's opening brace and cut the function off
+   at the lambda's close: the generated file failed to compile, "return type mismatch:
+   expected String, actual List<EngineService>". The function has since become a block
+   body (`EngineFinder.kt:651-655`), so the harness passes - **the lift did not change,
+   the app's shape did**. The next expression-bodied function to be lifted breaks in
+   exactly the same place.
+2. `googleinit` lifts `loadMode`, which calls `EngineFinder.attach` and reads
+   `EngineFinder`'s fields. The harness had to wrap the lifted functions in
+   `object EngineFinder { ... }` and `object LangStore { ... }` by hand
+   (`googleinit/gen.py:58-67`), because a member lifted to file level is "unresolved
+   reference 'EngineFinder'". Every harness that lifts a method instead of a top-level
+   function makes that choice again, separately.
+**If it stays** the twentieth harness to be fixed for a new shape is where the cost
+lands, and the failure it hides is a green run over code that is not the code.
+**If it is fixed** one module, `tools/verify/lift.py`, with `lift(path, name)` handling
+a block body, an expression body, a member of an object or class, and a signature split
+over several lines, plus the choice of which wrapper object the result needs. Each
+`gen.py` imports it and keeps only its own names and its own negative.
+**Proof that every harness still drives what it drove before** `tools/ci/harness-compile.sh`
+(J-50) green for all of them, every harness's own output byte-identical to its output
+before the change (`modegold`'s golden file and the scenario lines of `enginewait`,
+`restore` and `voicenow` are the ones that print everything they drove), and a
+self-test in the module over the two shapes above that must fail on the old walk and
+pass on the new one.
+**What must not change** no harness gains a jar or a network dependency (the reason the
+`modekeep` and `googleinit` DataStore stubs stay, written in their drivers), and no
+scenario, corpus or golden moves with it: this changes how code is extracted, not what
+is tested.
+**State** PROPOSAL (2026-12-23). The count and the two failures are recorded and nothing
+in `tools/verify` was touched. It needs J-50's gate to prove it, so it goes after that
+gate is green rather than beside it, and it lands as one change with that proof attached.
 
 
 # Order of work, and what is done
