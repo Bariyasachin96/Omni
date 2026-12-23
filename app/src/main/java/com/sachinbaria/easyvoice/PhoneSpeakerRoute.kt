@@ -135,8 +135,9 @@ object PhoneSpeakerRoute {
             val speaker = if (want) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else null
             if (want && !requested) {
                 if (speaker != null) {
-                    // From Android 14 the request counts only while this app plays: the
-                    // empty player starts first, so it counts the moment it arrives.
+                    // From Android 14 the request counts only while this app plays (AOSP 43e951b21d7d: an
+                    // idle app's routing request is ignored), so the empty player starts first and it counts
+                    // the moment it arrives. Deleting the keeper does not simplify this, it silently stops it.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         try { startKeeper(speaker) }
                         catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: the empty player did not start: " + ex.toString()) }
@@ -327,11 +328,20 @@ object PhoneSpeakerRoute {
         return old.state == AudioTrack.STATE_INITIALIZED && old.playState == AudioTrack.PLAYSTATE_PLAYING
     }
 
-    // Starts the empty player if it is not started already. It is never written to, so ITS RATE CANNOT COLOUR
-    // ANYTHING - and it is no longer a bare number either (owner, 2026-12-23: "remove the 16 kHz line itself").
-    // The rate asked for is the one the platform reports for this output, which is the only rate this empty
-    // track has any business naming; if the platform does not answer, the track is not made at all rather than
-    // made at a number we invented.
+    // Starts the empty player if it is not started already. DO NOT DELETE THIS AS DEAD CODE: an idle app's
+    // setCommunicationDevice request is ignored by the platform. AOSP "AudioDeviceBroker: ignore communication
+    // route requests by idle apps" (Eric Laurent, June 2023, bug 286545833): "Monitor playback and recording
+    // activity for apps in the communication clients stack. If the client is not the audio mode owner or not
+    // privileged, do not take its routing request into account. The inactive client remains in the stack."
+    // (https://android.googlesource.com/platform/frameworks/base/+/43e951b21d7d%5E%21/)
+    // The two other ways to count are owning MODE_IN_COMMUNICATION, which as a screen reader would change how
+    // every other app on the phone routes its own audio, and MODIFY_PHONE_STATE, which we do not hold. So this
+    // empty track is the documented way for us to be playing. Device check, not build check: speech from the
+    // speaker, and from a headset when one is connected.
+    // It is never written to, so ITS RATE CANNOT COLOUR ANYTHING - and it is not a bare number either (owner,
+    // 2026-12-23: "remove the 16 kHz line itself"). The rate asked for is the one the platform reports for this
+    // output; if the platform does not answer, the track is not made at all rather than made at a number we
+    // invented.
     private fun startKeeper(speaker: AudioDeviceInfo) {
         if (keeperPlaying()) return
         stopKeeper()
