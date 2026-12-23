@@ -156,6 +156,10 @@ tail_log() {
 }
 fails=""
 notes=""
+# THE RUN'S HEADLINE, BUILT WINDOW BY WINDOW (owner via main, 2026-12-23): "name:can/list;" per scenario,
+# printed above the verdict and first in the annotation, because how many listed engines the app can actually
+# speak with is the claim that matters and "the list is right" is the easy one.
+speak=""
 # WHY, PER SCENARIO, not just WHICH (2026-12-23). One bounded line per window, appended by no_crash and by
 # scan_failure: what the device said before the start, am start's own answer, the pid after it, the three
 # chain facts, that window's own app list, and the app's last line for the window. It is the annotation.
@@ -496,8 +500,25 @@ no_crash() {
   if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
     notes="$notes $name-the-app-process-is-not-running-after-the-window;"
   fi
-  # THE NUMBER THE OWNER ASKED FOR, SAID IN WORDS: engines the app can get voices from, out of those it lists.
-  say "  the app can get voices from $(read_counts "$name") of its listed engines in this window"
+  # THE NUMBER THE OWNER ASKED FOR, AND THE HEADLINE OF THE RUN (owner via main, 2026-12-23): engines the app
+  # can actually get voices from, out of those it lists. A window where the app lists an engine it cannot speak
+  # with is not green, however right the list is -- every run today called this green while the stub sat in the
+  # list with zero voices. The one exception is a scenario that makes the engine mute on purpose (stub-slow),
+  # where "cannot speak with it" is the setup and not a finding; that one is a note that says so.
+  local rc_pair rc_can rc_n
+  rc_pair=$(read_counts "$name"); rc_can=${rc_pair%%/*}; rc_n=${rc_pair##*/}
+  speak="$speak $name:$rc_pair;"
+  say "  the app can get voices from $rc_pair of its listed engines in this window"
+  if [ "$rc_can" -lt "$rc_n" ]; then
+    say "  NOTE: $((rc_n - rc_can)) of the $rc_n engines in the list cannot be spoken with in this window:"
+    unread_pkgs "$name" | sed 's/^/    /'
+    case "$name" in
+      stub-slow)
+        notes="$notes $name-one-listed-engine-cannot-be-spoken-with-and-this-scenario-makes-it-mute-on-purpose;" ;;
+      *)
+        fails="$fails $name-one-listed-engine-cannot-be-spoken-with;";;
+    esac
+  fi
   # THIS WINDOW'S OWN EVIDENCE, bounded to one line, whatever its verdict was.
   ev="$ev $name:$(window_evidence "$name");"
 }
@@ -964,6 +985,9 @@ say ""
 read_files=0
 for f in "$OUT"/memory-*.pb; do [ -s "$f" ] && read_files=$((read_files + 1)); done
 say "  the app's persisted list was read back in $read_files scenario window(s)"
+# THE HEADLINE, ABOVE ANY PASS OR FAIL (owner via main, 2026-12-23). "The list is right" is the easy claim;
+# how many listed engines the app can actually speak with is the one that matters, and it goes first.
+say "SPEAKABLE (engines the app can get voices from / engines it lists):$speak"
 if [ -n "$fails" ]; then
   say "RESULT: RED"
   say "  failed:$fails"
@@ -978,7 +1002,8 @@ if [ -n "$fails" ]; then
     # THE WHOLE VERDICT, BOUNDED, FROM THE ANNOTATION ALONE (2026-12-23): the tokens, then one line per
     # scenario with the pids before and after, what was on top, am start's answer, the chain and that window's
     # own list. No raw logs: the last run's 4096-character truncation lost eight of nine scenarios.
-    echo "::error title=engine scenarios: $n_red red::$(build_annotation "$fails" "$ev")"
+    echo "::error title=engine scenarios: $n_red red::$(build_annotation "SPEAKABLE$speak
+$fails" "$ev")"
   fi
   exit 1
 fi
@@ -987,6 +1012,7 @@ if [ "$read_files" -eq 0 ]; then
   say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
   exit 1
 fi
+say "SPEAKABLE (engines the app can get voices from / engines it lists):$speak"
 say "RESULT: GREEN -- in every scenario the app's persisted engine list matched the"
 say "  platform's, no scan went unfinished inside its window, and the app did not crash."
 say "  WHAT THIS DOES NOT PROVE: a disabled, force-stopped or uninstalled engine is a"
