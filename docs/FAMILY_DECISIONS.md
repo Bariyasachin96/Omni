@@ -51,14 +51,22 @@ character *is* a language; it says which languages would explain it.
    the two differ and the only place a set with Nepali but not Marathi would
    notice. User impact: none in the fifteen sets the gate runs.
 
-3. **ASCII digits vote for a language.** *Core today:* `0`-`9` return the
-   FAMILY_DIGIT set (en, es, fr, de, it, pt, ru, ja, zh, ko, ar, hi). *Correct:*
-   a digit is not a language marker in any script; every language writes 0-9.
-   **Recommendation: digits do not vote.** This is the one that would be
-   user-visible: an utterance that is only digits ("1234") currently picks a
-   voice from that list; with no vote, the detector and the surrounding text
-   decide. I am not making this change on my own - it changes what a user hears
-   for numeric-only text, so it is his call.
+3. **Digits.** *Core today:* `0`-`9` return the FAMILY_DIGIT set (en, es, fr, de,
+   it, pt, ru, ja, zh, ko, ar, hi). *Decided 2026-12-23 13:42:* a digit is not a
+   language marker in any script, so no digit votes - every Nd code point in every
+   script, 770 of them. The rows are gone; the rule is stated in the generator.
+   *The trace, which is why this changes nothing a user hears:* the digit set is
+   consulted only in the family ladder, which is called only from
+   `scriptLangForCpFiltered`, which is called only with
+   `firstValidCodePointU16(...)` - and that function skips Java whitespace, every
+   Nd digit and Latin punctuation. Measured: "1234", "12,345", "1.2.3" and " 42 "
+   all return -1, so the family is never asked about a digit; "3 apples" returns
+   'a' and "123abc" returns 'a'. So a digits-only utterance already never reached
+   the twelve-language set - it was dead code. What fills the gap is the user's own
+   answer: `detectWindowThenAggregate` finds the windowed answer unknown, the
+   aggregate detector has nothing to weigh, and `IsoCodes.toIso3(detected) ?:
+   autoModeF` resolves to the auto-mode language the user set. A known answer
+   instead of a pick out of twelve, which is what it already was.
 
 4. **Punctuation and symbols treated as Latin buffer.** *Core today:*
    `isLatinBufferCp` counts U+2000-206F, U+20A0-20CF and Latin-1 punctuation as

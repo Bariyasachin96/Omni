@@ -83,7 +83,7 @@ for s in "${SETS[@]}"; do
     # a.java is the authority wherever it answers: any line where it answers and we
     # differ is a failure. Where it is silent, ours may answer from the Script
     # property, and those lines are counted.
-    if r=$(python3 "$HERE/compare_java.py" "$WORK/ref.txt" "$WORK/ours.txt" --allow 0933); then
+    if r=$(python3 "$HERE/compare_java.py" "$WORK/ref.txt" "$WORK/ours.txt" --overrides "$HERE/overrides.txt"); then
         n=$(echo "$r" | sed -n 's/^ADDED \([0-9]*\).*/\1/p'); added=$((added + n))
         o=$(echo "$r" | sed -n 's/.*OVERRIDE \([0-9]*\).*/\1/p'); over=$((over + o))
     else
@@ -91,7 +91,7 @@ for s in "${SETS[@]}"; do
     fi
     # Against the core: every difference must be a code point the core answered
     # through a fall-through branch and we do not - never a different language.
-    if r=$(python3 "$HERE/compare_core.py" "$WORK/cpp.txt" "$WORK/ours.txt"); then
+    if r=$(python3 "$HERE/compare_core.py" "$WORK/cpp.txt" "$WORK/ours.txt" --overrides "$HERE/overrides.txt"); then
         n=$(echo "$r" | sed -n 's/^DROPPED \([0-9]*\).*/\1/p'); dropped=$((dropped + n))
     else
         bad=$((bad + 1)); echo "     DIFFERS from the core  ${s:0:40}"; echo "$r" | head -6

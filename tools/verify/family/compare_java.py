@@ -14,8 +14,11 @@ import sys
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 allow = set()
 for i, a in enumerate(sys.argv[1:]):
-    if a == "--allow":
-        allow = {int(x, 16) for x in sys.argv[i + 2:]}
+    if a == "--overrides":
+        for line in open(sys.argv[i + 2], encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                allow.add(int(line.split(";")[0], 16))
         break
 
 a = open(args[0], encoding="utf-8").read().split("\n")

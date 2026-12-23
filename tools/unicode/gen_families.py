@@ -35,6 +35,14 @@ OVERRIDES = {
     0x0933: ("mr|kok,ne", "Marathi writes LLA; Konkani and Nepali transliteration do too"),
 }
 
+# A DIGIT IS NOT A LANGUAGE MARKER, in any script: every language writes 0-9 and
+# every script writes its own digits. Decided 2026-12-23 13:42. So no digit votes;
+# the surrounding text decides, and text that is only digits resolves to the
+# user's own auto-mode language downstream (detectWindowThenAggregate -> toIso3
+# fails -> autoModeF), which is a known answer rather than one picked out of
+# twelve. Note this was already unreachable from the text path: firstValidCodePointU16
+# skips every Nd digit before the family is ever asked. The rows said otherwise.
+
 GATES = [
     ("latin", "en,es,fr,de,it,pt,nl,sv,no,da,fi,pl,cs,sk,hu,ro,tr,id,ms,vi,tl,sw,hr,sr,sl,et,lv,lt,is,ga,cy,sq,mt"),
     ("cyrillic", "ru,uk,be,bg,mk,sr,bs,hr,kk,ky,tg,mn,uz,tt,ba,cv,sah,ce,av,ab"),
@@ -71,6 +79,7 @@ def main():
     ap.add_argument("--gates", required=True)
     ap.add_argument("--cpp-families", required=True)
     ap.add_argument("--cpp-gates", required=True)
+    ap.add_argument("--ucd", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "ucd"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
@@ -116,6 +125,19 @@ def main():
                 return m
         return ""
 
+    # Every Nd digit, from the UCD: none of them votes.
+    digits = set()
+    for line in open(os.path.join(a.ucd, "DerivedGeneralCategory.txt"), encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        f = [x.strip() for x in line.split(";")]
+        if f[1] != "Nd":
+            continue
+        rng = f[0]
+        lo, hi = rng.split("..") if ".." in rng else (rng, rng)
+        digits.update(range(int(lo, 16), int(hi, 16) + 1))
+
     OURS = 1 << 31
     OVERRIDE = 1 << 30
     ours_rows = 0
@@ -148,6 +170,10 @@ def main():
             gate[cp] = 0
             continue
         gate[cp] = mask
+        if cp in digits:
+            fam[cp] = ""
+            gate[cp] = OVERRIDE
+            continue
         if cp in OVERRIDES:
             fam[cp], reason = OVERRIDES[cp]
             # The gate is the Devanagari one: the languages that write it are all
@@ -214,6 +240,14 @@ def main():
         return
     open(a.out, "w", encoding="utf-8").write(text)
     print("wrote %s: %d families, %d rows, %d bytes" % (a.out, len(famlist), len(rows), len(text)))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, "tools/verify/family/overrides.txt"), "w", encoding="utf-8") as ov:
+        ov.write("# code points where we answer differently from a.java on purpose, with the reason\n")
+        for cp in sorted(digits):
+            ov.write("%04X;digit: a digit is not a language marker in any script\n" % cp)
+        for cp, (f, why) in sorted(OVERRIDES.items()):
+            ov.write("%04X;%s\n" % (cp, why))
+    print("  %d digit code points no longer vote" % len(digits))
     print("  %d code points answer from the Script property (a.java is silent there)" % ours_rows)
     for cp, (f, why) in sorted(OVERRIDES.items()):
         print("  U+%04X answers %s: %s" % (cp, f, why))
