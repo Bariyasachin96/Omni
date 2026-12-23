@@ -36,6 +36,16 @@ def lift(path):
             "parseVoiceNameAsLocaleUncached", "isSameEnginePkg", "normPkg", "nullableIso3",
             "nullableIso3Country", "localeIso3", "localeMatches"]
     body = "\n".join(fun(n) for n in FUNS) + "\n" + fun("localeMatchesParams", False) + "\n" + fun("languageDiffersFromParams", False)
+
+    # THE RELEASE IS NOT THIS HARNESS'S SUBJECT (2026-12-24). setLanguageFailed calls releaseHeldEngine, and these
+    # scenarios measure the decision that follows it, so the stand-in answers "not released" and the path they were
+    # written for is the path they still measure. NOTHING ELSE COMPILES THE RELEASE: it is proven by the app's own
+    # build and by no scenario yet - a scenario for it is owed, and docs/DELETION-PLAN-restore-and-keepalive.md says so.
+    body = body + "\n" + """
+// the release, as this harness sees it: it never fires, so the decision after it is the one measured here.
+fun releaseHeldEngine(pkg: String, why: String): Boolean = false
+"""
+
     # THE ONE SUCCESS TAIL (2026-12-23, CI health). The app's setLanguage success lines call languageLoaded, and
     # the app's version of it asks the client's voice list and can spend a restore budget. These two harnesses
     # drive the load path, not a client's voice list, so the tail is carried as the four assignments it makes and

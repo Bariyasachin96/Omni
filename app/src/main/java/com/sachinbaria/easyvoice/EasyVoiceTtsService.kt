@@ -1109,24 +1109,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // down, the service we started is stopped, and our binding is released. The system then creates the engine
     // fresh the next time anything needs it, which is what force-stop was doing for him by hand.
     //
-    // ONE RELEASE PER WINDOW, AND NOT ON A GUESS. An empty list is evidence; a list we could not read (-1) is
-    // not, and nothing here fires on it. And a release that is followed by another empty list must not become a
-    // teardown per sentence, so a package that has just been released is left alone for RELEASE_BACKOFF_MS -
-    // the window is also what stops restoreEngine rebuilding into the engine we just let go of.
-    private val releasedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private val RELEASE_BACKOFF_MS = 30_000L
-    private fun releasedRecently(pkg: String): Boolean {
-        val at = releasedAt[pkg] ?: return false
-        return android.os.SystemClock.elapsedRealtime() - at < RELEASE_BACKOFF_MS
+    // THE GUARD IS WHICH ENGINE, NOT HOW LONG (owner, 2026-12-24: "a timing-based system should not exist").
+    // No window, no stopwatch. What is remembered is the service instance we let go of: if the engine that is
+    // answering now is that same instance, we have already done our one thing and doing it again would only
+    // cycle a connection that is not the problem - the engine itself cannot produce voices. If it is a
+    // different instance, the system has created a fresh engine since, and a release is a new question.
+    private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, android.os.IBinder>()
+    private fun alreadyReleasedThisEngine(pkg: String): Boolean {
+        val released = releasedInstance[pkg] ?: return false
+        val held = engineServiceBinders[pkg] ?: return false
+        return held === released
     }
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
-        if (releasedRecently(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- and it was let go of " +
-                (android.os.SystemClock.elapsedRealtime() - (releasedAt[pkg] ?: 0L)) + " ms ago, so the connection" +
-                " is not cycled again; the next load asks the engine once it has been rebuilt")
+        if (alreadyReleasedThisEngine(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- and this is the engine instance we" +
+                " already let go of, so it is not released again: a connection is not its problem, it has no voices" +
+                " of its own to give")
             return false
         }
-        releasedAt[pkg] = android.os.SystemClock.elapsedRealtime()
+        val letGoOf = engineServiceBinders[pkg]
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it:" +
             " its client, the service we started, and our binding, so the system can create the engine fresh")
         // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
@@ -1145,7 +1146,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": its service is stopped as well")
             } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": stopService failed: " + ex) }
         }
-        // 3. OUR BINDING. The last handle: with it gone nothing of ours keeps the engine's process alive.
+        // 3. OUR BINDING. The last handle: with it gone nothing of ours keeps the engine's process alive. What
+        // we let go of is remembered by the instance itself, so the same engine answering again is recognised.
+        if (letGoOf != null) releasedInstance[pkg] = letGoOf
         unbindEngineKeepAlive(pkg)
         return true
     }
@@ -2513,14 +2516,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // releases its client instead of handing it to a dead service.
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
-        // NOT INTO AN ENGINE WE JUST LET GO OF (2026-12-24). A release shuts the client down, which asks for a
-        // restore; rebuilding it at once would re-take every handle we dropped and put the engine back where it
-        // was. The window is releaseHeldEngine's own, and the next load after it asks a freshly created engine.
-        if (releasedRecently(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): not now -- it was let go of" +
-                " moments ago, and rebuilding it would take back the connection that was just dropped")
-            return
-        }
         if (destroyed) return
         try {
             // NORMALISED, like every other pool lookup in this file (2026-09-16):
