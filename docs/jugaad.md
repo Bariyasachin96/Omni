@@ -882,7 +882,7 @@ workaround, and moving it would put the message further from the files it names.
 ---
 
 ### J-50 — Harnesses that go stale without anything noticing
-**Where** `tools/verify/` - 64 directories, each with a `run.sh`; 58 Kotlin files
+**Where** `tools/verify/` - 65 directories, each with a `run.sh`; 58 Kotlin files
 in 47 of them, 19 C/C++ sources in 15 (20 in 16 counting headers), 42 Python
 scripts, 16 Java files - and
 every workflow in `.github/workflows/` at that ref (`build.yml`,
@@ -941,8 +941,12 @@ the three failures above would have caught. A harness whose default old ref no
 longer exists (inappplayer's case) is caught too, because `run.sh` fails on the
 `git show`.
 **State** IN FLIGHT: the code is on `instinct/harness-compile-v4` (the gate, the
-64 switches, and the harness fixes the first run found), waiting on a green run
-and on the deliberate-break run that proves it bites.
+65 switches, and the harness fixes the first run found). Green on run 51199784522 and
+51205148162, and the deliberate break proved it bites: one line of the app made the
+job red with an annotation naming `tools/verify/speakpipe/run.sh`. The first harness
+added after the gate existed, `smartnumber` (1972568f), arrived on integration without
+the switch and the check caught it the day it merged - the gate's best possible first
+day, and the reason it is structural rather than a rule people remember.
 
 ---
 
