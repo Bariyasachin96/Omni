@@ -149,7 +149,11 @@ jobs:
             echo "| API | platform minimum | asked by the floor | the track held | samples |"
             echo "| --- | --- | --- | --- | --- |"
             found=0
-            for f in $(ls mins/platform-min-api*/min-api*.json 2>/dev/null | sort -V); do
+            # THE ARTIFACT'S OWN TREE: each job uploads artifacts/, so download-artifact puts the
+            # files directly under mins/, not under a per-artifact directory. The first run's table
+            # came out empty for exactly that reason - and the job failed rather than printing an
+            # empty table, which is the behaviour it was built for.
+            for f in $(find mins -name 'min-api*.json' 2>/dev/null | sort -V); do
               found=$((found+1))
               python3 - "$f" <<'PY'
           import json, sys
