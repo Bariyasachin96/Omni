@@ -1707,10 +1707,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // that log all DO have an onStop - they were cut off by the next announcement, which is the
                 // app working normally. That is the difference between "we stopped it" and "it never started".
                 // THE ENGINE SAYS YES AND THE CLIENT SAYS NO (2026-12-23, the owner's log on 1185): the engine
-                // answers isLanguageAvailable = 0 - available - while this client refuses the language, because
-                // the list it cached holds a voice for that language whose locale is zxx and the platform cannot
-                // find the name it asks for. Nothing is wrong with the engine; the client is stale, and that is
-                // the evidence to restore on. It comes BEFORE the empty-list test because his list is NOT empty.
+                // answers isLanguageAvailable = 0 - available - while this same call returns -2. WHAT THE TWO
+                // ANSWERS MEAN IS READ OFF AOSP, NOT GUESSED (TextToSpeech.java 1579-1630): setLanguage asks the
+                // engine FOUR questions - isLanguageAvailable, getDefaultVoiceNameFor, loadVoice(name), then
+                // getVoice(name) against a freshly read getVoices() - and returns -2 at three of them after the
+                // first has already said yes. Which one disagreed is recorded nowhere. And the "zxx" the log
+                // printed is not a locale any list holds: it is this file's own placeholder for "no voice was
+                // read" (see curLocale's declaration), because getVoice() answers null when no voice name was
+                // ever written into the client's params and setLanguage writes that name only after all four
+                // pass. So the honest reading is "the platform's own answers contradicted each other and this
+                // client ended up with no voice at all" - a client to replace, not an engine to blame. It comes
+                // BEFORE the empty-list test because his list is NOT empty.
                 if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
                     buyRestore(wrapper, "setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
                         " (the engine says available, the client refuses: its list is stale)")
@@ -1837,6 +1844,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             engineIndex = idx
             val wrapper = enginePool[idx]
             if (variant.isEmpty() && wrapper.voiceName.isNotEmpty()) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Load voice original" }; loadVoiceOriginal(normPkg, locale); return }
+            // A PLACEHOLDER, NOT A LOCALE (2026-12-23): nothing ever reports zxx. It stands for "no voice was
+            // read from this client", and getVoice() answers null exactly when setLanguage returned before it
+            // wrote the voice name into the client's params (AOSP TextToSpeech.java 1630, 1774-1783).
             var curLocale = localeOf("zxx")
             var curVoiceName = ""
             // THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner,
@@ -1968,7 +1978,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             if (effectiveVariant == "*Default") {
                 if (otherNamedVoice || (if (nameOwed) !localeMatchesParams(locale, paramsLocale!!) else !localeMatches(locale, curLocale))) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + curLocale.toString() + (if (otherNamedVoice) " (" + curVoiceName + " is not this voice)" else "") }
+                    // NOT "vs zxx" ANY MORE (2026-12-23): zxx was this file's placeholder printing itself as if
+                    // it were a locale the engine had reported, and it sent three readers after a sentinel that
+                    // does not exist in any voice list. Say what it means: this client has no voice name recorded.
+                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { locale.toString() + " vs " + (if (curVoiceName.isEmpty()) "no voice name recorded on this client" else curLocale.toString()) + (if (otherNamedVoice) " (" + curVoiceName + " is not this voice)" else "") }
                     val setLangResult = wrapper.tts?.setLanguage(locale)
                     if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, exact); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
