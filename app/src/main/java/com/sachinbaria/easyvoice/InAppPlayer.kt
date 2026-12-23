@@ -113,6 +113,19 @@ class InAppPlayer(threadName: String,
         // 1,048,576 samples is 47 s of speech at 22,050 Hz, 2 MB.
         const val MAX_QUEUED_SAMPLES = 1048576L
         const val MAX_WAIT_MILLIS = 3_000L
+
+        // THE BUFFER FLOOR IS ONE NUMBER, AND IT IS BEING STEPPED DOWN (owner,
+        // 2026-12-23: "buffer ke saath kuch tareeka hoga, dhang se dekho", and on the
+        // measurement: "try it, then we'll see"). It was the literal `rate / 10`; it is
+        // named here so a step is one number and a review of a step is one line.
+        //
+        // WHAT IS MEASURED SO FAR (emulator, API 30 and API 34, the 32-line sweep, run
+        // 51241511550): at 100 ms every line reported underruns +0 and starved 0
+        // windows, 0 ms - the track never ran dry at this size, so this floor is not
+        // what starves it. That is emulator evidence, not a phone's: the value that
+        // lands is the one the owner tests on his own device, and the rule stands that
+        // no glitch is bought with a smaller buffer.
+        const val BUFFER_FLOOR_MS = 100
     }
 
     // What a chunk is played with.
@@ -470,14 +483,14 @@ class InAppPlayer(threadName: String,
     // speaks.
     private fun bufferFrames(rate: Int): Int {
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val floor = (rate / 10).coerceAtLeast(1)
-        // THE 100 ms FLOOR STANDS UNTIL A PHONE SAYS OTHERWISE (2026-12-23). The buffer was briefly the
-        // platform minimum alone; the measurement then showed BOTH the minimum (91.5 ms here) and this
-        // 100 ms floor running dry on the same emulator, same boot, same utterances, so the emulator
-        // cannot show the smaller buffer is safe - and the owner's rule is that no glitch is accepted in
-        // exchange for a smaller buffer. So the track takes the larger of the platform's own minimum and
-        // 100 ms: a device whose minimum is already bigger keeps its own, and the emulator's 91.5 ms
-        // minimum becomes 100 ms. A physical-phone measurement is what can reopen this.
+        val floor = (rate * BUFFER_FLOOR_MS / 1000).coerceAtLeast(1)
+        // THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track
+        // takes the larger of the platform's own minimum and the floor: a phone whose minimum is
+        // already bigger than the floor is unaffected by it, and the emulator's 91.5 ms minimum
+        // becomes the floor. The floor was 100 ms because an earlier measurement showed both sizes
+        // running dry on the same boot; the run of 2026-12-23 showed neither running dry at 100 ms, so
+        // the number is being stepped down against the same criterion - underruns +0 and starved 0
+        // windows on both API levels - and the owner tests the value that lands on his own phone.
         if (min <= 0) return floor
         return maxOf(min / 2, floor)
     }

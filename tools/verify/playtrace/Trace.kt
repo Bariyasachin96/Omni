@@ -77,6 +77,18 @@ fun main() {
     check("bigPiece: the track never starved", num(big, starved, "starved") == 0, "0 windows")
     check("bigPiece: no underrun", num(big, underruns, "underruns") == 0, "+0")
 
+    // A CHUNK WHOSE SOUND ARRIVED BEFORE IT STARTED IS SILENT ABOUT THE PRODUCER, and
+    // the line must not be read as a healthy one. Every piece here is handed over at
+    // t=0, before the track starts, so the trace records no arrival, no gap and no
+    // dispatch: pieces 0, samples 0. The starvation and underrun counts are still
+    // measured - they are the track's - but the producer side of the line says nothing.
+    // This is asserted rather than assumed, because a sweep line that looks like a pass
+    // and measured nothing is the trap that costs a whole measurement run.
+    val queuedAhead = play(16000, listOf(0.0 to 320, 0.0 to 320, 0.0 to 320), 60.0)
+    println("queuedAhead $queuedAhead")
+    check("queuedAhead: the producer side of the line is empty", num(queuedAhead, pieces, "pieces") == 0, "pieces 0")
+    check("queuedAhead: and the track still reports no starvation", num(queuedAhead, starved, "starved") == 0, "0 windows")
+
     val other = play(22050, listOf(0.0 to 441, 10.0 to 441), 60.0)
     println("otherRate $other")
     check("otherRate: the line carries the voice's own rate", other.contains("22050 Hz"), other.take(40))
