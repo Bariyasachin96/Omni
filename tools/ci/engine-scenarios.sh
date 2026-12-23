@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WHAT DOES THE APP DO WHEN GOOGLE'S ENGINE IS TURNED OFF, STOPPED OR GONE?
+# WHAT DOES THE APP DO WHEN THE ENGINE IS INSTALLED, DEFAULT, AND ITS PROCESS DIES?
 #
 #   tools/ci/engine-scenarios.sh --apk dist/new.apk [--out artifacts]
 #
@@ -206,7 +206,6 @@ mem_engines() {
     sed 's/^"engines":\[//; s/\]$//' | tr ',' '\n' | tr -d '"' |
     sed 's/^ *//; s/ *$//' | sed '/^$/d' | sort -u
 }
-mem_stat() { adb shell run-as "$PKG" stat -c '%s %Y' "$PREFS" 2>/dev/null | tr -d '\r'; }
 
 # THE THREE CHAIN FACTS AS THEY STAND RIGHT NOW: the app is installed, the stub is installed, the platform
 # lists the stub as a TTS engine. The fourth (the app's own list) belongs to one window, so it is read from
@@ -402,14 +401,18 @@ wait_scan_started() {
   done
   return 1
 }
-# Wait for the persisted list to be REWRITTEN. A scan always writes in a process
-# that has saved nothing yet (lastSavedMemory is per process), so a fresh process
-# that scanned changes this; a run where it does not is reported rather than
-# assumed either way.
-wait_list_rewritten() {
+# THE SCAN'S OWN WRITE, NOT ANY SETTINGS WRITE (2026-12-23). The app writes its settings at process
+# start - defaults, languages, onPause - so "the file changed" is true long before the scan has
+# published, and a scenario that read then found no "engines" key and called it "no scan list saved".
+# That is how run 51296172844 reported a WORKING app as broken: memory-google-killed.pb in its own
+# artifact holds {"v":1,"engines":["com.google.android.tts","com.sachinbaria.easyvoice.testonly.
+# stubengine"],...} while the annotation for that window said key[n] list[n=none]. So the wait is on
+# the engines key itself, compared with what was there before the launch.
+engines_json() { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | grep -a -o '"engines":\[[^]]*\]' | head -1; }
+wait_scan_published() {
   local before=$1 limit=$2 waited=0 now
   while [ "$waited" -lt "$limit" ]; do
-    now=$(mem_stat)
+    now=$(engines_json)
     if [ -n "$now" ] && [ "$now" != "$before" ]; then return 0; fi
     sleep 2; waited=$((waited + 2))
   done
@@ -619,20 +622,20 @@ else
 fi
 say "  setup: the platform's default engine is $(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')"
 adb logcat -c || true
-before=$(mem_stat)
+before=$(engines_json)
 app_stop
 app_launch baseline
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure baseline; fi
-  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails baseline-list-not-written;"; fi
-  mem_read "$OUT/memory-1-baseline.pb"
-  if mem_engines "$OUT/memory-1-baseline.pb" | grep -qx "$GOOGLE"; then
+  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails baseline-list-not-written;"; fi
+  mem_read "$OUT/memory-baseline.pb"
+  if mem_engines "$OUT/memory-baseline.pb" | grep -qx "$GOOGLE"; then
     say "  the app lists Google's engine on a normal device"
   else
     say "  FAIL: the app does not list Google's engine on a normal device -- this is the owner's symptom"
     fails="$fails baseline-google-not-listed;"
   fi
-  assert_set baseline "$(platform_set)" "$OUT/memory-1-baseline.pb"
+  assert_set baseline "$(platform_set)" "$OUT/memory-baseline.pb"
   no_crash baseline
 else
   say "  the app is NOT running after its launch, so this scenario measured nothing"
@@ -649,14 +652,14 @@ say "== 2. google-killed: Google's process is killed under the app; it must stay
 adb shell am force-stop "$GOOGLE" >/dev/null 2>&1 || true
 say "  setup: $GOOGLE force-stopped; it is installed and it is still the default engine"
 adb logcat -c || true
-before=$(mem_stat)
+before=$(engines_json)
 app_stop
 app_launch google-killed
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-killed; fi
-  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else notes="$notes google-killed-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
-  mem_read "$OUT/memory-2-killed.pb"
-  if mem_engines "$OUT/memory-2-killed.pb" | grep -qx "$GOOGLE"; then
+  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else notes="$notes google-killed-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
+  mem_read "$OUT/memory-google-killed.pb"
+  if mem_engines "$OUT/memory-google-killed.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its process died"
   else
     say "  FAIL: a killed-but-installed engine was dropped from the list"
@@ -675,7 +678,7 @@ if launched; then
     say "  the dumpsys read came back empty; the service state is unknown, not proven either way"
     notes="$notes google-killed-the-dumpsys-read-was-empty;"
   fi
-  assert_set google-killed "$(platform_set)" "$OUT/memory-2-killed.pb"
+  assert_set google-killed "$(platform_set)" "$OUT/memory-google-killed.pb"
   no_crash google-killed
 else
   say "  the app is NOT running after its launch, so this scenario measured nothing"
@@ -697,20 +700,20 @@ else
 fi
 adb shell settings put secure tts_default_synth "$GOOGLE" >/dev/null 2>&1 || true
 adb logcat -c || true
-before=$(mem_stat)
+before=$(engines_json)
 app_stop
 app_launch google-data-cleared
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-data-cleared; fi
-  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-data-cleared-list-not-written;"; fi
-  mem_read "$OUT/memory-3-data-cleared.pb"
-  if mem_engines "$OUT/memory-3-data-cleared.pb" | grep -qx "$GOOGLE"; then
+  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-data-cleared-list-not-written;"; fi
+  mem_read "$OUT/memory-google-data-cleared.pb"
+  if mem_engines "$OUT/memory-google-data-cleared.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its data was wiped"
   else
     say "  FAIL: an installed engine whose data was wiped was dropped from the list"
     fails="$fails google-data-cleared-dropped-from-the-list;"
   fi
-  assert_set google-data-cleared "$(platform_set)" "$OUT/memory-3-data-cleared.pb"
+  assert_set google-data-cleared "$(platform_set)" "$OUT/memory-google-data-cleared.pb"
   no_crash google-data-cleared
 else
   say "  the app is NOT running after its launch, so this scenario measured nothing"
@@ -743,19 +746,19 @@ else
   say "== 4. stub-empty: the engine answers its init and reports no voices"
   say "  stub mode: $(stub_mode empty)"
   adb logcat -c || true
-  before=$(mem_stat)
+  before=$(engines_json)
   app_stop
   app_launch stub-empty
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
-  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
-  mem_read "$OUT/memory-5-stub-empty.pb"
-  if mem_engines "$OUT/memory-5-stub-empty.pb" | grep -qx "$STUB"; then
+  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
+  mem_read "$OUT/memory-stub-empty.pb"
+  if mem_engines "$OUT/memory-stub-empty.pb" | grep -qx "$STUB"; then
     say "  the app lists the stub engine, which reports no voices"
   else
     say "  FAIL: the app does not list an installed engine whose init succeeded, only because it has no voices"
     fails="$fails stub-empty-engine-not-listed;"
   fi
-  assert_set stub-empty "$(platform_set)" "$OUT/memory-5-stub-empty.pb"
+  assert_set stub-empty "$(platform_set)" "$OUT/memory-stub-empty.pb"
   no_crash stub-empty
 dump_logcat stub-empty
 
@@ -789,13 +792,13 @@ dump_logcat stub-slow
   say "== 6. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
   say "  stub mode: $(stub_mode normal)"
   adb logcat -c || true
-  before=$(mem_stat)
+  before=$(engines_json)
   app_stop
   app_launch stub-mid-update
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
-  if wait_list_rewritten "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
-  mem_read "$OUT/memory-7-before-update.pb"
-  if mem_engines "$OUT/memory-7-before-update.pb" | grep -qx "$STUB"; then
+  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
+  mem_read "$OUT/memory-stub-mid-update.pb"
+  if mem_engines "$OUT/memory-stub-mid-update.pb" | grep -qx "$STUB"; then
     say "  precondition: the app lists the stub engine before the update"
   else
     say "  FAIL: the app does not list the stub engine before the update, so the update proves nothing"
@@ -812,8 +815,8 @@ dump_logcat stub-slow
   app_launch stub-mid-update-restart
   if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update-restart; fi
   sleep 20
-  mem_read "$OUT/memory-7-after-restart.pb"
-  if mem_engines "$OUT/memory-7-after-restart.pb" | grep -qx "$STUB"; then
+  mem_read "$OUT/memory-stub-mid-update-restart.pb"
+  if mem_engines "$OUT/memory-stub-mid-update-restart.pb" | grep -qx "$STUB"; then
     say "  the engine is still in the app's list after the update and the restart"
   else
     say "  FAIL: an engine mid-update was lost from the list across the restart -- the defect the union exists for"

@@ -1,6 +1,6 @@
-name: "Engine scenarios: disabled, back, stopped, uninstalled"
+name: "Engine scenarios: baseline, engine killed, data cleared, stub states"
 
-# WHAT THE APP DOES WHEN GOOGLE'S ENGINE IS TURNED OFF, STOPPED OR GONE
+# WHAT DOES THE APP DO WHEN THE ENGINE IS INSTALLED, DEFAULT, AND ITS PROCESS DIES?
 # (owner, 2026-12-23: "turant Google TTS mar jata hai, vo bind hi nahin ho pata").
 #
 # Four scenarios, one at a time, each read from the list the app persists:
