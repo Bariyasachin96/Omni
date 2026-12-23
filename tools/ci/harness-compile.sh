@@ -118,11 +118,60 @@ for r in tools/verify/*/run.sh; do
 done
 
 echo "== build: every harness's own build step, run.sh stopping at EV_COMPILE_ONLY"
+# THE SAME EXACT CHECK, IN A QUARTER OF THE TIME (2026-12-23, CI health). This gate IS the name check
+# that catches a lifted harness whose stand-in no longer carries what the app calls - three times today
+# (restoreSpent, restoreSpentSecond, languageLoaded) it was the compile, and nothing else, that named the
+# missing member. A checker that is not the compiler would have to guess which names are meant, and a
+# checker that guesses is the failure this whole rig exists to remove. So the check stays a real compile
+# and the cost is taken out of the wall clock instead: the harnesses are independent, each builds in its
+# own EV_WORK directory, and seventy-two of them one after another is what made a red land twelve minutes
+# after the push. EV_JOBS=1 restores the old one-at-a-time order for debugging a shared-cache problem.
+JOBS=${EV_JOBS:-$(nproc 2>/dev/null || echo 2)}
+case "$JOBS" in ''|*[!0-9]*) JOBS=2 ;; esac
+[ "$JOBS" -lt 1 ] && JOBS=1
+[ "$JOBS" -gt 8 ] && JOBS=8
+# AND THE MEMORY IS A SECOND CEILING (2026-12-23): a Kotlin compile is a JVM, and four of them at once on a
+# small box is an OOM kill, which lands as "did not compile" - a false red, the one thing this gate must not
+# produce. Two gigabytes a job, and never fewer than one.
+MEM_GB=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 0) / 1048576 ))
+[ "$MEM_GB" -lt 2 ] && MEM_GB=2
+BY_MEM=$(( MEM_GB / 2 ))
+[ "$BY_MEM" -lt 1 ] && BY_MEM=1
+[ "$JOBS" -gt "$BY_MEM" ] && JOBS=$BY_MEM
+BUILD=$(mktemp -d)
+trap 'rm -rf "$BUILD"; find tools/verify -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true' EXIT
+n=0
 for r in tools/verify/*/run.sh; do
   wanted "$r" || continue
+  n=$((n + 1))
+  printf '%s\n' "$r" > "$BUILD/$n.path"
+done
+build_one() {
+  local i=$1 r=$2
+  EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" > "$BUILD/$i.log" 2>&1
+  echo $? > "$BUILD/$i.status"
+}
+echo "             $n harness(es), $JOBS at a time"
+running=0
+i=1
+while [ "$i" -le "$n" ]; do
+  build_one "$i" "$(cat "$BUILD/$i.path")" &
+  running=$((running + 1))
+  if [ "$running" -ge "$JOBS" ]; then
+    wait -n 2>/dev/null || true
+    running=$((running - 1))
+  fi
+  i=$((i + 1))
+done
+wait
+# THE VERDICTS ARE PRINTED IN THE SAME ORDER AS BEFORE, from the same outputs, so a log is read the same way.
+i=1
+while [ "$i" -le "$n" ]; do
+  r=$(cat "$BUILD/$i.path")
+  out=$(cat "$BUILD/$i.log" 2>/dev/null || true)
+  st=$(cat "$BUILD/$i.status" 2>/dev/null || echo 1)
   ran=$((ran + 1))
-  echo "building     $r"
-  if out=$(EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" 2>&1); then
+  if [ "$st" = 0 ]; then
     # A HARNESS THAT SKIPS IS NOT A HARNESS THAT BUILT. The repo's checks report a
     # missing prerequisite as SKIPPED and exit 0; a harness that adopts that would
     # turn this gate green while compiling nothing.
@@ -140,6 +189,7 @@ for r in tools/verify/*/run.sh; do
     echo "FAIL build   $r"
     printf '%s\n' "$out" | tail -30
   fi
+  i=$((i + 1))
 done
 
 echo

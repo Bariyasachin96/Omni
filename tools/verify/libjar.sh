@@ -10,8 +10,15 @@ libjar() {
   v=$(sed -n "s/^$key *= *\"\([^\"]*\)\".*/\1/p" "$root/gradle/libs.versions.toml")
   [ -n "$v" ] || { echo "libjar: the catalog has no version '$key'" >&2; return 1; }
   f="$root/tools/.cache/$art-$v.jar"
+  # FETCHED BESIDE ITSELF AND RENAMED, SO TWO HARNESSES BUILDING AT ONCE CANNOT HALF-WRITE ONE JAR
+  # (2026-12-23, CI health: tools/ci/harness-compile.sh now builds several harnesses in parallel). The
+  # old form also reused a partial file, because it tested only that the file was non-empty.
   if [ ! -s "$f" ]; then
-    curl -sfL -m 300 -o "$f" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$f"; echo "libjar: could not fetch $art $v" >&2; return 1; }
+    local tmp="$f.tmp.$$"
+    curl -sfL -m 300 -o "$tmp" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
+    [ -s "$tmp" ] || { rm -f "$tmp"; echo "libjar: fetched an empty $art $v" >&2; return 1; }
+    mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp"
+    [ -s "$f" ] || { echo "libjar: could not place $art $v" >&2; return 1; }
   fi
   echo "$f"
 }
