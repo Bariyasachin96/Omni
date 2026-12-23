@@ -74,17 +74,17 @@ def main():
             if v:
                 gate[cp] |= 1 << i
 
-    # Where a.java has no answer at all, the core answers from the Script
-    # property instead -- code points its Unicode ~6 ranges never reached. And in a
-    # few ranges the core's two functions disagree with each other: its unfiltered
-    # family for U+212A KELVIN SIGN is "zz", but its filtered path answers "en"
-    # under Latin and "hr" under Cyrillic, because that branch is the Latin family
-    # and hr is in both lists. The filtered answer is the one that picks a voice, so
-    # the row is the family that reproduces it.
+    # a.java WINS. Wherever a.java answers, its family and its gate are the row,
+    # and the core's own answer for that code point is not consulted: where the two
+    # disagree, the core is the one that is wrong, including the twelve rows where
+    # the core disagrees with itself (unfiltered "zz" against filtered "en" - a
+    # detector cannot have two answers for one character).
     #
-    # Both cases are settled the same way, from the core's own eighteen sweeps:
-    # take the family whose answer matches every sweep's answer for that code point,
-    # and the gates are the sweeps that answered at all. Nothing is hand-picked.
+    # Where a.java is silent, the core answers from the Script property, and that
+    # stays: it is a deliberate addition of ours, not a fall-through, so it is
+    # marked (bit 31) and counted separately. The gate for such a row is the one
+    # whose sweep the family actually explains: a fall-through branch does not
+    # hold the code point, so its answer does not fit the family and is dropped.
     cpp = read_dump(a.cpp_families)
     obs = []
     for i, (name, _) in enumerate(GATES):
@@ -105,45 +105,37 @@ def main():
                 return m
         return ""
 
-    def fits(family, cp, gatemask):
-        for i in range(len(GATES)):
-            want = obs[i].get(cp, "")
-            got = pick(family, gate_langs[i]) if gatemask >> i & 1 else ""
-            if got != want:
-                return False
-        return True
-
-    candidates = []
-    for cp in range(0x110000):
-        for f in (fam[cp], cpp.get(cp, "")):
-            if f and not f.startswith("un|") and f not in candidates:
-                candidates.append(f)
-
-    filled = 0
-    disagree = 0
+    OURS = 1 << 31
+    ours_rows = 0
+    dropped_fallthrough = 0
+    changed = 0
     for cp in range(0x110000):
         mask = 0
         for i in range(len(GATES)):
             if obs[i].get(cp, ""):
                 mask |= 1 << i
         if fam[cp].startswith("un|") or fam[cp] == "":
-            fam[cp] = cpp.get(cp, "")
-            if fam[cp].startswith("un|"):
+            c = cpp.get(cp, "")
+            if not c or c.startswith("un|"):
                 fam[cp] = ""
-            if fam[cp]:
-                filled += 1
+                gate[cp] = 0
+                continue
+            # Ours: the Script property answers. The gate is the one the family fits.
+            fam[cp] = c
+            g = 0
+            for i in range(len(GATES)):
+                if obs[i].get(cp, "") and pick(c, gate_langs[i]) == obs[i][cp]:
+                    g |= 1 << i
+            gate[cp] = g | OURS
+            ours_rows += 1
+            if mask and not g:
+                dropped_fallthrough += 1
+            continue
+        # a.java answers: its family and its own gate probes are the row.
         if mask == 0:
-            fam[cp] = "" if fam[cp] == "" else fam[cp]
+            gate[cp] = 0
             continue
-        if fits(fam[cp], cp, mask):
-            continue
-        disagree += 1
-        for cand in candidates:
-            if fits(cand, cp, mask):
-                fam[cp] = cand
-                break
-        else:
-            fam[cp] = ""
+        gate[cp] = mask
 
     famids, famlist = {}, []
     rows = []
@@ -200,9 +192,11 @@ def main():
         print("%s matches the reference" % a.out)
         return
     open(a.out, "w", encoding="utf-8").write(text)
-    print("wrote %s: %d families, %d rows, %d bytes (%d filled from the Script property, "
-          "%d rows where the core's two functions disagree)"
-          % (a.out, len(famlist), len(rows), len(text), filled, disagree))
+    print("wrote %s: %d families, %d rows, %d bytes" % (a.out, len(famlist), len(rows), len(text)))
+    print("  %d code points answer from the Script property (a.java is silent there)" % ours_rows)
+    print("  %d code points the core answered only through a fall-through branch; a.java is "
+          "silent and the Script property does not hold them, so they no longer answer"
+          % dropped_fallthrough)
 
 
 if __name__ == "__main__":

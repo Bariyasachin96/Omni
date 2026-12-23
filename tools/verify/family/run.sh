@@ -74,25 +74,27 @@ JAVA_HOME="$JH" "$KOTLINC" -nowarn -include-runtime -d "$WORK/family.jar" \
 
 bad=0
 added=0
+dropped=0
 for s in "${SETS[@]}"; do
     JAVA_HOME="$JH" PATH="$JH/bin:$PATH" java -cp "$WORK/java" Main "$s" > "$WORK/ref.txt"
     "$WORK/filtered" "$s" > "$WORK/cpp.txt"
     "$JH/bin/java" -Dfile.encoding=UTF-8 -cp "$WORK/family.jar" DriverKt "$s" > "$WORK/ours.txt"
-    # Against the core, which is today's behaviour: identical, no allowance.
-    if ! cmp -s "$WORK/cpp.txt" "$WORK/ours.txt"; then
-        bad=$((bad + 1))
-        echo "     DIFFERS from the core  ${s:0:40}"
-        diff "$WORK/cpp.txt" "$WORK/ours.txt" | head -6 || true
-    fi
-    # Against a.java: identical wherever a.java answers; where it does not, ours
-    # may answer from the Script property, and that line is counted, not failed.
+    # a.java is the authority wherever it answers: any line where it answers and we
+    # differ is a failure. Where it is silent, ours may answer from the Script
+    # property, and those lines are counted.
     if r=$(python3 "$ROOT/tools/verify/scriptfamily/compare.py" "$WORK/ref.txt" "$WORK/ours.txt"); then
         n=$(echo "$r" | sed -n 's/^ADDED \([0-9]*\).*/\1/p'); added=$((added + n))
-        echo "     identical  ${s:0:40}  (added $n from the Script property)"
     else
-        bad=$((bad + 1))
-        echo "     DIFFERS from a.java  ${s:0:40}"; echo "$r" | head -6
+        bad=$((bad + 1)); echo "     DIFFERS from a.java  ${s:0:40}"; echo "$r" | head -6
+    fi
+    # Against the core: every difference must be a code point the core answered
+    # through a fall-through branch and we do not - never a different language.
+    if r=$(python3 "$HERE/compare_core.py" "$WORK/cpp.txt" "$WORK/ours.txt"); then
+        n=$(echo "$r" | sed -n 's/^DROPPED \([0-9]*\).*/\1/p'); dropped=$((dropped + n))
+    else
+        bad=$((bad + 1)); echo "     DIFFERS from the core  ${s:0:40}"; echo "$r" | head -6
     fi
 done
 if [ "$bad" -gt 0 ]; then echo "FAIL: $bad comparison(s) differ"; exit 1; fi
-echo "IDENTICAL to the core everywhere, and to a.java wherever a.java answers ($added added)"
+echo "IDENTICAL to a.java wherever a.java answers; $added lines added from the Script property;"
+echo "$dropped lines the core answered through a fall-through branch and no longer answer"
