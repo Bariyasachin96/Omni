@@ -226,6 +226,23 @@ window_evidence() {
     "$(chain_platform)" "$stub" "$tts" "$n" "$rec" "$(cap 40 "${app_log:-no EasyVoice line}")"
 }
 
+# THE APP IS AN ENGINE, NOT THE PLATFORM'S DEFAULT ENGINE (owner via main, 2026-12-23). app_launch used to set
+# tts_default_synth to the app itself before every launch, and that did two things nobody wanted: it made the
+# platform bind the app (the rebind race that produced START_DELIVERED_TO_TOP), and it made the app its own
+# second opinion when a scan finds nothing -- publishScan's floor reads this very setting, and skips it when it
+# names the app. So the default engine is Google where the image has it, the stub in the stub scenarios, and the
+# app only as the last resort, said out loud.
+default_synth_for() {
+  local name=$1
+  case "$name" in
+    stub-*)
+      if adb shell pm path "$STUB" 2>/dev/null | grep -q .; then printf '%s' "$STUB"; return; fi ;;
+  esac
+  if engines_now | grep -qx "$GOOGLE"; then printf '%s' "$GOOGLE"; return; fi
+  if adb shell pm path "$STUB" 2>/dev/null | grep -q .; then printf '%s' "$STUB"; return; fi
+  printf '%s' "$PKG"
+}
+
 # ---- one scenario's shared steps ------------------------------------------
 # A FRESH PROCESS EVERY TIME. The scan is owed at every process start
 # (EngineFinder.changeSeq starts at 1 with nothing covered), so a force-stop and a
@@ -233,7 +250,11 @@ window_evidence() {
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
   local name=${1:-scenario}
-  adb shell settings put secure tts_default_synth "$PKG" >/dev/null 2>&1 || true
+  local ds
+  ds=$(default_synth_for "$name")
+  [ "$ds" = "$PKG" ] && say "  NOTE: no other engine is installed, so the platform's default engine is the app itself"
+  adb shell settings put secure tts_default_synth "$ds" >/dev/null 2>&1 || true
+  say "  the platform's default engine: $ds"
   app_stop
   # WHAT THE DEVICE SAID, BEFORE AND AFTER, IN BOTH DIRECTIONS (2026-12-23). Two runs read this function two
   # different ways: `am start` answering "delivered to currently running top-most instance" was taken for a

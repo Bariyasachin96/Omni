@@ -179,6 +179,45 @@ jobs:
           ls -l dist
           sha256sum dist/new.apk dist/stub.apk | tee dist/SHA256SUMS.txt
 
+      # THE STUB MUST NOT BE US (owner via main, 2026-12-23). Both APKs came out of one Gradle project on
+      # one runner, so both carried the runner's debug certificate -- and isSelfEngine() in EngineFinder.kt
+      # treats an engine signed with this app's key as Easy Voice itself, so the app dropped the stub at
+      # enumeration and scenario 1 measured a correct rule instead of a defect. Proven by hashing the v2
+      # signing block of both APKs from run 51277825783: identical certificate, 0afb5932... on both.
+      #
+      # A throwaway key, generated here, used here, gone with the job. Nothing of the app's signing is read
+      # or written -- no keystore, storePassword, keyPassword, keyAlias or signingConfig is touched, nothing
+      # enters the tree, and dist/new.apk is not re-signed. The two certificate hashes are printed side by
+      # side, and the job fails if they ever match again, so the next run proves the stub is not us.
+      - name: Re-sign the test-only stub engine with a throwaway key
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          [ -x "$APKSIGNER" ] || { echo "::error::no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          KS="$RUNNER_TEMP/stub-throwaway.jks"
+          PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -keystore "$KS" -alias stub -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=EasyVoice test stub engine (throwaway), OU=test-only, O=not Easy Voice, C=IN" >/dev/null 2>&1
+          cp dist/stub.apk "$RUNNER_TEMP/stub-before-resign.apk"
+          "$APKSIGNER" sign --ks "$KS" --ks-key-alias stub --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
+            --out dist/stub.apk "$RUNNER_TEMP/stub-before-resign.apk"
+          APP_CERT=$("$APKSIGNER" verify --print-certs dist/new.apk  | grep -i 'SHA-256 digest' | awk '{print $NF}')
+          STUB_CERT=$("$APKSIGNER" verify --print-certs dist/stub.apk | grep -i 'SHA-256 digest' | awk '{print $NF}')
+          echo "certificate SHA-256, side by side:"
+          echo "  app  $APP_CERT"
+          echo "  stub $STUB_CERT"
+          if [ -z "$APP_CERT" ] || [ -z "$STUB_CERT" ]; then
+            echo "::error::a certificate hash could not be read, so the stub's separation from the app is unproven"
+            exit 1
+          fi
+          if [ "$APP_CERT" = "$STUB_CERT" ]; then
+            echo "::error::the stub engine is signed with the app's own certificate, so isSelfEngine() drops it and every scenario proves nothing"
+            exit 1
+          fi
+          rm -f "$KS"
+          sha256sum dist/new.apk dist/stub.apk | tee dist/SHA256SUMS.txt
+
       # ONE line: reactivecircus/android-emulator-runner runs each line of its
       # script as its own `sh -c`, so an if/then across lines is a syntax error.
       - name: Turn the engine off, back on, kill it, remove it, and read the app's list
