@@ -71,7 +71,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | count | entries |
 |---|---|---|
-| **FIXED** (patch on the branch, CI to prove) | 23 | J-02, J-03, J-05, J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-28, J-31, J-42, J-48, J-49, J-51, J-52 |
+| **FIXED** (patch on the branch, CI to prove) | 24 | J-02, J-03, J-05, J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-24, J-28, J-31, J-42, J-48, J-49, J-51, J-52, J-62 |
 | **PARTLY FIXED** (the duplication is gone, the branches stay) | 1 | J-29 |
 | **PROPOSAL** (design in this file, not code) | 2 | J-50, J-58 |
 | **NEEDS OWNER** | 1 | J-01 (the signing key) |
@@ -81,7 +81,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
 | **OPEN** (found, recorded, deliberately not worked yet) | 6 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job), J-60 (the foreground start, half done), J-61 (recorded voice features, gated on a staleness proof) |
-| **total** | **59** | every entry in this file is in exactly one row above |
+| **total** | **60** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -2092,3 +2092,29 @@ bit changes without a manual rescan - which today means the ACTION_TTS_DATA_INST
 neighbour, `voiceDataInstalled`) actually causing a rescan that re-records it. If that cannot be
 shown cheaply, the change is not made.
 **State** OPEN - the gate is the whole entry, and it needs a device or a stub scenario.
+
+### J-62 — No ranking of ours in voice selection: the engine's answer, whatever it is
+**Where** the voice-selection path: `EasyVoiceTtsService.kt` `loadLanguageByVoice`'s replacement (the
+*Default branch at :1497 and its siblings), `EngineFinder.knownVoice`, and the scan's record.
+**What happened** for part of 2026-12-23 the app CHOSE the voice for a language left on *Default:
+`EngineFinder.bestVoiceFor` ranked the scan's record - not network-required, highest quality, lowest
+latency, then name - and handed the winner to `setVoice`. The owner heard it immediately ("why has
+reloq's voice become thin?"), and his ruling is the rule that replaces it: "do not put your own
+ranking in. Why are you inserting your own ranking? Keep the default ranking, whatever it is."
+**What replaced it** nothing of ours. A language left on *Default calls `setLanguage`, so the voice is
+the ENGINE's own default for that language; a language whose voice is recorded by name goes through
+`setVoice` with that name. Where the engine reports an order, that order stands - the app does not
+re-sort it.
+**What survives, and is not the same thing** (a) the scan RECORDS `quality`, `latency` and
+`isNetworkConnectionRequired` per voice, and reconstructs a `Voice` from them (`EngineFinder:842`) so a
+recorded name can be set without a marshal - that is data, not a ranking; (b) the voice LIST on the
+screens is ordered by name for a reader (`LangStore.sortedByName`), which decides what a person sees,
+never what speaks; (c) Piper's own `quality` label is shown in its voice list. None of the three
+chooses a voice.
+**And the API question, answered rather than worked around** there is NO client API that names the
+engine's default voice for a language: `getDefaultVoiceNameFor` is on `ITextToSpeechService` and
+`TextToSpeechService`, not on `TextToSpeech`, `getDefaultVoice()` answers only for the client's
+current language, and `getVoices()` carries no marker for which voice is the default (J-19). So
+`setLanguage` is the documented request for exactly that answer, and it is what we make.
+**State** FIXED - the ranking is gone (it was reverted in f2d326cc), and this entry is the rule that
+keeps it gone.
