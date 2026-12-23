@@ -1767,6 +1767,16 @@ the empty player: 494 of 494 sentences on the speaker (6625ddc 349). `EV_NEG=nol
 (109 not held; 555 and 2,324 requests during a call / a session; 614 voice routes taken).
 
 
+**A RED THAT ACCUSES THE CODE OF SOMETHING IT DID NOT DO (2026-12-23).** Run 51388356065's build job said
+"the unit tests FAILED in this build and did not block it" while the same job's notices said "12 run, every
+test passed". Both were on the run given to the owner as proof. The cause: `unit-tests.sh` exited non-zero
+when Gradle did, and the warning step printed a fixed sentence calling the tests red - what had happened was
+that the retry loop spent its attempts on a repository failure and the step hit its timeout. So the verdict
+is now `passed` / `failed` / `unfinished`, `unfinished` only when Gradle gave up on resolution and nothing in
+the results says a test failed, and `gradle-retry.sh` carries a deadline (exit 75, EX_TEMPFAIL) so it stops
+itself instead of being killed by the step. A red that names the wrong cause is the same class as a green
+that measured nothing, and this one landed on the build the owner was told was proof.
+
 ## 45. The screen reader is recalled only after Easy Voice holds its engines
 
 Owner's log, 2026-11-25 (*"jaise hi application ko update kiya ... us TTS se koi language read nahin kari"*):

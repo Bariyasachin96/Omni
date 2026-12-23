@@ -296,8 +296,20 @@ jobs:
       - name: Say whether the unit tests actually passed
         if: steps.unit_tests.outcome == 'failure'
         run: |
-          echo "::warning::the unit tests FAILED in this build and did not block it (a dispatch build). The APK below is built from code whose unit tests are red."
-          echo "The unit tests failed and this build continued because it was a dispatch. See the Unit tests step."
+          # THE SENTENCE FOLLOWS THE VERDICT (2026-12-23). It used to be one fixed sentence, and on run
+          # 51388356065 it called the unit tests red while the same job's notices said all 12 passed: the step
+          # had timed out inside the retry loop. A step killed by its timeout leaves no verdict file, and that
+          # case has its own sentence rather than borrowing the accusatory one.
+          verdict=$(cat "${RUNNER_TEMP:-/tmp}/unit-tests-verdict" 2>/dev/null || true)
+          case "$verdict" in
+            failed)
+              echo "::warning::the unit tests FAILED in this build and did not block it (a dispatch build). The APK below is built from code whose unit tests are red." ;;
+            unfinished)
+              echo "::warning::the unit tests did not finish in this build: Gradle could not resolve its dependencies and the retry gave up. No test failure was reported, and the APK below is not covered by a completed unit-test run." ;;
+            *)
+              echo "::warning::the unit tests did not finish in this build and left no verdict -- the step was stopped before it could write one. Nothing about them is known here, and the APK below is not covered by a completed unit-test run." ;;
+          esac
+          echo "The build continued because it was a dispatch. See the Unit tests step."
 
       # THE androidTest SOURCES COMPILE HERE, IN THE FAST JOB (2026-12-23).
       # This job never compiled them, so a one-line error in a test file stayed

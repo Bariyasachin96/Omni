@@ -30,9 +30,22 @@
 # that could not reach Maven Central does not turn a branch red at random. The
 # cache-disabled setting is untouched on purpose: this is a flake fix, not a
 # build-behaviour change.
+#
+# AN HONEST VERDICT, IN A FILE (2026-12-23). Run 51388356065's build job reported "the unit tests FAILED ... code
+# whose unit tests are red" while its own notices in the same job said "12 run, every test passed": the retry
+# loop had spent the step's twenty minutes on a repository failure and the step timed out. This script now writes
+# what actually happened to $RUNNER_TEMP/unit-tests-verdict -- passed, failed, or unfinished -- and the workflow
+# step after it prints the sentence that matches. A red that accuses the code of a test failure it did not have
+# is as bad as a green that measured nothing: the next real failure reads the same.
 set -uo pipefail
 LOG=${EV_UNIT_TEST_LOG:-unit-tests.log}
-EV_GRADLE_LOG="$LOG" bash "$(cd "$(dirname "$0")" && pwd)/gradle-retry.sh" \
+VERDICT_FILE="${RUNNER_TEMP:-/tmp}/unit-tests-verdict"
+rm -f "$VERDICT_FILE"
+verdict() { printf '%s\n' "$1" > "$VERDICT_FILE"; }
+# 900 s, against the step's 20-minute timeout: the loop stops itself with five minutes left to print the counts
+# and the verdict instead of being killed mid-retry with nothing written.
+EV_GRADLE_LOG="$LOG" EV_GRADLE_DEADLINE="${EV_GRADLE_DEADLINE:-900}" \
+  bash "$(cd "$(dirname "$0")" && pwd)/gradle-retry.sh" \
   :app:testDebugUnitTest :sender:testDebugUnitTest --continue --console=plain
 gradle=$?
 
@@ -70,7 +83,9 @@ for module in ('app', 'sender'):
 if total == 0:
     print('unit tests: NO RESULTS -- Gradle produced no JUnit XML, so nothing ran; '
           'a test source probably did not compile')
-    raise SystemExit(1)
+    # 2, not 1: the caller has to tell "no results at all" from "results with a failure in them" when Gradle
+    # itself did not finish. Both are red; they are not the same sentence.
+    raise SystemExit(2)
 line = ('unit tests: %d run, %d failed' % (total, bad) if bad
         else 'unit tests: %d run, every test passed' % total)
 print(line)
@@ -79,4 +94,15 @@ raise SystemExit(1 if bad else 0)
 PY
 tests=$?
 
-[ "$gradle" -eq 0 ] && [ "$tests" -eq 0 ]
+# THE VERDICT, IN THE ORDER THAT MATTERS. 75 is gradle-retry's "could not resolve, gave up": nothing here says a
+# test failed, and the counts above are from the attempt that did run.
+if [ "$gradle" -eq 75 ]; then
+  if [ "$tests" -eq 1 ]; then verdict failed; exit 1; fi
+  echo "::warning::the unit tests did not finish: Gradle could not resolve its dependencies and the retry gave up. No test failure was reported."
+  verdict unfinished
+  exit 1
+fi
+if [ "$tests" -ne 0 ]; then verdict failed; exit 1; fi
+if [ "$gradle" -ne 0 ]; then verdict failed; exit 1; fi
+verdict passed
+exit 0

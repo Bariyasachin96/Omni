@@ -70,6 +70,24 @@ GRADLE=${EV_GRADLE:-$(cd "$(dirname "$0")/../.." && pwd)/gradlew}
 # thing anyone reads afterwards.
 CMD=$(basename "$GRADLE")
 
+# AN OVERALL DEADLINE, SO THE STEP IS NOT KILLED MID-RETRY (2026-12-23). Run 51388356065's build job: the unit
+# tests ran and every one of them passed, then this loop spent its four attempts on the 429 and the step hit its
+# own 20-minute timeout while still retrying. A step killed by its timeout leaves no verdict behind, so the step
+# after it could only say "the unit tests FAILED" -- about a run whose own notices said they passed. A caller
+# whose step has a timeout passes a smaller number of seconds here; the loop then stops itself, says where it
+# stopped, and exits 75 (EX_TEMPFAIL) so the caller can tell "could not resolve" from "a test failed".
+DEADLINE=${EV_GRADLE_DEADLINE:-0}
+START=$SECONDS
+# $1 = seconds. False when waiting that long would pass the deadline.
+wait_before_retry() {
+  local w=$1
+  if [ "$DEADLINE" -gt 0 ] && [ $((SECONDS - START + w)) -ge "$DEADLINE" ]; then
+    echo "::warning::$CMD has retried for $((SECONDS - START)) s and the next attempt would pass its ${DEADLINE} s deadline; stopping here rather than being killed mid-run by the step's own timeout."
+    return 1
+  fi
+  sleep "$w"
+}
+
 # FOUR ATTEMPTS, AND THE WAITS ARE MINUTES (2026-12-23). Three runs in forty minutes died on this same
 # transient fetch, each after TWELVE MINUTES of work: f53db3c in 51369566558, d0384240 in 51370279013,
 # 0326de4 in 51375101162 -- with 20 s and 40 s between the attempts, which is not enough patience to ride
@@ -92,14 +110,17 @@ while : ; do
     [ "$n" -ge "$ATTEMPTS" ] && break
     if grep -qE 'status code 429|Too Many Requests' "$LOG"; then
       # A rate limit is not a hiccup: give the mirror longer still.
-      sleep $((n * 180))
+      wait_before_retry $((n * 180)) || exit 75
     else
-      sleep $((n * 60))
+      wait_before_retry $((n * 60)) || exit 75
     fi
   else
     echo "::error::$CMD failed for a real reason -- not retrying."
     exit 1
   fi
 done
-echo "::error::$CMD still failing after $ATTEMPTS attempts; the last log is above."
-exit 1
+# 75 = EX_TEMPFAIL: the attempts that RAN (not ATTEMPTS, if the deadline stopped the loop early) all failed on
+# something transient. A caller that can say more than "Gradle failed" reads this code; a caller that only tests
+# for non-zero sees a failure, which is right -- a run that could not resolve its dependencies did not pass.
+echo "::error::$CMD still failing after $n attempt(s) on a transient repository failure; the last log is above."
+exit 75
