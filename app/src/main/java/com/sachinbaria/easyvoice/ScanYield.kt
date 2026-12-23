@@ -38,7 +38,10 @@ package com.sachinbaria.easyvoice
 // ==========================================================================
 class ScanYield(
     private val yieldToSpeech: () -> Boolean,
-    private val budgetMs: Long,
+    // THE BUDGET IS ASKED FOR WHEN THE WALK STARTS, not fixed when this object is
+    // made (J-23, 2026-12-23): the engine list is filled after this constructor
+    // runs, and the budget is derived from how many engines there are.
+    private val budgetMs: () -> Long,
     private val now: () -> Long,
     private val armWatchdog: (Long) -> Unit,
     private val disarmWatchdog: () -> Unit,
@@ -46,11 +49,19 @@ class ScanYield(
     private var walkedMs = 0L
     private var walkingSince = -1L
     private var done = false
+    private var budget = -1L
+
+    // Asked once per walk, and only when a walk needs it: the engine list is
+    // complete by then.
+    private fun budgetNow(): Long {
+        if (budget < 0L) budget = budgetMs().coerceAtLeast(0L)
+        return budget
+    }
 
     /** The walk starts: the watchdog gets the whole budget. */
     fun start() {
         walkingSince = now()
-        armWatchdog(budgetMs)
+        armWatchdog(budgetNow())
     }
 
     /** The walk is over (finalized, or a newer scan took over). */
@@ -71,12 +82,31 @@ class ScanYield(
         }
         if (walkingSince < 0) {
             walkingSince = now()
-            armWatchdog(maxOf(0L, budgetMs - walkedMs))
+            armWatchdog(maxOf(0L, budgetNow() - walkedMs))
         }
         run()
     }
 
     companion object {
+        // THE WALK'S BUDGET IS DERIVED, NOT CHOSEN (J-23, 2026-12-23). It used to
+        // be 180 s, a number picked once, and it is smaller than a legitimate walk
+        // can be: every engine may spend its per-engine bound, so with seven
+        // engines at 30 s a real walk takes 210 s. The watchdog then finalises a
+        // walk that was working, and the list written from that scan has no entry
+        // for the engines it never reached -- an engine that is installed, present
+        // and working, missing after an update, which is the symptom the owner
+        // reported. It is now engines x the per-engine bound, plus slack for the
+        // work between steps. The per-engine 30 s is untouched: it is AutoTTS's
+        // own number, and the walk's steps are the same steps.
+        const val PER_ENGINE_BUDGET_MS = 30_000L
+        // Ours, not AutoTTS's: the room between steps (a bind, a publish, the
+        // main-looper hops), which no per-engine bound covers.
+        const val WALK_SLACK_MS = 30_000L
+
+        /** The whole walk's budget for a list of `engines` engines. */
+        fun budgetFor(engines: Int): Long =
+            (if (engines < 1) 1 else engines) * PER_ENGINE_BUDGET_MS + WALK_SLACK_MS
+
         /** Set by the service: is an utterance being synthesised right now? */
         @JvmStatic @Volatile var speechInFlight: () -> Boolean = { false }
         // At most one parked step per scan (a walk has one next step).

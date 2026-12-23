@@ -14,6 +14,7 @@ fun main(args: Array<String>) {
     var readsDuringSpeech = 0; var notFinished = 0; var watchdogWrong = 0; var watchdogMissed = 0
     var parkedSteps = 0; var scans = 0; var emptyScans = 0; var emptyScanParked = 0
     var speechMs = 0L; var pastBudget = 0
+    var cutWithinBound = 0
     for (seed in 1..n) {
         val r = java.util.Random(seed.toLong())
         val c = Clock()
@@ -39,17 +40,27 @@ fun main(args: Array<String>) {
         val memoryFrom = when (r.nextInt(4)) { 0 -> -1L; 1 -> r.nextInt(8000).toLong(); else -> 0L }
         var memory = memoryFrom == 0L
         if (memoryFrom > 0) c.at(memoryFrom) { memory = true }
-        val engines = 1 + r.nextInt(5)
-        // each engine read takes this long; a stuck one takes forever (30 s per-engine timeout cuts it)
-        val reads = (0 until engines).map { when (r.nextInt(15)) { 0 -> 30000L; 1 -> 100000L; else -> 5L + r.nextInt(400) } }
-        val budget = 180000L
+        // UP TO NINE ENGINES (J-23): seven at the per-engine bound is 210 s, which
+        // is past the 180 s the budget used to be -- the case that made the
+        // watchdog cut a walk that was working.
+        val engines = 1 + r.nextInt(9)
+        // each engine read takes this long; a stuck one takes forever (30 s per-engine timeout cuts it).
+        // ONE WALK IN TEN IS SLOW BUT LEGITIMATE (J-23): every engine takes its
+        // whole per-engine bound and answers. Seven of those is 210 s, which is
+        // what a 180 s budget cut in the middle of -- the reported symptom.
+        val slowWalk = r.nextInt(10) == 0
+        val reads = (0 until engines).map {
+            if (slowWalk) 30000L
+            else when (r.nextInt(15)) { 0 -> 30000L; 1 -> 100000L; else -> 5L + r.nextInt(400) }
+        }
+        val budget = ScanYield.budgetFor(engines)
         var watchdogAt = -1L; var watchdogToken = 0
         var finished = false; var firedWatchdog = false
         var walkTime = 0L
         val parkedBefore = parkedSteps
         var emptyParked = false
         lateinit var walk: ScanYield
-        walk = ScanYield({ memory }, budget, { c.now },
+        walk = ScanYield({ memory }, { budget }, { c.now },
             { ms -> val tok = ++watchdogToken; watchdogAt = c.now + ms; c.at(c.now + ms) { if (tok == watchdogToken && !finished) { firedWatchdog = true; finished = true; walk.finish() } } },
             { watchdogToken++; watchdogAt = -1L })
         scans++
@@ -82,6 +93,9 @@ fun main(args: Array<String>) {
         if (!finished) notFinished++
         if (memoryFrom < 0) { emptyScans++; if (parkedSteps > parkedBefore || emptyParked) emptyScanParked++ }
         if (firedWatchdog && walkTime <= budget) watchdogWrong++
+        // A walk whose every read finished inside the per-engine bound was never
+        // stuck, so the watchdog must not have ended it (J-23).
+        if (firedWatchdog && reads.all { it <= ScanYield.PER_ENGINE_BUDGET_MS }) cutWithinBound++
         if (walkTime > budget + 1000) pastBudget++
         if (!firedWatchdog && walkTime > budget + 1000) watchdogMissed++
         ScanYield.speechInFlight = { false }; ScanYield.speechEnded()
@@ -91,7 +105,8 @@ fun main(args: Array<String>) {
     println("  scans that never finished: $notFinished; scans with nothing in memory that waited for speech: $emptyScanParked of $emptyScans")
     println("  watchdog fired with walking time inside the budget: $watchdogWrong; not fired past it: $watchdogMissed (of $pastBudget walks past it)")
     println("  steps parked for speech: $parkedSteps")
-    val ok = readsDuringSpeech == 0 && notFinished == 0 && emptyScanParked == 0 && emptyScans > 0 && parkedSteps > 0 && watchdogWrong == 0 && watchdogMissed == 0
+    println("  walks cut by the watchdog although every read was inside the per-engine bound: $cutWithinBound")
+    val ok = readsDuringSpeech == 0 && notFinished == 0 && emptyScanParked == 0 && emptyScans > 0 && parkedSteps > 0 && watchdogWrong == 0 && watchdogMissed == 0 && cutWithinBound == 0
     println(if (ok) "PASS" else "FAIL")
     if (!ok) kotlin.system.exitProcess(1)
 }

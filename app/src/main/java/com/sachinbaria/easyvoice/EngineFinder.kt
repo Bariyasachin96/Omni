@@ -823,16 +823,20 @@ object EngineFinder {
         val seen = HashMap<String, EngineInfo>()
         val startSeq = changeSeq.get()
         scanRunning = true
-        // This scan's own 180 s watchdog, so finalize cancels exactly that one.
-        // A cell rather than a val because finalizeScan is declared above it.
+        // This scan's own watchdog, so finalize cancels exactly that one. A cell
+        // rather than a val because finalizeScan is declared above it.
         val myTimeout = arrayOfNulls<Runnable>(1)
+        // Which engine the walk is on, for the watchdog's own log line: a fired
+        // watchdog must say what it cut short, or it is a silent truncation
+        // (J-23, 2026-12-23).
+        var walkingPkg = ""
         // The walk's pacing: the scan reads an engine only while nothing is being
         // spoken (ScanYield) -- once memory holds a scan result. With nothing in
         // memory, the scanning page and the voices set from memory are waiting for
         // exactly this scan, so it does not wait for speech. Its watchdog counts
         // walking time only.
         scanFlow.update { it.copy(progress = "") }
-        val walk = ScanYield({ scanFlow.value.applied > 0 }, 180000L, { android.os.SystemClock.uptimeMillis() },
+        val walk = ScanYield({ scanFlow.value.applied > 0 }, { ScanYield.budgetFor(engines.size) }, { android.os.SystemClock.uptimeMillis() },
             { ms -> myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it); globalTimeoutHandler.postDelayed(it, ms) } },
             { myTimeout[0]?.let { globalTimeoutHandler.removeCallbacks(it) } })
         val langs = LinkedHashSet<String>()
@@ -988,7 +992,15 @@ object EngineFinder {
             scanPending.clear()
             applyOrHold { publishScan() }
         }
-        val globalTimeout = Runnable { finalizeScan() }
+        val globalTimeout = Runnable {
+            // WHAT IT CUT SHORT, before it finalises (J-23): the budget is derived
+            // now, so a fire here means the walk really did not finish, and the
+            // engine it was on is the one whose voices this scan will not have.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan watchdog: the walk was cut with " + (if (walkingPkg.isEmpty()) "no engine in hand" else walkingPkg + " still unread") +
+                    " (" + engines.size + " engines, budget " + ScanYield.budgetFor(engines.size) + " ms)")
+            finalizeScan()
+        }
         myTimeout[0] = globalTimeout
         walk.start()
         engines.addAll(getEngines(ctx, seen))
@@ -1054,6 +1066,7 @@ object EngineFinder {
         startEngine = startEngine@{ suffix ->
             val myIndex = index
             val pkg = engines[myIndex].pkg
+            walkingPkg = pkg
             scanPending.remove(pkg)
             val cell = arrayOfNulls<TextToSpeech>(1)
             var handled = false
@@ -1081,7 +1094,7 @@ object EngineFinder {
                 failed.add(myIndex)
                 scanNextEngine()
             }
-            mainHandler.postDelayed(timeout, 30000L)
+            mainHandler.postDelayed(timeout, ScanYield.PER_ENGINE_BUDGET_MS)
 
             // ONE RETRY, then give up on THIS scan only (2026-09-23, owner:
             // "Google baar-baar skip ho jata hai ... Google fir ismein dikhta hi

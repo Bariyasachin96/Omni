@@ -61,11 +61,11 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-20, J-21, J-22, J-24, J-25, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
-| **OPEN, class B** (needs a device or a harness run) | J-08, J-16, J-20, J-21, J-22, J-23, J-24, J-25 |
+| **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
@@ -671,8 +671,30 @@ runs longer than today, which costs a scan's tail rather than a lost engine.
 exactly this budget, driven with a deliberately stuck engine (`EngineFinder`'s own
 timeout path) and the largest real engine list, asserting every engine is either
 read or reported; `tools/verify/enginefinder/run.sh` covers the walk around it.
+**How it is fixed (2026-12-23)** the budget is derived and asked for when the walk
+starts, because the engine list is filled after the walk object is made:
+`ScanYield.budgetFor(engines)` is `engines × PER_ENGINE_BUDGET_MS + WALK_SLACK_MS`
+(7 engines → 240 s), the constructor takes a `() -> Long`, and the value is
+resolved once per walk. `EngineFinder` passes `{ ScanYield.budgetFor(engines.size) }`
+and uses `PER_ENGINE_BUDGET_MS` for its per-engine timeout instead of a second
+literal 30000. A fired watchdog now logs what it cut short — the engine in hand,
+the engine count and the budget — before it finalises, so a fire is evidence
+rather than a silent truncation.
+**The parity question, answered rather than ignored** the per-engine 30 s is
+AutoTTS's own number and is untouched: the steps of the walk are the same steps.
+What changed is the *aggregate*, which is ours (ScanYield is this app's, 2026-10-07)
+and which could not hold once the engine list grew past six — seven engines at the
+per-engine bound is 210 s, past the old 180 s. So this is not a divergence from
+AutoTTS's behaviour; it is our own bound corrected to its own inputs.
+**Evidence, run rather than argued** `tools/verify/scanyield/run.sh 2000`, with the
+harness extended to make one walk in ten slow but legitimate (every engine takes
+its whole per-engine bound and answers) and to count walks the watchdog cut
+although every read was inside that bound. With the old 180 s: **81 of 2000 walks
+cut** (and the harness's own "watchdog fired with walking time inside the budget"
+line, which used to be impossible, read 81) — FAILED. With the derived budget:
+0 cut — PASS. The harness fails if the old constant ever comes back.
 **Risk** medium, and it goes with J-22.
-**State** PROPOSAL — not coded; needs the scan harness.
+**State** FIXED on this branch, 2026-12-23.
 
 ### J-24 — An 800 ms cache of the foreground package
 **Where** `EasyVoiceTtsService.kt:6914` (`FG_CACHE_MS = 800L`), `:7037-7044`
