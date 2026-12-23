@@ -639,6 +639,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         var state: Int = 0
         var locale: java.util.Locale? = null
         var voiceName: String = ""
+        // WHICH OF THE THREE WAYS CHOSE THIS CLIENT'S VOICE, for the utterance log line: a recorded
+        // voice set by name, the engine's own default name for the language (2026-12-23), or the
+        // language itself (setLanguage). A log then says at a glance whether the name path carries the
+        // load, and the owner's -2 case shows as "by the engine's own default name" after the first
+        // success instead of as a refusal.
+        var voicePath: String = ""
         var localeSet: Boolean = false
         var listenerSet: Boolean = false
         // True while the client in `tts` carries our USAGE_ASSISTANCE_ACCESSIBILITY
@@ -1505,8 +1511,50 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // TextToSpeechService, not on TextToSpeech (docs/jugaad.md J-19), so the official path and
                     // his ear agree here. A language whose voice IS recorded by name still goes through setVoice
                     // above, unchanged.
-                    val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, exact); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    // THE ENGINE'S OWN DEFAULT NAME FOR THIS LANGUAGE, IF ONE IS RECORDED (owner, 2026-12-23:
+                    // setVoice with the engine's own default name, no ranking of ours). setLanguage is the call
+                    // that ASKS an engine for that answer, and on his phone it started answering -2 for a
+                    // language whose voices are there (his 1185 log: -2 nine times in 22 s). The name the first
+                    // success produced is kept with the scan, so from then on the voice is set by NAME and
+                    // setLanguage is not needed for that language again.
+                    val recordedDefault = EngineFinder.knownDefaultVoice(wrapper.rawPkg, locale)
+                    // Re-checked against the voices the scan recorded for this engine before it is used: a name
+                    // from a previous process may be gone (engine updated, voice deleted). A name that is not
+                    // there is not guessed at and nothing is ranked - it falls through to setLanguage, which is
+                    // the documented way to ask.
+                    val recordedVoice = if (recordedDefault != null) EngineFinder.knownVoice(wrapper.rawPkg, recordedDefault) else null
+                    var choseByItsOwnName = false
+                    if (recordedVoice != null) {
+                        val setVoiceResult = try { wrapper.tts?.setVoice(recordedVoice) } catch (_: Exception) { null }
+                        if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
+                            choseByItsOwnName = true
+                            wrapper.localeSet = true; wrapper.loadSucceeded(recordedVoice.locale); wrapper.currentVoice = recordedVoice; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
+                            wrapper.voicePath = "by the engine's own default name"
+                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 4: " + recordedVoice.name + " (the engine's own default for " + locale + ") res=" + setVoiceResult }
+                        } else if (!setVoiceFailed(wrapper, recordedVoice, setVoiceResult)) {
+                            // The client is gone; setLanguage cannot be asked of it either.
+                            choseByItsOwnName = true
+                        }
+                    }
+                    if (!choseByItsOwnName) {
+                        val setLangResult = wrapper.tts?.setLanguage(locale)
+                        if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
+                            languageLoaded(wrapper, locale, exact)
+                            wrapper.voicePath = "by language"
+                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" }
+                            // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
+                            // its own answer chose, and keep the name. getVoice() reads the client's params and
+                            // then the engine's list, so it is asked only when no name is recorded yet - never on
+                            // the speaking path, and never again for this language once the name is held.
+                            if (recordedDefault == null) {
+                                wrapper.currentVoiceKnown = false
+                                val chosen = wrapper.voiceNow()
+                                if (chosen != null && chosen.name.isNotEmpty()) {
+                                    EngineFinder.rememberDefaultVoice(this@EasyVoiceTtsService, wrapper.rawPkg, locale, chosen.name)
+                                }
+                            }
+                        } else setLanguageFailed(wrapper, locale, setLangResult)
+                    }
                 }
             } else if (effectiveVariant != curVoiceName) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Check voice 1" }
@@ -1539,6 +1587,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
                         matchedAVoice = true
                         wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale); wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
+                        wrapper.voicePath = "by name"
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult }
                     } else matchedAVoice = !setVoiceFailed(wrapper, voiceObj, setVoiceResult)
                 }
@@ -1774,6 +1823,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (voiceObj != null) {
             val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
             if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
+                wrapper.voicePath = "by name"
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
                 wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
                 wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale)
@@ -5691,6 +5741,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 "utterance voice: requested=" + wrapper.voiceName.ifEmpty { "*Default" } +
                     " client=" + (wrapper.currentVoice?.name ?: "no voice recorded") +
                     " locale=" + (wrapper.currentVoice?.locale?.toString() ?: "unset") +
+                    " chosen=" + (wrapper.voicePath.ifEmpty { "not chosen yet" }) +
                     " rate=" + finalRate + " pitch=" + finalPitch + " callbackRate=" + callbackRate +
                     " (the engine's own output rate is not readable from a chained client)"
             }

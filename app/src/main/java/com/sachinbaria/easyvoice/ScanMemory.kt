@@ -33,7 +33,12 @@ object ScanMemory {
     private const val VERSION = 1
     data class SavedVoice(val name: String, val locale: Locale, val quality: Int, val latency: Int, val network: Boolean)
     data class Group(val pkg: String, val engineName: String, val locale: Locale, val variants: List<String>)
-    data class Saved(val engines: List<String>, val groups: List<Group>, val voices: Map<String, List<SavedVoice>>)
+    // defaults: the engine's OWN default voice name for one language, as setLanguage answered it,
+    // keyed by EngineFinder.defaultVoiceKey(pkg, locale). Saved beside the voices because it is the
+    // same kind of thing - what an engine told us - and because a new process must not have to ask
+    // again for a name it already has (EasyVoiceTtsService, 2026-12-23).
+    data class Saved(val engines: List<String>, val groups: List<Group>, val voices: Map<String, List<SavedVoice>>,
+                     val defaults: Map<String, String> = emptyMap())
 
     fun encode(saved: Saved): String {
         val root = JSONObject()
@@ -57,6 +62,14 @@ object ScanMemory {
             voices.put(JSONArray().put(pkg).put(rows))
         }
         root.put("voices", voices)
+        // Written only when there is something to write, so a memory from before this existed and a
+        // memory with no names yet are the same bytes - and an older build reading this text simply
+        // never looks for the key. No version bump: nothing here changes the meaning of v1's fields.
+        if (saved.defaults.isNotEmpty()) {
+            val defaults = JSONArray()
+            for ((key, name) in saved.defaults) defaults.put(JSONArray().put(key).put(name))
+            root.put("defaults", defaults)
+        }
         return root.toString()
     }
 
@@ -89,7 +102,13 @@ object ScanMemory {
                 }
                 voices[pair.getString(0)] = list
             }
-            Saved(engines, groups, voices)
+            val defaults = LinkedHashMap<String, String>()
+            val defaultsJson = root.optJSONArray("defaults")
+            if (defaultsJson != null) for (index in 0 until defaultsJson.length()) {
+                val pair = defaultsJson.getJSONArray(index)
+                defaults[pair.getString(0)] = pair.getString(1)
+            }
+            Saved(engines, groups, voices, defaults)
         }
     } catch (_: Exception) { null }
 

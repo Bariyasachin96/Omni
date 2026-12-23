@@ -819,6 +819,36 @@ object EngineFinder {
     // they can have changed. Saved with the scan (ScanMemory), so a new process has
     // them before its own scan.
     @Volatile @JvmStatic var knownVoices: Map<String, List<ScanMemory.SavedVoice>> = emptyMap()
+    // THE ENGINE'S OWN DEFAULT VOICE NAME FOR A LANGUAGE (owner, 2026-12-23: setVoice with the engine's
+    // own default name, no ranking of ours). A client cannot ask for it: TextToSpeech.getDefaultVoice()
+    // answers only for the engine's CLIENT-default language, and getDefaultVoiceNameFor is on
+    // ITextToSpeechService, the engine side (AOSP TextToSpeech 1817-1837). What does answer it is
+    // setLanguage itself: on success it stores the name the engine chose in its own params. So the load
+    // that succeeds BY LANGUAGE records that name here - once per engine and language, one voice-list
+    // marshal in the whole life of the install - and every later load of that language sets THAT name,
+    // which is why a setLanguage that starts refusing (the owner's own log: -2 nine times in 22 s) no
+    // longer costs the language its voice. Saved with the scan, for the same reason the voices are.
+    @Volatile @JvmStatic var defaultVoiceNames: Map<String, String> = emptyMap()
+    @JvmStatic fun defaultVoiceKey(pkg: String, locale: java.util.Locale): String = pkg + "\u0000" + locale.toLanguageTag()
+    @JvmStatic fun knownDefaultVoice(pkg: String, locale: java.util.Locale): String? = defaultVoiceNames[defaultVoiceKey(pkg, locale)]
+    // Main thread, and only from a load that just succeeded by language, so the write is one entry in a
+    // map that is otherwise read-only, then the scan memory written whole by the same writer the scan
+    // uses. The name is re-checked by its CALLER against the recorded voices before it is ever set: a
+    // name from a previous process may be gone, and a gone name falls back to setLanguage.
+    @JvmStatic fun rememberDefaultVoice(app: Context, pkg: String, locale: java.util.Locale, name: String) {
+        val key = defaultVoiceKey(pkg, locale)
+        if (defaultVoiceNames[key] == name) return
+        defaultVoiceNames = LinkedHashMap(defaultVoiceNames).also { it[key] = name }
+        val saved = ScanMemory.Saved(lastScanEngines,
+            lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }
+                .map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants.toList()) },
+            knownVoices, defaultVoiceNames)
+        LangStore.saveScanMemory(app) {
+            val memory = ScanMemory.encode(saved)
+            if (memory == lastSavedMemory) null else { lastSavedMemory = memory; memory }
+        }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "recorded " + pkg + "'s own default voice for " + locale + ": " + name }
+    }
     // A named voice by its name, from a map (owner, 2026-11-20: "jo bhi item mili
     // hai sabhi fix kar do"): every switch to a named voice compared the name
     // with every voice of the engine (Google's ~470), ignoring case, and built a
@@ -862,7 +892,8 @@ object EngineFinder {
     // that opens before that post has run waits for the read and applies it
     // itself (LangStore.ensureLoaded) -- see there for why it must.
     class Restored(val text: String, val engines: List<String>, val groups: List<ScanVoice>,
-                   val voices: Map<String, List<ScanMemory.SavedVoice>>)
+                   val voices: Map<String, List<ScanMemory.SavedVoice>>,
+                   val defaults: Map<String, String> = emptyMap())
     @JvmStatic fun readMemory(app: Context, text: String): Restored? {
         val saved = ScanMemory.decode(text) ?: return null
         val installed = saved.engines.filter { isInstalled(app, it) }.toHashSet()
@@ -870,7 +901,10 @@ object EngineFinder {
         val groups = saved.groups.filter { it.pkg in installed }
             .map { ScanVoice(it.pkg, it.engineName, it.locale, ArrayList(it.variants)) }
         val voices = saved.voices.filterKeys { it in installed }
-        return Restored(text, engines, groups + InAppVoices.rows(app), voices)
+        // A name for an engine that is no longer installed is left out with the rest of that engine's
+        // memory: its key starts with the package and a NUL, so the package is the part before it.
+        val defaults = saved.defaults.filterKeys { it.substringBefore('\u0000') in installed }
+        return Restored(text, engines, groups + InAppVoices.rows(app), voices, defaults)
     }
     // Main thread only. Nothing happens once a scan has been applied in this
     // process -- a fresh result always wins, and a second apply of the same
@@ -880,6 +914,7 @@ object EngineFinder {
         lastScanVoices = restored.groups
         lastScanEngines = restored.engines
         knownVoices = restored.voices
+        defaultVoiceNames = restored.defaults
         lastSavedMemory = restored.text
         scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan from memory: " + restored.engines.size + " engines, " + restored.groups.size + " voice rows" }
@@ -1315,9 +1350,13 @@ object EngineFinder {
             // The result is saved whole, so the next process starts with it in
             // memory. Only the snapshot is taken here (each row's names copied);
             // the JSON is built, compared and written on the write queue.
+            // A name recorded for an engine that is gone goes with it, so the memory does not grow
+            // names for engines the phone no longer has.
+            defaultVoiceNames = defaultVoiceNames.filterKeys { it.substringBefore('\u0000') in surviving }
             val saved = ScanMemory.Saved(lastScanEngines,
                 lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }
-                    .map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants.toList()) }, knownVoices)
+                    .map { ScanMemory.Group(it.pkg, it.engineName, it.locale, it.variants.toList()) },
+                knownVoices, defaultVoiceNames)
             LangStore.saveScanMemory(ctx) {
                 val memory = ScanMemory.encode(saved)
                 if (memory == lastSavedMemory) null else { lastSavedMemory = memory; memory }
