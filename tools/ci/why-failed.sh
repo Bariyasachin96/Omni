@@ -93,6 +93,15 @@ fi
 if grep -qE '^e: |compileDebugKotlin FAILED|compileReleaseKotlin FAILED|Unresolved reference|error: ' "$LOG"; then
   say "REAL: a COMPILE error. Fix the line it names."
   grep -m 20 -E '^e: |error: ' "$LOG" || true
+  # THE LINE THAT NAMES IT GOES IN AN ANNOTATION (2026-12-23). A compile error is the red that matters most
+  # and the one this repository sees most often, and the ::warning above carries none of it: run 51271662627's
+  # "App compiles" job published only "gradlew failed for a real reason" while the `e:` line sat in a log that
+  # needs admin rights to download. Three lines is enough to name a file, a line and a symbol.
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    msg=$(grep -m 3 -E '^e: |error: ' "$LOG" | cut -c1-300 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' |
+          awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+    [ -n "$msg" ] && echo "::error title=compile error::$msg"
+  fi
   exit 0
 fi
 
