@@ -1,0 +1,4 @@
+# The catalogue's two scripts talk to the Hub through its own client rather than
+# a hand-written HTTP path: it lists a repository tree page by page and reads a
+# file through the cache and hashing the uploads used.
+huggingface_hub>=2.0

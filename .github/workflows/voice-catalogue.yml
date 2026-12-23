@@ -1,0 +1,56 @@
+# THE APP'S VOICE CATALOGUE, AGAINST THE FILES IT POINTS AT (2026-12-23).
+#
+# Every entry in app/src/main/assets/piper/voices.json is a download for every
+# user who picks that voice, and the files are not in this repository: they are
+# in huggingface.co/sachinbaria/easyvoice. A file deleted there, replaced, or
+# re-uploaded with a different hash breaks that voice's download on every phone,
+# and nothing in this repository would notice. So this job asks the repository
+# itself, for all 193 voices, and fails on any entry whose file is missing or
+# whose size or sha256 is not the file's.
+#
+# IT RUNS ON A SCHEDULE AS WELL AS ON A PUSH because the thing it checks changes
+# without a commit here: the weekly run is what catches a file moved or replaced
+# on the Hub. A push to the catalogue, the manifest, the parser or this harness
+# runs it too, because that is the commit that can break an entry.
+name: voice catalogue
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'app/src/main/assets/piper/voices.json'
+      - 'app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt'
+      - 'tools/verify/ttslatency/fp16-manifest.json'
+      - 'tools/verify/voicecatalogue/**'
+      - '.github/workflows/voice-catalogue.yml'
+  schedule:
+    # Weekly, Monday 03:17 UTC: the Hub is the thing that can change quietly.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-catalogue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          # 21, as the other jobs use: the harness asks kotlinc for -jvm-target 17.
+          java-version: '21'
+      # kotlinc and the app's compile tools, from the version catalog.
+      - name: the harnesses' tools
+        run: bash tools/bootstrap.sh --harness-tools
+      # huggingface_hub, the Hub's own client (tools/verify/voicecatalogue/requirements.txt).
+      - name: the python package the catalogue harness needs
+        run: python3 -m pip install --quiet -r tools/verify/voicecatalogue/requirements.txt
+      - name: every entry against the repository, and the app's parser on the asset
+        run: bash tools/verify/voicecatalogue/run.sh

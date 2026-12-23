@@ -1,8 +1,16 @@
 # Hosting the float16 voices
 
-Everything here is prepared and nothing is uploaded. The destination is
-`sachinbaria/easyvoice`, folder `piper-voices/`; this file says exactly what goes
-where.
+**UPLOADED, AND THE APP NOW READS FROM IT (2026-12-23).** The 193 voices are in
+`sachinbaria/easyvoice`, folder `piper-voices/`, and the app's catalogue points at
+them and at nothing else: `app/src/main/assets/piper/voices.json`, built by
+`tools/verify/voicecatalogue/make.py` from `fp16-manifest.json`, with each
+entry's model size and sha256 taken from the manifest and each config's from the
+file itself. The old sources (rhasspy's catalogue, the fp16 collection, the four
+pinned singles) are gone from the code, not kept as a fallback, on the owner's
+word ("the catalogue should not keep the old one, why would we; we keep ours").
+What that costs, and what is deliberately still not ours, is at the end of this
+file. Everything below was written before the upload and is kept as the record of
+how the folder was laid out.
 
 ## What is ready
 
@@ -108,8 +116,8 @@ so it is not proposed here.
 
 ## What is not decided, and what this file does not do
 
-- Whether to host all 193 voices or a subset. The three Hindi voices and the 41
-  English ones are the ones he uses; the rest are the catalogue's.
+- ~~Whether to host all 193 voices or a subset.~~ All 193 were uploaded and all
+  193 are in the catalogue (2026-12-23).
 - Licences, and this is the one that should be settled before the first upload.
   Each voice's own MODEL_CARD states its licence and that is what
   `fp16-manifest.json` records, with `fp16licences.py` reading it: 158 voices
@@ -119,5 +127,39 @@ so it is not proposed here.
   non-commercial or vendor-licensed. Redistribution is a question for those terms,
   not for this harness, and the folder's README lists the licence against every
   voice so the boundary with the rest of the repository is visible.
-- Nothing was uploaded, no download source or catalogue entry was changed, and
-  the app does not know these files exist.
+- ~~Nothing was uploaded, no download source or catalogue entry was changed, and
+  the app does not know these files exist.~~ All three changed on 2026-12-23.
+
+## What shipped, and the two things that are still not ours
+
+The catalogue is one asset in the APK (`app/src/main/assets/piper/voices.json`,
+247 KB, 227 voices), and `PiperVoices.loadCatalog` reads it instead of the
+network. 227 = the 193 converted here + the 34 voices rhasspy does not publish
+that the fp16 collection publishes already in float16 (2026-12-23, second half of
+the same day): for those the converter found nothing to convert -- its output was
+byte-identical to its input -- so they were copied, checked against the
+publisher's own md5 and size, run through ONNX Runtime, and uploaded in the same
+layout. The 35th, `fa_IR-haaniye-low`, is NOT added: ONNX Runtime refuses it with
+INVALID_GRAPH (the same refusal the app's own runtime recorded for it), so it is
+a voice that cannot speak, and offering it would be a download that ends in "this
+voice cannot be used". Persian has no voice until a working model exists. `tools/verify/voicecatalogue/run.sh` checks every entry against the Hub
+itself -- each model's size and sha256 as the Hub records them, each config
+downloaded and hashed -- and fails on a missing file, a wrong size, a wrong hash,
+a voice dropped, a voice invented, or a file in the folder that no entry names;
+`parse.sh` beside it compiles the app's own parser and reads the asset with it.
+The workflow `.github/workflows/voice-catalogue.yml` runs both on a push and
+weekly, because the folder can change without a commit here.
+
+TWO THINGS ARE DELIBERATELY NOT OURS, and both are for the owner to decide:
+
+- **The recordings.** Preview plays the recording the voice's publisher
+  publishes (rhasspy's `samples/speaker_<id>.mp3`, and each single voice's own
+  sample). No recording was converted or uploaded, so making them ours is a
+  second upload: about 2,969 files, one per speaker of every voice, because the
+  app lets a speaker of a many-speaker voice be previewed on its own and one
+  file for all of them would preview a speaker nobody chose. Until then the
+  catalogue says where each recording is, and Preview works exactly as it did.
+- ~~The 35 voices only the fp16 collection had.~~ 34 of them are ours now
+  (2026-12-23): copied from the collection, verified by its own md5 and size,
+  uploaded, and in the catalogue. The 35th, `fa_IR-haaniye-low`, is refused by
+  ONNX Runtime (INVALID_GRAPH) and is left out rather than shipped broken.

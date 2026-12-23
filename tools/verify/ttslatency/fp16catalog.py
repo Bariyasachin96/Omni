@@ -109,7 +109,9 @@ def main():
             jobs.append({
                 'key': e['key'], 'quality': e.get('quality'), 'speakers': e.get('speakers', 1),
                 'language': e.get('language'), 'catalogPath': e['url'].split('/resolve/')[-1],
-                'url': e['url'], 'bytes': e.get('bytes'), 'md5': None, 'sha256': e.get('sha256'),
+                # An extra voice's catalogue publishes its md5 as the rhasspy one does;
+                # checking it is what proves the file we converted is the file it names.
+                'url': e['url'], 'bytes': e.get('bytes'), 'md5': e.get('md5'), 'sha256': e.get('sha256'),
             })
     if args.limit:
         jobs = jobs[:args.limit]

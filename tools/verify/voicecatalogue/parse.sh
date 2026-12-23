@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# THE APP'S OWN PARSER ON THE CATALOGUE IT SHIPS (2026-12-23).
+# check.py proves the catalogue's DATA against the repository; this proves the
+# APP reads it. The catalogue is one asset and every entry in it is a row a user
+# can download, so the failure that matters here is a voice the parser drops or
+# reads wrongly - an entry with a key it refuses, a language it cannot read, a
+# preview it cannot address - which no amount of checking the JSON from outside
+# would catch. gen.py lifts parseEntry, parseCatalog, speakable, the locale and
+# the preview out of PiperVoices.kt and compiles them, so the day that code
+# moves this stops compiling instead of testing a copy.
+#   parse.sh                 build and run
+#   EV_COMPILE_ONLY=1        build only (tools/ci/harness-compile.sh)
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-voicecatalogue-parse
+# org.json, the reference implementation, not the vaadin android-json jar the
+# other harnesses fetch: its JSONObject.keys() is an Iterator<String>, which is
+# what Android's own org.json returns and what the lifted code iterates. The
+# vaadin jar returns Iterator<?>, so every key would need a cast the app does
+# not have, and the harness would be compiling something the app does not.
+JSON=$ROOT/tools/.cache/json-20250107.jar
+if [ ! -s "$JSON" ]; then
+  mkdir -p "$(dirname "$JSON")"
+  curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/org/json/json/20250107/json-20250107.jar \
+    || { rm -f "$JSON"; echo "could not fetch org.json"; exit 1; }
+fi
+rm -rf "$WORK"; mkdir -p "$WORK"
+python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$WORK/PV.kt"
+"$KOTLINC" -nowarn -cp "$JSON" "$WORK/PV.kt" "$HERE/Uri.kt" "$HERE/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 |
+  grep -v -e '^warning' -e '^Picked up' || true
+[ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+
+ASSET=$ROOT/app/src/main/assets/piper/voices.json
+MANIFEST=$ROOT/tools/verify/ttslatency/fp16-manifest.json
+run() {
+  java -cp "$WORK/check.jar:$JSON" DriverKt "$1" "$MANIFEST" 2>&1 |
+    grep -v -e JAVA_TOOL -e _JAVA_OPTIONS
+}
+
+# THE HARNESS MUST BE ABLE TO FAIL (owner: "the evidence has to be a check that
+# would catch a wrong entry"). Four catalogues the app would read wrongly, and
+# each one has to be caught; one that is not means the checks above prove
+# nothing. EV_NEG names a single fault for a run that is meant to be red.
+if [ -n "${EV_NEG:-}" ]; then
+  python3 "$HERE/break.py" "$ASSET" "$WORK/broken.json" "$EV_NEG"
+  if run "$WORK/broken.json" >/dev/null; then echo "EV_NEG=$EV_NEG was not caught"; exit 1; fi
+  echo "EV_NEG=$EV_NEG caught, as it must be"
+  exit 0
+fi
+
+run "$ASSET" || exit 1
+for neg in drop hash base preview; do
+  python3 "$HERE/break.py" "$ASSET" "$WORK/broken-$neg.json" "$neg"
+  if run "$WORK/broken-$neg.json" >/dev/null; then echo "FAIL: $neg was not caught"; exit 1; fi
+done
+echo "ok: 4 deliberate faults, all caught"

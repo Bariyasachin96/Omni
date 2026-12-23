@@ -40,8 +40,8 @@ import kotlinx.coroutines.withContext
 //
 //  Three dropdowns, chosen in order -- a language, then one of its voices, then
 //  one of that voice's qualities (each quality is its own download, its size
-//  shown with it) -- and two buttons: Preview plays the recording rhasspy
-//  publishes of the voice (streamed, nothing kept), Download fetches the voice
+//  shown with it) -- and two buttons: Preview plays the recording the voice's
+//  publisher publishes of it (streamed, nothing kept), Download fetches the voice
 //  (Cancel while it runs, Delete once it is on the phone). A downloaded voice
 //  appears for its language in System voice configuration, beside the other
 //  engines' voices, the next time the main screen shows (EngineFinder.

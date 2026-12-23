@@ -1796,8 +1796,8 @@ recall put back) and its existing asked-for-recall negative moves to the new lin
 ## 46. A Piper voice is spoken in this process and is never an engine client
 
 Owner, 2026-11-25 (*"inbuild hi Rakhna Hai ... more option ke andar Jo download Piper voices ... Koi compiler app
-Kuchh Bhi Nahin ... ek hi app Mein Sab Kuchh"*). The inbuilt Piper voices (rhasspy's piper-voices, downloaded on
-the phone) are kept under the engine name `PiperVoices.ENGINE`, which is **no installed package**. They are voice
+Kuchh Bhi Nahin ... ek hi app Mein Sab Kuchh"*). The inbuilt Piper voices (our own float16 copies of Piper's voices,
+downloaded on the phone from huggingface.co/sachinbaria/easyvoice) are kept under the engine name `PiperVoices.ENGINE`, which is **no installed package**. They are voice
 rows like any engine's (EngineFinder adds them to every scan result and to the saved scan's restore), a language is
 set up on one in Voice setup, and the service speaks it itself (`loadVoice` -> `loadPiper` sets `piperChoice`;
 `speakChunk` hands the chunk to `PiperEngine` with the same id, listener, commit, rate, pitch and volume an engine's
@@ -1850,6 +1850,34 @@ because a "high" voice's decoder reaches further (en_US-lessac-high: 12 -> 1.6e-
 **Every voice, each once (same day):** the catalog is rhasspy's, then the voices only the fp16 collection has, then
 four single voices pinned to a commit (Gujarati Nita and Arjun, Odia Ananya, Filipino); a key is taken from the
 first source that has it. A voice with several speakers is one variant per speaker (`<key>#<id>`, the sid given).
+
+**THE CATALOGUE IS OURS, AND IT SHIPS IN THE APK (2026-12-23, replacing the three sources above).** Owner, 2026-12-23,
+asked whether the old source should stay as an option: *"the catalogue should not keep the old one, why would we; we
+keep ours"*. The list is now ONE asset, `app/src/main/assets/piper/voices.json`, built by
+`tools/verify/voicecatalogue/make.py` from `tools/verify/ttslatency/fp16-manifest.json` and read by
+`PiperVoices.loadCatalog` -- nothing about it is fetched at run time, so a first launch cannot fail for want of a
+catalogue. 227 voices, each two files in `huggingface.co/sachinbaria/easyvoice/piper-voices`: the weight-only float16
+model and its config unchanged, named `<key>.fp16.onnx` and `<key>.fp16.onnx.json`, with the byte size and sha256 the
+download is checked by. The old sources are gone from the code, not kept as a fallback, and with them the 35 voices
+only the fp16 collection had (Dii and Miro in eight languages, Polish, Turkish, Persian, and six more Spanish,
+Portuguese, French, Italian and Dutch voices) were gone for a few hours: 34 of them were brought back the same day by
+copying the collection's own float16 files (already float16 as published, so nothing to convert), checking each
+against the publisher's md5 and size, and running each through ONNX Runtime. The 35th, `fa_IR-haaniye-low`, is refused
+by ONNX Runtime with INVALID_GRAPH -- the refusal this file already records for it -- so it is left out rather than
+offered as a voice that cannot speak. The 8 voices the app cannot speak
+(their own phonemizers) stay in the asset and are still filtered out of the list, so a later conversion is one line of
+data and not a second catalogue. Preview still plays the recording its publisher publishes -- a recording was never
+converted or uploaded, and one file for a voice of many speakers would preview a speaker nobody chose -- and the
+catalogue carries that address per voice.
+
+**Proof:** `tools/verify/voicecatalogue/run.sh` checks every entry against the repository itself (Hugging Face's own
+record of each file's size and sha256, each config downloaded and hashed) and fails on a missing file, a wrong size, a
+wrong hash, a voice dropped, a voice invented, or a file in the repository that no entry names -- then puts nine
+deliberate faults into a copy and requires all nine to be caught. `tools/verify/voicecatalogue/parse.sh` lifts
+`parseEntry`, `parseCatalog`, `speakable` and the preview out of `PiperVoices.kt`, compiles them, and reads the asset
+with the app's own parser: 193 entries parsed, 185 offered, each with two files, a size, a sha256, our base and an
+absolute preview, and each marker reading back as the same voice -- then breaks the catalogue four ways and requires
+each to fail.
 
 **Proof (streaming):** `tools/verify/piper/run.sh` section 3 -- `PiperSplit` on seven voices of every shape (medium
 with If nodes and an old export's names, low, x_low and medium with sid, high, a float16 voice, a single Gujarati

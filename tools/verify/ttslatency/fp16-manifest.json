@@ -107,6 +107,81 @@
   "speakers": 1,
   "status": "converted"
  },
+ "ar_JO-sa_dii-high": {
+  "catalogPath": "ar/ar_JO/sa_dii/high/ar_JO-sa_dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31818144,
+   "file": "ar_JO-sa_dii-high.onnx",
+   "sha256": "ef8d7f3a6160c0394452ab65a20a9dc5f088374ed0f6f5f25effe328b4143be7"
+  },
+  "fp32": {
+   "bytes": 31818144,
+   "md5": "d6cafa3a2f62b902c0376b9f3a81e8a7",
+   "sha256": "ef8d7f3a6160c0394452ab65a20a9dc5f088374ed0f6f5f25effe328b4143be7"
+  },
+  "key": "ar_JO-sa_dii-high",
+  "language": "ar_JO",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "ar/ar_JO/sa_dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "ar_JO-sa_miro-high": {
+  "catalogPath": "ar/ar_JO/sa_miro/high/ar_JO-sa_miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31818144,
+   "file": "ar_JO-sa_miro-high.onnx",
+   "sha256": "c5c923ac5f60a017645faf3bdc638136c67ff1f9ed1ba22ca3aa8c5b6928cced"
+  },
+  "fp32": {
+   "bytes": 31818144,
+   "md5": "aab12c967d55c166f18b85568188cde7",
+   "sha256": "c5c923ac5f60a017645faf3bdc638136c67ff1f9ed1ba22ca3aa8c5b6928cced"
+  },
+  "key": "ar_JO-sa_miro-high",
+  "language": "ar_JO",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "ar/ar_JO/sa_miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "ar_JO-sa_miro_v2-high": {
+  "catalogPath": "ar/ar_JO/sa_miro_v2/high/ar_JO-sa_miro_v2-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31818144,
+   "file": "ar_JO-sa_miro_v2-high.onnx",
+   "sha256": "91cc047e07a74d91c6f0424e7fd2b54ca38034acdf93c01c28c8c1985bc40b01"
+  },
+  "fp32": {
+   "bytes": 31818144,
+   "md5": "8af26a6df7ae9bcd6f207bdec7584b60",
+   "sha256": "91cc047e07a74d91c6f0424e7fd2b54ca38034acdf93c01c28c8c1985bc40b01"
+  },
+  "key": "ar_JO-sa_miro_v2-high",
+  "language": "ar_JO",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "ar/ar_JO/sa_miro_v2/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "bg_BG-dimitar-medium": {
   "catalogPath": "bg/bg_BG/dimitar/medium/bg_BG-dimitar-medium.onnx",
   "fp16": {
@@ -404,6 +479,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "de_DE-dii-high": {
+  "catalogPath": "de/de_DE/dii/high/de_DE-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854240,
+   "file": "de_DE-dii-high.onnx",
+   "sha256": "7d27e348a6ac435fe7dee087fdd2935f96a4e22101e2d55504897e6fff7ab0f6"
+  },
+  "fp32": {
+   "bytes": 31854240,
+   "md5": "1324e35f3060d0689b61fe861fe57cd8",
+   "sha256": "7d27e348a6ac435fe7dee087fdd2935f96a4e22101e2d55504897e6fff7ab0f6"
+  },
+  "key": "de_DE-dii-high",
+  "language": "de_DE",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "de/de_DE/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "de_DE-eva_k-x_low": {
   "catalogPath": "de/de_DE/eva_k/x_low/de_DE-eva_k-x_low.onnx",
   "fp16": {
@@ -511,6 +611,31 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "de_DE-miro-high": {
+  "catalogPath": "de/de_DE/miro/high/de_DE-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854240,
+   "file": "de_DE-miro-high.onnx",
+   "sha256": "d6da68ec8a45d79db17f71754a66c2fde68f50a1c9e16d0b396c4d444041b969"
+  },
+  "fp32": {
+   "bytes": 31854240,
+   "md5": "22d26ebf2dc4afef4cf77623c4d1f0c4",
+   "sha256": "d6da68ec8a45d79db17f71754a66c2fde68f50a1c9e16d0b396c4d444041b969"
+  },
+  "key": "de_DE-miro-high",
+  "language": "de_DE",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "de/de_DE/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "de_DE-mls-medium": {
   "catalogPath": "de/de_DE/mls/medium/de_DE-mls-medium.onnx",
@@ -944,6 +1069,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "en_GB-dii-high": {
+  "catalogPath": "en/en_GB/dii/high/en_GB-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854258,
+   "file": "en_GB-dii-high.onnx",
+   "sha256": "3554948ad013b8e6e6df00133e0f7e90b24ebf65fb85d5081dda5a959accae6a"
+  },
+  "fp32": {
+   "bytes": 31854258,
+   "md5": "14584eeaf324415b13254c814bbbe0d6",
+   "sha256": "3554948ad013b8e6e6df00133e0f7e90b24ebf65fb85d5081dda5a959accae6a"
+  },
+  "key": "en_GB-dii-high",
+  "language": "en_GB",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "en/en_GB/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "en_GB-jenny_dioco-medium": {
   "catalogPath": "en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx",
   "fp16": {
@@ -970,6 +1120,31 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "en_GB-miro-high": {
+  "catalogPath": "en/en_GB/miro/high/en_GB-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854258,
+   "file": "en_GB-miro-high.onnx",
+   "sha256": "47f234605ae547432586ef3f18d982f60521c6665f7d78bfc360ab3022ad7f24"
+  },
+  "fp32": {
+   "bytes": 31854258,
+   "md5": "4d6dab7d40e06ff2212184ec569c608d",
+   "sha256": "47f234605ae547432586ef3f18d982f60521c6665f7d78bfc360ab3022ad7f24"
+  },
+  "key": "en_GB-miro-high",
+  "language": "en_GB",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "en/en_GB/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "en_GB-northern_english_male-medium": {
   "catalogPath": "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx",
@@ -1078,6 +1253,31 @@
   "quality": "medium",
   "speakers": 28,
   "status": "converted"
+ },
+ "en_GB-southern_english_male-medium": {
+  "catalogPath": "en/en_GB/southern_english_male/medium/en_GB-southern_english_male-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 39373386,
+   "file": "en_GB-southern_english_male-medium.onnx",
+   "sha256": "d189924320564b9340892dc0059d1434504dbf1640d7caf5fa00ad48b408d993"
+  },
+  "fp32": {
+   "bytes": 39373386,
+   "md5": "aedd7c63aac4448628caeb4dc4587367",
+   "sha256": "d189924320564b9340892dc0059d1434504dbf1640d7caf5fa00ad48b408d993"
+  },
+  "key": "en_GB-southern_english_male-medium",
+  "language": "en_GB",
+  "license": {
+   "licenceId": "Apache-2.0",
+   "status": "stated",
+   "value": "Apache-2.0"
+  },
+  "preview": "en/en_GB/southern_english_male/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 8,
+  "status": "already-fp16"
  },
  "en_GB-vctk-medium": {
   "catalogPath": "en/en_GB/vctk/medium/en_GB-vctk-medium.onnx",
@@ -1727,6 +1927,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "en_US-miro-high": {
+  "catalogPath": "en/en_US/miro/high/en_US-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854248,
+   "file": "en_US-miro-high.onnx",
+   "sha256": "d03e9e430237190737ccc4f91bbd225bf721a3c4a96f7dd6570c46908cd77b62"
+  },
+  "fp32": {
+   "bytes": 31854248,
+   "md5": "c92a4aedbc592150eb05bff6c185d0cd",
+   "sha256": "d03e9e430237190737ccc4f91bbd225bf721a3c4a96f7dd6570c46908cd77b62"
+  },
+  "key": "en_US-miro-high",
+  "language": "en_US",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "en/en_US/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "en_US-norman-medium": {
   "catalogPath": "en/en_US/norman/medium/en_US-norman-medium.onnx",
   "fp16": {
@@ -1943,6 +2168,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "es_ES-carlfm-x_low": {
+  "catalogPath": "es/es_ES/carlfm/x_low/es_ES-carlfm-x_low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 18166307,
+   "file": "es_ES-carlfm-x_low.onnx",
+   "sha256": "cb5c35a6fd9ea53bcdb79aa6adf0ab8b6ec87ec85d29b46779ce018cb6dddb5e"
+  },
+  "fp32": {
+   "bytes": 18166307,
+   "md5": "37792df253dcff54b42e720ec61ac9ac",
+   "sha256": "cb5c35a6fd9ea53bcdb79aa6adf0ab8b6ec87ec85d29b46779ce018cb6dddb5e"
+  },
+  "key": "es_ES-carlfm-x_low",
+  "language": "es_ES",
+  "license": {
+   "licenceId": "MIT",
+   "status": "stated",
+   "value": "MIT"
+  },
+  "preview": "es/es_ES/carlfm/x_low/sample.mp3",
+  "quality": "x_low",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "es_ES-davefx-medium": {
   "catalogPath": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
   "fp16": {
@@ -1969,6 +2219,81 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "es_ES-miro-high": {
+  "catalogPath": "es/es_ES/miro/high/es_ES-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854242,
+   "file": "es_ES-miro-high.onnx",
+   "sha256": "ed5ff00a6cb749fa6798ef739f558d27dc0358666121685efd593b9ae97def74"
+  },
+  "fp32": {
+   "bytes": 31854242,
+   "md5": "a77696ac0c9661af5851f3020204165e",
+   "sha256": "ed5ff00a6cb749fa6798ef739f558d27dc0358666121685efd593b9ae97def74"
+  },
+  "key": "es_ES-miro-high",
+  "language": "es_ES",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "es/es_ES/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "es_ES-mls_10246-low": {
+  "catalogPath": "es/es_ES/mls_10246/low/es_ES-mls_10246-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "es_ES-mls_10246-low.onnx",
+   "sha256": "06dc43dd29fd9fad4a465b4676a1be29daf600a7851a0a1b06cf89170bae904c"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "ae736b384a8f50e41483842ba38bc8cf",
+   "sha256": "06dc43dd29fd9fad4a465b4676a1be29daf600a7851a0a1b06cf89170bae904c"
+  },
+  "key": "es_ES-mls_10246-low",
+  "language": "es_ES",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "es/es_ES/mls_10246/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "es_ES-mls_9972-low": {
+  "catalogPath": "es/es_ES/mls_9972/low/es_ES-mls_9972-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "es_ES-mls_9972-low.onnx",
+   "sha256": "363524705361206d265402d8d3725b273e307ec727e84bad331f67d4b3eceec4"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "5ee5a7293f40bdca8690ce861b60c25d",
+   "sha256": "363524705361206d265402d8d3725b273e307ec727e84bad331f67d4b3eceec4"
+  },
+  "key": "es_ES-mls_9972-low",
+  "language": "es_ES",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "es/es_ES/mls_9972/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "es_ES-sharvard-medium": {
   "catalogPath": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
@@ -2402,6 +2727,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "fr_FR-miro-high": {
+  "catalogPath": "fr/fr_FR/miro/high/fr_FR-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854240,
+   "file": "fr_FR-miro-high.onnx",
+   "sha256": "689562623b973b00f63f24ce542c56cbf5d5b5c3634191b29d0bbdf5e521f99b"
+  },
+  "fp32": {
+   "bytes": 31854240,
+   "md5": "10b3ea9ee31d89ef35db9fcbc8f22cc5",
+   "sha256": "689562623b973b00f63f24ce542c56cbf5d5b5c3634191b29d0bbdf5e521f99b"
+  },
+  "key": "fr_FR-miro-high",
+  "language": "fr_FR",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "fr/fr_FR/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "fr_FR-mls-medium": {
   "catalogPath": "fr/fr_FR/mls/medium/fr_FR-mls-medium.onnx",
   "fp16": {
@@ -2428,6 +2778,31 @@
   "quality": "medium",
   "speakers": 125,
   "status": "converted"
+ },
+ "fr_FR-mls_1840-low": {
+  "catalogPath": "fr/fr_FR/mls_1840/low/fr_FR-mls_1840-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "fr_FR-mls_1840-low.onnx",
+   "sha256": "0a4a10307acaa16966248f1a336b4185d1c194cea1e4a0a385fc7c77405119f4"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "568bce9fce5271803ff549d267d942f7",
+   "sha256": "0a4a10307acaa16966248f1a336b4185d1c194cea1e4a0a385fc7c77405119f4"
+  },
+  "key": "fr_FR-mls_1840-low",
+  "language": "fr_FR",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "fr/fr_FR/mls_1840/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "fr_FR-siwis-low": {
   "catalogPath": "fr/fr_FR/siwis/low/fr_FR-siwis-low.onnx",
@@ -2997,6 +3372,56 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "it_IT-dii-high": {
+  "catalogPath": "it/it_IT/dii/high/it_IT-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854242,
+   "file": "it_IT-dii-high.onnx",
+   "sha256": "fdf70349646547891b79853769b8c63aec38a1d6c0620da284919a3ce5849b05"
+  },
+  "fp32": {
+   "bytes": 31854242,
+   "md5": "192b97d7a8172066c7ea11f6e226e92b",
+   "sha256": "fdf70349646547891b79853769b8c63aec38a1d6c0620da284919a3ce5849b05"
+  },
+  "key": "it_IT-dii-high",
+  "language": "it_IT",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "it/it_IT/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "it_IT-miro-high": {
+  "catalogPath": "it/it_IT/miro/high/it_IT-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854242,
+   "file": "it_IT-miro-high.onnx",
+   "sha256": "fdd3e321139d69531b0f96bed9aa51693f792bbb1928c3b2f61a7c14c50cc57c"
+  },
+  "fp32": {
+   "bytes": 31854242,
+   "md5": "587b0bc3451e67920df4226c2e1be3a5",
+   "sha256": "fdd3e321139d69531b0f96bed9aa51693f792bbb1928c3b2f61a7c14c50cc57c"
+  },
+  "key": "it_IT-miro-high",
+  "language": "it_IT",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "it/it_IT/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "it_IT-paola-medium": {
   "catalogPath": "it/it_IT/paola/medium/it_IT-paola-medium.onnx",
@@ -3808,6 +4233,56 @@
   "speakers": 1,
   "status": "converted"
  },
+ "nl_NL-dii-high": {
+  "catalogPath": "nl/nl_NL/dii/high/nl_NL-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854238,
+   "file": "nl_NL-dii-high.onnx",
+   "sha256": "f29dccb14adc44d6f7bc6d19edf05a1993ed9191a330982fd614f53ab59b9e5f"
+  },
+  "fp32": {
+   "bytes": 31854238,
+   "md5": "a4b452abb75a7ba57b44cd5ce6e2857e",
+   "sha256": "f29dccb14adc44d6f7bc6d19edf05a1993ed9191a330982fd614f53ab59b9e5f"
+  },
+  "key": "nl_NL-dii-high",
+  "language": "nl_NL",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "nl/nl_NL/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "nl_NL-miro-high": {
+  "catalogPath": "nl/nl_NL/miro/high/nl_NL-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31854238,
+   "file": "nl_NL-miro-high.onnx",
+   "sha256": "56d3731e4f8822a60d0a8b1b1360d5ff80e545dac853b95120e4a8b6ded531e4"
+  },
+  "fp32": {
+   "bytes": 31854238,
+   "md5": "c1201f593caebad41cc4c8139b05c276",
+   "sha256": "56d3731e4f8822a60d0a8b1b1360d5ff80e545dac853b95120e4a8b6ded531e4"
+  },
+  "key": "nl_NL-miro-high",
+  "language": "nl_NL",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "nl/nl_NL/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "nl_NL-mls-medium": {
   "catalogPath": "nl/nl_NL/mls/medium/nl_NL-mls-medium.onnx",
   "fp16": {
@@ -3834,6 +4309,56 @@
   "quality": "medium",
   "speakers": 52,
   "status": "converted"
+ },
+ "nl_NL-mls_5809-low": {
+  "catalogPath": "nl/nl_NL/mls_5809/low/nl_NL-mls_5809-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "nl_NL-mls_5809-low.onnx",
+   "sha256": "0bf4cd0dab6cca1903479d442f90ff1df1a2768072be1007d6b41b50e1e55ef7"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "84d958eeae4736a83fa3cb89c1eabb3a",
+   "sha256": "0bf4cd0dab6cca1903479d442f90ff1df1a2768072be1007d6b41b50e1e55ef7"
+  },
+  "key": "nl_NL-mls_5809-low",
+  "language": "nl_NL",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "nl/nl_NL/mls_5809/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "nl_NL-mls_7432-low": {
+  "catalogPath": "nl/nl_NL/mls_7432/low/nl_NL-mls_7432-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "nl_NL-mls_7432-low.onnx",
+   "sha256": "1f56873d044f7eb4d43331cc89688749b040e2d3f4bed8c8997e15a8397bc1ba"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "05a0379b3a7eb87265f4560c48f474b1",
+   "sha256": "1f56873d044f7eb4d43331cc89688749b040e2d3f4bed8c8997e15a8397bc1ba"
+  },
+  "key": "nl_NL-mls_7432-low",
+  "language": "nl_NL",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "nl/nl_NL/mls_7432/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "nl_NL-pim-medium": {
   "catalogPath": "nl/nl_NL/pim/medium/nl_NL-pim-medium.onnx",
@@ -3971,6 +4496,31 @@
   "speakers": 1,
   "status": "converted"
  },
+ "pl_PL-bass-high": {
+  "catalogPath": "pl/pl_PL/bass/high/pl_PL-bass-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 57967754,
+   "file": "pl_PL-bass-high.onnx",
+   "sha256": "7f129d2f605cb3625a877299bb2783897fbfa2b4c18012c090fa713eb14c003e"
+  },
+  "fp32": {
+   "bytes": 57967754,
+   "md5": "a797ed0641c029bb361f108e2b553002",
+   "sha256": "7f129d2f605cb3625a877299bb2783897fbfa2b4c18012c090fa713eb14c003e"
+  },
+  "key": "pl_PL-bass-high",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "Apache-2.0",
+   "status": "stated",
+   "value": "Apache-2.0"
+  },
+  "preview": "pl/pl_PL/bass/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "pl_PL-darkman-medium": {
   "catalogPath": "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx",
   "fp16": {
@@ -4025,6 +4575,56 @@
   "speakers": 1,
   "status": "converted"
  },
+ "pl_PL-jarvis_wg_glos-medium": {
+  "catalogPath": "pl/pl_PL/jarvis_wg_glos/medium/pl_PL-jarvis_wg_glos-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31845647,
+   "file": "pl_PL-jarvis_wg_glos-medium.onnx",
+   "sha256": "2b254fa30aafbc29d054e4f4a3d3c8e675718b706a3ec84e0a320d73b0e807b7"
+  },
+  "fp32": {
+   "bytes": 31845647,
+   "md5": "f380a8d2acff4bbb86bc2858b49fba2e",
+   "sha256": "2b254fa30aafbc29d054e4f4a3d3c8e675718b706a3ec84e0a320d73b0e807b7"
+  },
+  "key": "pl_PL-jarvis_wg_glos-medium",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "MIT",
+   "status": "stated",
+   "value": "MIT"
+  },
+  "preview": "pl/pl_PL/jarvis_wg_glos/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pl_PL-justyna_wg_glos-medium": {
+  "catalogPath": "pl/pl_PL/justyna_wg_glos/medium/pl_PL-justyna_wg_glos-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31845647,
+   "file": "pl_PL-justyna_wg_glos-medium.onnx",
+   "sha256": "9892bfa0f3a29377723e42c1d5787869970b057a2520b58259ed3be57c8e0016"
+  },
+  "fp32": {
+   "bytes": 31845647,
+   "md5": "096205ddafcb83f22ac97ef17a0ec327",
+   "sha256": "9892bfa0f3a29377723e42c1d5787869970b057a2520b58259ed3be57c8e0016"
+  },
+  "key": "pl_PL-justyna_wg_glos-medium",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "MIT",
+   "status": "stated",
+   "value": "MIT"
+  },
+  "preview": "pl/pl_PL/justyna_wg_glos/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "pl_PL-mc_speech-medium": {
   "catalogPath": "pl/pl_PL/mc_speech/medium/pl_PL-mc_speech-medium.onnx",
   "fp16": {
@@ -4052,6 +4652,81 @@
   "speakers": 1,
   "status": "converted"
  },
+ "pl_PL-meski_wg_glos-medium": {
+  "catalogPath": "pl/pl_PL/meski_wg_glos/medium/pl_PL-meski_wg_glos-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31845647,
+   "file": "pl_PL-meski_wg_glos-medium.onnx",
+   "sha256": "c824a06686949a704a48075c21d86741681c8e6f4f413019a25743514487da43"
+  },
+  "fp32": {
+   "bytes": 31845647,
+   "md5": "da142cd70a890e606e53fbc15156587d",
+   "sha256": "c824a06686949a704a48075c21d86741681c8e6f4f413019a25743514487da43"
+  },
+  "key": "pl_PL-meski_wg_glos-medium",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "MIT",
+   "status": "stated",
+   "value": "MIT"
+  },
+  "preview": "pl/pl_PL/meski_wg_glos/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pl_PL-mls_6892-low": {
+  "catalogPath": "pl/pl_PL/mls_6892/low/pl_PL-mls_6892-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "pl_PL-mls_6892-low.onnx",
+   "sha256": "1d17fee7aba6e79d14ab2448c5a39d45962cc53965702c619813c08e3c64afaa"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "0dc7523e4db33d8cdc8d5e1b77c70935",
+   "sha256": "1d17fee7aba6e79d14ab2448c5a39d45962cc53965702c619813c08e3c64afaa"
+  },
+  "key": "pl_PL-mls_6892-low",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "pl/pl_PL/mls_6892/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pl_PL-zenski_wg_glos-medium": {
+  "catalogPath": "pl/pl_PL/zenski_wg_glos/medium/pl_PL-zenski_wg_glos-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31845647,
+   "file": "pl_PL-zenski_wg_glos-medium.onnx",
+   "sha256": "cc614be7ccb437d74fb1b2560c8517b0e72df19b16ddbb92bdfbb7bb8dc7df8f"
+  },
+  "fp32": {
+   "bytes": 31845647,
+   "md5": "4a0694ef739de3f3d2f37034fa09c2b0",
+   "sha256": "cc614be7ccb437d74fb1b2560c8517b0e72df19b16ddbb92bdfbb7bb8dc7df8f"
+  },
+  "key": "pl_PL-zenski_wg_glos-medium",
+  "language": "pl_PL",
+  "license": {
+   "licenceId": "MIT",
+   "status": "stated",
+   "value": "MIT"
+  },
+  "preview": "pl/pl_PL/zenski_wg_glos/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
  "pt_BR-cadu-medium": {
   "catalogPath": "pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx",
   "fp16": {
@@ -4078,6 +4753,56 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "pt_BR-dii-high": {
+  "catalogPath": "pt/pt_BR/dii/high/pt_BR-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 32589947,
+   "file": "pt_BR-dii-high.onnx",
+   "sha256": "d29f3642f363936ae4b0fbeffc1ff87e6b9b1fa78f0ede1877888d43e7569d7a"
+  },
+  "fp32": {
+   "bytes": 32589947,
+   "md5": "b40694d2c3db913d07472fde742d01e6",
+   "sha256": "d29f3642f363936ae4b0fbeffc1ff87e6b9b1fa78f0ede1877888d43e7569d7a"
+  },
+  "key": "pt_BR-dii-high",
+  "language": "pt_BR",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "pt/pt_BR/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pt_BR-edresson-low": {
+  "catalogPath": "pt/pt_BR/edresson/low/pt_BR-edresson-low.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31903089,
+   "file": "pt_BR-edresson-low.onnx",
+   "sha256": "14f402cfa644ba6ae459d687ce9adacd3ff908bf7a9a727bcc89e5df2874de74"
+  },
+  "fp32": {
+   "bytes": 31903089,
+   "md5": "e0270330ba68964fc7abc3b96a727402",
+   "sha256": "14f402cfa644ba6ae459d687ce9adacd3ff908bf7a9a727bcc89e5df2874de74"
+  },
+  "key": "pt_BR-edresson-low",
+  "language": "pt_BR",
+  "license": {
+   "licenceId": "CC-BY-4.0",
+   "status": "stated",
+   "value": "CC-BY-4.0"
+  },
+  "preview": "pt/pt_BR/edresson/low/sample.mp3",
+  "quality": "low",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "pt_BR-edresson-medium": {
   "catalogPath": "pt/pt_BR/edresson/medium/pt_BR-edresson-medium.onnx",
@@ -4159,6 +4884,81 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "pt_BR-miro-high": {
+  "catalogPath": "pt/pt_BR/miro/high/pt_BR-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 32589947,
+   "file": "pt_BR-miro-high.onnx",
+   "sha256": "4b33694c346ba788d74f51860d71a3f81bd841ea03f50248b9122f72b0735acc"
+  },
+  "fp32": {
+   "bytes": 32589947,
+   "md5": "5dd7991f8b65be2bee243fc52f6fc607",
+   "sha256": "4b33694c346ba788d74f51860d71a3f81bd841ea03f50248b9122f72b0735acc"
+  },
+  "key": "pt_BR-miro-high",
+  "language": "pt_BR",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "pt/pt_BR/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pt_PT-dii-high": {
+  "catalogPath": "pt/pt_PT/dii/high/pt_PT-dii-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 32589944,
+   "file": "pt_PT-dii-high.onnx",
+   "sha256": "9b490d0e7cb3d424c65708e0142a15d572f36f93b2803353b0011252709cc427"
+  },
+  "fp32": {
+   "bytes": 32589944,
+   "md5": "de63d28c6ed32628bcc4a725cad6c705",
+   "sha256": "9b490d0e7cb3d424c65708e0142a15d572f36f93b2803353b0011252709cc427"
+  },
+  "key": "pt_PT-dii-high",
+  "language": "pt_PT",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "pt/pt_PT/dii/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "pt_PT-miro-high": {
+  "catalogPath": "pt/pt_PT/miro/high/pt_PT-miro-high.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 32589944,
+   "file": "pt_PT-miro-high.onnx",
+   "sha256": "ab704761f00ac5cf08617b5cfea9a59eeded49e53c272d8b671ab946e8fcee76"
+  },
+  "fp32": {
+   "bytes": 32589944,
+   "md5": "ed33a112b87e9ef9b7ce568ca81862c8",
+   "sha256": "ab704761f00ac5cf08617b5cfea9a59eeded49e53c272d8b671ab946e8fcee76"
+  },
+  "key": "pt_PT-miro-high",
+  "language": "pt_PT",
+  "license": {
+   "licenceId": "CC-BY-NC-SA-4.0",
+   "status": "stated",
+   "value": "CC-BY-NC-SA-4.0"
+  },
+  "preview": "pt/pt_PT/miro/high/sample.mp3",
+  "quality": "high",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "pt_PT-tug\u00e3o-medium": {
   "catalogPath": "pt/pt_PT/tug\u00e3o/medium/pt_PT-tug\u00e3o-medium.onnx",
@@ -4809,6 +5609,56 @@
   "quality": "medium",
   "speakers": 1,
   "status": "converted"
+ },
+ "tr_TR-fahrettin-medium": {
+  "catalogPath": "tr/tr_TR/fahrettin/medium/tr_TR-fahrettin-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31951601,
+   "file": "tr_TR-fahrettin-medium.onnx",
+   "sha256": "6b285fcfea5163b72a0164ba65475a57b392740e64f70297bad06ee7e6675516"
+  },
+  "fp32": {
+   "bytes": 31951601,
+   "md5": "44c573e84a4a527305e0def45950adaa",
+   "sha256": "6b285fcfea5163b72a0164ba65475a57b392740e64f70297bad06ee7e6675516"
+  },
+  "key": "tr_TR-fahrettin-medium",
+  "language": "tr_TR",
+  "license": {
+   "licenceId": "CC0-1.0",
+   "status": "stated",
+   "value": "CC0-1.0"
+  },
+  "preview": "tr/tr_TR/fahrettin/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
+ },
+ "tr_TR-fettah-medium": {
+  "catalogPath": "tr/tr_TR/fettah/medium/tr_TR-fettah-medium.onnx",
+  "conversion": "none: the publisher ships this voice in float16 already, and the converter left it byte-identical",
+  "fp16": {
+   "bytes": 31951601,
+   "file": "tr_TR-fettah-medium.onnx",
+   "sha256": "9746d3c732520a22252a77fb50b5c7efe5afd061f1b161c39524f205dab2f9ed"
+  },
+  "fp32": {
+   "bytes": 31951601,
+   "md5": "08455675cfae2076ad18ed015e9e35bc",
+   "sha256": "9746d3c732520a22252a77fb50b5c7efe5afd061f1b161c39524f205dab2f9ed"
+  },
+  "key": "tr_TR-fettah-medium",
+  "language": "tr_TR",
+  "license": {
+   "licenceId": "CC0-1.0",
+   "status": "stated",
+   "value": "CC0-1.0"
+  },
+  "preview": "tr/tr_TR/fettah/medium/sample.mp3",
+  "quality": "medium",
+  "speakers": 1,
+  "status": "already-fp16"
  },
  "uk_UA-lada-medium": {
   "catalogPath": "uk/uk_UA/lada/medium/uk_UA-lada-medium.onnx",

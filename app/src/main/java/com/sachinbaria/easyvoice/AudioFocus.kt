@@ -29,7 +29,7 @@ import androidx.core.content.getSystemService
 //  WHAT THIS FILE IS FOR. Two sounds are this APP's own and nobody else's:
 //
 //    * the voice sample on "Download Piper voices" (a MediaPlayer streaming
-//      rhasspy's recording of the voice), and
+//      the recording the voice's publisher publishes of it), and
 //    * the Test sentence on the voice screen, which this app asks its OWN engine
 //      for through a TextToSpeech client it owns.
 //

@@ -37,11 +37,20 @@ import org.json.JSONObject
 //  Piper voices ... language ... voice ... quality ... preview button aur
 //  download button ... ek hi app Mein Sab Kuchh").
 //
-//  The voices are rhasspy's own published set (huggingface.co/rhasspy/
-//  piper-voices): its voices.json is the catalog, read as it is; a voice is
-//  three files beside it -- the model (.onnx), its config (.onnx.json) and a
-//  model card -- and a recording of it (samples/speaker_0.mp3). Nothing is
-//  shipped in the APK: the user downloads the voices they want.
+//  THE CATALOGUE SHIPS WITH THE APP (2026-12-23). It is one asset,
+//  piper/voices.json, built by tools/verify/voicecatalogue/make.py from
+//  tools/verify/ttslatency/fp16-manifest.json: every voice we host as a
+//  weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the
+//  size and sha256 of both files a download fetches. Nothing about the list is
+//  read from the network, and the user downloads the voices they want from that
+//  one repository.
+//
+//  A voice is two files there, named after its key: <key>.fp16.onnx (the model)
+//  and <key>.fp16.onnx.json (its config, the one Piper published it with,
+//  unchanged). Its recording -- what Preview plays -- is still the recording its
+//  publisher publishes, and the catalogue says where: no recording was converted
+//  or uploaded, and one file for a voice of many speakers would preview a
+//  speaker nobody chose.
 //
 //  ON THE PHONE a voice is the folder files/piper/voices/<key>/ with the model,
 //  the config and voice.json (the catalog's entry for it, written LAST, so a
@@ -66,68 +75,24 @@ object PiperVoices {
     val ENGINE: String = BuildConfig.APPLICATION_ID + ".piper"
     const val ENGINE_NAME = "Piper"
 
-    // EVERY PIPER VOICE, EACH ONCE (owner, 2026-11-25: "Gujarati ki bhi voice
-    // chahie ... Puri list complete A to Z sare voices or sare quality ki ...
-    // list mein double double voices Nahin honi chahie"). Three sources, in this
-    // order, a voice's key (language_COUNTRY-name-quality) taken from the first
-    // that has it:
-    //  1. rhasspy's own catalog -- Piper's voices, the original files;
-    //  2. IhorShevchuk/piper1-voices-fp16-quantized's catalog, for the voices
-    //     rhasspy does not have (Dii and Miro in eight languages, Polish,
-    //     Turkish, Persian, English): its own voices.json, each with size and
-    //     MD5. (Its other files -- the same rhasspy voices again in fp16, int8
-    //     and split -- are the same voices: not listed again.)
-    //  3. single voices with no catalog: Gujarati (Nita, Arjun), Odia (Ananya)
-    //     and Filipino, the first Piper voices for these languages
-    //     (IhorShevchuk/piper-voice-*, November 2026), pinned to a commit, each
-    //     file checked by its SHA-256 or git blob hash.
-    private const val RHASSPY = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
-    private const val COLLECTION = "https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main/"
-    private const val SAVED_RHASSPY = "voices.json"
-    private const val SAVED_COLLECTION = "voices-more.json"
+    // THE CATALOGUE IS OURS, AND IT SHIPS WITH THE APP (2026-12-23). One asset,
+    // piper/voices.json, built by tools/verify/voicecatalogue/make.py from
+    // tools/verify/ttslatency/fp16-manifest.json: every voice we host as a
+    // weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the
+    // size and sha256 of both files a download fetches. Nothing about the list is
+    // read from the network (owner, 2026-12-23: "the catalogue should not keep the
+    // old one, why would we; we keep ours"): the old rhasspy catalogue, the third
+    // party's collection and the four voices that were pinned here in the source
+    // are all gone with it. A voice's key (language_COUNTRY-name-quality) is still
+    // the name it is known by everywhere else -- its folder, its row, its variant.
+    private const val ASSET = "piper/voices.json"
+    // A voice's files' base when its entry carries none: a marker written before
+    // 2026-11-25, when every voice came from rhasspy's catalogue.
+    private const val LEGACY_SOURCE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 
-    private class Single(val repo: String, val revision: String, val key: String, val name: String,
-                         val code: String, val nameNative: String, val nameEnglish: String, val countryEnglish: String,
-                         val model: String, val modelSize: Long, val modelSha256: String,
-                         val config: String, val configSize: Long, val configGitSha1: String, val sample: String)
-
-    private val singles = listOf(
-        Single("IhorShevchuk/piper-voice-gu-nita", "404b11175f9fead73581c9092067933c7e49f4fe", "gu_IN-nita-medium", "nita",
-            "gu_IN", "ગુજરાતી", "Gujarati", "India",
-            "gu_IN-nita-medium-model.onnx", 63516051L, "cd9d84dfad6d2e422a5efe3500b3ab3f401f7f2fbade7fcabb5abf498f1128d1",
-            "gu_IN-nita-medium-model.onnx.json", 5268L, "0f673c33ab99abbdc881bb2c040b4a64935b7f3f", "samples/sample.mp3"),
-        Single("IhorShevchuk/piper-voice-gu-arjun", "9379c78a2fcb11fbfbaa75044058cef2f827c5d3", "gu_IN-arjun-medium", "arjun",
-            "gu_IN", "ગુજરાતી", "Gujarati", "India",
-            "gu_IN-arjun-medium-model.onnx", 63516051L, "5640ec18b4925c3b8f544b975d7512352b7ed6f99a036badeb666284fb91f41f",
-            "gu_IN-arjun-medium-model.onnx.json", 5270L, "0ad7ff6ba57087b02ac7a3a9ecb98131eab46c69", "samples/sample.mp3"),
-        Single("IhorShevchuk/piper-voice-or-ananya", "d401d7620571b72c3ef0c59267ad7ef601577db1", "or_IN-ananya-medium", "ananya",
-            "or_IN", "ଓଡ଼ିଆ", "Odia", "India",
-            "or_IN-ananya-medium-model.onnx", 63516051L, "b0ea9db1991164fb93ae893804258608009c86441d8277ca4c086b2da31795cd",
-            "or_IN-ananya-medium-model.onnx.json", 5261L, "e41bb24ce793619c2e335da2327361cc9c628cf4", "samples/sample.mp3"),
-        Single("IhorShevchuk/piper-voice-tl-filipino", "f2cfe5d746916654b656a441bee21d5bb6e0886b", "tl_PH-filipino-medium", "filipino",
-            "tl_PH", "Filipino", "Filipino", "Philippines",
-            "tl_PH-filipino-medium-model.onnx", 63516051L, "eaf95311ff5c97ee6142440913b2b397986c622abeb1d548bccd896707ffb570",
-            "tl_PH-filipino-medium-model.onnx.json", 5265L, "2d47ad17e1ac68a17a184fa43c2d85910860507a", "samples/sample.wav"),
-    )
-
-    // A single voice as a catalog entry, in rhasspy's own shape, so the marker
-    // file and the screen read it like any other.
-    private fun singleEntry(s: Single): JSONObject {
-        val language = JSONObject().put("code", s.code).put("family", s.code.substringBefore('_'))
-            .put("region", s.code.substringAfter('_', "")).put("name_native", s.nameNative)
-            .put("name_english", s.nameEnglish).put("country_english", s.countryEnglish)
-        val files = JSONObject()
-            .put(s.model, JSONObject().put("size_bytes", s.modelSize).put("sha256_digest", s.modelSha256))
-            .put(s.config, JSONObject().put("size_bytes", s.configSize).put("git_sha1", s.configGitSha1))
-        return JSONObject().put("key", s.key).put("name", s.name).put("language", language)
-            .put("quality", "medium").put("num_speakers", 1).put("speaker_id_map", JSONObject())
-            .put("files", files).put(BASE_KEY, "https://huggingface.co/" + s.repo + "/resolve/" + s.revision + "/")
-            .put(PREVIEW_KEY, s.sample)
-    }
-
-    // Where a voice's files are (its source's folder) and its recording, kept in
-    // its entry so a downloaded voice's marker still knows them. An entry
-    // without them is rhasspy's (every voice downloaded before 2026-11-25).
+    // What an entry of ours adds to rhasspy's own shape: the folder its files are
+    // in, and its recording -- kept in its entry, so a downloaded voice's marker
+    // still knows them.
     private const val BASE_KEY = "easyvoice_base"
     private const val PREVIEW_KEY = "easyvoice_preview"
 
@@ -153,9 +118,10 @@ object PiperVoices {
         val model: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx") }
         val config: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx.json") }
         val locale: Locale = localeOfCode(code, family)
-        // A recording of the voice its source publishes (rhasspy's of its first
-        // speaker).
-        val previewUrl: String? = previewPath?.let { url(it) }
+        // A recording of the voice its publisher publishes: an absolute address
+        // in the catalogue, a path beside the model in a marker written before
+        // 2026-12-23.
+        val previewUrl: String? = previewPath?.let { if (it.startsWith("http")) it else url(it) }
         val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L)
         // A voice with several speakers: each speaker's name and id, by id (its
         // speaker_id_map). Empty for a voice of one speaker.
@@ -188,29 +154,15 @@ object PiperVoices {
 
     // ----- the catalog ----------------------------------------------------
 
-    // One source's catalog (rhasspy's when none is named). `preview`: where a
-    // voice's recording is beside its model.
-    @JvmStatic fun parseCatalog(text: String): List<Voice> = parseCatalog(text, RHASSPY, "samples/speaker_0.mp3")
-
-    private fun parseCatalog(text: String, base: String, preview: String): List<Voice> {
+    // THE CATALOGUE, as the asset holds it: one entry per voice, each saying
+    // where its files are and which recording is its own. There is no second
+    // source to fall back to and no base to impose: an entry of ours carries both.
+    @JvmStatic fun parseCatalog(text: String): List<Voice> {
         val root = JSONObject(text)
         val out = ArrayList<Voice>(root.length())
         val keys = root.keys()
         while (keys.hasNext()) {
-            val key = keys.next()
-            val entry = root.optJSONObject(key) ?: continue
-            // A list from the network does not choose where its files come from
-            // or which recording is its preview: its source's are set here,
-            // whatever the entry says (only a voice.json we wrote carries ours).
-            entry.put(BASE_KEY, base)
-            entry.remove(PREVIEW_KEY)
-            var model: String? = null
-            val paths = entry.optJSONObject("files")?.keys()
-            while (paths != null && paths.hasNext()) {
-                val path = paths.next()
-                if (path.endsWith(".onnx")) { model = path; break }
-            }
-            if (model != null) entry.put(PREVIEW_KEY, model.substringBeforeLast('/') + "/" + preview)
+            val entry = root.optJSONObject(keys.next()) ?: continue
             val voice = parseEntry(entry) ?: continue
             if (!speakable(voice)) continue
             out.add(voice)
@@ -221,15 +173,6 @@ object PiperVoices {
 
     private fun speakable(voice: Voice): Boolean =
         voice.family !in OTHER_PHONEMIZER_FAMILIES && voice.key !in OTHER_PHONEMIZER_KEYS && voice.model != null && voice.config != null
-
-    // The three sources as one list, each key once, the first source's.
-    private fun merged(rhasspy: List<Voice>?, collection: List<Voice>?): List<Voice> {
-        val byKey = LinkedHashMap<String, Voice>()
-        for (voice in rhasspy.orEmpty()) byKey.putIfAbsent(voice.key, voice)
-        for (voice in collection.orEmpty()) byKey.putIfAbsent(voice.key, voice)
-        for (single in singles) parseEntry(singleEntry(single))?.takeIf { speakable(it) }?.let { byKey.putIfAbsent(it.key, it) }
-        return byKey.values.sortedBy { it.key }
-    }
 
     // A KEY IS A PLAIN NAME. A voice's key is its folder on the phone, the lists
     // come from the network (rhasspy's, and a third party's collection), and
@@ -252,7 +195,7 @@ object PiperVoices {
             files.add(FileInfo(path, info.optLong("size_bytes", -1L), info.optString("md5_digest", ""),
                 info.optString("sha256_digest", ""), info.optString("git_sha1", "")))
         }
-        val base = entry.optString(BASE_KEY, "").ifEmpty { RHASSPY }
+        val base = entry.optString(BASE_KEY, "").ifEmpty { LEGACY_SOURCE }
         val model = files.firstOrNull { it.path.endsWith(".onnx") }
         val preview = entry.optString(PREVIEW_KEY, "").ifEmpty { model?.let { it.path.substringBeforeLast('/') + "/samples/speaker_0.mp3" } ?: "" }
         Voice(key, entry.optString("name", ""), entry.optString("quality", ""),
@@ -262,11 +205,12 @@ object PiperVoices {
             base, preview.ifEmpty { null })
     } catch (_: Exception) { null }
 
-    // The catalog as last read: from the network, else the copy saved with the
-    // last successful read. null while neither has answered.
+    // The catalogue as read from the asset. null until the first read answers.
     private val catalogFlow = MutableStateFlow<List<Voice>?>(null)
     val catalog: StateFlow<List<Voice>?> = catalogFlow.asStateFlow()
-    // true when the network read failed and there is no saved copy either.
+    // true when the asset could not be read: a build that shipped without it, or
+    // a list that parsed to nothing. The screen says so rather than showing an
+    // empty list as if the app had no voices.
     private val catalogFailedFlow = MutableStateFlow(false)
     val catalogFailed: StateFlow<Boolean> = catalogFailedFlow.asStateFlow()
     @Volatile private var catalogJob: Job? = null
@@ -334,49 +278,28 @@ object PiperVoices {
         return sample(ctx, voice.locale).ifEmpty { voice.nameNative }.ifEmpty { voice.nameEnglish }.ifEmpty { "a" }
     }
 
-    // Shows the saved copies at once, then asks the network; a screen calls it
-    // when it opens. One read at a time. rhasspy's list is the one that must
-    // answer; the collection's adds its voices when it does.
+    // THE LIST A SCREEN SHOWS: the asset, read once (a screen calls this when it
+    // opens). There is nothing to fetch and nothing to save: the catalogue is in
+    // the APK, so it answers on a phone that has never been online, and the only
+    // way it fails is an asset this build did not ship - which catalogFailed
+    // still says, rather than showing an empty list as if we had no voices.
     @JvmStatic fun loadCatalog(context: Context) {
         val ctx = context.applicationContext
-        if (catalogJob?.isActive == true) return
+        if (catalogFlow.value != null || catalogJob?.isActive == true) return
         catalogFailedFlow.value = false
         catalogJob = scope.launch {
-            val savedRhasspy = File(root(ctx), SAVED_RHASSPY)
-            val savedCollection = File(root(ctx), SAVED_COLLECTION)
-            fun readSaved(file: File, base: String, preview: String): List<Voice>? =
-                if (file.isFile) try { parseCatalog(file.readText(), base, preview) } catch (_: Exception) { null } else null
-            if (catalogFlow.value == null) {
-                val rhasspy = readSaved(savedRhasspy, RHASSPY, "samples/speaker_0.mp3")
-                if (rhasspy != null) catalogFlow.value = merged(rhasspy, readSaved(savedCollection, COLLECTION, "sample.mp3"))
-            }
-            fun save(file: File, text: String) {
-                root(ctx).mkdirs()
-                val tmp = File(root(ctx), file.name + ".part")
-                tmp.writeText(text)
-                if (!tmp.renameTo(file)) tmp.delete()
-            }
             try {
-                val text = httpGetText(RHASSPY + "voices.json")
-                val rhasspy = parseCatalog(text, RHASSPY, "samples/speaker_0.mp3")
-                if (rhasspy.isEmpty()) throw IOException("the voice list is empty")
-                save(savedRhasspy, text)
-                val collection = try {
-                    val more = httpGetText(COLLECTION + "voices.json")
-                    parseCatalog(more, COLLECTION, "sample.mp3").also { save(savedCollection, more) }
-                } catch (ex: Exception) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice list (more voices): " + ex.toString())
-                    readSaved(savedCollection, COLLECTION, "sample.mp3")
-                }
-                catalogFlow.value = merged(rhasspy, collection)
+                val text = ctx.assets.open(ASSET).use { it.readBytes().decodeToString() }
+                val voices = parseCatalog(text)
+                if (voices.isEmpty()) throw IOException("the voice list is empty")
+                catalogFlow.value = voices
             } catch (ex: Exception) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice list: " + ex.toString())
-                if (catalogFlow.value == null) catalogFailedFlow.value = true
+                catalogFailedFlow.value = true
             }
         }
     }
 
-    private fun connect(url: String): HttpURLConnection = answered(open(url), url)
     // Configured, not yet connected: the first call that needs the answer
     // (responseCode, answered) connects.
     // THE TWO TIMEOUTS, NAMED AND EXPLAINED (J-42, 2026-12-23). They are this app's
@@ -403,11 +326,6 @@ object PiperVoices {
         val code = conn.responseCode
         if (code !in 200..299) { conn.disconnect(); throw IOException("HTTP $code for $url") }
         return conn
-    }
-
-    private fun httpGetText(url: String): String {
-        val conn = connect(url)
-        try { return conn.inputStream.use { it.readBytes().decodeToString() } } finally { conn.disconnect() }
     }
 
     // ----- the voices on the phone ----------------------------------------
@@ -505,12 +423,16 @@ object PiperVoices {
     @JvmStatic fun speakerOf(variant: String): Long =
         if (SPEAKER_MARK in variant) variant.substringAfter(SPEAKER_MARK).toLongOrNull() ?: -1L else -1L
 
-    // The recording of one speaker: rhasspy publishes one per speaker
-    // (samples/speaker_<id>.mp3); the other sources one per voice.
+    // The recording of one speaker. rhasspy publishes one per speaker
+    // (samples/speaker_<id>.mp3), and the catalogue's recording of a voice of
+    // several speakers is its first speaker's: the others are that file's name
+    // with the speaker's id, which is how the publisher names them. A voice with
+    // one recording, or one speaker, plays it as it is.
     @JvmStatic fun previewUrlFor(voice: Voice, speaker: Long): String? {
-        val model = voice.model ?: return voice.previewUrl
-        if (voice.speakers.isEmpty() || speaker < 0 || voice.base != RHASSPY) return voice.previewUrl
-        return voice.url(model.path.substringBeforeLast('/') + "/samples/speaker_" + speaker + ".mp3")
+        val url = voice.previewUrl ?: return null
+        if (voice.speakers.isEmpty() || speaker < 0) return url
+        val at = url.lastIndexOf("speaker_0.mp3")
+        return if (at < 0) url else url.substring(0, at) + "speaker_" + speaker + ".mp3"
     }
 
     // A voice's name as the Voice setup screen's variant list shows it: "rohan,
