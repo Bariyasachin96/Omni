@@ -13,6 +13,17 @@
 # A gate that is skipped silently is how the next red becomes somebody else's afternoon.
 #
 # INSTALL ONCE PER CLONE:  git config core.hooksPath .githooks
+#
+# IT WILL NOT FIRE IN AN AGENT SANDBOX, AND THAT IS NOT A BUG IN THE HOOK (2026-12-23): git there is invoked
+# with `-c core.hooksPath=/dev/null` on the command line, and command-line config beats repo config - so
+# `git config core.hooksPath .githooks` sets the value while the effective value stays /dev/null. Check with
+# `git config --show-origin --get core.hooksPath`, which answers "command line: /dev/null". So a green push
+# here does NOT mean this ran: run tools/ci/harness-compile.sh explicitly before a landing push.
+#
+# AND IT ONLY EVER CATCHES THE FIRST OF THREE WAYS A HARNESS CAN LIE (all three happened on 2026-12-23): a lift
+# that no longer compiles (this hook), a member emitted at file level where it does not belong, and a lookalike
+# standing in for the function under test. A compile proves a harness builds; it never proves it proves
+# anything.
 set -u
 if [ ! -x tools/ci/harness-compile.sh ]; then
   echo "pre-push: tools/ci/harness-compile.sh is missing here - pushing without the harness gate" >&2
