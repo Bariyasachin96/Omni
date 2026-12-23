@@ -363,16 +363,66 @@ object PiperEngine {
         val started = android.os.SystemClock.uptimeMillis()
         val split = PiperVoices.splitInfo(ctx, key)
         val made = if (split != null) {
-            val encoder = createSession(PiperVoices.encoderFile(ctx, key), speakingThreads())
-            val decoder = try { createSession(PiperVoices.decoderFile(ctx, key), speakingThreads(), keepWorkingMemory = true) } catch (ex: Throwable) { encoder.close(); throw ex }
-            Loaded(key, config, null, encoder, decoder, split, decoderKeepsMemory = true)
+            // THE TWO HALVES ARE TWO INDEPENDENT MODELS, SO THEY ARE OPENED TOGETHER
+            // (2026-12-23, measured). A cold first word was 475 ms on API 30 and 752 ms
+            // on API 34, and 87% of it was this load - while everything the synthesiser
+            // does warm is 40-150 ms. The encoder and the decoder share nothing at open
+            // time: each reads its own file, parses its own graph and registers its own
+            // kernels. Opened one after the other that work is added; opened together it
+            // overlaps, and the load costs the longer of the two instead of both. Nothing
+            // about the sessions themselves changes: same files, same options, same
+            // threads, and either failing closes the other and throws as before.
+            val encoderFile = PiperVoices.encoderFile(ctx, key)
+            val decoderFile = PiperVoices.decoderFile(ctx, key)
+            val enc = arrayOfNulls<OrtSession>(1)
+            val dec = arrayOfNulls<OrtSession>(1)
+            val encMs = longArrayOf(-1L)
+            val decMs = longArrayOf(-1L)
+            val failed = arrayOfNulls<Throwable>(1)
+            val encoderThread = Thread({
+                val t = System.nanoTime()
+                try {
+                    enc[0] = createSession(encoderFile, speakingThreads())
+                    encMs[0] = (System.nanoTime() - t) / 1_000_000L
+                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
+            }, "EasyVoicePiperEncoder")
+            val decoderThread = Thread({
+                val t = System.nanoTime()
+                try {
+                    dec[0] = createSession(decoderFile, speakingThreads(), keepWorkingMemory = true)
+                    decMs[0] = (System.nanoTime() - t) / 1_000_000L
+                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
+            }, "EasyVoicePiperDecoder")
+            val wallStart = System.nanoTime()
+            encoderThread.start()
+            decoderThread.start()
+            encoderThread.join()
+            decoderThread.join()
+            val wallMs = (System.nanoTime() - wallStart) / 1_000_000L
+            val problem = synchronized(failed) { failed[0] }
+            if (problem != null) {
+                try { enc[0]?.close() } catch (_: Throwable) {}
+                try { dec[0]?.close() } catch (_: Throwable) {}
+                throw problem
+            }
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "piper load " + key + ": wall " + wallMs + " ms, encoder " + encMs[0] +
+                    " ms, decoder " + decMs[0] + " ms; one after the other would be " +
+                    (encMs[0] + decMs[0]) + " ms")
+            Loaded(key, config, null, enc[0], dec[0], split, decoderKeepsMemory = true)
         } else {
             val model = PiperVoices.modelFile(ctx, key)
             if (!model.isFile) return null
             Loaded(key, config, createSession(model, speakingThreads()))
         }
         loaded.add(0, made)
-        while (loaded.size > keepLoaded()) loaded.removeAt(loaded.size - 1).close()
+        // A HELD VOICE IS NEVER THE ONE EVICTED (see hold): the list's last non-held
+        // voice goes instead, and when every loaded voice is held nothing does.
+        while (loaded.size > keepLoaded()) {
+            val victim = loaded.indexOfLast { !isHeld(it.key) }
+            if (victim < 0) break
+            loaded.removeAt(victim).close()
+        }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + (if (split != null) " (streamed)" else "") + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
         if (split == null) scheduleSplit(ctx, key, config)
         return made
@@ -445,10 +495,30 @@ object PiperEngine {
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
-            // The whole model in memory goes; the next chunk loads the halves.
+            // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
+            // not been split yet holds the WHOLE model, and this step used to close it and
+            // leave the next chunk to load the halves -- so a voice the engine had just
+            // reported as held was loaded again on the first request that used it (measured:
+            // held-second, loaded@306 on the request path, 361 ms of it a load that should not
+            // have happened). A held voice is re-loaded here as its halves, on the synthesis
+            // thread, with the whole one closed first, so no request can run between the two
+            // and the voice is held continuously in the form the requests will use. A voice
+            // nobody holds keeps the old behaviour: the whole model goes and the next chunk
+            // loads the halves.
             synthHandler.post {
                 val index = loaded.indexOfFirst { it.key == key && it.session != null }
-                if (index >= 0) loaded.removeAt(index).close()
+                if (index >= 0) {
+                    val wasHeld = isHeld(key)
+                    loaded.removeAt(index).close()
+                    if (wasHeld) {
+                        try {
+                            load(ctx, key)
+                        } catch (ex: Throwable) {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                "Piper hold " + key + " after its split: " + ex.toString())
+                        }
+                    }
+                }
             }
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot stream, it reads whole: " + ex.toString())
@@ -1160,10 +1230,13 @@ object PiperEngine {
         val encoder = voice.encoder ?: throw IllegalStateException("not a split voice")
         val decoder = voice.decoder ?: throw IllegalStateException("not a split voice")
         val config = voice.config
+        val encodeStart = System.nanoTime()
         val z = Tensors().use { made ->
             runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), request)
                 .use { Latent.of(it, voice.float16) }
         }
+        SynthTrace.span(request.id, "enc", encodeStart)
+        SynthTrace.at(request.id, "enc")
         clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
@@ -1174,9 +1247,16 @@ object PiperEngine {
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
+            SynthTrace.span(request.id, "dec", decodeStart)
+            SynthTrace.at(request.id, "dec")
+            SynthTrace.note(request.id, "chunk " + (end - pos) + "f " + sound.size + "s r " +
+                String.format(java.util.Locale.US, "%.3f", clock.secondsPerFrame / clock.frameSeconds))
             if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
             clock.audioSeconds += sound.size.toDouble() / config.sampleRate
+            val deliverStart = System.nanoTime()
             deliver(sound)
+            SynthTrace.span(request.id, "deliver", deliverStart)
+            SynthTrace.at(request.id, "deliver")
             pos = end
         }
     }
@@ -1213,6 +1293,172 @@ object PiperEngine {
     // behind every one (0.3 to 1.1 s each, measured above). A preload that finds
     // a request waiting goes back to the end of the queue, behind it.
     private val speaksWaiting = java.util.concurrent.atomic.AtomicInteger()
+    // A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP
+    // (owner, 2026-12-23: "warm wali cheez theek nahi lag rahi ... warm-cold ka
+    // jhanjhat hi na ho, seedha chal jaye ... memory ki dikkat nahi hai, 8 GB, 6 GB,
+    // 4 GB par bhi chal jayega").
+    //
+    // The measured facts behind it: a cold first word was 475 ms on API 30 and 752 ms
+    // on API 34, and 87% of it was this load; everything the synthesiser does once the
+    // voice is in memory is 40-150 ms. So the load must not be on an utterance's path
+    // at all. hold() is the answer, and it is the same load preload() does - the
+    // difference is that a held voice is not evicted to make room (load) and is not
+    // closed when the phone reports memory pressure (trim). Nothing is warmed, nothing
+    // is made "cold" on purpose, and no path is different for the first utterance: the
+    // voice is simply there.
+    //
+    // What it costs is the voice's own resident memory for as long as the process
+    // lives, which the owner has accepted; tools/verify/producertrace prints it.
+    // THE HELD SET IS EVERY LANGUAGE THE USER HAS ENABLED, WITH NO CAP AND NO REFUSAL
+    // (owner, 2026-12-23: "koi bhi language ho sakti hai" - nothing is Hindi and English only -
+    // and at 11:46, when he was shown what a second voice costs: "har enabled language ki voice
+    // hold hogi, chahe kitni bhi ho, koi dikkat nahi ... sab kuch chalta rahe"). A fixed count
+    // was the first answer and it was arbitrary; a memory budget was the second, and it was a
+    // quiet degradation he does not want - a language that is enabled but not held pays its
+    // load on every switch, which is the very thing this work removes. So holdAll() loads
+    // every enabled language's voice, in the language list's order, and they all stay.
+    //
+    // WHAT IS MEASURED IS SAID, NOT ENFORCED. Each voice's added PSS is logged as it is held,
+    // and the whole set is logged by name with its total at the end, so the cost of the
+    // decision is on the record and a person can see what the phone is carrying. The
+    // reference figure (HELD_REFERENCE_BYTES) is only a scale in that line: the log says when a
+    // set has grown past what was measured, and nothing is closed because of it.
+    //
+    // IF A VOICE CANNOT BE ALLOCATED, THAT IS AN ERROR, NOT A POLICY. It is logged with the
+    // voice's name and the exception, and named again in a summary, so a failure looks like a
+    // failure instead of a language that quietly went back to loading on every utterance.
+    //
+    // THE PRICE OF HOLDING EVERYTHING, SAID PLAINLY: a fatter process is likelier to be
+    // reclaimed, and a reclaim costs the FULL load again - 475 ms on API 30 and 752 ms on API
+    // 34 measured, worse on a phone - for EVERY language at once. That is the trade the owner
+    // took, knowingly, and it is the reason the reclaim numbers stay in this file.
+    //
+    // Android's own accounting is PSS (the platform's killer and its trim callbacks look at
+    // the process's total, not at what ONNX Runtime thinks it allocated), so the per-voice
+    // figure this measures is PSS and the budget is stated in the same units. The reclaim
+    // thresholds themselves are per-device and cannot be measured on an emulator; what is
+    // knowable here is the per-voice cost and the fact that trim callbacks are the platform's
+    // own pressure signal (this service hears them in onTrimMemory). The cost is therefore
+    // MEASURED in PSS and stated in PSS, per voice and for the whole held set, and nothing is
+    // decided from it here.
+    //
+    // A SCALE FOR THE LOG, NOT A GATE. The measurement (ProducerTraceTest,
+    // producer-out/*.txt on this branch, API 30 and API 34) is:
+    //   the FIRST held voice      +62 MB / +64 MB PSS  (native +72 / +73 MB)
+    //   a SECOND voice beside it  +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB
+    // The second is the number that matters, because a reader with two languages holds two,
+    // and it is larger than the first because the first voice's ONNX Runtime arena has room
+    // to spare and the second cannot share it. So a held set is nearer 100-180 MB per voice
+    // than the 60 the first one costs, and this constant is what the log compares the total
+    // against, so a set larger than the measurement covers is visible as such. It closes
+    // nothing and refuses nothing (owner, 2026-12-23).
+    private const val HELD_REFERENCE_BYTES = 400L * 1024 * 1024
+    private val heldOrder = java.util.ArrayDeque<String>()
+    private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
+    private fun markHeld(key: String) = synchronized(heldOrder) {
+        heldOrder.remove(key)
+        heldOrder.addLast(key)
+    }
+    private fun pssKb(): Long {
+        val info = android.os.Debug.MemoryInfo()
+        android.os.Debug.getMemoryInfo(info)
+        return info.totalPss.toLong()
+    }
+    private fun closeVoice(key: String) {
+        val index = loaded.indexOfFirst { it.key == key }
+        if (index >= 0) loaded.removeAt(index).close()
+    }
+
+    // THE WHOLE ENABLED SET, IN THE LANGUAGE LIST'S ORDER, UP TO THE BUDGET.
+    //
+    // A HOLD IS POSTED, NOT DONE WHEN IT RETURNS (2026-12-23). It runs on the synthesis
+    // thread, so the caller learns nothing from the call itself -- and the producer trace
+    // learned it the hard way: the harness held a second voice, slept five seconds, and the
+    // utterance still read `loaded@325`, because the hold had not run yet and the request
+    // then waited behind it on that same thread. Sleeping is not a signal. `then` runs on the
+    // synthesis thread when the last voice is in (or has failed), so a caller that needs to
+    // know says so instead of guessing, and isVoiceHeld() answers it afterwards.
+    @JvmStatic @JvmOverloads fun holdAll(context: Context, keys: List<String>, then: (() -> Unit)? = null) {
+        val ctx = context.applicationContext
+        val wanted = LinkedHashSet(keys)
+        val release = ArrayList<String>()
+        synchronized(heldOrder) {
+            for (key in heldOrder.toList()) if (!wanted.contains(key)) release.add(key)
+            for (key in release) heldOrder.remove(key)
+        }
+        synthHandler.post {
+            try {
+                for (old in release) closeVoice(old)
+                val baseline = pssKb()
+                var spent = 0L
+                val held = ArrayList<String>()
+                val failed = ArrayList<String>()
+                for (key in wanted) {
+                    // PSS, because that is what the platform's killer and its trim callbacks
+                    // count. Native allocation is printed beside it as the engine's own share,
+                    // not as the cost.
+                    val before = pssKb()
+                    val nativeBefore = android.os.Debug.getNativeHeapAllocatedSize()
+                    try {
+                        load(ctx, key)
+                        ensureEspeak(ctx)
+                    } catch (ex: Throwable) {
+                        // A VOICE THAT CANNOT BE ALLOCATED IS A FAILURE, SAID OUT LOUD (owner,
+                        // 2026-12-23): named here with its exception, and named again in the
+                        // summary below, so it can never read as a language that is simply
+                        // held less.
+                        failed.add(key)
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                            "Piper hold " + key + ": " + ex.toString())
+                        continue
+                    }
+                    val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
+                    val nativeCost = (android.os.Debug.getNativeHeapAllocatedSize() - nativeBefore).coerceAtLeast(0L)
+                    spent += cost
+                    held.add(key)
+                    markHeld(key)
+                    EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                        "piper hold " + key + ": pss +" + (cost / 1048576L) + " MB (native +" + (nativeCost / 1048576L) +
+                            " MB), " + held.size + " held, " + (spent / 1048576L) + " MB pss above the " +
+                            (baseline / 1024L) + " MB this process used before the first hold")
+                }
+                // THE WHOLE SET, BY NAME, WITH WHAT IT COSTS: the decision to hold everything
+                // is only honest if the bill is on the record.
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "piper hold: " + held.size + " of " + wanted.size + " enabled voice(s) held: " +
+                        held.joinToString(", ") + " - " + (spent / 1048576L) + " MB pss above the " +
+                        (baseline / 1024L) + " MB the process used before the first hold, now " +
+                        (pssKb() / 1024L) + " MB pss" +
+                        (if (spent > HELD_REFERENCE_BYTES)
+                            " (past the " + (HELD_REFERENCE_BYTES / 1048576L) + " MB two voices measured; held anyway)"
+                        else ""))
+                if (failed.isNotEmpty()) EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                    "piper hold: " + failed.size + " of " + wanted.size + " enabled voice(s) could NOT be held: " +
+                        failed.joinToString(", ") + " - every utterance in those languages pays the load, and the " +
+                        "error above says why")
+            } finally {
+                then?.invoke()
+            }
+        }
+    }
+
+    // ONE VOICE, HELD NOW: the language the service is about to speak with, when that language
+    // is not in the enabled list it already held (a per-app voice, a stand-in).
+    // `then` for the same reason as holdAll's: the load is posted, so a caller that has to
+    // know when the voice is really in is told, and does not sleep and hope.
+    @JvmStatic @JvmOverloads fun hold(context: Context, key: String, then: (() -> Unit)? = null) {
+        val ctx = context.applicationContext
+        markHeld(key)
+        synthHandler.post {
+            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) } finally { then?.invoke() }
+        }
+    }
+
+    // Is this voice resident now? Marked when a hold is accepted, so this answers "the
+    // engine is not going to load it on the request path" only once the load has finished;
+    // a hold still in flight reports true, which is why the callback above exists.
+    @JvmStatic fun isVoiceHeld(key: String): Boolean = isHeld(key)
+
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext
         synthHandler.post(object : Runnable {
@@ -1263,8 +1509,14 @@ object PiperEngine {
 
     private fun synthesize(ctx: Context, request: Request) {
         if (dead(request)) return
+        // THE PRODUCER'S OWN TIMELINE (SynthTrace): every step from here to the
+        // request's end, so one run can say where the milliseconds are.
+        SynthTrace.at(request.id, "engine")
+        SynthTrace.note(request.id, "prio " + try { Process.getThreadPriority(Process.myTid()) } catch (_: Throwable) { 0 } +
+            " cores " + Runtime.getRuntime().availableProcessors())
         try {
             val voice = load(ctx, request.key)
+            SynthTrace.at(request.id, "loaded")
             if (voice == null) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + request.key + " is not on the phone")
                 request.listener.onError(request.id, TextToSpeech.ERROR_NOT_INSTALLED_YET)
@@ -1272,7 +1524,11 @@ object PiperEngine {
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
-            val pieces = pieces(voice.config, phonemize(ctx, voice.config, request.text, voice.key))
+            val phonemes = phonemize(ctx, voice.config, request.text, voice.key)
+            SynthTrace.at(request.id, "phonemes")
+            val pieces = pieces(voice.config, phonemes)
+            SynthTrace.at(request.id, "pieces")
+            SynthTrace.note(request.id, "pieces " + pieces.size + " chars " + request.text.length)
             for ((index, piece) in pieces.withIndex()) {
                 if (dead(request)) return
                 if (voice.decoder != null) {
@@ -1305,13 +1561,22 @@ object PiperEngine {
     // with a sink has no track, so there is no marker to come.
     private fun playPiece(request: Request, rate: Int, pcm: ShortArray): Boolean {
         val sink = request.sink
-        if (sink == null) { player.play(request, rate, pcm); return true }
-        return sink(pcm, rate)
+        if (sink == null) {
+            val t = System.nanoTime()
+            player.play(request, rate, pcm)
+            SynthTrace.span(request.id, "hand", t)
+            return true
+        }
+        val t = System.nanoTime()
+        val took = sink(pcm, rate)
+        SynthTrace.span(request.id, "sink", t)
+        return took
     }
     private fun endRequest(request: Request) {
-        if (request.sink == null) { player.end(request); return }
+        if (request.sink == null) { player.end(request); SynthTrace.finish(request.id); return }
         if (dead(request)) return
         request.listener.onDone(request.id)
+        SynthTrace.finish(request.id)
     }
     // THE OTHER END CANNOT TAKE ANY MORE OF THIS REQUEST'S SOUND. A request that
     // was stopped needs nothing -- the service's own stop ended its utterance --
@@ -1372,8 +1637,14 @@ object PiperEngine {
     // Memory is short: the voices are unloaded (the next chunk loads its own).
     @JvmStatic fun trim() {
         synthHandler.post {
-            for (voice in loaded) voice.close()
+            // A HELD VOICE STAYS (hold). Memory pressure used to close every voice, so
+            // the next utterance after it paid the whole load again - the cold/warm
+            // split the owner does not want to exist. The voices nobody is going to
+            // speak with still go: that is the memory the pressure is about.
+            val keep = ArrayList<Loaded>(loaded.size)
+            for (voice in loaded) if (isHeld(voice.key)) keep.add(voice) else voice.close()
             loaded.clear()
+            loaded.addAll(keep)
         }
     }
 

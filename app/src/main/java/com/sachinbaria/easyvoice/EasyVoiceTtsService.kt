@@ -1524,7 +1524,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { choice.label + " for " + locale }
-        PiperEngine.preload(this, choice.key)
+        // HELD, so a language switch loads the new voice once and keeps it: the voice
+        // that is being spoken with is never the one memory pressure takes away, and the
+        // next utterance in this language does not load anything.
+        PiperEngine.hold(this, choice.key)
     }
 
     // A NEGATIVE setLanguage IS NOT ALWAYS A DEAD CLIENT (2026-09-23, read from
@@ -6458,7 +6461,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
             InAppVoices.deleteRemovedFiles(this@EasyVoiceTtsService)
             val keys = LinkedHashSet<String>()
             for ((engine, loc, variant) in wanted) InAppVoices.resolve(this@EasyVoiceTtsService, engine, loc, variant)?.let { keys.add(it.key) }
-            for (key in keys.take(PiperEngine.KEEP_LOADED)) PiperEngine.preload(this@EasyVoiceTtsService, key)
+            // THE VOICE THIS ENGINE WILL SPEAK WITH IS HELD, NOT MERELY PRELOADED
+            // (owner, 2026-12-23: "warm-cold ka jhanjhat hi na ho, seedha chal jaye").
+            // preload() loads it too, but a preloaded voice is evicted to make room and
+            // is closed when the phone reports memory pressure - and either one puts the
+            // whole load back on the next utterance's path. The first voice in the list is
+            // the one the engine speaks with; the rest stay preloaded, so they are warm
+            // without being held.
+            // EVERY ENABLED LANGUAGE, NOT A COUNT AND NOT THE TWO MOST RECENT: holdAll
+            // loads every one of them, in the list's order, and logs the set by name with the
+            // PSS it costs. Nothing is refused for being large (owner, 2026-12-23 at 11:46).
+            //
+            // THE FLOOR, SAID PLAINLY, BECAUSE IT IS THE LIMIT OF THIS FIX: a hold cannot
+            // outlive the process. When Android reclaims the service, the first utterance
+            // after the restart pays the whole load again -- 752 ms to the first word on
+            // API 34, 649 ms of it the load, and 475 ms on API 30 (436 ms the load),
+            // measured on the emulator; a phone will be worse, not better. Holding takes the
+            // load off every utterance the process survives. It does not take it off that
+            // one, and nothing here pretends it does.
+            PiperEngine.holdAll(this@EasyVoiceTtsService, keys.toList())
             // A voice downloaded before streaming (or whose split did not finish)
             // is split now, in the background (PiperEngine.prepare).
             for (key in InAppVoices.allKeys(this@EasyVoiceTtsService)) {

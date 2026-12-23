@@ -55,7 +55,21 @@ t = re.sub(r"(?m)^(package|import) .*\n", "", t)
 open(sys.argv[2], "w", encoding="utf-8").write(t)
 EOF
 cat "$WORK/Player.kt" "$HERE/Driver.kt" > "$WORK/Check.kt"
-"$KOTLINC" -nowarn -Xallow-pre-17-runtime-jdk "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+# THE APP'S OWN SynthTrace IS COMPILED IN, NOT FAKED (2026-12-23). The producer's change gives
+# PiperEngine and the service a SynthTrace that records where a request's time goes; the lifted code
+# calls SynthTrace.at/span/note, so this harness needs the object to exist. It is plain Kotlin -- its only
+# import is java.util.concurrent.ConcurrentHashMap and its only app reference is the logger -- so the real
+# file is compiled in beside the lifted code instead of a stand-in that would have to be kept in step by
+# hand. The trace is off unless something sets SynthTrace.on, so nothing here changes what is measured.
+# THE APP'S SynthTrace IS COMPILED IN, NOT FAKED, AND ITS PACKAGE LINE GOES (2026-12-23). The producer's
+# change gives PiperEngine and the service a SynthTrace that records where a request's time goes, and the
+# lifted code calls SynthTrace.at/span/note. It is plain Kotlin -- one import, java.util.concurrent
+# .ConcurrentHashMap -- so the real file is compiled in beside the lift rather than a stand-in kept in step
+# by hand. The package line is stripped from the copy because this harness compiles in the default package:
+# with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
+# gen.py strips the same line from IsoCodes for the same reason.
+sed 's/^package com\.sachinbaria\.easyvoice$//' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/SynthTrace.kt" > "$WORK/SynthTrace.kt"
+"$KOTLINC" -nowarn -Xallow-pre-17-runtime-jdk "$WORK/Check.kt" "$WORK/SynthTrace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # THE COMPILE GATE STOPS HERE (tools/check builds every harness with this set).
 # Without it the gate would run the whole measurement -- the fixture generator,

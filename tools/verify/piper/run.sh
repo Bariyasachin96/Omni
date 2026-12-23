@@ -112,7 +112,36 @@ if [ ! -s "$JSON" ]; then
   curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
     || { rm -f "$JSON"; echo "could not fetch AOSP's org.json"; exit 1; }
 fi
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+# THE APP'S OWN SynthTrace IS COMPILED IN, NOT FAKED (2026-12-23). The producer's change gives
+# PiperEngine and the service a SynthTrace that records where a request's time goes; the lifted code
+# calls SynthTrace.at/span/note, so this harness needs the object to exist. It is plain Kotlin -- its only
+# import is java.util.concurrent.ConcurrentHashMap and its only app reference is the logger -- so the real
+# file is compiled in beside the lifted code instead of a stand-in that would have to be kept in step by
+# hand. The trace is off unless something sets SynthTrace.on, so nothing here changes what is measured.
+# THE APP'S SynthTrace IS COMPILED IN, NOT FAKED, AND ITS PACKAGE LINE GOES (2026-12-23). The producer's
+# change gives PiperEngine and the service a SynthTrace that records where a request's time goes, and the
+# lifted code calls SynthTrace.at/span/note. It is plain Kotlin -- one import, java.util.concurrent
+# .ConcurrentHashMap -- so the real file is compiled in beside the lift rather than a stand-in kept in step
+# by hand. The package line is stripped from the copy because this harness compiles in the default package:
+# with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
+# gen.py strips the same line from IsoCodes for the same reason.
+sed 's/^package com\.sachinbaria\.easyvoice$//' "$APP/SynthTrace.kt" > "$WORK/SynthTrace.kt"
+# AND THE LOGGER IT CALLS, IN THE SAME (DEFAULT) PACKAGE (2026-12-23). Main.kt carries the app's
+# logger stand-in, but Main.kt is in com.sachinbaria.easyvoice -- the app's own package, because it is
+# the harness's entry point -- while everything lifted here is compiled in the default package with its
+# package line stripped. So the lifted SynthTrace could not see that object and the compile stopped on
+# "unresolved reference 'EasyVoiceLogger'" at its finish() line. This is the default-package twin: the
+# app's signatures exactly (TAG, debug(tag, () -> String), info(tag, msg), error(tag, msg)), so a change
+# to any of them is a compile error here instead of a silent mismatch.
+cat > "$WORK/Logger.kt" <<'KOTLIN'
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    inline fun debug(tag: String, msg: () -> String) { }
+    fun info(tag: String, msg: String) { }
+    fun error(tag: String, msg: String) { }
+}
+KOTLIN
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" "$WORK/SynthTrace.kt" "$WORK/Logger.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }
