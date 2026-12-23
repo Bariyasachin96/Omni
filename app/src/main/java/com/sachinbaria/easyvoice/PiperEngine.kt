@@ -845,6 +845,21 @@ object PiperEngine {
         return java.util.Locale.forLanguageTag(config.espeakVoice.ifEmpty { "en" })
     }
 
+    // THE PINYIN DICTIONARY IS READ WHEN THE VOICE IS HELD, NOT WHEN IT SPEAKS (owner via
+    // main, 2026-12-23). 483 KB gzipped in the APK, decompressed once per process, and the
+    // rule is the one the voice's own model follows since this morning: nothing loads on the
+    // request path, so the first Chinese sentence costs what the second one costs. phonemize
+    // keeps the lazy load as the fallback for a voice that is not held -- a per-app voice, a
+    // stand-in -- where a request is the only place it can happen.
+    private fun ensureZhPhrases(ctx: Context) {
+        if (zhPhrases != null) return
+        try {
+            zhPhrases = Pinyin.Phrases.load(ctx.assets.open("piper/zh_phrases.tsv.gz"))
+        } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper pinyin phrases: " + ex.toString())
+        }
+    }
+
     private fun phonemize(ctx: Context, config: Config, text: String, key: String = ""): List<List<String>> {
         if (config.phonemeType == "text") return listOf(codePoints(Normalizer.normalize(text, Normalizer.Form.NFD)))
         // THE PINYIN VOICES HAVE THEIR OWN FRONTEND (Pinyin.kt, 2026-12-23): their
@@ -1417,6 +1432,9 @@ object PiperEngine {
                     try {
                         load(ctx, key)
                         ensureEspeak(ctx)
+                        // The phrase dictionary is part of holding a pinyin voice: it is what
+                        // its first request would otherwise read (ensureZhPhrases).
+                        if (configOf(ctx, key)?.phonemeType == "pinyin") ensureZhPhrases(ctx)
                     } catch (ex: Throwable) {
                         // A VOICE THAT CANNOT BE ALLOCATED IS A FAILURE, SAID OUT LOUD (owner,
                         // 2026-12-23): named here with its exception, and named again in the
@@ -1465,7 +1483,10 @@ object PiperEngine {
         val ctx = context.applicationContext
         markHeld(key)
         synthHandler.post {
-            try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) } finally { then?.invoke() }
+            try {
+                load(ctx, key); ensureEspeak(ctx)
+                if (configOf(ctx, key)?.phonemeType == "pinyin") ensureZhPhrases(ctx)
+            } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) } finally { then?.invoke() }
         }
     }
 

@@ -19,11 +19,20 @@ def code_of(line):
     return line.split('//')[0]
 
 
+def why(marker, n):
+    """A failure a reader can act on: what was looked for, where, and what to do."""
+    return ('gen.py: expected the declaration %r in %s and found it %d time(s).\n'
+            '  The app is the source of truth and its rule moved: that name is gone (or is\n'
+            '  there twice). Update the list of names this generator lifts, in gen.py, to\n'
+            '  match the app -- do not change the app to suit the lift.\n'
+            % (marker, sys.argv[1], n))
+
+
 def block(marker):
     """From the line that starts with `marker` to its matching closing brace."""
     starts = [i for i, l in enumerate(lines) if l.startswith(marker)]
     if len(starts) != 1:
-        sys.exit('gen.py: %r found %d times' % (marker, len(starts)))
+        sys.exit(why(marker, len(starts)))
     out, depth, j = [], 0, starts[0]
     while True:
         out.append(lines[j])
@@ -38,7 +47,7 @@ def block(marker):
 def declaration(marker):
     found = [l for l in lines if l.startswith(marker)]
     if len(found) != 1:
-        sys.exit('gen.py: %r found %d times' % (marker, len(found)))
+        sys.exit(why(marker, len(found)))
     return found[0]
 
 
