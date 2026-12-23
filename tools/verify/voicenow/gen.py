@@ -36,6 +36,20 @@ def lift(path):
             "parseVoiceNameAsLocaleUncached", "isSameEnginePkg", "normPkg", "nullableIso3",
             "nullableIso3Country", "localeIso3", "localeMatches"]
     body = "\n".join(fun(n) for n in FUNS) + "\n" + fun("localeMatchesParams", False) + "\n" + fun("languageDiffersFromParams", False)
+    # THE ONE SUCCESS TAIL (2026-12-23, CI health). The app's setLanguage success lines call languageLoaded, and
+    # the app's version of it asks the client's voice list and can spend a restore budget. These two harnesses
+    # drive the load path, not a client's voice list, so the tail is carried as the four assignments it makes and
+    # nothing more -- the same choice prefetch made. IT BELONGS IN THE ARM, NOT IN Base: it names EngineWrapper,
+    # which is an inner class of each arm, and in Base the name does not resolve. That is what made the gate red
+    # on 1a9454a7 for this harness alone.
+    body += "\n" + """    fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
+        wrapper.localeSet = true
+        wrapper.loadSucceeded(locale)
+        wrapper.currentVoiceKnown = false
+        wrapper.namedBy = 0
+        wrapper.appLoaded = appLoaded
+    }
+"""
     for c in ("VoiceEntry", "EngineWrapper"):
         body += "\n" + block(text.index("inner class " + c + "("))
     if parsed:
