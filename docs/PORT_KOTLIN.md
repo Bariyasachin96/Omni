@@ -1,0 +1,106 @@
+# The Kotlin port of the detector core
+
+Status on 2026-12-23. The port moves the hand-written C++ out of
+`app/src/main/cpp/tts_engine_core.cpp` into Kotlin, and leaves CLD2 — a library,
+not hand-written logic — behind a marshalling shim.
+
+## Done and proven
+
+| Piece | Kotlin | Proof | Result |
+|---|---|---|---|
+| The segmenter (`buildMixChunks`, `processDirect`'s work) | `MixChunker.kt`, `Segmenter.kt`, `SegmenterRules.kt` | `tools/verify/segmenter/run_kotlin.sh` | 202,176 cases, identical to the AutoTTS reference; the 270 pound-sign cases are the documented departure |
+| The fold (`normalizeFancyCodepoint`) | `FancyFold.kt` | `tools/verify/normalizer/kotlin/Fold.kt` diffed against the Java sweep | 1,062 mappings, identical |
+| The Unicode data the segmenter reads | `UnicodeData.kt`, `SmartNumberKeywords.kt` | generated from `unicode_tables.h` by `tools/unicode/emit_kotlin.py` / `emit_fold.py` | same UCD 18.0.0 data, 18 KB of tables |
+| CLD2 from Kotlin | `Cld2Bridge.kt` + `app/src/main/cpp/bridge/cld2_bridge.cpp` | `tools/verify/cld2bridge.sh`, `tools/verify/bridge/Smoke.kt` | detects hi/en/ar with reliability and top-three |
+
+`Character` is deliberately NOT the runtime source for the classification:
+Android's Unicode data is older than UCD 18 and varies by release, and the
+behaviour is pinned. ICU 79.1 does carry exactly Unicode 18.0.0.0 (0 differences
+over all 1,112,064 code points for letter, digit, whitespace, mark and
+Bidi_Control), but it costs about 10.7 MB of APK data to delete 18 KB of tables,
+so it is not a dependency this app takes.
+
+`BreakIterator` stays out of the segmenter: ICU's sentence rules do not know the
+danda, the Urdu full stop or our abbreviation rule, and a sentence boundary
+decides the voice a shared script gets. `Normalizer` cannot replace the fold:
+NFKC is 934 exact, 28 different target and 100 unchanged of the 1,062 mappings,
+under ICU as under the JDK.
+
+## Not yet ported
+
+1. `nativeFoldAndDetect`'s span walk: `scanScriptRuns`, `nameSpanTexts`,
+   `nameRunAlone`, `nameSharedSentences`, `spanTriples`, `foldAndSpansFlat`,
+   `chunksSpansFlat`, plus `kUniSpanSlot` / `kUniScxMask` / `kUniLetterLangs` /
+   `kUniSharedLangs` in Kotlin. CLD2 comes from `Cld2Bridge`.
+2. `detectWindowOrSpans` (`detectWindowed`, `firstValidCodePointU16`,
+   `scriptLangForCpFiltered` / `familyForCp`).
+3. The JNI surface: `setReadingSettings`, `setIsoMap`, `setLanguageHints`,
+   `setDetectSets` become Kotlin state; `processDirect`, `nativeFoldAndDetect`,
+   `detectWindowOrSpans` disappear; `nativeRewarmTables` stays native.
+4. The `EasyVoiceTtsService` call sites, and deleting the C++ only once the span
+   path no longer shares its helpers.
+
+## Commands
+
+    tools/bootstrap.sh --harness-tools          # kotlinc into tools/.cache
+    tools/ci/clone-cld2.sh                      # CLD2 into app/src/main/cpp
+    tools/verify/segmenter/run_kotlin.sh        # the segmenter, against AutoTTS
+    tools/verify/cld2bridge.sh                  # the host CLD2 shim
+
+## The audit of the differences (2026-12-23)
+
+Every table was compared against ICU 79.1, which reports Unicode 18.0.0.0 - the
+same UCD release these tables are generated from - over all 1,112,064 code
+points: letter, mark, digit value, whitespace, Bidi_Control, Cased,
+Case_Ignorable, the emoji derivation (Extended_Pictographic + Emoji_Component
+minus # * 0-9 and ZWJ), the no-space letters (Line_Break SA/ID/CJ/H2/H3/JL/JV/JT
+restricted to letters and marks), the lowercase deltas, and the script slots.
+**All 0 differences.** The tables are Unicode 18.0.0.0 to the code point, pinned
+at 18 KB - which is why no ICU dependency is needed to be correct.
+
+The only differences are the deliberate departures from AutoTTS, each documented
+where it lives: all Nd digits are numbers (AutoTTS used `[0-9]`), L* letters
+instead of AutoTTS's block list, and the pound sign joining its number (the 270
+known cases in the segmenter harness). The currency rule differs from
+General_Category=Sc on 12 code points, all of them AutoTTS parity: U+0024 is
+excluded on purpose, and the 11 unassigned code points inside U+20A0-20CF are
+currency because AutoTTS's own block rule says so.
+
+A first pass at this audit reported 186 missing lowercase mappings. That was a
+fault in the audit's own parser, not in the code: the deltas are signed, and the
+parser's regex did not accept a leading minus, so it dropped all 68 negative
+ranges. With signed values parsed, the count is 0. Recorded here because the next
+person will write the same parser.
+
+## Open questions for the owner (listening, not code)
+
+1. All-Nd digits are read as numbers: a Devanagari "१२३" goes to the number
+   voice, where AutoTTS read it as letters of its script. Correct by Unicode,
+   different by ear.
+2. The pound sign joins its number, where AutoTTS left it as text.
+Neither is a port defect; both are one table entry and a harness baseline apart.
+
+## First thing the next run does
+
+`kUniScxMask` is 64-bit slot masks and does not fit an `IntArray`, so
+`tools/unicode/emit_kotlin.py` deliberately leaves it out. Emit it as a
+`LongArray` with its own parser before porting `nameRunAlone`: truncating it
+would drop slot bits above 31 without failing anything.
+
+## Devanagari, by character (2026-12-23)
+
+`DevanagariData.kt` (generated by `tools/unicode/gen_devanagari.py`) holds one
+entry per character of the Devanagari blocks with its Unicode name and its class:
+independent vowels, consonants, vowel signs, anusvara, candrabindu, visarga,
+virama, nukta, avagraha, OM, Vedic marks, digits, the combining digits and
+letters of Devanagari Extended, and the signs that have no class of their own.
+`Devanagari.kt` is the API: `classOf`, `nameOf`, `isOwn`, `containsOwn`.
+
+A hrasva and a deergha vowel are the same class and different characters; the
+name is what tells them apart, which is why the name is part of the table.
+`tools/verify/devaclass/run.sh` checks all 170 characters against the UCD record
+and fails naming the character.
+
+The one approximate check left is the family fallback in the C++ core
+(`codePoint >= 2304 && codePoint <= 2431`, with U+0933 carved out for Marathi).
+It stays until that path is ported, and the table is what it should read then.

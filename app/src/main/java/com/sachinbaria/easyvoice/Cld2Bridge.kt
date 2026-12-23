@@ -1,0 +1,42 @@
+package com.sachinbaria.easyvoice
+
+// CLD2, called from Kotlin. This is the whole native surface the detector needs:
+// bytes in, numbers out. See app/src/main/cpp/bridge/cld2_bridge.cpp.
+internal object Cld2Bridge {
+
+    external fun detect(utf8: ByteArray, hint: Int): IntArray?
+    external fun languageCode(lang: Int): String
+    external fun languageFromCode(code: String): Int
+
+    @Volatile private var loaded = false
+
+    // On a device the library is libeasyvoice.so. The harnesses build the same
+    // shim for the host and point -Dev.cld2 at it.
+    fun ensureLoaded(): Boolean {
+        if (loaded) return true
+        synchronized(this) {
+            if (loaded) return true
+            val path = System.getProperty("ev.cld2")
+            loaded = try {
+                if (path != null) System.load(path) else System.loadLibrary("easyvoice")
+                true
+            } catch (t: Throwable) {
+                false
+            }
+            return loaded
+        }
+    }
+
+    const val UNKNOWN_LANGUAGE = 0
+
+    class Summary(val summary: Int, val lang3: IntArray, val percent3: IntArray, val reliable: Boolean, val textBytes: Int)
+
+    fun summary(utf8: ByteArray, hint: Int): Summary? {
+        if (!ensureLoaded()) return null
+        val r = detect(utf8, hint) ?: return null
+        return Summary(r[0], intArrayOf(r[1], r[2], r[3]), intArrayOf(r[4], r[5], r[6]), (r[7] and 1) != 0, r[7] ushr 1)
+    }
+
+    fun code(lang: Int): String = if (!ensureLoaded()) "" else languageCode(lang)
+    fun langOf(code: String): Int = if (!ensureLoaded()) UNKNOWN_LANGUAGE else languageFromCode(code)
+}
