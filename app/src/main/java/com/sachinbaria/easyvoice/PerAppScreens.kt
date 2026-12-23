@@ -128,7 +128,6 @@ object AppNames {
         labels.remove(pkg)
     }
 }
-fun launcherApps(ctx: Context): List<Pair<String, String>> = AppNames.launcherApps(ctx)
 private fun readLauncherApps(ctx: Context): List<Pair<String, String>> {
     val pm = ctx.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -450,7 +449,7 @@ fun AppsScreen() {
     // list's own empty-state line says so meanwhile.
     // A list memory already holds is shown at once, with no reading line.
     val loaded by produceState(initialValue = AppNames.cachedLauncherApps(), context) {
-        if (value == null) value = withContext(Dispatchers.IO) { launcherApps(context) }
+        if (value == null) value = withContext(Dispatchers.IO) { AppNames.launcherApps(context) }
     }
     val apps = loaded ?: emptyList()
     val listed = remember(apps) { apps.map { it.first }.toHashSet() }
