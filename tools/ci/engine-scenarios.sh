@@ -1202,6 +1202,11 @@ dump_logcat stub-uninstalled
   # that refresh built, which is exactly the case the old budget made impossible.
   say ""
   say "== 8. stub-stale: the client refuses, the app refreshes it, the next sentence speaks, and a second refusal refreshes again"
+  # THE STUB IS GONE BY NOW (2026-12-23, run 51381291232): scenario 7 uninstalls it on purpose and never
+  # puts it back, so this window's mode write and speak probe ran against an engine that was not installed
+  # and the script died between them - which is why that run was red with no annotation at all.
+  adb install -r -t "$STUB_APK" >/dev/null 2>&1 || true
+  say "  stub reinstalled for this window: $(adb shell pm path "$STUB" 2>/dev/null | tr -d '\r' | head -1)"
   say "  stub mode: $(stub_mode stale)"
   adb logcat -c || true
   app_stop
@@ -1250,6 +1255,7 @@ dump_logcat stub-stale
   # platform does not ask for - so this window is his fault, not a simulation of a different one.
   say ""
   say "== 9. stub-mismatch: the engine says the language is available and the client refuses it -- the app refreshes the client"
+  adb install -r -t "$STUB_APK" >/dev/null 2>&1 || true
   say "  stub mode: $(stub_mode mismatch)"
   adb logcat -c || true
   app_stop

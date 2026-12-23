@@ -1141,12 +1141,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             voiceLoadLasting = true
             return
         }
-        if (wrapper.tts != null && wrapper.refusedLocale == locale.toString()) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setLanguage(" + locale + ") = " + result + " again -- kept" +
-                (wrapper.refusedWhy?.let { "; when it first refused: $it" } ?: ""))
-            voiceLoadLasting = wrapper.refusedLasting
-            return
-        }
+        // THE "AGAIN -- KEPT" SHORT CUT IS GONE (owner, 2026-12-23: "whatever happens -- update, or restore, or closed,
+        // or anything at all -- the client should restore again, meaning refresh again"). It existed because the test
+        // below reads the engine's whole voice list, and a refused language fails on every chunk of it. But it also
+        // meant that only the FIRST refusal of a given client could ever refresh it: every later one was answered
+        // from the memory of the first, with the client stale the whole time. His phone's shape is exactly that - the
+        // same refusal nine times in 22 s - so each refusal is examined now, and the cheap answers (-1, a call, a
+        // session) still cost no read.
         // A LIVE ENGINE THAT SAYS NO IS NOT RESTORED (2026-09-23, owner: "force stop
         // karta hun to Google mar jata hai ... aapko find karna chahie ki TTS mar
         // kyon jaate hain"). The owner's log: Google failed setLanguage on every
@@ -1322,7 +1323,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper.tts !== client || wrapper.state != 2) return
             val voices = try { client.voices } catch (_: Exception) { null }
             if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " but is connected and answering -- kept")
+                // A SENTENCE THAT DID NOT SPEAK IS THE PLAINEST EVIDENCE OF A STALE CLIENT (owner, 2026-12-23: "whatever
+                // happens ... the client should restore again, meaning refresh again"; and his phone: "Hindi does not
+                // read at all"). This used to answer "kept" - a client that still lists voices was believed - so a
+                // client that answered every call and spoke nothing was never refreshed, and no ask ever happened.
+                // It refreshes now. The coalescing in restoreEngine (restoring, restoreWanted) is what stops a storm:
+                // one refresh per client at a time, and the utterance that failed is handed on as before.
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " while it is connected and" +
+                    " answering -- the client is stale, so it is refreshed")
+                buyRestore(wrapper, why + " while the engine answers")
                 return
             }
             clientIsDead(wrapper, why + " and the engine does not answer")
@@ -1495,7 +1504,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (curVoice != null) { curLocale = curVoice.locale; curVoiceName = curVoice.name }
             }
             if (effectiveVariant == "*Default") {
-                if (otherNamedVoice || (if (nameOwed) !localeMatchesParams(locale, paramsLocale!!) else !localeMatches(locale, curLocale))) {
+                // ALWAYS ASKED, EVEN WHEN THE CLIENT ALREADY HOLDS THE LANGUAGE (owner, 2026-12-23). This branch used to
+                // skip the ask whenever the client's locale matched - and a client that already "has" the language is
+                // exactly what a stale client looks like: it answers nothing, because nothing is asked. His phone had
+                // Hindi chosen, the client held Hindi, and no call was ever made again, so no refusal was ever seen and
+                // no refresh could follow however the budget was arranged. The ask is the documented way to find out
+                // (setLanguage, AOSP TextToSpeech 1579-1650), and it costs one binder call per load - the same order as
+                // the speak that follows it - so the stale client is caught the moment it goes stale.
+                if (true) {
                     // NOT "vs zxx" ANY MORE (2026-12-23): zxx was this file's placeholder printing itself as if
                     // it were a locale the engine had reported, and it sent three readers after a sentinel that
                     // does not exist in any voice list. Say what it means: this client has no voice name recorded.
