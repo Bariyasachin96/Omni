@@ -3914,8 +3914,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "setIsoMap failed, will retry: " + ex.toString())
         }
     }
+    // IS THIS LANGUAGE THE APP IN FRONT'S OWN? (J-11, 2026-12-23) The same test
+    // was written out three times -- in hasEngineForLang, in
+    // languageForDetectedRun and in the auto branch of buildMixChunks -- with the
+    // same shape, which is how the three drift apart. One predicate, beside the
+    // field it reads: appRoutedLangs is replaced whole at the top of every
+    // utterance on the synthesis thread, and every reader of it is on that thread.
+    // The isNotEmpty() the three copies carried is gone because an empty set
+    // contains nothing: the two tests answer the same.
+    private fun appRoutesLanguage(lang: String): Boolean = appRoutedLangs.contains(iso3OfCode(lang))
     private fun hasEngineForLang(lang: String): Boolean {
-        if (appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(lang))) return true
+        if (appRoutesLanguage(lang)) return true
         val engine = LangStore.engineFor(lang, modeInt)
         return engine.isNotEmpty() && engine != "Disable"
     }
@@ -4121,7 +4130,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // A language the app in front reads with its own voice is its own,
         // whether or not the main setup has it (per-app voice). Empty -- the
         // switch off, or no app setup -- and this is the line before it.
-        if (appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(resolved))) return resolved
+        if (appRoutesLanguage(resolved)) return resolved
         val enginePkg = LangStore.engineFor(iso3OfCode(resolved), modeInt)
         if (enginePkg.isEmpty() || enginePkg == "Disable") resolved = byScript
         return resolved
@@ -4886,7 +4895,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     var resolved = IsoCodes.toIso3(detected) ?: autoModeF
                     // The app in front's own language (per-app voice) needs no
                     // engine in the main setup.
-                    if (!(appRoutedLangs.isNotEmpty() && appRoutedLangs.contains(iso3OfCode(resolved)))) {
+                    if (!appRoutesLanguage(resolved)) {
                         val engAuto = LangStore.engineFor(resolved, modeInt)
                         if (engAuto.isEmpty() || engAuto == "Disable") resolved = autoModeF
                     }

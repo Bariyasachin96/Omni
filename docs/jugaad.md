@@ -61,9 +61,9 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 
 | state | entries |
 |---|---|
-| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
+| **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
-| **PROPOSAL** (design in this file, not code) | J-11, J-12, J-50 |
+| **PROPOSAL** (design in this file, not code) | J-12, J-50 |
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
@@ -292,29 +292,33 @@ languages are checked first, then `LangStore.engineFor` is called and its answer
 compared with `""` and `"Disable"`.
 **Why it is there** the app-routed case was added later and did not fit
 `engineFor`'s signature.
-**Proposal (design only, 2026-12-23 — not code).** The duplication is wider than
-this one function: the same "is this language routed to an app's own voice" test
-is written out three times — `:3767` (inside `hasEngineForLang`), `:3973`
-(`languageForDetectedRun`) and `:4738` (the auto branch) — each with the same
-`appRoutedLangs.isNotEmpty() && contains(iso3OfCode(...))` shape. One predicate,
-`appRoutesLanguage(iso3): Boolean`, owned by the same object that owns
-`appRoutedLangs`, replaces all three; `hasEngineForLang` then becomes
-`appRoutesLanguage(lang) || LangStore.engineFor(lang, modeInt)` answered once and
-not `""`/`"Disable"`.
-**What changes if it is done** nothing, if the predicate is exactly the three
-current tests. What must be watched is the ordering: `engineFor` is called with
-two different `modeInt` values at `:3775` (Google mode asks with 3), so folding
-the routed check into `engineFor` itself would make Google mode answer a routed
-language with an app voice — a behaviour change. That is why the proposal keeps
-the predicate beside `engineFor` rather than inside it.
-**Test that would settle it** a unit test over a language list with routed and
-non-routed languages, asserting all four call sites answer the same thing before
-and after; then the persist harness and a restart, because `appRoutedLangs` is
-rebuilt from the stored per-app setups.
+**How it is fixed (2026-12-23)** one predicate, `appRoutesLanguage(lang)`, beside
+the field it reads (`appRoutedLangs.contains(iso3OfCode(lang))`), and the three
+copies call it: `hasEngineForLang`, `languageForDetectedRun`, and the auto branch
+of `buildMixChunks`. The `isNotEmpty()` all three carried is gone because an empty
+set contains nothing, so the test is the same one. `hasEngineForLang` keeps
+answering `engineFor` with `modeInt` — the routed test stays BESIDE `engineFor`,
+never inside it, so Google mode (`modeInt == 3`) still answers a routed language
+the way it did.
+**Evidence, run rather than argued** `tools/verify/approute/run.sh` lifts
+`hasEngineForLang`, `languageForDetectedRun` and the new predicate from the old
+commit and the working tree and sweeps every combination of routed set (4), mode
+int (2), `engineFor` answer (3), language (7) and the latin flag (2): **336
+combinations, old and new agree on every one**, and the sweep reports that the
+routed set changes the answer for 3 languages, so it is exercising the test rather
+than passing on cases where it cannot matter. Two negatives fail as they should:
+`noroute` (the routed check dropped from `hasEngineForLang`) fails 49 assertions
+and reports that the sweep never exercised the routed test; `noiso3` (the
+predicate stops converting to three letters, so "hi" no longer matches the "hin"
+the list is keyed by) fails 36.
+**The third call site** is inside `buildMixChunks`, which is too big to lift on its
+own; it now calls the same predicate, and the harness covers the predicate's
+answer for every language in the sweep. That is the honest limit of this harness:
+it proves the two liftable sites answer as they did and the predicate is right, not
+that `buildMixChunks` compiles the same decision — which the next device run of the
+speaking path with per-app voices on is for.
 **Risk** medium: speaking path.
-**State** PROPOSAL — not coded, by the main agent's instruction (it changes who
-answers "which engine speaks this language", and that wants the persist harness
-plus a restart test).
+**State** FIXED on this branch, 2026-12-23 (code + harness).
 
 ### J-12 — `knownEngines()` unions three sources
 **Where** `EngineFinder.kt:798-812`
