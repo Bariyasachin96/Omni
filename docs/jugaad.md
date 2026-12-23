@@ -1865,6 +1865,14 @@ exists to prevent.
 **What is modelled rather than measured** the framework's answers are harness stubs
 (`tools/verify/googleinit`, `googlepick`); the real `MATCH_DEFAULT_ONLY` and
 `getEngines` behaviour on a phone with a stripped engine is the phone case.
+**AND THE SETTINGS READ STAYS WITH THEM (2026-12-23).** A later audit proposed
+deleting the `Settings.Secure` `tts_default_synth` read at `EngineFinder.kt:1151`,
+since `getDefaultEngine()` answers the same question two lines above. It does not
+answer the same question: the block logs BOTH - what is WRITTEN in settings and what
+the framework would BIND - and the difference between those two is how a wrong
+setting was caught before. Four lines saved is not worth the diagnostic, so the read
+is kept, and this sentence is here so the next proposal has to argue against the
+record rather than re-propose it.
 **State** NOT A JUGAAD (2026-12-23; two sources of truth, deliberately kept apart,
 with the precedence above).
 
