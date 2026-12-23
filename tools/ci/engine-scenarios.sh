@@ -105,9 +105,11 @@ $(printf '%s' "$line" | cut -c1-200)"
 $(printf '%s' "$ev" | tr ';' '\n')
 ANNOTATION_EV
   fi
-  if [ "${#out}" -gt 2900 ]; then
-    out="$(printf '%s' "$out" | cut -c1-2900)
-[cut at 2900 characters; the rest of the evidence is in the step log]"
+  # GitHub cut the last run at 4096, and each newline becomes three characters (%0A) in the encoded form.
+  # 3700 leaves room for the title and for that expansion; nine evidence lines of ~200 characters fit.
+  if [ "${#out}" -gt 3700 ]; then
+    out="$(printf '%s' "$out" | cut -c1-3600)
+[cut at 3600 characters; the rest of the evidence is in the step log]"
   fi
   printf '%s' "$out" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g'
 }
@@ -222,8 +224,22 @@ window_evidence() {
   else
     app_log=$(adb logcat -d -s EasyVoice:E 2>/dev/null | tail -1)
   fi
-  printf 'chain[%s] list[stub=%s tts=%s n=%s] %s log[%s]' \
-    "$(chain_platform)" "$stub" "$tts" "$n" "$rec" "$(cap 40 "${app_log:-no EasyVoice line}")"
+  # THE KEY AND THE DEFAULT ENGINE (2026-12-23). "engines" present or not separates "wrote an empty list" from
+  # "wrote no list". tts_default_synth is the app's own second opinion when a scan finds nothing (publishScan's
+  # floor reads it), so it is recorded: when it names the app itself, the floor skips silently.
+  local key=n ds
+  [ -s "$OUT/memory-$name.pb" ] && grep -aq '"engines"' "$OUT/memory-$name.pb" 2>/dev/null && key=y
+  ds=$(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')
+  case "$ds" in
+    "$PKG") ds=app ;;
+    "$STUB") ds=stub ;;
+    "$GOOGLE") ds=google ;;
+    "") ds=none ;;
+    *) ds=$(cap 20 "$ds") ;;
+  esac
+  printf 'chain[%s] list[stub=%s tts=%s n=%s] key[%s] dsynth[%s] %s log[%s]' \
+    "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec" \
+    "$(cap 40 "${app_log:-no EasyVoice line}")"
 }
 
 # THE APP IS AN ENGINE, NOT THE PLATFORM'S DEFAULT ENGINE (owner via main, 2026-12-23). app_launch used to set
@@ -475,6 +491,18 @@ assert_set() {
   # bind and goes silent -- which is the owner's symptom. Named on its own, so the run
   # cannot report it as a MISSING line among eight others.
   if [ -z "$(printf '%s' "$got" | tr -d '[:space:]')" ]; then
+    # AN EMPTY LIST AND NO LIST AT ALL ARE DIFFERENT DEFECTS (2026-12-23). ScanMemory.encode is the only writer
+    # of the "engines" key (ScanMemory.kt) and it is called only from a scan's own publishScan, so a file
+    # without the key means NO SCAN EVER SAVED A LIST in that window -- not that the app wrote an empty one.
+    # The last run reported both as "persisted an empty list", which reads as "the app cannot see the
+    # platform's engines" when it may only mean "the scan never finished".
+    if ! grep -aq '"engines"' "$got_file" 2>/dev/null; then
+      say "  FAIL: no scan list was saved in this window at all -- there is no \"engines\" key in the"
+      say "        settings file, and only a scan's own publish writes one. This window says nothing about"
+      say "        what the app can see; the scan either never ran or never finished (see the log for it)."
+      fails="$fails $name-no-scan-list-saved;"
+      return 0
+    fi
     say "  FAIL: the app persisted an EMPTY engine list while the platform lists:"
     printf '%s\n' "$want" | sed 's/^/    /'
     fails="$fails $name-app-persisted-an-empty-list-over-a-non-empty-platform;"
@@ -867,11 +895,6 @@ say ""
 read_files=0
 for f in "$OUT"/memory-*.pb; do [ -s "$f" ] && read_files=$((read_files + 1)); done
 say "  the app's persisted list was read back in $read_files scenario window(s)"
-if [ "$read_files" -eq 0 ]; then
-  say "RESULT: RED -- no scenario read the app's persisted list, so nothing here was measured"
-  say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
-  exit 1
-fi
 if [ -n "$fails" ]; then
   say "RESULT: RED"
   say "  failed:$fails"
@@ -888,6 +911,11 @@ if [ -n "$fails" ]; then
     # own list. No raw logs: the last run's 4096-character truncation lost eight of nine scenarios.
     echo "::error title=engine scenarios: $n_red red::$(build_annotation "$fails" "$ev")"
   fi
+  exit 1
+fi
+if [ "$read_files" -eq 0 ]; then
+  say "RESULT: RED -- no scenario read the app's persisted list, so nothing here was measured"
+  say "  every memory-*.pb under $OUT/ is empty: the app never wrote its list, or run-as could not read it"
   exit 1
 fi
 say "RESULT: GREEN -- in every scenario the app's persisted engine list matched the"
