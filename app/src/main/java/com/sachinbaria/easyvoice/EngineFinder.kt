@@ -108,7 +108,10 @@ object EngineFinder {
     //  engines" each in its own way -- three queryIntentServices with different
     //  flags, and four copies of resolveService(...) != null. They are these two
     //  functions now, shaped after AOSP's own TtsEngines (the class behind
-    //  TextToSpeech.getEngines(), which is @hide): an engine is an app with a
+    //  TextToSpeech.getEngines(), which is PUBLIC API since API 14 -- this
+    //  comment said @hide until 2026-12-23, and that wrong belief is why the
+    //  empty-list floor below fell back to reading Settings.Secure instead of
+    //  asking the framework): an engine is an app with a
     //  service for TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE; its name is
     //  that service's label; it is a system engine when its app is in the system
     //  image; and the intent filter's priority ranks it.
@@ -164,8 +167,31 @@ object EngineFinder {
         } catch (ex: Exception) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
         }
+        if (!answered) queryThrewLastTime = true
         return if (answered) out else null
     }
+    // THE FRAMEWORK'S OWN ANSWERS, PUBLIC SINCE API 14 (owner via main, 2026-12-23).
+    // Both are binder calls into the system's TextToSpeechManager: they read the package
+    // manager and one setting, and neither binds or wakes an engine, so neither can block
+    // on another app the way getVoices/synthesize can -- which is why they may run where
+    // the scan runs. getEngines() is filtered by package visibility under our uid, so it
+    // can only ever be a SUBSET of installedEngines(): never present it as more.
+    private fun frameworkEngines(): List<String> = try {
+        android.speech.tts.TextToSpeech.getEngines()?.map { it.name } ?: emptyList()
+    } catch (ex: Throwable) {
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: TextToSpeech.getEngines() threw: " + ex)
+        emptyList()
+    }
+    private fun frameworkDefaultEngine(): String? = try {
+        android.speech.tts.TextToSpeech.getDefaultEngine()
+    } catch (ex: Throwable) {
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: TextToSpeech.getDefaultEngine() threw: " + ex)
+        null
+    }
+    // Did OUR OWN query throw? queryEngines answers null only when it did, and a scan
+    // that found nothing because the question could not be asked is a different finding
+    // from one that asked and got an empty answer. Kept for the floor's own log line.
+    @Volatile private var queryThrewLastTime = false
     // Is this package a voice engine the system can bind right now? False for an
     // app that is uninstalled, turned off, or no longer has a TTS service.
     // `whenUnknown` is the answer if the package manager could not be asked.
@@ -627,7 +653,19 @@ object EngineFinder {
     private fun getEngines(ctx: Context, seen: HashMap<String, EngineInfo>): List<EngineInfo> {
         val list = mutableListOf<EngineInfo>()
         for (engine in installedEngines(ctx)) {
-            if (isSelfEngine(engine.pkg) || seen.containsKey(engine.pkg)) continue
+            if (seen.containsKey(engine.pkg)) continue
+            if (isSelfEngine(engine.pkg)) {
+                // THE FACT THAT WOULD HAVE ANSWERED THIS IN ONE MINUTE (owner via main, 2026-12-23):
+                // an engine the platform lists and that is signed with THIS APP'S KEY is dropped here as
+                // ourselves, by design. Silent for our own application id, which the platform lists on
+                // every phone that has this app installed and which is not news.
+                if (engine.pkg != BuildConfig.APPLICATION_ID) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: " + engine.pkg + " is a TTS engine the platform lists and it is signed with" +
+                            " this app's key, so it is US -- dropped as ourselves, not as a broken engine")
+                }
+                continue
+            }
             val info = EngineInfo(engine.pkg, engine.label)
             seen[engine.pkg] = info
             list.add(info)
@@ -946,26 +984,56 @@ object EngineFinder {
             // went silent. The rule is: the app either lists what the platform lists or
             // records why it dropped each one.
             //
-            // The second opinion has to be a source this scan does not already use:
-            // TextToSpeech.getEngines() is @hide (see above), so the platform's own
-            // answer to "which engine speaks" is tts_default_synth in Settings.Secure --
-            // public, one binder read, and it is the engine the framework would bind. If
-            // this scan found nothing and that setting names an engine that is installed,
-            // the engine is listed here and the disagreement is said out loud, because a
-            // silent empty list is the whole defect.
+            // The second opinion is the FRAMEWORK'S OWN, on public API (owner via main,
+            // 2026-12-23): TextToSpeech.getDefaultEngine() and TextToSpeech.getEngines()
+            // are public since API 14 -- the comment above said @hide, which is what made
+            // this fall back to a raw settings read.
+            //
+            // getDefaultEngine() is strictly better than tts_default_synth: it returns the
+            // setting's engine only if that engine is installed, and otherwise the
+            // highest-ranked system engine -- it answers "which engine would the framework
+            // actually bind", not "which name is written down".
+            //
+            // WHAT IT IS NOT: getEngines() runs under OUR uid, so package visibility filters
+            // it exactly as it filters our own query. It is a subset of our own answer, not a
+            // superset and not a way around visibility. It is still worth asking, because it
+            // is the framework's own filter (a service with no CATEGORY_DEFAULT is absent
+            // from it, and the framework would never bind such a service), so a disagreement
+            // between the two lists is a fact worth logging.
+            //
+            // And if it is still empty, this says SO IN WORDS. The silence was the defect:
+            // a scan that wrote an empty list and logged nothing looked exactly like a scan
+            // that never finished.
             if (engines.isEmpty()) {
-                val named = try {
+                val rawSetting = try {
                     android.provider.Settings.Secure.getString(ctx.contentResolver, "tts_default_synth")
-                } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: the default engine setting could not be read: " + ex)
-                    null
+                } catch (ex: Throwable) { null }
+                val defaultEngine = frameworkDefaultEngine()
+                val framework = frameworkEngines()
+                val named = defaultEngine ?: rawSetting
+                // WHY IT DECLINED, IN WORDS (owner via main, 2026-12-23). A floor that declines silently
+                // is indistinguishable from a scan that never finished -- that is exactly how a correct
+                // rule (an engine signed with our key IS us) looked like a dead scan for a whole afternoon.
+                val declined = when {
+                    named.isNullOrEmpty() -> "no engine is named at all"
+                    isSelfEngine(named) -> "the engine named is THIS APP ITSELF (" + named + ", signed with this app's key)"
+                    !isInstalled(named) -> "the engine named is not installed (" + named + ")"
+                    else -> null
                 }
-                if (named != null && named.isNotEmpty() && !isSelfEngine(named) && isInstalled(ctx, named)) {
+                if (declined == null && named != null) {
                     listed.add(named)
                     engines.add(EngineInfo(named, engineLabel(ctx, named)))
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                        "Scan: this scan found NO engine and the platform's default engine is " + named +
+                        "Scan: this scan found NO engine and the framework's default engine is " + named +
                             " -- listing it rather than persisting an empty list")
+                } else {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: this scan found NO engine and the floor declined: " + declined +
+                            ". tts_default_synth=[" + (rawSetting ?: "unreadable") + "]" +
+                            " getDefaultEngine=[" + (defaultEngine ?: "none") + "]" +
+                            " getEngines=" + framework.size + " " + framework +
+                            " our own query threw=" + queryThrewLastTime +
+                            " -- persisting the empty list, with this line as the reason")
                 }
             }
             // A FAILED ENGINE IS STILL INSTALLED -- it came out of this scan's
@@ -1088,6 +1156,32 @@ object EngineFinder {
         myTimeout[0] = globalTimeout
         walk.start()
         engines.addAll(getEngines(ctx, seen))
+        // THE FRAMEWORK'S OWN LIST WHEN OURS COMES BACK EMPTY (owner via main, 2026-12-23).
+        // Added BEFORE the walk starts, so an engine the floor lists is read and BOUND by the
+        // same walk every other engine goes through: a bind is the only thing that proves an
+        // engine bindable, and this way there is exactly one of them, in the one place that
+        // already knows how. publishScan's floor below stays as the last word for the case
+        // where even this found nothing.
+        //
+        // TextToSpeech.getEngines() runs under OUR uid, so it is a SUBSET of the query above,
+        // not a way around package visibility: it can only ever add what our own query missed
+        // for a different reason (the framework's own filter, which drops a service with no
+        // CATEGORY_DEFAULT -- a service the framework would never bind either).
+        if (engines.isEmpty()) {
+            val framework = frameworkEngines()
+            var added = 0
+            for (pkg in framework) {
+                if (isSelfEngine(pkg) || seen.containsKey(pkg) || !isInstalled(ctx, pkg)) continue
+                val info = EngineInfo(pkg, engineLabel(ctx, pkg))
+                seen[pkg] = info
+                engines.add(info)
+                added++
+            }
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan: our own engine query returned nothing; TextToSpeech.getEngines() lists " +
+                    framework.size + " " + framework + " and " + added +
+                    " of them can be listed here (our query threw=" + queryThrewLastTime + ")")
+        }
         scanPending.clear()
         for (info in engines) if (!isSelfEngine(info.pkg)) scanPending.add(info.pkg)
         lateinit var startEngine: (String) -> Unit
