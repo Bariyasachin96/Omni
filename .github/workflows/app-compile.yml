@@ -1,0 +1,110 @@
+name: App compiles
+
+# NOTHING LANDS ON INTEGRATION WITH APP KOTLIN IN IT UNLESS SOMETHING ON THAT
+# BRANCH COMPILED IT (owner via main, 2026-12-23). The compile gate builds the
+# tools/verify harnesses, which lift slices of the app; a change to app code that no
+# harness lifts - the catalogue asset and its parser were the first - landed with
+# nothing compiling it, and the only place it would have shown up was the final
+# build, which is the one run we cannot afford to waste.
+#
+# WHY THIS AND NOT build.yml ON EVERY PUSH. build.yml is a release build: keystore,
+# baseline profile, R8, the Play bundle, Zopfli and the signature checks, plus the
+# full native build (eSpeak data, CLD2, CMake for three ABIs). That is 30-40 minutes
+# of runner per push. What this job answers is the smaller question the push needs
+# answered - does the Kotlin in app and sender compile, including the test sources -
+# and it stops there. Lint and the native build stay in the real build, which is
+# dispatched when the set is ready.
+on:
+  push:
+    branches: ["instinct/integration"]
+    paths:
+      - "app/**"
+      - "sender/**"
+      - "testttsengine/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "tools/ci/**"
+      - ".github/workflows/app-compile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One compile per branch at a time, and a newer push cancels an older one: what
+# matters is the newest commit, and two queued compiles of the same tree are wasted
+# runner minutes.
+concurrency:
+  group: app-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      # The versions are the catalog's, and the script fails here if a package
+      # never lands (tools/ci/install-sdk.sh).
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+        env:
+          EV_SDK_ATTEMPTS: '5'
+
+      # The app compiles against the smaller ONNX Runtime's AAR, so the same two
+      # steps the build runs come first here: the key, then the prebuilt for it.
+      - name: Which ONNX Runtime this build uses
+        id: ort
+        run: echo "key=$(bash tools/ci/ort/key.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: The smaller ONNX Runtime, the prebuilt for this key or a source build
+        id: ort-build
+        continue-on-error: true
+        timeout-minutes: 240
+        run: bash tools/ci/ort/build.sh "${{ runner.temp }}/ort-repo"
+
+      - name: Say which ONNX Runtime goes in
+        run: |
+          repo=${{ runner.temp }}/ort-repo
+          if ls "$repo"/com/microsoft/onnxruntime/onnxruntime-android/*/onnxruntime-android-*.aar >/dev/null 2>&1; then
+            echo "EV_ORT_ARG=-PevOrtRepo=$repo" >> "$GITHUB_ENV"
+          else
+            echo "::warning::the smaller ONNX Runtime could not be built; this compile uses the official package"
+            echo "EV_ORT_ARG=" >> "$GITHUB_ENV"
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # cache-disabled STAYS TRUE, for the reason build.yml records: setup-gradle
+          # writes its cache only on the default branch, so a cache here would never
+          # be written and never be found. Do not "fix" this into a cache.
+          cache-disabled: true
+
+      # THE QUESTION THIS JOB EXISTS FOR: does the Kotlin compile. Both modules, and
+      # both modules' androidTest sources - a change to app code breaks the tests
+      # that compile against it just as often as it breaks the app.
+      - name: The app and the sender compile, tests included
+        timeout-minutes: 30
+        run: |
+          bash tools/ci/gradle-retry.sh \
+            :app:compileDebugKotlin \
+            :app:compileDebugAndroidTestKotlin \
+            :sender:compileDebugKotlin \
+            :sender:compileDebugAndroidTestKotlin \
+            --console=plain
