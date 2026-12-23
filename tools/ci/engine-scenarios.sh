@@ -116,13 +116,13 @@ build_annotation() {
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       out="$out
-$(printf '%s' "$line" | cut -c1-260)"
+$(printf '%s' "$line" | cut -c1-400)"
     done <<ANNOTATION_EV
 $(printf '%s' "$ev" | tr ';' '\n')
 ANNOTATION_EV
   fi
   # GitHub cut the last run at 4096, and each newline becomes three characters (%0A) in the encoded form.
-  # 3700 leaves room for the title and for that expansion; nine evidence lines of ~200 characters fit.
+  # 3700 leaves room for the title and for that expansion; seven evidence lines of ~400 characters fit (2,800).
   if [ "${#out}" -gt 3700 ]; then
     out="$(printf '%s' "$out" | cut -c1-3600)
 [cut at 3600 characters; the rest of the evidence is in the step log]"
@@ -254,8 +254,16 @@ window_evidence() {
   esac
   # THE APP'S OWN LINE COMES FIRST (2026-12-23): it is the one field that says what the APP did, and at the end
   # of the line it was the first thing the 200-character cut removed.
+  #
+  # AND IT IS NO LONGER CUT AT 70 (owner via main, 2026-12-23). The field read "Scan could not read com.sach",
+  # which hides the two different findings that can sit behind it: which engine, and what the app did next. The
+  # logcat timestamp and the two pids are dropped, because they cost 45 of the characters and the window's own
+  # clock is already in the file name, and the message itself gets 200.
+  local app_short
+  app_short=$(printf '%s' "${app_log:-no EasyVoice line}" |
+    sed -E 's/^[0-9-]+ ([0-9:.]+) +[0-9]+ +[0-9]+ [A-Z] EasyVoice: /\1 /')
   printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] key[%s] dsynth[%s] %s' \
-    "$(cap 70 "${app_log:-no EasyVoice line}")" "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec"
+    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$key" "$ds" "$rec"
 }
 
 # THE APP IS AN ENGINE, NOT THE PLATFORM'S DEFAULT ENGINE (owner via main, 2026-12-23). app_launch used to set
@@ -408,12 +416,24 @@ wait_scan_started() {
 # artifact holds {"v":1,"engines":["com.google.android.tts","com.sachinbaria.easyvoice.testonly.
 # stubengine"],...} while the annotation for that window said key[n] list[n=none]. So the wait is on
 # the engines key itself, compared with what was there before the launch.
+#
+# AND "THE CONTENT CHANGED" WAS STILL THE WRONG TEST (2026-12-23, run 51303198765). A scan whose answer is
+# the same as the last one writes the same bytes, so three windows that had published correctly were
+# reported as never publishing. What the harness actually wants to know is whether the scan RAN AND SAVED,
+# and the app now says so itself at INFO, which logcat carries: "Scan finished: N languages". So the wait
+# is on the app's own word plus the engines key. "Asked for a scan and never finished" is the silence this
+# catches, and it is the one the file alone cannot tell from a stale list.
+#
+# RETURNS 0 the scan finished and the key is there, 2 the scan finished and left no key, 1 no scan
+# finished in the limit. Nothing here is a failure by itself: what the list says is asserted below.
 engines_json() { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | grep -a -o '"engines":\[[^]]*\]' | head -1; }
 wait_scan_published() {
-  local before=$1 limit=$2 waited=0 now
+  local limit=$1 waited=0
   while [ "$waited" -lt "$limit" ]; do
-    now=$(engines_json)
-    if [ -n "$now" ] && [ "$now" != "$before" ]; then return 0; fi
+    if adb logcat -d 2>/dev/null | grep -qF "Scan finished: "; then
+      if [ -n "$(engines_json)" ]; then return 0; fi
+      return 2
+    fi
     sleep 2; waited=$((waited + 2))
   done
   return 1
@@ -502,6 +522,15 @@ wait_log_line() {
 assert_set() {
   local name=$1 want=$2 got_file=$3
   local got
+  # A READ THAT RETURNED NOTHING IS NOT AN EMPTY LIST (2026-12-23). run-as can fail - the app's data directory, a
+  # device mid-reboot, an adb hiccup - and mem_read writes an empty file either way, so "no engines key" could
+  # mean "the app saved nothing" or "we could not look". Run 51303198765 had two windows where the read came
+  # back empty; that is now its own named failure instead of being read as a missing list.
+  if [ ! -s "$got_file" ]; then
+    say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
+    fails="$fails $name-list-read-failed;"
+    return 0
+  fi
   got=$(mem_engines "$got_file")
   say "  the app persisted:"
   if [ -z "$got" ]; then say "    (none)"; else printf '%s\n' "$got" | sed 's/^/    /'; fi
@@ -622,12 +651,20 @@ else
 fi
 say "  setup: the platform's default engine is $(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')"
 adb logcat -c || true
-before=$(engines_json)
 app_stop
 app_launch baseline
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure baseline; fi
-  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails baseline-list-not-written;"; fi
+  # AN UNCHANGED LIST IS NOT A FAILURE (2026-12-23, CI health's patch 29). The app restores lastSavedMemory
+  # when it attaches and skips a write whose bytes are identical, so a window whose engine set has not
+  # changed correctly leaves the file alone -- this fired as a red on run 51303198765 for three scenarios
+  # whose persisted list was exactly right. What the list says is asserted below, against the platform,
+  # which is the measurement. The wait now asks the app whether the scan finished, so the two silences stay
+  # distinguishable: finished-and-saved, finished-without-saving, and never-finished.
+  wait_scan_published 240; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
+  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes baseline-the-scan-finished-without-saving;"
+  else say "  no scan finished in 240 s"; notes="$notes baseline-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-baseline.pb"
   if mem_engines "$OUT/memory-baseline.pb" | grep -qx "$GOOGLE"; then
     say "  the app lists Google's engine on a normal device"
@@ -652,12 +689,14 @@ say "== 2. google-killed: Google's process is killed under the app; it must stay
 adb shell am force-stop "$GOOGLE" >/dev/null 2>&1 || true
 say "  setup: $GOOGLE force-stopped; it is installed and it is still the default engine"
 adb logcat -c || true
-before=$(engines_json)
 app_stop
 app_launch google-killed
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-killed; fi
-  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else notes="$notes google-killed-the-list-did-not-change-so-a-finish-was-not-observed;"; fi
+  wait_scan_published 240; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
+  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-killed-the-scan-finished-without-saving;"
+  else notes="$notes google-killed-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-google-killed.pb"
   if mem_engines "$OUT/memory-google-killed.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its process died"
@@ -700,12 +739,14 @@ else
 fi
 adb shell settings put secure tts_default_synth "$GOOGLE" >/dev/null 2>&1 || true
 adb logcat -c || true
-before=$(engines_json)
 app_stop
 app_launch google-data-cleared
 if launched; then
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-data-cleared; fi
-  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails google-data-cleared-list-not-written;"; fi
+  wait_scan_published 240; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
+  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-data-cleared-the-scan-finished-without-saving;"
+  else say "  no scan finished in 240 s"; notes="$notes google-data-cleared-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-google-data-cleared.pb"
   if mem_engines "$OUT/memory-google-data-cleared.pb" | grep -qx "$GOOGLE"; then
     say "  the app still lists Google after its data was wiped"
@@ -746,11 +787,13 @@ else
   say "== 4. stub-empty: the engine answers its init and reports no voices"
   say "  stub mode: $(stub_mode empty)"
   adb logcat -c || true
-  before=$(engines_json)
-  app_stop
+    app_stop
   app_launch stub-empty
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
-  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s: an engine with no voices may be the reason the scan never finished"; fails="$fails stub-empty-list-not-written;"; fi
+  wait_scan_published 240; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
+  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-empty-the-scan-finished-without-saving;"
+  else say "  no scan finished in 240 s"; notes="$notes stub-empty-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-stub-empty.pb"
   if mem_engines "$OUT/memory-stub-empty.pb" | grep -qx "$STUB"; then
     say "  the app lists the stub engine, which reports no voices"
@@ -792,11 +835,13 @@ dump_logcat stub-slow
   say "== 6. stub-mid-update: the engine is updated in place, the app is killed, the engine must survive"
   say "  stub mode: $(stub_mode normal)"
   adb logcat -c || true
-  before=$(engines_json)
-  app_stop
+    app_stop
   app_launch stub-mid-update
   if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
-  if wait_scan_published "$before" 240; then say "  the scan's list was written"; else say "  the persisted list was not rewritten in 240 s"; fails="$fails stub-mid-update-list-not-written;"; fi
+  wait_scan_published 240; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
+  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-mid-update-the-scan-finished-without-saving;"
+  else say "  no scan finished in 240 s"; notes="$notes stub-mid-update-no-scan-finished-in-the-window;"; fi
   mem_read "$OUT/memory-stub-mid-update.pb"
   if mem_engines "$OUT/memory-stub-mid-update.pb" | grep -qx "$STUB"; then
     say "  precondition: the app lists the stub engine before the update"

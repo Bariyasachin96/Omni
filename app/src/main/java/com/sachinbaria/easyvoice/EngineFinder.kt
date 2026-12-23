@@ -472,7 +472,12 @@ object EngineFinder {
     private fun resultApplied(ctx: Context, languages: Int) {
         EasyVoiceTtsService.scanFinished()
         scanFlow.update { ScanState(applied = it.applied + 1) }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan finished: " + languages + " languages" }
+        // AT INFO, NOT DEBUG, BECAUSE THIS IS THE ONE LINE A READER OF LOGCAT NEEDS (owner via main,
+        // 2026-12-23). A debug line reaches only the app's own log file, so neither the owner reading
+        // `adb logcat` nor the engine-scenarios harness could see that a scan had finished and saved; the
+        // harness was left comparing the saved file with what it held before, which calls a correct scan
+        // "not written" whenever its answer is the same as the last one. One line per scan is the cost.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Scan finished: " + languages + " languages")
         scanIfOwed(ctx, "a change arrived during the last scan")
     }
     private fun applyHeld() {
