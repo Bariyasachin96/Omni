@@ -469,7 +469,28 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.ProducerTraceTest -Pandroid.testInstrumentationRunnerArguments.evProducer=true; s=$?; echo "== the producer lines, every one"; adb logcat -d -v brief | grep -E "synth |PRODUCER " | tail -600; exit $s'
+            sh -c 'bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -PevEmulatorAbis=x86_64 -Pandroid.testInstrumentationRunnerArguments.class=com.sachinbaria.easyvoice.ProducerTraceTest -Pandroid.testInstrumentationRunnerArguments.evProducer=true; s=$?; echo "== the producer lines, every one"; adb logcat -d -v brief | grep -E "synth |PRODUCER " > producer-lines-api${{ matrix.api-level }}.txt; cat producer-lines-api${{ matrix.api-level }}.txt | tail -600; exit $s'
+
+      # THE NUMBERS GO BACK INTO THE BRANCH, because a job's log is not readable
+      # without admin rights on this repository (the REST log endpoint answers 403),
+      # and a measurement nobody can read is not a measurement. One file per API
+      # level, committed with a retry: both matrix jobs push to the same branch.
+      - name: Publish the lines into the branch
+        if: always()
+        run: |
+          f=producer-lines-api${{ matrix.api-level }}.txt
+          if [ ! -f "$f" ]; then echo "no $f was written"; exit 0; fi
+          git config user.name "Instinct"
+          git config user.email "instinct@localhost"
+          mkdir -p producer-out
+          cp "$f" "producer-out/api${{ matrix.api-level }}.txt"
+          git add producer-out
+          git commit -m "producer trace: the lines from API ${{ matrix.api-level }}" || exit 0
+          for i in 1 2 3 4; do
+            git pull --rebase --autostash origin instinct/producer-latency && git push origin HEAD:instinct/producer-latency && exit 0
+            sleep 5
+          done
+          exit 1
 
       - name: Show the test results
         if: always()
