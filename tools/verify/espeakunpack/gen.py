@@ -1,0 +1,176 @@
+# Lifts eSpeak NG's install path out of PiperEngine.kt for a JVM harness: the catalogue,
+# the core unpack, the version stamp and the per-language placement - the code the phone
+# runs, not a copy of it. Three things are replaced, and each is named where it is
+# replaced: the native compile and reload (no JVM can call them), the HTTP fetch (this
+# harness must not need a network), and the logger.
+#
+#   gen.py <PiperEngine.kt> <Driver.kt> <out.kt> [neg]
+import re, sys
+
+src, driver, out, neg = (sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
+
+text = open(src, encoding="utf-8").read()
+
+def body(name):
+    """The declaration of `name` from PiperEngine.kt, braces balanced."""
+    m = re.search(r"^[ \t]*(?:private |@JvmStatic |internal )*(?:fun|class|object) " + name + r"\b", text, re.M)
+    if not m:
+        sys.exit("espeakunpack: no " + name + " in PiperEngine.kt")
+    i = m.start()
+    # AN EXPRESSION BODY HAS NO BRACES (2026-12-23): `private fun dataDir(dir: File): File =
+    # File(dir, "espeak-ng-data")` would otherwise run on to the NEXT function's opening
+    # brace and lift that one too, which put four copies of ensureEspeak in one file.
+    if "{" not in text[i:text.index("\n", i)]:
+        # A DECLARATION WITH NO BODY can still run over several lines (a class whose
+        # primary constructor is long, an expression-bodied function), so it ends where
+        # its parentheses close, not at the first newline.
+        # An expression body can also continue across lines (`= a.isFile &&` / `b.isFile`),
+        # so the end is the first line that neither ends with an operator nor is followed by
+        # one - which is what keeps tablesHere whole.
+        CONTINUES = ("&&", "||", "?:", "+", "-", "*", "/", "=", ",", "(", ".", "->")
+        lines = text[i:].split("\n")
+        out = [lines[0]]
+        k = 1
+        while k < len(lines):
+            prev = out[-1].strip()
+            nxt = lines[k].strip()
+            if prev.endswith(CONTINUES) or nxt.startswith(CONTINUES):
+                out.append(lines[k]); k += 1
+            else:
+                break
+        return "\n".join(out)
+    j = text.index("{", i)
+    depth = 0
+    while True:
+        c = text[j]
+        if c == "{": depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0: return text[i:j + 1]
+        elif c == '"':
+            j += 1
+            while text[j] != '"':
+                if text[j] == "\\": j += 1
+                j += 1
+        j += 1
+
+def const(name):
+    m = re.search(r"^[ \t]*private const val " + name + r" = .*$", text, re.M)
+    if not m: sys.exit("espeakunpack: no const " + name)
+    return m.group(0).strip()
+
+parts = []
+parts.append("// ---- lifted from PiperEngine.kt; see tools/verify/espeakunpack/README in run.sh")
+for name in ["LanguageData", "FileNeed", "Catalog"]:
+    parts.append(body(name))
+for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
+             "ready", "install", "fetch"]:
+    parts.append(body(name))
+for name in ["CORE_ASSET", "CATALOG_ASSET", "DATA_VERSION_ASSET", "ESPEAK_REPO", "SHARED_LANGUAGE",
+             "DOWNLOAD_TIMEOUT"]:
+    parts.append(const(name))
+lifted = "\n\n".join(parts)
+
+# ---- the replacements, each one named ---------------------------------------
+# 1. THE NATIVE CALLS. The phone compiles a dictionary with eSpeak's own compiler in
+#    piper_bridge.c; no JVM can. The harness asserts the TREE the install writes, so the
+#    calls answer "done" and nothing else changes. Replaced by balancing their own
+#    parentheses, because a regex on [^)]* stops at the first one and left a stray ")".
+def drop_call(text, prefix, replacement):
+    i = text.find(prefix)
+    while i >= 0:
+        j = i + len(prefix)
+        depth = 1
+        while depth > 0:
+            if text[j] == "(": depth += 1
+            elif text[j] == ")": depth -= 1
+            j += 1
+        text = text[:i] + replacement + text[j:]
+        i = text.find(prefix)
+    return text
+
+lifted = drop_call(lifted, "PiperNative.espeakInit(", "0")
+lifted = drop_call(lifted, "PiperNative.espeakCompile(", "0")
+lifted = lifted.replace("PiperNative.espeakReload()", "0")
+# 2. THE HTTP FETCH, REPLACED WHOLE. The network is not what this harness proves, and the
+#    app's fetch is a URL read: the stand-in makes the same checks the app's own fetch
+#    makes - the bytes' size and SHA-256 against the catalogue, written through a .part
+#    file and renamed - and reads them from the fixture instead.
+FETCH_STANDIN = """private fun fetch(url: String, local: File, need: FileNeed) {
+    local.parentFile?.mkdirs()
+    val part = File(local.parentFile, local.name + ".part")
+    val digest = MessageDigest.getInstance("SHA-256")
+    var size = 0L
+    try {
+        FileInputStream(localSourceFor(url)).use { input ->
+            part.outputStream().use { out ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                    out.write(buffer, 0, read)
+                    size += read
+                }
+            }
+        }
+        if (size != need.size || digest.digest().joinToString("") { "%02x".format(it) } != need.sha256)
+            throw IOException("not the bytes the build wrote: " + url)
+        if (!part.renameTo(local)) throw IOException("could not write " + local)
+    } finally {
+        part.delete()
+    }
+}"""
+_m = re.search(r"private fun fetch\(url: String, local: File, need: FileNeed\) \{", lifted)
+assert _m, "no fetch to replace"
+_i = _m.start()
+_j = _i + len("private fun fetch(url: String, local: File, need: FileNeed) {")
+_depth = 1
+while _depth > 0:
+    if lifted[_j] == "{": _depth += 1
+    elif lifted[_j] == "}": _depth -= 1
+    _j += 1
+lifted = lifted[:_i] + FETCH_STANDIN + lifted[_j:]
+lifted = lifted.replace('PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256"))', "sha256Of(local)")
+# 3. THE DICTIONARY COMPILE, AND WHY IT IS NOT HERE. The phone compiles the dictionary with
+#    eSpeak's own compiler and checks it against the catalogue; that proof is
+#    tools/verify/espeaktree.sh (docs/INVARIANTS.md 59), which compiles EVERY dictionary and
+#    checks every compiled file byte for byte. A JVM cannot call the native compiler, and a
+#    stand-in writing a file of the right size would prove nothing, so this harness stops at
+#    the tree. Removing the block whole also keeps the sources it would delete.
+lifted = re.sub(r"\n            // 2\. The dictionary, compiled here.*?\n            \}\n",
+                "\n            // (the dictionary compile is espeaktree's proof; see gen.py)\n", lifted, flags=re.S)
+# 3. THE LOGGER is not replaced here: the driver defines an EasyVoiceLogger that prints,
+#    so every logging line the app has stays exactly where it is.
+
+# ---- the negatives: break the install on purpose ---------------------------
+if neg == "wrongpath":
+    # a file that belongs in dictsource/ is written beside the data instead
+    lifted = lifted.replace(
+        'val local = if (path.startsWith("dictsource/")) File(sources, path.substringAfterLast(\'/\'))\n                            else File(dir, path)',
+        'val local = File(dir, path.substringAfterLast(\'/\'))')
+elif neg == "skipfile":
+    # the last source file of every language is never placed
+    lifted = lifted.replace("for (path in listOf(one.langFile) + one.sources) {",
+                            "for (path in (listOf(one.langFile) + one.sources).dropLast(1)) {")
+elif neg == "staleversion":
+    # the version stamp is ignored, so a stale tree is never unpacked again
+    lifted = lifted.replace("if (!tablesHere(dir) || !stamp.isFile || stamp.readText().trim() != wanted) {",
+                            "if (!tablesHere(dir)) {")
+elif neg != "":
+    sys.exit("espeakunpack: unknown EV_NEG " + neg)
+
+# okio's ByteString is not on this harness's classpath and is not what is under test:
+# the same bytes, hashed the same way, written out by hand.
+lifted = lifted.replace("digest.digest().toByteString().hex()",
+                        'digest.digest().joinToString("") { "%02x".format(it) }')
+
+# THE DRIVER'S IMPORTS GO FIRST (2026-12-23): the lifted code needs them too, and Kotlin
+# allows imports only at the top of a file.
+drv = open(driver, encoding="utf-8").read().split("\n")
+imports = [l for l in drv if l.startswith("import ")]
+rest = [l for l in drv if not l.startswith("import ")]
+open(out, "w", encoding="utf-8").write(
+    "// GENERATED by tools/verify/espeakunpack/gen.py - do not edit.\n" +
+    "\n".join(imports) + "\n\n" + lifted + "\n\n" + "\n".join(rest))
+print("lifted the install path" + (" (EV_NEG=" + neg + ")" if neg else ""))

@@ -2247,12 +2247,21 @@ checked byte for byte - SHA-256 and size - against the catalogue. It runs in the
 `tools/**`. The gate's own log at 7e4f4f6a shows the compile walking every dictionary to the last
 one (`yue`) before `piper` moved on to its Kotlin half.
 
-**WHAT IT STILL DOES NOT COVER, and it is the app's half rather than the data's.**
-`espeaktree.sh` unpacks with its own `xz` and `zipfile` calls, so it proves the ARCHIVES are what
-the catalogue describes and that the app's own compile produces the catalogue's bytes - it does
-not run `PiperEngine`'s Kotlin install path (`CORE_ASSET` / `CATALOG_ASSET`, PiperEngine.kt), so a
-change there that wrote a different tree would be seen by nothing. The per-language DOWNLOAD is
-not exercised either: the files come off the disk, not over the network.
+**THE APP'S OWN INSTALL PATH IS COVERED TOO, SINCE LATER THE SAME DAY.**
+`tools/verify/espeakunpack` lifts `PiperEngine`'s install code itself (`catalog`, `ensureEspeak`,
+`unpackCore`, `ready`, `install`, `fetch`) and runs it, so the Kotlin path is not the gap it was:
+it asserts that every entry of the core archive lands at the same path with the archive's SHA-256
+and size, that the four tables are where eSpeak looks and the version stamp holds the asset's
+version, that a language's file and dictionary sources land where eSpeak looks with the
+catalogue's SHA-256 and size, that a second install fetches nothing, and that a stale stamp
+unpacks the tables again. Its three negatives are run rather than claimed: a file written to the
+wrong place, one source skipped, and a stamp ignored each make it fail. It is in the compile gate
+like every other harness.
+
+**WHAT IS STILL NOT COVERED: the network.** Both harnesses read the per-language files off the
+disk - `espeaktree.sh` from the assets, `espeakunpack` from a copy the replaced `fetch` reads - so
+nothing here proves a download from eSpeak NG's repository works, only that the bytes it must
+produce are the catalogue's and that they land where the app looks for them.
 
 
 ## 54. Piper's voice folders: nothing unfinished stays, a voice being downloaded is never touched

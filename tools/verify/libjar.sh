@@ -21,3 +21,4 @@ lib_okio() { libjar okio https://repo1.maven.org/maven2 com/squareup/okio okio-j
 # with the native library for the desktop inside): the Piper harness runs the
 # app's inference code on it (tools/verify/piper).
 lib_ort() { libjar onnxruntime https://repo1.maven.org/maven2 com/microsoft/onnxruntime onnxruntime; }
+lib_xz() { libjar xz https://repo1.maven.org/maven2 org/tukaani xz; }
