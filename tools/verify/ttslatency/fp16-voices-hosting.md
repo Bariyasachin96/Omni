@@ -133,8 +133,8 @@ so it is not proposed here.
 ## What shipped, and the two things that are still not ours
 
 The catalogue is one asset in the APK (`app/src/main/assets/piper/voices.json`,
-247 KB, 227 voices), and `PiperVoices.loadCatalog` reads it instead of the
-network. 227 = the 193 converted here + the 34 voices rhasspy does not publish
+250 KB, 228 voices), and `PiperVoices.loadCatalog` reads it instead of the
+network. 228 = the 193 converted here + the 35 voices rhasspy does not publish
 that the fp16 collection publishes already in float16 (2026-12-23, second half of
 the same day): for those the converter found nothing to convert -- its output was
 byte-identical to its input -- so they were copied, checked against the
@@ -154,12 +154,12 @@ weekly, because the folder can change without a commit here.
 
 TWO THINGS ARE DELIBERATELY NOT OURS, and both are for the owner to decide:
 
-- ~~**The recordings.**~~ They are ours now (2026-12-23, same day): 3,003 files,
+- ~~**The recordings.**~~ They are ours now (2026-12-23, same day): 3,004 files,
   one per speaker of every voice (2,965 for the rhasspy voices, one each for the
-  four singles and the 34 copied voices), in `piper-voices/samples/<key>/`, each
+  four singles and the 35 copied voices), in `piper-voices/samples/<key>/`, each
   copied from the publisher and checked against the publisher's own size and
   digest before upload and again after it. The catalogue's `easyvoice_preview`
-  points at ours for all 227 voices and at nothing else, so Preview no longer
+  points at ours for all 228 voices and at nothing else, so Preview no longer
   touches the old source either. ONE VOICE KEEPS ONE RECORDING FOR ALL ITS
   SPEAKERS: `en_GB-southern_english_male-medium` (one of the 34) has more than
   one speaker and its publisher publishes a single sample, so every speaker of

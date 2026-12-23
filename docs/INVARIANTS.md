@@ -1870,10 +1870,10 @@ data and not a second catalogue. Preview still plays the recording its publisher
 converted or uploaded, and one file for a voice of many speakers would preview a speaker nobody chose -- and the
 catalogue carries that address per voice.
 
-**AND THE RECORDINGS ARE OURS TOO (2026-12-23).** 3,003 of them -- one per speaker of every voice, which is 2,965 for
-the rhasspy voices plus one each for the four singles and the 34 copied voices -- in `piper-voices/samples/<key>/`,
+**AND THE RECORDINGS ARE OURS TOO (2026-12-23).** 3,004 of them -- one per speaker of every voice, which is 2,965 for
+the rhasspy voices plus one each for the four singles and the 35 copied voices -- in `piper-voices/samples/<key>/`,
 each copied from its publisher and checked against the publisher's own size and digest before upload and again after
-it. `easyvoice_preview` points at ours for all 227 voices and at nothing else. One voice,
+it. `easyvoice_preview` points at ours for all 228 voices and at nothing else. One voice,
 `en_GB-southern_english_male-medium`, has several speakers and only one published recording, so every speaker of it
 plays that one file, as it did before.
 
