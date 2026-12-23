@@ -191,10 +191,14 @@ def main():
     stubs = ''
     if 'currentLanguageHints' in text:
         stubs += HINTS_STUB
-        # THE CACHE IS A CLASS NOW (J-48), so this asks for it by name rather than
-        # for the bool it used to clear.
-        if 'SmartNumberKeywordCache' in text:
-            stubs += CACHE_STUB
+        # THE HINT SETTER GOES WITH THE ACCESSOR IT WRITES, ALWAYS (2026-12-23).
+        # It used to be emitted only when the slice contained a second identifier,
+        # `smartNumberCacheValid`; J-48 removed that flag, so the stub stopped being
+        # emitted at all and tools/verify/segmenter -- the harness that carries the
+        # 163,296-case proof -- silently stopped compiling. A slice that reads the
+        # hints is one a harness may want to set them on, and the keyed cache needs no
+        # separate flag (see CACHE_STUB), so there is nothing left to ask for.
+        stubs += CACHE_STUB
     body = 'typedef unsigned short jchar;\n' + text + stubs
     with open(args.out, 'w', encoding='utf-8') as out:
         out.write(body)

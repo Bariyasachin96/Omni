@@ -53,6 +53,12 @@ echo "3/4  building our segmenter (g++), from the current tree"
 python3 "$ROOT/tools/verify/make_core_inc.py" \
         --source "$ROOT/app/src/main/cpp/tts_engine_core.cpp" \
         --until buildMixChunks --out "$WORK/core.inc" >/dev/null
+# THE HEADERS BESIDE THE CORE (2026-12-23). J-48's smart-number keyword cache
+# arrived with an #include "smart_number_keywords.h", and the slice carries it, so
+# from that commit this harness stopped compiling - the same way J-50 describes a
+# harness going dark. The include is resolved from the slice's own directory, so
+# the headers beside the core are copied there.
+cp "$ROOT"/app/src/main/cpp/*.h "$WORK/"
 # NEGATIVES -- each breaks our clock-time rule (2026-11-04) in the slice, and
 # the run must then FAIL against the reference that has the rule:
 #   EV_NEG=noclock   no time becomes Latin text (the old behaviour)

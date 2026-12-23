@@ -52,11 +52,10 @@ int main(){
         m.smartNumber       = f[5]=="1";
         m.smartNumberGroupSize = atoi(f[6].c_str());
         std::string dualLang = f[7], mixNonLat = f[8], deviceIso3 = f[9];
-        // The hint list only feeds the smart-number keyword cache, and the slice
-        // carries its declaration without the JNI half's definition, so the corpus
-        // column is kept (it is the segmenter's shape) and not applied here. Nothing
-        // in the segmentation depends on it.
-        (void)f[10];
+        // The enabled-language hints, as the segmenter sets them: the smart-number
+        // keyword list is built from this, and it is cached on it (J-48), so the
+        // golden must set it per case rather than inherit the previous one.
+        setLanguageHintsForTest(f[10]);
         std::string text = f[11];
         m.numberSpecific="N"; m.punctuationSpecific="P"; m.emojiSpecific="E";
         for (const Config& cfg : CONFIGS) {
