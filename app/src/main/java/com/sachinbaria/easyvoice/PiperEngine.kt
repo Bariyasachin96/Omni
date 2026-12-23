@@ -345,7 +345,7 @@ object PiperEngine {
         val configFile = PiperVoices.configFile(ctx, key)
         if (!configFile.isFile) return null
         val config = Config(JSONObject(configFile.readText()))
-        if (config.idMap.isEmpty() || config.phonemeType !in setOf("espeak", "text")) {
+        if (config.idMap.isEmpty() || !PiperVoices.spokenPhonemeType(config.phonemeType)) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be spoken here (" + config.phonemeType + ")")
             return null
         }
@@ -801,6 +801,16 @@ object PiperEngine {
             val terminator = fields[1]
             var phonemes = languageFlag.replace(fields[0], "") + terminator
             if (terminator == "," || terminator == ":" || terminator == ";") phonemes += " "
+            // LITHUANIAN'S ONE RULE (piper_tts/phonemize_lithuanian.py, its step 1):
+            // eSpeak NG writes ʂ where Lithuanian writes a plain s ("sveiki" ->
+            // ʂvʲeˈɪkʲi), and the Lithuanian voices were trained on LIEPA, which has
+            // no ʂ: the voice makes nothing intelligible of it, and "Sveiki, kaip
+            // šiandien sekasi?" came out as "Eveke, ..." on the host 2026-12-23.
+            // Piper's Lithuanian phonemizer keeps eSpeak's phonemes and swaps this
+            // one symbol back to s; with that, the same sentence transcribes back
+            // word for word. The rest of that frontend -- the stress dictionary that
+            // moves the accent -- is not here yet.
+            if (config.phonemeType == "lithuanian") phonemes = phonemes.replace('ʂ', 's')
             sentence.addAll(codePoints(Normalizer.normalize(phonemes, Normalizer.Form.NFD)))
             if (fields[2] == "1") {
                 all.add(mergeClusters(sentence, config))

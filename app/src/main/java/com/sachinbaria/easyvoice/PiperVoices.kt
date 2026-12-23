@@ -97,14 +97,34 @@ object PiperVoices {
     private const val PREVIEW_KEY = "easyvoice_preview"
 
     // Voices whose text is turned into phonemes by something other than eSpeak NG
-    // (read in each voice's .onnx.json, 2026-11-25: Hebrew, Japanese, both
-    // Lithuanian voices, Thai -- their own phonemizers, each a further model or
-    // library -- and two Chinese voices that read pinyin). They cannot speak here,
-    // so they are not offered; a download also checks the config itself, for a
-    // voice added to the catalog later.
-    private val OTHER_PHONEMIZER_FAMILIES = setOf("he", "ja", "lt", "th")
+    // (read in each voice's .onnx.json, 2026-11-25, and re-read 2026-12-23 against
+    // Piper's own phonemizers). Piper has eSpeak NG ("espeak") and codepoints
+    // ("text"), and, since piper1-gpl 1.7, one frontend per language for the
+    // languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py),
+    // "thai" (TLTK, phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and
+    // "hebrew" (Nakdimon then Hebrew to IPA, phonemize_hebrew.py). This app has
+    // eSpeak NG and nothing else, so a voice whose config names one of those four
+    // is not offered; a download also reads the config itself, before the model is
+    // fetched, for a voice added to the catalogue later.
+    //
+    // LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG
+    // as its phoneme source -- "espeak-ng's Lithuanian voice produces good
+    // phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s.
+    // With that one swap (PiperEngine.phonemize, where the phonemes are made) the
+    // two Lithuanian voices speak: measured on the host 2026-12-23, eSpeak NG at
+    // the pinned commit phonemising "Sveiki, kaip šiandien sekasi?" into
+    // lt_LT-ingute-medium's own ids and the model reading those ids gives back
+    // "Sveiki, kaip šiandien sekasi?" word for word. What is still eSpeak's own is
+    // the pitch accent of about half the words; Piper's dictionary for that is a
+    // later step.
+    private val OTHER_PHONEMIZER_FAMILIES = setOf("he", "ja", "th")
     private val OTHER_PHONEMIZER_KEYS = setOf("zh_CN-chaowen-medium", "zh_CN-xiao_ya-medium")
-    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text")
+    // The phoneme types eSpeak NG speaks here: Piper's own two, and Lithuanian's.
+    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian")
+
+    // Whether this app can phonemise a voice whose config says this (PiperEngine's
+    // guard, and the download's, ask the same question).
+    @JvmStatic fun spokenPhonemeType(type: String): Boolean = type in SPOKEN_PHONEME_TYPES
 
     // A file of a voice: its path in its source, its size, and the hash it is
     // checked by -- MD5 (the two catalogs), SHA-256 (a single voice's model) or
