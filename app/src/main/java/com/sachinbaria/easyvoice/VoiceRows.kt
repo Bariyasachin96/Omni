@@ -27,8 +27,15 @@ object VoiceRows {
         // its row carries the sentence, and because this is the row's own text a screen reader speaks it when
         // the row is reached and again when it is chosen. The mark is cleared by the next scan that reads the
         // engine (EngineFinder.unavailableEngine).
+        // THE REASON PICKS THE SENTENCE (owner via main, 2026-12-23). They are two different situations with
+        // different advice: one is only the engine's own developer's to fix, the other can change on its own.
         val why = EngineFinder.unavailableEngine(row.pkg)
-        return if (why == null) shown else shown + ". " + context.getString(R.string.voice_engine_unavailable, name)
+        val tail = when (why?.reason) {
+            EngineFinder.WHY_SYSTEM -> context.getString(R.string.voice_engine_not_recognised, name)
+            EngineFinder.WHY_BOUND -> context.getString(R.string.voice_engine_unavailable, name)
+            else -> null
+        }
+        return if (tail == null) shown else shown + ". " + tail
     }
     fun load(context: Context, readingMode: String, selectedIso: String): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) { LangStore.currentVoiceRows = emptyList(); return emptyList() }

@@ -287,6 +287,28 @@ silent_engines() {
   [ -z "$n" ] && n=0
   printf '%s' "$n"
 }
+# SPEAKABLE, ENGINE BY ENGINE, WITH THE REASON (owner via main, 2026-12-23). A bare count told nobody where to
+# look; "google=spoke, stub=not-bindable-by-system" does. The verdict comes from the probe, which asks the
+# framework's own question first, so an engine the system cannot see is never reported as one that failed to
+# speak - those are different faults and the user needs different advice for each.
+speakable_text() {
+  local name=$1 out=""
+  while IFS= read -r ln; do
+    [ -n "$ln" ] || continue
+    local pkg verdict
+    pkg=$(printf '%s' "$ln" | sed -E 's/.*pkg=([^ ]+).*/\1/')
+    verdict=$(printf '%s' "$ln" | sed -E 's/.*verdict=([a-z-]+).*/\1/')
+    case "$pkg" in
+      "$GOOGLE") pkg=google ;;
+      "$STUB") pkg=stub ;;
+      "$PKG") pkg=app ;;
+    esac
+    out="$out $pkg=$verdict,"
+  done < <(grep -a 'SPEAK pkg=' "$OUT/speak-$name.txt" 2>/dev/null)
+  [ -z "$out" ] && { printf 'no-probe-result'; return; }
+  out="${out# }"
+  printf '%s' "$out" | sed 's/,$//'
+}
 # WHAT THE PROBE SAID, as ok/total, or n/a when it did not run. Read from the probe's own last line.
 spoke_counts() {
   local name=$1 line ok n
@@ -571,7 +593,7 @@ no_crash() {
   # instrumentation starts the app process.
   speak_probe "$name"
   sp_pair=$(spoke_counts "$name"); sp_ok=${sp_pair%%/*}
-  speak="$speak $name:read=$rc_pair,spoke=$sp_pair,silent=$(silent_engines "$name");"
+  speak="$speak $name[read=$rc_pair,spoke=$sp_pair]:$(speakable_text "$name");"
   if [ "$(silent_engines "$name")" -gt 0 ]; then
     say "  NOTE: $(silent_engines "$name") engine(s) reported done with under 100 ms of audible time:"
     grep -a 'SPEAK pkg=' "$OUT/speak-$name.txt" 2>/dev/null | grep -a 'spoke=ok' |

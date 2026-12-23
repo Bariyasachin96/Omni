@@ -99,11 +99,25 @@ class EngineSpeakTest {
         for (engine in engines) {
             val r = speakThrough(ctx, engine.pkg)
             if (r.spokeOk) spoke++
+            // THE VERDICT, IN WORDS THE RIG CAN PRINT PER ENGINE (owner via main, 2026-12-23): "1/2" says
+            // nothing about where to look, "stub=not-bindable-by-system" does. The first question is the one
+            // AOSP asks - can the framework see this engine at all - because an engine it cannot see is never
+            // asked to speak, and calling that "silent" would merge two different faults.
+            val systemSees = engine.pkg in defaultOnly
+            val verdict = when {
+                !systemSees -> "not-bindable-by-system"
+                r.bound != null && r.bound != engine.pkg -> "bound-to-" + shortPkg(r.bound)
+                !r.spokeOk -> "no-sound"
+                r.audio < 100L -> "reported-done-but-not-audible"
+                else -> "spoke"
+            }
             line("SPEAK pkg=" + engine.pkg +
                 " name=\"" + engine.label.replace('"', ' ') + "\"" +
                 " init=" + r.init +
                 " spoke=" + r.spoke +
                 " bound=" + (r.bound ?: "unknown") +
+                " system=" + (if (systemSees) "yes" else "no") +
+                " verdict=" + verdict +
                 " ms=" + r.ms +
                 " ttfa_ms=" + r.ttfa +
                 " audio_ms=" + r.audio +
@@ -213,6 +227,13 @@ class EngineSpeakTest {
         } finally {
             try { client?.shutdown() } catch (_: Throwable) { }
         }
+    }
+
+    private fun shortPkg(pkg: String?): String = when {
+        pkg == null -> "unknown"
+        pkg == "com.google.android.tts" -> "google"
+        pkg.startsWith("com.sachinbaria.easyvoice.testonly") -> "stub"
+        else -> pkg
     }
 
     private fun line(text: String) {

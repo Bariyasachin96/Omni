@@ -187,6 +187,10 @@
          sentence is the fix: it says what is true, does not blame the user, and does not promise a fix that is
          not ours to make. It is spoken on the engine's row in the voice list, which stays choosable. -->
     <string name="voice_engine_unavailable"><xliff:g id="engine" example="Speech Services by Google">%1$s</xliff:g> is installed, but the phone would not connect to it, so its voices cannot be used right now.</string>
+    <!-- AN ENGINE THE FRAMEWORK CANNOT SEE AT ALL (owner via main, 2026-12-23). The reader is a TalkBack user,
+         not a developer: it must not read as though something is wrong that they did, and the last sentence is
+         there so they do not go hunting in Settings for a fix that is not theirs to make. -->
+    <string name="voice_engine_not_recognised"><xliff:g id="engine" example="Speech Services by Google">%1$s</xliff:g> is installed, but Android does not recognise it as a voice engine, so its voices cannot be used. Only an update from the engine\'s own developer can change that.</string>
     <!-- Dropdown option: the voice engine's own default variant. The asterisk marks it as special. -->
     <string name="variant_default">*Default</string>
 

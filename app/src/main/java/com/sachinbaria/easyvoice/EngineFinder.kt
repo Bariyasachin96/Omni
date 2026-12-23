@@ -181,7 +181,16 @@ object EngineFinder {
     // the complaint itself. IN MEMORY ON PURPOSE: a fresh process rescans at start and rebuilds this, and a
     // stale mark is worse than no mark. Cleared by the next scan that reads the engine, and by a package
     // change (forget).
-    private val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // TWO REASONS, BECAUSE THEY ARE TWO DIFFERENT THINGS TO A USER (owner via main, 2026-12-23): an engine the
+    // framework cannot see at all, and an engine that was asked for and handed back as another. The advice
+    // differs - one is only the engine's own developer's to fix, the other can change on its own - so the mark
+    // carries which one it is rather than a single sentence doing both jobs badly.
+    // A DATA CLASS so a second scan that finds the same reason does not count as a change: the mark is
+    // compared by value, and an unchanged one neither bumps the version nor logs again.
+    data class Unavailable(val reason: String, val boundTo: String?)
+    const val WHY_SYSTEM = "system"
+    const val WHY_BOUND = "bound"
+    private val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, Unavailable>()
     // THE MARK MOVES A COMPOSE STATE, NOT JUST A NUMBER, SO THE SCREEN CANNOT MISS IT (owner via main,
     // 2026-12-23). The voice list builds its row text once and only rebuilds it when the row list changes;
     // a scan that marks an engine while that screen is open leaves the rows exactly as they were, so a plain
@@ -192,23 +201,51 @@ object EngineFinder {
     // the row text is built again. This object carries it rather than the UI because the mark is set deep in
     // the scan, and a second copy of the truth in the UI layer is how the two drift apart.
     private val unavailableVersionState = androidx.compose.runtime.mutableIntStateOf(0)
-    @JvmStatic fun unavailableEngine(pkg: String): String? = unavailableEngines[pkg]
+    @JvmStatic fun unavailableEngine(pkg: String): Unavailable? = unavailableEngines[pkg]
     @JvmStatic fun unavailableVersion(): Int = unavailableVersionState.intValue
     private fun bumpUnavailableVersion() {
         unavailableVersionState.intValue = unavailableVersionState.intValue + 1
     }
-    private fun markUnavailable(pkg: String, boundTo: String) {
-        if (unavailableEngines.put(pkg, boundTo) != boundTo) {
+    private fun markUnavailable(pkg: String, why: Unavailable) {
+        if (unavailableEngines.put(pkg, why) != why) {
             bumpUnavailableVersion()
             // THE NAME AS WELL AS THE PACKAGE (owner via main, 2026-12-23): a person reading logcat sees
             // "Speech Services by Google", not only com.google.android.tts. engineLabel reads the engine's
             // label out of its APK through PackageManager and never starts or binds its process, so this is
             // safe on the path where we have just decided not to bind it again.
             val name = appContext?.let { engineLabel(it, pkg) } ?: friendlyName(pkg)
+            val said = if (why.reason == WHY_SYSTEM)
+                "is installed and the framework does not list it as a voice engine -- its service has no" +
+                    " android.intent.category.DEFAULT on its TTS intent filter, which is the category AOSP's" +
+                    " TtsEngines requires, so TextToSpeech cannot see it and asking for it falls through to" +
+                    " the default engine with no error"
+            else
+                "is installed and the platform will not connect to it -- it bound us to " + why.boundTo +
+                    " instead"
             EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                "Scan: " + name + " (" + pkg + ") is installed and the platform will not connect to it -- it" +
-                    " bound us to " + boundTo + " instead, so this engine's voices are marked unusable in the" +
-                    " voice list")
+                "Scan: " + name + " (" + pkg + ") " + said + ", so this engine's voices are marked unusable" +
+                    " in the voice list")
+        }
+    }
+    // WHAT THE FRAMEWORK ITSELF CAN SEE (owner via main, 2026-12-23). AOSP's TtsEngines.getEngineInfo - the
+    // call behind TextToSpeech's isEngineInstalled - asks with MATCH_DEFAULT_ONLY, so a service whose TTS
+    // intent filter has no android.intent.category.DEFAULT is invisible to TextToSpeech while this app's own
+    // MATCH_ALL query still finds it. The app keeps listing such an engine, because hiding something the user
+    // can see in their system settings makes the app silently disagree with the platform; it says instead why
+    // the engine cannot speak. Null means the question could not be asked, and nothing is marked from that.
+    private fun frameworkVisible(ctx: Context): Set<String>? {
+        return try {
+            val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
+            val out = HashSet<String>()
+            for (info in ctx.packageManager.queryIntentServices(
+                intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
+                info.serviceInfo?.packageName?.let { out.add(it) }
+            }
+            out
+        } catch (ex: Exception) {
+            EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG,
+                "Scan: could not ask the framework which engines it can see", ex)
+            null
         }
     }
     private fun clearUnavailable(pkg: String) {
@@ -1040,6 +1077,22 @@ object EngineFinder {
             // voices it had exactly as a failed read does. Only a package that is
             // really gone -- the package manager has no such app -- is dropped.
             val listed = engines.map { it.pkg }.toHashSet()
+            // THE ENGINE THE FRAMEWORK CANNOT SEE AT ALL, marked once per scan, from one query (owner via
+            // main, 2026-12-23). This is the other half of the silent fallback: an engine with no DEFAULT
+            // category on its TTS filter is found by this app's MATCH_ALL query and by nothing in
+            // TextToSpeech, so asking for it falls through to the default engine and the user is told nothing.
+            frameworkVisible(ctx)?.let { visible ->
+                for (pkg in listed) {
+                    if (isSelfEngine(pkg)) continue
+                    if (pkg in visible) {
+                        // It became visible again (an update added the category): drop only the mark this
+                        // rule owns, never the fallback one.
+                        if (unavailableEngines[pkg]?.reason == WHY_SYSTEM) clearUnavailable(pkg)
+                    } else {
+                        markUnavailable(pkg, Unavailable(WHY_SYSTEM, null))
+                    }
+                }
+            }
             // ONE settings snapshot for every read this publish makes: it took
             // one here, two per engine that could not be read, one more in
             // repointUninstalled, and persistAll one after that (owner,
@@ -1507,7 +1560,7 @@ object EngineFinder {
                         "Scan of " + expectedPkg + " failed: the platform bound this client to " + actualEngine +
                             " instead. That is a silent fallback, not a slow engine, so it is not retried --" +
                             " the same constructor would do the same thing again")
-                    markUnavailable(expectedPkg, actualEngine)
+                    markUnavailable(expectedPkg, Unavailable(WHY_BOUND, actualEngine))
                     failed.add(myIndex)
                     release()
                     scanNextEngine()
