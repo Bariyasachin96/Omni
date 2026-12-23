@@ -64,7 +64,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **FIXED** (patch on the branch, CI to prove) | J-06, J-07, J-09, J-10, J-11, J-13, J-14, J-17, J-18, J-21, J-22, J-23, J-48, J-49 |
 | **IN FLIGHT** (another branch already changes it) | J-02, J-05, J-19 |
 | **PROPOSAL** (design in this file, not code) | J-50 |
-| **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
+| **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 (blocked with J-01: all build files) |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
 | **NOT A JUGAAD** (recorded so it is not "tidied") | J-12 (the union is the mechanism), J-20 (the loop now says why), J-24 (measured), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
@@ -984,7 +984,20 @@ without proving each difference; the duplication is AutoTTS's shape.
 several of the bugs in `CLAUDE.md` happened.
 **If it is merged** the segmenter's 163,296-case proof covers the chunking, but
 nothing yet proves the mode dispatch, so a merge needs its own harness first.
-**State** NEEDS OWNER (and a harness before any merge)
+**Why nothing was written for it (2026-12-23)** the dispatch cannot be lifted the
+way the other entries' code can. It is not five functions; it is `modeInt` read at
+nineteen places inside `onSynthesizeText` and the functions it calls (`:4547`,
+`:4931`, `:5129`, `:5569`, `:5586`, `:5891`, `:5940`, `:5977`, `:6054`, `:6193`
+and the rest), each asking a different question of the same mode. The honest
+precondition is a harness over the *output* of `buildMixChunks` for every mode --
+the chunk list for a given text, mode and language list -- run before and after
+the merge, and that needs the segmenter's proof extended with a mode-level golden
+list that does not exist yet. Writing the merge first and the harness second is
+how the bugs CLAUDE.md records happened, on the speaking path, with no device
+here to catch them. So it stays the owner's call, and the harness is the price of
+saying yes.
+**State** NEEDS OWNER (and a harness before any merge) — unchanged, with the
+reason above.
 
 ### J-30 — Java's `HashSet` order is emulated in C++
 **Where** `tts_engine_core.cpp` (`javaStringHash`, `javaHashSetOrder`),
@@ -1007,7 +1020,16 @@ lint configuration and the duplicated theme that came with it (J-01, J-17, D-09)
 **If it is fixed** nothing about the module moves; only the duplicated
 configuration is shared through the version catalog and a root-level signing
 block.
-**State** NEEDS OWNER (only the duplication is in scope, not the module)
+**Blocked as well as his (2026-12-23)** the fix is entirely in build files --
+`app/build.gradle.kts`, `sender/build.gradle.kts`, `gradle/libs.versions.toml` and a
+root-level signing block -- and build files are frozen until the owner answers the
+keystore question (J-01): sharing the signing configuration is the same code the
+burned key lives in, and rewriting it before that answer would either keep the
+literal or invent a shape he has not chosen. Named here so it is not lost: when
+the keystore is replaced, the sender's duplicated signing block, lint block and
+theme are the first thing that should follow it.
+**State** NEEDS OWNER (only the duplication is in scope, not the module) — and
+BLOCKED on the keystore question, because the change is all build files.
 
 ### J-32 — The license and signature carve-out
 **Where** `AUTOTTS_MAP.md`, "not ported — licence and signature checks"
