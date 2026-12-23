@@ -526,7 +526,11 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
     var backup by remember { mutableStateOf(if (appPkg != null) startApp?.backup ?: false else EasyVoiceTtsService.backupFor(selectedIso)) }
     // Once per row list (a pick makes a new one), not on every redraw: a slider
     // step redraws this screen, and each name asks ICU for a country's name.
-    val voiceLabels = remember(voiceRows) { voiceRows.map { VoiceRows.label(context, it) } }
+    // Keyed on the engine-unavailable mark as well as the rows: a mark can arrive from a scan without the
+    // row list changing, and a mark that does not appear when the condition does is the silent failure this
+    // sentence exists to fix. The counter moves whenever a mark is set or cleared (EngineFinder).
+    val unavailableVersion = EngineFinder.unavailableVersion()
+    val voiceLabels = remember(voiceRows, unavailableVersion) { voiceRows.map { VoiceRows.label(context, it) } }
     // Name the heading after the language you opened. It used to read the
     // generic "Voices", so the only thing saying which language these voices
     // belong to was the window title -- announced once on entry and easy to

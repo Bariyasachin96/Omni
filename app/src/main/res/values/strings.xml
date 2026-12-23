@@ -183,6 +183,10 @@
     <!-- Dropdown option: no voice for this language. The asterisk marks it as special. -->
     <string name="voice_disabled">*Disabled</string>
     <string name="voice_not_found"><xliff:g id="voice" example="Speech Services by Google, India">%1$s</xliff:g> (not found in the last scan)</string>
+    <!-- AN ENGINE THAT IS INSTALLED AND THAT THE PHONE WILL NOT CONNECT TO (owner via main, 2026-12-23). The
+         sentence is the fix: it says what is true, does not blame the user, and does not promise a fix that is
+         not ours to make. It is spoken on the engine's row in the voice list, which stays choosable. -->
+    <string name="voice_engine_unavailable"><xliff:g id="engine" example="Speech Services by Google">%1$s</xliff:g> is installed, but the phone would not connect to it, so its voices cannot be used right now.</string>
     <!-- Dropdown option: the voice engine's own default variant. The asterisk marks it as special. -->
     <string name="variant_default">*Default</string>
 

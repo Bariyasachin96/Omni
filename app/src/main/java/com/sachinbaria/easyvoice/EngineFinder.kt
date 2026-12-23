@@ -99,6 +99,7 @@ object EngineFinder {
     @JvmStatic fun forget(pkg: String) {
         labelCache.remove(pkg)
         selfCache.remove(pkg)
+        clearUnavailable(pkg)
     }
 
     // ==========================================================================
@@ -172,6 +173,46 @@ object EngineFinder {
         // afternoon was spent.
         queryThrewLastTime = !answered
         return if (answered) out else null
+    }
+    // AN ENGINE THAT IS INSTALLED AND THAT THE PLATFORM WILL NOT CONNECT US TO (owner via main, 2026-12-23).
+    // pkg -> the engine we were actually bound to. The scan sees the silent fallback (the 3-arg constructor
+    // hands back a client on the platform's default engine when the engine asked for will not connect), and
+    // the voice list says so on that engine's row, because a silent fallback the user never hears about is
+    // the complaint itself. IN MEMORY ON PURPOSE: a fresh process rescans at start and rebuilds this, and a
+    // stale mark is worse than no mark. Cleared by the next scan that reads the engine, and by a package
+    // change (forget).
+    private val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // THE MARK MOVES A COMPOSE STATE, NOT JUST A NUMBER, SO THE SCREEN CANNOT MISS IT (owner via main,
+    // 2026-12-23). The voice list builds its row text once and only rebuilds it when the row list changes;
+    // a scan that marks an engine while that screen is open leaves the rows exactly as they were, so a plain
+    // counter read there would show the sentence only after the user left the screen and came back. A mark
+    // that does not appear when the condition does is the same silent failure the sentence exists to fix,
+    // which is why this is a state and not an AtomicInteger. A Compose state is written safely from the
+    // scan's own thread and read by VoiceScreen inside composition, so the write invalidates the screen and
+    // the row text is built again. This object carries it rather than the UI because the mark is set deep in
+    // the scan, and a second copy of the truth in the UI layer is how the two drift apart.
+    private val unavailableVersionState = androidx.compose.runtime.mutableIntStateOf(0)
+    @JvmStatic fun unavailableEngine(pkg: String): String? = unavailableEngines[pkg]
+    @JvmStatic fun unavailableVersion(): Int = unavailableVersionState.intValue
+    private fun bumpUnavailableVersion() {
+        unavailableVersionState.intValue = unavailableVersionState.intValue + 1
+    }
+    private fun markUnavailable(pkg: String, boundTo: String) {
+        if (unavailableEngines.put(pkg, boundTo) != boundTo) {
+            bumpUnavailableVersion()
+            // THE NAME AS WELL AS THE PACKAGE (owner via main, 2026-12-23): a person reading logcat sees
+            // "Speech Services by Google", not only com.google.android.tts. engineLabel reads the engine's
+            // label out of its APK through PackageManager and never starts or binds its process, so this is
+            // safe on the path where we have just decided not to bind it again.
+            val name = appContext?.let { engineLabel(it, pkg) } ?: friendlyName(pkg)
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan: " + name + " (" + pkg + ") is installed and the platform will not connect to it -- it" +
+                    " bound us to " + boundTo + " instead, so this engine's voices are marked unusable in the" +
+                    " voice list")
+        }
+    }
+    private fun clearUnavailable(pkg: String) {
+        if (unavailableEngines.remove(pkg) != null) bumpUnavailableVersion()
     }
     // THE FRAMEWORK'S OWN ANSWERS, PUBLIC SINCE API 14 (owner via main, 2026-12-23).
     // getEngines() and getDefaultEngine() are INSTANCE methods of TextToSpeech, not statics: asking them as
@@ -1419,6 +1460,7 @@ object EngineFinder {
                 }
                 if (!takeOver()) return
                 succeeded.add(myIndex)
+                clearUnavailable(expectedPkg)
                 readVoices[expectedPkg] = saved
                 release()
                 scanNextEngine()
@@ -1460,6 +1502,7 @@ object EngineFinder {
                         "Scan of " + expectedPkg + " failed: the platform bound this client to " + actualEngine +
                             " instead. That is a silent fallback, not a slow engine, so it is not retried --" +
                             " the same constructor would do the same thing again")
+                    markUnavailable(expectedPkg, actualEngine)
                     failed.add(myIndex)
                     release()
                     scanNextEngine()

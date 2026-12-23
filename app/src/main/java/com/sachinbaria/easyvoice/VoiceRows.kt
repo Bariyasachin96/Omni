@@ -21,7 +21,14 @@ object VoiceRows {
         if (row == null) return context.getString(R.string.voice_disabled)
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) context.getString(R.string.name_and_detail, name, LangStore.countryName(row.locale.country)) else name
-        return if (row.notFound) context.getString(R.string.voice_not_found, base) else base
+        val shown = if (row.notFound) context.getString(R.string.voice_not_found, base) else base
+        // AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23).
+        // The engine stays listed and stays choosable -- dropping it is what made Google vanish before -- but
+        // its row carries the sentence, and because this is the row's own text a screen reader speaks it when
+        // the row is reached and again when it is chosen. The mark is cleared by the next scan that reads the
+        // engine (EngineFinder.unavailableEngine).
+        val why = EngineFinder.unavailableEngine(row.pkg)
+        return if (why == null) shown else shown + ". " + context.getString(R.string.voice_engine_unavailable, name)
     }
     fun load(context: Context, readingMode: String, selectedIso: String): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) { LangStore.currentVoiceRows = emptyList(); return emptyList() }
