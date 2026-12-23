@@ -42,8 +42,15 @@ skipped=0
 # itself, so the failures are collected here and reported once at the end.
 fails=()
 first_error() {  # the line that says why, not the harness's own noise
-  printf '%s\n' "$1" | grep -m1 -E 'error:|did not compile|cannot find|not found|No such file' ||
-    printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1
+  local line frame
+  line=$(printf '%s\n' "$1" | grep -m1 -E '[A-Za-z_.]*(Error|Exception):|error:|did not compile|cannot find|No such file' ||
+    printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1)
+  # A LIFT THAT LOST ITS ANCHOR SAYS WHERE (2026-12-23). A Python harness dies with
+  # "ValueError: substring not found" and nothing else, which names neither the file
+  # nor the line. The last traceback frame does, so it rides along.
+  frame=$(printf '%s\n' "$1" | grep -o 'File "[^"]*", line [0-9]*' | tail -1 | sed -e 's/File "//' -e 's/", line /:/')
+  [ -n "$frame" ] && line="$line [${frame##*/}]"
+  printf '%s\n' "$line"
 }
 esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}'; }
 
@@ -113,9 +120,9 @@ done
 echo
 echo "$built harnesses built, $skipped skipped, $ran checks run, fail=$fail"
 if [ "$fail" != 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
-  msg=""
+  msg="$built built, $skipped skipped, $ran checks run"
   for f in "${fails[@]}"; do msg="${msg:+$msg$'\n'}$f"; done
-  echo "::error title=harness compile: ${#fails[@]} red of $ran::$(esc "$msg")"
+  echo "::error title=harness compile: ${#fails[@]} red of $ran checks::$(esc "$msg")"
 fi
 # A GATE THAT FINDS NOTHING MUST FAIL: a filter that matches no harness, or a
 # tree whose harnesses all skip, must not report success.
