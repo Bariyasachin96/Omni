@@ -421,87 +421,32 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val FOREGROUND_CHANNEL_ID = "tts_channel"
     @Volatile private var lastEnginePkg = ""
 
-    // ==========================================================================
-    //  FOREGROUND NOTIFICATION AND AUDIO FOCUS
-    // ==========================================================================
-    // THE CHANNEL COMES FROM androidx.core NOW (owner, 2026-09-23: a library
-    // rather than code written by hand). NotificationChannel is API 26 against
-    // minSdk 24 -- the second of the two Android 7 crashes found on 2026-09-10 --
-    // and NotificationChannelCompat carries that check itself: below 26
-    // createNotificationChannel does nothing, which is what the hand-written
-    // guard and its separate API-26 method did. Its defaults were read in the
-    // core 1.19.0 source and are the platform's own (the default notification
-    // sound, no lights, no vibration, badge on), so the channel is unchanged.
     private fun createNotificationChannel() {
         val channel = NotificationChannelCompat.Builder(FOREGROUND_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.app_name))
             .build()
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
-    // AN UTTERANCE IS FINISHED WITH done() ALONE -- NO AudioTrack PER UTTERANCE
-    // (owner, 2026-10-14: "yah TalkBack wala jo audio wala hai na vah to jugaadu
-    // lag raha hai ... 1 MS ka bhi latency nahin hona chahie"). Easy Voice plays
-    // nothing itself; the engine it hands each chunk to plays it. AOSP's
-    // PlaybackSynthesisCallback, read at the line in AOSP main:
-    //   done() with no start()  dispatches the caller's onDone AT ONCE (and logs
-    //                           one Log.w, "done() was called before start() call")
-    //   stop() with no start()  dispatches onStop AT ONCE
-    // start() would have queued a SynthesisPlaybackQueueItem whose run() builds a
-    // real AudioTrack in THIS process (BlockingAudioTrack: createTrack in
-    // audioserver and a native thread), writes nothing to it, then stops and
-    // releases it -- on every swipe, in audioserver beside the ENGINE's own
-    // createTrack for the same words, and with the screen reader's onDone held
-    // behind that release. All it gave the caller was onStart (and
-    // onBeginSynthesis), and TalkBack's own source uses onStart only for its
-    // latency statistics: FailoverTextToSpeech -> SpeechControllerImpl runs
-    // utterance start actions that nothing registers (SpeakOptions.
-    // setStartingAction has no caller in the tree) and TtsLogger's is empty; its
-    // queue moves on onDone/onStop alone. isSpeaking() is unchanged: SynthHandler
-    // holds the item for as long as onSynthesizeText waits. DELIBERATE DEPARTURE:
-    // AutoTTS starts the callback in the engine's onStart.
+    // Do not start() the callback: done() alone finishes an utterance here.
+    // See docs/CODE_NOTES.md, "The speech service".
     private fun finishCallback(callback: SynthesisCallback?) {
         if (callback?.hasFinished() == false) callback.done()
     }
-    // ONLY THE KEEP-ALIVE STARTS THE CALLBACK: its audioAvailable() refuses every
-    // buffer of silence without start(). The format declared here is the format of
-    // the sound that goes into it, and that is what it now says: callbackRate is
-    // the rate of the PCM the direct path below writes, and 16 kHz only while the
-    // callback carries nothing but the keep-alive's silence (an utterance another
-    // engine speaks; the framework names no sample rate or channel count, and
-    // silence has no pitch). It used to declare 16 kHz always -- the owner's "16
-    // kbps" (2026-12-22) -- which is a pitch an octave's fraction low the moment
-    // real sound of another rate is written under it. Its caller starts it under
-    // syncLock and only while the utterance is still running: start() after a
-    // done() would queue an item no done() ever finishes, and that would block
-    // AOSP's playback thread.
+    // The rate of the sound actually written; 16 kHz only while it carries the
+    // keep-alive's silence.
     @Volatile private var callbackRate = 16000
-    // This utterance's sound is written here by us (the direct path below), and
-    // whether it has started: the keep-alive stays out of its way, and a failure
-    // after the first piece is not handed to another engine (which would play
-    // over the end of it).
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
     private fun startCallback(callback: SynthesisCallback?) {
         if (callback?.hasStarted() == false) callback.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
     }
-    // PIPER'S OWN SOUND, INTO THE SERVICE'S OUTPUT (the direct path in speakChunk).
-    // AOSP builds the client's track from the format started above and from the
-    // request's own attributes -- TalkBack's carry FLAG_LOW_LATENCY -- and plays
-    // what is written with its own buffer, so there is no player, no 100 ms buffer
-    // and no marker between the model and the reader.
-    //
-    // The rate is the VOICE's, taken from the first piece: it is what the samples
-    // are, and declaring anything else is what makes a voice sound low (22,050
-    // played as 16,000 is three quarters of the pitch). The volume is applied to
-    // the samples here, because the client's track has no per-voice volume of
-    // ours. False: it cannot take it (stopped, or the callback refused), and the
-    // request ends there.
+    // The rate is the voice's, never a constant: 22,050 played as 16,000 is
+    // three quarters of the pitch.
     private fun writeToCallback(callback: SynthesisCallback?, pcm: ShortArray, rate: Int, gain: Float): Boolean {
         val cb = callback ?: return false
         if (isStopped || isFlushed) return false
         if (!callbackCarriesAudio) {
-            // Somebody else started it (the late-stop probe above, or the
-            // keep-alive): its rate is not ours to change.
+            // Somebody else started it: its rate is not ours to change.
             if (cb.hasStarted()) return false
             callbackRate = rate
             if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return false
@@ -514,13 +459,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isStopped || isFlushed) return false
             val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
             val bytes = ByteArray(n * 2)
-            // NO MULTIPLY AT 100% (owner, 2026-12-23). The gain is the per-voice share,
-            // ownParams[2] / 100, coerced to 0..1 just above, so this branch can only be
-            // entered at exactly 1.0 - and multiplying a short by 1.0f is exact for every
-            // one of the 65,536 values it can hold, so the bytes are identical either way.
-            // Below 1.0 the multiply stays, and on this path it is the ONLY place the
-            // per-voice share is applied: the request's own volume is AOSP's
-            // KEY_PARAM_VOLUME, on the client's track.
+            // At 1.0 the multiply is exact, so the bytes are identical either way;
+            // below 1.0 it is the only place the per-voice share is applied.
             if (scaled == 1f) {
                 for (i in 0 until n) {
                     val s = pcm[offset + i].toInt()
