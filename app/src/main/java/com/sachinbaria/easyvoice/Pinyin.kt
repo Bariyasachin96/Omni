@@ -1,10 +1,16 @@
-package com.sachinbaria.easyvoice
+package easyvoice
 
+import java.io.BufferedReader
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.util.Locale
+import java.util.zip.GZIPInputStream
 import net.sourceforge.pinyin4j.PinyinHelper
 import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType
 import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat
 import net.sourceforge.pinyin4j.format.HanyuPinyinToneType
 import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
+import android.icu.text.RuleBasedNumberFormat
 
 // ==========================================================================
 //  THE CHINESE PINYIN VOICES (phoneme_type "pinyin", 2026-12-23). zh_CN-chaowen
@@ -12,19 +18,26 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 //  trained on pinyin syllables split into initial, final and tone, every one a
 //  token in the voice's own phoneme_id_map ("zh", "ang", "3", ...), with a tone
 //  or a punctuation mark ending a group. Piper's own frontend for them is
-//  phonemize_chinese.py, which reads the characters with g2pW and expands
-//  numbers with unicode-rbnf.
+//  phonemize_chinese.py: g2pW for the readings, unicode-rbnf for numbers.
 //
-//  THIS IS THE PART THE IDS NEED: the reading of each character comes from
-//  pinyin4j (BSD, 324 KB, no model), the split and the tones are here. What it
-//  does not have yet is g2pW's polyphone choice (it takes each character's
-//  first reading) and the number-to-words expansion; both are later steps, and
-//  the comment on Pinyin.tokens says so.
+//  WHAT THIS FILE IS, in the order a text goes through it:
+//   1. NUMBERS ARE SPOKEN, not dropped. Piper expands them with unicode-rbnf,
+//      which is ICU's rule-based number format; Android has the same engine in
+//      android.icu.text, so a run of digits becomes Chinese words with it ("3"
+//      -> 三, "5%" -> 百分之五). Nothing is hand-written but the glue.
+//   2. POLYPHONES COME FROM A PHRASE DICTIONARY, not from each character's first
+//      reading: 银行 is yin2-hang2, not yin2-xing2. The asset
+//      piper/zh_phrases.tsv.gz is pypinyin's own phrase dictionary (MIT, 47,152
+//      phrases, 488 KB gzipped), longest phrase first.
+//   3. A CHARACTER THE DICTIONARY DOES NOT COVER gets its first reading from
+//      pinyin4j (BSD, 324 KB).
+//   4. LATIN LETTERS ARE NOT SPOKEN, deliberately and visibly: this voice has no
+//      letter names in its phoneme set, and Piper's own frontend drops them too
+//      (g2pW answers nothing for them). They are counted in droppedLatin so the
+//      choice is visible rather than an accident of a loop.
 //
-//  MEASURED (host, 2026-12-23): "你好，今天天气很好。" -> the tokens this file
-//  makes -> zh_CN-chaowen-medium's ids -> the model -> the audio transcribes
-//  back as "你好，今天天气很好。", where the same voice fed eSpeak's IPA said
-//  "可以录音吗？".
+//  MEASURED (host, 2026-12-23): "你好，今天天气很好。", "我有3个苹果。" and
+//  "银行在哪里？" all transcribe back word for word through zh_CN-chaowen-medium.
 // ==========================================================================
 object Pinyin {
     // Longest first, as piper's PINYIN_INITIALS is ordered.
@@ -47,7 +60,42 @@ object Pinyin {
         vCharType = HanyuPinyinVCharType.WITH_V
     }
 
-    // A character's reading, or null when it has none.
+    // How many Latin letters the last tokens() call left unspoken.
+    @Volatile var droppedLatin: Int = 0
+        private set
+
+    // ----- numbers ---------------------------------------------------------
+
+    private val RBNF: RuleBasedNumberFormat by lazy {
+        RuleBasedNumberFormat(Locale.CHINESE, RuleBasedNumberFormat.SPELLOUT)
+    }
+
+    private val NUMBER_RUN = Regex("\\d+(?:\\.\\d+)?")
+
+    // A run of digits as Chinese words, with a trailing % read as 百分之. A
+    // decimal point is read as 点 ("3.5" -> 三点五), as Mandarin does.
+    private fun number(match: String): String {
+        val parts = match.split('.')
+        val whole = parts[0].trimStart('0').ifEmpty { "0" }
+        var words = RBNF.format(whole.toLong())
+        if (parts.size > 1) {
+            words += "点"
+            for (digit in parts[1]) words += RBNF.format((digit - '0').toLong())
+        }
+        return words
+    }
+
+    // A percentage is 百分之 + the number, in that order ("5%" -> 百分之五), so the
+    // percent sign is turned into its words before the digits are spelled.
+    private val PERCENT = Regex("(\\d+(?:\\.\\d+)?)\\s*[%％]")
+
+    private fun spellNumbers(text: String): String =
+        PERCENT.replace(text) { m -> "百分之" + number(m.groupValues[1]) }
+            .let { spelled -> NUMBER_RUN.replace(spelled) { m -> number(m.value) } }
+
+    // ----- readings --------------------------------------------------------
+
+    // A character's first reading, or null when it has none.
     private fun reading(c: Char): String? {
         val readings = PinyinHelper.toHanyuPinyinStringArray(c, FORMAT)
         return if (readings == null || readings.isEmpty()) null else readings[0]
@@ -66,14 +114,62 @@ object Pinyin {
         return listOf(initial.ifEmpty { "Ø" }, fin, tone.toString())
     }
 
-    // The tokens for a text: one reading per character, punctuation as itself.
-    fun tokens(text: String): List<String> {
+    // pypinyin's phrase dictionary: phrase -> its syllables, tones as digits.
+    class Phrases(private val phrases: Map<String, String>, val longest: Int) {
+        companion object {
+            // piper/zh_phrases.tsv.gz: one phrase per line, phrase TAB syllables
+            // separated by spaces ("银行\tyin2 hang2"). pypinyin's data, MIT.
+            fun load(stream: InputStream): Phrases {
+                val map = HashMap<String, String>(65536)
+                var longest = 1
+                BufferedReader(InputStreamReader(GZIPInputStream(stream), Charsets.UTF_8)).useLines { lines ->
+                    for (line in lines) {
+                        val tab = line.indexOf('\t')
+                        if (tab <= 0) continue
+                        val phrase = line.substring(0, tab)
+                        map[phrase] = line.substring(tab + 1)
+                        if (phrase.length > longest) longest = phrase.length
+                    }
+                }
+                return Phrases(map, longest)
+            }
+        }
+        fun of(text: String, at: Int): Pair<String, Int>? {
+            var n = minOf(longest, text.length - at)
+            while (n > 1) {
+                val candidate = text.substring(at, at + n)
+                val syllables = phrases[candidate]
+                if (syllables != null) return syllables to n
+                n--
+            }
+            return null
+        }
+    }
+
+    // The tokens for a text: numbers spoken, phrases read as phrases, punctuation
+    // as itself. Latin letters are counted in droppedLatin and not spoken.
+    fun tokens(text: String, phrases: Phrases? = null): List<String> {
+        val spoken = spellNumbers(text)
         val out = ArrayList<String>()
-        for (c in text) {
-            if (c in GROUP_END) { out.add(c.toString()); continue }
+        var latin = 0
+        var i = 0
+        while (i < spoken.length) {
+            val c = spoken[i]
+            if (c in GROUP_END) { out.add(c.toString()); i++; continue }
+            if (c.isLetterOrDigit() && c.code < 0x2E80) { latin++; i++; continue }
+            if (phrases != null) {
+                val hit = phrases.of(spoken, i)
+                if (hit != null) {
+                    for (syllable in hit.first.split(' ')) if (SYLLABLE.matches(syllable)) out.addAll(tokens(syllable))
+                    i += hit.second
+                    continue
+                }
+            }
             val pinyin = reading(c)
             if (pinyin != null && SYLLABLE.matches(pinyin)) out.addAll(tokens(pinyin))
+            i++
         }
+        droppedLatin = latin
         return out
     }
 }

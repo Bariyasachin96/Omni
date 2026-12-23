@@ -1867,8 +1867,10 @@ out for a day on that refusal; it is in the asset with its opset declaration cor
 why the refusal was the file's declaration and not the voice. The 4 voices the app cannot speak -- two Japanese
 (OpenJTalk), one Thai (TLTK) and one Hebrew (Nakdimon), each a frontend Piper has and this app does not -- stay in the asset and are still
 filtered out of the list, so a later conversion is one line of data and not a second catalogue. The two pinyin Chinese
-voices speak through Pinyin.kt (pinyin4j readings, BSD, 324 KB): measured on the host 2026-12-23, "你好，今天天气很好。"
-through zh_CN-chaowen-medium transcribes back word for word. The two Lithuanian voices are offered: Piper's Lithuanian frontend is eSpeak NG with a stress
+voices speak through Pinyin.kt: pinyin4j for the readings (BSD, 324 KB), pypinyin's phrase dictionary for the
+polyphones (MIT, 483 KB gzipped in the APK), and ICU's rule-based numbers through android.icu for the digits. Measured
+on the host 2026-12-23 through zh_CN-chaowen-medium: "你好，今天天气很好。" and "我有3个苹果。" transcribe back word for
+word, and "银行在哪里？" reads yin2-hang2, not yin2-xing2. The two Lithuanian voices are offered: Piper's Lithuanian frontend is eSpeak NG with a stress
 dictionary, and eSpeak alone phonemises them (measured on the host 2026-12-23: `lt_LT-reginute1-medium` reading
 eSpeak's phonemes for "Labas rytas, kaip sekasi?" gives that sentence back), with eSpeak's stress until Piper's
 accent dictionary is carried. Preview still plays the recording its publisher publishes -- a recording was never

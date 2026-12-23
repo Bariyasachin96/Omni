@@ -213,6 +213,8 @@ object PiperEngine {
     private fun keepLoaded(): Int = if (loaded.all { it.decoder != null }) KEEP_LOADED else 3
     @Volatile private var env: OrtEnvironment? = null
     @Volatile private var espeakReady = false
+    // The pinyin voices' phrase dictionary, read from the APK once (Pinyin.kt).
+    @Volatile private var zhPhrases: Pinyin.Phrases? = null
     private var espeakVoiceSet: String? = null
     // The inference running now, so stop can end it. Set, used and closed under
     // runLock: a terminate sent to options already closed would reach freed
@@ -848,7 +850,12 @@ object PiperEngine {
         // THE PINYIN VOICES HAVE THEIR OWN FRONTEND (Pinyin.kt, 2026-12-23): their
         // phonemes are pinyin syllables split into initial, final and tone, which
         // eSpeak cannot give. One chunk, its tokens in order; eSpeak is not asked.
-        if (config.phonemeType == "pinyin") return listOf(Pinyin.tokens(text))
+        if (config.phonemeType == "pinyin") {
+            // The phrase dictionary ships in the APK (pypinyin's, MIT, 483 KB
+            // gzipped): polyphones need it, and it is read once.
+            val phrases = zhPhrases ?: Pinyin.Phrases.load(ctx.assets.open("piper/zh_phrases.tsv.gz")).also { zhPhrases = it }
+            return listOf(Pinyin.tokens(text, phrases))
+        }
         if (!ensureEspeak(ctx)) throw IllegalStateException("eSpeak NG is not ready")
         if (espeakVoiceSet != config.espeakVoice) {
             val set = PiperNative.espeakVoice(config.espeakVoice.toByteArray(Charsets.UTF_8))
