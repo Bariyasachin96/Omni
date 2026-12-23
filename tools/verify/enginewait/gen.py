@@ -31,9 +31,19 @@ def lift(text, name):
         k += 1
     return text[i:k+1]
 
+# clearUnavailable IS LIFTED TOO, AND MAY BE ABSENT (2026-12-23). applyRead now clears the engine it just read
+# from the set of engines the platform will not connect to, and that call is the app's own code -- so the function
+# it calls is lifted from the app rather than re-written here. The pinned old commit does not have it, and a lift
+# that demanded it would fail the harness on the reference side instead of on the change.
+def lift_optional(text, name):
+    try:
+        return lift(text, name)
+    except SystemExit:
+        return ""
+
 def two(path):
     t = open(path).read()
-    return lift(t, "retryOrFail") + "\n" + lift(t, "applyRead")
+    return lift(t, "retryOrFail") + "\n" + lift(t, "applyRead") + "\n" + lift_optional(t, "clearUnavailable")
 
 template = open(stub).read()
 parts = template.split("LIFTED")

@@ -88,6 +88,14 @@ open class World(val model: EngineModel) {
     var advanced = 0
     var binds = 0
 
+    // THE UNAVAILABLE SET, MODELLED RATHER THAN STUBBED (2026-12-23). applyRead clears the engine it has just read
+    // from the set of engines the platform will not connect to, and that line is the app's own, lifted. The set
+    // and the counter exist here with the app's own shapes (a ConcurrentHashMap of package to the engine it bound
+    // instead, and a version the screens observe) so the lifted line does what it does on the device; nothing in
+    // this harness reads either, they only have to exist for the lifted code to compile and run.
+    val unavailableEngines = java.util.concurrent.ConcurrentHashMap<String, String>()
+    var unavailableVersion = 0
+    fun bumpUnavailableVersion() { unavailableVersion++ }
     fun release() { cell[0]?.shutdown(); cell[0] = null }
     fun takeOver(): Boolean { if (handled) return false; handled = true; return true }
     fun scanNextEngine() { advanced++ }
