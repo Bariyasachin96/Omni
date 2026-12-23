@@ -65,7 +65,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | C | 5 | J-28 … J-32 |
 | D | 11 | J-33 … J-41, J-53, J-54 (both read to a verdict: deliberate, with the reason) |
 | E | 5 | J-42 … J-47 (J-46 removed), each now read to a verdict; J-43 is the only one still a lead |
-| (unassigned) | 3 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device) |
+| (unassigned) | 4 | J-55, J-56, J-57 - added on integration without a class; each entry says what it needs (J-56 needs a device); J-59 - the dead-code remainder, no class yet |
 
 ## Where every entry stands, 2026-12-23
 
@@ -80,8 +80,8 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NOT A JUGAAD** (recorded so it is not "tidied") | 21 | J-12 (the union is the mechanism), J-19 (the deprecated read is the cheap one), J-25, J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47, J-53 (the unavailable mark), J-54 (two sources of truth) |
 | **GONE** (the code it described was removed on integration) | 1 | J-20 (the keep-alive trickle) |
 | **LEAD** | 1 | J-43 (per-app routing) |
-| **OPEN** (found, recorded, deliberately not worked yet) | 3 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode) |
-| **total** | **56** | every entry in this file is in exactly one row above |
+| **OPEN** (found, recorded, deliberately not worked yet) | 4 | J-55 (a derived name shown as the engine's), J-56 (G2), J-57 (the stub's silent mode), J-59 (reachable-but-pointless code, a reading job) |
+| **total** | **57** | every entry in this file is in exactly one row above |
 
 **The whole list was audited on 2026-12-23**, entry by entry, against the code:
 every claim (file and line, mechanism, consequence, class, verdict) re-read rather
@@ -2025,3 +2025,24 @@ commit.
 One harness measures the path beside the one under test: `tools/verify/speakpipe`'s
 fake engine plays every chunk through the player and its fake callback discards the
 bytes, so it does not exercise `writeToCallback` at all.
+
+### J-59 — The dead-code sweep found two functions; what is left is reachable-but-pointless code
+**Where** the whole app: `app/src/main/java`, 666 functions.
+**What was measured** (2026-12-23) every function name was counted across the whole
+source, not just its own file. Exactly TWO have zero references anywhere -
+`HebrewFrontend.diacritize` and `HebrewRules.toIpa` - and both are the Hebrew
+frontend the owner ruled deliberately kept. So there is no unreferenced function
+left to remove, in the three areas named as unexamined or anywhere else.
+**What this entry is** the remainder is not dead code but code that is REACHABLE
+AND POINTLESS: loops that always run exactly once, states that can never be
+entered, branches whose condition cannot vary. The mix/multilingual chunk loops,
+EngineFinder's scan states and Piper's download/split contain no unreferenced
+function; what is in them has to be read, with each removal argued from a
+reachability proof rather than from a reference count.
+**Why it is not done now** a reference count answers "is it called". These need
+"can this path ever be taken", which is a different standard and a different job,
+and it belongs as its own pass rather than folded into a short-track evening.
+Recorded so the next sweep does not report "no dead code" and stop - and so nobody
+removes a branch because a grep could not see its caller, since reflection, JNI,
+resources and the manifest can all keep code alive.
+**State** OPEN, deliberately not worked, no class assigned.
