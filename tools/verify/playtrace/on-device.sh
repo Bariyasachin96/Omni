@@ -52,8 +52,19 @@ adb install -r -t "$APK" || exit 1
 adb install -r -t "$TEST_APK" || exit 1
 
 # ---- the settings, written as the store's own protobuf ----------------------
+# THE KEYS GO INTO THE STORE THE APP ALREADY MADE, NOT INSTEAD OF IT (2026-12-23). The first
+# run replaced the whole settings file with four keys, which threw away the setup the app needs
+# before it reaches the player - and the log came back empty, so logging never came on either.
+# The app is started once here so its own store exists; its bytes are kept and the keys are
+# appended, and a protobuf map reads repeated entries with the last one winning.
+say "letting the app create its own settings, then adding the switches to them"
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 20
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell run-as "$PKG" cat files/datastore/easy_voice_settings.preferences_pb > "$OUT/settings-existing.pb" 2>/dev/null || true
+say "  the app's own store: $(wc -c < "$OUT/settings-existing.pb") bytes"
 say "writing the settings: logging on, per-app voices on, a setup for both packages"
-python3 - "$OUT/settings.pb" <<'PY'
+python3 - "$OUT/settings.pb" "$OUT/settings-existing.pb" <<'PY'
 import sys
 out = sys.argv[1]
 
@@ -81,6 +92,13 @@ def string_value(s):
     return b'\x2a' + varint(len(b)) + b                   # Value.string = field 5
 
 data = b''
+existing = b''
+if len(sys.argv) > 2:
+    try:
+        existing = open(sys.argv[2], 'rb').read()
+    except Exception:
+        existing = b''
+data += existing
 data += entry('logging_enabled', bool_value(True))
 data += entry('per_app_voice', bool_value(True))
 data += entry('per_app_list', string_value('com.sachinbaria.easyvoice,com.sachinbaria.easyvoice.test'))
@@ -115,8 +133,14 @@ adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
 say ""
 say "== the playback line, verbatim (the last three)"
-if grep -qF 'playback ended:' "$OUT/easy_voice.log"; then
+# LOGCAT IS THE SOURCE THAT ALWAYS HAS IT: the trace logs at INFO, which the logger sends to
+# logcat whether or not logging is on. The file is read first because it carries the app's own
+# timestamp.
+if grep -qF 'playback ended:' "$OUT/easy_voice.log" 2>/dev/null; then
   grep -F 'playback ended:' "$OUT/easy_voice.log" | tail -3
+elif grep -aqF 'playback ended:' "$OUT/logcat.txt" 2>/dev/null; then
+  say "  (from logcat: logging was off, so the app's own file has no lines)"
+  grep -aF 'playback ended:' "$OUT/logcat.txt" | tail -3 | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ I EasyVoice: //'
 else
   say "  no 'playback ended:' line in the app's log."
   say "  That is a finding about this run, not a verdict on the trace: logging may not"
