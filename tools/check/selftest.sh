@@ -140,8 +140,8 @@ run "#29 drop the speak-time recovery" "#29" \
     "perl -0pi -e 's/; recoverEngineNotReady\\(if \\(pkg\\.isEmpty\\(\\)\\) lastEnginePkg else pkg\\)//g' $K/EasyVoiceTtsService.kt"
 run "#29 remove the restore bind timeout" "#29" \
     "perl -0pi -e 's/mainHandler\\.postDelayed\\(watchdog, 30000L\\)/watchdog.hashCode()/' $K/EasyVoiceTtsService.kt"
-run "#29 gate the reconnect hand-back on state again" "#29" \
-    "perl -0pi -e 's/        wrapper\\.restoreSpent = false\\n        wrapper\\.needRetryUsed = false\\n        if \\(wrapper\\.restoring\\)/        if (wrapper.state == -1) wrapper.restoreSpent = false\\n        wrapper.needRetryUsed = false\\n        if (wrapper.restoring)/' $K/EasyVoiceTtsService.kt"
+run "#29 bring a restore budget back" "#29" \
+    "perl -0pi -e 's/(private fun rearmRestore\\(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false\\) \\{)/$1\\n        wrapper.restoreSpent = true/' $K/EasyVoiceTtsService.kt"
 run "#29 drop an event that arrives mid-restore" "#29" \
     "perl -0pi -e 's/\\{ wrapper\\.restoreWanted = true; return \\}/{ return }/' $K/EasyVoiceTtsService.kt"
 run "#29 restore from the death callback again" "#29" \
