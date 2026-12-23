@@ -1,3 +1,4 @@
+import re
 # Builds Check.kt: the answer readers of the LAST COMMIT (recordsOf,
 # detectedRunsOf, runsFromFlat, detectLanguageRuns) and of the WORKING TREE
 # (forEachRecord, forEachDetectedRun, forEachRun, fieldInt), lifted verbatim
@@ -23,7 +24,10 @@ NEW = ["forEachRecord", "fieldInt", "forEachRun", "forEachDetectedRun", "foldAnd
 def obj(name, path, fns):
     # the app's alias is gone (2026-12-24): the lifted code names UnicodeTables, which is compiled beside it
     lifted = "\n".join("    " + lift(path, f).strip() for f in fns)
-    return "object %s {\n%s\n%s\n}\n" % (name, STUBS, lifted.replace("isLatinCommonInherited(", "UnicodeTables.isLatinCommonInherited("))
+    # NOTHING IS PREFIXED TWICE (2026-12-24): the app's alias is gone, so the lifted code already names
+    # UnicodeTables.isLatinCommonInherited; only a BARE call is qualified.
+    qualified = re.sub(r"(?<!UnicodeTables\.)\bisLatinCommonInherited\(", "UnicodeTables.isLatinCommonInherited(", lifted)
+    return "object %s {\n%s\n%s\n}\n" % (name, STUBS, qualified)
 with open(out, "w", encoding="utf-8") as f:
     f.write("@file:Suppress(\"UNUSED_PARAMETER\", \"NOTHING_TO_INLINE\")\n")
     f.write(obj("Old", old_src, OLD)); f.write(obj("New", new_src, NEW))

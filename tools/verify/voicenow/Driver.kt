@@ -144,6 +144,13 @@ interface Arm {
     fun summary(): List<String>
 }
 open class Base {
+    // releaseHeldEngine (2026-12-24): the app lets go of an engine that answered with an empty voice list, so
+    // the system can build it fresh. It touches SystemClock, stopService and unbindService, none of which exist
+    // here, and the lifted code branches on its answer. The stand-in records the call and answers what the
+    // scenario sets: the harness measures the decision, not the Android teardown.
+    var releasedEngines = 0
+    var releaseSays = false
+    fun releaseHeldEngine(pkg: String, why: String): Boolean { releasedEngines++; return releaseSays }
     var voiceList = ArrayList<String>()
     var modeInt = 4
     var lastEnginePkg = ""

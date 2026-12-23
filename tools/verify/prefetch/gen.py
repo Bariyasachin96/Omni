@@ -46,15 +46,6 @@ FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buy
         "languageDiffersFromParams"]
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("VoiceEntry") + "\n" + cls("EngineWrapper")
 
-# THE RELEASE IS NOT THIS HARNESS'S SUBJECT (2026-12-24). setLanguageFailed calls releaseHeldEngine, and these
-# scenarios measure the decision that follows it, so the stand-in answers "not released" and the path they were
-# written for is the path they still measure. NOTHING ELSE COMPILES THE RELEASE: it is proven by the app's own
-# build and by no scenario yet - a scenario for it is owed, and docs/DELETION-PLAN-restore-and-keepalive.md says so.
-RELEASE_STAND_IN = """
-// the release, as this harness sees it: it never fires, so the decision after it is the one measured here.
-fun releaseHeldEngine(pkg: String, why: String): Boolean = false
-"""
-body = body + "\n" + RELEASE_STAND_IN
 
 if PARSED:
     tail = "private fun voiceEntries(): List<VoiceEntry> = parsedVoiceList().entries"

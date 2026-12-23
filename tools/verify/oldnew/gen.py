@@ -57,7 +57,11 @@ STUBS = '''
     fun detectWindowOrSpans(t: String, a: String, b: String, d: Boolean, w: Boolean, q: Boolean): Array<String> = window
 '''
 def _qualify(body):
-    return body.replace("isLatinCommonInherited(", "UnicodeTables.isLatinCommonInherited(")
+    # NOTHING IS PREFIXED TWICE (2026-12-24). The app's alias is gone: the lifted code now names
+    # UnicodeTables.isLatinCommonInherited itself, and the old blanket replace turned that into
+    # UnicodeTables.UnicodeTables.isLatinCommonInherited, which is what took this harness red on run
+    # 51419810165. Only a BARE call is qualified.
+    return re.sub(r"(?<!UnicodeTables\.)\bisLatinCommonInherited\(", "UnicodeTables.isLatinCommonInherited(", body)
 
 
 def obj(name, src, fns):
