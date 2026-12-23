@@ -118,7 +118,15 @@ fi
 # import is java.util.concurrent.ConcurrentHashMap and its only app reference is the logger -- so the real
 # file is compiled in beside the lifted code instead of a stand-in that would have to be kept in step by
 # hand. The trace is off unless something sets SynthTrace.on, so nothing here changes what is measured.
-"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" "$APP/SynthTrace.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
+# THE APP'S SynthTrace IS COMPILED IN, NOT FAKED, AND ITS PACKAGE LINE GOES (2026-12-23). The producer's
+# change gives PiperEngine and the service a SynthTrace that records where a request's time goes, and the
+# lifted code calls SynthTrace.at/span/note. It is plain Kotlin -- one import, java.util.concurrent
+# .ConcurrentHashMap -- so the real file is compiled in beside the lift rather than a stand-in kept in step
+# by hand. The package line is stripped from the copy because this harness compiles in the default package:
+# with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
+# gen.py strips the same line from IsoCodes for the same reason.
+sed 's/^package com\.sachinbaria\.easyvoice$//' "$APP/SynthTrace.kt" > "$WORK/SynthTrace.kt"
+"$CACHE/kotlinc/bin/kotlinc" -nowarn -cp "$ORT:$JSON" "$WORK/Harness.kt" "$APP/PiperSplit.kt" "$HERE/Main.kt" "$WORK/SynthTrace.kt" -d "$WORK/harness.jar" 2> "$WORK/kotlinc.log" ||
   { cat "$WORK/kotlinc.log"; exit 1; }
 KRT="$CACHE/kotlinc/lib/kotlin-stdlib.jar"
 run_app() { LC_ALL=C.UTF-8 java -Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8 -Dpiper.lib="$HOSTLIB" ${EV_ORT_NATIVE:+-Donnxruntime.native.path=$EV_ORT_NATIVE} -cp "$WORK/harness.jar:$ORT:$JSON:$KRT" com.sachinbaria.easyvoice.MainKt "$@"; }

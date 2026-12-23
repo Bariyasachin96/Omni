@@ -95,3 +95,16 @@ fun checkLevel() {
     }
     println("level: ${cases.size} checks pass")
 }
+
+// THE LOGGER'S SHAPE, FOR SynthTrace ALONE (2026-12-23). The real EasyVoiceLogger writes through
+// android.util.Log, so it cannot be compiled here, and SynthTrace's finish() is one info() line. Before the
+// producer's change nothing in this harness needed a logger; now one does. The signatures are the app's
+// own -- TAG, debug(tag, () -> String), info(tag, msg), error(tag, msg) -- so a change to any of them is a
+// compile error here rather than a silent mismatch. This is the one fake in the file, and it is a fake
+// because the real thing is Android.
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    inline fun debug(tag: String, msg: () -> String) { }
+    fun info(tag: String, msg: String) { }
+    fun error(tag: String, msg: String) { }
+}
