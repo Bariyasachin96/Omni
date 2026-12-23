@@ -71,7 +71,11 @@ for name in ['localeOfCode', 'parseCatalog', 'speakable', 'plainName', 'parseEnt
 
 body = '\n\n'.join(parts)
 body = re.sub(r'(?m)^(\s*)private (const val|val|fun)', r'\1\2', body)
+# THE LIFT BRINGS ITS IMPORTS (2026-12-23). The app's Voice.url calls the androidx KTX extension toUri(), and
+# an extension is only in scope where it is imported - the generated file is its own compilation unit, so it
+# carries the import the app has. ToUri.kt beside this file is the stand-in that import resolves to.
 open(sys.argv[2], 'w', encoding='utf-8').write('''import java.util.Locale
+import androidx.core.net.toUri
 import org.json.JSONObject
 
 object PV {

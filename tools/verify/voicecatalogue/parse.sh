@@ -28,7 +28,7 @@ if [ ! -s "$JSON" ]; then
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$WORK/PV.kt"
-"$KOTLINC" -nowarn -cp "$JSON" "$WORK/PV.kt" "$HERE/Uri.kt" "$HERE/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 |
+"$KOTLINC" -nowarn -cp "$JSON" "$WORK/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 |
   grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
