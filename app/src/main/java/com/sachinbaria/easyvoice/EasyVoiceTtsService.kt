@@ -6401,12 +6401,29 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // "Keep-live", not "Keep-alive".
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
             synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
+            // WHAT THE TRICKLE AND THE 100 ms ARE FOR (J-20, 2026-12-23; the
+            // reasoning is in CLAUDE.md, "The keep-alive wait(100): KEPT, and here
+            // is why it must be"). The loop writes one 32-byte block per round --
+            // 1 ms of 16 kHz 16-bit mono audio, 320 B/s -- so the callback stays
+            // unfinished without putting audible sound under the utterance. The
+            // wait is not the trickle's pace: AOSP's PlaybackSynthesisCallback
+            // hands the block to SynthesisPlaybackQueueItem.put, which BLOCKS on
+            // mNotFull once 500 ms of audio is unconsumed, so backpressure arrives
+            // as a blocking call and never as an error code. Without the wait the
+            // loop would spin about a thousand times a second to keep half a
+            // second of silence queued. It adds no latency either: every stop path
+            // sets isStopped and notifyAll() on syncLock, which wakes it at once.
             val silenceBuf = ByteArray(32)
             val maxBuf = callback?.maxBufferSize ?: silenceBuf.size
             keepAlive@ while (!isStopped) {
                 var offset = 0
                 while (offset < silenceBuf.size && !isStopped) {
                     val chunkLen = kotlin.math.min(maxBuf, silenceBuf.size - offset)
+                    // NOT "THE BUFFER IS FULL": audioAvailable answers non-SUCCESS
+                    // only when the utterance is detached or finished (AOSP's
+                    // PlaybackSynthesisCallback checks mDetached and mIsFinished),
+                    // and a full queue blocks inside put() instead. So this is
+                    // "gone", and the loop ends with the utterance.
                     if (callback?.audioAvailable(silenceBuf, offset, chunkLen) != TextToSpeech.SUCCESS) break@keepAlive
                     offset += chunkLen
                 }

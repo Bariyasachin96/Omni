@@ -67,7 +67,7 @@ it), **FIXED**, **NOT A JUGAAD**, **NEEDS OWNER**.
 | **NEEDS OWNER** | J-01 (the signing key), J-03, J-04, J-28, J-29, J-31 |
 | **OPEN, class B** (needs a device or a harness run) | J-08, J-16 |
 | **LEFT ALONE** (deliberate, with the reason) | J-15 |
-| **NOT A JUGAAD** (recorded so it is not "tidied") | J-24 (measured), J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
+| **NOT A JUGAAD** (recorded so it is not "tidied") | J-20 (the loop now says why), J-24 (measured), J-26, J-27, J-30, J-32, J-33 … J-41, J-44, J-45, J-47 |
 | **OPEN, small** | J-42 (name two timeouts, date one migration) |
 | **LEAD** | J-43 (per-app routing) |
 
@@ -529,37 +529,32 @@ long as the utterance lasts. The comment beside it is AutoTTS's behaviour, byte
 for byte.
 **Why it is there** the callback needs a steady trickle to stay open, and AutoTTS
 polls.
-**Proposal (design only, 2026-12-23 — not code).** The first version of this
-entry said "wait on the monitor instead of the clock", and that is not enough: the
-wait would still time out every 100 ms because nothing notifies during a normal
-utterance. The real question is what the trickle is *for*, and the design has to
-answer it before the constant can move.
-1. **State the policy, do not imply it.** The loop writes one 32-byte block per
-   100 ms — 320 B/s, far below any audio rate — so the callback stays unfinished
-   without adding audible delay. That sentence belongs in the comment, because it
-   is the only thing that makes 100 ms defensible.
-2. **Measure the longest safe gap, on a device.** The bound is not ours to
-   reason about: it is how long the reader's own synthesis callback can go
-   unfed before the framework ends the utterance. Instrument a build with the
-   interval as a variable (1 s, 500 ms, 250 ms, 100 ms), read a long utterance
-   with each, and record whether the utterance ends early, whether speech is cut,
-   and the wake count. That measurement is the whole design; without it, any new
-   number is the same guess with a different value.
-3. **Then set the constant to a safe fraction of it**, keep `syncLock.wait(...)`
-   so a stop or an utterance end wakes the loop at once (those paths already
-   `notifyAll`: `:367`, `:571`, `:576`, `:3708`), and keep the interval as the
-   wait's *timeout* rather than its cadence.
-4. **One behaviour to fix on the way**: today any non-`SUCCESS` from
-   `audioAvailable` breaks out of the keep-alive for the rest of the utterance.
-   The callback being full is the one case where waiting is the right answer, so
-   the loop should distinguish "full, wait" from "gone, stop".
-**What could break** everything about a screen reader's audio session: this is the
-loop that keeps it open. That is why it is a device measurement first.
-**Test that would settle it** the latency harness (`tools/verify/ttslatency`) for
-the timings, plus a device run with keep-alive on, a 30-second utterance, and the
-wake count read from the log.
-**Risk** medium-high.
-**State** PROPOSAL — not coded; the measurement in step 2 needs a device.
+**The design was written, then checked against the code and the docs, and it is
+rejected (2026-12-23).** All four of its items assumed the wait is a "how long is
+safe to go unfed" question. It is not: it is what stops a spin.
+1. **The 100 ms is not the trickle's pace.** `audioAvailable` hands the block to
+   AOSP's `SynthesisPlaybackQueueItem.put`, which **blocks** on `mNotFull` once
+   500 ms of audio is unconsumed, so backpressure arrives as a blocking call and
+   never as an error code. 32 bytes is 1 ms of 16 kHz 16-bit mono audio; without
+   the wait the loop would poke about a thousand times a second to keep half a
+   second of silence queued. CLAUDE.md already records this under "The keep-alive
+   `wait(100)`: KEPT, and here is why it must be", and concludes that replacing
+   AutoTTS's pacing here is the change that costs performance.
+2. **It adds no latency.** The loop is inside `synchronized(syncLock)` and every
+   stop path sets `isStopped` and `notifyAll()`s on that lock, so a stop wakes it
+   at once instead of after the rest of the 100 ms.
+3. **Item 4 rested on a wrong reading of the API.** `audioAvailable` answers
+   non-`SUCCESS` only when the utterance is detached or finished
+   (`PlaybackSynthesisCallback` checks `mDetached` and `mIsFinished`); a full
+   queue blocks inside `put`. So non-`SUCCESS` is "gone", and ending the loop
+   there is correct — there is no "full, wait" case to distinguish.
+**What the entry did change** the loop now says all of that at the code instead of
+only in CLAUDE.md: the policy (one 32-byte block per round, 320 B/s, no audible
+sound under the utterance), the blocking `put`, why the wait is a spin guard
+rather than a pace, and what a non-`SUCCESS` from `audioAvailable` actually means.
+Comments only; no behaviour changed, and no device measurement is needed because
+the constant does not move.
+**State** NOT A JUGAAD (2026-12-23; the loop now states its own policy).
 
 ### J-21 — A 30 s watchdog gives up on an engine's init
 **Where** `EasyVoiceTtsService.kt:2655-2672`
