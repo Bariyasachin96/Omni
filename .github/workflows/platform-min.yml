@@ -1,0 +1,182 @@
+name: Platform buffer minimum per Android level
+
+# WHAT EVERY ANDROID VERSION ANSWERS FOR ITS OWN BUFFER MINIMUM (2026-12-23).
+#
+# The app's buffer floor is one constant (BUFFER_FLOOR_MS) and bufferFrames takes
+# maxOf(platform minimum, floor): a phone whose own minimum is below the floor plays the
+# floor, and a phone above it plays its own. Which of those happens depends only on the
+# Android version's getMinBufferSize answer, and that number cannot be read from an emulator
+# other than the one at that level.
+#
+# So this workflow asks each level one question and prints the answer as a table. It runs ONE
+# utterance per level, not the 32-line sweep: the sweep is starvation evidence, it belongs in
+# tts-measure, and it is only worth running on the levels whose minimum comes out BELOW the
+# constant that ships.
+#
+# A LEVEL THAT PRINTS NO LINE FAILS. A green job with no number in it is the trap this whole
+# day has been about.
+#
+# Dispatch only, and read-only: it publishes nothing, tags nothing, and needs no secret.
+on:
+  workflow_dispatch:
+    inputs:
+      api_levels:
+        description: 'Comma-separated API levels, e.g. 30 or 24,25,26,28,29,30,31,32,33,34,35,36'
+        required: true
+        default: '30'
+
+permissions:
+  contents: read
+
+jobs:
+  # THE LEVEL LIST BECOMES THE MATRIX, so one dispatch can be one level (proving the shape)
+  # or all twelve (the table) without editing the file.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        env:
+          LEVELS: ${{ inputs.api_levels }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          raw = os.environ.get("LEVELS", "30")
+          levels = [int(x.strip()) for x in raw.split(",") if x.strip()]
+          print("matrix=" + json.dumps({"api": levels}))
+          PY
+          echo "levels: $LEVELS"
+
+  # BUILT ONCE, SHARED: twelve emulator jobs each paying for an NDK, CLD2 and eSpeak build
+  # would be twelve times the cost for one APK.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+      - name: Install NDK, CMake and build-tools
+        timeout-minutes: 20
+        run: bash tools/ci/install-sdk.sh
+      - name: Clone the CLD2 Native Library
+        timeout-minutes: 12
+        run: bash tools/ci/clone-cld2.sh
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+      - name: Build the debug APKs with the emulator ABI
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest -PevEmulatorAbis=x86_64
+      - name: Stage the two APKs under names this file owns
+        run: |
+          mkdir -p apks
+          cp app/build/outputs/apk/debug/app-debug.apk apks/app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/test.apk
+          ls -l apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: platform-min-apks
+          path: apks/
+          retention-days: 3
+
+  minimum:
+    name: API ${{ matrix.api }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v7
+        with:
+          name: platform-min-apks
+          path: apks
+      # ONE line: the action runs each line of its script in its own sh, so shell state does
+      # not survive a line.
+      - name: Boot API ${{ matrix.api }} and read the platform's own minimum
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: bash tools/ci/platform-min.sh ${{ matrix.api }} apks/app.apk apks/test.apk artifacts
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        continue-on-error: true
+        with:
+          name: platform-min-api${{ matrix.api }}
+          path: artifacts/
+          retention-days: 7
+
+  # THE TABLE IS THE DELIVERABLE: one row per level, and a level whose row is missing is
+  # called out rather than skipped.
+  table:
+    needs: [plan, minimum]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: platform-min-api*
+          path: mins
+      - name: The table
+        run: |
+          {
+            echo "### The platform's own buffer minimum, per Android level"
+            echo ""
+            echo "| API | platform minimum | asked by the floor | the track held | samples |"
+            echo "| --- | --- | --- | --- | --- |"
+            found=0
+            for f in $(ls mins/platform-min-api*/min-api*.json 2>/dev/null | sort -V); do
+              found=$((found+1))
+              python3 - "$f" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          print("| %s | %s ms (%s frames, %s bytes) | %s frames | %s frames | %s |" % (
+              d["api"], d["ms"], d["frames"], d["bytes"], d["asked_frames"], d["held_frames"], d["samples"]))
+          PY
+            done
+            if [ "$found" -eq 0 ]; then
+              echo "| none | NO LEVEL PRODUCED A ROW - every job failed or measured nothing | - | - | - |"
+            fi
+            echo ""
+            echo "A level missing from this table is a level that measured nothing, not a level"
+            echo "that needs no buffer."
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+          test "$found" -gt 0
