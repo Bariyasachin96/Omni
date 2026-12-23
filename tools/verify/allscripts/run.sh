@@ -64,6 +64,15 @@ def body(name):
 iso = body("IsoCodes.kt")
 a = "android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA"
 assert a in iso; iso = iso.replace(a, "true")
+# Locale.of IS JAVA 19+, AND THIS HARNESS MUST COMPILE ON ANY JDK (2026-12-23).
+# The SDK check above is replaced with `true`, so the BAKLAVA branch is exactly what
+# this harness compiles - and `Locale.of` does not exist before Java 19, which is what
+# stopped Check.kt compiling (Check.kt:345, unresolved reference). The three-argument
+# constructor is the same call, not a stand-in: Java 19's own javadoc for Locale.of
+# says it is equivalent to `new Locale(language, country, variant)`. So the branch is
+# still the one under test, and it now compiles wherever the harness runs.
+a = "Locale.of(language, country, variant)"
+assert a in iso; iso = iso.replace(a, "Locale(language, country, variant)")
 if neg == "noiso":
     a = "for (code in UnicodeTables.SCRIPT_LANGUAGES) {"
     assert a in iso; iso = iso.replace(a, "for (code in emptyArray<String>()) {")
