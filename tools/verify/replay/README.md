@@ -32,8 +32,8 @@ tools/verify/replay/gate.sh            # all eleven mutations
 
 ## What green means
 
-`record.sh` records twice, from two fresh builds, and diffs the two files byte
-for byte. A corpus that changes between runs cannot pin anything, so anything
+`record.sh` records twice, from the same build, and diffs the two files byte for
+byte. A corpus that changes between runs cannot pin anything, so anything
 but `recorded twice, byte-identical` is a failure.
 
 The corpus header carries the CLD2 commit, a hash of every CLD2 source compiled
@@ -58,10 +58,11 @@ no Kotlin port of these eleven functions in this tree yet. When one lands, its
 window runs the same corpus with `RecordedCld2` in place of CLD2, and the bar is
 the same: every record identical, and a red that names the function and the case.
 
-One caveat, recorded rather than hidden: `sentenceEndBetween` answers "no
-sentence end" in all 1,752 recorded cases, so its window pins that answer rather
-than the positive branch. The gate still makes it fail (the function is made to
-answer "yes" every time), but the corpus does not exercise the true branch.
+`sentenceEndBetween` is asked about every pair of chunks, not just neighbours --
+the first version of this harness asked only neighbours, recorded 1,752 answers
+of "no", and was a window that could only say one thing. Pairing every pair puts
+a middle chunk's full stop between two others and the corpus now records 2,222
+"yes" answers beside the "no" ones.
 
 ## The gate
 

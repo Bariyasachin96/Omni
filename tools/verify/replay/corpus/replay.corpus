@@ -49,8 +49,8 @@
 @cld2-source	internal/utf8statetable.cc	ad76ed837c0b2766ff082ffad109f605678fd00a58b0aefe4089ad1b6e03a26c
 @cld2-source	public/compact_lang_det.h	3bf50ebdb7f6c17a206277e337cb2a328541238924be4492368089e771aeb32c
 @cld2-source	public/encodings.h	5131d5b5d2d730ebe88d41a3e1250deb7bdc3c2e35b2fffe21371aa77eac7724
-@app-commit	3d8d35563728534e40e032d1b952aeef4010e404
-@recorder	c2f66a07916fff0b4e22e983483ff73023de16412f7410e392dd19ebb3264d9c
+@app-commit	5da682ca57d233738659b59b6dbce250f0f0189a
+@recorder	2d15102994ddda506873a9500bca9a74578c1ee0d244a279b59d6f2aa6246a2f
 @lang	0	en
 @lang	1	da
 @lang	2	nl
@@ -364,7 +364,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे 📅 en1with gu0
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे 📅 with રાજen1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे 📅 with રાજen1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे 📅 with રાજ	en	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	40	0
@@ -1488,7 +1488,7 @@ fn	languageSpansFlat	en1a b c d　e
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	a b c d　een1a b c d　e
 fn	foldAndSpansFlat/singleStops	a b c d　een1a b c d　e
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	en1
 call	1	0	a b c d　e	en	en,un,un	90,0,0	921.000000000,0.000000000,0.000000000	11	1
@@ -2458,7 +2458,7 @@ fn	languageSpansFlat	en1Hindi hi0में en1English mixed hi0है
 fn	languageSpansFlat/blank	en1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
 fn	foldAndSpansFlat	Hindi में English mixed है 😄 and ગુજરાતી પણen1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
 fn	foldAndSpansFlat/singleStops	Hindi में English mixed है 😄 and ગુજરાતી પણen1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
-fn	sentenceEndBetween	00000
+fn	sentenceEndBetween	000000000000000
 fn	chunksSpansFlat	en1hi0en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1hi0en1gu0
 call	1	0	Hindi में English mixed है 😄 and ગુજરાતી પણ	gu	gu,en,hi	39,32,22	1024.000000000,3029.000000000,1686.000000000	76	1
@@ -2873,7 +2873,7 @@ fn	languageSpansFlat	en1WhatsApp hi0पर मिलते हैं 💬 
 fn	languageSpansFlat/blank	en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
 fn	foldAndSpansFlat	WhatsApp पर मिलते हैं 💬 ok bye 👋en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
 fn	foldAndSpansFlat/singleStops	WhatsApp पर मिलते हैं 💬 ok bye 👋en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	WhatsApp पर मिलते हैं 💬 ok bye 👋	hi	hi,en,un	63,31,0	1365.000000000,1536.000000000,0.000000000	52	1
@@ -3024,7 +3024,7 @@ fn	languageSpansFlat	hi0यह एक लंबा अनुच्छेद �
 fn	languageSpansFlat/blank	hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
 fn	foldAndSpansFlat	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
 fn	foldAndSpansFlat/singleStops	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
-fn	sentenceEndBetween	000000000000000000000000
+fn	sentenceEndBetween	001111111111111111111111011111111111111111111110011111111111111111111011111111111111111111001111111111111111110111111111111111111001111111111111111011111111111111110011111111111111011111111111111001111111111110111111111111001111111111011111111110011111111011111111001111110111111001111011110011011000
 fn	chunksSpansFlat	hi0en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं।
 fn	chunksSpansFlat/singleStops	hi0en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं।
 call	1	0	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। य	hi	hi,gu,en	70,20,8	1254.000000000,1024.000000000,2486.000000000	955	1
@@ -3252,7 +3252,7 @@ fn	languageSpansFlat	hi0नमस्ते\\0दुनिया 😀\\0 en1
 fn	languageSpansFlat/blank	hi0नमस्ते\\0दुनिया 😀\\0 en1Hello 𝐁𝐨𝐥𝐝\\0end
 fn	foldAndSpansFlat	नमस्ते\\0दुनिया 😀\\0 Hello Bold\\0endhi0नमस्ते\\0दुनिया 😀\\0 en1Hello Bold\\0end
 fn	foldAndSpansFlat/singleStops	नमस्ते\\0दुनिया 😀\\0 Hello Bold\\0endhi0नमस्ते\\0दुनिया 😀\\0 en1Hello Bold\\0end
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	hi0en1hi0en1
 fn	chunksSpansFlat/singleStops	hi0en1hi0en1
 call	1	0	नमस्ते\\0दुनिया 😀\\0 Hello 𝐁𝐨𝐥𝐝\\0end	hi	hi,en,un	76,20,0	646.000000000,1945.000000000,0.000000000	50	1
@@ -3406,7 +3406,7 @@ fn	languageSpansFlat	hi0नमस्ते \\en1uDE00 hi0बीच म�
 fn	languageSpansFlat/blank	hi0नमस्ते \\en1uDE00 hi0बीच में
 fn	foldAndSpansFlat	नमस्ते \\uDE00 बीच मेंhi0नमस्ते \\en1uDE00 hi0बीच में
 fn	foldAndSpansFlat/singleStops	नमस्ते \\uDE00 बीच मेंhi0नमस्ते \\en1uDE00 hi0बीच में
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	hi0en1hi0
 fn	chunksSpansFlat/singleStops	hi0en1hi0
 call	1	0	नमस्ते \\uDE00 बीच में	hi	hi,da,un	84,9,0	656.000000000,3072.000000000,0.000000000	46	1
@@ -3744,7 +3744,7 @@ fn	languageSpansFlat	hi0𝐇𝐞𝐥𝐥𝐨 नमस्ते 𝓦𝓸𝓻�
 fn	languageSpansFlat/blank	hi0
 fn	foldAndSpansFlat	Hello नमस्ते World 123 😀en1Hello hi0नमस्ते en1World 123 😀
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते World 123 😀en1Hello hi0नमस्ते en1World 123 😀
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	𝐇𝐞𝐥𝐥𝐨 नमस्ते 𝓦𝓸𝓻𝓵𝓭 123 😀	hi	hi,un,un	95,0,0	431.000000000,0.000000000,0.000000000	20	1
@@ -4833,7 +4833,7 @@ fn	languageSpansFlat	zh-Hant0你好 en1hello ru0привет
 fn	languageSpansFlat/blank	zh-Hant0你好 en1hello ru0привет
 fn	foldAndSpansFlat	你好 hello приветzh-Hant0你好 en1hello ru0привет
 fn	foldAndSpansFlat/singleStops	你好 hello приветzh-Hant0你好 en1hello ru0привет
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	zh-Hant0en1ru0
 fn	chunksSpansFlat/singleStops	zh-Hant0en1ru0
 call	1	0	你好 hello привет	ru	ru,zh-Hant,en	44,24,21	630.000000000,1755.000000000,2048.000000000	29	0
@@ -5623,7 +5623,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते 42 😀 en1end
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते 42 😀 en1end
 fn	foldAndSpansFlat	Hello नमस्ते 42 😀 enden1Hello hi0नमस्ते 42 😀 en1end
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते 42 😀 enden1Hello hi0नमस्ते 42 😀 en1end
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello नमस्ते 42 😀 end	hi	hi,en,un	59,31,0	431.000000000,2867.000000000,0.000000000	32	1
@@ -5925,7 +5925,7 @@ fn	languageSpansFlat	en1A।B
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	A।Ben1A।B
 fn	foldAndSpansFlat/singleStops	A।Ben1A।B
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	
 call	1	0	A।B	en	en,un,un	80,0,0	2304.000000000,0.000000000,0.000000000	5	1
@@ -8676,7 +8676,7 @@ fn	languageSpansFlat	en1abcun0 en1def
 fn	languageSpansFlat/blank	en1abcun0 en1def
 fn	foldAndSpansFlat	abc defen1abcun0 en1def
 fn	foldAndSpansFlat/singleStops	abc defen1abcun0 en1def
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1un0en1
 fn	chunksSpansFlat/singleStops	en1en1
 call	1	0	abc def	en	en,un,un	88,0,0	1664.000000000,0.000000000,0.000000000	9	1
@@ -9421,7 +9421,7 @@ fn	languageSpansFlat	en1abc　def
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	abc　defen1abc　def
 fn	foldAndSpansFlat/singleStops	abc　defen1abc　def
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1
 call	1	0	abc　def	en	en,un,un	88,0,0	1664.000000000,0.000000000,0.000000000	9	1
@@ -10950,7 +10950,7 @@ fn	languageSpansFlat	en1Sachin, hi0नमस्ते, 10:23 en1pm, 2 un
 fn	languageSpansFlat/blank	en1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
 fn	foldAndSpansFlat	Sachin, नमस्ते, 10:23 pm, 2 unreaden1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
 fn	foldAndSpansFlat/singleStops	Sachin, नमस्ते, 10:23 pm, 2 unreaden1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Sachin, नमस्ते, 10:23 pm, 2 unread	hi	hi,en,un	48,44,0	431.000000000,1746.000000000,0.000000000	39	1
@@ -19919,7 +19919,7 @@ fn	languageSpansFlat	en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́j
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
 fn	foldAndSpansFlat/singleStops	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
-fn	sentenceEndBetween	0000000
+fn	sentenceEndBetween	0000000000000000000000000000
 fn	chunksSpansFlat	en1en1en1en1en1en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1en1en1en1en1en1
 call	1	0	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.	yo	yo,un,un	98,0,0	758.000000000,0.000000000,0.000000000	86	1
@@ -19960,7 +19960,7 @@ fn	languageSpansFlat	en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́j
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
 fn	foldAndSpansFlat/singleStops	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
-fn	sentenceEndBetween	000000000000000
+fn	sentenceEndBetween	000000011111111000000111111110000011111111000011111111000111111110011111111011111111000000000000000000000000000000000000
 fn	chunksSpansFlat	en1en1en1en1en1en1en1en1en1en1en1en1en1en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1en1en1en1en1en1en1en1en1en1en1en1en1
 call	1	0	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.	yo	yo,un,un	99,0,0	758.000000000,0.000000000,0.000000000	171	1
@@ -24844,7 +24844,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे en1with gu0ર�
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे with રાજ	en	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	40	0
@@ -24884,7 +24884,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे en1with gu0ર�
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
-fn	sentenceEndBetween	0000000
+fn	sentenceEndBetween	0000000000000000000000000000
 fn	chunksSpansFlat	en1hi0en1gu0en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજ	gu	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	80	0
@@ -24921,7 +24921,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते en1world
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat	Hello नमस्ते worlden1Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते worlden1Hello hi0नमस्ते en1world
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello नमस्ते world	hi	hi,en,un	55,36,0	431.000000000,2645.000000000,0.000000000	34	1
@@ -24961,7 +24961,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते en1world Hello hi0
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat	Hello नमस्ते world Hello नमस्ते worlden1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते world Hello नमस्ते worlden1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
-fn	sentenceEndBetween	0000
+fn	sentenceEndBetween	0000000000
 fn	chunksSpansFlat	en1hi0en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1hi0en1
 call	1	0	Hello नमस्ते world Hello नमस्ते world	hi	hi,en,un	56,36,0	431.000000000,2261.000000000,0.000000000	67	1
@@ -26233,7 +26233,7 @@ fn	languageSpansFlat	en1Hello. hi0नमस्ते। en1Hello again.
 fn	languageSpansFlat/blank	en1Hello. hi0नमस्ते। en1Hello again.
 fn	foldAndSpansFlat	Hello. नमस्ते। Hello again.en1Hello. hi0नमस्ते। en1Hello again.
 fn	foldAndSpansFlat/singleStops	Hello. नमस्ते। Hello again.en1Hello. hi0नमस्ते। en1Hello again.
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello. नमस्ते। Hello again.	hi	hi,en,un	47,45,0	431.000000000,1649.000000000,0.000000000	40	1
@@ -26391,7 +26391,7 @@ fn	languageSpansFlat	hi0बैटरी 85% है. en1Battery is at 85 per
 fn	languageSpansFlat/blank	hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
 fn	foldAndSpansFlat	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
 fn	foldAndSpansFlat/singleStops	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	hi0en1hi0
 fn	chunksSpansFlat/singleStops	hi0en1hi0
 call	1	0	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.	hi	hi,en,un	73,23,0	873.000000000,1954.000000000,0.000000000	93	1
@@ -32977,7 +32977,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे 📅 en1with gu0
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे 📅 with રાજen1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे 📅 with રાજen1Meeting at 10:30 hi0बजे 📅 en1with gu0રાજ
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे 📅 with રાજ	en	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	40	0
@@ -34349,7 +34349,7 @@ fn	languageSpansFlat	en1a b c d　e
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	a b c d　een1a b c d　e
 fn	foldAndSpansFlat/singleStops	a b c d　een1a b c d　e
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	en1
 call	1	0	a b c d　e	en	en,un,un	90,0,0	921.000000000,0.000000000,0.000000000	11	1
@@ -35534,7 +35534,7 @@ fn	languageSpansFlat	en1Hindi hi0में en1English mixed hi0है
 fn	languageSpansFlat/blank	en1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
 fn	foldAndSpansFlat	Hindi में English mixed है 😄 and ગુજરાતી પણen1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
 fn	foldAndSpansFlat/singleStops	Hindi में English mixed है 😄 and ગુજરાતી પણen1Hindi hi0में en1English mixed hi0है 😄 en1and gu0ગુજરાતી પણ
-fn	sentenceEndBetween	00000
+fn	sentenceEndBetween	000000000000000
 fn	chunksSpansFlat	en1hi0en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1hi0en1gu0
 call	1	0	Hindi में English mixed है 😄 and ગુજરાતી પણ	gu	gu,en,hi	39,32,22	1024.000000000,3029.000000000,1686.000000000	76	1
@@ -36043,7 +36043,7 @@ fn	languageSpansFlat	en1WhatsApp hi0पर मिलते हैं 💬 
 fn	languageSpansFlat/blank	en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
 fn	foldAndSpansFlat	WhatsApp पर मिलते हैं 💬 ok bye 👋en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
 fn	foldAndSpansFlat/singleStops	WhatsApp पर मिलते हैं 💬 ok bye 👋en1WhatsApp hi0पर मिलते हैं 💬 en1ok bye 👋
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	WhatsApp पर मिलते हैं 💬 ok bye 👋	hi	hi,en,un	63,31,0	1365.000000000,1536.000000000,0.000000000	52	1
@@ -36228,7 +36228,7 @@ fn	languageSpansFlat	hi0यह एक लंबा अनुच्छेद �
 fn	languageSpansFlat/blank	hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
 fn	foldAndSpansFlat	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
 fn	foldAndSpansFlat/singleStops	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। hi0यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1English words hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। 
-fn	sentenceEndBetween	000000000000000000000000
+fn	sentenceEndBetween	001111111111111111111111011111111111111111111110011111111111111111111011111111111111111111001111111111111111110111111111111111111001111111111111111011111111111111110011111111111111011111111111111001111111111110111111111111001111111111011111111110011111111011111111001111110111111001111011110011011000
 fn	chunksSpansFlat	hi0en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं।
 fn	chunksSpansFlat/singleStops	hi0en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, en1hi0और gu0ગુજરાતી શબ્દો 🇮🇳 hi0मिले हुए हैं।
 call	1	0	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। य	hi	hi,gu,en	70,20,8	1254.000000000,1024.000000000,2486.000000000	955	1
@@ -36503,7 +36503,7 @@ fn	languageSpansFlat	hi0नमस्ते\\0दुनिया 😀\\0 en1
 fn	languageSpansFlat/blank	hi0नमस्ते\\0दुनिया 😀\\0 en1Hello 𝐁𝐨𝐥𝐝\\0end
 fn	foldAndSpansFlat	नमस्ते\\0दुनिया 😀\\0 Hello Bold\\0endhi0नमस्ते\\0दुनिया 😀\\0 en1Hello Bold\\0end
 fn	foldAndSpansFlat/singleStops	नमस्ते\\0दुनिया 😀\\0 Hello Bold\\0endhi0नमस्ते\\0दुनिया 😀\\0 en1Hello Bold\\0end
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	hi0en1hi0en1
 fn	chunksSpansFlat/singleStops	hi0en1hi0en1
 call	1	0	नमस्ते\\0दुनिया 😀\\0 Hello 𝐁𝐨𝐥𝐝\\0end	hi	hi,en,un	76,20,0	646.000000000,1945.000000000,0.000000000	50	1
@@ -36692,7 +36692,7 @@ fn	languageSpansFlat	hi0नमस्ते \\en1uDE00 hi0बीच म�
 fn	languageSpansFlat/blank	hi0नमस्ते \\en1uDE00 hi0बीच में
 fn	foldAndSpansFlat	नमस्ते \\uDE00 बीच मेंhi0नमस्ते \\en1uDE00 hi0बीच में
 fn	foldAndSpansFlat/singleStops	नमस्ते \\uDE00 बीच मेंhi0नमस्ते \\en1uDE00 hi0बीच में
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	hi0en1hi0
 fn	chunksSpansFlat/singleStops	hi0en1hi0
 call	1	0	नमस्ते \\uDE00 बीच में	hi	hi,da,un	84,9,0	656.000000000,3072.000000000,0.000000000	46	1
@@ -37107,7 +37107,7 @@ fn	languageSpansFlat	hi0𝐇𝐞𝐥𝐥𝐨 नमस्ते 𝓦𝓸𝓻�
 fn	languageSpansFlat/blank	hi0
 fn	foldAndSpansFlat	Hello नमस्ते World 123 😀en1Hello hi0नमस्ते en1World 123 😀
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते World 123 😀en1Hello hi0नमस्ते en1World 123 😀
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	𝐇𝐞𝐥𝐥𝐨 नमस्ते 𝓦𝓸𝓻𝓵𝓭 123 😀	hi	hi,un,un	95,0,0	431.000000000,0.000000000,0.000000000	20	1
@@ -38440,7 +38440,7 @@ fn	languageSpansFlat	zh-Hant0你好 en1hello ru0привет
 fn	languageSpansFlat/blank	zh-Hant0你好 en1hello ru0привет
 fn	foldAndSpansFlat	你好 hello приветzh-Hant0你好 en1hello ru0привет
 fn	foldAndSpansFlat/singleStops	你好 hello приветzh-Hant0你好 en1hello ru0привет
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	zh-Hant0en1ru0
 fn	chunksSpansFlat/singleStops	zh-Hant0en1ru0
 call	1	0	你好 hello привет	ru	ru,zh-Hant,en	44,24,21	630.000000000,1755.000000000,2048.000000000	29	0
@@ -39411,7 +39411,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते 42 😀 en1end
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते 42 😀 en1end
 fn	foldAndSpansFlat	Hello नमस्ते 42 😀 enden1Hello hi0नमस्ते 42 😀 en1end
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते 42 😀 enden1Hello hi0नमस्ते 42 😀 en1end
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello नमस्ते 42 😀 end	hi	hi,en,un	59,31,0	431.000000000,2867.000000000,0.000000000	32	1
@@ -39786,7 +39786,7 @@ fn	languageSpansFlat	en1A।B
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	A।Ben1A।B
 fn	foldAndSpansFlat/singleStops	A।Ben1A।B
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	
 call	1	0	A।B	en	en,un,un	80,0,0	2304.000000000,0.000000000,0.000000000	5	1
@@ -43144,7 +43144,7 @@ fn	languageSpansFlat	en1abcun0 en1def
 fn	languageSpansFlat/blank	en1abcun0 en1def
 fn	foldAndSpansFlat	abc defen1abcun0 en1def
 fn	foldAndSpansFlat/singleStops	abc defen1abcun0 en1def
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1un0en1
 fn	chunksSpansFlat/singleStops	en1en1
 call	1	0	abc def	en	en,un,un	88,0,0	1664.000000000,0.000000000,0.000000000	9	1
@@ -44049,7 +44049,7 @@ fn	languageSpansFlat	en1abc　def
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	abc　defen1abc　def
 fn	foldAndSpansFlat/singleStops	abc　defen1abc　def
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1
 call	1	0	abc　def	en	en,un,un	88,0,0	1664.000000000,0.000000000,0.000000000	9	1
@@ -45914,7 +45914,7 @@ fn	languageSpansFlat	en1Sachin, hi0नमस्ते, 10:23 en1pm, 2 un
 fn	languageSpansFlat/blank	en1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
 fn	foldAndSpansFlat	Sachin, नमस्ते, 10:23 pm, 2 unreaden1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
 fn	foldAndSpansFlat/singleStops	Sachin, नमस्ते, 10:23 pm, 2 unreaden1Sachin, hi0नमस्ते, 10:23 en1pm, 2 unread
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Sachin, नमस्ते, 10:23 pm, 2 unread	hi	hi,en,un	48,44,0	431.000000000,1746.000000000,0.000000000	39	1
@@ -56835,7 +56835,7 @@ fn	languageSpansFlat	en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́j
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
 fn	foldAndSpansFlat/singleStops	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
-fn	sentenceEndBetween	0000000
+fn	sentenceEndBetween	0000000000000000000000000000
 fn	chunksSpansFlat	en1en1en1en1en1en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1en1en1en1en1en1
 call	1	0	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.	yo	yo,un,un	98,0,0	758.000000000,0.000000000,0.000000000	86	1
@@ -56884,7 +56884,7 @@ fn	languageSpansFlat	en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́j
 fn	languageSpansFlat/blank	en1
 fn	foldAndSpansFlat	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
 fn	foldAndSpansFlat/singleStops	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.en1Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.
-fn	sentenceEndBetween	000000000000000
+fn	sentenceEndBetween	000000011111111000000111111110000011111111000011111111000111111110011111111011111111000000000000000000000000000000000000
 fn	chunksSpansFlat	en1en1en1en1en1en1en1en1en1en1en1en1en1en1en1en1
 fn	chunksSpansFlat/singleStops	en1en1en1en1en1en1en1en1en1en1en1en1en1en1
 call	1	0	Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀. Ọkọ̀ ojú irin yóò gbéra ní wákàtí mẹ́jọ ààbọ̀ ní òwúrọ̀.	yo	yo,un,un	99,0,0	758.000000000,0.000000000,0.000000000	171	1
@@ -62824,7 +62824,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे en1with gu0ર�
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ
-fn	sentenceEndBetween	000
+fn	sentenceEndBetween	000000
 fn	chunksSpansFlat	en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे with રાજ	en	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	40	0
@@ -62874,7 +62874,7 @@ fn	languageSpansFlat	en1Meeting at 10:30 hi0बजे en1with gu0ર�
 fn	languageSpansFlat/blank	en1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
 fn	foldAndSpansFlat/singleStops	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજen1Meeting at 10:30 hi0बजे en1with gu0રાજ en1Meeting at 10:30 hi0बजे en1with gu0રાજ
-fn	sentenceEndBetween	0000000
+fn	sentenceEndBetween	0000000000000000000000000000
 fn	chunksSpansFlat	en1hi0en1gu0en1hi0en1gu0
 fn	chunksSpansFlat/singleStops	en1hi0en1gu0en1hi0en1gu0
 call	1	0	Meeting at 10:30 बजे with રાજ Meeting at 10:30 बजे with રાજ	gu	en,gu,hi	40,27,25	3008.000000000,1024.000000000,716.000000000	80	0
@@ -62919,7 +62919,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते en1world
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat	Hello नमस्ते worlden1Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते worlden1Hello hi0नमस्ते en1world
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	000
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello नमस्ते world	hi	hi,en,un	55,36,0	431.000000000,2645.000000000,0.000000000	34	1
@@ -62969,7 +62969,7 @@ fn	languageSpansFlat	en1Hello hi0नमस्ते en1world Hello hi0
 fn	languageSpansFlat/blank	en1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat	Hello नमस्ते world Hello नमस्ते worlden1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
 fn	foldAndSpansFlat/singleStops	Hello नमस्ते world Hello नमस्ते worlden1Hello hi0नमस्ते en1world Hello hi0नमस्ते en1world
-fn	sentenceEndBetween	0000
+fn	sentenceEndBetween	0000000000
 fn	chunksSpansFlat	en1hi0en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1hi0en1
 call	1	0	Hello नमस्ते world Hello नमस्ते world	hi	hi,en,un	56,36,0	431.000000000,2261.000000000,0.000000000	67	1
@@ -64518,7 +64518,7 @@ fn	languageSpansFlat	en1Hello. hi0नमस्ते। en1Hello again.
 fn	languageSpansFlat/blank	en1Hello. hi0नमस्ते। en1Hello again.
 fn	foldAndSpansFlat	Hello. नमस्ते। Hello again.en1Hello. hi0नमस्ते। en1Hello again.
 fn	foldAndSpansFlat/singleStops	Hello. नमस्ते। Hello again.en1Hello. hi0नमस्ते। en1Hello again.
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	en1hi0en1
 fn	chunksSpansFlat/singleStops	en1hi0en1
 call	1	0	Hello. नमस्ते। Hello again.	hi	hi,en,un	47,45,0	431.000000000,1649.000000000,0.000000000	40	1
@@ -64710,7 +64710,7 @@ fn	languageSpansFlat	hi0बैटरी 85% है. en1Battery is at 85 per
 fn	languageSpansFlat/blank	hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
 fn	foldAndSpansFlat	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
 fn	foldAndSpansFlat/singleStops	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.hi0बैटरी 85% है. en1Battery is at 85 percent. hi0चार्जिंग चालू है.
-fn	sentenceEndBetween	00
+fn	sentenceEndBetween	010
 fn	chunksSpansFlat	hi0en1hi0
 fn	chunksSpansFlat/singleStops	hi0en1hi0
 call	1	0	बैटरी 85% है. Battery is at 85 percent. चार्जिंग चालू है.	hi	hi,en,un	73,23,0	873.000000000,1954.000000000,0.000000000	93	1

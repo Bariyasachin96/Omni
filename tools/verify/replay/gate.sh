@@ -32,7 +32,7 @@ MUTATIONS=$(cat <<'LIST'
 cld2Unit	key += (char)script;\n    key.append(bytes, (size_t)detectBytes);	key.append(bytes, (size_t)detectBytes);	the script dropped from the cache key, so one script's answer is served for another
 cld2HintedScore	const double score = summary == lang ? score3[0] : 0.0;	const double score = summary == lang ? score3[1] : 0.0;	the score read from the wrong rank
 cld2Pick	if(l < L && allows(allowed, l)){ top = true; return l; }	if(l < L && allows(allowed, l)){ top = false; return l; }	the "this is CLD2's own first answer" flag never set
-sentenceEndBetween	static bool sentenceEndBetween(const std::vector<SpanText>& texts, size_t ta, size_t a, size_t tb, size_t b){	static bool sentenceEndBetween(const std::vector<SpanText>& texts, size_t ta, size_t a, size_t tb, size_t b){ return true;	the function made to answer "a sentence ends here" every time
+sentenceEndBetween	if(isSentenceEnd((uint32_t)cp)) return true;	return true;	the isSentenceEnd test dropped, so any gap between chunks counts as a sentence end
 nameRunAlone	if(!hintCodes.empty() && !isHinted(lang)){	if(false){	the hint filter skipped, so a language the user has not enabled wins
 nameSharedSentences	static const double kCloseScoreLog = -0.1;	static const double kCloseScoreLog = -0.0001;	the close-score margin narrowed to nothing
 nameSpanTexts	if(run.script >= 1 && run.script <= 6 && slotLangs[run.script].size() >= 2) continue;	if(run.script >= 1 && run.script <= 6 && slotLangs[run.script].size() >= 99) continue;	a shared script named run by run instead of sentence by sentence

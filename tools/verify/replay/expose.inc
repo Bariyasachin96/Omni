@@ -203,15 +203,20 @@ void rp_functions(const char* textPtr, size_t len, FILE* out) {
                 texts[i].named = true;
                 scanScriptRuns(chunks[i].text, texts[i].runs);
             }
+            // EVERY PAIR, not just neighbours. nameSharedSentences asks this
+            // about words in any two chunks of the utterance, and a sentence end
+            // between two non-adjacent chunks is the case where it can say yes:
+            // a middle chunk (a punctuation chunk, say) holds the full stop.
+            // Pairing only neighbours recorded 1,752 answers of "no", which is a
+            // window that can only say one thing.
             std::string bits;
-            size_t prev = (size_t)-1;
-            for (size_t i = 0; i < texts.size(); i++) {
-                if (!texts[i].named || texts[i].runs.empty()) continue;
-                if (prev != (size_t)-1) {
-                    bits += sentenceEndBetween(texts, prev, texts[prev].runs.size() - 1, i, 0) ? '1' : '0';
-                }
-                prev = i;
-            }
+            std::vector<size_t> named;
+            for (size_t i = 0; i < texts.size(); i++)
+                if (texts[i].named && !texts[i].runs.empty()) named.push_back(i);
+            for (size_t x = 0; x < named.size(); x++)
+                for (size_t y = x + 1; y < named.size(); y++)
+                    bits += sentenceEndBetween(texts, named[x], texts[named[x]].runs.size() - 1,
+                                               named[y], 0) ? '1' : '0';
             fprintf(out, "fn\tsentenceEndBetween\t%s\n", bits.empty() ? "-" : bits.c_str());
         }
         // Both shapes the app asks for: processDirect's (singleStops false) and

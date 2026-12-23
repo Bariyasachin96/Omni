@@ -11,8 +11,8 @@
 # After that the port can be run against recorded answers with no CLD2 in the
 # process, and the eleven functions can be proven one at a time.
 #
-# THE CORPUS IS REPRODUCIBLE OR IT IS NOT A CORPUS. This records twice, from two
-# fresh builds of the recorder, and diffs the two files byte for byte. A corpus
+# THE CORPUS IS REPRODUCIBLE OR IT IS NOT A CORPUS. This records twice, from the
+# same build, and diffs the two files byte for byte. A corpus
 # that changes between runs cannot pin anything, and a green tick over one would
 # be worse than no harness at all. `recorded twice, byte-identical` is the only
 # success this script reports.
