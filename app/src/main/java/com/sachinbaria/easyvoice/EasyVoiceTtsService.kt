@@ -1624,6 +1624,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
                           v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true } catch (_: Exception) { false }
                 }
                 val lasting = voices.isNotEmpty() && installedForLang == 0
+                // A CLIENT THAT LISTS NO VOICES HAS NOT ANSWERED (owner via main, 2026-12-23). The rule below was
+                // written for a COLD engine - "SUCCESS with 0 voices" after a reboot - and it keeps the client
+                // and waits. On the owner's phone the same shape is a STALE client: Google's process was killed
+                // (his log, 17:00:06, ten engines inside 300 ms), the client still answers, its voice list is
+                // empty, and it never speaks again until Easy Voice's own process dies - which is why Clear all
+                // from Recents fixed it and an app update, which kills the process, broke it again.
+                //
+                // So an empty voice list no longer means "be patient" on its own: it buys ONE restore, through
+                // the same budget every other restore uses (restoreSpent, cleared only by an event - the engine
+                // spoke, its process came back, it was updated), so this cannot become the 2026-09-23 loop of
+                // ten restores that gave an engine up for the life of the process. A cold engine costs one
+                // restore and settles; a stale client is replaced and speaks.
+                if (voices.isEmpty() && !wrapper.restoreSpent) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
+                        " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +
+                        " client and a cold engine look identical here, so this buys the one restore the episode" +
+                        " allows and asks again on the new client")
+                    clientIsDead(wrapper, "setLanguage refused and the client lists no voices")
+                    return
+                }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored" +
                     (if (lasting) "; it cannot speak this language" else "; it may speak it once it is ready"))
                 wrapper.refusedLocale = locale.toString()
