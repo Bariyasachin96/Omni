@@ -2366,6 +2366,8 @@ hain (nb, fil, jv) ... Pehle AutoTTS jaisa chhoda tha; ab apna design hai, to th
   set untouched); check-all **ALL PASS** (gradle compile 0/0, lint No issues). No native change, so **no PGO run**.
 
 ## APK SIZE: FULL LTO + lld -O2, NO DESUGARING, THREE UNREAD FILES OUT, R8 LOG RULE (owner, 2026-11-06)
+
+**Where the size is and which levers are left, as of 2026-12-23: `docs/apk-size-levers.md`.** Read it before proposing size work — two of the three levers that look open are already done (the .so compression for the sideload APKs, and the eSpeak dictionaries leaving the APK on 2026-12-22), and the one that remains, CLD2's compact tables, costs five voices' automatic language detection with no middle rung.
 *"APK ki size aur kam ... R8 ki hidden settings"*, then *".so ke liye ... jo 75% hai ... aadhunik technology ... compiler
 update Nahin Hai to update ... hidden settings bhi enable kar dena"*. versionName stays 1.1.
 - **Measured, local release builds of HEAD (15cec42) and this tree, same key and flags:** arm64 8,519,049 -> **8,376,760**
