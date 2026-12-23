@@ -73,11 +73,13 @@ set -u
 
 APK=""
 STUB_APK=""
+TEST_APK=""
 OUT="engine-scenarios"
 while [ $# -gt 0 ]; do
   case "$1" in
     --apk) APK=${2:-}; shift 2 ;;
     --stub) STUB_APK=${2:-}; shift 2 ;;
+    --test) TEST_APK=${2:-}; shift 2 ;;
     --out) OUT=${2:-}; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -252,6 +254,36 @@ short_pkg() {
     *) printf '%s' "$1" ;;
   esac
 }
+# CAN THE APP ACTUALLY SPEAK (owner via main, 2026-12-23). "It lists voices" is not "it speaks": an engine can
+# list a hundred voices and produce no sound, and this app's owner is complaining about silence. The probe is
+# an instrumented test in the app's own process (EngineSpeakTest) that builds a client on every engine the app
+# lists, speaks one short phrase and waits for that engine's own onDone or onError, printing one SPEAK line per
+# engine under the EVSPEAK tag. Read off the device's log rather than the instrumentation stream, so a broken
+# stream cannot hide a result. It runs at the END of a window, after the window's own pid check, because
+# starting the instrumentation starts the app process and would make a dead app look alive.
+speak_probe() {
+  local name=$1 out="$OUT/speak-$name.txt"
+  if [ -z "$TEST_APK" ] || [ ! -f "$TEST_APK" ]; then
+    say "  the speak probe was NOT run: no --test APK was given, so nothing here says whether the app can speak"
+    printf 'SPEAK end spoke=0/0 unavailable=no-test-apk\n' > "$out"
+    return
+  fi
+  adb shell am instrument -w -e class com.sachinbaria.easyvoice.EngineSpeakTest -e evSpeak 1 \
+    "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument-$name.txt" 2>&1
+  adb logcat -d -s EVSPEAK:I > "$out" 2>/dev/null || true
+  grep -a 'SPEAK ' "$out" 2>/dev/null | sed -E 's/^.*EVSPEAK *: //' | sed 's/^/    /' || true
+}
+# WHAT THE PROBE SAID, as ok/total, or n/a when it did not run. Read from the probe's own last line.
+spoke_counts() {
+  local name=$1 line ok n
+  line=$(grep -a 'SPEAK end spoke=' "$OUT/speak-$name.txt" 2>/dev/null | tail -1)
+  [ -n "$line" ] || { printf 'n/a'; return; }
+  ok=$(printf '%s' "$line" | sed -E 's/.*spoke=([0-9]+)\/([0-9]+).*/\1/')
+  n=$(printf '%s' "$line" | sed -E 's/.*spoke=([0-9]+)\/([0-9]+).*/\2/')
+  case "$ok$n" in ''|*[!0-9]*) printf 'n/a'; return ;; esac
+  printf '%s/%s' "$ok" "$n"
+}
+
 # WHAT THE APP CAN SPEAK WITH IN THIS WINDOW: listed engines minus the ones it could not read, both said by
 # the app itself. Printed as read[r/n] in the evidence and spoken once per window.
 read_counts() {
@@ -310,8 +342,9 @@ window_evidence() {
   # engine than the one it asked for.
   local bound
   bound=$(short_pkg "$(bound_to "$name")")
-  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] bound[%s] key[%s] dsynth[%s] %s' \
-    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$(read_counts "$name")" "$bound" \
+  printf 'log[%s] chain[%s] list[stub=%s tts=%s n=%s] read[%s] spoke[%s] bound[%s] key[%s] dsynth[%s] %s' \
+    "$(cap 200 "$app_short")" "$(chain_platform)" "$stub" "$tts" "$n" "$(read_counts "$name")" \
+    "$(spoke_counts "$name")" "$bound" \
     "$key" "$ds" "$rec"
 }
 
@@ -505,9 +538,8 @@ no_crash() {
   # with is not green, however right the list is -- every run today called this green while the stub sat in the
   # list with zero voices. The one exception is a scenario that makes the engine mute on purpose (stub-slow),
   # where "cannot speak with it" is the setup and not a finding; that one is a note that says so.
-  local rc_pair rc_can rc_n
+  local rc_pair rc_can rc_n sp_pair sp_ok
   rc_pair=$(read_counts "$name"); rc_can=${rc_pair%%/*}; rc_n=${rc_pair##*/}
-  speak="$speak $name:$rc_pair;"
   say "  the app can get voices from $rc_pair of its listed engines in this window"
   if [ "$rc_can" -lt "$rc_n" ]; then
     say "  NOTE: $((rc_n - rc_can)) of the $rc_n engines in the list cannot be spoken with in this window:"
@@ -517,6 +549,27 @@ no_crash() {
         notes="$notes $name-one-listed-engine-cannot-be-spoken-with-and-this-scenario-makes-it-mute-on-purpose;" ;;
       *)
         fails="$fails $name-one-listed-engine-cannot-be-spoken-with;";;
+    esac
+  fi
+  # AND THEN ASK IT TO SPEAK. This is the claim that means something, and it is a separate
+  # measurement: an engine the app read can still produce no sound, and that case has never been
+  # visible before. It runs here, after the window's own pid check, because starting the
+  # instrumentation starts the app process.
+  speak_probe "$name"
+  sp_pair=$(spoke_counts "$name"); sp_ok=${sp_pair%%/*}
+  speak="$speak $name:read=$rc_pair,spoke=$sp_pair;"
+  if [ "$sp_pair" = "n/a" ]; then
+    notes="$notes $name-speak-probe-wrote-no-result;"
+  elif [ "$sp_ok" -lt "$rc_can" ]; then
+    # READ BUT SILENT: the list said this engine could speak and it did not. That is the finding
+    # this probe exists for, and it is not the same as an engine the app could not read.
+    say "  FAIL: the app read $rc_can engine(s) but only $sp_ok of them produced sound"
+    grep -a 'SPEAK pkg=' "$OUT/speak-$name.txt" 2>/dev/null | grep -v 'spoke=ok' | sed -E 's/^.*EVSPEAK *: /    /' || true
+    case "$name" in
+      stub-slow)
+        notes="$notes $name-read-but-silent-and-this-scenario-makes-the-engine-mute-on-purpose;" ;;
+      *)
+        fails="$fails $name-lists-voices-but-cannot-speak;";;
     esac
   fi
   # THIS WINDOW'S OWN EVIDENCE, bounded to one line, whatever its verdict was.
@@ -669,6 +722,14 @@ fi
 say "install the build under test: $APK"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r -t "$APK" || { echo "the APK did not install" >&2; exit 1; }
+# THE SPEAK PROBE'S OWN APK (owner via main, 2026-12-23): the instrumented test that asks each engine to speak.
+# Installed beside the app and never into it; a run without it says so per window rather than pretending.
+if [ -n "$TEST_APK" ] && [ -f "$TEST_APK" ]; then
+  say "install the speak probe: $TEST_APK"
+  adb install -r -t "$TEST_APK" || { echo "the test APK did not install" >&2; exit 1; }
+else
+  say "NOTE: no --test APK, so no window in this run will say whether the app can actually speak"
+fi
 talkback_on
 # One launch before the scenarios so the app has a list at all, and so its own TTS
 # service is registered with the system.
@@ -1021,3 +1082,10 @@ say "  every language is Google's own code; only his phone shows that."
 [ -n "$notes" ] && say "  notes:$notes"
 say "  evidence is under $OUT/"
 say "  the stub's chain: $(stub_chain)"
+# THE VOICE-DATA FACT, SAID PLAINLY RATHER THAN LEFT IMPLICIT (owner via main, 2026-12-23): the owner asked for
+# Google's voices to be installed, and on this image there is nothing to install. The engine's voice data lives
+# in the system image, not in its app data, which is why clearing Google's data does not remove it. Whether an
+# engine with voices actually produces sound is the speak probe's question, per engine, above.
+say "  Google's voices: its engine reports them from the system image, so clearing its data cannot remove"
+say "  them and there is nothing on this image to install. Whether an engine with voices actually produces"
+say "  sound is what the speak probe answers, per engine, above."

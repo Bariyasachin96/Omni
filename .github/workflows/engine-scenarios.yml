@@ -143,7 +143,12 @@ jobs:
               }
           }
           EOF
-          bash tools/ci/gradle-retry.sh :app:assembleDebug --init-script "$RUNNER_TEMP/x86_64.gradle"
+          # THE SPEAK PROBE IS PART OF THE BUILD NOW (owner via main, 2026-12-23). It is an
+          # instrumented test in the app's own process, so it is built with the same x86_64 init
+          # script as the app: a test APK built for the phone's ABIs would install on this image
+          # and prove nothing.
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest \
+            --init-script "$RUNNER_TEMP/x86_64.gradle"
 
       # AN APK WITHOUT x86_64 LIBRARIES INSTALLS AND THEN FAILS TO LOAD ITS ENGINE,
       # which would look exactly like the bug. This is the check that says the build
@@ -176,6 +181,7 @@ jobs:
           mkdir -p dist
           cp new/app/build/outputs/apk/debug/*.apk dist/new.apk
           cp new/testttsengine/build/outputs/apk/debug/*.apk dist/stub.apk
+          cp new/app/build/outputs/apk/androidTest/debug/*.apk dist/test.apk
           ls -l dist
           sha256sum dist/new.apk dist/stub.apk | tee dist/SHA256SUMS.txt
 
@@ -228,7 +234,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash new/tools/ci/engine-scenarios.sh --apk dist/new.apk --stub dist/stub.apk --out artifacts
+          script: bash new/tools/ci/engine-scenarios.sh --apk dist/new.apk --stub dist/stub.apk --test dist/test.apk --out artifacts
 
       - name: Upload the evidence
         if: always()
