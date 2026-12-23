@@ -431,11 +431,17 @@ Google TTS mar jata hai, vo bind hi nahin ho pata"*.
   round: late speech is recoverable, an engine torn down under its own sentence is
   not.
 
-### The engine pool: one client per engine, and what its fields mean
+### The engine pool: an unresolvable engine name binds the user's default engine, and reports SUCCESS
+
+That is the fact the whole class is shaped around. An engine name the system
+cannot resolve makes AOSP's `initTts()` fall through step 1 and bind the USER'S
+DEFAULT engine instead, which is Easy Voice, and report SUCCESS. So a restore
+"worked" while producing a client pointed back at us, and the init guards and
+`rawPkg` both exist because of it. A reader who does not know this will read
+`rawPkg` as defensive noise and delete it.
 
 `EngineWrapper` holds one `TextToSpeech` client per installed engine. `state == 2`
-means ready. These are the fields that describe one client, and the two reasons
-they exist in the shapes they do.
+means ready.
 
 **Decisions**
 
@@ -503,3 +509,63 @@ they exist in the shapes they do.
   the language off that engine for good. A success is the engine's own answer
   that the refusal is over. Another language's success leaves it alone, and that
   is what keeps the marshal off mixed text.
+
+#### loadSucceeded, and the client's voice
+
+**Decisions**
+
+- **A load of the refused language succeeding ends the refusal.** That is the
+  engine's own answer that the refusal is over, and it is why the refusal cache
+  cannot be trusted on its own (see the trap above). It matches the same language
+  in another spelling through `refusedIso3`, and another language's success
+  leaves the refusal alone, which is what keeps the `getVoices` marshal off mixed
+  text.
+- **`getVoice()` is answered locally.** It is NOT a local read in AOSP:
+
+  ```
+  public Voice getVoice() { ... return getVoice(service, voiceName); }
+  private Voice getVoice(service, name) { List<Voice> voices = service.getVoices(); ... }
+  ```
+
+  so every call marshals the engine's ENTIRE voice set across a binder and then
+  picks one entry out of it by name, client-side. For Google TTS that is hundreds
+  of `Voice` objects, each with a name, a Locale, two ints, a boolean and a
+  feature Set. It is the same expensive call the 2026-09-02 pass already cached
+  for the VARIANT SCAN, and it was left uncached here until 2026-09-11.
+- **The mirror is exact, not approximate.** The name `getVoice()` looks up is
+  `mParams[KEY_PARAM_VOICE_NAME]`, which AOSP writes in exactly two places:
+
+  | call | what AOSP writes | what we record |
+  | --- | --- | --- |
+  | `setVoice(v)` | on SUCCESS only, `param = v.name` | `currentVoice = v` |
+  | `setLanguage(loc)` | on success, `param = the engine's own getDefaultVoiceNameFor(...)`, a name we are never told | `currentVoiceKnown = false`, ask next time |
+  | a failed call | writes nothing | leave both alone |
+  | a replaced `tts` | a new client with no params | `null`, known |
+
+  So a binder call happens only where the answer is genuinely unknown, and never
+  on the repeat path.
+- **`paramLocale`** is the current voice's locale as `loadVoice` last read it
+  from the client's params while the voice NAME was unknown. It is kept exactly
+  as long as `voiceNow()` would keep the voice it reads: dropped whenever a
+  `setLanguage` makes the voice unknown again, and dropped with the client.
+- **`namedBy` is whose named voice the client is on** (per-app voice, owner
+  2026-11-11: *"WhatsApp ke liye Samantha ... Telegram ke liye Lekha ... donon app
+  mein alag-alag kaam nahin kar rahe"*). 0: the engine's own default voice for
+  its language (the last change was a `setLanguage`), or nothing loaded yet. 1: a
+  named voice a language's MAIN setup asked for (`setVoice`). 2: a named voice an
+  APP's voice, or its Test, asked for. With 2 the main setup puts its own voice
+  back; an app's load puts back the engine's default over any named voice.
+- **`appLoaded`** records that the last change to the client's voice was an app's
+  load (its own voice or its Test), named or the engine's default. "Use dedicated
+  engines" keeps whatever a language loaded first (`loadVoiceDedicated`'s guard);
+  a voice an app put on the engine is not that, so the language's own voice is
+  loaded back first and then kept again.
+
+**Traps**
+
+- **A `*Default` request whose locale matches the current voice does nothing at
+  all.** So once two apps, or an app and the main setup, put different voices of
+  ONE engine and ONE language on the client, the named one stayed for whoever
+  came next. `namedBy` is what tells the main setup to put its own voice back.
+  Nothing sets 2 without an app's voice, so without per-app voice every load is
+  decided exactly as it was before.
