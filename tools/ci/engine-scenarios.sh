@@ -34,6 +34,11 @@
 # four transitions, without a scan that never finishes, a crash, or an engine
 # quietly lost from the list. Only the owner's phone shows the rest.
 #
+# THE WORKFLOW THAT RUNS THIS WAS REGISTERED BY A PUSH THAT TOUCHED THIS FILE
+# (2026-12-23): the first dispatch of a workflow that has never run answers 404, so
+# .github/workflows/engine-scenarios.yml carries a path-scoped push trigger for this
+# one file until that trigger is removed again.
+#
 # NOTHING HERE BUILDS ANYTHING, WRITES A KEY OR PUBLISHES. It drives adb against an
 # already-installed debug APK and writes its evidence under --out.
 set -u
