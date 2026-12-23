@@ -3961,7 +3961,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // maths-bold letter is two UTF-16 units, so testing the raw text would
         // miss the single-character case that folding creates.
         if (quick && folded.length == 1) {
-            block("un", isLatinCommonInherited(folded.codePointAt(0)), folded)
+            block("un", UnicodeTables.isLatinCommonInherited(folded.codePointAt(0)), folded)
             return
         }
         var index = first + 1
@@ -4040,13 +4040,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { nativeFoldAndDetect(text, quickCharacterFlag) } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "nativeFoldAndDetect failed: $ex")
             if (text.isEmpty()) arrayOf(text)
-            else arrayOf(text, "un", if (isLatinCommonInherited(text.codePointAt(0))) "1" else "0", text)
+            else arrayOf(text, "un", if (UnicodeTables.isLatinCommonInherited(text.codePointAt(0))) "1" else "0", text)
         }
-    // clsCLD2.g: Script is Latin, Common or Inherited. From the app's own
-    // generated table (UnicodeTables, owner 2026-10-06) rather than
-    // Character.UnicodeScript, whose answer is whatever Unicode the phone's
-    // Android carries -- a character newer than that was "Unknown" there.
-    private fun isLatinCommonInherited(codePoint: Int): Boolean = UnicodeTables.isLatinCommonInherited(codePoint)
 
     // A detected run's final iso3, as the mix and multilingual loops add it:
     // iso3OfCode(languageForDetectedRun(...)). The answer depends only on the
