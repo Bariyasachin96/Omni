@@ -111,44 +111,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val engineComponents = java.util.concurrent.ConcurrentHashMap<String, android.content.ComponentName>()
     private val engineServicesStarted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val engineStartRefused: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    // ==========================================================================
-    //  A CHUNK WAITS FOR ITS ENGINE TO FINISH STARTING (owner, 2026-10-01:
-    //  "package se jo scan ... restore ... kuchh to problem ho rahi hai ...
-    //  start aur close ... koi gap"). After every cold start of this process --
-    //  boot, Clear all, a memory kill, an update -- the screen reader binds us
-    //  and speaks AT ONCE, while every engine's client is still being built
-    //  (state 0) or restored (state 1). loadVoice only takes state 2, so those
-    //  first utterances found "TTS is not ready" and were dropped in silence,
-    //  which is exactly the moment a blind user needs to hear where they are.
-    //  Now the synthesis thread (the first chunk) and the speak thread (a next
-    //  chunk) WAIT for that one engine to settle instead.
-    //
-    //  NO NEW CLOCK. The wait ends only on events that already exist: the
-    //  engine's init or restore answering (initFinished / the restore listener
-    //  call engineSettled), the 30 s init and restore watchdogs that are already
-    //  there (they settle the state too), an interrupt (onStop sets isStopped and
-    //  notifies syncLock), the next utterance (a new generation), and onDestroy.
-    //  It waits on syncLock, which every one of those already notifies.
-    //
-    //  ONLY where a wait is safe: a thread that set mayAwaitEngine (the
-    //  synthesis thread inside onSynthesizeText, the speak thread inside its
-    //  next-chunk load), never the main thread (the init callbacks run there),
-    //  and with no other lock held -- it is called BEFORE onLoadLanguage takes
-    //  `this`. AOSP's queued LoadLanguageItems run on the synthesis thread
-    //  outside onSynthesizeText, where an interrupt does not reach our onStop,
-    //  so they do not wait.
-    // ==========================================================================
+    // Only a thread that sets this may wait: the synthesis thread, or the speak
+    // thread's next-chunk load. Never the main thread, never with a lock held.
+    // See docs/CODE_NOTES.md, "The speech service".
     private val mayAwaitEngine = java.lang.ThreadLocal<Boolean>()
-    // An engine answered (init, restore, its watchdog, onDestroy): the waits on
-    // syncLock wake, and so does Voice setup's Test, which waits on its own
-    // screen for this same event (engineEvents) instead of on the synthesis
-    // thread (2026-12-11).
     private fun engineSettled() {
         synchronized(syncLock) { syncLock.notifyAll() }
         engineEventsFlow.update { it + 1 }
     }
-    // Whether the pool holds this engine and it is still starting (0) or being
-    // restored (1) -- the same test awaitEngineSettled waits on.
     private fun engineIsStarting(rawPkg: String): Boolean {
         val norm = normPkg(rawPkg)
         for (index in 0 until enginePool.size) {
@@ -160,13 +130,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun awaitEngineStarting(langCode: String?) {
         if (mayAwaitEngine.get() != true || langCode.isNullOrEmpty()) return
         if (android.os.Looper.getMainLooper().isCurrentThread) return
-        // FAST PATH (owner, 2026-10-01): once every engine has answered there is
-        // nothing to wait for, and asking which engine the language uses walks
-        // the whole language list on every load. A wrapper only ever ENTERS
-        // state 0 or 1 on the main looper (pool fill, restore), and the loop
-        // below re-reads the state under syncLock, so skipping here can only
-        // miss a start that also began after this utterance asked -- which the
-        // old code would equally have found settled.
+        // Fast path: once every engine has answered there is nothing to wait for.
         var anyStarting = false
         try {
             for (index in 0 until enginePool.size) {
@@ -179,10 +143,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (rawPkg.isEmpty() || rawPkg.equals("disable", true)) return
         awaitEngineSettled(rawPkg, "")
     }
-    // THE WAIT ITSELF, for one engine by package: the language's engine
-    // (awaitEngineStarting) and an app's own engine (awaitAppEngineStarting)
-    // waited in two copies of this loop until 2026-11-11; it is one loop now.
-    // `note` only marks the log line.
     private fun awaitEngineSettled(rawPkg: String, note: String) {
         val norm = normPkg(rawPkg)
         val generation = synthesisGeneration
@@ -206,28 +166,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (waitedSince != 0L) EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + " waited " + (android.os.SystemClock.uptimeMillis() - waitedSince) + " ms")
     }
-    // THE SAME WAIT FOR AN APP'S OWN ENGINE (per-app voice, 2026-11-10). A
-    // chunk spoken with an app's voice is loaded by package, not through
-    // onLoadLanguage, so it gets the wait by package: the same loop, the same
-    // events, the same syncLock. Not on the main thread. Unlike the language
-    // load it also runs on the speak thread's next-chunk step, which holds no
-    // lock there, so a wait is safe.
-    // NOT the Test button's engine any more (2026-12-11). The Test utterance is
-    // Easy Voice's OWN request, and AOSP stops only the caller's own current
-    // item on a flush (TextToSpeechService.stopForApp ->
-    // maybeRemoveCurrentSpeechItem), so while it waited here the screen
-    // reader's speech queued behind it -- up to the engine's 30 s init
-    // watchdog when the engine never answered (measured 28.8 s on the JVM).
-    // Voice setup now waits for the engine on its own screen
-    // (VoiceSetupActivity.testWhenReady, on engineEvents) and speaks once it
-    // has settled; this thread never waits for a Test.
+    // Not the Test button's engine any more: AOSP stops only the caller's own
+    // item on a flush, so the reader's speech would queue behind it up to the
+    // 30 s init watchdog. Voice setup waits on engineEvents instead.
     private fun awaitAppEngineStarting(rawPkg: String, note: String = " (app voice)") {
         if (rawPkg.isEmpty() || android.os.Looper.getMainLooper().isCurrentThread) return
         awaitEngineSettled(rawPkg, note)
     }
-    // An app's engine we can speak with: one the pool holds, ready (2) or
-    // still starting (0 / 1). A dead (-1) or uninstalled one is not used -- the
-    // language keeps its main voice there rather than going silent.
     private fun appEngineUsable(rawPkg: String): Boolean {
         if (InAppVoices.isInApp(rawPkg)) return try { InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false }
         val norm = normPkg(rawPkg)
