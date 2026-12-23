@@ -2539,6 +2539,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private val packageReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             try {
+                // THE DOCUMENTED EVENT FOR "THIS ENGINE'S VOICES CHANGED" (owner, 2026-12-23, via main:
+                // "for detection too ... remove that too"). A package event says an ENGINE was installed or
+                // updated; it says nothing about VOICE DATA being downloaded inside an engine that was already
+                // there, which is the common case for a Google voice and the one that changes what getVoices()
+                // answers. TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED is the platform's own broadcast for
+                // exactly that, so we stop inferring it from a call that failed.
+                if (intent?.action == android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED) {
+                    voiceDataInstalled()
+                    return
+                }
                 val changed = intent?.data?.schemeSpecificPart ?: return
                 // The engine lists are read again by EngineFinder's own receiver
                 // (one scan, 2026-11-19); this one makes the pool's engine ready
@@ -2568,6 +2578,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // for that binding to connect, and a binding that never did -- parked while
     // the package was frozen, or refused by the phone maker -- left the engine
     // silent until this process died.
+    // AN ENGINE'S VOICE DATA WAS INSTALLED, SO EVERY CLIENT'S ANSWER MAY HAVE CHANGED (2026-12-23). The
+    // broadcast carries no package name - it is sent by the engine's own data-install screen - so this is
+    // deliberately every wrapper rather than one: a client that listed no voices now lists some, and a client
+    // that refused a language may accept it. The restore budget is handed back rather than spent, and the scan
+    // is asked to run again, because the voice list is what the voice rows and the language list are built
+    // from. This is the documented event; the watchdog beside the restore stays as the guard for the promise
+    // the platform does not always keep (onInit always arriving).
+    private fun voiceDataInstalled() {
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "TTS data installed: every engine's voices may have changed")
+        for (wrapper in ArrayList(enginePool)) {
+            try { rearmRestore(wrapper, "voice data was installed", viaSystem = true) } catch (_: Throwable) {}
+        }
+        try { EngineFinder.rescanWhenBack() } catch (_: Throwable) {}
+        try { EngineFinder.scanIfOwed(this, "an engine's voice data was installed") } catch (_: Throwable) {}
+    }
     private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
         // An update or a force stop of the engine ended its started state with
         // its process: the next connect starts it again (keepEngineStarted).
@@ -2586,6 +2611,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         filter.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED)
         filter.addAction(android.content.Intent.ACTION_PACKAGE_CHANGED)
         filter.addAction(android.content.Intent.ACTION_PACKAGE_REMOVED)
+        filter.addAction(android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED)
         filter.addDataScheme("package")
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         packageReceiverRegistered = true
