@@ -1730,62 +1730,60 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // no refresh could follow however the budget was arranged. The ask is the documented way to find out
                 // (setLanguage, AOSP TextToSpeech 1579-1650), and it costs one binder call per load - the same order as
                 // the speak that follows it - so the stale client is caught the moment it goes stale.
-                if (true) {
-                    // NOT "vs zxx" ANY MORE (2026-12-23): zxx was this file's placeholder printing itself as if
-                    // it were a locale the engine had reported, and it sent three readers after a sentinel that
-                    // does not exist in any voice list. Say what it means: this client has no voice name recorded.
-                    // WHY THIS IS setLanguage AND NOT setVoice (owner, 2026-12-23, build 1188): this call chose
-                    // the voice itself from the scan's ranking - not network-required, highest quality, lowest
-                    // latency - and handed it to setVoice. He heard the consequence immediately: "why has
-                    // reloq's voice become thin?" The engine's own default for that language WAS the voice he
-                    // had, and the ranking replaced it. A ranking must never override a voice a person already
-                    // had, and for a language with no recorded voice the engine's default is that voice. It is
-                    // also the documented way to ask: getDefaultVoiceNameFor is on ITextToSpeechService and
-                    // TextToSpeechService, not on TextToSpeech (docs/jugaad.md J-19), so the official path and
-                    // his ear agree here. A language whose voice IS recorded by name still goes through setVoice
-                    // above, unchanged.
-                    // THE ENGINE'S OWN DEFAULT NAME FOR THIS LANGUAGE, IF ONE IS RECORDED (owner, 2026-12-23:
-                    // setVoice with the engine's own default name, no ranking of ours). setLanguage is the call
-                    // that ASKS an engine for that answer, and on his phone it started answering -2 for a
-                    // language whose voices are there (his 1185 log: -2 nine times in 22 s). The name the first
-                    // success produced is kept with the scan, so from then on the voice is set by NAME and
-                    // setLanguage is not needed for that language again.
-                    val recordedDefault = EngineFinder.knownDefaultVoice(wrapper.rawPkg, locale)
-                    // Re-checked against the voices the scan recorded for this engine before it is used: a name
-                    // from a previous process may be gone (engine updated, voice deleted). A name that is not
-                    // there is not guessed at and nothing is ranked - it falls through to setLanguage, which is
-                    // the documented way to ask.
-                    val recordedVoice = if (recordedDefault != null) EngineFinder.knownVoice(wrapper.rawPkg, recordedDefault) else null
-                    var choseByItsOwnName = false
-                    if (recordedVoice != null) {
-                        val setVoiceResult = try { wrapper.tts?.setVoice(recordedVoice) } catch (_: Exception) { null }
-                        if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
-                            choseByItsOwnName = true
-                            wrapper.localeSet = true; wrapper.loadSucceeded(recordedVoice.locale); wrapper.currentVoice = recordedVoice; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
-                            wrapper.voicePath = "by the engine's own default name"
-                        } else if (!setVoiceFailed(wrapper, recordedVoice, setVoiceResult)) {
-                            // The client is gone; setLanguage cannot be asked of it either.
-                            choseByItsOwnName = true
-                        }
+                // NOT "vs zxx" ANY MORE (2026-12-23): zxx was this file's placeholder printing itself as if
+                // it were a locale the engine had reported, and it sent three readers after a sentinel that
+                // does not exist in any voice list. Say what it means: this client has no voice name recorded.
+                // WHY THIS IS setLanguage AND NOT setVoice (owner, 2026-12-23, build 1188): this call chose
+                // the voice itself from the scan's ranking - not network-required, highest quality, lowest
+                // latency - and handed it to setVoice. He heard the consequence immediately: "why has
+                // reloq's voice become thin?" The engine's own default for that language WAS the voice he
+                // had, and the ranking replaced it. A ranking must never override a voice a person already
+                // had, and for a language with no recorded voice the engine's default is that voice. It is
+                // also the documented way to ask: getDefaultVoiceNameFor is on ITextToSpeechService and
+                // TextToSpeechService, not on TextToSpeech (docs/jugaad.md J-19), so the official path and
+                // his ear agree here. A language whose voice IS recorded by name still goes through setVoice
+                // above, unchanged.
+                // THE ENGINE'S OWN DEFAULT NAME FOR THIS LANGUAGE, IF ONE IS RECORDED (owner, 2026-12-23:
+                // setVoice with the engine's own default name, no ranking of ours). setLanguage is the call
+                // that ASKS an engine for that answer, and on his phone it started answering -2 for a
+                // language whose voices are there (his 1185 log: -2 nine times in 22 s). The name the first
+                // success produced is kept with the scan, so from then on the voice is set by NAME and
+                // setLanguage is not needed for that language again.
+                val recordedDefault = EngineFinder.knownDefaultVoice(wrapper.rawPkg, locale)
+                // Re-checked against the voices the scan recorded for this engine before it is used: a name
+                // from a previous process may be gone (engine updated, voice deleted). A name that is not
+                // there is not guessed at and nothing is ranked - it falls through to setLanguage, which is
+                // the documented way to ask.
+                val recordedVoice = if (recordedDefault != null) EngineFinder.knownVoice(wrapper.rawPkg, recordedDefault) else null
+                var choseByItsOwnName = false
+                if (recordedVoice != null) {
+                    val setVoiceResult = try { wrapper.tts?.setVoice(recordedVoice) } catch (_: Exception) { null }
+                    if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
+                        choseByItsOwnName = true
+                        wrapper.localeSet = true; wrapper.loadSucceeded(recordedVoice.locale); wrapper.currentVoice = recordedVoice; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
+                        wrapper.voicePath = "by the engine's own default name"
+                    } else if (!setVoiceFailed(wrapper, recordedVoice, setVoiceResult)) {
+                        // The client is gone; setLanguage cannot be asked of it either.
+                        choseByItsOwnName = true
                     }
-                    if (!choseByItsOwnName) {
-                        val setLangResult = wrapper.tts?.setLanguage(locale)
-                        if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
-                            languageLoaded(wrapper, locale, exact)
-                            wrapper.voicePath = "by language"
-                            // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
-                            // its own answer chose, and keep the name. getVoice() reads the client's params and
-                            // then the engine's list, so it is asked only when no name is recorded yet - never on
-                            // the speaking path, and never again for this language once the name is held.
-                            if (recordedDefault == null) {
-                                wrapper.currentVoiceKnown = false
-                                val chosen = wrapper.voiceNow()
-                                if (chosen != null && chosen.name.isNotEmpty()) {
-                                    EngineFinder.rememberDefaultVoice(this@EasyVoiceTtsService, wrapper.rawPkg, locale, chosen.name)
-                                }
+                }
+                if (!choseByItsOwnName) {
+                    val setLangResult = wrapper.tts?.setLanguage(locale)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
+                        languageLoaded(wrapper, locale, exact)
+                        wrapper.voicePath = "by language"
+                        // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
+                        // its own answer chose, and keep the name. getVoice() reads the client's params and
+                        // then the engine's list, so it is asked only when no name is recorded yet - never on
+                        // the speaking path, and never again for this language once the name is held.
+                        if (recordedDefault == null) {
+                            wrapper.currentVoiceKnown = false
+                            val chosen = wrapper.voiceNow()
+                            if (chosen != null && chosen.name.isNotEmpty()) {
+                                EngineFinder.rememberDefaultVoice(this@EasyVoiceTtsService, wrapper.rawPkg, locale, chosen.name)
                             }
-                        } else setLanguageFailed(wrapper, locale, setLangResult)
-                    }
+                        }
+                    } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             } else if (effectiveVariant != curVoiceName) {
                 // f0 leaves the voice loop with `break block32` only when a voice
