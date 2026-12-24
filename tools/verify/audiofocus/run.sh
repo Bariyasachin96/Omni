@@ -61,7 +61,7 @@ if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")
 open(out, "w", encoding="utf-8").write(t)
 PY
 cp "$HERE/Fakes.kt" "$HERE/Driver.kt" "$WORK/"
-"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/AudioFocus.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn "$WORK/Fakes.kt" "$WORK/AudioFocus.kt" "$WORK/Driver.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 set +e
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).

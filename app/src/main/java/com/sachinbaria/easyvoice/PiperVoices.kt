@@ -1,4 +1,5 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace
 
 import android.content.Context
 import android.os.Build
@@ -543,11 +544,22 @@ object PiperVoices {
         val ctx = context.applicationContext
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val dir = voiceDir(ctx, voice.key)
+            // A VOICE THAT DOES NOT ARRIVE MUST LEAVE A LINE (owner, 2026-12-24).
+            // The catalogue offers more voices than the phone can speak, and the
+            // difference has been invisible: the download simply did not finish.
+            // Every value here is read at this call.
+            Trace.note(Trace.ENG, "voice.download.start") {
+                "voice=" + voice.key + " size=" + voice.downloadSize + " dir=" + dir.name +
+                    " config=" + (voice.config != null) + " model=" + (voice.model != null)
+            }
             try {
                 val config = voice.config ?: throw IOException("no config")
                 val model = voice.model ?: throw IOException("no model")
                 dir.mkdirs()
                 if (!roomFor(ctx, voice.downloadSize)) {
+                    Trace.warn(Trace.ENG, "voice.download.failed") {
+                        "voice=" + voice.key + " why=no_storage_room needed=" + voice.downloadSize
+                    }
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_storage) }
                     dir.deleteRecursively()
                     return@launch
@@ -606,6 +618,9 @@ object PiperVoices {
                 dir.deleteRecursively()
                 throw ex
             } catch (ex: Exception) {
+                Trace.failure(Trace.ENG, "voice.download.failed", ex) {
+                    "voice=" + voice.key + " why=exception"
+                }
                 dir.deleteRecursively()
                 // Cancel closed the connection under a read (cancel): the read's
                 // IOException is the Cancel, not a failed download.
@@ -718,6 +733,9 @@ object PiperVoices {
         try {
             kotlin.coroutines.coroutineContext.ensureActive()
             answered(conn, url)
+            Trace.event(Trace.ENG, "voice.fetch") {
+                "voice=" + key + " path=" + info.path + " published=" + info.size + " url=" + url
+            }
             // The platform's DigestInputStream feeds the digest as the bytes pass
             // (2026-12-11; a digest.update of our own did it in this loop). The
             // loop itself stays: it honours Cancel and reports the progress.
@@ -753,6 +771,10 @@ object PiperVoices {
             throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)
         }
         if (!part.renameTo(dest)) { part.delete(); throw IOException("could not save " + dest.name) }
+        Trace.note(Trace.ENG, "voice.fetch.done") {
+            "voice=" + key + " path=" + info.path + " received=" + received + " published=" + info.size +
+                " hash=" + hash + " saved=" + dest.name
+        }
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
     }
 

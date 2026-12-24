@@ -1,4 +1,5 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace as TraceLog
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -297,6 +298,10 @@ class InAppPlayer(threadName: String,
             queuedSamples += delta
             if (delta < 0) room.signalAll()
         } finally { queueLock.unlock() }
+        // DEPTH AT EVERY OFFER AND EVERY TAKE (owner, 2026-12-24): "no sound" can
+        // start here as easily as at the engine, and a queue that is full or empty
+        // at the wrong moment says which.
+        TraceLog.event(TraceLog.AUDIO, "queue") { "delta=" + delta + " samples=" + queuedSamples }
     }
     private fun wakeProducers() {
         queueLock.lock()
@@ -620,6 +625,10 @@ class InAppPlayer(threadName: String,
                 if (dead(item)) { flushIfDead(); return }
                 val w0 = nowNs()
                 val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
+                if (n < 0) {
+                    // TraceLog, not Trace: this file has a private class of that name.
+                    TraceLog.warn(TraceLog.AUDIO, "write.failed") { "ret=" + n + " rate=" + trackRate }
+                }
                 if (tr != null) {
                     val w1 = nowNs()
                     val d = w1 - w0
@@ -627,6 +636,7 @@ class InAppPlayer(threadName: String,
                     if (d > tr.writeMaxNs) tr.writeMaxNs = d
                     val u = t.underrunCount
                     if (u > underrunsSeen) {
+                        TraceLog.warn(TraceLog.AUDIO, "underrun") { "count=" + u + " delta=" + (u - underrunsSeen) + " rate=" + trackRate }
                         tr.underruns += u - underrunsSeen
                         if (tr.firstUnderrunAtNs < 0 && tr.t0 != 0L) tr.firstUnderrunAtNs = w1 - tr.t0
                         underrunsSeen = u

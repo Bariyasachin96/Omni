@@ -45,12 +45,12 @@ check() {  # $1 = log size cap in bytes
     "") ;;
     *) echo "unknown EV_NEG"; exit 1 ;;
   esac
-  cp "$HERE"/Driver.kt "$HERE"/Stubs.kt "$HERE"/Context.kt "$W/src/"
+  cp "$HERE"/Driver.kt "$HERE"/Stubs.kt "$HERE"/Context.kt "$HERE"/Os.kt "$W/src/"
   # A ref from 2026-10-01 on has debug(tag) { msg }, like the new logger.
   if grep -q "inline fun debug(" "$W/src/Old.kt"; then
     sed -i 's/old.EasyVoiceLogger.debug("EasyVoice", msg)/old.EasyVoiceLogger.debug("EasyVoice") { msg }/' "$W/src/Driver.kt"
   fi
-  "$KOTLINC" -nowarn -cp "$ICU:$OKIO" "$W"/src/*.kt -include-runtime -d "$W/logger.jar" 2>&1 | grep -v '^warning' || true
+  "$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -cp "$ICU:$OKIO" "$W"/src/*.kt -include-runtime -d "$W/logger.jar" 2>&1 | grep -v '^warning' || true
   [ -f "$W/logger.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

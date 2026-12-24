@@ -20,7 +20,7 @@ DSV=$(sed -n 's/^datastore *= *"\([^"]*\)".*/\1/p' "$ROOT/gradle/libs.versions.t
 JARS=$ROOT/tools/.cache/datastore-$DSV
 [ -d "$JARS" ] || { echo "run tools/verify/persist/run.sh once first: it fetches the DataStore $DSV JVM jars"; exit 2; }
 CP=$(ls "$JARS"/*.jar | tr '\n' ':')
-"$KOTLINC" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

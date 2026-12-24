@@ -1,4 +1,5 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -80,6 +81,9 @@ class VoiceSetupActivity : EvActivity() {
     private var pendingTest: Job? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The screen's own opening line: the activity callbacks say an activity
+        // started, this says which screen of the app it is.
+        Trace.note(Trace.UI, "screen.open") { "name=VoiceSetup restored=" + (savedInstanceState != null) }
         // This screen persists in onPause, so it must not run with unloaded
         // statics: Android can restore it alone into a fresh process. No-op
         // whenever anything is already loaded -- see LangStore.ensureLoaded.
