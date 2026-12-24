@@ -171,7 +171,7 @@ object LangStore {
     // answers the text to save, or null for "nothing changed".
     @JvmStatic
     fun saveScanMemory(ctx: Context, build: () -> String?) {
-        if (refusedAfterFailedRead()) return
+        if (refusedAfterFailedRead(ctx)) return
         val app = ctx.applicationContext
         writes.launch {
             val text = build() ?: return@launch
@@ -191,7 +191,7 @@ object LangStore {
         CoroutineExceptionHandler { _, _ -> })
     @JvmStatic
     fun write(ctx: Context, block: (MutablePreferences) -> Unit) {
-        if (refusedAfterFailedRead()) return
+        if (refusedAfterFailedRead(ctx)) return
         val app = ctx.applicationContext
         try {
             runBlocking {
@@ -206,7 +206,7 @@ object LangStore {
     }
     @JvmStatic
     fun writeLater(ctx: Context, block: (MutablePreferences) -> Unit) {
-        if (refusedAfterFailedRead()) return
+        if (refusedAfterFailedRead(ctx)) return
         val app = ctx.applicationContext
         writes.launch {
             app.settingsStore.edit { prefs ->
@@ -214,9 +214,27 @@ object LangStore {
             }
         }
     }
-    private fun refusedAfterFailedRead(): Boolean {
+    // A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24). The refusal is
+    // right - a process that could not read the settings file must not overwrite it - but
+    // it was silent to the person: the screen had already moved the switch and the write
+    // was dropped, so the change was heard to take and was gone after a restart. Once per
+    // process, because every later tap is refused for the same reason.
+    private fun refusedAfterFailedRead(ctx: Context?): Boolean {
         if (!readFailed) return false
+        if (ctx != null) warnWriteRefused(ctx)
         return true
+    }
+    private val writeRefusalShown = java.util.concurrent.atomic.AtomicBoolean()
+    private fun warnWriteRefused(ctx: Context) {
+        if (!writeRefusalShown.compareAndSet(false, true)) return
+        try {
+            val app = ctx.applicationContext
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    android.widget.Toast.makeText(app, app.getString(R.string.toast_settings_not_saved), android.widget.Toast.LENGTH_LONG).show()
+                } catch (_: Throwable) { }
+            }
+        } catch (_: Throwable) { }
     }
     @JvmStatic val languages: java.util.ArrayList<LangEntry> = java.util.ArrayList()
     @JvmStatic var currentVoiceIso: String = ""
