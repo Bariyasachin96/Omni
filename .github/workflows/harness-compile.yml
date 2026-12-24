@@ -56,9 +56,24 @@ on:
 permissions:
   contents: read
 
+# A CANCELLED RUN IS AN UNRUN GATE, SO NOTHING CANCELS A RUNNING ONE (2026-12-24). This was
+# `cancel-in-progress: true` on a per-ref group, and the consequence was measured rather than imagined: every
+# harness compile run after 2246ae5e was cancelled by the next push arriving before it finished - 2246ae5e,
+# 501f9493, 48a7a521, eefc8cf1, ec09ec88, f29f1dba - so the compile gate did not reach the end on any of those
+# trees, and the app moved under four harnesses in the same window (refusedAfterFailedRead taking a Context?,
+# warnWriteRefused added, isKnownAbsent moving to EngineFinder) without the gate that exists to say so ever
+# saying it. A green App compiles run is a different job and does not cover this one.
+#
+# So a new push QUEUES behind the run in progress instead of killing it, and every tree that is pushed gets a
+# completed verdict on its own commit. What that costs: runner minutes, one run's worth per push, up to the
+# per-job timeout-minutes above; the alternative cost was six trees with no harness verdict at all, which is
+# worse than slow. GitHub keeps ONE pending run per group, so if three pushes arrive inside one run's duration
+# the middle one is dropped - visibly, as a cancelled run in the list, and never the running one. That residue
+# is why the run list is read rather than assumed: a cancelled entry is "not run", and this workflow cannot
+# turn it green.
 concurrency:
   group: harness-compile-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   compile:
