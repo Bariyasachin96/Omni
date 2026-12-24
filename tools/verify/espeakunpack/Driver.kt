@@ -105,8 +105,8 @@ fun main(args: Array<String>) {
     if (one == null) { println("  FAIL  the catalogue has no language with sources"); failures++ }
     else {
         val before = fetches
-        val installed = install(ctx, dir, one, cat)
-        check(installed, "install(" + one.code + ") answered true")
+        val installed = fetchLanguage(ctx, dir, one, cat) && compileLanguage(dir, one)
+        check(installed, "fetchLanguage + compileLanguage (" + one.code + ") answered true")
         val langFile = File(dir, one.langFile)
         val langNeed = cat.files[one.langFile]
         check(langNeed != null && langFile.isFile && langFile.length() == langNeed.size && sha256Of(langFile) == langNeed.sha256,
@@ -126,8 +126,8 @@ fun main(args: Array<String>) {
 
         println("== a second install of the same language fetches nothing")
         val again = fetches
-        val second = install(ctx, dir, one, cat)
-        check(second, "install(" + one.code + ") answered true the second time")
+        val second = fetchLanguage(ctx, dir, one, cat) && compileLanguage(dir, one)
+        check(second, "fetchLanguage + compileLanguage (" + one.code + ") answered true the second time")
         check(fetches == again, "nothing was fetched again (" + (fetches - again) + " files)")
     }
 

@@ -23,7 +23,12 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import org.tukaani.xz.XZInputStream
@@ -556,6 +561,19 @@ object PiperEngine {
 
     @Volatile private var catalogLoaded: Catalog? = null
 
+    // ONE FETCH AT A TIME, PROCESS-WIDE (2026-12-24). Two downloads of voices that share a
+    // language -- and every language shares English -- write the same .part files and the same
+    // dictsource entries; two fetches of one path corrupt each other's .part and one deletes
+    // the other's work in its finally. That used to be serialised only because the whole setup
+    // ran on eSpeak NG's single thread, and this keeps exactly that order.
+    //
+    // ONE lock, not one per language: this is the ordering the app has always had, it cannot
+    // be coarser than the single thread was, and a per-language map would have to be built with
+    // ConcurrentHashMap.computeIfAbsent (getOrPut is not atomic on a concurrent map) to buy
+    // concurrency the app has never had and does not need. It is held across the fetch only:
+    // the compile is already serialised by synthHandler (see awaitLanguage).
+    private val installLock = Mutex()
+
     private fun catalog(ctx: Context): Catalog {
         catalogLoaded?.let { return it }
         val languages = HashMap<String, LanguageData>()
@@ -629,41 +647,90 @@ object PiperEngine {
         }
     }
 
-    // A language's data, set up for a download that is finishing (PiperVoices.download):
-    // on Piper's own synthesis thread, where every use of eSpeak NG runs, and awaited by
-    // the download, so a voice is marked installed only once it can speak. A Cancel ends
-    // the wait; the setup itself finishes and serves the next voice.
+    // A language's data, set up for a download that is finishing (PiperVoices.download) and
+    // awaited by the download, so a voice is marked installed only once it can speak. A
+    // Cancel ends the wait; the setup itself finishes and serves the next voice.
+    //
+    // THE NETWORK IS NOT eSPEAK NG'S THREAD'S WORK (2026-12-24). This used to post the whole
+    // setup -- the language file and every dictionary source, each with a 30 s read timeout,
+    // and then the compile -- onto the synthesis thread, the one every utterance is queued
+    // behind. So a screen reader asking for a word while the Piper screen said "Preparing
+    // the voice" waited behind the network: up to 30 s per file, on a link that had merely
+    // gone quiet. The bytes are fetched here, on the IO dispatcher; eSpeak NG's own work --
+    // its start, its reload, the dictionary compile -- still runs on its thread, in the same
+    // order, and the caller still waits for one Boolean.
     suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {
         val ctx = context.applicationContext
+        // THE LOCK COVERS THE FETCH, NOT THE HOP (2026-12-24). Compiles are already serialised
+        // by synthHandler itself, so holding a lock across the suspension buys nothing and costs
+        // a lock held while a message is queued -- the shape that would stall every later install
+        // if that message ever failed to come back.
+        val fetched = try {
+            installLock.withLock { withContext(Dispatchers.IO) { fetchLanguages(ctx, espeakVoice) } }
+        } catch (ex: CancellationException) {
+            // A CANCEL IS NOT A FAILURE AND IS NOT SWALLOWED HERE (2026-12-24): the download's
+            // own catch already turns a cancelled job into "nothing left behind", and turning it
+            // into `false` would keep it waiting for a post it no longer wants.
+            throw ex
+        } catch (ex: Throwable) {
+            false
+        }
+        if (!fetched) return false
         return suspendCancellableCoroutine { waiting ->
+            // ON eSPEAK'S OWN THREAD, AND IT CANNOT LEAVE WITHOUT ANSWERING (2026-12-24). This
+            // lambda runs as a Handler message: a throw escaping it takes the Piper synthesis
+            // thread down for the life of the process, and every Piper voice goes silent with
+            // nothing on screen. So the compile is caught to a value here -- a
+            // CancellationException included -- and the resume is in a finally, which is what
+            // makes "answers once" true of every way out of the message.
             synthHandler.post {
-                val ready = try {
-                    ensureLanguage(ctx, espeakVoice)
+                var ready = false
+                try {
+                    ready = ensureLanguage(ctx, espeakVoice)
                 } catch (ex: Throwable) {
-                    false
+                    ready = false
+                } finally {
+                    waiting.resume(ready)
                 }
-                waiting.resume(ready)
             }
         }
     }
 
+    // The files the voice's language still needs, fetched. Off the synthesis thread: nothing
+    // here calls into eSpeak NG, so it cannot hold up a word.
+    private fun fetchLanguages(ctx: Context, espeakVoice: String): Boolean {
+        val cat = catalog(ctx)
+        val dir = espeakDir(ctx)
+        for (language in languagesFor(cat, espeakVoice) ?: return false) {
+            if (!ready(dir, language) && !fetchLanguage(ctx, dir, language, cat)) return false
+        }
+        return true
+    }
+
+    // The languages a voice needs: its own, and English beside it (SHARED_LANGUAGE). A voice
+    // names its eSpeak voice in its config ("espeak": {"voice": "en-us"}), and every voice
+    // the app lists names one eSpeak knows. A name it does not know falls back to English
+    // rather than failing the download: eSpeak itself falls back to its default voice for a
+    // name it cannot resolve, so that is what the voice did before this change, and it still
+    // speaks.
+    private fun languagesFor(cat: Catalog, espeakVoice: String): List<LanguageData>? {
+        val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
+        val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return null
+        val wanted = ArrayList<LanguageData>(2)
+        wanted.add(one)
+        if (one.code.lowercase() != SHARED_LANGUAGE) cat.language(SHARED_LANGUAGE)?.let { wanted.add(it) }
+        return wanted
+    }
+
+    // What is left for eSpeak NG's own thread: start it if it is not up, and compile the
+    // dictionaries of the languages whose files the fetch above has put on the phone.
     private fun ensureLanguage(ctx: Context, espeakVoice: String): Boolean {
         if (!ensureEspeak(ctx)) return false
         val dir = espeakDir(ctx)
         val cat = catalog(ctx)
-        // A voice names its eSpeak voice in its config ("espeak": {"voice": "en-us"}),
-        // and every voice the app lists names one eSpeak knows. A name it does not know
-        // falls back to English rather than failing the download: eSpeak itself falls
-        // back to its default voice for a name it cannot resolve, so that is what the
-        // voice did before this change, and it still speaks.
-        val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
-        val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return false
-        val wanted = ArrayList<LanguageData>(2)
-        wanted.add(one)
-        if (one.code.lowercase() != SHARED_LANGUAGE) cat.language(SHARED_LANGUAGE)?.let { wanted.add(it) }
-        for (language in wanted) {
+        for (language in languagesFor(cat, espeakVoice) ?: return false) {
             if (ready(dir, language)) continue
-            if (!install(ctx, dir, language, cat)) return false
+            if (!compileLanguage(dir, language)) return false
         }
         // The voice this phone had set may have just gained its dictionary.
         espeakVoiceSet = null
@@ -681,14 +748,16 @@ object PiperEngine {
         return File(dataDir(dir), one.dict + "_dict").length() == one.dictSize
     }
 
-    private fun install(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {
+    // A LANGUAGE'S FILES, AND ONLY ITS FILES (2026-12-24): the language file and the
+    // dictionary's sources, each checked against the SHA-256 and size the build wrote. A file
+    // already on the phone with those bytes is not fetched again. This is the half that talks
+    // to the network, so it is the half that runs off eSpeak NG's thread.
+    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {
         val version = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
         val base = dir.canonicalPath + File.separator
         val sources = File(dir, "dictsource")
         try {
-            // 1. The language file and the dictionary's sources, each checked against the
-            //    SHA-256 and size the build wrote. A file already on the phone with those
-            //    bytes is not fetched again.
+            // 1. The language file and the dictionary's sources.
             for (path in listOf(one.langFile) + one.sources) {
                 val need = cat.files[path] ?: throw IOException("no catalogue entry for " + path)
                 val local = if (path.startsWith("dictsource/")) File(sources, path.substringAfterLast('/'))
@@ -698,6 +767,22 @@ object PiperEngine {
                     PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256) continue
                 fetch(ESPEAK_REPO + version + "/" + path, local, need)
             }
+            return true
+        } catch (ex: Exception) {
+            // Nothing half-installed: this attempt's sources go and no marker is written,
+            // so the next try starts from the first byte. The language file, when it did
+            // arrive, is a file the catalogue vouches for and is kept.
+            sources.deleteRecursively()
+            return false
+        }
+    }
+
+    // eSPEAK NG'S OWN HALF, on its own thread (2026-12-24): the reload, the compile and the
+    // marker that says the language is ready. Everything here calls into eSpeak NG, which is
+    // why it cannot run where the bytes are fetched.
+    private fun compileLanguage(dir: File, one: LanguageData): Boolean {
+        val sources = File(dir, "dictsource")
+        try {
             // 1b. eSpeak NG's voice list was read when it started, and this language
             //     was not on the phone then: read the data directory again before
             //     anything tries to select it. The compile below selects the voice
@@ -706,8 +791,8 @@ object PiperEngine {
             PiperNative.espeakReload()
             // The reload FREES the list the current voice may still point into, and
             // only the compile below re-selects a voice. If that compile fails, this
-            // install throws and ensureLanguage never reaches its own reset, so the
-            // claim has to go now: the next utterance must re-select rather than
+            // function returns false and ensureLanguage never reaches its own reset, so
+            // the claim has to go now: the next utterance must re-select rather than
             // trust a voice whose data has just been freed (2026-12-22).
             espeakVoiceSet = null
             // 2. The dictionary, compiled here by eSpeak NG's own compiler -- the call
@@ -722,17 +807,28 @@ object PiperEngine {
                     throw IOException("eSpeak NG dictionary " + one.dict + " did not come out as built (" + status + ")")
                 for (path in one.sources) File(sources, path.substringAfterLast('/')).delete()
             }
+            // THE MARKER HAS TWO THREADS ON IT SINCE 2026-12-24: ready() reads it from the fetch
+            // half, on Dispatchers.IO, while this writes it here, and File.writeText truncates
+            // before it writes. A read landing in that window sees a short or empty marker, says
+            // "not ready", and fetches the language again -- idempotent, so wrong in no way, but
+            // it is a read/write race the single thread used to make impossible. The fix, when it
+            // is worth taking, is .part + rename as fetch does for its own files; it is written
+            // down rather than done here because this line is also what #49's ordering check reads.
             File(dir, "lang-" + one.code + ".ready").writeText(one.dictSha256)
             return true
         } catch (ex: Exception) {
-            // Nothing half-installed: this attempt's sources go and no marker is written,
-            // so the next try starts from the first byte. The language file, when it did
-            // arrive, is a file the catalogue vouches for and is kept.
+            // Nothing half-installed: the sources go and no marker is written, so the next
+            // attempt compiles again. The files the fetch vouched for are kept.
             sources.deleteRecursively()
             return false
         }
     }
 
+    // THE .part + RENAME IS LOAD-BEARING FOR MORE THAN A HALF-WRITTEN DOWNLOAD (2026-12-24).
+    // Since the fetch runs off eSpeak NG's thread, a language file is written while the synthesis
+    // thread may read that directory: the rename is what makes a reader see the old file or the
+    // new one and never a partial. Writing in place would make the split unsafe, with no test
+    // standing between the two.
     private fun fetch(url: String, local: File, need: FileNeed) {
         local.parentFile?.mkdirs()
         val part = File(local.parentFile, local.name + ".part")

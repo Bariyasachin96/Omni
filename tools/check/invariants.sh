@@ -1270,16 +1270,31 @@ grep -q 'private const val SHARED_LANGUAGE = "en"' app/src/main/java/com/sachinb
   || f49="$f49 the-phone-does-not-add-English-to-every-language;"
 grep -q 'raw.githubusercontent.com/espeak-ng/espeak-ng/' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
   || f49="$f49 the-language-data-does-not-come-from-eSpeak-NG.s-own-repository;"
-sl=$(sed -n '/    private fun install(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$sl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
+# THE SETUP IS TWO HALVES SINCE 2026-12-24, and each is checked where it lives: the files
+# (fetchLanguage) talk to the network and must call nothing of eSpeak NG's, which is why they
+# are off its thread; the compile (compileLanguage) IS eSpeak NG's work and must stay on it.
+# An extraction that finds nothing is a failure here, not a pass: the "nothing of eSpeak's"
+# line below is true of an empty string, so the two halves are proved present first.
+fl=$(sed -n '/    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+cl=$(sed -n '/    private fun compileLanguage(dir: File, one: LanguageData): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+[ -n "$fl" ] || f49="$f49 the-half-that-fetches-is-not-there;"
+[ -n "$cl" ] || f49="$f49 the-half-that-compiles-is-not-there;"
+printf '%s\n' "$fl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
   || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
 grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"
-printf '%s\n' "$sl" | tr -d '\n' | hasp 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
+printf '%s\n' "$fl" | hasp 'PiperNative\.' && f49="$f49 eSpeak-NG-is-called-where-the-bytes-are-fetched;"
+# espeakVoiceSet is a plain var, written only on Piper's own thread and read there by the
+# speak path; a write from the half that runs on Dispatchers.IO would be a data race with no
+# happens-before, and the next word could skip a voice reload. Every write must be in the
+# compile half or in ensureLanguage, both reached only from the posted lambda.
+printf '%s\n' "$fl" | hasp 'espeakVoiceSet *=' && f49="$f49 espeakVoiceSet-is-written-off-Piper's-thread;"
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
   || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
-printf '%s\n' "$sl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-install-leaves-its-sources;"
+printf '%s\n' "$fl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-fetch-leaves-its-sources;"
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-compile-leaves-its-sources;"
 # The marker is written only after the dictionary has been checked, so a language
 # that did not finish is never taken for one that did.
-printf '%s\n' "$sl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \
+printf '%s\n' "$cl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \
   || f49="$f49 a-language-is-marked-ready-before-its-dictionary-is-checked;"
 # A phone that already has the data keeps it: the setup never deletes the directory.
 ee=$(sed -n '/    private fun ensureEspeak(ctx: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
@@ -1293,13 +1308,17 @@ printf '%s\n' "$br" | hasp 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' "$b
   && printf '%s\n' "$br" | hasp 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
 grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile}' app/src/main/cpp/piper_bridge.c \
   || f49="$f49 espeakCompile-is-not-registered;"
-# A download marks its voice installed only once its language's data is set up, and
-# that setup runs on Piper's own thread.
+# A download marks its voice installed only once its language's data is set up (the
+# fetch off Piper's thread, the compile on it -- checked below).
 sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
   | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
   || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up;"
+# The bytes are fetched on the IO dispatcher, then the compile is posted to Piper's own
+# thread -- in that order, inside the one lock that keeps two downloads of a language that
+# they share (English) from writing the same files.
 sed -n '/    suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
-  | tr -d '\n' | hasp 'synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' || f49="$f49 the-language-data-is-set-up-off-Piper's-thread;"
+  | tr -d '\n' | hasp 'installLock.withLock {.*withContext(Dispatchers.IO) { fetchLanguages(ctx, espeakVoice) }.*synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' \
+  || f49="$f49 the-fetch-or-the-compile-is-on-the-wrong-thread;"
 [ -z "$f49" ] \
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"

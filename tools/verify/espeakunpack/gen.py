@@ -1,6 +1,8 @@
 # Lifts eSpeak NG's install path out of PiperEngine.kt for a JVM harness: the catalogue,
 # the core unpack, the version stamp and the per-language placement - the code the phone
-# runs, not a copy of it. Three things are replaced, and each is named where it is
+# runs, not a copy of it. Since 2026-12-24 the placement is two functions, and both are
+# lifted: fetchLanguage (the files, off eSpeak NG's thread) and compileLanguage (the reload,
+# the compile and the marker, on it), in the order awaitLanguage calls them. Three things are replaced, and each is named where it is
 # replaced: the native compile and reload (no JVM can call them), the HTTP fetch (this
 # harness must not need a network), and the logger.
 #
@@ -64,7 +66,7 @@ parts.append("// ---- lifted from PiperEngine.kt; see tools/verify/espeakunpack/
 for name in ["LanguageData", "FileNeed", "Catalog"]:
     parts.append(body(name))
 for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
-             "ready", "install", "fetch"]:
+             "ready", "fetchLanguage", "compileLanguage", "fetch"]:
     parts.append(body(name))
 for name in ["CORE_ASSET", "CATALOG_ASSET", "DATA_VERSION_ASSET", "ESPEAK_REPO", "SHARED_LANGUAGE",
              "DOWNLOAD_TIMEOUT"]:
