@@ -23,6 +23,11 @@ object LangStore {
 
 // THE MAIN LOOPER, with a clock the harness moves by hand: postDelayed is what
 // the empty-list wait uses, and the harness has to be able to run it.
+// THE CLOCK THE CODE UNDER TEST READS (2026-12-24). applyRead now measures how long a read took with
+// android.os.SystemClock.elapsedRealtime(), which does not exist on the JVM; the harness drives time
+// through its Handler, so the stand-in shares that clock. gen.py rewrites the call to this object.
+object SystemClock { var now = 0L; fun uptimeMillis() = now; fun elapsedRealtime() = now }
+
 class Handler {
     private var seq = 0
     var now = 0L

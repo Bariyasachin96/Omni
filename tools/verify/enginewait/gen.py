@@ -47,5 +47,16 @@ def two(path):
 
 template = open(stub).read()
 parts = template.split("LIFTED")
-if len(parts) != 3: raise SystemExit("Stub.kt needs exactly two LIFTED markers")
-open(out, "w").write(parts[0] + two(old) + parts[1] + two(new) + parts[2])
+if len(parts) != 3:
+    # A COMMENT THAT NAMES THE MARKER BREAKS THE SPLIT (2026-12-24): Stub.kt is split on the word LIFTED, so a
+    # comment containing it silently adds a part and this failed with "needs exactly two markers" while the two
+    # real ones were there. Say what actually happened and where.
+    raise SystemExit("Stub.kt must contain the marker word exactly twice (found %d occurrences); a comment that "
+                     "mentions it counts too - reword the comment, not the markers" % (len(parts) - 1))
+# THE ANDROID CLOCK IS REWRITTEN, NOT STOOD IN FOR IN THE TEXT (2026-12-24): applyRead measures a read with
+# android.os.SystemClock, which is not on the JVM. Stub.kt declares the object; this points the lifted code at it,
+# the same way restore's generator does.
+def two_rewritten(path):
+    return two(path).replace("android.os.SystemClock", "SystemClock")
+
+open(out, "w").write(parts[0] + two_rewritten(old) + parts[1] + two_rewritten(new) + parts[2])
