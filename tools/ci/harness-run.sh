@@ -51,6 +51,12 @@ cd "$ROOT" || exit 2
 #            job: the nightly is the set that may take an hour and is allowed to install what it needs, so it runs
 #            there with the NDK available rather than being dropped. If the nightly's own job does not install the
 #            NDK, that step goes in that workflow, not in this list.
+#   held out registernatives, with its reason (2026-12-24): it reads the app's COMPILED classes from
+#            app/build/intermediates and its native libeasyvoice.so, and its own header says what that means - "only a
+#            Gradle build makes them; build.yml's gate does that". This job builds no app, so on a runner it exits 2
+#            with "no compiled EasyVoiceTtsService.class" and reads as a red about the app. It is NOT skipped here:
+#            it belongs where the building happens, and its own script names build.yml as that place. Wiring it into
+#            build.yml is the integrator's file, so it is recorded here and asked for rather than done.
 #   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
@@ -59,7 +65,7 @@ cd "$ROOT" || exit 2
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
 NIGHTLY_SET="fgquery piper voicenow ortreduced"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
