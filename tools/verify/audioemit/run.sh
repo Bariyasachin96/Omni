@@ -105,17 +105,30 @@ if [ -n "${EV_NEG:-}" ]; then
   exit $status
 fi
 
-for sdk in 31 30; do st=0; run "$sdk" || st=$?; [ "$st" -eq 0 ] || status=1; done
+# WHICH API FAILED, IN THE VERDICT (2026-12-24). The verdict used to carry the controls' counts and nothing about
+# the assertion that failed, so a red read "negatives-caught=2 not-applicable=0 cannot-see=0" - all controls fine,
+# no clue which measurement was wrong - and the failing SDK's name sat in a log nobody without a token can read.
+failedapis=0; failednames=""
+for sdk in 31 30; do
+  st=0; run "$sdk" || st=$?
+  [ "$st" -eq 0 ] || { status=1; failedapis=$((failedapis + 1)); failednames="$failednames api$sdk"; }
+done
 
 # the harness has teeth only if these fail. paramsreset is a bug about a REUSED
 # track: a tree that gives a voice of another rate its own track cannot have it,
 # and the negative then has nothing to fire on -- said, not counted as a pass.
+# A QUESTION ABOUT THE TREE, ASKED OF THE RUN THAT DID NOT CHANGE IT (2026-12-24). This read the MUTATED run's own
+# JSON, so a mutation that did its job erased the very case the excuse is about: paramsreset resets dataRate to
+# createdRate, the reader then saw no case with the two rates apart, and answered "not applicable" - an excuse that
+# cannot be wrong, in the one place a dead control would hide. It reads the plain run now (written by `run 31`
+# before the negatives), and a missing file is its own answer: with no unmutated run there is no evidence either
+# way, and "not applicable" is a claim about evidence.
 reuses() {
-  python3 -I - "$WORK/emit-$1.json" <<'PY'
+  python3 -I - "$WORK/emit.json" <<'PY'
 import json, os, sys
 p = sys.argv[1]
 if not os.path.exists(p):
-    print("no")
+    print("missing")
     raise SystemExit
 d = json.load(open(p))
 print("yes" if any(i.get("tracks") == 1 and i["dataRate"] != i["createdRate"]
@@ -134,6 +147,12 @@ for neg in declare16000 paramsreset; do
       if [ "$neg" = paramsreset ] && [ "$(reuses "$neg")" = no ]; then
         notapplicable=$((notapplicable + 1))
         echo "negative paramsreset: this tree reuses no track for another rate, so the bug it models cannot exist here"
+      elif [ "$neg" = paramsreset ] && [ "$(reuses "$neg")" = missing ]; then
+        # NO PLAIN RUN, NO EXCUSE. Without the unmutated run there is nothing to say whether the case exists, and
+        # reading a missing file as "no such case" is how a control stops being a control without anyone noticing.
+        cannotsee=$((cannotsee + 1))
+        echo "NEGATIVE paramsreset PASSED and the plain run's measurement is missing ($WORK/emit.json), so there is nothing to say the case it models exists: cannot see"
+        status=1
       else
         cannotsee=$((cannotsee + 1))
         echo "NEGATIVE $neg PASSED: the harness cannot see this bug"
@@ -159,9 +178,10 @@ done
 # negative control proves itself by failing: the run's own CI annotation quoted "negative declare16000 failed as
 # it must:" as if it were the failure, and told the reader nothing. So the harness states its own verdict, on one
 # line, in a form a machine can find: tools/ci/harness-run.sh quotes THIS line and nothing else.
+[ -z "$failednames" ] || echo "audioemit: the measurement failed on:$failednames"
 if [ "$status" -eq 0 ]; then
-  echo "HARNESS VERDICT: PASS audioemit negatives-caught=$caught not-applicable=$notapplicable"
+  echo "HARNESS VERDICT: PASS audioemit negatives-caught=$caught not-applicable=$notapplicable failedApis=$failedapis"
 else
-  echo "HARNESS VERDICT: FAIL audioemit negatives-caught=$caught not-applicable=$notapplicable cannot-see=$cannotsee"
+  echo "HARNESS VERDICT: FAIL audioemit negatives-caught=$caught not-applicable=$notapplicable cannot-see=$cannotsee failedApis=$failedapis"
 fi
 exit $status
