@@ -87,7 +87,7 @@
     <string name="force_accessibility_stream">Force to use audio accessibility stream</string>
     <string name="force_accessibility_stream_description">Sends the speech out on the accessibility audio stream.</string>
     <string name="keep_alive">Keep alive</string>
-    <string name="keep_alive_description">Reports each phrase to the screen reader as started the moment it is stopped, so the reader keeps its place instead of waiting for the engine to finish. It does not play any audio of its own.</string>
+    <string name="keep_alive_description">Tells the screen reader a phrase has started as soon as the engine begins it, instead of when the engine has finished, so the reader keeps its place. It plays no audio of its own and adds no delay.</string>
     <string name="phone_speaker">Screen reader voice on the phone</string>
     <string name="phone_speaker_description">While Bluetooth audio is connected, music and videos stay on Bluetooth and the screen reader\'s voice comes from the phone\'s speaker.</string>
     <string name="disable_advanced_detection">Disable advanced language detection</string>
