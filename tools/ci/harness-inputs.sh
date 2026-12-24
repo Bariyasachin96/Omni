@@ -18,6 +18,24 @@ bash tools/bootstrap.sh --harness-tools
 # runner ends in the same state as a developer who has run tools/bootstrap.sh.
 bash tools/ci/clone-cld2.sh
 bash tools/ci/espeak.sh
+# ONE BOUNDED RETRY FOR A PIP PACKAGE (2026-12-24). A runner that loses a package index for a moment has cost this
+# layer two reds today (enginetest's ICU4J, espeakunpack's xz); PyPI is the same shape of dependency and the same
+# one-line answer. Three attempts, then this script fails with the package named - a package that did not install
+# must not turn into a harness reporting the app broken.
+pip_install() {
+  local what=$1 attempt=1; shift
+  while :; do
+    if python3 -m pip install --quiet "$@"; then return 0; fi
+    if [ "$attempt" -ge 3 ]; then echo "harness-inputs: could not install $what after $attempt attempts"; return 1; fi
+    echo "harness-inputs: installing $what failed (attempt $attempt), retrying"
+    attempt=$((attempt + 1)); sleep 5
+  done
+}
 # modelfmt reads a Piper voice with onnx; that is the harness's own documented requirement, not something invented
 # here (tools/verify/modelfmt/requirements.txt).
-python3 -m pip install --quiet -r tools/verify/modelfmt/requirements.txt
+pip_install modelfmt -r tools/verify/modelfmt/requirements.txt
+# numpy: audioemit MEASURES the audio it produced with it, which audio.py states itself. It was never installed on a
+# runner, and nothing noticed until patch 128 stopped that harness dying at its own grep - the red then read
+# "the measurement needs numpy (pip install numpy)" for Android API 31 and again for API 30. One package away is
+# not "cannot see": it is installed here, and audioemit only reports cannot-see if this failed.
+pip_install numpy numpy

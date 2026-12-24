@@ -91,6 +91,13 @@ run() {
   python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out"
 }
 
+# A MISSING MEASUREMENT PACKAGE IS NOT A BROKEN APP (2026-12-24). audio.py measures the produced audio with numpy.
+# On a runner without it the measurement exits with "needs numpy", which counted as status=1 - a red about the app
+# for a package tools/ci/harness-inputs.sh installs. It is still a red, because nothing was measured, but it is
+# NAMED as cannot-see with the reason instead of looking like a difference in the app's audio.
+numpy_missing=0
+python3 -c 'import numpy' >/dev/null 2>&1 || numpy_missing=1
+
 status=0
 if [ -n "${EV_NEG:-}" ]; then
   st=0; run 31 "$EV_NEG" || st=$?
@@ -116,6 +123,10 @@ print("yes" if any(i.get("tracks") == 1 and i["dataRate"] != i["createdRate"]
 PY
 }
 caught=0; notapplicable=0; cannotsee=0
+if [ "$numpy_missing" = 1 ]; then
+  cannotsee=$((cannotsee + 1)); status=1
+  echo "audioemit: cannot see the measurement: numpy is not installed (tools/ci/harness-inputs.sh installs it)"
+fi
 for neg in declare16000 paramsreset; do
   st=0; run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1 || st=$?
   case "$st" in
