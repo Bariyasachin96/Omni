@@ -67,7 +67,13 @@ for f in $(python3 "$ROOT/tools/verify/latency/sources.py" "$CPP"); do
     sed 's/        registerNatives(env);//' "$f" > "$WORK/core-neg.cpp"; src="$WORK/core-neg.cpp"
   fi
   o="$WORK/obj/$(echo "$src" | md5sum | cut -c1-16).o"
-  if [ ! -f "$o" ] || [ "$src" -nt "$o" ]; then rm -f "$o"; g++ -c -O2 -fPIC -std=c++17 -w $INC -o "$o" "$src" || { echo "compile failed: $src"; exit 1; }; fi
+  # -Wno-narrowing IS NOT OPTIONAL HERE (2026-12-24). CLD2's generated tables are braced lists of byte
+  # values, and narrowing in a braced initialiser is an ERROR since C++11, which -w does not suppress. The
+  # other eight harnesses that compile CLD2 (allscripts, autottslog, corebytes, devanagari, fuzzcore,
+  # latency, oldnew, warmtables) all pass this flag; this one was written without it and never found out,
+  # because on a harness runner it exited at "no compiled EasyVoiceTtsService.class" before reaching g++.
+  # It surfaced when it was wired into build.yml, where the classes exist and the compiler is reached.
+  if [ ! -f "$o" ] || [ "$src" -nt "$o" ]; then rm -f "$o"; g++ -c -O2 -fPIC -std=c++17 -w -Wno-narrowing $INC -o "$o" "$src" || { echo "compile failed: $src"; exit 1; }; fi
   objs="$objs $o"
 done
 printf '{ global: JNI_OnLoad; local: *; };\n' > "$WORK/only-onload.map"
