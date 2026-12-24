@@ -1110,9 +1110,18 @@ grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-
 # built when there is one (APKs and bundle alike), only from there, and checks
 # what each APK carries. docs/INVARIANTS.md #53.
 f43=""
-dl=$(sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
-printf '%s\n' "$dl" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} /voice.json.part/{m=NR} END{exit !(c && m && c<m)}' \
-  || f43="$f43 a-download-installs-a-voice-unopened;"
+# THE SUBJECT MOVED WITH THE SYSTEM DOWNLOADER (2026-12-24): download() now asks the
+# mobile-data question and hands over to start(), which either enqueues the system downloader
+# or falls back to downloadInPlace; the open check, the marker write and the ensureActive
+# between them are in finishInstall, the tail both transports share. The slice is proved
+# found first, and each ordering names the lines it found, so an empty slice and a moved one
+# read differently.
+dl=$(sed -n '/    private suspend fun finishInstall(ctx: Context, voice: Voice): Boolean {/,/^    }$/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
+[ -n "$dl" ] || f43="$f43 finishInstall-is-not-there;"
+c43=$(printf '%s\n' "$dl" | grep -n 'PiperEngine.cannotOpen(modelFile' | head -1 | cut -d: -f1)
+m43=$(printf '%s\n' "$dl" | grep -n 'voice.json.part' | head -1 | cut -d: -f1)
+{ [ -n "$c43" ] && [ -n "$m43" ] && [ "$c43" -lt "$m43" ]; } \
+  || f43="$f43 a-download-installs-a-voice-unopened(cannotOpen-at=${c43:-none},voice.json.part-at=${m43:-none});"
 printf '%s\n' "$dl" | grep -v '^ *//' | hasp 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
 pe=$(cat app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
 printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | hasp 'splitThread.post { checkOpens(ctx, key) }' \
@@ -1464,8 +1473,11 @@ L55=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
 # first file are in downloadInPlace, not in download(): download() now only asks the
 # mobile-data question and hands over to start(), which either enqueues the system downloader
 # or falls back to downloadInPlace. The region is downloadInPlace alone, and it is proved
-# found first -- start()'s own roomFor is a DIFFERENT check (the space a fallback needs twice)
-# and must not be able to satisfy this one.
+# found first. A SLICE THAT CONTAINS A SECOND COPY OF THE THING BEING ASSERTED IS AN
+# ASSERTION THAT CANNOT FAIL (2026-12-24, found by running the negative, not by reading): with
+# start() and downloadInPlace in one region, deleting downloadInPlace's room check still passed,
+# because start()'s own `if (!roomFor(ctx, voice.downloadSize))` -- the space a fallback needs
+# twice -- satisfied it. The region is downloadInPlace alone for that reason.
 d55=$(sed -n '/    private fun downloadInPlace(ctx: Context, voice: Voice) {/,/^    }$/p' $P55)
 [ -n "$d55" ] || f55="$f55 the-download-region-is-not-there;"
 r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | head -1 | cut -d: -f1)
