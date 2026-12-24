@@ -27,7 +27,23 @@ class PackageManager {
     }
     fun checkSignatures(a: String, b: String) = if (b.startsWith("our.")) SIGNATURE_MATCH else -3
 }
-class Context(val packageManager: PackageManager) { val applicationContext: Context get() = this }
+class Context(val packageManager: PackageManager) {
+    val applicationContext: Context get() = this
+    // THE APP ASKS THE PLATFORM FOR A STRING (2026-12-24). engineLabel names an engine it could not identify with
+    // ctx.getString(R.string.engine_name_unknown, pkg), and this stand-in had no getString at all - so the lift
+    // stopped compiling with "unresolved reference 'getString' on receiver of type 'Context'". A JVM harness has
+    // no resource table, so R below is a stand-in too, and getString formats the way the app's resource expects
+    // (%1$s is the package). What this does NOT prove: that the string resource exists or reads well - that is
+    // lint's and the build's job, not this harness's.
+    fun getString(id: Int, vararg args: Any?): String = when (id) {
+        // The resource's own text (app/src/main/res/values/strings.xml): "Unknown engine (%1$s)".
+        R.string.engine_name_unknown -> "Unknown engine (" + (args.firstOrNull()?.toString() ?: "") + ")"
+        else -> "res:" + id + ":" + args.joinToString(",")
+    }
+}
+// The one resource id the lifted engine code names. Kept beside the stand-in rather than read from the app's
+// generated R, which a JVM harness cannot see.
+object R { object string { const val engine_name_unknown = 1 } }
 // GOOGLE MODE'S ENGINE (owner, 2026-12-02), the rule written out on its own, and
 // re-derived on 2026-12-23 from the rule as EngineFinder.refreshBuiltInEngine states
 // it rather than from what the old code answered:
