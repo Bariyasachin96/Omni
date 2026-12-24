@@ -145,7 +145,11 @@ object PiperVoices {
         // A recording of the voice its publisher publishes: an absolute address
         // in the catalogue, a path beside the model in a marker written before
         // 2026-12-23.
-        val previewUrl: String? = previewPath?.let { if (it.startsWith("http")) it else url(it) }
+        // THE SCHEME TEST IS THE PLATFORM'S (2026-12-24). startsWith("http") accepted "httpfoo"
+        // and "http://" as addresses alike; toUri().scheme asks what the string actually is, and
+        // only https is an address here. Anything else is a path beside the model, which is what
+        // a marker written before 2026-12-23 carries.
+        val previewUrl: String? = previewPath?.let { if (it.toUri().scheme == "https") it else url(it) }
         val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L)
         // A voice with several speakers: each speaker's name and id, by id (its
         // speaker_id_map). Empty for a voice of one speaker.
