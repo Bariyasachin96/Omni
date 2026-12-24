@@ -51,7 +51,52 @@ def check(name, raw):
     return problems
 
 
+def selftest():
+    """The lexer on the shapes that broke it, and the errors it must still catch.
+
+    Exits non-zero on a miss. A parser fix that only makes things green is not a
+    fix, so half of these fixtures are files that MUST fail.
+    """
+    PKG = "package com.sachinbaria.easyvoice\n// a fixture, long enough not to trip the size check\n"
+    cases = [
+        # THE REGRESSION (2026-12-24): a char literal holding a double quote, on a
+        # line that also builds a string. The string pass ran first and took that
+        # quote as the start of a string, swallowing the code after it, so a file
+        # with balanced braces was reported as having four that never closed.
+        (PKG + 'fun f() {\n    line(" a=\\"" + s.replace(\'"\', \' \') + "\\"")\n'
+               '    line(" b=\\"" + s.replace(\'"\', \' \') + "\\"")\n}\n', None),
+        # a brace inside a string is not a brace
+        (PKG + 'fun f() {\n    val s = "}"\n    val t = "{"\n}\n', None),
+        # a brace inside a line comment is not a brace
+        (PKG + 'fun f() {\n    // } { }\n}\n', None),
+        # a brace inside a block comment is not a brace
+        (PKG + 'fun f() {\n    /* } } */\n}\n', None),
+        # a brace inside a raw string is not a brace
+        (PKG + 'fun f() {\n    val s = """} }"""\n}\n', None),
+        # AND A GENUINE ONE IS STILL AN ERROR: a function never closed
+        (PKG + 'fun f() {\n    if (true) {\n        g()\n}\n', "'{' never closed"),
+        # a stray closer
+        (PKG + 'fun f() {\n}\n}\n', "stray '}'"),
+        # a mismatched pair
+        (PKG + 'fun f() {\n    g(]\n}\n', "']' closes '('"),
+    ]
+    bad = 0
+    for src, want in cases:
+        got = check("Fixture.kt", src)
+        if want is None:
+            if got:
+                print("selftest FAIL: %r -> %s, wanted none" % (src, got))
+                bad += 1
+        elif not any(want in p for p in got):
+            print("selftest FAIL: %r -> %s, wanted %r" % (src, got, want))
+            bad += 1
+    print("ktcheck selftest: %s" % ("ok" if bad == 0 else "%d FAILED" % bad))
+    return 1 if bad else 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        return selftest()
     total = 0
     # The app, and then the instrumented tests. The tests are here because they
     # compile only in CI's emulator job: before this, an unbalanced brace in

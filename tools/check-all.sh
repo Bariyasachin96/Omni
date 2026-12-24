@@ -27,6 +27,7 @@ step() {
 }
 
 step "kotlin structure"        python3 tools/check/ktcheck.py
+step "kotlin structure selftest" python3 tools/check/ktcheck.py --selftest
 step "kotlin call signatures"  python3 tools/check/ktresolve.py
 step "kotlin imports"          python3 tools/check/ktimports.py
 step "kotlin imports selftest" python3 tools/check/ktimports.py --selftest
