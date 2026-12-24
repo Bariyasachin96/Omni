@@ -90,6 +90,13 @@ def main():
         elif not re.search(r'\brestored\.' + re.escape(f) + r'\b', applied):
             bad.append(f + ': carried through, but applyMemory never puts it on a static')
 
+    # THE EMPTY STRING IS NOT "NO ENGINE" (2026-12-24). `bounds` stores the bound engine as `boundTo ?: ""`, so a
+    # mark that had no bound engine comes back as an empty string. An empty-string boundTo reaching the row is the
+    # kind of thing that compiles, round-trips and is wrong: every field survives and the sentence says the phone
+    # bound it to nothing. So the restore must map "" back to null, and this fails if that mapping is removed.
+    if 'restored.bounds' in applied and 'ifEmpty { null }' not in applied:
+        bad.append('bounds: the restore does not map an empty bound engine back to null')
+
     if bad:
         for b in bad:
             print('FIELD ' + b)
