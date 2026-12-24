@@ -257,8 +257,11 @@ fi
 #   onStop             its last two lines are what unpark the screen reader's
 #                      ONE synthesis thread; an escape above them leaves that
 #                      thread with nothing that can wake it
-#   the ServiceConnection callbacks  delivered on the main looper, where an
-#                      escape is also a process death
+#   onEngineProcessGone  THE SERVICE-CONNECTION CALLBACKS ARE GONE (2026-12-24): the keep-alive binding was deleted,
+#                      so there is no onServiceConnected/Disconnected/BindingDied/NullBinding to guard. The death path
+#                      is now the client's own answer (getVoices/getLanguage null, speakRefused, the scan) and it
+#                      lands in onEngineProcessGone, which carries its own catch for the same reason: it runs on the
+#                      main looper, and an escape there is a process death and a screen reader with no voice.
 #
 # Each is checked for its own guard shape, so a refactor that removes one is a
 # red build rather than a device report weeks later.
@@ -274,9 +277,11 @@ fi
 # onStop must release in a finally.
 grep -A 200 "override fun onStop() {" "$KT/EasyVoiceTtsService.kt" \
   | sed -n '1,200p' | grep -q "} finally {" || guarded=0
-# all four ServiceConnection callbacks carry their own catch.
-conncatch=$(grep -cE "override fun on(ServiceConnected|ServiceDisconnected|BindingDied|NullBinding)\(.*\{ try \{.*catch \(ex: Throwable\)" "$KT/EasyVoiceTtsService.kt")
-[ "$conncatch" = 4 ] || guarded=0
+# the client-answer death handler carries its own catch, and nothing has brought a ServiceConnection back.
+conncatch=$(grep -cE "override fun on(ServiceConnected|ServiceDisconnected|BindingDied|NullBinding)\(" "$KT/EasyVoiceTtsService.kt")
+[ "$conncatch" = 0 ] || guarded=0
+grep -q "private fun onEngineProcessGone(pkg: String) {" "$KT/EasyVoiceTtsService.kt" || guarded=0
+sed -n '/private fun onEngineProcessGone(pkg: String) {/,/^    }/p' "$KT/EasyVoiceTtsService.kt" | grep -q "catch (ex: Throwable)" || guarded=0
 if [ "$guarded" = 1 ]; then
   ok "#27 the framework entry points on the speaking path cannot let a Throwable escape"
 else
@@ -469,8 +474,11 @@ printf '%s\n' "$svc" | grep -q 'mainHandler.postDelayed(watchdog' \
 # remembered rather than dropped. There is NO budget to hand back any more (owner,
 # 2026-12-23: "the client should restore again, meaning refresh again"), so this
 # check keeps the coalescing and stops a budget coming back.
-back=$(printf '%s\n' "$svc" | sed -n '/fun onEngineProcessBack/,/^    }/p')
-printf '%s\n' "$back" | grep -q 'rearmRestore(' || fail29="$fail29 reconnect-does-not-refresh-the-client;"
+# THE RECONNECT PATH IS GONE (2026-12-24): onEngineProcessBack existed to answer a keep-alive connect, and the
+# binding is deleted. What replaces it is the death handler below (the wrapper goes to -1, so every later ask is a
+# new question) plus rearmRestore, which every event still reaches.
+back=$(printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p')
+printf '%s\n' "$back" | grep -q 'forgetClientState()' || fail29="$fail29 a-death-leaves-a-stale-cached-voice;"
 rearm=$(printf '%s\n' "$svc" | sed -n '/private fun rearmRestore/,/^    }/p')
 printf '%s\n' "$rearm" | grep -q 'restoreWanted = true' || fail29="$fail29 event-during-restore-is-dropped;"
 printf '%s\n' "$svc" | grep -q 'restoreSpent' && fail29="$fail29 a-restore-budget-is-back;"
@@ -481,9 +489,9 @@ printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p' | grep -q 's
 # ... and the death callbacks themselves never restore: that is onServiceConnected's
 printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDied)' | grep -q 'restoreEngine(' \
   && fail29="$fail29 a-death-callback-restores;"
-# (their shared body, 2026-12-03, may not either)
-printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'restoreEngine(' \
-  && fail29="$fail29 a-death-callback-restores;"
+# (the death handler, 2026-12-24, may not either: a death is not a licence to retry in place)
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'restoreEngine(' \
+  && fail29="$fail29 a-death-handler-restores;"
 [ -z "$fail29" ] \
   && ok "#29 every unusable engine wrapper can still be recovered" \
   || bad "#29 an engine can reach a state no recovery path sees:$fail29"
@@ -873,35 +881,43 @@ echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.E
   && ok "#38 an in-app voice (Piper) never becomes a TextToSpeech client" \
   || bad "#38$f38"
 
-# --- 39. an engine's service outlives this process -------------------------
-# Owner, 2026-12-03: "update ke bad Google TTS Nahin bola ... zero Dikhai Hi
-# Na". AOSP ActiveServices: our death removes our connections, and an engine
-# service that was never STARTED is then brought down mid-sentence (we are its
-# only client: the reader binds US). So every engine we bind is started too,
-# when the keep-alive sees it up -- and ONLY then: the second ask after an
-# accepted speak was removed on the owner's word ("bolne ke baad dobara poochna
-# ... sirf Hata Do"), so nothing on the speaking path asks. The engine's death
-# forgets it, so the next connect asks. docs/INVARIANTS.md #49.
+# --- 39. nothing of ours holds another app's engine alive --------------------
+# REVERSED ON PURPOSE (2026-12-24, the documented path). This invariant used to
+# require the opposite: every engine we bound was also STARTED, so that our death
+# could not take its service down mid-sentence. That start is what made a wedged
+# engine permanent - his 1217 log has the same binder (158767986) before and after
+# a release, because a started service is never destroyed, and onDestroy is where
+# an engine tears its own synthesis down. AOSP's own words: "When the last client
+# unbinds from the service, the system destroys the service, unless the service
+# was started using startService()". We no longer start it and no longer bind it,
+# so the platform destroys it when our last client unbinds, and the next client's
+# constructor is what asks for a fresh engine ("This will also initialize the
+# associated TextToSpeech engine if it isn't already running", TextToSpeech.java).
+# WHAT CARRIES THE GUARANTEE NOW: the client's own answers (onEngineProcessGone,
+# fed by getVoices/getLanguage null, speakRefused and the scan), the failed-build
+# counter that marks an engine wedged after three clients that cannot answer, and
+# the log line that says so. docs/INVARIANTS.md #49.
 f39=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
-conn=$(printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveConnected/,/^    }/p')
-printf '%s\n' "$conn" | grep -q 'keepEngineStarted(pkg)' || f39="$f39 the-keep-alive-connect-does-not-start-the-engine;"
-printf '%s\n' "$svc" | grep -E 'override fun onServiceConnected' | grep -q 'onKeepAliveConnected(pkg, service)' \
-  || f39="$f39 onServiceConnected-skips-onKeepAliveConnected;"
-kes=$(printf '%s\n' "$svc" | sed -n '/private fun keepEngineStarted/,/^    }/p')
-printf '%s\n' "$kes" | grep -q 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))' \
-  || f39="$f39 keepEngineStarted-does-not-start-the-engine-service;"
-# The connect is the ONE place that asks: one call of keepEngineStarted
-# besides its definition, inside onKeepAliveConnected; no re-ask anywhere.
-callers=$(printf '%s\n' "$svc" | grep -v 'private fun keepEngineStarted' | grep -c 'keepEngineStarted(')
-[ "$callers" = 1 ] || f39="$f39 keepEngineStarted-is-called-from-$callers-places-not-only-the-connect;"
-printf '%s\n' "$svc" | grep -q 'engineSpoke' && f39="$f39 the-removed-after-speak-re-ask-is-back;"
-printf '%s\n' "$svc" | grep -A12 'if (speakResult == 0) {' | grep -q 'keepEngineStarted\|startService' \
-  && f39="$f39 an-accepted-speak-asks-to-start-the-engine;"
-printf '%s\n' "$svc" | sed -n '/private fun onKeepAliveLost/,/^    }/p' | grep -q 'engineServicesStarted.remove(pkg)' \
-  || f39="$f39 an-engine-death-is-not-forgotten;"
+code=$(printf '%s\n' "$svc" | grep -v '^ *//')
+# nothing of ours starts another app's engine service
+printf '%s\n' "$code" | grep -q 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)' \
+  && f39="$f39 an-engine-service-is-started-again;"
+# nothing of ours binds another app's engine
+printf '%s\n' "$code" | grep -qE 'bindService\(intent, conn' && f39="$f39 the-keep-alive-binding-is-back;"
+printf '%s\n' "$code" | grep -q 'ServiceConnection' && f39="$f39 a-service-connection-is-back;"
+# the death path exists and takes the wrapper out of use
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'state = -1' \
+  || f39="$f39 the-death-handler-leaves-its-wrapper-selectable;"
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'catch (ex: Throwable)' \
+  || f39="$f39 the-death-handler-is-unguarded;"
+# the backstop: three clients that cannot answer is a wedged engine, said in the log
+printf '%s\n' "$code" | grep -q 'private const val FAILED_BUILDS_MAX = 3' || f39="$f39 no-failed-build-limit;"
+printf '%s\n' "$code" | grep -q 'w.failedBuilds++' || f39="$f39 a-failed-client-is-not-counted;"
+printf '%s\n' "$code" | grep -q 'if (wrapper.wedged) return true' || f39="$f39 a-wedged-engine-is-asked-again;"
+printf '%s\n' "$code" | grep -q 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
 [ -z "$f39" ] \
-  && ok "#39 every engine's service is started too, so our death cannot take it down mid-sentence" \
+  && ok "#39 nothing of ours holds another app's engine alive; a failed engine is replaced and then reported" \
   || bad "#39$f39"
 
 # --- 40. the main screen's tabs are all on screen ----------------------------
@@ -973,7 +989,7 @@ printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.o
   && ok "#41 a Piper chunk queued ahead is held until its turn, and taken back or stopped with it" \
   || bad "#41$f41"
 
-# --- 42. every engine is held; the keep-alive binding is the plain one --------
+# --- 42. every engine is held, and none of them by a binding of ours --------
 # Owner, 2026-12-10: "binding wala jo hai vah sahi tarike se nahin hua hai ...
 # application update ke bad Google TTS kam kar raha tha but ab ... fir se
 # gadbadi". Build 1042 left the engines no language used unheld (no client, no
@@ -982,9 +998,11 @@ printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.o
 # updates whose OLD process ran that code. All three are undone: the walk starts
 # the engines in use, then every other one (the second wave), each bound,
 # built and started (keepEngineStarted); the keep-alive binding is
-# bindService(intent, conn, BIND_AUTO_CREATE | BIND_IMPORTANT) on the main
-# looper. Never BIND_ABOVE_CLIENT (it makes Easy Voice the one killed). The
-# Piper bridge still binds its three entry points in its own JNI_OnLoad.
+# The binding is deleted outright (2026-12-24, invariant #39): what remains of
+# this rule is that every engine the app knows about has a CLIENT of ours, built
+# through the system, and that nothing of ours binds or starts another app's
+# engine service. The Piper bridge still binds its three entry points in its own
+# JNI_OnLoad.
 # docs/INVARIANTS.md #52.
 f42=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
@@ -995,8 +1013,10 @@ printf '%s\n' "$walk" | grep -q 'secondWave = (0 until count).filter { it !in fi
 printf '%s\n' "$svc" | sed -n '/    private fun initFinished() {/,/^    }/p' | grep -q 'for (myIndex in rest) startEngineClient(myIndex)' \
   || f42="$f42 the-second-wave-is-never-started;"
 printf '%s\n' "$code" | grep -qE '\bdormant\b|wakeIfDormant|wakeDormantMain' && f42="$f42 an-engine-is-left-unheld-again;"
-printf '%s\n' "$code" | grep -q 'bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)' \
-  || f42="$f42 the-keep-alive-binding-is-not-the-plain-one;"
+# THE BINDING ITSELF IS GONE (2026-12-24, invariant #39): there is no keep-alive to be plain or otherwise. What this
+# invariant still owns is that EVERY engine the app knows about is held by a client of ours - the walk builds the
+# engines in use, then the second wave for the rest - so no engine is left dormant for want of a client.
+printf '%s\n' "$code" | grep -q 'bindService(intent, conn' && f42="$f42 the-keep-alive-binding-is-back;"
 printf '%s\n' "$code" | grep -qE 'BIND_INCLUDE_CAPABILITIES|keepAliveExecutor' && f42="$f42 the-keep-alive-has-capabilities-or-its-own-thread-again;"
 printf '%s\n' "$code" | grep -q 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
 bridge=$(cat app/src/main/cpp/piper_bridge.c)
@@ -1004,7 +1024,7 @@ printf '%s\n' "$bridge" | sed -n '/JNIEXPORT jint JNICALL JNI_OnLoad(/,/^}/p' | 
   || f42="$f42 the-Piper-bridge-binds-nothing-at-load;"
 grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-Piper-bridge-hides-JNI_OnLoad;"
 [ -z "$f42" ] \
-  && ok "#42 every engine is held; the keep-alive binding is the plain one; Piper binds at load" \
+  && ok "#42 every engine is held by a client of ours; nothing binds another app's engine; Piper binds at load" \
   || bad "#42$f42"
 
 # --- 43. a Piper voice ONNX Runtime cannot open is never installed; the

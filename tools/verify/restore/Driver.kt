@@ -86,6 +86,8 @@ class Svc {
     var forceAccessibilityFlag = false
     val accessibilitySpeech: Any? = null
     var speakingPkg: String? = null
+    // the death handler's hand-over (lifted with it, 2026-12-24)
+    var retryOnEngineDeath: ((String) -> Boolean)? = null
     val syncLock = Object()
     var isStopped = false
     var destroyed = false

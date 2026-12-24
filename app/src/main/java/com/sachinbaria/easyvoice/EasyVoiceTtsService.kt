@@ -1111,6 +1111,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // one engine is a wedged engine (releasedEngineRefusesRebuild). The name is the one the deleted handler had, so
     // the harness that proved its body still proves it; the witness in front of it is what changed.
     private fun onEngineProcessGone(pkg: String) {
+        // GUARDED LIKE THE SERVICE-CONNECTION CALLBACKS IT REPLACED (2026-12-24, invariant #27). It runs on the main
+        // looper from a binder callback (the scan) and from speakRefused, and an escape here is an uncaught exception
+        // on the main thread, which is the death of this process and a screen reader with no voice.
+        try {
         val normPkg = normPkg(pkg)
         for (index in 0 until enginePool.size) {
             val dead = enginePool[index]
@@ -1126,6 +1130,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val retry = retryOnEngineDeath
         if (retry != null && retry(pkg)) return
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
+        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onEngineProcessGone: " + ex.toString()) }
     }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false

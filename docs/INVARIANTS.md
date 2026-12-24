@@ -2051,7 +2051,19 @@ the next scan to the first voice it found for it, or goes back to not set up (`E
 never becomes an engine client meanwhile (`buildEngineList`: `InAppVoices.isRemoved`). What #48 said about every
 split voice's decoder memory, the six voices kept loaded and the heavy decoder's chunks is Piper's and is in #46.
 
-## 49. An engine's service is STARTED as well as bound, so this process dying cannot take it down mid-sentence
+## 49. Nothing of ours holds another app's engine alive (REVERSED 2026-12-24)
+
+This rule used to require the opposite: every engine we bound was also STARTED, so this process dying could not
+take its service down mid-sentence. The start is what made a wedged engine permanent - the owner's 1217 log has
+the same binder (158767986) before and after a release, because a started service is never destroyed, and
+onDestroy is where an engine tears its own synthesis and audio threads down. AOSP: "When the last client unbinds
+from the service, the system destroys the service, unless the service was started using startService()". We now
+neither start nor bind another app's engine service, so the platform destroys it when our last client unbinds,
+and the next client's constructor is the ask ("This will also initialize the associated TextToSpeech engine if it
+isn't already running", TextToSpeech.java). What carries the guarantee the old rule was protecting: the client's
+own answers (onEngineProcessGone), the failed-build counter that marks an engine wedged after three clients that
+cannot answer, and the log line that says so. `invariants.sh` #39 checks the absence of the start, the bind and
+the ServiceConnection, and the presence of those three.
 
 Owner, 2026-12-03: *"update ke bad Google TTS Nahin bola ... ek hi bar Mein vah zero Dikhai Hi Na ... working zero
 Mein Aisa Hona Hi Nahin chahie"* -- and, the same day, Clear all on OnePlus leaving the phone silent.
@@ -2225,7 +2237,12 @@ against the tree's on plain scenarios 20,000 of 20,000 identical (callbacks with
 silence between chunks 1,562,547 -> 755,753 ms; tracks made 5,879 -> 3,773; silence added on Android 12: 0; seven
 negatives (`noheld|nocancel|nofailflush|nobroken|pad31|norate|nopoke`) FAIL.
 
-## 52. Every engine is held; the keep-alive binding is the plain one; Piper binds at load
+## 52. Every engine is held by a client of ours; nothing of ours binds another app's engine; Piper binds at load
+
+The keep-alive half of this rule is deleted with the binding (#49): there is no bindService to be plain or
+otherwise. What remains, and is still checked: the startup walk builds a client for every engine in use and then
+the second wave for the rest, so no engine is left dormant for want of a client; and the Piper bridge binds its
+three entry points in its own JNI_OnLoad.
 
 Owner, 2026-12-09, on the binding list given the day before: *"han Sabhi kar dijiye ... second wala nahin karna hai to
 mat kariye"* -- items 1, 3, 4 and 5 were done, item 2 not. Owner, 2026-12-10: *"binding wala jo hai vah sahi tarike se
