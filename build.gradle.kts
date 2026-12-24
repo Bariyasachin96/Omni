@@ -15,6 +15,9 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile) apply false
     // Ships with Kotlin, so it is the catalog's Kotlin version exactly.
     alias(libs.plugins.kotlin.compose) apply false
+    // Same reason: the serialization compiler plugin is Kotlin's own, applied by the
+    // app only. Declared here so the plugin's version has one home with every other.
+    alias(libs.plugins.kotlin.serialization) apply false
     // Reads app/google-services.json (the owner's Firebase project) into the
     // resources Firebase starts from; the app applies it only when that file
     // is there, so the build works before it is.

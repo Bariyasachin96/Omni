@@ -1,6 +1,13 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // The serialization compiler plugin, added for ScanMemory's own encoding: org.json
+    // was the right choice while Android carried it and the format was hand-written,
+    // and it stops being one the moment the classes are the format. Applied here, on
+    // its own commit, because this is the one change in the queue that touches the
+    // build rather than a file -- and a build change is understood when it compiles,
+    // not when it is written.
+    alias(libs.plugins.kotlin.serialization)
     // Consumes the profile :baselineprofile generates on a device; see that
     // module. Generation is never part of an ordinary build: CI's
     // baseline-profile job runs :app:generateBaselineProfile on its emulator
@@ -677,6 +684,7 @@ dependencies {
         implementation(libs.androidx.versionedparcelable)
         implementation(libs.androidx.window)
         implementation(libs.kotlinx.serialization.core)
+        implementation(libs.kotlinx.serialization.json)
         implementation(libs.jspecify)
         implementation(libs.errorprone.annotations)
         implementation(libs.androidx.fragment)

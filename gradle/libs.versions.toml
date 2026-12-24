@@ -218,7 +218,12 @@ androidx-vectordrawable-animated = { group = "androidx.vectordrawable", name = "
 androidx-versionedparcelable = { group = "androidx.versionedparcelable", name = "versionedparcelable", version.ref = "versionedparcelable" }
 androidx-window = { group = "androidx.window", name = "window", version.ref = "window" }
 androidx-window-core = { group = "androidx.window", name = "window-core", version.ref = "window" }
+# kotlinx-serialization-json, beside core and on the same version: json depends on core,
+# so the two must be one release or the graph carries core twice. 1.13.0 is both
+# artifacts' maven-metadata <release> (checked 2026-12-25) and what the catalog
+# already pins core to.
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 errorprone-annotations = { group = "com.google.errorprone", name = "error_prone_annotations", version.ref = "errorproneAnnotations" }
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
@@ -228,4 +233,9 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+# The serialization compiler plugin ships with Kotlin, so it is the catalog's Kotlin
+# version exactly, like the compose one above. It generates the serializers
+# kotlinx.serialization needs; without it a @Serializable class compiles and then
+# fails at runtime, which is why the plugin and the json dependency go in together.
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
