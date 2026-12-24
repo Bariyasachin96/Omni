@@ -625,6 +625,15 @@ dependencies {
     // the pane scaffolds, and we deliberately have no two-pane layout.
     implementation(libs.androidx.compose.material3.adaptive)
 
+    // kotlinx-serialization-json, as a DEPENDENCY and not a constraint (2026-12-25).
+    // The core artifact's line above sits inside the constraints block below - a version
+    // constraint, which pins a version but puts nothing on the classpath. Copying that shape
+    // for json is what made ScanMemory.kt:12 "Unresolved reference 'Json'" while its
+    // Decoder/Encoder imports resolved: core arrived transitively from something else and
+    // json arrived from nowhere. A constraint is the right place for a version and the wrong
+    // place for a library, and the difference only shows up at the first import.
+    implementation(libs.kotlinx.serialization.json)
+
     // THE LIBRARIES NOTHING HERE DECLARES, RAISED TO THEIR LATEST STABLE (owner,
     // 2026-09-23: "baki aur bhi chijen jo hogi vah bhi update kar do ... properly
     // research karke update"). Every direct dependency above was already current;
@@ -684,7 +693,6 @@ dependencies {
         implementation(libs.androidx.versionedparcelable)
         implementation(libs.androidx.window)
         implementation(libs.kotlinx.serialization.core)
-        implementation(libs.kotlinx.serialization.json)
         implementation(libs.jspecify)
         implementation(libs.errorprone.annotations)
         implementation(libs.androidx.fragment)
