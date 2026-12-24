@@ -135,6 +135,36 @@ fun main(args: Array<String>) {
             (second?.let { " (" + it.label() + ")" } ?: ""))
         check(fetches == again, "nothing was fetched again (" + (fetches - again) + " files)")
 
+        println("== a source taken after the fetch is caught before the compile")
+        // THE CHECK THAT STANDS BETWEEN A MISSING SOURCE AND AN ENOENT (2026-12-24). compileLanguage now compares
+        // each of the language's own sources against the catalogue's size immediately before the compile, and a
+        // file at the wrong size is SOURCES_GONE rather than an eSpeak status. This drives the three steps: a
+        // source put back at the wrong size is caught, the fetch restores it, and the compile then gets past the
+        // check. Only for a language with a dictionary - the check lives inside the compile branch.
+        if (one.dict != "-") {
+            val firstSource = one.sources.first()
+            val need = cat.files[firstSource]
+            val victim = File(File(dir, "dictsource"), firstSource.substringAfterLast('/'))
+            victim.parentFile?.mkdirs()
+            victim.writeText("not the catalogue's bytes")
+            val gone = compileLanguage(dir, one)
+            check(gone?.code == SetupFailure.SOURCES_GONE,
+                "a source at the wrong size answers SOURCES_GONE, not an eSpeak status (" + gone?.label() + ")")
+            val back = fetchLanguage(ctx, dir, one, cat)
+            check(back == null, "the fetch puts the source back (" + back?.label() + ")")
+            check(need != null && victim.isFile && victim.length() == need.size,
+                "the source is back at the catalogue's size")
+            // WHAT THIS CANNOT SAY: the harness replaces the compile with a stand-in, so "past the check" here
+            // means it stopped answering SOURCES_GONE - not that it compiled. On a tree with a compiler the same
+            // call answers COMPILE_BYTES or null; what the check exists to prevent is the third answer, the
+            // ENOENT from an empty directory, and that is what this assertion rules out.
+            val after = compileLanguage(dir, one)
+            check(after?.code != SetupFailure.SOURCES_GONE,
+                "with its sources back it no longer answers SOURCES_GONE (" + after?.label() + ")")
+        } else {
+            println("  note  this language has no dictionary, so the source check has nothing to guard")
+        }
+
         println("== a language that fails takes only its own sources with it")
         // ONE LANGUAGE'S FAILURE IS NOT ANOTHER LANGUAGE'S (2026-12-24). Both halves used to call
         // sources.deleteRecursively() on the whole dictsource directory, so a single failed fetch left every

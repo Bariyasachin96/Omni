@@ -210,6 +210,16 @@ elif neg == "dirwipe":
     if call not in lifted:
         sys.exit("espeakunpack: EV_NEG=dirwipe found no " + call + " to replace - the app's clean-up moved again")
     lifted = lifted.replace(call, "sources.deleteRecursively()")
+elif neg == "nosourcecheck":
+    # THE CHECK REMOVED (2026-12-24). The compile is handed whatever is on disk again, so the assertion that a source
+    # at the wrong size answers SOURCES_GONE must go red - and it is the only assertion that can, because the
+    # harness's compiler is a stand-in that never opens a file. THE ENOENT ITSELF CANNOT BE REPRODUCED HERE: the
+    # native compile is replaced with 0, so with the check gone the run gets to the dictionary comparison instead of
+    # eSpeak's errno. That is the limit of this fixture, and it is written here rather than implied.
+    marker = "if (gone != null) throw SetupReason(SetupFailure.SOURCES_GONE"
+    if marker not in lifted:
+        sys.exit("espeakunpack: EV_NEG=nosourcecheck found no SOURCES_GONE throw - the check moved")
+    lifted = lifted.replace(marker, "if (false) throw SetupReason(SetupFailure.SOURCES_GONE")
 elif neg != "":
     sys.exit("espeakunpack: unknown EV_NEG " + neg)
 

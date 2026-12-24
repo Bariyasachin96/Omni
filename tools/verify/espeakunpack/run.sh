@@ -17,7 +17,10 @@
 #   * a stale version stamp unpacks the tables again and rewrites the stamp.
 #
 #   run.sh                 the tree's own assets (app/espeak/assets/piper)
-#   EV_NEG=wrongpath|skipfile|staleversion|dirwipe   break the install on purpose; each must FAIL
+#   EV_NEG=wrongpath|skipfile|staleversion|dirwipe|nosourcecheck   break the install on purpose; each must FAIL
+#   nosourcecheck removes the SOURCES_GONE check that stands between a source taken after the fetch and the ENOENT
+#   (2026-12-24). It cannot reproduce the ENOENT itself - this harness's compiler is a stand-in - only the assertion
+#   going red when the check is gone.
 #   dirwipe puts the directory-wide sources.deleteRecursively() back in place of deleteOwnSources(dir, one), which is
 #   the defect the scoped delete fixed: "the other language's source is still there after a failed fetch" must go red.
 #

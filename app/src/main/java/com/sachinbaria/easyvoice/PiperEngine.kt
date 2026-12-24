@@ -887,21 +887,16 @@ object PiperEngine {
             // the claim has to go now: the next utterance must re-select rather than
             // trust a voice whose data has just been freed (2026-12-22).
             espeakVoiceSet = null
-            // 2. The dictionary, compiled here by eSpeak NG's own compiler -- the call
-            //    `espeak-ng --compile` makes -- and checked against the manifest, so the
-            //    phone never speaks with a dictionary unlike Piper's.
+            // ARE ITS SOURCES STILL THERE? (2026-12-24). The fetch that ran before this checked them and found
+            // them; another language's install can have deleted them since - fetched, saw them present, fetched
+            // nothing, and then its own compile cleaned up after itself. Checked here, against the catalogue's own
+            // sizes, BEFORE the compiler is handed anything: a file at the wrong size counts as missing, and
+            // nothing is compared that the fetch does not already carry (no mtimes, no checksums). A path the
+            // manifest has no size for is not checked at all, so an entry it does not know still reaches the
+            // compiler and fails there, as it did before - the check cannot invent a refusal for a file it knows
+            // nothing about. Outside the dictionary branch below on purpose: it is a fact about the files, not
+            // about compiling, and it has to be checkable without a compiler.
             if (one.dict != "-") {
-                // HOW MUCH THERE WAS TO COMPILE, IN THE SAME RECORD AS A REFUSAL (2026-12-24). Tonight's
-                // COMPILE:-5:0x2 named a file that was not on disk, and the one thing that would have said
-                // whether the fetch never left it there or a clean-up took it away is how many files were in
-                // dictsource at this moment. It is a count of what the compiler was given, not a new reason
-                // code: -1 means the directory could not be listed at all, 0 means it was empty.
-                // ARE ITS SOURCES STILL THERE? (2026-12-24). The fetch that ran before this checked them and
-                // found them; another language's install can have deleted them since. Checked against the
-                // catalogue's own sizes - a file at the wrong size counts as missing, and nothing is compared
-                // that the fetch does not already carry (no mtimes, no checksums). Only languages the catalogue
-                // has a size for are checked, so an entry the manifest does not know still reaches the compiler
-                // and fails there, as it did before.
                 catalogLoaded?.let { cat ->
                     val gone = one.sources.firstOrNull { path ->
                         val need = cat.files[path] ?: return@firstOrNull false
@@ -911,6 +906,16 @@ object PiperEngine {
                     if (gone != null) throw SetupReason(SetupFailure.SOURCES_GONE, gone.substringAfterLast('/'),
                         "the sources went between the fetch and the compile: " + gone)
                 }
+            }
+            // 2. The dictionary, compiled here by eSpeak NG's own compiler -- the call
+            //    `espeak-ng --compile` makes -- and checked against the manifest, so the
+            //    phone never speaks with a dictionary unlike Piper's.
+            if (one.dict != "-") {
+                // HOW MUCH THERE WAS TO COMPILE, IN THE SAME RECORD AS A REFUSAL (2026-12-24). Tonight's
+                // COMPILE:-5:0x2 named a file that was not on disk, and the one thing that would have said
+                // whether the fetch never left it there or a clean-up took it away is how many files were in
+                // dictsource at this moment. It is a count of what the compiler was given, not a new reason
+                // code: -1 means the directory could not be listed at all, 0 means it was empty.
                 val sourcesHere = sources.list()?.size ?: -1
                 val status = PiperNative.espeakCompile((sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8),
                     one.dict.toByteArray(Charsets.UTF_8))
