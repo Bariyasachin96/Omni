@@ -1594,6 +1594,17 @@ load61=$(grep -oE 'booleanPreferencesKey\("disable_advanced_detection"\)\] \?: (
 [ -z "$f61" ] \
   && ok "#61 the advanced-detection flag starts OFF, where the store starts it and where the owner asked" \
   || bad "#61$f61"
+# --- 63. every field the scan saves survives the round trip -------------------
+# ScanMemory.Saved is what a scan writes, EngineFinder.Restored is what a new process reads it back into, and
+# applyMemory puts it on the statics. Three lists that must name the same fields. Nothing checked that they did:
+# the logging removal dropped `unread` from Restored's constructor and left a reader behind, and only the compiler
+# noticed because that reader happened to sit in the same file. A field dropped from applyMemory instead compiles
+# and silently never reaches a screen.
+if python3 tools/check/restored-fields.py; then
+  ok "#63 every field a scan saves is carried back and applied"
+else
+  bad "#63 a saved field does not survive the round trip"
+fi
 
 # --- 58. no deprecated API without a reason on record -----------------------
 # The compiler catches a deprecated call UNLESS it is suppressed, and

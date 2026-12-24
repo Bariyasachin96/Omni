@@ -939,6 +939,15 @@ object EngineFinder {
         knownVoices = restored.voices
         defaultVoiceNames = restored.defaults
         lastSavedMemory = restored.text
+        // THE UNAVAILABLE MARKS COME BACK TOO (2026-12-24, found by tools/check/restored-fields.py). A scan saves
+        // why an engine could not be used and which engine the platform bound instead; readMemory carried it in
+        // `bounds`, and applyMemory - the only thing that puts a restored memory on the statics - never read it.
+        // So a preloaded memory had the rows but not their sentences: an engine the phone would not connect to was
+        // shown as an ordinary engine until a fresh scan marked it again. The mark is compared by value, so
+        // restoring one that is already there changes nothing and logs nothing.
+        for ((pkg, why) in restored.bounds) {
+            unavailableEngines[pkg] = Unavailable(why.second, why.first.ifEmpty { null })
+        }
         scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
     }
     @JvmStatic fun applyMemoryLater(restored: Restored) { globalTimeoutHandler.post { applyMemory(restored) } }
