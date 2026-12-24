@@ -1,0 +1,58 @@
+# Reviewing a harness, or a check, or a gate
+
+Five rules, each one paid for on 2026-12-24. They are here together because they are one idea seen five ways: a
+check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did not
+measure, or that measures the neighbouring symbol, is worse than no check - it is a green you will trust.
+
+Before a harness or a check is called proven, it is reviewed against all five.
+
+## 1. Every assertion names the exact symbol it means
+
+An assertion must name the symbol it is about, and a mutation of the *neighbouring* symbol must prove it does
+nothing. If mutating the thing next door makes it fire, it was never aimed.
+
+The case: #43/#49's slices moved from `download()` to `downloadInPlace()`/`finishInstall()` with the downloader
+rewrite, and the assertions kept passing against regions that had been rearranged. When they were re-cut, each
+one was proven by mutating the region it names and watching the named line fire.
+
+## 2. A reading must name the thing that made the difference
+
+Never a summary in its place. "It differs" is not a reading; "the new arm delivers an onDone the old arm never
+delivered" is.
+
+The case: the inapplayer comparison could only say `old != new`, so a completion the old player LOST counted as a
+failure against the new one. It took reading two seeds' records - same end time, old heard 68 frames against the
+new arm's 293 - to see that the old arm had lost the head of a chunk.
+
+## 3. Every negative control names the line it mutates, and the harness fails when the mutation stops applying
+
+A negative control that controls nothing reads as proof: the file says the fault is covered, and it is not.
+
+The case: four of the eight EV_NEG controls in inapplayer each mutated a line the player no longer had, and each
+exited "changed nothing" - silently, until a guard was added that fails when a mutation does not apply. A green
+that measured nothing is at least visible once you look; a negative that controls nothing is not.
+
+## 4. An anchor must not hardcode a return type
+
+Name the type separately, or anchor on something that survives a change of answer. A change of return type must
+produce ONE named failure, not eight at once.
+
+The case: three times in one night. Invariant #49's sed anchors ended `: Boolean {`, and when the function
+started answering `SetupFailure?` both extractions came back empty and all eight sub-checks failed for one
+reason - and an empty string satisfied the "nothing of eSpeak's is called here" line. Then `: SetupFailure? {`
+did the same when the answer became `Setup?`. The anchors are `[^{]*{` now.
+
+## 5. A type change enumerates every caller and every reader by grep, and the report lists them
+
+The compile is the backstop, not the check. It catches the callers that fail to build and says nothing about a
+caller that still compiles and now reads the wrong thing.
+
+The case: for 131 (awaitLanguage answering `SetupFailure?`) every caller was enumerated - four of them, three of
+which the patch itself did not name. For 137 (the same function answering `Setup?`) the invariants and two
+planted negatives were checked and the callers were not, and app-compile went red on
+`PiperSpeakTest.kt:132: Unresolved reference 'name' on receiver of type 'PiperEngine.Setup'`. Same check, one
+patch later, skipped.
+
+That is also the shape of the worst bug of the day: the downloader that finished in three seconds and said
+nothing for twenty minutes, because nothing was watching. A caller that still compiles and reads the wrong
+thing is the same silence one layer up.
