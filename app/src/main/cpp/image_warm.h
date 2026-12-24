@@ -207,14 +207,6 @@ static ReadIn readIn(uintptr_t s, uintptr_t e) {
     return out;
 }
 
-// Advises every read-only segment of the object that contains `anyAddress`.
-// Answers how many bytes were advised (0 if nothing was).
-static size_t adviseOwnImage(const void* anyAddress) {
-    size_t advised = 0;
-    for (const Segment& g : segmentsOf(anyAddress)) advised += readIn(g.start, g.end).advised;
-    return advised;
-}
-
 // Reads back the pieces the kernel dropped. Answers how many pieces it read.
 static size_t rewarmEvicted() {
     long pageSize = sysconf(_SC_PAGESIZE);
