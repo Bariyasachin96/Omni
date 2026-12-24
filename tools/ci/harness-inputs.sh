@@ -10,6 +10,12 @@
 #
 # So there is one script and both jobs call it. The next input anyone adds goes here, once.
 set -euo pipefail
+# A STEP THAT FAILS MUST SAY WHY IN THE ANNOTATION (2026-12-25, run 51703772971). This step failed on 24ff9704 and its
+# annotation was "Process completed with exit code 1" and nothing else - the reason lives in the job log, which nobody
+# without a token can read. So a failure names the line and the command that failed, and the last lines it printed, in a
+# form the run's annotations carry. set -E so the trap also fires inside a function (pip_install's retry loop).
+set -E
+trap 'rc=$?; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
 
