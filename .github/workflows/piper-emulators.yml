@@ -348,7 +348,12 @@ jobs:
             exit 1
           fi
           if ! grep -qE '^OK \([0-9]+ tests?\)' instrument-api$api.log 2>/dev/null; then
-            echo "::error::no OK line in the instrument output for API $api"
+            # WHY, IN THE ANNOTATION (2026-12-24). "no OK line" says the test did not pass and nothing else, so the
+            # matrix that was run to answer "which API levels pass" could not say why any of them did not - the
+            # instrument's own log, which holds the assertion that failed, is a file a reader has to go and find.
+            # Run 51619176775 failed on all twelve levels with that line and no reason in any of them.
+            why=$(grep -m1 -E 'AssertionError|FAILURES!!!|Exception|error:' instrument-api$api.log 2>/dev/null | cut -c1-300)
+            echo "::error::no OK line in the instrument output for API $api${why:+ -- $why}"
             exit 1
           fi
 
