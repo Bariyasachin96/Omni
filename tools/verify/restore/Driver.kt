@@ -451,8 +451,10 @@ fun main() {
         check("S25 the restore logs how long its init took",
             EasyVoiceLogger.lines.any { it.contains("answered after 1200 ms") }, "lines=${EasyVoiceLogger.lines}")
     }
-    // S26 (2026-12-24, TalkBack's MAX_TTS_FAILURES): three clients that cannot answer is an ENGINE that is wedged.
-    // The engine is not asked for a fourth; the language is spoken elsewhere, and the log says why.
+    // S26 (2026-12-24, TalkBack's MAX_TTS_FAILURES, and the owner's rule on top of it): three clients that cannot
+    // answer is an ENGINE THAT HAS NOT ANSWERED - which is exactly when the rebuild is the ask, so it is asked for
+    // rather than never. What the guard refuses is an engine that HAS answered since the release, because cycling a
+    // connection that works is the thing worth avoiding. The log still says which engine it is and why.
     scenario {
         val s = fresh(); val w = ready(s)
         repeat(3) { i ->
@@ -465,12 +467,22 @@ fun main() {
         }
         check("S26 three failed clients mark the engine wedged", w.wedged && w.failedBuilds == 3,
             "failed=${w.failedBuilds} wedged=${w.wedged}")
-        check("S26 a wedged engine is not asked for another client", s.releasedEngineRefusesRebuild(w.rawPkg))
+        check("S26 a wedged engine is still asked for a client: it has not answered",
+            !s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
         check("S26 and the log says the engine is wedged and something outside us holds it",
             EasyVoiceLogger.lines.any { it.contains("the engine itself is wedged") }, "lines=${EasyVoiceLogger.lines.size}")
-        // an engine that speaks is not a wedged engine any more
+        // A CLIENT BUILT ON A COLD INSTANCE IS NOT A REASON TO STOP ASKING (owner, 2026-12-24)
+        w.newClientAfterRelease = true
+        check("S26 a client built since the release, on an engine that has not answered, does not refuse the ask",
+            !s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
+        // AN ENGINE THAT ANSWERED IS NOT CYCLED AGAIN
+        w.answered = true
+        check("S26 an engine that answered since the release is not cycled again",
+            s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
+        // and a sound is an answer: the failed builds are history
         w.failedBuilds = 0; w.wedged = false
-        check("S26 an engine that answers is asked again", !s.releasedEngineRefusesRebuild(w.rawPkg))
+        check("S26 a sound clears the failed builds, and the engine is still refused while it answers",
+            s.releasedEngineRefusesRebuild(w.rawPkg) && !w.wedged)
     }
     println(if (bad == 0) "ALL RESTORE SCENARIOS PASS" else "$bad FAILED")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)

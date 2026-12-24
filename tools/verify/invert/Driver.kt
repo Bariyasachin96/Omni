@@ -112,6 +112,9 @@ class Svc {
         // A CLIENT HAS BEEN BUILT SINCE THE RELEASE (2026-12-24): the release's own answer, and the only thing
         // that may refuse the next rebuild. See releasedEngineRefusesRebuild.
         @Volatile var newClientAfterRelease: Boolean = false
+        // THE ENGINE'S LAST ANSWER (2026-12-24, the owner's 1227 log): the app's field, in the fake, because the
+        // lifted refusal reads it. "Answering" is a voice list or a setLanguage SUCCESS, never a connection.
+        @Volatile var answered: Boolean = false
         // THE FAILED EPISODE (2026-12-24): the app's fields, in the fake, because the lifted release and the lifted
         // refusal read them. FAILED_BUILDS_MAX is the app's companion constant, restated below.
         @Volatile var failedBuilds: Int = 0
@@ -348,12 +351,17 @@ fun main() {
         expect("S31 and counts it as a failed build", w.failedBuilds == 1, "failed=${w.failedBuilds}")
         expect("S31 the engine is NOT restored", s.restores.isEmpty(), "restores=${s.restores}")
     }
-    run {   // S31b: the rebuild after a release is permitted, and a second ask is refused
+    run {   // S31b: the rebuild after a release is permitted, and a second ask is refused once the engine ANSWERS
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
         s.refused(w, -2)
         expect("S31b the rebuild after a release is permitted", !s.releasedEngineRefusesRebuild(A))
         w.newClientAfterRelease = true
-        expect("S31b a second ask on the same engine is refused", s.releasedEngineRefusesRebuild(A))
+        // THE PREMISE, TESTED (owner, 2026-12-24): a client built on an engine that has NOT answered is not a
+        // reason to refuse the ask - that is the 21 refusals in his log, on an engine listing 0 voices.
+        expect("S31b a client built on a COLD instance does not refuse the next ask",
+            !s.releasedEngineRefusesRebuild(A), "answered=${w.answered}")
+        w.answered = true
+        expect("S31b a second ask on the same engine is refused once it has ANSWERED", s.releasedEngineRefusesRebuild(A))
     }
     run {   // S31c: a new release re-opens the question
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
@@ -382,7 +390,10 @@ fun main() {
         }
         expect("S32 three failed clients wedge the engine", w.wedged && w.failedBuilds == 3,
             "failed=${w.failedBuilds} wedged=${w.wedged}")
-        expect("S32 a wedged engine is not asked again", s.releasedEngineRefusesRebuild(A))
+        // A WEDGED ENGINE IS A COLD ONE (owner, 2026-12-24: "being left open must not mean never restored"), so
+        // the rebuild is asked for rather than never.
+        expect("S32 a wedged engine is asked again: it has not answered",
+            !s.releasedEngineRefusesRebuild(A), "answered=${w.answered}")
         expect("S32 and the log says the engine is wedged and something outside us holds it",
             EasyVoiceLogger.lines.any { it.contains("the engine itself is wedged") }, "lines=${EasyVoiceLogger.lines.size}")
     }

@@ -914,7 +914,12 @@ printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | gr
 # the backstop: three clients that cannot answer is a wedged engine, said in the log
 printf '%s\n' "$code" | grep -q 'private const val FAILED_BUILDS_MAX = 3' || f39="$f39 no-failed-build-limit;"
 printf '%s\n' "$code" | grep -q 'w.failedBuilds++' || f39="$f39 a-failed-client-is-not-counted;"
-printf '%s\n' "$code" | grep -q 'if (wrapper.wedged) return true' || f39="$f39 a-wedged-engine-is-asked-again;"
+# A COLD ENGINE IS STILL ASKED FOR A CLIENT (owner, 2026-12-24, his 1227 log: 21 restores refused on an engine
+# that had listed 0 voices and refused every setLanguage for forty minutes). The guard may refuse only an engine
+# that has ANSWERED - a voice list, or a setLanguage SUCCESS - so the mechanical rule is that its answer is
+# `wrapper.answered`, and that `wedged` no longer refuses on its own.
+printf '%s\n' "$code" | grep -q 'return wrapper.answered' || f39="$f39 the-guard-does-not-ask-whether-the-engine-answered;"
+printf '%s\n' "$code" | grep -q 'if (wrapper.wedged) return true' && f39="$f39 a-cold-engine-is-refused-on-its-failed-builds;"
 printf '%s\n' "$code" | grep -q 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
 [ -z "$f39" ] \
   && ok "#39 nothing of ours holds another app's engine alive; a failed engine is replaced and then reported" \

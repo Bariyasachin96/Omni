@@ -98,10 +98,10 @@ body += "\n" + sites
 NEGS = {
     # the release fires again on the same engine (2026-12-24): S31b must fail
     # the release trusts the flag instead of performing itself (2026-12-24): S31b must fail
-    # the release refuses the rebuild that follows it, which is the other half of the cure (2026-12-24, his 1216
-    # log): S32 must fail
-    "refusesalways": [("        if (wrapper.wedged) return true\n        return wrapper.newClientAfterRelease",
-                       "        if (wrapper.wedged) return true\n        return true")],
+    # the guard refuses every rebuild again, which is the other half of the cure and the 21 refusals in his 1227
+    # log (2026-12-24): S31b's first ask and S32 must fail
+    "refusesalways": [("        if (!wrapper.newClientAfterRelease) return false\n        return wrapper.answered",
+                       "        return true")],
     # the release leaves a shut client on the wrapper and the language speaks into it: S32 must fail
     "noclientreset": [("            w.tts = null; w.forgetClientState(); w.state = -1\n", "")],
     # a second release does not re-open the rebuild question: S32 must fail

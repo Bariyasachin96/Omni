@@ -648,7 +648,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 move the failed engine to the back of the list). Counted from events, never from a clock.
         @Volatile var releaseWanted: Boolean = false
         @Volatile var failedBuilds: Int = 0
+        //                 `wedged` IS A DESCRIPTION NOW, NOT A REFUSAL (owner, 2026-12-24). Three clients that could
+        //                 not answer is evidence that the engine is COLD, and cold is the one state where the rebuild
+        //                 has to keep being asked for, so it no longer refuses anything (see
+        //                 releasedEngineRefusesRebuild). It is still counted, still logged, and still cleared by a
+        //                 sound (onStart).
         @Volatile var wedged: Boolean = false
+        //   answered      THE ENGINE'S LAST ANSWER, as EVIDENCE rather than as a connection (owner, 2026-12-24, his
+        //                 1227 log). "Answering" has exactly two proofs: setLanguage returned SUCCESS, or the client
+        //                 LISTED VOICES. The two opposite proofs are a refusal (-2) and an empty list, and either of
+        //                 them makes the engine COLD whatever else is true about its connection. For forty minutes
+        //                 his Google gave both while this file called it "connected and answering", kept the client,
+        //                 and then refused the restore that asks again - 21 times. Set where an answer is actually
+        //                 read (languageLoaded, setLanguageFailed, setVoiceFailed, clientListsNoVoices, speakRefused,
+        //                 onStart), and NOT cleared by forgetClientState: the question is about the engine INSTANCE
+        //                 the release let go of, and a new client on that instance does not change what the engine
+        //                 last answered.
+        @Volatile var answered: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
         // setLanguageFailed. See docs/CODE_NOTES.md.
@@ -1094,11 +1110,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // release exists to ask. The release's own answer is the flag on the wrapper: a client has been built since.
     private fun releasedEngineRefusesRebuild(pkg: String): Boolean {
         val wrapper = wrapperFor(pkg) ?: return false
-        // A WEDGED ENGINE IS NOT ASKED AGAIN (2026-12-24, TalkBack's own rule). Three clients built and then found
-        // unable to answer is the evidence that the engine, not the client, is the fault; a fourth would be the same
-        // question. The language goes to another engine (switchToAlternative) and the log says why.
-        if (wrapper.wedged) return true
-        return wrapper.newClientAfterRelease
+        // THE GUARD ASKS THE QUESTION IT ALWAYS MEANT TO ASK (owner, 2026-12-24, his 1227 log). Its premise was that
+        // "the same instance is still answering", and it never tested the answer: a client that exists and is bound
+        // was taken for an engine that answers. On his phone that client listed 0 voices and refused setLanguage for
+        // forty minutes, and this guard refused the restore that asks again 21 times, each refusal repeating the
+        // claim that the engine was answering. A connection is not an answer; EngineWrapper.answered is, and it is
+        // the engine's own two proofs - a voice list, or a setLanguage SUCCESS. So the guard refuses only when a
+        // client has been built since the release AND the engine has answered since: cycling a connection that
+        // answers is the thing worth avoiding, and cycling one that does not answer is the ask itself.
+        //
+        // A WEDGED ENGINE IS THE CLEAREST CASE OF THE OTHER SIDE (owner, 2026-12-24: "being left open must not mean
+        // never restored"). Three clients built and none of them able to answer is evidence that the engine is COLD,
+        // which is exactly when the rebuild is the one thing that asks the system for it. So `wedged` no longer
+        // refuses here; it is counted and logged, and it is not a reason to stop asking.
+        if (!wrapper.newClientAfterRelease) return false
+        return wrapper.answered
     }
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
         // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used
@@ -1137,10 +1163,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 w.wedged = true
                 // THE TRUTH, IN THE LOG HE WILL READ (owner via main, 2026-12-24): a client cannot force another
                 // app's process to die, so when the engine keeps answering with nothing, something outside Easy
-                // Voice is keeping it alive, and the honest answer is another engine, not another rebuild.
+                // Voice is keeping it alive. That is a fact about the engine, not a reason to stop asking for it: the
+                // rebuild still happens (releasedEngineRefusesRebuild), and this language is moved to another engine
+                // where one can take it.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + w.failedBuilds + " clients have been built and" +
                     " none of them could answer -- the engine itself is wedged, and something outside Easy Voice is" +
-                    " keeping its process alive. It is not asked again; this language is spoken on another engine.")
+                    " keeping its process alive. It is asked for a client again rather than never - a cold engine is" +
+                    " not a reason to stop asking - and this language goes to another engine when one can take it.")
             }
         }
         return true
@@ -1184,7 +1213,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
         val voices = try { wrapper.tts?.voices } catch (_: Exception) { null } ?: return false
-        if (voices.isNotEmpty()) { wrapper.voicesSeen = true; return false }
+        if (voices.isNotEmpty()) { wrapper.voicesSeen = true; wrapper.answered = true; return false }
+        // IT LISTED NOTHING: the opposite of an answer, and the same rule (EngineWrapper.answered).
+        wrapper.answered = false
         return true
     }
     // THE EPISODE'S RESTORE, BOUGHT BY EVIDENCE (G2/G3, 2026-12-23). One place, because there are TWO shapes
@@ -1215,6 +1246,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
+        // IT ANSWERED: setLanguage returned SUCCESS, which is one of the two proofs (EngineWrapper.answered). The
+        // list read below is the other, and the later of the two wins - a client that answers SUCCESS and lists
+        // NOTHING is the stale client, not an engine that answered.
+        wrapper.answered = true
         wrapper.currentVoiceKnown = false
         wrapper.namedBy = 0
         wrapper.appLoaded = appLoaded
@@ -1278,6 +1313,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }
             val voices = try { client?.voices } catch (_: Exception) { null }
             val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
+            // THE ENGINE'S ANSWER, RECORDED WHERE IT IS READ (owner, 2026-12-24). This is the read that says whether
+            // the engine answered - a voice list - or refused: -2 or an empty list is COLD, and the restore guard
+            // asks exactly this (EngineWrapper.answered). A list that could not be read is neither.
+            wrapper.answered = voices != null && voices.isNotEmpty()
             val engineSays = "isLanguageAvailable = " + available +
                 ", voices = " + (voices?.size?.toString() ?: "null (no connection)") +
                 (if (forLang != null) ", for this language = " + forLang else "")
@@ -1411,24 +1450,47 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // since the scan). The same test as setLanguageFailed tells them apart:
     // a client that still answers getVoices() through its own engine is kept,
     // because a restore cannot give an engine a voice it does not have.
-    // True when the client is connected and answering -- kept, the voice merely
-    // refused -- and false when it was found dead (its restore is asked for).
+    // True when the ENGINE ANSWERED - it listed voices - and only the name was
+    // refused: the client is kept. False when it has not answered: a client with no
+    // connection is dead and its restore is asked for, and one that lists NO voices
+    // is a cold engine, which is let go of so the system can build it fresh.
     private fun setVoiceFailed(wrapper: EngineWrapper, voice: android.speech.tts.Voice, result: Int?): Boolean {
-        // THE RETURN VALUE IS THE ANSWER, AND THE getVoices() READ THAT USED TO DECIDE THIS IS GONE (2026-12-23).
-        // Read in AOSP rather than assumed: setVoice passes LANG_NOT_SUPPORTED as runAction's errorResult, so a
-        // client that is gone answers -2, while ERROR (-1) can only come back from the engine's own loadVoice
-        // refusing that name. The old code marshalled the client's whole voice list to ask a question the return
-        // value had already answered - the most expensive call in this class, on the path that runs when an
-        // engine is already misbehaving.
+        // A REFUSAL IS NOT AN ANSWER (owner, 2026-12-24, his 1227 log). This used to read the return value as the
+        // answer - "the engine answered and refused this name" - and then KEEP the client on that word. His log has
+        // "setVoice(hi-IN-language) = -1 (the engine answered and refused this name)" followed immediately by
+        // "is connected and answering -- kept, not restored", and 2 ms later the same client answered
+        // "isLanguageAvailable = -2, voices = 0". AOSP says why a -1 cannot be read that way: setVoice passes
+        // LANG_NOT_SUPPORTED as runAction's errorResult, so a client that is gone answers -2, and ERROR (-1) comes
+        // back from the engine refusing that name OR from an engine with no voices to load - the cold Google in that
+        // very log. So the answer is read the way setLanguageFailed reads it: the voice list. One read, on a path
+        // that has already failed, never per utterance - INVARIANT #32 names this function as one of the places
+        // allowed to ask. What it answers is recorded on the wrapper (EngineWrapper.answered), which is what the
+        // restore guard asks.
         val client = wrapper.tts
-        val answered = result != null && result >= TextToSpeech.ERROR
+        val returned = result != null && result >= TextToSpeech.ERROR
+        val voices = try { client?.voices } catch (_: Exception) { null }
+        val answered = voices != null && voices.isNotEmpty()
+        wrapper.answered = answered
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
-            (if (answered) " (the engine answered and refused this name)" else " (no client answered)"))
+            (if (returned) "; the engine refused this name" else "; no client answered") +
+            "; engine says voices = " + (voices?.size?.toString() ?: "null (no connection)"))
         try {
             if (answered && client != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored")
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not" +
+                    " restored (it listed " + (voices?.size ?: 0) + " voices)")
                 return true
+            }
+            // COLD, SO THE SAME ACTION setLanguageFailed TAKES (owner, 2026-12-24: one rule, applied everywhere). An
+            // engine that lists no voices has not answered, and the answer to a cold engine is to let go of the
+            // client we hold so the system can build it fresh - not to keep it, and not to restore over the
+            // connection we never dropped. releaseHeldEngine defers itself when this engine is holding the sentence
+            // he is hearing, and the deferred release is performed by endSynthesis.
+            if (client != null && voices != null && voices.isEmpty() &&
+                isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
+                releaseHeldEngine(wrapper.rawPkg, "setVoice(" + voice.name + ") refused and the engine lists NO" +
+                    " voices at all (voices = 0)")
+                return false
             }
         } catch (_: Throwable) {}
         clientIsDead(wrapper, "setVoice failed and the engine does not answer")
@@ -1471,6 +1533,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             if (wrapper.tts !== client || wrapper.state != 2) return
             val voices = try { client.voices } catch (_: Exception) { null }
+            // THE ENGINE'S ANSWER, RECORDED (owner, 2026-12-24): a voice list is one, nothing back is not.
+            wrapper.answered = voices != null && voices.isNotEmpty()
             if (voices != null && isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 // A SENTENCE THAT DID NOT SPEAK IS THE PLAINEST EVIDENCE OF A STALE CLIENT (owner, 2026-12-23: "whatever
                 // happens ... the client should restore again, meaning refresh again"; and his phone: "Hindi does not
@@ -1706,7 +1770,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             choseByItsOwnName = true
                             wrapper.localeSet = true; wrapper.loadSucceeded(recordedVoice.locale); wrapper.currentVoice = recordedVoice; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
                             wrapper.voicePath = "by the engine's own default name"
-                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 4: " + recordedVoice.name + " (the engine's own default for " + locale + ") res=" + setVoiceResult }
+                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "setVoice(" + recordedVoice.name + ") = " + setVoiceResult + "; the engine's own default for " + locale }
                         } else if (!setVoiceFailed(wrapper, recordedVoice, setVoiceResult)) {
                             // The client is gone; setLanguage cannot be asked of it either.
                             choseByItsOwnName = true
@@ -1763,12 +1827,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         matchedAVoice = true
                         wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale); wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = if (exact) 2 else 1; wrapper.appLoaded = exact
                         wrapper.voicePath = "by name"
-                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name + " res=" + setVoiceResult }
+                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "setVoice(" + voiceObj.name + ") = " + setVoiceResult + "; a named voice from the scan" }
                     } else matchedAVoice = !setVoiceFailed(wrapper, voiceObj, setVoiceResult)
                 }
                 if (!matchedAVoice && (otherNamedVoice || !(if (nameOwed) localeMatchesParams(locale, paramsLocale!!) else localeMatches(locale, curLocale)))) {
                     val setLangResult = wrapper.tts?.setLanguage(locale)
-                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, exact); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3: " + locale + " res = " + setLangResult + " " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
+                    if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, exact); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "setLanguage(" + locale + ") = " + setLangResult + "; on " + wrapper.tts.toString() } } else setLanguageFailed(wrapper, locale, setLangResult)
                 }
             }
             wrapper.locale = locale; wrapper.voiceName = effectiveVariant
@@ -2016,7 +2080,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val setVoiceResult = try { wrapper.tts?.setVoice(voiceObj) } catch (_: Exception) { null }
             if (setVoiceResult != null && setVoiceResult >= TextToSpeech.SUCCESS) {
                 wrapper.voicePath = "by name"
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 2: " + voiceObj.name }
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "setVoice(" + voiceObj.name + ") = " + setVoiceResult + "; a named voice from the scan" }
                 wrapper.currentVoice = voiceObj; wrapper.currentVoiceKnown = true; wrapper.namedBy = 1; wrapper.appLoaded = false
                 wrapper.locale = voiceObj.locale; wrapper.voiceName = effectiveVariant; wrapper.localeSet = true; wrapper.loadSucceeded(voiceObj.locale)
                 return
@@ -2025,7 +2089,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         if (wrapper.namedBy == 2 || !localeMatches(locale, engineLocale)) {
             val setLangResult = wrapper.tts?.setLanguage(locale)
-            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, false); wrapper.locale = locale; wrapper.voiceName = locale.variant; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 3" } } else setLanguageFailed(wrapper, locale, setLangResult)
+            if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) { languageLoaded(wrapper, locale, false); wrapper.locale = locale; wrapper.voiceName = locale.variant; EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "setLanguage(" + locale + ") = " + setLangResult } } else setLanguageFailed(wrapper, locale, setLangResult)
         }
     }
 
@@ -2598,8 +2662,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val released = releasedInstance.containsKey(pkg)
         if (releasedEngineRefusesRebuild(pkg)) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- a client" +
-                " has already been built on the engine instance the release let go of and the same instance is still" +
-                " answering: asking again would only cycle the connection that was dropped")
+                " has already been built on the engine instance the release let go of and that engine has ANSWERED" +
+                " since (it listed voices, or setLanguage returned SUCCESS): asking again would only cycle a" +
+                " connection that works")
             return
         }
         if (released) {
@@ -5232,6 +5297,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             wrapper.failedBuilds = 0; wrapper.wedged = false
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " spoke: it is not a wedged engine any more")
                         }
+                        // AND IT HAS ANSWERED: the plainest proof there is, and the restore guard's question. Not
+                        // gated on the utterance, for the same reason the reset above is not.
+                        wrapper.answered = true
                         if (id != expectedId) return
                         // No callback.start() here any more: see finishCallback.
                         // The engine has begun audio, so the whole of this chunk is

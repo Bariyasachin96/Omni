@@ -2065,6 +2065,14 @@ own answers (onEngineProcessGone), the failed-build counter that marks an engine
 cannot answer, and the log line that says so. `invariants.sh` #39 checks the absence of the start, the bind and
 the ServiceConnection, and the presence of those three.
 
+**A wedged engine is still asked for a client (2026-12-24).** `releasedEngineRefusesRebuild` refuses only an engine
+that has ANSWERED since the release - a voice list, or a `setLanguage` SUCCESS, recorded on the wrapper as
+`answered` - because a cold engine is exactly the case where the rebuild is the ask, and cycling a connection that
+works is the only thing the guard is there to prevent. The owner's 1227 log is why: after the cold-engine fix spoke
+Hindi three times, Google went cold again, and the guard refused 21 restores over the next two minutes on a client
+that had listed 0 voices and refused every `setLanguage`, each refusal claiming the engine was "still answering".
+Three failed clients still mark the engine `wedged` and still log it; they no longer stop the ask.
+
 Owner, 2026-12-03: *"update ke bad Google TTS Nahin bola ... ek hi bar Mein vah zero Dikhai Hi Na ... working zero
 Mein Aisa Hona Hi Nahin chahie"* -- and, the same day, Clear all on OnePlus leaving the phone silent.
 
