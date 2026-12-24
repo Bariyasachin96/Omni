@@ -1,6 +1,7 @@
 package com.sachinbaria.easyvoice.sender
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import android.os.Bundle
 import android.util.AtomicFile
@@ -70,7 +71,8 @@ class SenderActivity : ComponentActivity() {
 // (android.util.AtomicFile: a failed write never leaves half a key).
 object KeyFile {
     private const val NAME = "service-account.json"
-    private const val MAX_BYTES = 64 * 1024
+    // One number for the cap, shared with the reader that enforces it (KeyBytes).
+    private const val MAX_BYTES = KeyBytes.MAX
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, NAME))
 
@@ -119,8 +121,21 @@ object KeyFile {
     // Read, checked to be a usable key (ServiceAccount.parse builds the private
     // key), then kept.
     fun import(ctx: Context, uri: Uri): ServiceAccount {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalArgumentException("it could not be read")
-        require(bytes.size <= MAX_BYTES) { "it is too large for a key" }
+        // THE DECLARED SIZE WHEN THERE IS ONE, AND A READ THAT CANNOT PASS THE CAP EITHER WAY
+        // (2026-12-24). openAssetFileDescriptor answers the length of a file the provider really
+        // has, which lets an oversized pick be refused without opening it; UNKNOWN_LENGTH (-1)
+        // and a wrong answer are both possible, so the read below counts for itself
+        // (KeyBytes.readAtMost). At most MAX_BYTES plus one 8 KiB buffer of a stream that lies
+        // about its length is ever held, and nothing here trusts the provider's number for that.
+        val declared = try {
+            ctx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                ?: AssetFileDescriptor.UNKNOWN_LENGTH
+        } catch (ex: Exception) {
+            AssetFileDescriptor.UNKNOWN_LENGTH
+        }
+        require(declared <= MAX_BYTES) { "it is too large for a key" }
+        val bytes = ctx.contentResolver.openInputStream(uri)?.use { KeyBytes.readAtMost(it) }
+            ?: throw IllegalArgumentException("it could not be read")
         val account = ServiceAccount.parse(bytes.decodeToString())
         val f = file(ctx)
         val out = f.startWrite()

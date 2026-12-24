@@ -1500,7 +1500,9 @@ A56=app/src/main/java/com/sachinbaria/easyvoice/Announcements.kt
 S56=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 B56=app/build.gradle.kts
 F56=sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt
+SA56=sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt
 SM56=sender/src/main/AndroidManifest.xml
+{ grep -q 'KeyBytes.readAtMost(it)' $SA56 && ! grep -q 'openInputStream(uri)?.use { it.readBytes() }' $SA56; } || f56="$f56 the-picked-key-is-read-without-a-bound;"
 grep -A2 'android:name="com.google.firebase.provider.FirebaseInitProvider"' $M56 | hasp 'tools:node="remove"' || f56="$f56 firebase-starts-with-the-process;"
 grep -A3 'android:name=".AnnouncementService"' $M56 | hasp 'com.google.firebase.MESSAGING_EVENT' || f56="$f56 no-announcement-service;"
 grep -q 'android:name="firebase_messaging_installation_id_enabled" android:value="true"' $M56 || f56="$f56 not-registered-by-installation-id;"

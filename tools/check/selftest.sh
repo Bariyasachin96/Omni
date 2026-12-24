@@ -294,6 +294,8 @@ run "#51 the APK is replaced without comparing its bytes" "#51" \
     "sed -i 's/    assert a.read(n) == b.read(n), n + \": bytes changed\"/    pass/' tools/ci/zopfli-apks.sh"
 run "#51 the APKs are recompressed after the signature check" "#51" \
     "perl -0pi -e 's/(      - name: Recompress the APKs with Zopfli and sign them again\n.*?\n.*?\n.*?\n.*?\n.*?\n)//s; s/(      - name: Publish APK to GitHub Release)/      - name: Recompress the APKs with Zopfli and sign them again\n        run: bash tools\/ci\/zopfli-apks.sh EasyVoice-x.apk\n\n\1/' .github/workflows/build.yml"
+run "#56 the picked key is read without a bound" "#56" \
+    "sed -i 's/ctx.contentResolver.openInputStream(uri)?.use { KeyBytes.readAtMost(it) }/ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }/' sender/src/main/java/com/sachinbaria/easyvoice/sender/SenderActivity.kt"
 run "#56 Firebase starts with the process again" "#56" \
     "perl -0pi -e 's/(android:name=\"com.google.firebase.provider.FirebaseInitProvider\"\\s*android:authorities=\"[^\"]*\")\\s*tools:node=\"remove\"/\\1/' app/src/main/AndroidManifest.xml"
 run "#56 the service starts announcements in onCreate too" "#56" \
