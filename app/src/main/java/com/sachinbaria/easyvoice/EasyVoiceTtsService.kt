@@ -1478,7 +1478,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (answered && client != null &&
                 isSameEnginePkg(EngineFinder.boundEngineOf(client, wrapper.rawPkg), wrapper.rawPkg)) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not" +
-                    " restored (it listed " + (voices?.size ?: 0) + " voices)")
+                    " restored (it listed " + voices.size + " voices)")
                 return true
             }
             // COLD, SO THE SAME ACTION setLanguageFailed TAKES (owner, 2026-12-24: one rule, applied everywhere). An
