@@ -13,11 +13,19 @@ def code_of(line):
     line = re.sub(r"'(?:\\.|[^'\\])'", "''", line)
     return line.split('//')[0]
 
-def function(name):
+def function(name, args=None):
     pat = re.compile(r'^\s*(?:@JvmStatic\s+)?(?:private\s+)?(?:@JvmStatic\s+)?fun\s+' + re.escape(name) + r'\s*\(')
     starts = [i for i, l in enumerate(lines) if pat.match(l)]
+    # TWO FUNCTIONS CAN SHARE A NAME, AND THEN THE SIGNATURE DECIDES WHICH ONE THIS IS (2026-12-24). The
+    # downloader patch (99) added `finished(rows: List<Row>?): Row?` beside the file helper
+    # `finished(ctx: Context, key: String): Boolean`, and this generator stopped - correctly - rather than lifting
+    # one of them. Picking by position would have been the quiet way to be wrong: the helper is the one this harness
+    # is about (it is listed beside deleteUnfinished, which asks the same question), so the ARGUMENTS name it, and a
+    # future change that moves either one stops here again instead of lifting the wrong body.
+    if args is not None:
+        starts = [i for i in starts if re.search(r'fun\s+' + re.escape(name) + r'\s*\(\s*' + re.escape(args), lines[i])]
     if len(starts) != 1:
-        sys.exit("gen.py: fun %s found %d times" % (name, len(starts)))
+        sys.exit("gen.py: fun %s%s found %d times" % (name, "" if args is None else "(" + args + ")", len(starts)))
     out, paren, brace, j = [], 0, 0, starts[0]
     while True:
         out.append(lines[j])
@@ -44,8 +52,10 @@ parts = [
     declaration(r'^\s*private val filesLock ='),
 ]
 for name in ['root', 'voicesDir', 'voiceDir', 'modelFile', 'configFile', 'markerFile', 'encoderFile',
-             'decoderFile', 'splitInfoFile', 'splitInfo', 'finished', 'deleteUnfinished']:
+             'decoderFile', 'splitInfoFile', 'splitInfo', 'deleteUnfinished']:
     parts.append(function(name))
+# THE FILE HELPER, NOT THE DOWNLOADER'S ROW PICKER: see function() above.
+parts.append(function('finished', 'ctx: Context, key: String'))
 reg = [l for l in lines if 'synchronized(filesLock) { downloadsFlow.update' in l]
 if len(reg) != 1:
     sys.exit("gen.py: the download's registration line found %d times" % len(reg))
