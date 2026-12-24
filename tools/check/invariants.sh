@@ -270,9 +270,36 @@ guarded=1
 sig=$(grep -n "override fun onSynthesizeText(" "$KT/EasyVoiceTtsService.kt" | head -1 | cut -d: -f1)
 if [ -z "$sig" ]; then guarded=0
 else
-  body=$(sed -n "${sig},$((sig+9))p" "$KT/EasyVoiceTtsService.kt")
+  # THE GUARD IS LOOKED FOR WHEREVER IT SITS IN THE METHOD (2026-12-24). This read the ten lines after the
+  # signature. The tracing layer added three lines at the top of onSynthesizeText - mayAwaitEngine.set(true),
+  # Trace.beginUtterance() and a Trace.note block - so the delegate and the catch moved to 4285 and 4286, and the
+  # check called a method that still guards itself unguarded: the tip's own gate went red on correct code. The body
+  # is taken to its closing brace instead. A window is a bet on how long a method is, and this one lost.
+  body=$(awk -v s="$sig" 'NR>=s { o+=gsub(/\{/,"{"); c+=gsub(/\}/,"}"); print; if (o>0 && c>=o) exit }' "$KT/EasyVoiceTtsService.kt")
   echo "$body" | grep -q "onSynthesizeTextImpl" || guarded=0
   echo "$body" | grep -q "catch (ex: Throwable)" || guarded=0
+  # AND THE DELEGATE IS THE FIRST THING THAT CAN THROW (2026-12-24). Presence is not the property: onSynthesizeText
+  # ran `boostSynthesisThread()` BEFORE the try, and a throw there kills the process on the one entry point where
+  # that is fatal. The ten-line window this check used never saw it, because the delegate and the catch were both
+  # inside the window. So the statements before the delegate are checked against a list, and the list is written out
+  # here - each entry with the reason it cannot throw - rather than matched as a pattern that happens to pass:
+  #
+  #   mayAwaitEngine.set(true)      a ThreadLocal set: stores the value, allocates nothing, calls nothing
+  #   Trace.beginUtterance()        the tracing layer's own contract is that it never throws (Trace.kt: "tracing
+  #   Trace.note(...) { ... }        must not be the reason the phone has no voice"); its entry points read one
+  #                                 volatile flag before they do anything
+  #   synthesizingNow = true        a field assignment on this instance
+  #
+  # Anything else before onSynthesizeTextImpl is a statement that could escape the guard, and the check names it.
+  guardwhy=""
+  # Only what runs BEFORE THE TRY can escape the guard; a statement inside it is guarded, which is the whole point.
+  before=$(echo "$body" | sed 's://.*::' | awk '/try \{/{exit} {print}')
+  offenders=$(echo "$before" | grep -vE '^[[:space:]]*$' |
+              grep -vE '^[[:space:]]*(override fun onSynthesizeText\(|mayAwaitEngine\.set\(true\)|synthesizingNow = true|try \{|\}|Trace\.beginUtterance\(\)|Trace\.note\(|")' || true)
+  if [ -n "$offenders" ]; then
+    guarded=0
+    guardwhy=$(echo "$offenders" | head -1 | sed 's/^ *//')
+  fi
 fi
 # onStop must release in a finally.
 grep -A 200 "override fun onStop() {" "$KT/EasyVoiceTtsService.kt" \
@@ -285,7 +312,7 @@ sed -n '/private fun onEngineProcessGone(pkg: String) {/,/^    }/p' "$KT/EasyVoi
 if [ "$guarded" = 1 ]; then
   ok "#27 the framework entry points on the speaking path cannot let a Throwable escape"
 else
-  bad "#27 a framework entry point on the speaking path lost its guard (a throw there silences the phone)"
+  bad "#27 a framework entry point on the speaking path lost its guard (a throw there silences the phone)${guardwhy:+ -- $guardwhy runs before the delegate, outside the guard}"
 fi
 
 # --- 18. a heading is a plain Text; never give a Text a contentDescription ---
