@@ -68,4 +68,9 @@ pip_install modelfmt -r tools/verify/modelfmt/requirements.txt
 # runner, and nothing noticed until patch 128 stopped that harness dying at its own grep - the red then read
 # "the measurement needs numpy (pip install numpy)" for Android API 31 and again for API 30. One package away is
 # not "cannot see": it is installed here, and audioemit only reports cannot-see if this failed.
-pip_install numpy numpy
+# PINNED (2026-12-24). audioemit's measurement is a number, and a number computed by whatever numpy the runner happens
+# to install is a number that can move without a commit: on run 51632665154 both API levels failed on the runner while
+# both passed on a developer box, and the first suspect is the version - this installs the one the measurement was
+# calibrated against (2.2.6, the box where audioemit passes), and a change to that line is a change to what the harness
+# measures, so it belongs in a commit with a reason.
+pip_install numpy numpy==2.2.6
