@@ -72,7 +72,7 @@ class ChunkJoiner(private val chunks: MutableList<TextChunk>) {
     fun separate(chunk: TextChunk) { chunks.add(chunk); last = null }
 }
 class EasyVoiceTtsService : TextToSpeechService() {
-    private val enginePool = ArrayList<EngineWrapper>()
+    private val enginePool = java.util.concurrent.CopyOnWriteArrayList<EngineWrapper>()
     // THE SERVICE'S ONE MAIN-LOOPER HANDLER (2026-09-23). There were three --
     // the init walk's, onMainThread's and the restores' -- plus a new Handler
     // built for every chunk spoken, all on the same looper. One does all of it;
@@ -111,8 +111,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun engineIsStarting(rawPkg: String): Boolean {
         val norm = normPkg(rawPkg)
-        for (index in 0 until enginePool.size) {
-            val wrapper = enginePool[index]
+        for (wrapper in enginePool) {
             if (wrapper.pkg == norm) return wrapper.state == 0 || wrapper.state == 1
         }
         return false
@@ -123,8 +122,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // Fast path: once every engine has answered there is nothing to wait for.
         var anyStarting = false
         try {
-            for (index in 0 until enginePool.size) {
-                val state = enginePool[index].state
+            for (wrapper in enginePool) {
+                val state = wrapper.state
                 if (state == 0 || state == 1) { anyStarting = true; break }
             }
         } catch (_: Throwable) { anyStarting = true }
@@ -141,8 +140,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             while (!destroyed && generation == synthesisGeneration && !isStopped && !isFlushed) {
                 var settling = false
                 try {
-                    for (index in 0 until enginePool.size) {
-                        val wrapper = enginePool[index]
+                    for (wrapper in enginePool) {
                         if (wrapper.pkg == norm) { settling = wrapper.state == 0 || wrapper.state == 1; break }
                     }
                 } catch (_: Throwable) { settling = false }
@@ -166,8 +164,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val norm = normPkg(rawPkg)
         return try {
             var usable = false
-            for (index in 0 until enginePool.size) {
-                val wrapper = enginePool[index]
+            for (wrapper in enginePool) {
                 if (wrapper.pkg == norm) { usable = wrapper.state == 0 || wrapper.state == 1 || wrapper.state == 2; break }
             }
             usable
@@ -1199,8 +1196,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // on the main thread, which is the death of this process and a screen reader with no voice.
         try {
         val normPkg = normPkg(pkg)
-        for (index in 0 until enginePool.size) {
-            val dead = enginePool[index]
+        for (dead in enginePool) {
             if (dead.pkg != normPkg) continue
             dead.forgetClientState()
             if (dead.state == 2) dead.state = -1
@@ -1585,11 +1581,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {
         if (dedicated && modeInt != 3) { loadVoiceDedicated(pkg, locale, variant, dedicated); return }
         val normPkg = normPkg(if (pkg.isEmpty()) lastEnginePkg else { lastEnginePkg = pkg; pkg })
-        var idx = -1
-        for (index in 0 until enginePool.size) { if (enginePool[index].pkg == normPkg && enginePool[index].state == 2) { idx = index; break } }
-        if (idx != -1) {
-            engineIndex = idx
-            val wrapper = enginePool[idx]
+        val poolEntry = enginePool.withIndex().firstOrNull { it.value.pkg == normPkg && it.value.state == 2 }
+        if (poolEntry != null) {
+            engineIndex = poolEntry.index
+            val wrapper = poolEntry.value
             // A NEW LOAD, A NEW ANSWER (see voicesOf): nothing read for the last one is used.
             wrapper.loadVoicesRead = false; wrapper.loadVoices = null
             if (variant.isEmpty() && wrapper.voiceName.isNotEmpty()) { loadVoiceOriginal(normPkg, locale); return }
@@ -1882,7 +1877,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (InAppVoices.isInApp(rawPkg)) return
             val normPkg = normPkg(rawPkg)
             var wrapper: EngineWrapper? = null
-            for (index in 0 until enginePool.size) { if (enginePool[index].pkg.equals(normPkg, true)) { wrapper = enginePool[index]; break } }
+            for (candidate in enginePool) { if (candidate.pkg.equals(normPkg, true)) { wrapper = candidate; break } }
             if (wrapper == null) {
                 // NOT BEFORE THE STARTUP WALK HAS BEGUN (2026-12-15). AOSP's own
                 // TextToSpeechService.onCreate ends with onLoadLanguage(the default
@@ -1935,10 +1930,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun loadVoiceOriginal(pkg: String, locale: java.util.Locale) {
         val normPkg = normPkg(if (pkg.isEmpty()) lastEnginePkg else { lastEnginePkg = pkg; pkg })
-        var idx = -1
-        for (index in 0 until enginePool.size) { if (enginePool[index].pkg == normPkg && enginePool[index].state == 2) { idx = index; break } }
-        if (idx != -1) {
-            engineIndex = idx; val wrapper = enginePool[idx]
+        val poolEntry = enginePool.withIndex().firstOrNull { it.value.pkg == normPkg && it.value.state == 2 }
+        if (poolEntry != null) {
+            engineIndex = poolEntry.index; val wrapper = poolEntry.value
             // A NEW LOAD, A NEW ANSWER (see voicesOf). Its one caller clears it too; this
             // clears it again so the function is right on its own, whatever calls it next.
             wrapper.loadVoicesRead = false; wrapper.loadVoices = null
@@ -1957,12 +1951,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun loadVoiceDedicated(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean) {
         val normPkg = normPkg(if (pkg.isEmpty()) lastEnginePkg else { lastEnginePkg = pkg; pkg })
-        var idx = -1
-        for (index in 0 until enginePool.size) { if (enginePool[index].pkg == normPkg && enginePool[index].state == 2) { idx = index; break } }
-        if (idx == -1) { engineIndex = -1; voiceLoadFailed = true; recoverEngineNotReady(if (pkg.isEmpty()) lastEnginePkg else pkg); return }
+        val poolEntry = enginePool.withIndex().firstOrNull { it.value.pkg == normPkg && it.value.state == 2 }
+        if (poolEntry == null) { engineIndex = -1; voiceLoadFailed = true; recoverEngineNotReady(if (pkg.isEmpty()) lastEnginePkg else pkg); return }
         val previousEngineIndex = engineIndex
-        engineIndex = idx
-        val wrapper = enginePool[idx]
+        engineIndex = poolEntry.index
+        val wrapper = poolEntry.value
         // A NEW LOAD, A NEW ANSWER (see voicesOf).
         wrapper.loadVoicesRead = false; wrapper.loadVoices = null
         // THIS GUARD PINS ONE VOICE PER **ENGINE**, NOT PER LANGUAGE, and until
@@ -2067,13 +2060,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // ==========================================================================
     private fun initAllEngines() {
         synchronized(this) {
-            var index = 0
-            while (index < enginePool.size) {
+            for (wrapper in enginePool) {
                 try {
-                    enginePool[index].stop()
-                    enginePool[index].release()
+                    wrapper.stop()
+                    wrapper.release()
                 } catch (_: Exception) {}
-                index++
             }
             enginePool.clear(); initializingIndex = 0
             // THE FIRST ENGINE'S CONSTRUCTOR IS GUARDED NOW (2026-09-10), and it
@@ -2245,8 +2236,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun liveClient(rawPkg: String): TextToSpeech? {
         if (destroyed) return null
         val norm = normPkg(rawPkg)
-        for (index in 0 until enginePool.size) {
-            val wrapper = enginePool[index]
+        for (wrapper in enginePool) {
             if (wrapper.pkg != norm) continue
             val client = wrapper.tts ?: return null
             if (wrapper.state != 2 || wrapper.restoring) return null
@@ -2638,7 +2628,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun wrapperFor(rawPkg: String): EngineWrapper? {
         val norm = normPkg(rawPkg)
-        for (index in 0 until enginePool.size) { if (enginePool[index].pkg.equals(norm, ignoreCase = true)) return enginePool[index] }
+        for (wrapper in enginePool) { if (wrapper.pkg.equals(norm, ignoreCase = true)) return wrapper }
         return null
     }
     // Set in onDestroy: no restore starts after it, and one still in flight
@@ -3169,8 +3159,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (InAppVoices.isInApp(rawPkg)) return false
         if (initializingIndex >= walkList.size) return false
         val norm = normPkg(rawPkg)
-        for (index in 0 until enginePool.size) {
-            val wrapper = enginePool[index]
+        for (wrapper in enginePool) {
             if (wrapper.pkg == norm) return wrapper.state == 0
         }
         return true
@@ -3282,8 +3271,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         fun live(rawPkg: String): EngineWrapper? {
             val norm = normPkg(rawPkg)
-            for (index in 0 until enginePool.size) {
-                val wrapper = enginePool[index]
+            for (wrapper in enginePool) {
                 if (wrapper.pkg != norm) continue
                 val client = wrapper.tts ?: return null
                 if (wrapper.state != 2) return null
@@ -3496,13 +3484,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return
         }
         try {
-            var index = 0
-            while (index < enginePool.size) {
-                val wrapper = enginePool[index]
+            for (wrapper in enginePool) {
                 if (wrapper.pkg == pkg && wrapper.state == 2 && wrapper.listenerSet) {
                     wrapper.stop(stoppingGeneration)
                 }
-                index++
             }
         } catch (ex: Throwable) {
         }
@@ -5607,9 +5592,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // chunk of Piper's own or of any engine (queuePiperAhead).
             val piperNext = piperChoice
             if (piperNext != null) { queuePiperAhead(pair, nextApp, loadLang, piperNext); return }
-            val index = engineIndex
-            if (index < 0 || index >= enginePool.size) return
-            val wrapper = enginePool[index]
+            val wrapper = enginePool.getOrNull(engineIndex) ?: return
             if (wrapper.pkg != speakingPkg) return
             val tts = wrapper.tts ?: return
             if (wrapper.state != 2) return
@@ -5838,7 +5821,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 return
             }
-            if (engineIndex < 0 || engineIndex >= enginePool.size) {
+            val wrapper = enginePool.getOrNull(engineIndex)
+            if (wrapper == null) {
                 // THE ENGINE THAT FAILED IS THE CHUNK'S OWN (2026-11-11). For a
                 // chunk spoken with an app's voice that is the APP's engine, the
                 // one the forced load above could not use. Naming the main
@@ -5851,7 +5835,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseWaitWithoutSpeaking("engine index out of range")
                 return
             }
-            val wrapper = enginePool[engineIndex]
             val tts = wrapper.tts ?: run {
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " has no client", FAIL_AWAY)) return
                 releaseWaitWithoutSpeaking("engine has no TextToSpeech")
@@ -6205,7 +6188,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { synthesizingNow = false; ScanYield.speechInFlight = { false }; ScanYield.speechEnded() } catch (_: Throwable) {}
         try { (hintSession as? java.io.Closeable)?.close() } catch (_: Throwable) {}
         hintSession = null
-        try { for (index in 0 until enginePool.size) enginePool[index].release() } catch (ex: Throwable) {  }
+        try { for (wrapper in enginePool) wrapper.release() } catch (ex: Throwable) {  }
         try { PiperEngine.release(orderOf(-1)) } catch (ex: Throwable) {  }
         // A client still connecting is in no wrapper yet: its init has not
         // arrived. Its init callback, posted or not yet sent, is dropped with the
