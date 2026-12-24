@@ -866,6 +866,12 @@ object PiperEngine {
             //    `espeak-ng --compile` makes -- and checked against the manifest, so the
             //    phone never speaks with a dictionary unlike Piper's.
             if (one.dict != "-") {
+                // HOW MUCH THERE WAS TO COMPILE, IN THE SAME RECORD AS A REFUSAL (2026-12-24). Tonight's
+                // COMPILE:-5:0x2 named a file that was not on disk, and the one thing that would have said
+                // whether the fetch never left it there or a clean-up took it away is how many files were in
+                // dictsource at this moment. It is a count of what the compiler was given, not a new reason
+                // code: -1 means the directory could not be listed at all, 0 means it was empty.
+                val sourcesHere = sources.list()?.size ?: -1
                 val status = PiperNative.espeakCompile((sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8),
                     one.dict.toByteArray(Charsets.UTF_8))
                 val made = File(dataDir(dir), one.dict + "_dict")
@@ -881,8 +887,8 @@ object PiperEngine {
                 // "COMPILE:-5:ENS_COMPILE_ERROR:Compile error" or
                 // "COMPILE:-5:0x2:No such file or directory: /data/.../dictsource/en_rules.txt".
                 if (status != 0)
-                    throw SetupReason(SetupFailure.COMPILE, status.toString() + compileRefusal(status),
-                        "eSpeak NG refused to compile " + one.dict + " (" + status + ")")
+                    throw SetupReason(SetupFailure.COMPILE, status.toString() + compileRefusal(status) + ":dictsource=" + sourcesHere,
+                        "eSpeak NG refused to compile " + one.dict + " (" + status + ", dictsource=" + sourcesHere + ")")
                 if (made.length() != one.dictSize ||
                     PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)
                     throw SetupReason(SetupFailure.COMPILE_BYTES, made.length().toString() + "/" + one.dictSize,
