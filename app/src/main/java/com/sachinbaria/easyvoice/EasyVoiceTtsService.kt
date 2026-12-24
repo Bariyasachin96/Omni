@@ -1314,6 +1314,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         " setLanguage(" + locale + ") refused and the client lists NO voices at all -- the engine was" +
                         " let go of and is NOT restored: rebuilding a client over the same connection is what" +
                         " defeated the release, so this instance is left to the system")
+                    // SAID PLAINLY, BECAUSE IT IS THE ONLY THING THAT WORKS (owner, 2026-12-24: "force stop karta
+                    // hun to Google mar jata hai ... chalna shuru ho jata hai"). An engine that answers with an
+                    // empty voice list is stuck INSIDE ITS OWN PROCESS, and nothing this app can call repairs that:
+                    // the process has to go. Telling him beats silence, and it is not an engine switch - the words
+                    // for this language end here, with a reason on screen.
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ACTION: " + wrapper.rawPkg + " is stuck (no voices for" +
+                        " any language). Force-stop it in Android Settings > Apps > " + wrapper.rawPkg + " > Force stop." +
+                        " That clears it; nothing inside Easy Voice can.")
                     try { wrapper.stop(); wrapper.shutdown() } catch (_: Throwable) {}
                     wrapper.tts = null; wrapper.forgetClientState()
                     wrapper.state = -1
@@ -2555,7 +2563,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // stop() and shutdown() capture the client at call time (see
             // EngineWrapper.stop), so dropping it from the wrapper right after is
             // safe, and nothing can speak into it while the new one binds.
-            try { wrapper.stop(); wrapper.shutdown() } catch (_: Exception) {}
+            // THE OLD CONNECTION IS CLOSED BEFORE THE NEW ONE EXISTS (2026-12-24). shutdown() used to be queued on the
+            // wrapper's stop thread, so the constructor below could open a second connection to the same engine while
+            // the first was still closing - two connections to one engine, one dying, one starting. It is called
+            // inline here, on the main thread, exactly as TalkBack does it ("shutdown the old instance, then construct
+            // a NEW TextToSpeech"). stop() stays queued: it only silences audio.
+            try { wrapper.stop() } catch (_: Exception) {}
+            val old = wrapper.tts
+            try { old?.shutdown() } catch (_: Exception) {}
             wrapper.tts = null; wrapper.forgetClientState()
             wrapper.voiceName = ""; wrapper.locale = null
             // THE WATCHDOG STAYS, and it is not a clock on the speaking path.
@@ -4779,6 +4794,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // they must stay the same three: this only decides WHEN the load runs.
             val lang = if (modeInt == 1) dualLoadLang(next.typeCode) else next.iso3()
             if (lang.isEmpty()) return
+            // NEVER INTO ANOTHER ENGINE'S SENTENCE (2026-12-24, his 1215 log at 08:56:29.836). This prefetch loads the
+            // NEXT chunk's language while the current one is still playing - which is right when the next chunk goes
+            // to the SAME engine, and wrong when it goes to another: the load is a setVoice and a setLanguage into
+            // that engine from inside someone else's utterance, and it was the FIRST thing we ever did to Google in
+            // that session. A different engine waits for its own turn: the next utterance's load starts the moment
+            // this one ends (onDone -> speakChunk), so nothing is lost but the overlap.
+            val speaking = speakingPkg
+            if (speaking != null && !isSameEnginePkg(LangStore.engineFor(lang, modeInt), speaking)) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "prefetch " + lang + " waits: " + speaking + " is still speaking, and that load belongs to another engine" }
+                return
+            }
             // loadLanguage(needEngine = true) finds "no engine" in the same lookup
             // the load uses and answers null (owner, 2026-10-06: one, not two).
             try {

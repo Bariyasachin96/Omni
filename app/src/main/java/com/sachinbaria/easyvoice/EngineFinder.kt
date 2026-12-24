@@ -1507,6 +1507,11 @@ object EngineFinder {
                 return true
             }
 
+            // THE BOUND THIS ATTEMPT ACTUALLY USED, and when it was armed (2026-12-24). The line below printed the
+            // CONSTANT, so a 3.9 s wait was reported as "no answer in 30000 ms" - a witness that states a wait that
+            // never happened, in the code that reports what happened. Both numbers now come from the attempt.
+            val boundMs = ScanYield.PER_ENGINE_BUDGET_MS
+            val armedAt = android.os.SystemClock.uptimeMillis()
             timeout = Runnable {
                 if (handled) return@Runnable
                 handled = true
@@ -1514,12 +1519,13 @@ object EngineFinder {
                 // keeps the bound, and the bound now says so in the log instead of
                 // dropping the engine with no trace.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                    "Scan of " + pkg + ": no answer in " + ScanYield.PER_ENGINE_BUDGET_MS + " ms -- this scan leaves it unread")
+                    "Scan of " + pkg + ": no answer in " + (android.os.SystemClock.uptimeMillis() - armedAt) +
+                        " ms (the bound was " + boundMs + " ms) -- this scan leaves it unread")
                 release()
                 failed.add(myIndex)
                 scanNextEngine()
             }
-            mainHandler.postDelayed(timeout, ScanYield.PER_ENGINE_BUDGET_MS)
+            mainHandler.postDelayed(timeout, boundMs)
 
             // ONE RETRY, then give up on THIS scan only (2026-09-23, owner:
             // "Google baar-baar skip ho jata hai ... Google fir ismein dikhta hi
