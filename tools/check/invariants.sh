@@ -11,17 +11,6 @@
 # ripple, #11 not deleting an announcement, #13 the copied quirks) are listed at
 # the end as a reminder, not checked.
 set -u
-# PIPEFAIL OFF, ON PURPOSE (2026-12-24). Most checks below read "does this text contain X" as
-# `printf '%s\n' "$svc" | grep -q X`. grep -q exits at its FIRST match, and if the writer still has more than a
-# pipe buffer to hand it, the writer gets EPIPE - and under pipefail the pipeline then fails although the pattern
-# WAS found. tools/ci/gradle-retry.sh sets pipefail and bash exports SHELLOPTS to its children, so the gate ran with
-# it on and build 51542933532 failed three invariants that all held: #38, #42 and #43, with "write error: Broken
-# pipe" at lines 459, 470 and 832. It is a race, so it hit CI and not a local run - the same script passes with
-# `bash tools/check/invariants.sh` and fails every time with `bash -o pipefail tools/check/invariants.sh`.
-# The writer's status is noise here: every one of these pipelines asks what grep found. So pipefail is turned off
-# for this script and the answer is grep's, which is what was always meant. A pipeline whose real failure matters
-# is checked by its own exit status below, not by this option.
-set +o pipefail
 # NOT pipefail. `something | grep -q x` exits as soon as grep finds a match,
 # the upstream gets SIGPIPE and exits 141, and with pipefail THAT becomes the
 # pipeline's status -- so a check would report "ok" precisely when it had found
