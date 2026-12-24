@@ -62,8 +62,9 @@ awk '
     # THE PRECONDITION COMES FIRST (2026-12-24): if the cold rounds did not start evicted, the two arms were
     # both warm and the comparison below says nothing about the advice. The rewarm half already refused to
     # judge an eviction it could not do; the cold half blamed the app for one. This container cannot drop the
-    # library's pages (1661 of 1661 resident after POSIX_FADV_DONTNEED), so it reports the environment.
-    if (!(cr/cn < t*0.5)) { print "SKIP: the harness could not evict the library's pages (" cr/cn " of " t " resident at the first read); this says nothing about the advice"; exit 2 }
+    # pages of the shared object (1661 of 1661 resident after POSIX_FADV_DONTNEED), so it reports the
+    # environment instead. No apostrophes in here: the awk program is single-quoted, and one ends it.
+    if (!(cr/cn < t*0.5)) { print "SKIP: the harness could not evict the pages of the shared object (" cr/cn " of " t " resident at the first read); this says nothing about the advice"; exit 2 }
     if (!(ar/an >= t*0.9)) { print "FAIL: the tables were not read in by the advice"; exit 1 }
     if (!(af/an * 4 <= cf/cn)) { print "FAIL: the page tables were not filled (MADV_POPULATE_READ)"; exit 1 }
     print "PASS: the tables are read in, and mapped, before the first detection"

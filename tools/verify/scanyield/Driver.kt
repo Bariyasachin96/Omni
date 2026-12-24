@@ -11,7 +11,7 @@ class Clock {
 
 fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 100000
-    var readsDuringSpeech = 0; var notFinished = 0; var watchdogWrong = 0; var watchdogMissed = 0
+    var readsDuringSpeech = 0; var notFinished = 0; var watchdogWrong = 0; var watchdogMissed = 0; var watchdogAtBudget = 0
     var parkedSteps = 0; var scans = 0; var emptyScans = 0; var emptyScanParked = 0
     var speechMs = 0L; var pastBudget = 0
     var cutWithinBound = 0
