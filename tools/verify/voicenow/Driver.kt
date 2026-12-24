@@ -168,9 +168,19 @@ open class Base {
     val events = ArrayList<String>()
     fun restoreEngine(pkg: String, why: String) { events.add("restore " + pkg + " / " + why) }
     fun recoverEngineNotReady(raw: String) { events.add("recover " + raw) }
+
 }
 class SvcOld : Base(), Arm {
     val enginePool = ArrayList<EngineWrapper>()
+    // THE SPEAKING ENGINE'S STATE, AS THE APP DECLARES IT (2026-12-24). EasyVoiceTtsService now keeps
+    // speakingPkgField, and parks a failed load's recovery (recoverAfterSentence) or its teardown
+    // (stuckAfterSentence) until endSynthesis when the engine it belongs to is the one speaking. This harness
+    // never speaks, so speakingPkgField stays null here and neither deferral can park: the fields exist because
+    // the lifted decision code names them, and a name the stand-in lacks is a compile break that says nothing
+    // about what this harness measures. tools/check/standins.py holds the rule for the whole tree.
+    @Volatile var speakingPkgField: String? = null
+    var stuckAfterSentence: EngineWrapper? = null
+    var recoverAfterSentence: String? = null
     var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null
 //OLD//
     override fun setUp(engines: List<FakeEngine>, mode: Int, voiceList: List<String>) {
@@ -187,6 +197,15 @@ class SvcOld : Base(), Arm {
 }
 class SvcNew : Base(), Arm {
     val enginePool = ArrayList<EngineWrapper>()
+    // THE SPEAKING ENGINE'S STATE, AS THE APP DECLARES IT (2026-12-24). EasyVoiceTtsService now keeps
+    // speakingPkgField, and parks a failed load's recovery (recoverAfterSentence) or its teardown
+    // (stuckAfterSentence) until endSynthesis when the engine it belongs to is the one speaking. This harness
+    // never speaks, so speakingPkgField stays null here and neither deferral can park: the fields exist because
+    // the lifted decision code names them, and a name the stand-in lacks is a compile break that says nothing
+    // about what this harness measures. tools/check/standins.py holds the rule for the whole tree.
+    @Volatile var speakingPkgField: String? = null
+    var stuckAfterSentence: EngineWrapper? = null
+    var recoverAfterSentence: String? = null
     var parsedVoices: Pair<ArrayList<String>, List<VoiceEntry>>? = null
 //NEW//
     override fun setUp(engines: List<FakeEngine>, mode: Int, voiceList: List<String>) {

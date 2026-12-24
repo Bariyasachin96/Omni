@@ -58,6 +58,15 @@ class Svc {
     var modeInt = 4
     val enginePool = ArrayList<EngineWrapper>()
     @Volatile var speakingPkgField: String? = null
+    // THE SPEAKING ENGINE'S STATE, AS THE APP DECLARES IT (2026-12-24). EasyVoiceTtsService now keeps
+    // speakingPkgField, and parks a failed load's recovery (recoverAfterSentence) or its teardown
+    // (stuckAfterSentence) until endSynthesis when the engine it belongs to is the one speaking. This harness
+    // never speaks, so speakingPkgField stays null here and neither deferral can park: the fields exist because
+    // the lifted decision code names them, and a name the stand-in lacks is a compile break that says nothing
+    // about what this harness measures. tools/check/standins.py holds the rule for the whole tree.
+    var stuckAfterSentence: EngineWrapper? = null
+    var recoverAfterSentence: String? = null
+
     // WHAT THE RELEASE TOUCHES (2026-12-24): the service we started, the component we resolved, the binding we
     // hold, and the call that stops a started service. The release is lifted whole into this harness, so these
     // are the only fakes it needs - and `stops` is how a scenario sees that it fired.
