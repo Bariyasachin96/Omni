@@ -48,24 +48,39 @@ there and the mutation that drops it stayed green, correctly. A mark in a chunk
 BETWEEN the two being asked about is scanned whole, so that is where the cases
 put it -- three chunks, the mark in the middle one.
 
-## What it found on its first run (2026-12-24)
+## What it found, and the fix (2026-12-24)
 
-Run against the **port's own chunker**, 14 of the 1,776 cases differ -- and the
-difference is not in `sentenceEndBetween`. The port's `MixChunker` builds a
+Run against the **port's own chunker**, 14 of the 1,776 cases differed -- and
+the difference was not in `sentenceEndBetween`. The port's `MixChunker` built a
 different chunk list from the core's `buildMixChunks` on those 14 texts, so the
-window is asked about different pairs. The first is case 80 (`hi,en,gu`), whose
-text holds a literal `\0` (backslash, zero) between a Devanagari run and a Latin
-one:
+window was asked about different pairs. The first was case 80 (`hi,en,gu`),
+whose text holds a literal backslash between a Devanagari run and a Latin one:
 
 ```
 core    2:'नमस्ते' | 1:'\0' | 2:'दुनिया 😀' | 1:'\0 Hello Bold\0end'
-port    2:'नमस्ते\0दुनिया \0 ' | 1:'Hello Bold\0end'
+port    2:'नमस्ते\0दुनिया 😀\0 ' | 1:'Hello Bold\0end'
 ```
 
-The core gives the backslash a Latin chunk of its own; the port keeps it in the
-run it is in. Given the **core's** chunk lists, the window is green on all 1,776
-cases: `sentenceEndBetween` itself is identical everywhere the corpus reaches.
-So the open item is the chunker, not this function.
+Every one of the 14 holds either a backslash (U+005C) or a zero-width joiner
+(U+200B, U+200C) and nothing else, and both come from one line:
+`Segmenter.isPunctRun`. The port replaced the core's block test (U+2000-206F)
+with Unicode's General_Category P*/Zs, which was right for the danda and the
+Arabic comma and also moved two classes the core never moved:
+
+* the backslash became a punct run. The core keeps it out on purpose --
+  `cpIsAsciiPunct` excludes U+005C while `cpIsPosixPunct` includes it.
+* U+200B..U+200F, U+2028..U+202E, U+2044, U+2052 and U+2060..U+206F stopped
+  being punct runs: they are format characters and separators, not punctuation.
+
+`isPunctRun` now keeps the UCD test for every script's punctuation and restores
+those two, so the port chunks the way the core does. After the change the
+window is green on all 1,776 cases **with the port's own chunker** (654 yes, 662
+no), and `tools/verify/segmenter/run_kotlin.sh` is still identical to AutoTTS
+over its 202,176 cases apart from the known pound sign.
+
+`native-chunks.sh` and `EV_CHUNKS` stay: they are how the sentence walk is
+judged without the chunker in the way, and how the next disagreement will be
+attributed in one run instead of an afternoon.
 
 ## The gate
 

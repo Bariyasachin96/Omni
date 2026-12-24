@@ -78,7 +78,20 @@ internal object Segmenter {
     // punctuation. A thin space between digit groups (U+2009) stays in, as it was.
     fun isPunctOrSpace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.punctSpace, cp)
     fun isPosixSpace(cp: Int): Boolean = cp == 0x20 || (cp in 0x09..0x0D)
-    fun isPunctRun(cp: Int): Boolean = isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp)
+    // TWO THINGS THE UCD TEST LOST (2026-12-24, found by tools/verify/portreplay).
+    // Replacing the block with General_Category was right for the danda and the
+    // Arabic comma, and it also moved two classes of character the core never
+    // moved: the backslash became a punct run (the core keeps it out of an ASCII
+    // punct run on purpose -- cpIsAsciiPunct excludes U+005C while cpIsPosixPunct
+    // includes it), and U+200B..U+200F, U+2028..U+202E, U+2044, U+2052 and
+    // U+2060..U+206F stopped being punct runs, because they are format
+    // characters, not punctuation. Both change how a text is chunked, and the
+    // replay window saw it on 14 of 1,776 cases: every one of them holds a
+    // backslash or a zero-width joiner and nothing else. The UCD test stays for
+    // every script's punctuation; these two keep the rest where the core had it.
+    fun isPunctRun(cp: Int): Boolean =
+        cp != 0x5C &&
+            (isPunctOrSpace(cp) || isAsciiPunct(cp) || isPosixSpace(cp) || (cp in 0x2000..0x206F))
     fun isJavaSpace(cp: Int): Boolean = isJavaWhitespace(cp)
     fun isEmojiRunChar(cp: Int): Boolean = isEmoji(cp) || cp == 0x200D
     // AutoTTS counts three symbols as part of a number though Unicode calls them
