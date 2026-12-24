@@ -1535,6 +1535,25 @@ buildstray=$(cat app/src/main/cpp/CMakeLists.txt .github/workflows/build.yml |
 [ -z "$buildstray" ] \
   && ok "no CLD3 or protobuf input in CMakeLists or build.yml" \
   || bad "a CLD3/protobuf build input is back: $buildstray"
+# --- 61. the advanced-detection flag starts where the store says it starts ------
+# Owner, 2026-09-02: "already by default off hona chahie, hamare mein on rahata hai". LangStore's loadFlags reads
+# the key with `?: false` and says in as many words not to restore it to true. The service's own field initializer
+# said `true`, so a fresh process ran the CRUDER detection path - the detector's first answer with no check that
+# the language is one the user enabled - until a stored value arrived to correct it. Two places state the same
+# default, so the check is that they AGREE, in either direction: change one and this goes red.
+SVC61=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
+LS61=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+f61=""
+init61=$(grep -oE 'var disableAdvancedFlag = (true|false)' $SVC61 | head -1 | awk '{print $NF}')
+load61=$(grep -oE 'booleanPreferencesKey\("disable_advanced_detection"\)\] \?: (true|false)' $LS61 | head -1 | awk '{print $NF}')
+[ -n "$init61" ] || f61="$f61 the-field-initializer-is-gone;"
+[ -n "$load61" ] || f61="$f61 the-load-default-is-gone;"
+[ -z "$f61" ] && [ "$init61" != "$load61" ] && f61="$f61 the-field-starts-$init61-and-the-store-starts-$load61;"
+[ -z "$f61" ] && [ "$init61" != "false" ] && f61="$f61 advanced-detection-starts-ON-against-the-owner-s-instruction;"
+[ -z "$f61" ] \
+  && ok "#61 the advanced-detection flag starts OFF, where the store starts it and where the owner asked" \
+  || bad "#61$f61"
+
 # --- 58. no deprecated API without a reason on record -----------------------
 # The compiler catches a deprecated call UNLESS it is suppressed, and
 # @Suppress("DEPRECATION") is exactly how one stays in the tree with a clean
