@@ -34,7 +34,18 @@ on:
       - 'tools/ci/clone-cld2.sh'
       - 'tools/ci/espeak.sh'
       - '.github/workflows/harness-compile.yml'
+  # A DISPATCH CAN ASK FOR THE NIGHTLY SET (2026-12-24). The set was derived from the event name alone, so a
+  # dispatch ran the push set and the nightly set could only ever run from the cron - the one set that had never
+  # executed could not be made to execute on demand either. A dispatch that cannot ask the question reads as
+  # coverage while being unreachable, which is the same defect as a harness nothing runs.
   workflow_dispatch:
+    inputs:
+      harness_set:
+        description: 'push (every harness measured under 60 s) or nightly (the slow and the unmeasured)'
+        required: false
+        default: 'push'
+        type: choice
+        options: ['push', 'nightly']
   # THE NIGHTLY SET (2026-12-24): the harnesses too slow or not yet measured for every push. A scheduled workflow
   # run, not a cron inside a job, because a failed workflow run sends GitHub's "Run failed:" mail to the repository
   # owner - that is what makes a nightly red reach a person without anyone deciding to look. If this ever stops
@@ -117,5 +128,7 @@ jobs:
         env:
           # push: everything measured under 60 s. schedule: the slow and the unmeasured. Both are printed by the
           # script whether the job passes or fails, so a green always says what it ran.
-          EV_HARNESS_SET: ${{ github.event_name == 'schedule' && 'nightly' || 'push' }}
+          # dispatch: whichever set the dispatch asked for, and push when it did not say - a dispatch that says
+          # nothing must not silently become the nightly set, which is the slower of the two.
+          EV_HARNESS_SET: ${{ github.event_name == 'schedule' && 'nightly' || inputs.harness_set || 'push' }}
         run: bash tools/ci/harness-run.sh
