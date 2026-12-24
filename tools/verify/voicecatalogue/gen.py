@@ -6,7 +6,7 @@
 #
 # It is a pattern match, like the other harnesses' lifts: the day the app's code
 # moves, this stops compiling rather than testing a copy of something else.
-import re
+import os, re
 import sys
 
 src = open(sys.argv[1], encoding='utf-8').read()
@@ -70,6 +70,26 @@ for name in ['localeOfCode', 'parseCatalog', 'speakable', 'plainName', 'parseEnt
     parts.append(function(name))
 
 body = '\n\n'.join(parts)
+# THE SCHEME RULE'S THREE WAYS TO BE WRONG, ONE AT A TIME (2026-12-24). The app decides what a preview path is by
+# asking the string's own scheme, and there are three distinct cases it can get wrong: an https address used as
+# it is, an http address treated as a path (not an address), and a bare path joined onto the base. A single fault
+# that broke the whole rule would show only that SOMETHING is wrong; each mutation below breaks exactly one case,
+# so parse.sh can require that the failing check is the one that names that case. A mutation whose target text is
+# not found stops here rather than shipping a file that looks mutated and is not.
+SRC_NEG = os.environ.get("EV_SRC_NEG", "")
+if SRC_NEG:
+    rule = 'if (it.toUri().scheme == "https") it else url(it)'
+    if rule not in body:
+        sys.exit("EV_SRC_NEG: the preview scheme rule is not the shape this mutation knows -- update it")
+    muts = {
+        "schemepassthru": 'if (false) it else url(it)',
+        "schemehttp": 'if (it.toUri().scheme == "https" || it.toUri().scheme == "http") it else url(it)',
+        # a bare path (no scheme at all) taken as an address: it must be joined onto the base and is not
+        "schemenull": 'if (it.toUri().scheme == "https" || it.toUri().scheme == null) it else url(it)',
+    }
+    if SRC_NEG not in muts:
+        sys.exit("EV_SRC_NEG: unknown fault " + SRC_NEG)
+    body = body.replace(rule, muts[SRC_NEG])
 body = re.sub(r'(?m)^(\s*)private (const val|val|fun)', r'\1\2', body)
 # THE LIFT BRINGS ITS IMPORTS (2026-12-23). The app's Voice.url calls the androidx KTX extension toUri(), and
 # an extension is only in scope where it is imported - the generated file is its own compilation unit, so it

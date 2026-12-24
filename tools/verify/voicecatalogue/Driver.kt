@@ -98,6 +98,27 @@ fun main(args: Array<String>) {
     want("a voice of one speaker is in the list", one != null)
     if (one != null) want("it plays its one recording", PV.previewUrlFor(one, -1) == one.previewUrl)
 
+    // 4. THE SCHEME RULE ON A PREVIEW PATH (2026-12-24). A recording is either an absolute address the catalogue
+    //    carries or a path beside the model, from a marker written before 2026-12-23, and the app tells them apart
+    //    by the string's own scheme rather than by how it starts. Three cases, each its own check, so a break in
+    //    one is reported as that one and not as "the preview is wrong":
+    //      https        an address, used as it is
+    //      http         NOT an address here, so it is a path and is joined onto the base
+    //      a bare path  the same, joined onto the base - never null, never the raw string
+    fun voiceWith(preview: String?) = PV.Voice(
+        "k", "n", "q", "hin", "piper", "English", "Hindi", "India", 1,
+        emptyList(), JSONObject(), base, preview)
+    val httpsPreview = "https://example.test/a.mp3"
+    val httpPreview = "http://example.test/a.mp3"
+    val barePreview = "previews/a.mp3"
+    val vHttps = voiceWith(httpsPreview)
+    val vHttp = voiceWith(httpPreview)
+    val vBare = voiceWith(barePreview)
+    want("an https recording is used as it is", vHttps.previewUrl == httpsPreview) { vHttps.previewUrl ?: "none" }
+    want("an http recording is treated as a path, not an address", vHttp.previewUrl == vHttp.url(httpPreview)) { vHttp.previewUrl ?: "none" }
+    want("a bare path is joined onto the base", vBare.previewUrl == vBare.url(barePreview)) { vBare.previewUrl ?: "none" }
+    want("no preview path means no recording", voiceWith(null).previewUrl == null) { voiceWith(null).previewUrl ?: "none" }
+
     if (faults.isEmpty()) {
         println("ok: ${raw.length()} entries parsed, ${voices.size} offered, $checks checks")
         return

@@ -58,3 +58,31 @@ for neg in drop hash base preview; do
   if run "$WORK/broken-$neg.json" >/dev/null; then echo "FAIL: $neg was not caught"; exit 1; fi
 done
 echo "ok: 4 deliberate faults, all caught"
+
+# THE SCHEME RULE'S THREE CASES, EACH BROKEN ON ITS OWN (2026-12-24). The app decides what a preview path is by
+# asking the string's own scheme, and that rule has three cases that can each be wrong in its own way: an https
+# address used as it is, an http address treated as a path rather than an address, and a bare path joined onto the
+# base. A single fault that broke the rule wholesale would only show that something is wrong, so each one below
+# mutates the lifted rule in one place, is rebuilt, and must fail - and the check that names that case must be the
+# one that fails, not some other check that happened to notice. The mutations live in gen.py (EV_SRC_NEG), where a
+# target text that is not found stops the build instead of shipping a file that looks mutated and is not.
+scheme_fault() {  # <fault> <the check that must name it>
+  local neg=$1 must=$2 d="$WORK/src-$1" out
+  rm -rf "$d"; mkdir -p "$d"
+  EV_SRC_NEG=$neg python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt" "$d/PV.kt"
+  "$KOTLINC" -nowarn -cp "$JSON" "$d/PV.kt" "$HERE/Uri.kt" "$HERE/ToUri.kt" "$HERE/Driver.kt" -include-runtime -d "$d/check.jar" 2>&1 |
+    grep -v -e '^warning' -e '^Picked up' || true
+  [ -f "$d/check.jar" ] || { echo "FAIL: the scheme fault $neg did not compile"; exit 1; }
+  if out=$(java -cp "$d/check.jar:$JSON" DriverKt "$ASSET" "$MANIFEST" 2>&1); then
+    echo "FAIL: the scheme fault $neg was not caught at all"; exit 1
+  fi
+  if ! printf '%s\n' "$out" | grep -q -- "$must"; then
+    echo "FAIL: the scheme fault $neg was caught, but not by its own check ($must)"
+    printf '%s\n' "$out" | head -3
+    exit 1
+  fi
+  echo "ok: scheme fault $neg caught by its own check: $must"
+}
+scheme_fault schemepassthru "an https recording is used as it is"
+scheme_fault schemehttp    "an http recording is treated as a path"
+scheme_fault schemenull    "a bare path is joined onto the base"
