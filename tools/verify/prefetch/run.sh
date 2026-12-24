@@ -10,7 +10,7 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-prefetch
 . "$HERE/../libjar.sh"; COLL=$(lib_collection)  # parseVoiceNameAsLocale's LruCache
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

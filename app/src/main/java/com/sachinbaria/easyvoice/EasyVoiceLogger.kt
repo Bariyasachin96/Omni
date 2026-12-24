@@ -116,41 +116,14 @@ object EasyVoiceLogger {
         // One line at INFO is the whole addition; nothing per-engine, no state dump.
         when (level) { "E" -> Log.e(tag, msg); "W" -> Log.w(tag, msg); "I" -> Log.i(tag, msg) }
         if (!loggingOn) return
-        if (logFile == null) return
+        val file = logFile ?: return
+        if (writer != null && writtenBytes >= MAX_LOG_BYTES) closeWriter()
         val line = try {
+            if (writer == null) rotate(file)
             timestampFormat.timeZone = TimeZone.getDefault()
             timestampFormat.format(System.currentTimeMillis()) + " [" + level + "] " + tag + ": " + msg
         } catch (ex: Throwable) {
             Log.e("TtsLogger", "Failed to prepare a log line", ex)
-            closeWriter()
-            return
-        }
-        append(line)
-    }
-
-    // THE TRACE LAYER'S OWN WRITER (owner, 2026-12-24). One file, one writer, one
-    // rotation, one Share: the new tracing does not open a log of its own, so what
-    // the owner sends back is still the whole story. The line arrives already
-    // rendered (its timestamp is the moment of the event, not the moment the writer
-    // thread got to it), and logcatMessage is the same text without the prefix, so
-    // logcat reads exactly as it does for every other line.
-    @PublishedApi @Synchronized internal fun writeRendered(level: String, tag: String, line: String, logcatMessage: String) {
-        when (level) { "E" -> Log.e(tag, logcatMessage); "W" -> Log.w(tag, logcatMessage); "I" -> Log.i(tag, logcatMessage) }
-        if (!loggingOn) return
-        if (logFile == null) return
-        append(line)
-    }
-
-    // THE WRITE ITSELF, ONE PLACE (2026-12-24): writeLine and writeRendered both
-    // come here, so rotation, the held writer and the byte count cannot drift
-    // between the app's own lines and the trace layer's.
-    @Synchronized private fun append(line: String) {
-        val file = logFile ?: return
-        if (writer != null && writtenBytes >= MAX_LOG_BYTES) closeWriter()
-        try {
-            if (writer == null) rotate(file)
-        } catch (ex: Throwable) {
-            Log.e("TtsLogger", "Failed to rotate the log", ex)
             closeWriter()
             return
         }
@@ -160,18 +133,6 @@ object EasyVoiceLogger {
                 out = java.io.BufferedWriter(FileWriter(file, true))
                 writer = out
                 writtenBytes = if (file.exists()) file.length() else 0L
-                // THE FILE EXPLAINS ITSELF (owner, 2026-12-24). Written when the
-                // file is created and again after every rotation, so no part of a
-                // log can be read without knowing what n is. A reader who sees a
-                // timestamp a millisecond out of order must find the reason in the
-                // file, not in a person's memory of this commit.
-                if (writtenBytes == 0L) {
-                    for (header in headerLines()) {
-                        out.write(header)
-                        out.newLine()
-                        writtenBytes += header.utf8Size() + LINE_SEPARATOR_BYTES
-                    }
-                }
             }
             out.write(line)
             out.newLine()
@@ -181,21 +142,6 @@ object EasyVoiceLogger {
             Log.e("TtsLogger", "Failed to write log", ex)
             try { closeWriter() } catch (_: Throwable) {}
         }
-    }
-    // WHAT A READER NEEDS TO KNOW BEFORE THE FIRST LINE (2026-12-24). Short, and
-    // only what is not obvious from the line itself.
-    private fun headerLines(): List<String> {
-        timestampFormat.timeZone = TimeZone.getDefault()
-        val at = try { timestampFormat.format(System.currentTimeMillis()) } catch (_: Throwable) { "-" }
-        return listOf(
-            "# easy voice trace, started " + at + " pid=" + android.os.Process.myPid() +
-                " format: <yyyy-MM-dd HH:mm:ss.SSS> [L] <component>: n=<seq> e=<event> k=v ...",
-            "# n is the order the record was QUEUED, so it always increases down the file. The timestamp is when" +
-                " the event was RECORDED, so a line can carry a time a millisecond earlier than the line above it when" +
-                " another thread queued first. Order by n, not by time.",
-            "# u=<n> is the utterance a line belongs to. why= names the branch that ran, never a conclusion." +
-                " expected= is what a value was measured against. Lines beginning with # are this header."
-        )
     }
     // THE BYTE COUNT IS OKIO'S, not a counter of ours (owner, 2026-11-19:
     // "manual code likhane ki jarurat nahin hai"). String.utf8Size() is the

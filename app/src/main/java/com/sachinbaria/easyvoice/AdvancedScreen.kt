@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
@@ -127,18 +126,7 @@ fun SettingSwitch(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
-                onValueChange = { picked ->
-                    // ONE LINE PER PRESS, AND HERE IS THE ONLY PLACE IT CAN GO
-                    // (owner, 2026-12-24: "which switch was pressed, what it did,
-                    // where it went"). At the top of this composable it would fire
-                    // on every recomposition instead of once per press; the store
-                    // line that follows carries what the press wrote.
-                    Trace.note(Trace.UI, "switch") {
-                        "name=" + label + " from=" + checked + " to=" + picked + " enabled=" + enabled
-                    }
-                    haptic.toggled(picked)
-                    onChange(picked)
-                }
+                onValueChange = { picked -> haptic.toggled(picked); onChange(picked) }
             )
             .clearAndSetSemantics {
                 contentDescription = label

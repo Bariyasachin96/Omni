@@ -32,7 +32,7 @@ CP=$(ls "$JARS"/*.jar | tr '\n' ':')
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-writequeue
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 "$HERE/gen.py" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+"$KOTLINC" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
