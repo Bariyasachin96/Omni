@@ -69,20 +69,11 @@ jobs:
           # newer API now fails on the commit that adds it. The harnesses still ask kotlinc for -jvm-target 17.
           distribution: temurin
           java-version: '17'
-      - name: the harnesses' tools, from the version catalog
-        run: bash tools/bootstrap.sh --harness-tools
-      # Two harnesses read the repo's own build inputs rather than a library:
-      # the CLD2 sources the native core compiles, and eSpeak NG's data. Both
-      # come from the scripts the build uses, so a runner is in the same state
-      # as a developer who has run tools/bootstrap.sh.
-      - name: the inputs those harnesses build from
-        run: |
-          bash tools/ci/clone-cld2.sh
-          bash tools/ci/espeak.sh
-      # modelfmt reads a Piper voice with onnx; that is the harness's own documented
-      # requirement, not something this job invents.
-      - name: the python packages one harness needs
-        run: python3 -m pip install --quiet -r tools/verify/modelfmt/requirements.txt
+      # ONE PLACE FOR THE HARNESSES' INPUTS (2026-12-24): the tools, the CLD2 sources the native core compiles,
+      # eSpeak NG's data and modelfmt's python requirement. Both jobs call it, because two copies of a setup step
+      # drift and drift between the two jobs is how one of them knows something the other does not.
+      - name: the harnesses' inputs
+        run: bash tools/ci/harness-inputs.sh
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
 
@@ -120,8 +111,8 @@ jobs:
           # 17, the floor the harnesses promise, exactly as the compile job runs it.
           distribution: temurin
           java-version: '17'
-      - name: the harnesses' tools, from the version catalog
-        run: bash tools/bootstrap.sh --harness-tools
+      - name: the harnesses' inputs
+        run: bash tools/ci/harness-inputs.sh
       - name: run the harnesses on the list
         env:
           # push: everything measured under 60 s. schedule: the slow and the unmeasured. Both are printed by the
