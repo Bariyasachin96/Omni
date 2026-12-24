@@ -1,8 +1,15 @@
 package com.sachinbaria.easyvoice
 
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
 
 // ==========================================================================
 //  THE LAST SCAN, SAVED SO A NEW PROCESS STARTS WITH IT IN MEMORY
@@ -21,8 +28,9 @@ import org.json.JSONObject
 //  each engine listed with what TextToSpeech.setVoice uses of it -- read in
 //  AOSP: it sends the voice's NAME and puts the ISO3 parts of its LOCALE in the
 //  client's params; quality, latency and the network flag are kept as the
-//  engine gave them. JSON through org.json, which Android itself carries (no
-//  library added to the APK). A locale is kept as its four parts and rebuilt
+//  engine gave them. JSON through kotlinx-serialization (2026-12-25; it was
+//  org.json, which Android carries, until the format stopped being hand-written
+//  and started being the classes). A locale is kept as its four parts and rebuilt
 //  with Locale.Builder when they are well formed (a script survives), else with
 //  the constructor -- engines name locales like "hin"/"IND", which Builder
 //  refuses.
@@ -30,9 +38,25 @@ import org.json.JSONObject
 //  Pure on purpose: tools/verify/scanmemory/run.sh round-trips it on the JVM.
 // ==========================================================================
 object ScanMemory {
+    // The format's version, at the root of the wire (see Wire). One build writes one version and
+    // reads only that one, as the old decoder did.
     private const val VERSION = 1
-    data class SavedVoice(val name: String, val locale: Locale, val quality: Int, val latency: Int, val network: Boolean)
-    data class Group(val pkg: String, val engineName: String, val locale: Locale, val variants: List<String>)
+    // THE SAVED SCAN IS THE LIBRARY'S NOW (2026-12-25). It was ~90 lines of org.json: a
+    // positional array per row, written and read back by hand, with a "v" the reader checked.
+    // kotlinx-serialization writes the same data with the field names in the JSON and reads it
+    // back into these classes; the only thing still ours is a Locale, which the library has no
+    // serializer for and which was already kept as its four parts.
+    //
+    // THE FORMAT CHANGES WITH THIS, AND THAT IS THE ACCEPTED COST: an older file does not decode
+    // (this build answers null, exactly as it did for anything it did not write), so every
+    // installed phone rescans once on the first start after the update - a slower first open, and
+    // the engine's default voice until the scan lands. A downgrade does the same in the other
+    // direction. The scan is a cache; nothing the user chose lives in it.
+    @Serializable data class SavedVoice(val name: String, @Serializable(with = LocaleSerializer::class) val locale: Locale,
+                                        val quality: Int, val latency: Int, val network: Boolean)
+    @Serializable data class Group(val pkg: String, val engineName: String,
+                                   @Serializable(with = LocaleSerializer::class) val locale: Locale,
+                                   val variants: List<String>)
     // defaults: the engine's OWN default voice name for one language, as setLanguage answered it,
     // keyed by EngineFinder.defaultVoiceKey(pkg, locale). Saved beside the voices because it is the
     // same kind of thing - what an engine told us - and because a new process must not have to ask
@@ -43,106 +67,51 @@ object ScanMemory {
     // first. bounds: the engine the platform actually bound us to when it refused
     // the one we asked for, per engine, with the reason - the identity the log
     // used to be the only record of (owner, 2026-12-24, logging removed).
-    data class Saved(val engines: List<String>, val groups: List<Group>, val voices: Map<String, List<SavedVoice>>,
+    // "v" IS CHECKED, NOT IGNORED (2026-12-25): the harness's own assertion is that a text this
+    // build did not write decodes to null and never throws. Without the version a mutated or
+    // foreign file that still parses structurally would come back as a scan - an empty or wrong
+    // one - and be applied as if a scan had run. It is the one field the old format had and it
+    // stays, with encodeDefaults so it is always written.
+    @Serializable data class Saved(val engines: List<String>, val groups: List<Group>, val voices: Map<String, List<SavedVoice>>,
                      val defaults: Map<String, String> = emptyMap(),
                      val unread: List<String> = emptyList(),
                      val bounds: Map<String, Pair<String, String>> = emptyMap())
 
-    fun encode(saved: Saved): String {
-        val root = JSONObject()
-        root.put("v", VERSION)
-        val engines = JSONArray()
-        for (pkg in saved.engines) engines.put(pkg)
-        root.put("engines", engines)
-        val groups = JSONArray()
-        for (group in saved.groups) {
-            val variants = JSONArray()
-            for (name in group.variants) variants.put(name)
-            groups.put(JSONArray().put(group.pkg).put(group.engineName).put(localeParts(group.locale)).put(variants))
-        }
-        root.put("groups", groups)
-        // [package, [voice, ...]] pairs, in the engines' order
-        val voices = JSONArray()
-        for ((pkg, list) in saved.voices) {
-            val rows = JSONArray()
-            for (voice in list) rows.put(JSONArray().put(voice.name).put(localeParts(voice.locale))
-                .put(voice.quality).put(voice.latency).put(voice.network))
-            voices.put(JSONArray().put(pkg).put(rows))
-        }
-        root.put("voices", voices)
-        // Written only when there is something to write, so a memory from before this existed and a
-        // memory with no names yet are the same bytes - and an older build reading this text simply
-        // never looks for the key. No version bump: nothing here changes the meaning of v1's fields.
-        if (saved.unread.isNotEmpty()) {
-            val unread = JSONArray()
-            for (pkg in saved.unread) unread.put(pkg)
-            root.put("unread", unread)
-        }
-        if (saved.bounds.isNotEmpty()) {
-            val bounds = JSONArray()
-            for ((pkg, pair) in saved.bounds) bounds.put(JSONArray().put(pkg).put(pair.first).put(pair.second))
-            root.put("bounds", bounds)
-        }
-        if (saved.defaults.isNotEmpty()) {
-            val defaults = JSONArray()
-            for ((key, name) in saved.defaults) defaults.put(JSONArray().put(key).put(name))
-            root.put("defaults", defaults)
-        }
-        return root.toString()
-    }
+    // A FILE THIS BUILD DID NOT WRITE DECODES TO NULL AND NEVER THROWS, which is what the old
+    // decoder did and what its caller relies on: the scan then starts from nothing, as before.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    // Null for anything this build did not write: another version, or text that
-    // does not parse -- the scan then simply starts from nothing, as before.
+    // THE VERSION IS AT THE ROOT, WHERE THE OLD FORMAT HAD IT, and it is CHECKED rather than
+    // ignored: the harness's own assertion is that a text this build did not write decodes to null
+    // and never throws. Without it a mutated or foreign file that still parses would come back as
+    // a scan - an empty or wrong one - and be applied as if a scan had run. A wrapper rather than a
+    // field on Saved, so Saved's own constructor stays the one every caller already uses.
+    // NO DEFAULT ON "v": a text that does not carry it is not this build's, and the library then
+    // fails the decode instead of filling the default in and handing back a scan.
+    @Serializable private data class Wire(@SerialName("v") val v: Int, val saved: Saved)
+
+    fun encode(saved: Saved): String = json.encodeToString(Wire.serializer(), Wire(VERSION, saved))
+
     fun decode(text: String): Saved? = try {
-        val root = JSONObject(text)
-        if (root.getInt("v") != VERSION) null else {
-            val enginesJson = root.getJSONArray("engines")
-            val engines = ArrayList<String>(enginesJson.length())
-            for (index in 0 until enginesJson.length()) engines.add(enginesJson.getString(index))
-            val groupsJson = root.getJSONArray("groups")
-            val groups = ArrayList<Group>(groupsJson.length())
-            for (index in 0 until groupsJson.length()) {
-                val row = groupsJson.getJSONArray(index)
-                val variantsJson = row.getJSONArray(3)
-                val variants = ArrayList<String>(variantsJson.length())
-                for (k in 0 until variantsJson.length()) variants.add(variantsJson.getString(k))
-                groups.add(Group(row.getString(0), row.getString(1), localeFromJson(row.getJSONArray(2)), variants))
-            }
-            val voicesJson = root.getJSONArray("voices")
-            val voices = LinkedHashMap<String, List<SavedVoice>>()
-            for (index in 0 until voicesJson.length()) {
-                val pair = voicesJson.getJSONArray(index)
-                val rows = pair.getJSONArray(1)
-                val list = ArrayList<SavedVoice>(rows.length())
-                for (k in 0 until rows.length()) {
-                    val row = rows.getJSONArray(k)
-                    list.add(SavedVoice(row.getString(0), localeFromJson(row.getJSONArray(1)), row.getInt(2), row.getInt(3), row.getBoolean(4)))
-                }
-                voices[pair.getString(0)] = list
-            }
-            val defaults = LinkedHashMap<String, String>()
-            val defaultsJson = root.optJSONArray("defaults")
-            if (defaultsJson != null) for (index in 0 until defaultsJson.length()) {
-                val pair = defaultsJson.getJSONArray(index)
-                defaults[pair.getString(0)] = pair.getString(1)
-            }
-            val unreadJson = root.optJSONArray("unread")
-            val unread = ArrayList<String>(unreadJson?.length() ?: 0)
-            if (unreadJson != null) for (index in 0 until unreadJson.length()) unread.add(unreadJson.getString(index))
-            val bounds = LinkedHashMap<String, Pair<String, String>>()
-            val boundsJson = root.optJSONArray("bounds")
-            if (boundsJson != null) for (index in 0 until boundsJson.length()) {
-                val row = boundsJson.getJSONArray(index)
-                bounds[row.getString(0)] = row.getString(1) to row.getString(2)
-            }
-            Saved(engines, groups, voices, defaults, unread, bounds)
-        }
+        val wire = json.decodeFromString(Wire.serializer(), text)
+        if (wire.v != VERSION) null else wire.saved
     } catch (_: Exception) { null }
 
-    private fun localeParts(locale: Locale): JSONArray =
-        JSONArray().put(locale.language).put(locale.script).put(locale.country).put(locale.variant)
-    private fun localeFromJson(parts: JSONArray): Locale =
-        localeFromParts(parts.getString(0), parts.getString(1), parts.getString(2), parts.getString(3))
+    // A LOCALE IS ITS FOUR PARTS (the same four the old encoder wrote): the library has no
+    // serializer for Locale, and a well-formed four are rebuilt with Locale.Builder so a script
+    // survives; anything Builder refuses - engines name locales like "hin"/"IND" - falls back to
+    // the constructor, exactly as before.
+    object LocaleSerializer : KSerializer<Locale> {
+        private val parts = ListSerializer(String.serializer())
+        override val descriptor: SerialDescriptor = SerialDescriptor("easyvoice.Locale", parts.descriptor)
+        override fun serialize(encoder: Encoder, value: Locale) =
+            encoder.encodeSerializableValue(parts, listOf(value.language, value.script, value.country, value.variant))
+        override fun deserialize(decoder: Decoder): Locale {
+            val p = decoder.decodeSerializableValue(parts)
+            return localeFromParts(p[0], p[1], p[2], p[3])
+        }
+    }
+
     fun localeFromParts(language: String, script: String, country: String, variant: String): Locale =
         try {
             Locale.Builder().setLanguage(language).setScript(script).setRegion(country).setVariant(variant).build()
