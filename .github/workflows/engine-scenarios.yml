@@ -157,6 +157,16 @@ jobs:
           bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest \
             --init-script "$RUNNER_TEMP/x86_64.gradle"
 
+      # SAY WHY THE BUILD WENT RED, IN AN ANNOTATION (2026-12-24). Run 51591620371 failed in the step above and
+      # published exactly two annotations: "Process completed with exit code 1" and "gradlew failed for a real reason --
+      # not retrying" - no file, no line, no symbol - while the compiler's own line sat in a log that needs admin
+      # rights to download. The scenarios never ran, so a BUILD red read as a scenario red, which is the same
+      # misdirection 113 fixed for the script's own exits. why-failed.sh writes the first compiler lines into an
+      # ::error and never fails the run: the build step above already did.
+      - name: Say WHY the build went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
+
       # AN APK WITHOUT x86_64 LIBRARIES INSTALLS AND THEN FAILS TO LOAD ITS ENGINE,
       # which would look exactly like the bug. This is the check that says the build
       # can be asked the question at all.
