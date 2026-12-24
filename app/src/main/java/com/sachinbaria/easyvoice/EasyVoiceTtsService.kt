@@ -779,8 +779,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // swipe is exactly when TalkBack and the focus highlight are drawing) the
         // stop could be scheduled late and hold the next word up behind it. Same
         // priority as the two threads it serves; nothing it does changes.
+        // ONE THREAD, SAID ONCE (2026-12-25). It was ThreadPoolExecutor(1, 5, 60 s,
+        // unbounded queue): an unbounded queue's offer() never fails, so execute()
+        // never reaches addWorker and the pool can never grow past one -- the
+        // maximum of 5 and the 60 s keep-alive were configuration that could not be
+        // reached, and the comment below this block already said so. The numbers now
+        // say the same thing the code does. Nothing changes at run time: no thread
+        // above the core ever existed, so there is no keep-alive to shorten, and
+        // prestartCoreThread still makes the one thread now, at audio priority.
         val stopExec: java.util.concurrent.ThreadPoolExecutor =
-            java.util.concurrent.ThreadPoolExecutor(1, 5, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
                 java.util.concurrent.LinkedBlockingQueue<Runnable>(),
                 java.util.concurrent.ThreadFactory { runnable ->
                     Thread({
