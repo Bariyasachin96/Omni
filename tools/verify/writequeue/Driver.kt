@@ -19,7 +19,12 @@ val Context.settingsStore: DataStore<Preferences> get() = store
 val Context.applicationContext: Context get() = this
 object LangStore {
     var readFailed = false
-    fun refusedAfterFailedRead() = false
+    // THE APP'S SIGNATURE, AS THE APP HAS IT (2026-12-24). refusedAfterFailedRead takes the Context it uses to
+    // announce a refusal, and this stub still answered the no-argument form, so lifting write/writeLater - which
+    // now pass ctx - failed with "too many arguments". The refusal decision itself is settingsread's subject, not
+    // this harness's: here it answers false, and the parameter is present so the lift type-checks against the
+    // app's real shape instead of the shape the stub wished for.
+    fun refusedAfterFailedRead(ctx: Context?) = false
 //@@LIFTED@@
 }
 fun main() {
