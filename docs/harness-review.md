@@ -1,10 +1,11 @@
 # Reviewing a harness, or a check, or a gate
 
-Five rules, each one paid for on 2026-12-24. They are here together because they are one idea seen five ways: a
-check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did not
-measure, or that measures the neighbouring symbol, is worse than no check - it is a green you will trust.
+Seven rules, six of them paid for on 2026-12-24. They are here together because they are one idea seen seven
+ways: a check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did
+not measure, or that measures the neighbouring symbol, or that never applied at all, is worse than no check - it
+is a green you will trust.
 
-Before a harness or a check is called proven, it is reviewed against all five.
+Before a harness or a check is called proven, it is reviewed against all seven.
 
 ## 1. Every assertion names the exact symbol it means
 
@@ -69,3 +70,22 @@ screen swaps Download for Cancel while a download runs and the status line alrea
 process that restarted mid-download knew nothing about the running work, so it offered Download for a voice that
 was already arriving. The state the screen reads now includes a download the system is running on our behalf,
 and the guard holds the same claim the button's absence does.
+
+## 7. An injection by source replacement asserts that the replacement took effect
+
+A harness that installs something by replacing source text - a virtual clock, a mutation, a stub - does not fail
+when its pattern is gone. `str.replace` returns the string unchanged and says nothing. So the moment the line it
+patches is deleted or reworded, the injection silently stops applying and the harness runs on the real thing:
+every assertion downstream then measures the machine it was supposed to be isolated from, and passes.
+
+The rule: a replacement names the line it replaces, counts what it replaced, and fails loudly on zero.
+
+The case: inapplayer installs its virtual clock by replacing `private fun nowNs(): Long = System.nanoTime()`
+with `Clock.nowNs()`, and that one line is the whole of its timing. Ranked 19 would have deleted
+`reportTrace("failed")`, which sits inside the block `nofailflush` mutates and next to the line the clock
+injection replaces. The patch would have shipped a harness whose clock was no longer virtual, whose timing
+assertions measured real nanoseconds, and whose negatives would all still have passed: neither the harness nor
+any control would have gone red, and the clock would simply have become real.
+
+That one was found before the change it describes rather than after, which is the first time today a rule has
+arrived ahead of its defect instead of behind it.
