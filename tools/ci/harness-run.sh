@@ -45,6 +45,12 @@ cd "$ROOT" || exit 2
 #            its directory went, so a push run failed with "no tools/verify/playtrace/run.sh" - a red for a reason
 #            that is not the app, which is the whole class this list exists to avoid. A retired harness leaves the
 #            set in the same commit that removes it; this one did not, and the run found it.
+#   held out ortreduced, with its reason (2026-12-24): it BUILDS ONNX RUNTIME FROM SOURCE with the Android NDK's own
+#            cmake, and this job installs neither the NDK nor a runtime build - so on a clean runner it fails on its
+#            own prerequisite line ("run tools/bootstrap.sh and tools/verify/piper/run.sh once first") and reads as a
+#            red about the app. It is not a slow harness, it is a different job: it needs the NDK, a source build and
+#            an hour of runner time, and it belongs with the workflows that already install those (engine-scenarios,
+#            build), not on a list that has to finish inside a push.
 #   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
@@ -53,7 +59,7 @@ cd "$ROOT" || exit 2
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew ortreduced persist playerstress phoneroute piperfiles readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
 NIGHTLY_SET="fgquery piper voicenow"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
