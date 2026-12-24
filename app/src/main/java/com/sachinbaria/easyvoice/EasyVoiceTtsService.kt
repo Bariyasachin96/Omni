@@ -107,8 +107,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // app asks, and the release is what handles an engine that answers with no voices. What the third state bought is
     // written down rather than silently dropped: with the boolean, a bind that failed mid-update or a service that
     // answered a null binding leaves the wrapper waiting for a callback from a binding that was never made, which is
-    // the wedge db7f28e4 named. That is a real risk and the owner's call, not something to fix by inventing a fourth
-    // state at lunchtime.
+    // the wedge db7f28e4 named. That is a KNOWN ACCEPTED RISK, by the owner's instruction (2026-12-24), not an
+    // oversight - recorded here and in docs/jugaad.md so the next reader knows it was chosen rather than missed, and
+    // not something to fix by inventing a fourth state.
     private fun engineProcessUp(rawPkg: String): Boolean =
         try { engineServiceBinders[rawPkg]?.isBinderAlive == true } catch (_: Throwable) { false }
     // The engine's TTS service, as the keep-alive binding resolved it, and the

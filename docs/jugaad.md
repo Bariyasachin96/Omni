@@ -2219,3 +2219,34 @@ replaces the one-restore budget in row 6, so a reader who finds both must not tr
 without losing something that works", and for the rest of `app/` the answer is that the code is features with
 the owner's words at them. The two things that would still make it feel heavy are 9 (one 7,279-line class) and
 12 (the old-Android branches), and neither is a deletion until he decides the question behind it.
+
+## What looked like garbage and is not (2026-12-24, the answer to the deletion list)
+
+The owner asked for "the extra rubbish we piled up around those functions while chasing fixes" to be removed.
+We went looking. Most of what looked like rubbish is holding behaviour a scenario asserts by name, and each of
+these stays - one line each, so the next reader does not have to remove it again to find out.
+
+| What | Where | Why it stays, in one line |
+| --- | --- | --- |
+| `restoring` (the in-flight flag) | `EasyVoiceTtsService.kt`, `EngineWrapper` | Without it one package broadcast builds several clients for one engine - the "double clients" he objected to on 2026-12-23. |
+| the 30 s init watchdog | `restoreEngineMain`, `startEngineClient` | The only thing that turns a client which never answers into a state; without it a wrapper sits in `restoring` for ever and every later restore returns early. |
+| `engineServicesStarted` | the keep-alive block | `releaseHeldEngine` reads it to decide whether there is a started service to stop. Part of the release, not around it. |
+| `clientListsNoVoices` | `EasyVoiceTtsService.kt:1105` | The named, allowlisted reader of a client's voice list; the release's trigger and invariant #32's exception both hang off it. |
+| `needRetryUsed` | `EngineWrapper` | `restoring` stops two restores at the same instant, not a second one on the next utterance - S3, "no restore per utterance after that". |
+| `processGone` | `EngineWrapper` | Not a mirror of the binding: it carries the case where the binding is gone and the process is down, and it is what makes a restore wait instead of building into a dead engine - S3, S6, S10, S11. |
+| `restoreWanted` | `EngineWrapper` | The coalescing's other half - an event that arrives mid-restore is answered when the restore ends - and it carries the not-installed case. |
+| `engineStartRefused` | the keep-alive block | Without it the app retries a `startService` the platform has already refused, on every connect - S21, "a refusal for good is not asked again". |
+
+**What actually came out, and it is shorter than the list above:** the readiness wait with `coldWaits`
+(02251f58), `buyRestore` (07c8ceac), and the three-state process check (415678ad). The first two were ours from
+the last two days; the third was ours too, and its scenarios - S14, S14b, S14c, written the night before - were
+rewritten with it rather than deleted.
+
+**The rule this morning produced, and it is the durable part:** no item is removed until the scenario that names
+its behaviour has been run. Compiled is not run. A plan written by reading the code will call a behaviour
+"bookkeeping"; the scenario is what knows someone once cared about it.
+
+**One risk taken knowingly, not overlooked** (owner's instruction, 2026-12-24): with the boolean back, a bind
+that failed mid-update or a service that answered a null binding leaves the wrapper waiting for a callback from a
+binding that was never made - the wedge `db7f28e4` named, now accepted rather than fixed. It is written at the
+code where `engineProcessState` used to be.
