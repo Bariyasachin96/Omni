@@ -164,7 +164,15 @@ class EngineCompatTest {
             if (PiperVoices.isInstalled(ctx, voiceKey)) return null
             Thread.sleep(250)
         }
-        throw AssertionError("timed out waiting for the voice download")
+        // WHY IT TIMED OUT, NOT JUST THAT IT DID (2026-12-24, run 51619355590). On API 24 this line was the only
+        // witness to a download that ended with neither outcome, and it said nothing a reader could act on. The
+        // download path now records the state it is in; the last one it wrote is what this says. WATCHING means the
+        // downloader never called us at all; TERMINAL_STATUS means a completion arrived and its row said it ended
+        // unsuccessfully; QUERY_EMPTY means the downloader had no row for our ids; no state at all means the path
+        // never got as far as listening.
+        val state = PiperVoices.downloadStates.value[voiceKey]
+        throw AssertionError("timed out waiting for the voice download" +
+            (if (state != null) " (last state: $state)" else " (no state recorded)"))
     }
 
     // PiperVoices' failures are string resources (its screens show them); a test

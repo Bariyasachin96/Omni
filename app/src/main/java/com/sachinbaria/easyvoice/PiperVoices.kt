@@ -542,6 +542,20 @@ object PiperVoices {
     // get it (PiperEngine.SetupFailure names each code).
     private val setupFailuresFlow = MutableStateFlow<Map<String, String>>(emptyMap())
     val setupFailures: StateFlow<Map<String, String>> = setupFailuresFlow.asStateFlow()
+    // WHY A DOWNLOAD ENDED, AS A VALUE (2026-12-24, run 51619355590). On API 24 the voice download ended with
+    // NEITHER outcome: no failure recorded, never installed, and the test waited out its own twenty minutes with
+    // nothing to read - the same silence as build 1238, in a place the failures map does not cover. So the state
+    // the download path is actually in is written down as it goes, and the three ways it can end without a voice
+    // are told apart: no completion callback at all, a callback whose row carried a terminal status that was not
+    // success, and a query that answered no row for our ids. Those are different defects and this is the only
+    // place that can say which one happened. Nothing here is logged; the test reads it.
+    private val downloadStatesFlow = MutableStateFlow<Map<String, String>>(emptyMap())
+    val downloadStates: StateFlow<Map<String, String>> = downloadStatesFlow.asStateFlow()
+    // The codes, as constants so a reader and a check can both name them exactly.
+    const val DOWNLOAD_WATCHING = "WATCHING"
+    const val DOWNLOAD_NO_CALLBACK = "NO_CALLBACK"
+    const val DOWNLOAD_TERMINAL_STATUS = "TERMINAL_STATUS"
+    const val DOWNLOAD_QUERY_EMPTY = "QUERY_EMPTY"
     private val jobs = ConcurrentHashMap<String, Job>()
     // The connection a download is reading now, by voice, so Cancel can close it
     // (cancel): a read blocked on a stalled network ends only with its socket.
@@ -689,6 +703,7 @@ object PiperVoices {
         if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
         failuresFlow.update { it - voice.key }
         setupFailuresFlow.update { it - voice.key }
+        downloadStatesFlow.update { it - voice.key }
         // From here until the download ends (its finally) the clean-up leaves the
         // voice's folder alone.
         synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
@@ -1148,6 +1163,9 @@ object PiperVoices {
 
     private fun watchCompletion(ctx: Context, key: String, ids: List<Long>) {
         if (ids.isEmpty()) return
+        // THIS PROCESS IS LISTENING FOR THESE IDS AND NOTHING HAS COME BACK YET (2026-12-24). If it stays this way,
+        // the downloader never called us at all - which is what API 24 looked like from the outside.
+        downloadStatesFlow.update { it + (key to DOWNLOAD_WATCHING) }
         // Replaces what this voice was waiting for: a re-enqueue's old ids are gone from
         // the downloader and must not keep the receiver alive.
         synchronized(waitingLock) { waiting[key] = ids.toMutableSet() }
@@ -1236,6 +1254,11 @@ object PiperVoices {
             // Nothing finished for these URLs: the folder is rubbish, it goes, and the
             // failure is SAID. Silence here is what a person read as "still downloading"
             // for twenty minutes on build 1238.
+            // WHY, BEFORE IT IS CLEANED UP (2026-12-24): a query that answered no row for our ids is a different
+            // fault from a row that ended in a terminal status which was not success - the first says the
+            // downloader forgot the download, the second says it gave up on it.
+            val why = if (urls.any { rows[it].isNullOrEmpty() }) DOWNLOAD_QUERY_EMPTY else DOWNLOAD_TERMINAL_STATUS
+            downloadStatesFlow.update { it + (voice.key to why) }
             dir.deleteRecursively()
             downloadsFlow.update { it - voice.key }
             claimed.remove(voice.key)

@@ -1308,6 +1308,17 @@ printf '%s\n' "$cl" | tr -d '\n' | hasp 'SetupReason(SetupFailure.COMPILE_BYTES,
   || f49="$f49 the-dictionary-that-came-out-wrong-does-not-say-its-size;"
 grep -q 'voice.key to why.label()' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
   || f49="$f49 the-record-keeps-the-code-and-throws-the-number-away;"
+# A DOWNLOAD THAT ENDS WITH NEITHER OUTCOME MUST SAY WHY (2026-12-24, run 51619355590): the three ways it can end
+# without a voice are recorded apart, the state is written when this process starts listening, and the test's
+# timeout reads it - so the message says which one happened instead of being silent.
+grep -q 'val downloadStates: StateFlow<Map<String, String>>' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
+  || f49="$f49 the-download's-state-is-not-on-the-record;"
+grep -q 'downloadStatesFlow.update { it + (key to DOWNLOAD_WATCHING) }' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
+  || f49="$f49 listening-for-a-download-is-not-recorded;"
+grep -qF 'if (urls.any { rows[it].isNullOrEmpty() }) DOWNLOAD_QUERY_EMPTY else DOWNLOAD_TERMINAL_STATUS' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
+  || f49="$f49 a-download-that-ended-badly-does-not-say-which-way;"
+grep -q 'last state: \$state' app/src/androidTest/java/com/sachinbaria/easyvoice/EngineCompatTest.kt \
+  || f49="$f49 the-timeout-does-not-say-what-state-the-download-was-in;"
 printf '%s\n' "$fl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
   || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
 grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"
