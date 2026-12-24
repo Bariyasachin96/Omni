@@ -752,6 +752,12 @@ fun explainDiff(o: Run, w: Run, u: Int): String? {
                 ok = false; break
             }
             if (ok && p1) return "P1"
+            // P2 IS A BLANKET, AND THE SET IS NOT CLOSED UNDER IT (2026-12-24). It accepts ANY chunk the new arm plays
+            // that the old arm has no play for at all - including a new arm that played straight past an interrupt,
+            // which from inside this condition looks exactly like a chunk the old arm never reached. What keeps it
+            // sound is not P2: it is the separate counter "interrupted audio still playing after its stop" (and the
+            // anchor counts), which is watched on its own. So a new shape must NEVER be filed under P2, and anyone
+            // widening it has to widen that counter too or the hole is silent.
             if (ok && p2) return "P2"
         }
         // P3 and P5: the same chunks in the same order, but one goes to a different ENGINE. Text and language must

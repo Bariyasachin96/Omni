@@ -186,7 +186,10 @@ elif NEG == "otherengine":
                     "myGeneration == synthesisGeneration && !isStopped && !isFlushed", 1)
 elif NEG == "norate":
     # the queued chunk keeps the playing chunk's rate
-    nb = nb.replace("            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)\n            val expectedId = ", "            tts.setPitch(finalPitch)\n            val expectedId = ", 1)
+    # THE LINE AFTER IT CHANGED (2026-12-24): this replacement used to require "val expectedId =" on the next line, and
+    # a comment sits there now - so the mutation matched nothing and the control had stopped controlling (the guard at
+    # the end of this file is what said so). It now names only the call it means, which is what the negative is about.
+    nb = nb.replace("            tts.setSpeechRate(finalRate); tts.setPitch(finalPitch)", "            tts.setPitch(finalPitch)", 1)
 elif NEG == "nobackup":
     # the per-language Backup TTS answer ignored: the hand-over never happens
     nb = nb.replace("if (!backupFor(lang) ||", "if (true ||", 1).replace("if (!backupFor(currentPairLang)) return false", "return false", 1)
