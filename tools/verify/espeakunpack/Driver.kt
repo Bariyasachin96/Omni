@@ -134,6 +134,29 @@ fun main(args: Array<String>) {
         check(second == null, "fetchLanguage + compileLanguage (" + one.code + ") answered ready the second time" +
             (second?.let { " (" + it.label() + ")" } ?: ""))
         check(fetches == again, "nothing was fetched again (" + (fetches - again) + " files)")
+
+        println("== a language that fails takes only its own sources with it")
+        // ONE LANGUAGE'S FAILURE IS NOT ANOTHER LANGUAGE'S (2026-12-24). Both halves used to call
+        // sources.deleteRecursively() on the whole dictsource directory, so a single failed fetch left every
+        // other language unable to compile - a multi-language outage out of one error. The app now calls
+        // deleteOwnSources(dir, one). This proves it by failing a REAL fetch for a language the catalogue
+        // cannot serve, and then looking for the other language's files.
+        //
+        // The failure is the real one: `zz_rules` has no catalogue entry, so fetchLanguage throws
+        // SetupReason(CATALOGUE) from the same line every missing entry throws from, and the catch that
+        // cleans up is the catch that used to empty the directory.
+        val broken = LanguageData("zz", one.langFile, "zz", "", 0L, listOf("dictsource/zz_rules"))
+        val survivor = File(File(dir, "dictsource"), one.sources.first().substringAfterLast('/'))
+        survivor.parentFile?.mkdirs()
+        survivor.writeText("a file that belongs to another language")
+        val survivorBytes = survivor.readText()
+        val answer = fetchLanguage(ctx, dir, broken, cat)
+        check(answer?.code == SetupFailure.CATALOGUE,
+            "a language the catalogue cannot serve answers CATALOGUE, not something else (" + answer?.label() + ")")
+        check(survivor.isFile && survivor.readText() == survivorBytes,
+            "the other language's source is still there after a failed fetch (" + survivor.name + ")")
+        check(File(File(dir, "dictsource"), "zz_rules").let { !it.exists() },
+            "the failed language left none of its own sources behind")
     }
 
     println("== a stale version stamp unpacks the tables again, even with every table there")
