@@ -397,6 +397,8 @@ jobs:
             echo "EV_PROFILE=hand-written only (no earlier run left a generated one)" >> "$GITHUB_ENV"
           fi
       - name: Build APK
+        # A NAME FOR THE STEP, because the mapping upload below asks whether it succeeded (2026-12-24).
+        id: build_apk
         # tools/ci/gradle-retry.sh, not an inline function: this same retry was
         # written inline first and broke the accessibility job, because the
         # emulator action runs its script with /usr/bin/sh (dash) one line at a
@@ -746,7 +748,12 @@ jobs:
       # never a silent failure.
       - name: Upload R8 mapping (private)
         uses: actions/upload-artifact@v7
-        if: always()
+        # ONLY WHERE A MAPPING SHOULD EXIST (2026-12-24). `if: always()` made a build that died before the APK
+        # step report a SECOND red for a file it was never going to make - build 1238 died at the JNI step and
+        # this step then failed with "No files were found with the provided path". The rule it is here for is
+        # unchanged and is not softened: when the APK step DID succeed, R8 has written the mapping, so
+        # if-no-files-found: error still turns a missing one into a red.
+        if: always() && steps.build_apk.outcome == 'success'
         with:
           name: r8-mapping-${{ github.run_number }}
           path: app/build/outputs/mapping/release/mapping.txt
