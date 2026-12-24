@@ -15,7 +15,7 @@ libjar() {
   # old form also reused a partial file, because it tested only that the file was non-empty.
   if [ ! -s "$f" ]; then
     local tmp="$f.tmp.$$"
-    curl -sfL -m 300 -o "$tmp" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
+    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }
     [ -s "$tmp" ] || { rm -f "$tmp"; echo "libjar: fetched an empty $art $v" >&2; return 1; }
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp"
     [ -s "$f" ] || { echo "libjar: could not place $art $v" >&2; return 1; }

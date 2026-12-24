@@ -9,7 +9,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 REF=${1:-ec3b874}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 ICU=$ROOT/tools/.cache/icu4j-79.1.jar
-[ -s "$ICU" ] || curl -sfL -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
+[ -s "$ICU" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-enginetest
 rm -rf "$WORK"; mkdir -p "$WORK"
 SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice

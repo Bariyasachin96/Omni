@@ -28,7 +28,7 @@ for spec in "$G/androidx/datastore/datastore-preferences-core-jvm/$DSV" "$G/andr
             "$G/androidx/datastore/datastore-preferences-external-protobuf/$DSV" "$G/androidx/annotation/annotation-jvm/1.9.1" \
             "$M/com/squareup/okio/okio-jvm/3.9.1" "$M/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.11.0"; do
   a=$(basename "$(dirname "$spec")"); v=$(basename "$spec"); f="$JARS/$a-$v.jar"
-  [ -s "$f" ] || curl -sfL -o "$f" "$spec/$a-$v.jar" || { echo "could not fetch $a $v"; exit 2; }
+  [ -s "$f" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$f" "$spec/$a-$v.jar" || { echo "could not fetch $a $v"; exit 2; }
 done
 CP=$(ls "$JARS"/*.jar | tr '\n' ':')
 "$KOTLINC" -nowarn -cp "$CP" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true

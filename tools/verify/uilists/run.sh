@@ -12,7 +12,7 @@ SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 # The search runs on the phone language's Collator since 2026-11-20: ICU4J.
 ICU=$ROOT/tools/.cache/icu4j-79.1.jar
-[ -s "$ICU" ] || curl -sfL -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
+[ -s "$ICU" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-uilists
 rm -rf "$WORK"; mkdir -p "$WORK"
 for f in VoiceRows LanguagesActivity; do git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/$f.kt" > "$WORK/Old$f.kt"; done

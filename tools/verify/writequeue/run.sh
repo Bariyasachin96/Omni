@@ -26,7 +26,7 @@ for spec in "$G/androidx/datastore/datastore-preferences-core-jvm/$DSV" "$G/andr
             "$G/androidx/datastore/datastore-preferences-external-protobuf/$DSV" "$G/androidx/annotation/annotation-jvm/$ANN" \
             "$M/com/squareup/okio/okio-jvm/$OKI" "$M/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/$COR"; do
   a=$(basename "$(dirname "$spec")"); v=$(basename "$spec"); f="$JARS/$a-$v.jar"
-  [ -s "$f" ] || curl -sfL -o "$f" "$spec/$a-$v.jar" || { echo "could not fetch $a $v"; exit 2; }
+  [ -s "$f" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$f" "$spec/$a-$v.jar" || { echo "could not fetch $a $v"; exit 2; }
 done
 CP=$(ls "$JARS"/*.jar | tr '\n' ':')
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-writequeue

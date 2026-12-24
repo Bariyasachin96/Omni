@@ -14,6 +14,36 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
 
 bash tools/bootstrap.sh --harness-tools
+# THE JARS THE HARNESSES BUILD AGAINST, FETCHED HERE, BEFORE ANY OF THEM MEASURES (2026-12-24).
+# Six of sixty-four harnesses measured nothing on run 51604885029 (87be15fd) because their own build
+# could not fetch a jar: enginetest, langnames, langview and namesearch ("could not fetch ICU4J"),
+# piperfiles ("could not fetch AOSP's org.json"), persist ("could not fetch okio-jvm 3.9.1") and
+# espeakunpack ("could not fetch the xz jar"). The same six had built and run six minutes earlier, so
+# it was not the tree: each harness curls its own jar from repo1.maven.org or dl.google.com at the
+# moment it measures, and a host being briefly unavailable took the measurement with it. A jar is an
+# input of the layer, not something a measurement should fetch, so it is fetched once here: a failure
+# now fails this setup step loudly, for both jobs, instead of losing harnesses one at a time later.
+# The per-harness fetch stays as the fallback for a jar nobody listed here, and it retries.
+#
+# The two literal-URL jars, which do not go through tools/verify/libjar.sh:
+CACHE=$ROOT/tools/.cache
+mkdir -p "$CACHE"
+prefetch() {  # prefetch <url> <file name in tools/.cache>
+  local url=$1 name=$2 tmp="$CACHE/$2.tmp.$$"
+  [ -s "$CACHE/$name" ] && return 0
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$tmp" "$url" \
+    && [ -s "$tmp" ] && mv -f "$tmp" "$CACHE/$name" && return 0
+  rm -f "$tmp"
+  echo "could not fetch $name from $url" >&2
+  return 1
+}
+prefetch https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar icu4j-79.1.jar
+prefetch https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar android-json-0.0.20131108.vaadin1.jar
+# And the ones the harnesses share through libjar.sh, at the versions gradle/libs.versions.toml declares.
+source "$ROOT/tools/verify/libjar.sh"
+lib_collection >/dev/null
+lib_okio >/dev/null
+lib_xz >/dev/null
 # The CLD2 sources the native core compiles, and eSpeak NG's data: both come from the scripts the build uses, so a
 # runner ends in the same state as a developer who has run tools/bootstrap.sh.
 bash tools/ci/clone-cld2.sh

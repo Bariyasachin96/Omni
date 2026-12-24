@@ -16,7 +16,7 @@ KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-scanmemory${EV_NEG:+-$EV_NEG}
 JSON=$ROOT/tools/.cache/android-json-0.0.20131108.vaadin1.jar
 if [ ! -s "$JSON" ]; then
-  curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$JSON" https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar \
     || { rm -f "$JSON"; echo "could not fetch AOSP's org.json"; exit 1; }
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"

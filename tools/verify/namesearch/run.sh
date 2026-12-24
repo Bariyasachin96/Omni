@@ -16,7 +16,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 ICU=$ROOT/tools/.cache/icu4j-79.1.jar
-[ -s "$ICU" ] || curl -sfL -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
+[ -s "$ICU" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-namesearch${EV_NEG:+-$EV_NEG}
 rm -rf "$WORK"; mkdir -p "$WORK"
 python3 - "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/NameSearch.kt" "$WORK/Lifted.kt" "${EV_NEG:-}" <<'PY'
