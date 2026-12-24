@@ -4160,6 +4160,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun reportWork31(session: Any, nanos: Long) {
         if (nanos > 0) (session as android.os.PerformanceHintManager.Session).reportActualWorkDuration(nanos)
     }
+    // THE CALLBACK ID, IN ONE PLACE (2026-12-25). Four sites in onSynthesizeTextImpl built this
+    // string by hand -- the ahead chunk, the ordinary chunk, the Piper chunk and the engine's
+    // speak -- and the four were verified IDENTICAL character for character before folding,
+    // retry suffix included: the utterance, the generation, the chunk, and "_r<retry>" only
+    // when a retry happened. The format is copied verbatim, so each listener still matches the
+    // id its own speaker declared. Four copies is how one of them gets changed and the other
+    // three stop matching their own listeners, which costs a chunk its end.
+    private fun callbackId(utteranceId: String, generation: Int, chunk: Int, retry: Int): String =
+        "${utteranceId}_${generation}_${chunk}" + (if (retry > 0) "_r$retry" else "")
+
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
         reloadLanguagesIfMissing()
@@ -5547,7 +5557,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val effectiveLang = effectiveLangOf(chunk)
             // An app's voice reads at its own rate, pitch and volume, as in speakChunk.
             val voiceParams = nextApp?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(effectiveLang)
-            val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+            val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
             val wrapper = inAppWrapper(voice.engine)
             val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
             val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
@@ -5630,7 +5640,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // on the speaking path, which is the cost this app has spent the day removing. The ENGINE'S OWN
             // OUTPUT RATE IS NOT PRINTABLE from a chained client - the engine plays its own audio - so the line
             // prints the callback rate we would declare for our own sound, and says so.
-            val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+            val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
             val queued = AheadChunk(pair, wrapper, effectiveLang, savedCounter, savedLang, savedResult, savedApp)
             val listener = makeListener(wrapper, expectedId, queued, effectiveLang, nextApp)
             queued.listener = listener
@@ -5752,7 +5762,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val ownLang = if (bypassed) chunk.iso3() else effectiveLang
                 val ownParams = chunkAppVoice?.let { intArrayOf(it.speed, it.pitch, it.volume) } ?: LangStore.voiceParamsFor(ownLang)
                 if (currentChunk == 1) chunkCounter = 1
-                val ownId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+                val ownId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
                 val ownListener = makeListener(inAppWrapper(ownEngine), ownId, null, effectiveLang, chunkAppVoice)
                 currentListener = ownListener
                 if (isStopped || isFlushed) return
@@ -5939,7 +5949,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // Params.mUtteranceId, which is protected final on a PRIVATE class of
             // the framework; and every dispatchOn* sends getUtteranceId(). An
             // engine implementation overrides onSynthesizeText, never those.
-            val expectedId = "${utteranceId}_${myGeneration}_${chunkCounter}" + (if (retryCount > 0) "_r$retryCount" else "")
+            val expectedId = callbackId(utteranceId, myGeneration, chunkCounter, retryCount)
             // THE MOMENT THE ENGINE'S FIRST BUFFER ARRIVES. Nothing reads it since
             // the log went, and it stays for one named owner: the latency
             // workstream - the producer gap between text and sound,
