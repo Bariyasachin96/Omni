@@ -4280,8 +4280,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
         synthesizingNow = true
-        boostSynthesisThread()
+        // THE BOOST MOVED INSIDE THE GUARD (owner via main, 2026-12-24). It is a function call sitting on the TTS
+        // entry point, and it was outside the try: a Throwable escaping here is the process dying with no voice,
+        // on the one method where that is least affordable. Moving it in changes nothing it does - the boost is a
+        // priority nudge for the synthesis thread that starts on the delegate call just below, and it still runs
+        // before the delegate, in the same order.
+        // WHAT IS STILL BEFORE THE GUARD, and why none of it can escape: mayAwaitEngine.set and synthesizingNow
+        // are a ThreadLocal write and a field write; Trace.beginUtterance is two assignments and an AtomicLong
+        // increment; Trace.note goes through Trace.emit, which catches Throwable by design ("a trace line that
+        // throws would be the crash it was meant to explain"). Nothing else stands between the platform and the
+        // guard.
         try {
+            boostSynthesisThread()
             onSynthesizeTextImpl(request, callback)
         } catch (ex: Throwable) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "onSynthesizeText failed: " + ex.toString(), ex)
