@@ -794,8 +794,9 @@ object PiperVoices {
         try {
             root(ctx).mkdirs()
             File(root(ctx), "metered-asked").writeText("")
-        } catch (ex: Exception) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper metered-asked: " + ex.toString())
+        } catch (_: Exception) {
+            // nothing to report: the flag is a best-effort marker, and its absence only means
+            // the next tap asks again.
         }
     }
 
@@ -850,8 +851,7 @@ object PiperVoices {
                     out.getOrPut(url) { ArrayList() }.add(Row(c.getLong(iId), c.getInt(iStatus), c.getString(iLocal)))
                 }
             }
-        } catch (ex: Exception) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper downloader rows: " + ex.toString())
+        } catch (_: Exception) {
             return emptyMap()
         }
         return out
@@ -891,7 +891,7 @@ object PiperVoices {
             for (one in staged) {
                 val voice = catalog.firstOrNull { it.key == one.name } ?: continue
                 try { finishSystemDownload(ctx, voice, rows) }
-                catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper download " + voice.key + ": " + ex.toString()) }
+                catch (_: Exception) { }
             }
         }
     }
@@ -940,13 +940,11 @@ object PiperVoices {
     // the request is made again -- once, so a source that serves a bad file is not
     // hammered. The second failure is reported as a damaged download.
     private fun systemFailed(ctx: Context, voice: Voice, why: String, metered: Boolean) {
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper download " + voice.key + ": " + why)
         voiceDir(ctx, voice.key).deleteRecursively()
         stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
         downloadsFlow.update { it - voice.key }
         if (!reEnqueued(ctx, voice.key) && enqueue(ctx, voice, metered)) {
             markReEnqueued(ctx, voice.key)
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + voice.key + ": downloaded again once" }
             return
         }
         failuresFlow.update { it + (voice.key to when {
@@ -959,7 +957,7 @@ object PiperVoices {
 
     private fun markReEnqueued(ctx: Context, key: String) {
         try { root(ctx).mkdirs(); File(root(ctx), "re-enqueued-" + key).writeText("") }
-        catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper re-enqueued: " + ex.toString()) }
+        catch (_: Exception) { }
     }
 
     private fun dropSystemDownload(ctx: Context, key: String) {
@@ -1018,8 +1016,7 @@ object PiperVoices {
             markerFile(ctx, voice.key).delete()
             downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
             true
-        } catch (ex: Exception) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper download: the system refused it: " + ex.toString())
+        } catch (_: Exception) {
             stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
             downloadsFlow.update { it - voice.key }
             false
