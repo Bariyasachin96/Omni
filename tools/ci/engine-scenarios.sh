@@ -101,7 +101,26 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 # string in it -- the whole scan as JSON.
 PREFS=files/datastore/easy_voice_settings.preferences_pb
 
-say() { printf '%s\n' "$*"; }
+# EVERY WAY OUT ANNOTATES (2026-12-24). This script already annotated its two VERDICT reds, and runs 24-28 still
+# showed only "The process '/usr/bin/sh' failed with exit code 1" - because those runs died on an EARLY path (an
+# install that failed, an emulator that never booted, a command that returned non-zero under set -e) long before a
+# verdict existed. A red that names nothing is the same defect as a check that measures nothing, so: say() keeps the
+# last lines, and an EXIT trap prints them as the annotation if the script leaves without one.
+RUNLOG=${EV_RUNLOG:-$(mktemp)}
+: > "$RUNLOG"
+ANNOTATED=""
+annotated() { ANNOTATED=1; }
+on_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "$ANNOTATED" ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
+    local tail_lines
+    tail_lines=$(tail -n 6 "$RUNLOG" | tr '\n' ' ' | tr -s ' ' | cut -c1-900)
+    echo "::error title=engine scenarios: stopped before any verdict (exit $rc)::${tail_lines:-(it printed nothing)}"
+  fi
+  return $rc
+}
+trap on_exit EXIT
+say() { printf '%s\n' "$*"; printf '%s\n' "$*" >> "$RUNLOG"; }
 # THE ANNOTATION IS 4 KB AND THAT IS ALL ANYONE OUTSIDE CAN READ (2026-12-23). GitHub truncated this run's
 # ::error at 4096 characters, mid-logcat, so everything after the first scenario was lost -- and the step log
 # needs admin rights and the artifact needs authentication, so neither is readable. Every evidence line is
@@ -1341,6 +1360,7 @@ if [ -n "$fails" ]; then
     # THE WHOLE VERDICT, BOUNDED, FROM THE ANNOTATION ALONE (2026-12-23): the tokens, then one line per
     # scenario with the pids before and after, what was on top, am start's answer, the chain and that window's
     # own list. No raw logs: the last run's 4096-character truncation lost eight of nine scenarios.
+    annotated
     echo "::error title=engine scenarios: $n_red red::$(build_annotation "SPEAKABLE$speak
 $fails" "$ev")"
   fi
@@ -1355,6 +1375,7 @@ if [ "$read_files" -eq 0 ]; then
   # per-window evidence the failing scenarios use, so the next occurrence names its own windows.
   say "  the stub's chain: $(stub_chain)"
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    annotated
     echo "::error title=engine scenarios: nothing was measured::$(build_annotation "SPEAKABLE$speak
 no scenario read the app's persisted list (read_files=0)" "$ev")"
   fi
