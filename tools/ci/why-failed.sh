@@ -102,7 +102,12 @@ if grep -qE 'Lint found errors in the project|Lint found fatal errors' "$LOG"; t
   exit 0
 fi
 
-if grep -qE '^e: |compileDebugKotlin FAILED|compileReleaseKotlin FAILED|Unresolved reference|error: ' "$LOG"; then
+# "error: " ANYWHERE IS NOT A COMPILER (2026-12-24). The shell's own "printf: write error: Broken pipe" matched this
+# pattern, so build 51542933532's invariants failure was reported as "REAL: a COMPILE error. Fix the line it names."
+# when nothing was compiling - and that cost a minute of looking for a compiler. A shell write error is not a
+# diagnostic: it is a reader that closed a pipe. Those lines are dropped before the question is asked, and the
+# branch below says only what the log actually shows.
+if grep -v 'write error' "$LOG" | grep -qE '^e: |compile[A-Za-z]*Kotlin FAILED|Unresolved reference|error: '; then
   say "REAL: a COMPILE error. Fix the line it names."
   grep -m 20 -E '^e: |error: ' "$LOG" || true
   # THE LINE THAT NAMES IT GOES IN AN ANNOTATION (2026-12-23). A compile error is the red that matters most
@@ -116,6 +121,14 @@ if grep -qE '^e: |compileDebugKotlin FAILED|compileReleaseKotlin FAILED|Unresolv
   fi
   exit 0
 fi
+
+# NOTHING ABOVE MATCHED, SO SAY ONLY THAT (2026-12-24). A wrapper that names a cause it has not verified is worse
+# than one that says it does not know: the reader goes looking for the named thing and finds nothing.
+say "REAL: a command exited non-zero, and nothing in this log names a compiler, a lint rule, an accessibility check,
+an emulator, or a failing test. Read the first error line above - this script cannot tell you more than that from
+here."
+grep -m 10 -E 'error|FAIL|not ok|Broken pipe' "$LOG" | grep -v 'write error' || true
+exit 0
 
 if grep -qE 'device offline|emulator-5554. not found|Timeout waiting for emulator|INSTALL_FAILED|Not enough space|FATAL' "$LOG"; then
   say "INFRASTRUCTURE: the EMULATOR or the device. Grep the FULL job log for

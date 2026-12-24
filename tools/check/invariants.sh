@@ -453,10 +453,18 @@ initsdead=$(printf '%s\n' "$svc" | grep -A2 'Error when initializing' | grep -c 
 # every startup init is bounded too: an onInit that never arrives would leave
 # that engine at state 0, invisible to every recovery path
 # (Since the two-wave start, 2026-10-01, every client is built in startEngineClient.)
-printf '%s\n' "$svc" | sed -n '/fun startEngineClient/,/^    }/p' | grep -q 'mainHandler.postDelayed' \
+# A HERE-STRING, NOT A PIPE, WHERE A CHECK ASKS "does this text contain X" (2026-12-24). grep -q exits at its
+# first match, and a writer still holding more than a pipe buffer gets EPIPE - under pipefail, which
+# tools/ci/gradle-retry.sh sets and bash passes to its children through SHELLOPTS, the pipeline then fails although
+# the pattern WAS found. Build 51542933532 failed #38, #42 and #43 that way, with "write error: Broken pipe", on a
+# tree where every invariant held: a race, so it hit CI and not a local run. The writer here is printf or echo of a
+# string already in memory, so there is no failure its status could carry that anyone wants - which is why the
+# here-string is safe HERE and would not be safe for a writer whose failure matters. Those keep their pipe and
+# their status.
+grep -q 'mainHandler.postDelayed' <<< "$(sed -n '/fun startEngineClient/,/^    }/p' <<< "$svc")" \
   || fail29="$fail29 no-init-walk-timeout;"
 # a configured engine that is not ready asks for itself back
-printf '%s\n' "$svc" | grep -q 'recoverEngineNotReady(if' \
+grep -q 'recoverEngineNotReady(if' <<< "$svc" \
   || fail29="$fail29 no-speak-time-recovery;"
 # a restore is taken once and has every way out giving it back: the watchdog,
 # the constructor's catch and the listener's finally
@@ -829,7 +837,7 @@ svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 other=$(echo "$svc" | grep 'recallScreenReader(' | grep -v 'fun recallScreenReader(' | grep -v 'recallScreenReader(this, ' || true)
 [ -z "$other" ] || f37="$f37 a recall from outside the running service: $(echo "$other" | head -1 | sed 's/^ *//');"
 # onStartCommand ASKS for the recall; it does not make it. The walk's end does.
-echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' \
+grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' <<< "$svc" \
   || f37="$f37 onStartCommand does not ask for the recall it is asked for;"
 osc=$(echo "$svc" | sed -n '/override fun onStartCommand/,/^    }/p')
 printf '%s\n' "$osc" | grep -q 'recallScreenReader(' \
