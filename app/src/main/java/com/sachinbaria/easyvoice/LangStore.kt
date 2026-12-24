@@ -721,7 +721,7 @@ object LangStore {
     }
     @JvmStatic
     fun languageNames(locale: java.util.Locale): LanguageNames =
-        namesTable().second.getOrPut(locale.language) {
+        namesTable().second.computeIfAbsent(locale.language) {
             val code = EngineFinder.iso3Of(locale)
             LanguageNames(languageName(locale), code, languageListName(locale, code))
         }

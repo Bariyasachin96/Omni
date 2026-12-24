@@ -879,7 +879,7 @@ object EngineFinder {
         val known = knownVoices
         val held = voiceByName?.takeIf { it.first === known }
             ?: Pair(known, java.util.concurrent.ConcurrentHashMap<String, Map<String, android.speech.tts.Voice>>()).also { voiceByName = it }
-        val byName = held.second.getOrPut(pkg) {
+        val byName = held.second.computeIfAbsent(pkg) {
             val map = java.util.TreeMap<String, android.speech.tts.Voice>(String.CASE_INSENSITIVE_ORDER)
             known[pkg]?.forEach { saved ->
                 if (!map.containsKey(saved.name)) map[saved.name] =
