@@ -1310,9 +1310,17 @@ grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice
   || f49="$f49 espeakCompile-is-not-registered;"
 # A download marks its voice installed only once its language's data is set up (the
 # fetch off Piper's thread, the compile on it -- checked below).
-sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
-  | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
-  || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up;"
+# SINCE THE SYSTEM DOWNLOADER (2026-12-24) the work is start -> downloadInPlace ->
+# finishInstall, and the two ends of this ordering live in finishInstall: the language is set
+# up, and only then is voice.json written and renamed into place. The slice is proved found
+# first, and the failure names the line each end was found at, so a reader can tell an empty
+# slice from a moved one without re-deriving it.
+fi49=$(sed -n '/    private suspend fun finishInstall(ctx: Context, voice: Voice): Boolean {/,/^    }$/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
+[ -n "$fi49" ] || f49="$f49 finishInstall-is-not-there;"
+a49=$(printf '%s\n' "$fi49" | grep -n 'PiperEngine.awaitLanguage(ctx' | head -1 | cut -d: -f1)
+m49=$(printf '%s\n' "$fi49" | grep -n 'voice.json.part' | head -1 | cut -d: -f1)
+{ [ -n "$a49" ] && [ -n "$m49" ] && [ "$a49" -lt "$m49" ]; } \
+  || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up(awaitLanguage-at=${a49:-none},voice.json.part-at=${m49:-none});"
 # The bytes are fetched on the IO dispatcher, then the compile is posted to Piper's own
 # thread -- in that order, inside the one lock that keeps two downloads of a language that
 # they share (English) from writing the same files.
@@ -1452,10 +1460,17 @@ f55=""
 P55=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
 V55=app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt
 L55=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
-d55=$(awk '/fun download\(context: Context, voice: Voice\)/{f=1} f && /^    }/{f=0} f' $P55)
+# SINCE THE SYSTEM DOWNLOADER (2026-12-24) the room check, the offline pre-flight and the
+# first file are in downloadInPlace, not in download(): download() now only asks the
+# mobile-data question and hands over to start(), which either enqueues the system downloader
+# or falls back to downloadInPlace. The region is downloadInPlace alone, and it is proved
+# found first -- start()'s own roomFor is a DIFFERENT check (the space a fallback needs twice)
+# and must not be able to satisfy this one.
+d55=$(sed -n '/    private fun downloadInPlace(ctx: Context, voice: Voice) {/,/^    }$/p' $P55)
+[ -n "$d55" ] || f55="$f55 the-download-region-is-not-there;"
 r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | head -1 | cut -d: -f1)
 c=$(printf '%s\n' "$d55" | grep -n 'fetch(voice, config' | head -1 | cut -d: -f1)
-{ [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file;"
+{ [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file(roomFor-at=${r:-none},first-fetch-at=${c:-none});"
 grep -q 'if (storage.getAllocatableBytes(uuid) < bytes) return false' $P55 || f55="$f55 the-room-check-is-not-the-platforms;"
 # THE MAPPING LIVES IN ONE PLACE SINCE 2026-12-24 (failureKey), so it is checked there --
 # and checked as a whole, because the point of #55 is that each cause says its own thing:
@@ -1471,7 +1486,7 @@ printf '%s\n' "$fk" | hasp 'ex is HttpStatusException -> R.string.piper_failed_s
 # answer arrives at once instead of at the end of a connect timeout.
 n55=$(printf '%s\n' "$d55" | grep -n 'if (!online(ctx)) {' | head -1 | cut -d: -f1)
 m55=$(printf '%s\n' "$d55" | grep -n 'dir.mkdirs()' | head -1 | cut -d: -f1)
-{ [ -n "$n55" ] && [ -n "$m55" ] && [ "$n55" -lt "$m55" ]; } || f55="$f55 no-network-answered-after-the-folder-is-made;"
+{ [ -n "$n55" ] && [ -n "$m55" ] && [ "$n55" -lt "$m55" ]; } || f55="$f55 no-network-answered-after-the-folder-is-made(online-at=${n55:-none},mkdirs-at=${m55:-none});"
 grep -q '^        if (info.size >= 0 && received < info.size) {$' $P55 || f55="$f55 a-cut-short-body-said-as-damage;"
 grep -q 'if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone' $V55 || f55="$f55 voice-setup-misnames-a-missing-language;"
 grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 stored-names-keep-the-old-phone-language;"
