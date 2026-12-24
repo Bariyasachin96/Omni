@@ -44,6 +44,21 @@
      host whose chain 7.0 trusts, or the day minSdk rises to 25. Both are worth
      taking, and both delete this file rather than add to it. -->
 <network-security-config>
+    <!-- NO CLEARTEXT ANYWHERE (2026-12-24). Every address this app fetches is
+         https, and the one address that comes from outside the APK (an
+         announcement's link) is already filtered to https:// in
+         Announcements.show. Without this line the guarantee only exists on
+         Android 9 and later: up to 8.1 the platform's default permits
+         cleartext (AOSP 7.0 NetworkSecurityConfig.java:38
+         DEFAULT_CLEARTEXT_TRAFFIC_PERMITTED = true; developer.android.com,
+         "Cleartext traffic": "Up to Android 8.1 (API level 27), cleartext
+         support is enabled by default"), and this app installs on 7.0. The
+         attribute on <application> is not the fix: android:usesCleartextTraffic
+         is ignored while a network security config is present. A base-config
+         with only this attribute keeps the platform's own trust anchors for
+         every other host, because a value not set here is taken from the
+         platform's default. -->
+    <base-config cleartextTrafficPermitted="false" />
     <domain-config>
         <domain includeSubdomains="true">raw.githubusercontent.com</domain>
         <trust-anchors>
