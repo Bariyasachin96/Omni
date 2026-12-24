@@ -1,6 +1,8 @@
 package com.sachinbaria.easyvoice
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.storage.StorageManager
 import androidx.annotation.RequiresApi
@@ -359,7 +361,7 @@ object PiperVoices {
     }
     private fun answered(conn: HttpURLConnection, url: String): HttpURLConnection {
         val code = conn.responseCode
-        if (code !in 200..299) { conn.disconnect(); throw IOException("HTTP $code for $url") }
+        if (code !in 200..299) { conn.disconnect(); throw HttpStatusException(code, url) }
         return conn
     }
 
@@ -548,6 +550,16 @@ object PiperVoices {
             try {
                 val config = voice.config ?: throw IOException("no config")
                 val model = voice.model ?: throw IOException("no model")
+                // NO NETWORK, SAID AT ONCE (2026-12-24). Without this the first thing the
+                // app learns about being offline is the connect timeout below, and it then
+                // says "Check the internet connection" - after making a blind user wait for
+                // an answer the platform could have given before the first byte. It is
+                // asked BEFORE the folder exists, so a download that never started leaves
+                // nothing behind for the clean-up to find.
+                if (!online(ctx)) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_offline) }
+                    return@launch
+                }
                 dir.mkdirs()
                 if (!roomFor(ctx, voice.downloadSize)) {
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_storage) }
@@ -611,11 +623,7 @@ object PiperVoices {
                 // Cancel closed the connection under a read (cancel): the read's
                 // IOException is the Cancel, not a failed download.
                 if (!isActive) return@launch
-                failuresFlow.update { it + (voice.key to when {
-                    ex is BadFileException -> R.string.piper_failed_damaged
-                    noSpace(ex) -> R.string.piper_failed_storage
-                    else -> R.string.piper_failed_network
-                }) }
+                failuresFlow.update { it + (voice.key to failureKey(ex)) }
             } finally {
                 downloadsFlow.update { it - voice.key }
                 jobs.remove(voice.key, coroutineContext[Job])
@@ -667,6 +675,44 @@ object PiperVoices {
         storage.allocateBytes(uuid, bytes)
         return true
     }
+    // WHAT WENT WRONG, AS THREE DIFFERENT THINGS (2026-12-24). Every failure that was not
+    // damage or a full disk said "Check the internet connection" - a 404 from the host, a
+    // body the network cut in half, and a phone with no network at all included - so a blind
+    // user was told to check a connection that was fine, or to try again on one that was not
+    // there. Each carries its own line now (failureKey), and the offline one is decided
+    // before anything is fetched (online).
+    private class HttpStatusException(code: Int, url: String) : IOException("HTTP " + code + " for " + url)
+    private class ShortBodyException(message: String) : IOException(message)
+
+    // What a failed download says, from the exception that ended it: the three messages the
+    // download already had (a damaged file, a full disk, the network), and the three the
+    // platform can now tell apart (no network at all, a status code from the host, a body
+    // the connection cut in half).
+    @JvmStatic fun failureKey(ex: Throwable): Int = when {
+        ex is BadFileException -> R.string.piper_failed_damaged
+        ex is HttpStatusException -> R.string.piper_failed_status
+        ex is ShortBodyException -> R.string.piper_failed_partway
+        noSpace(ex) -> R.string.piper_failed_storage
+        else -> R.string.piper_failed_network
+    }
+
+    // WHETHER THE PHONE CAN REACH THE INTERNET, asked of the platform (2026-12-24).
+    // ConnectivityManager answers with the network Android would use, and its capabilities
+    // say whether that network is validated - connected to a Wi-Fi with no route, or to a
+    // captive portal's sign-in page, is not online, and NET_CAPABILITY_VALIDATED is the
+    // platform's own answer to "does traffic actually leave this phone". No service and no
+    // network object is no verdict, so the download goes on to meet the network itself
+    // (the same rule roomFor follows for storage). The answer is pure, so the harness holds
+    // every case.
+    @JvmStatic fun online(ctx: Context): Boolean {
+        val manager = ctx.getSystemService<ConnectivityManager>() ?: return true
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        return hasInternet(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    }
+    @JvmStatic fun hasInternet(internet: Boolean, validated: Boolean): Boolean = internet && validated
+
     // A write that failed for want of space: ENOSPC, wherever it is in the causes
     // (Android's FileOutputStream throws IOException caused by ErrnoException).
     private fun noSpace(ex: Throwable): Boolean {
@@ -749,7 +795,7 @@ object PiperVoices {
         // than published, or the right size with the wrong hash, is a damaged file.
         if (info.size >= 0 && received < info.size) {
             part.delete()
-            throw IOException(info.path + ": the connection ended after " + received + " of " + info.size + " bytes")
+            throw ShortBodyException(info.path + ": the connection ended after " + received + " of " + info.size + " bytes")
         }
         if ((info.size >= 0 && received != info.size) || (expected.isNotEmpty() && !hash.equals(expected, ignoreCase = true))) {
             part.delete()

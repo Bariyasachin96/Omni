@@ -329,6 +329,13 @@
     <string name="piper_failed_setup">Easy Voice could not set up the speech data this voice needs, so it was not installed. Check that the phone has free storage and try again.</string>
     <string name="piper_downloaded">Downloaded. Choose it for its language in System voice configuration.</string>
     <string name="piper_failed_network">The download failed. Check the internet connection and try again.</string>
+    <!-- THE THREE CAUSES THAT USED TO SAY THE LINE ABOVE (owner's words, 2026-12-24). Each is two
+         sentences on purpose: the first says what happened, the second says whose problem it is
+         or what state the phone is in. A screen reader pauses at the full stop, and that pause is
+         the message - do not merge them into one sentence with a comma. -->
+    <string name="piper_failed_offline">There is no internet connection right now. Nothing was downloaded.</string>
+    <string name="piper_failed_status">The download server refused the file. The problem is at their end, not with your connection.</string>
+    <string name="piper_failed_partway">The connection dropped part-way through, so the file did not arrive whole.</string>
     <string name="piper_failed_storage">There is not enough free storage on the phone for this voice. Free some space, then try again.</string>
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>

@@ -1438,7 +1438,21 @@ r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | 
 c=$(printf '%s\n' "$d55" | grep -n 'fetch(voice, config' | head -1 | cut -d: -f1)
 { [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file;"
 grep -q 'if (storage.getAllocatableBytes(uuid) < bytes) return false' $P55 || f55="$f55 the-room-check-is-not-the-platforms;"
-grep -q '^                    noSpace(ex) -> R.string.piper_failed_storage$' $P55 || f55="$f55 a-full-disk-said-as-the-network;"
+# THE MAPPING LIVES IN ONE PLACE SINCE 2026-12-24 (failureKey), so it is checked there --
+# and checked as a whole, because the point of #55 is that each cause says its own thing:
+# a full disk is storage, a body cut short is the connection, a status code from the host
+# is the host's, and a phone with no network is its own line. An extraction that finds
+# nothing is a failure, not a pass: every assertion below is true of an empty string.
+fk=$(awk '/fun failureKey\(ex: Throwable\): Int = when \{/{f=1} f{print} f && /^    \}$/{f=0}' $P55)
+[ -n "$fk" ] || f55="$f55 the-failure-mapping-is-not-there;"
+printf '%s\n' "$fk" | hasp 'noSpace(ex) -> R.string.piper_failed_storage' || f55="$f55 a-full-disk-said-as-the-network;"
+printf '%s\n' "$fk" | hasp 'ex is ShortBodyException -> R.string.piper_failed_partway' || f55="$f55 a-cut-short-body-said-as-damage;"
+printf '%s\n' "$fk" | hasp 'ex is HttpStatusException -> R.string.piper_failed_status' || f55="$f55 a-status-code-said-as-the-users-connection;"
+# No network is answered before the folder is made and before the first byte, so the
+# answer arrives at once instead of at the end of a connect timeout.
+n55=$(printf '%s\n' "$d55" | grep -n 'if (!online(ctx)) {' | head -1 | cut -d: -f1)
+m55=$(printf '%s\n' "$d55" | grep -n 'dir.mkdirs()' | head -1 | cut -d: -f1)
+{ [ -n "$n55" ] && [ -n "$m55" ] && [ "$n55" -lt "$m55" ]; } || f55="$f55 no-network-answered-after-the-folder-is-made;"
 grep -q '^        if (info.size >= 0 && received < info.size) {$' $P55 || f55="$f55 a-cut-short-body-said-as-damage;"
 grep -q 'if (appPkg == null && readingMode == "none") R.string.voices_none else R.string.voices_language_gone' $V55 || f55="$f55 voice-setup-misnames-a-missing-language;"
 grep -q '^            val again = shownIn != storedNamesIn$' $L55 || f55="$f55 stored-names-keep-the-old-phone-language;"
