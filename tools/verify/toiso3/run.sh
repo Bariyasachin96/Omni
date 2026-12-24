@@ -25,7 +25,7 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-toiso3
 rm -rf "$WORK"; mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/SharedPrefsManager.kt" > "$WORK/old.kt"
 python3 - "$SRC" "$WORK/old.kt" "$WORK/Check.kt" "$HERE/Driver.kt" "${EV_NEG:-}" <<'PY'
-import sys
+import re, sys
 src, old, out, drv, neg = sys.argv[1:6]
 iso = open(src + "/IsoCodes.kt", encoding="utf-8").read()
 if neg == "fold":
@@ -44,12 +44,23 @@ iso = iso.replace("Locale.of(", "jvmLocale(")
 a = "android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA"
 assert a in iso; iso = iso.replace(a, "Sdk.INT >= 36")
 k = iso.index("fun localeOf(")
+# THE FOLD IS A MEMBER OF object IsoCodes NOW (2026-12-25), because the four call sites qualify it as
+# IsoCodes.foldChinese and a top-level function cannot be reached that way. The lift below starts at
+# `fun localeOf(`, which sits OUTSIDE the object, so the member is pulled out by name and re-emitted
+# here as a top-level function - the driver calls it unqualified, as the four old copies did, and a
+# lift that silently stopped carrying it would leave the fold table passing over nothing.
+_f = re.search(r"^[ \t]*fun foldChinese\(.*$", iso, re.M)
+assert _f, "IsoCodes.kt has no foldChinese to lift"
+fold = _f.group(0).strip()
+# ...and the one caller inside the lifted slice names the object, which is not lifted either, so the
+# qualifier comes off in the copy. Two lines, both mechanical: nothing about what is compared changes.
+tail = iso[k:].replace("IsoCodes.foldChinese(", "foldChinese(")
 sp = open(old, encoding="utf-8").read()
 i = sp.index("    companion object {"); j = sp.index("\n    }\n", i) + 7
 open(out, "w", encoding="utf-8").write(
     "import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
     "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n"
-    + iso[k:] + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
+    + tail + "\n" + fold + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
