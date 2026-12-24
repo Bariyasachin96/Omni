@@ -51,8 +51,16 @@ object PiperNative {
     @JvmStatic external fun espeakPhonemes(text: ByteArray): ByteArray?
     // One dictionary compiled from its sources in `dir` (ends with the separator)
     // into the data directory espeakInit named: 0 on success
-    // (PiperEngine.ensureLanguage).
+    // (PiperEngine.ensureLanguage). -1, -3, -4 and -5 are the bridge's own codes,
+    // named in piper_bridge.c: -5 alone means the compile itself refused, and the
+    // two below say what it refused with.
     @JvmStatic external fun espeakCompile(dir: ByteArray, name: ByteArray): Int
+    // The espeak_ng_STATUS behind the last -5, and eSpeak NG's own sentence for it
+    // with the file its error context named when it named one ("" when it filled
+    // none). Read straight after a non-zero espeakCompile; both are empty/0 after a
+    // compile that succeeded.
+    @JvmStatic external fun espeakCompileStatus(): Int
+    @JvmStatic external fun espeakCompileMessage(): ByteArray?
 }
 
 // ==========================================================================
@@ -820,6 +828,21 @@ object PiperEngine {
         }
     }
 
+    // The rest of a compile's refusal, or "" when there is nothing to add: ":ENS_COMPILE_ERROR:Compile
+    // error: /data/.../en_rules.txt". Only -5 has a status behind it (-1, -3 and -4 never reached the
+    // compiler at all), and eSpeak NG's message may be empty even then - it fills the status for every
+    // refusal and an error context only for some - so an empty message is a fact about that path and not a
+    // gap, and the status name alone is then what a reader works from. The number for ENS_COMPILE_ERROR is
+    // espeak_ng.h's at the pinned eSpeak NG commit; it is the only named status this path can produce, the
+    // other two possibilities being plain errno values from a file that would not open.
+    private fun compileRefusal(status: Int): String {
+        if (status != -5) return ""
+        val raw = PiperNative.espeakCompileStatus()
+        val name = if (raw == 0x100001FF) "ENS_COMPILE_ERROR" else "0x" + Integer.toHexString(raw)
+        val message = try { PiperNative.espeakCompileMessage()?.toString(Charsets.UTF_8).orEmpty() } catch (ex: Throwable) { "" }
+        return ":" + name + if (message.isEmpty()) "" else ":" + message
+    }
+
     // eSPEAK NG'S OWN HALF, on its own thread (2026-12-24): the reload, the compile and the
     // marker that says the language is ready. Everything here calls into eSpeak NG, which is
     // why it cannot run where the bytes are fetched.
@@ -849,8 +872,15 @@ object PiperEngine {
                 // refusing (COMPILE) and the compiler finishing with something else
                 // (COMPILE_BYTES). The first is eSpeak NG's own error; the second is the build's
                 // manifest disagreeing with what this phone's eSpeak NG produces.
+                // WHAT IT REFUSED WITH, NOT ONLY THAT IT REFUSED (2026-12-24). -5 is the bridge's own
+                // code: the voice was selected and the compile call answered something that was not
+                // ENS_OK. Which refusal that was is the only thing that can say why, and until now it was
+                // thrown away in C - every API level of the emulator matrix reported the same bare
+                // "COMPILE:-5". It is kept by the bridge and read here, so the record reads
+                // "COMPILE:-5:ENS_COMPILE_ERROR:Compile error" or
+                // "COMPILE:-5:0x2:No such file or directory: /data/.../dictsource/en_rules.txt".
                 if (status != 0)
-                    throw SetupReason(SetupFailure.COMPILE, status.toString(),
+                    throw SetupReason(SetupFailure.COMPILE, status.toString() + compileRefusal(status),
                         "eSpeak NG refused to compile " + one.dict + " (" + status + ")")
                 if (made.length() != one.dictSize ||
                     PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)

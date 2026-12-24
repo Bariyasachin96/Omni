@@ -17,7 +17,8 @@
  *                     ends a sentence
  *
  * and one of our own, espeakCompile: the data's dictionaries compiled on the
- * phone from their sources, once (see it below).
+ * phone from their sources, once (see it below), with espeakCompileStatus and
+ * espeakCompileMessage carrying what a refused compile said.
  *
  * Text goes in and phonemes come out as UTF-8 BYTES, never through
  * NewStringUTF/GetStringUTFChars: JNI's modified UTF-8 writes a character above
@@ -30,6 +31,7 @@
  */
 #include <jni.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <espeak-ng/espeak_ng.h>
@@ -51,6 +53,74 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static char *g_data_dir = NULL;
+
+/* THE BRIDGE'S OWN CODES, NAMED (2026-12-24). These four are this file's, not eSpeak NG's, and until now
+ * nothing outside it said so: a failure was reported as -5 and the next reader had to come here to find out
+ * what that meant. They are Kotlin's jint answers, because espeak_ng_STATUS is a 32-bit code whose errno group
+ * reads as a small number and whose eSpeak group reads as 0x10000xxx - neither of which a caller should have
+ * to know:
+ *
+ *   -1  ES_COMPILE_NO_BYTES  the byte[] argument could not be read (GetArrayLength/malloc failed). No eSpeak
+ *                            call was made at all.
+ *   -3  ES_COMPILE_NO_DATA   eSpeak NG was never started for a data directory (espeakInit did not run, or it
+ *                            failed). No eSpeak call was made.
+ *   -4  ES_COMPILE_NO_VOICE  espeak_ng_SetVoiceByName AND espeak_ng_SetVoiceByProperties both refused the
+ *                            voice. The dictionary was never compiled.
+ *   -5  ES_COMPILE_REFUSED   the voice WAS selected and espeak_ng_CompileDictionary returned anything other
+ *                            than ENS_OK: the compile itself refused. This is the only code that says the
+ *                            compiler ran and did not like what it was given, so it is the only one that
+ *                            keeps the status it came with (below).
+ *
+ * espeakVoice answers -1/-3/-4 for the same three conditions; espeakInit answers -1/-2/-3 for its own.
+ */
+#define ES_COMPILE_NO_BYTES   -1
+#define ES_COMPILE_NO_DATA    -3
+#define ES_COMPILE_NO_VOICE   -4
+#define ES_COMPILE_REFUSED    -5
+
+/* WHAT THE LAST REFUSED COMPILE SAID (2026-12-24). -5 alone says "the compiler refused" and nothing else,
+ * which on every API level of the emulator matrix was all we had. eSpeak NG answers a refusal with an
+ * espeak_ng_STATUS and, for some of them, an error context naming the file it was processing; both are
+ * recorded here and read by espeakCompileStatus/espeakCompileMessage. Written under g_lock with the call
+ * that produced them, so a reader cannot see one compile's status beside another's message.
+ *
+ * THE MESSAGE IS BOUNDED AT 255 BYTES AND SAYS WHEN IT WAS CUT: an error context can hold a path, and a path
+ * can be long, and this string ends up in a failure record rather than in a log. */
+#define ES_COMPILE_DETAIL_MAX 256
+static jint g_compile_status = 0;
+static char g_compile_detail[ES_COMPILE_DETAIL_MAX];
+
+/* The status and eSpeak's own sentence for it ("Compile error", "No such file or directory"), with the file
+ * its error context named when it named one - espeak_ng_PrintStatusCodeMessage is eSpeak NG's own formatting
+ * of exactly those two things, written to a memory stream so nothing goes to a log. The context's contents are
+ * not read here: the struct behind it is an internal header (src/libespeak-ng/error.h), and the public API
+ * that prints it is the documented route. */
+static void record_compile_failure(espeak_ng_STATUS status, espeak_ng_ERROR_CONTEXT context) {
+    g_compile_status = (jint) status;
+    g_compile_detail[0] = '\0';
+    char *text = NULL;
+    size_t length = 0;
+    FILE *out = open_memstream(&text, &length);
+    if (out != NULL) {
+        espeak_ng_PrintStatusCodeMessage(status, out, context);
+        fclose(out);
+    }
+    if (text == NULL) {
+        /* No memory stream: the sentence without the file name is still worth more than nothing. */
+        espeak_ng_GetStatusCodeMessage(status, g_compile_detail, sizeof(g_compile_detail));
+        return;
+    }
+    size_t n = strlen(text);
+    while (n > 0 && (text[n - 1] == '\n' || text[n - 1] == '\r' || text[n - 1] == ' ')) text[--n] = '\0';
+    if (n >= sizeof(g_compile_detail)) {
+        size_t keep = sizeof(g_compile_detail) - 4;
+        memcpy(g_compile_detail, text, keep);
+        memcpy(g_compile_detail + keep, "...", 4);
+    } else {
+        memcpy(g_compile_detail, text, n + 1);
+    }
+    free(text);
+}
 
 /* A Java byte[] as a NUL-terminated C string the caller frees. */
 static char *bytes_to_cstr(JNIEnv *env, jbyteArray bytes) {
@@ -120,9 +190,9 @@ JNIEXPORT jint JNICALL
 Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice(JNIEnv *env, jclass cls, jbyteArray name) {
     (void) cls;
     char *voice = bytes_to_cstr(env, name);
-    if (voice == NULL) return -1;
+    if (voice == NULL) return ES_COMPILE_NO_BYTES;
     pthread_mutex_lock(&g_lock);
-    jint result = (g_data_dir == NULL) ? -3 : (espeak_SetVoiceByName(voice) == EE_OK ? 0 : -4);
+    jint result = (g_data_dir == NULL) ? ES_COMPILE_NO_DATA : (espeak_SetVoiceByName(voice) == EE_OK ? 0 : ES_COMPILE_NO_VOICE);
     pthread_mutex_unlock(&g_lock);
     free(voice);
     return result;
@@ -147,11 +217,11 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(JNIEnv *env, jclass cls
     (void) cls;
     char *source = bytes_to_cstr(env, dir);
     char *dict = bytes_to_cstr(env, name);
-    if (source == NULL || dict == NULL) { free(source); free(dict); return -1; }
+    if (source == NULL || dict == NULL) { free(source); free(dict); return ES_COMPILE_NO_BYTES; }
     jint result;
     pthread_mutex_lock(&g_lock);
     if (g_data_dir == NULL) {
-        result = -3;
+        result = ES_COMPILE_NO_DATA;
     } else {
         espeak_ng_STATUS status = espeak_ng_SetVoiceByName(dict);
         if (status != ENS_OK) {
@@ -161,17 +231,59 @@ Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(JNIEnv *env, jclass cls
             status = espeak_ng_SetVoiceByProperties(&select);
         }
         if (status != ENS_OK) {
-            result = -4;
+            result = ES_COMPILE_NO_VOICE;
         } else {
             espeak_ng_ERROR_CONTEXT context = NULL;
             status = espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context);
+            if (status == ENS_OK) {
+                g_compile_status = 0;
+                g_compile_detail[0] = '\0';
+                result = 0;
+            } else {
+                /* BEFORE THE CONTEXT GOES: it is the only place the refused file's name is, and the status
+                 * is the only thing that says which refusal this is. Both are kept, then it is freed. */
+                record_compile_failure(status, context);
+                result = ES_COMPILE_REFUSED;
+            }
             if (context != NULL) espeak_ng_ClearErrorContext(&context);
-            result = (status == ENS_OK) ? 0 : -5;
         }
     }
     pthread_mutex_unlock(&g_lock);
     free(source);
     free(dict);
+    return result;
+}
+
+/*
+ * WHAT THE LAST REFUSED COMPILE SAID, read straight after a non-zero espeakCompile (2026-12-24). The status
+ * is eSpeak NG's own espeak_ng_STATUS - 0x100001ff for ENS_COMPILE_ERROR, or a plain errno (2 = no such file,
+ * 13 = permission denied, 28 = no space) for the two cases where the compiler could not open a file. The
+ * message is eSpeak's sentence for that status, with the file its error context named when it named one,
+ * bounded and cut with "..." as record_compile_failure says. Empty when eSpeak filled no context, which is a
+ * fact about the refusal rather than a missing value.
+ */
+JNIEXPORT jint JNICALL
+Java_com_sachinbaria_easyvoice_PiperNative_espeakCompileStatus(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    jint status;
+    pthread_mutex_lock(&g_lock);
+    status = g_compile_status;
+    pthread_mutex_unlock(&g_lock);
+    return status;
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_sachinbaria_easyvoice_PiperNative_espeakCompileMessage(JNIEnv *env, jclass cls) {
+    (void) cls;
+    char copy[ES_COMPILE_DETAIL_MAX];
+    pthread_mutex_lock(&g_lock);
+    memcpy(copy, g_compile_detail, sizeof(copy));
+    pthread_mutex_unlock(&g_lock);
+    size_t len = strlen(copy);
+    if (len == 0) return NULL;
+    jbyteArray result = (*env)->NewByteArray(env, (jsize) len);
+    if (result != NULL) (*env)->SetByteArrayRegion(env, result, 0, (jsize) len, (const jbyte *) copy);
     return result;
 }
 
@@ -255,6 +367,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         {"espeakVoice", "([B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakVoice},
         {"espeakPhonemes", "([B)[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakPhonemes},
         {"espeakCompile", "([B[B)I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile},
+        {"espeakCompileStatus", "()I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompileStatus},
+        {"espeakCompileMessage", "()[B", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompileMessage},
         {"espeakReload", "()I", (void *) Java_com_sachinbaria_easyvoice_PiperNative_espeakReload},
     };
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
