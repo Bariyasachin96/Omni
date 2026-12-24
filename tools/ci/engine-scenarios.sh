@@ -294,7 +294,8 @@ short_pkg() {
 # stream cannot hide a result. It runs at the END of a window, after the window's own pid check, because
 # starting the instrumentation starts the app process and would make a dead app look alive.
 speak_probe() {
-  local name=$1 out="$OUT/speak-$name.txt"
+  local name=$1
+  local out="$OUT/speak-$name.txt"
   if [ -z "$TEST_APK" ] || [ ! -f "$TEST_APK" ]; then
     say "  the speak probe was NOT run: no --test APK was given, so nothing here says whether the app can speak"
     printf 'SPEAK end spoke=0/0 unavailable=no-test-apk\n' > "$out"
@@ -461,10 +462,10 @@ default_synth_for() {
 # start is what guarantees a scan rather than the app reusing its memory.
 app_stop() { adb shell am force-stop "$PKG" >/dev/null 2>&1 || true; }
 app_launch() {
-  # THIS WINDOW'S OWN SCAN FINISHES, COUNTED BEFORE THE LAUNCH (2026-12-23): see wait_scan_published.
-  # Taken here rather than at each call site, because the one window that forgets it is the one that
-  # reports an earlier launch's finish as its own.
-  scans_before=$(scan_finished_count)
+  # THE ENGINES KEY AS IT WAS BEFORE THE LAUNCH (2026-12-24): see wait_scan_published. Taken here rather
+  # than at each call site, because the one window that forgets it is the one that reports an earlier
+  # launch's list as its own.
+  engines_before=$(engines_json)
   local name=${1:-scenario}
   local ds
   ds=$(default_synth_for "$name")
@@ -574,17 +575,6 @@ talkback_on() {
   adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
 }
 
-# Wait for the app to ASK for a scan. "Scan: <why>" is logged at E, so it reaches
-# logcat whether or not the owner has logging on. Returns non-zero if no scan was
-# asked for inside the window: that is a finding about the build, not a slow run.
-wait_scan_started() {
-  local limit=$1 waited=0
-  while [ "$waited" -lt "$limit" ]; do
-    if adb logcat -d -s EasyVoice:E 2>/dev/null | grep -q 'Scan: '; then return 0; fi
-    sleep 2; waited=$((waited + 2))
-  done
-  return 1
-}
 # THE SCAN'S OWN WRITE, NOT ANY SETTINGS WRITE (2026-12-23). The app writes its settings at process
 # start - defaults, languages, onPause - so "the file changed" is true long before the scan has
 # published, and a scenario that read then found no "engines" key and called it "no scan list saved".
@@ -613,24 +603,22 @@ engines_json() { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | grep -a -o '
 #      the ~49 KB scan memory is the first thing that file has ever held -- it read the file before the
 #      write was on disk and reported "finished without saving". The next window then found the list and
 #      looked healthy. So a finish buys the key a few seconds, and only then is 2 the answer.
-scan_finished_count() {
-  local c
-  c=$(adb logcat -d 2>/dev/null | grep -cF "Scan finished: " || true)
-  [ -n "$c" ] || c=0
-  printf '%s' "$c"
-}
 wait_scan_published() {
-  local limit=$1 before=$2 waited=0 grace=0
+  # 0 the engines key is there and DIFFERS from what was there before the launch: this window published.
+  # 2 the engines key is there and is the SAME as before: the app restores lastSavedMemory and skips a write
+  #   whose bytes are identical, so an unchanged answer writes nothing - which is indistinguishable, on the
+  #   device, from a scan that never ran. With logging removed there is no line left to tell them apart, so
+  #   this answer is a NOTE and never a failure; the list itself is asserted below.
+  # 1 no engines key at all after the limit: nothing has ever been published, which IS a finding.
+  local limit=$1 before=$2 waited=0 now
   while [ "$waited" -lt "$limit" ]; do
-    if [ "$(scan_finished_count)" -gt "$before" ]; then
-      while [ "$grace" -lt 30 ]; do
-        if [ -n "$(engines_json)" ]; then return 0; fi
-        sleep 1; grace=$((grace + 1))
-      done
-      return 2
-    fi
+    now=$(engines_json)
+    if [ -n "$now" ] && [ "$now" != "$before" ]; then SCAN_ENGINES_SEEN="$now"; return 0; fi
     sleep 2; waited=$((waited + 2))
   done
+  now=$(engines_json)
+  SCAN_ENGINES_SEEN="$now"
+  if [ -n "$now" ]; then return 2; fi
   return 1
 }
 
@@ -708,9 +696,16 @@ scan_failure() {
   local name=$1 pid
   pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   if [ -n "$pid" ]; then
-    say "  DIAGNOSIS: the app is running (pid $pid) and never asked for a scan in the window"
-    say "             -- the app deciding not to scan, not a launch failure or a crash."
-    fails="$fails $name-no-scan-although-running;"
+    # A GATE MUST NOT NAME A CAUSE IT DID NOT MEASURE (2026-12-24). This used to read "the app deciding not
+    # to scan", and the app had scanned: the detector was a logcat line the logging removal deleted, so the
+    # window was measuring the absence of a log and calling it the absence of a scan. What is known here is
+    # what the detector looked for and what it found instead.
+    say "  DIAGNOSIS: the app is running (pid $pid) and nothing was published in the window."
+    say "             looked for: the engines key in scan_memory to differ from what it was before the launch."
+    say "             found instead: $(cap 300 "${SCAN_ENGINES_SEEN:-<no engines key at all>}")"
+    say "             a scan whose answer is unchanged writes nothing, so this window cannot say whether a"
+    say "             scan ran; what it can say about the list is asserted below, and that is the measurement."
+    notes="$notes $name-nothing-published-although-running;"
     return
   fi
   if grep -qE "FATAL EXCEPTION|Process: $PKG" "$OUT/logcat-$name.txt" 2>/dev/null; then
@@ -935,17 +930,22 @@ adb logcat -c || true
 app_stop
 app_launch baseline
 if launched; then
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure baseline; fi
   # AN UNCHANGED LIST IS NOT A FAILURE (2026-12-23, CI health's patch 29). The app restores lastSavedMemory
   # when it attaches and skips a write whose bytes are identical, so a window whose engine set has not
   # changed correctly leaves the file alone -- this fired as a red on run 51303198765 for three scenarios
   # whose persisted list was exactly right. What the list says is asserted below, against the platform,
-  # which is the measurement. The wait now asks the app whether the scan finished, so the two silences stay
-  # distinguishable: finished-and-saved, finished-without-saving, and never-finished.
-  wait_scan_published 240 "$scans_before"; sc=$?
-  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
-  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes baseline-the-scan-finished-without-saving;"
-  else say "  no scan finished in 240 s"; notes="$notes baseline-no-scan-finished-in-the-window;"; fi
+  # which is the measurement. The wait asks the app's own scan_memory whether a list was published, and its
+  # three answers are named for what they are: published, unchanged (which cannot be told from "no scan" on the
+  # device any more), and nothing published at all.
+  wait_scan_published 240 "$engines_before"; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan published a new engine list in scan_memory"
+  elif [ "$sc" -eq 2 ]; then say "  the engines key in scan_memory is unchanged after 240 s: a scan whose"
+    say "    answer is the same writes nothing, and with logging removed nothing on the device separates that"
+    say "    from no scan (looked for the key to differ from before the launch; found $(cap 200 "$SCAN_ENGINES_SEEN"))"
+    notes="$notes baseline-the-engine-list-did-not-change;"
+  else say "  no engines key in scan_memory after 240 s: nothing was published in this window"
+    scan_failure baseline
+    notes="$notes baseline-nothing-published-in-the-window;"; fi
   mem_read "$OUT/memory-baseline.pb"
   # A FILE WE COULD NOT READ IS NOT A WINDOW THAT SAVED NOTHING (2026-12-23, and patch 36's own rule applied to
   # patch 36): list_saved answers "is there a list", and a zero-byte file would have been reported below as "no
@@ -981,11 +981,15 @@ adb logcat -c || true
 app_stop
 app_launch google-killed
 if launched; then
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-killed; fi
-  wait_scan_published 240 "$scans_before"; sc=$?
-  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
-  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-killed-the-scan-finished-without-saving;"
-  else notes="$notes google-killed-no-scan-finished-in-the-window;"; fi
+  wait_scan_published 240 "$engines_before"; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan published a new engine list in scan_memory"
+  elif [ "$sc" -eq 2 ]; then say "  the engines key in scan_memory is unchanged after 240 s: a scan whose"
+    say "    answer is the same writes nothing, and with logging removed nothing on the device separates that"
+    say "    from no scan (looked for the key to differ from before the launch; found $(cap 200 "$SCAN_ENGINES_SEEN"))"
+    notes="$notes google-killed-the-engine-list-did-not-change;"
+  else say "  no engines key in scan_memory after 240 s: nothing was published in this window"
+    scan_failure google-killed
+    notes="$notes google-killed-nothing-published-in-the-window;"; fi
   mem_read "$OUT/memory-google-killed.pb"
   # A READ THAT RETURNED NOTHING IS NOT "THE ENGINE IS GONE" (2026-12-23, CI health's patch 33 and the audit that
   # found it). assert_set grew this check an hour ago and these three sites, three inches earlier in the same
@@ -1040,11 +1044,15 @@ adb logcat -c || true
 app_stop
 app_launch google-data-cleared
 if launched; then
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure google-data-cleared; fi
-  wait_scan_published 240 "$scans_before"; sc=$?
-  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
-  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes google-data-cleared-the-scan-finished-without-saving;"
-  else say "  no scan finished in 240 s"; notes="$notes google-data-cleared-no-scan-finished-in-the-window;"; fi
+  wait_scan_published 240 "$engines_before"; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan published a new engine list in scan_memory"
+  elif [ "$sc" -eq 2 ]; then say "  the engines key in scan_memory is unchanged after 240 s: a scan whose"
+    say "    answer is the same writes nothing, and with logging removed nothing on the device separates that"
+    say "    from no scan (looked for the key to differ from before the launch; found $(cap 200 "$SCAN_ENGINES_SEEN"))"
+    notes="$notes google-data-cleared-the-engine-list-did-not-change;"
+  else say "  no engines key in scan_memory after 240 s: nothing was published in this window"
+    scan_failure google-data-cleared
+    notes="$notes google-data-cleared-nothing-published-in-the-window;"; fi
   mem_read "$OUT/memory-google-data-cleared.pb"
   if [ ! -s "$OUT/memory-google-data-cleared.pb" ]; then
     say "  FAIL: the app's settings file could not be read at all, so this window measured nothing"
@@ -1092,11 +1100,15 @@ else
   adb logcat -c || true
     app_stop
   app_launch stub-empty
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-empty; fi
-  wait_scan_published 240 "$scans_before"; sc=$?
-  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
-  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-empty-the-scan-finished-without-saving;"
-  else say "  no scan finished in 240 s"; notes="$notes stub-empty-no-scan-finished-in-the-window;"; fi
+  wait_scan_published 240 "$engines_before"; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan published a new engine list in scan_memory"
+  elif [ "$sc" -eq 2 ]; then say "  the engines key in scan_memory is unchanged after 240 s: a scan whose"
+    say "    answer is the same writes nothing, and with logging removed nothing on the device separates that"
+    say "    from no scan (looked for the key to differ from before the launch; found $(cap 200 "$SCAN_ENGINES_SEEN"))"
+    notes="$notes stub-empty-the-engine-list-did-not-change;"
+  else say "  no engines key in scan_memory after 240 s: nothing was published in this window"
+    scan_failure stub-empty
+    notes="$notes stub-empty-nothing-published-in-the-window;"; fi
   mem_read "$OUT/memory-stub-empty.pb"
   if mem_engines "$OUT/memory-stub-empty.pb" | grep -qx "$STUB"; then
     say "  the app lists the stub engine, which reports no voices"
@@ -1151,11 +1163,15 @@ dump_logcat stub-slow
   adb logcat -c || true
     app_stop
   app_launch stub-mid-update
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update; fi
-  wait_scan_published 240 "$scans_before"; sc=$?
-  if [ "$sc" -eq 0 ]; then say "  the scan finished and its list is saved"
-  elif [ "$sc" -eq 2 ]; then say "  the scan finished but left no engines key"; notes="$notes stub-mid-update-the-scan-finished-without-saving;"
-  else say "  no scan finished in 240 s"; notes="$notes stub-mid-update-no-scan-finished-in-the-window;"; fi
+  wait_scan_published 240 "$engines_before"; sc=$?
+  if [ "$sc" -eq 0 ]; then say "  the scan published a new engine list in scan_memory"
+  elif [ "$sc" -eq 2 ]; then say "  the engines key in scan_memory is unchanged after 240 s: a scan whose"
+    say "    answer is the same writes nothing, and with logging removed nothing on the device separates that"
+    say "    from no scan (looked for the key to differ from before the launch; found $(cap 200 "$SCAN_ENGINES_SEEN"))"
+    notes="$notes stub-mid-update-the-engine-list-did-not-change;"
+  else say "  no engines key in scan_memory after 240 s: nothing was published in this window"
+    scan_failure stub-mid-update
+    notes="$notes stub-mid-update-nothing-published-in-the-window;"; fi
   mem_read "$OUT/memory-stub-mid-update.pb"
   if [ ! -s "$OUT/memory-stub-mid-update.pb" ]; then
     say "  FAIL: the app's settings file could not be read at all, so the precondition was never checked"
@@ -1175,8 +1191,11 @@ dump_logcat stub-slow
   say "  the stub was reinstalled over itself and the app force-stopped"
   adb logcat -c || true
   app_launch stub-mid-update-restart
-  if wait_scan_started 120; then say "  the restarted app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mid-update-restart; fi
-  sleep 20
+  # THE RESTART'S OWN PUBLISH, WAITED FOR (2026-12-24). This window used to wait for a logcat line and then
+  # sleep 20 s; with the line gone it waits on the engines key like every other window, and the sleep stays as
+  # the write's grace period rather than as the whole wait.
+  wait_scan_published 240 "$engines_before" || true
+  sleep 5
   mem_read "$OUT/memory-stub-mid-update-restart.pb"
   if [ ! -s "$OUT/memory-stub-mid-update-restart.pb" ]; then
     say "  FAIL: the app's settings file could not be read at all after the restart, so nothing was measured"
@@ -1243,8 +1262,7 @@ dump_logcat stub-uninstalled
   adb logcat -c || true
   app_stop
   app_launch stub-stale
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-stale; fi
-  wait_scan_published 240 "$scans_before" || true
+  wait_scan_published 240 "$engines_before" || true
   mem_read "$OUT/memory-stub-stale.pb"
   if list_saved "$OUT/memory-stub-stale.pb" && mem_engines "$OUT/memory-stub-stale.pb" | grep -qx "$STUB"; then
     say "  the app lists the stub engine"
@@ -1292,8 +1310,7 @@ dump_logcat stub-stale
   adb logcat -c || true
   app_stop
   app_launch stub-mismatch
-  if wait_scan_started 120; then say "  the app asked for a scan"; else say "  the app never asked for a scan in 120 s; the device log for this window is in the artifact"; scan_failure stub-mismatch; fi
-  wait_scan_published 240 "$scans_before" || true
+  wait_scan_published 240 "$engines_before" || true
   speak_probe stub-mismatch
   if wait_log_line "while isLanguageAvailable" 150; then
     say "  the app named his shape - available, and refused:"
