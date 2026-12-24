@@ -2176,6 +2176,27 @@ equivalence itself, over 150,678 inputs. Rule: shim the lifted source, write the
 and refuses to start below 17. A harness that reaches for a newer API now fails on the commit that adds it.
 **State** DONE - the three harnesses fixed, the floor enforced where it is claimed.
 
+### J-66 — A patch cut against another tree compiles nowhere, and its checker's correction outlives it
+**Where** `app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt` (the reverted 1d6e040c), `tools/check/invariants.sh`
+(#43, #49, #55), `tools/verify/voicepromote`.
+**What it is** 99, the DownloadManager rewrite, was cut against a `PiperVoices.kt` that carried its own rhasspy and
+collection catalogue, a three-argument `parseCatalog` and a second `rows(ctx)`. This tree has none of the three, so
+its FIRST compile failed on four separate things at once (run 51592052164): conflicting overloads at :445 and :838,
+unresolved `SAVED_RHASSPY`/`RHASSPY`/`SAVED_COLLECTION`/`COLLECTION`/`merged` at :904-905, `parseCatalog` called with
+three arguments where this tree takes one, and the ambiguity that duplicate `rows` caused in its callers. It also
+re-introduced seven `EasyVoiceLogger` calls, a class 6b07171b had deleted.
+**What was reverted, and what comes back with it** 99 and the three invariant re-cuts that exist only to match the
+shape it gave the download (0101, 0103, 0104), because a re-cut alone would leave three assertions slicing functions
+that no longer exist. A branch that cannot build an APK is not a branch: with 99 in, every push produced a red App
+compiles and a red engine-scenarios step 9, burying whatever else the gates had to say.
+**The part that outlives its tree, and the reason this entry exists** 0104 carried a correction that has nothing to
+do with 99's shape: its two `ensureActive` assertions were right and the REPORT of them was wrong - the first pass
+printed the two results with the labels swapped, and only the printed before/after count found it. When 99 comes back
+re-cut, 0104 comes back carrying that corrected evidence, not the first version. A patch that is right for a reason
+that outlives its tree must not disappear with the tree.
+**State** 99 reverted at 41282e88 and waiting to be re-cut against the current tree with these four objections in
+front of it; the patch is still on disk as `0099-piper-system-downloader-5fc28219.patch`.
+
 # The deletion list (owner, 2026-12-24)
 
 The owner asked for the piles removed, not tidied ("बाकी सारे ढेर हटा दो यार। बहुत सारे ढेर लगा दिए
