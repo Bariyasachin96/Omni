@@ -669,6 +669,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //   restoring     a restore of THIS engine is in flight
         //   processGone   the keep-alive binding saw the process die and not return
         //   restoreWanted an event arrived mid-restore; a failed restore is made once more
+        //   needRetryUsed the language's one extra restore after a failed one is used
         //   notInstalled  the package was gone when a restore's init never answered (J-21)
         @Volatile var restoring: Boolean = false
         @Volatile var processGone: Boolean = false
@@ -677,6 +678,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 once per utterance.
         @Volatile var voicesSeen: Boolean = false
         @Volatile var restoreWanted: Boolean = false
+        @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
@@ -1764,7 +1766,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // simply answered badly once -- no death, no package event, no scan
             // while the app stays closed -- so the language stayed silent until
             // the app was opened. A language asking for the engine now gets ONE
-            // more restore per episode, never one per utterance.
+            // more restore per episode (needRetryUsed), never one per utterance.
             //
             // AND THE SAME ONE ATTEMPT WHEN OUR BINDING SAYS THE PROCESS IS DOWN
             // (2026-11-11). Waiting for it is right only while it can still see
@@ -1776,14 +1778,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // still be mid-install. If it fails, the episode waits for events as
             // before (the binding, the package, the scan, the engine speaking).
             val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)
-            // NO COUNT OF ATTEMPTS (2026-12-24). This used to allow the language one extra restore per episode
-            // (needRetryUsed) on top of the event-driven one, which was the budget's last field. What bounds a
-            // restore is the coalescing - `restoring` - and the events themselves; a language that asks while
-            // nothing is in flight asks, and that is not a thing to ration.
-            if (!wrapper.restoring && keepAliveSaysDown) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
-                restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
-                return
+            if (!wrapper.restoring && !wrapper.needRetryUsed && keepAliveSaysDown) {
+                wrapper.needRetryUsed = true
+                if (keepAliveSaysDown) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
+                    restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
+                    return
+                }
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": its last restore failed and a language needs it -- one more")
             }
             restoreEngine(wrapper.pkg, "not ready when a language asked for it")
         } catch (ex: Throwable) {
@@ -2672,6 +2674,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // installed, replaced or changed, or Easy Voice was just chosen in the
     // system's TTS settings (see restoreEngine).
     private fun rearmRestore(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false) {
+        wrapper.needRetryUsed = false
         // An event that says the engine can be reached again also unsays "its
         // package is gone" (J-21): an install, a process that came back, Easy
         // Voice being chosen in the settings.
