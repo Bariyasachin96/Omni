@@ -82,6 +82,14 @@ jobs:
         timeout-minutes: 5
         run: EV_GRADLE=tools/check/invariants.sh bash tools/ci/gradle-retry.sh
 
+      # A REPORT, NOT A GATE (2026-12-24): the functions and objects nothing in the tree names. It prints even
+      # when the list is empty, with its own counts and its blind spots, because a report that goes quiet when it
+      # finds nothing teaches nobody anything. It found HebrewFrontend - an entire Hebrew frontend compiled into
+      # the APK with no caller - on the commit that added it, and it must not fail this job: it sees names, not
+      # resolution, so a red from it would be a checker that guesses.
+      - name: Dead-code report (names nothing calls)
+        run: python3 tools/check/uncalled.py
+
       # THE SMART-NUMBER KEYWORD CACHE HAS ITS OWN PROOF, AND IT NEEDS NO SDK
       # (J-48, 2026-12-23). tools/verify/smartnumber/run.sh compiles with g++ alone
       # and runs one contract twice: against a copy of the old bool-and-vector shape,
