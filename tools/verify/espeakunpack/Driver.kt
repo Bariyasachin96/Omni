@@ -110,7 +110,7 @@ fun main(args: Array<String>) {
         // which half, instead of "answered false".
         val installed = fetchLanguage(ctx, dir, one, cat) ?: compileLanguage(dir, one)
         check(installed == null, "fetchLanguage + compileLanguage (" + one.code + ") answered ready" +
-            (installed?.let { " (" + it + ")" } ?: ""))
+            (installed?.let { " (" + it.label() + ")" } ?: ""))
         val langFile = File(dir, one.langFile)
         val langNeed = cat.files[one.langFile]
         check(langNeed != null && langFile.isFile && langFile.length() == langNeed.size && sha256Of(langFile) == langNeed.sha256,
@@ -132,7 +132,7 @@ fun main(args: Array<String>) {
         val again = fetches
         val second = fetchLanguage(ctx, dir, one, cat) ?: compileLanguage(dir, one)
         check(second == null, "fetchLanguage + compileLanguage (" + one.code + ") answered ready the second time" +
-            (second?.let { " (" + it + ")" } ?: ""))
+            (second?.let { " (" + it.label() + ")" } ?: ""))
         check(fetches == again, "nothing was fetched again (" + (fetches - again) + " files)")
     }
 

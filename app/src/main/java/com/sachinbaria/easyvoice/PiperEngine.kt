@@ -677,9 +677,21 @@ object PiperEngine {
 
     // A failure that already knows which site it came from, so fetchLanguage and compileLanguage
     // can throw from anywhere inside and still answer with the right code.
-    private class SetupReason(val code: SetupFailure, message: String) : IOException(message)
+    // THE REASON, AND THE ONE NUMBER THAT SAYS WHY (2026-12-24). A code alone says which site refused; for the
+    // compiler it does not say what it refused with, and that number is the only thing in the failure that could
+    // tell a reader why. `label()` is what goes on the record: the code, and the detail after it when there is
+    // one - "COMPILE:8". The code stays the whole of the part before the colon, so anything that reads codes keeps
+    // working, and the number is what gets read while the code is the index.
+    class Setup(val code: SetupFailure, val detail: String? = null) {
+        fun label(): String = if (detail == null) code.name else code.name + ":" + detail
+        override fun toString(): String = label()
+    }
 
-    suspend fun awaitLanguage(context: Context, espeakVoice: String): SetupFailure? {
+    private class SetupReason(val code: SetupFailure, val detail: String?, message: String) : IOException(message) {
+        fun setup(): Setup = Setup(code, detail)
+    }
+
+    suspend fun awaitLanguage(context: Context, espeakVoice: String): Setup? {
         val ctx = context.applicationContext
         // THE LOCK COVERS THE FETCH, NOT THE HOP (2026-12-24). Compiles are already serialised
         // by synthHandler itself, so holding a lock across the suspension buys nothing and costs
@@ -695,7 +707,7 @@ object PiperEngine {
         } catch (ex: Throwable) {
             // This half reads the build's manifest before it moves a byte, so a throw here is
             // that manifest, not a file off the network.
-            SetupFailure.CATALOGUE
+            Setup(SetupFailure.CATALOGUE)
         }
         fetched?.let { return it }
         return suspendCancellableCoroutine { waiting ->
@@ -708,11 +720,11 @@ object PiperEngine {
             synthHandler.post {
                 // Every site inside answers with a value; a throw out of them is a call into
                 // eSpeak NG faulting, which is what this starts as.
-                var why: SetupFailure? = SetupFailure.ESPEAK_FAULT
+                var why: Setup? = Setup(SetupFailure.ESPEAK_FAULT)
                 try {
                     why = ensureLanguage(ctx, espeakVoice)
                 } catch (ex: Throwable) {
-                    why = SetupFailure.ESPEAK_FAULT
+                    why = Setup(SetupFailure.ESPEAK_FAULT)
                 } finally {
                     waiting.resume(why)
                 }
@@ -722,10 +734,10 @@ object PiperEngine {
 
     // The files the voice's language still needs, fetched. Off the synthesis thread: nothing
     // here calls into eSpeak NG, so it cannot hold up a word.
-    private fun fetchLanguages(ctx: Context, espeakVoice: String): SetupFailure? {
+    private fun fetchLanguages(ctx: Context, espeakVoice: String): Setup? {
         val cat = catalog(ctx)
         val dir = espeakDir(ctx)
-        for (language in languagesFor(cat, espeakVoice) ?: return SetupFailure.CATALOGUE) {
+        for (language in languagesFor(cat, espeakVoice) ?: return Setup(SetupFailure.CATALOGUE)) {
             if (ready(dir, language)) continue
             fetchLanguage(ctx, dir, language, cat)?.let { return it }
         }
@@ -749,11 +761,11 @@ object PiperEngine {
 
     // What is left for eSpeak NG's own thread: start it if it is not up, and compile the
     // dictionaries of the languages whose files the fetch above has put on the phone.
-    private fun ensureLanguage(ctx: Context, espeakVoice: String): SetupFailure? {
-        if (!ensureEspeak(ctx)) return SetupFailure.ESPEAK_FAULT
+    private fun ensureLanguage(ctx: Context, espeakVoice: String): Setup? {
+        if (!ensureEspeak(ctx)) return Setup(SetupFailure.ESPEAK_FAULT)
         val dir = espeakDir(ctx)
         val cat = catalog(ctx)
-        for (language in languagesFor(cat, espeakVoice) ?: return SetupFailure.CATALOGUE) {
+        for (language in languagesFor(cat, espeakVoice) ?: return Setup(SetupFailure.CATALOGUE)) {
             if (ready(dir, language)) continue
             compileLanguage(dir, language)?.let { return it }
         }
@@ -777,17 +789,17 @@ object PiperEngine {
     // dictionary's sources, each checked against the SHA-256 and size the build wrote. A file
     // already on the phone with those bytes is not fetched again. This is the half that talks
     // to the network, so it is the half that runs off eSpeak NG's thread.
-    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): SetupFailure? {
+    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Setup? {
         val version = ctx.assets.open(DATA_VERSION_ASSET).use { it.readBytes().decodeToString().trim() }
         val base = dir.canonicalPath + File.separator
         val sources = File(dir, "dictsource")
         try {
             // 1. The language file and the dictionary's sources.
             for (path in listOf(one.langFile) + one.sources) {
-                val need = cat.files[path] ?: throw SetupReason(SetupFailure.CATALOGUE, "no catalogue entry for " + path)
+                val need = cat.files[path] ?: throw SetupReason(SetupFailure.CATALOGUE, null, "no catalogue entry for " + path)
                 val local = if (path.startsWith("dictsource/")) File(sources, path.substringAfterLast('/'))
                             else File(dir, path)
-                if (!local.canonicalPath.startsWith(base)) throw SetupReason(SetupFailure.CATALOGUE, "outside the data directory: " + path)
+                if (!local.canonicalPath.startsWith(base)) throw SetupReason(SetupFailure.CATALOGUE, null, "outside the data directory: " + path)
                 if (local.isFile && local.length() == need.size &&
                     PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256) continue
                 fetch(ESPEAK_REPO + version + "/" + path, local, need)
@@ -798,20 +810,20 @@ object PiperEngine {
             // so the next try starts from the first byte. The language file, when it did
             // arrive, is a file the catalogue vouches for and is kept.
             sources.deleteRecursively()
-            return ex.code
+            return ex.setup()
         } catch (ex: Exception) {
             // Nothing half-installed: this attempt's sources go and no marker is written,
             // so the next try starts from the first byte. The language file, when it did
             // arrive, is a file the catalogue vouches for and is kept.
             sources.deleteRecursively()
-            return SetupFailure.FETCH
+            return Setup(SetupFailure.FETCH)
         }
     }
 
     // eSPEAK NG'S OWN HALF, on its own thread (2026-12-24): the reload, the compile and the
     // marker that says the language is ready. Everything here calls into eSpeak NG, which is
     // why it cannot run where the bytes are fetched.
-    private fun compileLanguage(dir: File, one: LanguageData): SetupFailure? {
+    private fun compileLanguage(dir: File, one: LanguageData): Setup? {
         val sources = File(dir, "dictsource")
         try {
             // 1b. eSpeak NG's voice list was read when it started, and this language
@@ -838,10 +850,12 @@ object PiperEngine {
                 // (COMPILE_BYTES). The first is eSpeak NG's own error; the second is the build's
                 // manifest disagreeing with what this phone's eSpeak NG produces.
                 if (status != 0)
-                    throw SetupReason(SetupFailure.COMPILE, "eSpeak NG refused to compile " + one.dict + " (" + status + ")")
+                    throw SetupReason(SetupFailure.COMPILE, status.toString(),
+                        "eSpeak NG refused to compile " + one.dict + " (" + status + ")")
                 if (made.length() != one.dictSize ||
                     PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)
-                    throw SetupReason(SetupFailure.COMPILE_BYTES, "eSpeak NG's " + one.dict + "_dict is not the one the build compiled")
+                    throw SetupReason(SetupFailure.COMPILE_BYTES, made.length().toString() + "/" + one.dictSize,
+                        "eSpeak NG's " + one.dict + "_dict is not the one the build compiled")
                 for (path in one.sources) File(sources, path.substringAfterLast('/')).delete()
             }
             // THE MARKER HAS TWO THREADS ON IT SINCE 2026-12-24: ready() reads it from the fetch
@@ -855,12 +869,12 @@ object PiperEngine {
             return null
         } catch (ex: SetupReason) {
             sources.deleteRecursively()
-            return ex.code
+            return ex.setup()
         } catch (ex: Exception) {
             // Nothing half-installed: the sources go and no marker is written, so the next
             // attempt compiles again. The files the fetch vouched for are kept.
             sources.deleteRecursively()
-            return SetupFailure.ESPEAK_FAULT
+            return Setup(SetupFailure.ESPEAK_FAULT)
         }
     }
 
@@ -895,7 +909,7 @@ object PiperEngine {
                     }
                 }
             }
-            if (size != need.size || digest.digest().toByteString().hex() != need.sha256) throw SetupReason(SetupFailure.FETCH_BYTES, "not the bytes the build wrote: " + url)
+            if (size != need.size || digest.digest().toByteString().hex() != need.sha256) throw SetupReason(SetupFailure.FETCH_BYTES, null, "not the bytes the build wrote: " + url)
             if (!part.renameTo(local)) throw IOException("could not write " + local)
         } finally {
             part.delete()

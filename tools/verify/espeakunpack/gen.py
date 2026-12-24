@@ -65,7 +65,7 @@ def const(name):
 
 parts = []
 parts.append("// ---- lifted from PiperEngine.kt; see tools/verify/espeakunpack/README in run.sh")
-for name in ["SetupFailure", "SetupReason", "LanguageData", "FileNeed", "Catalog"]:
+for name in ["SetupFailure", "Setup", "SetupReason", "LanguageData", "FileNeed", "Catalog"]:
     parts.append(body(name))
 for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
              "ready", "fetchLanguage", "compileLanguage", "fetch"]:

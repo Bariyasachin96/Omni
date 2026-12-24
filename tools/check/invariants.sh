@@ -1297,8 +1297,17 @@ fl=$(sed -n '/    private fun fetchLanguage(ctx: Context, dir: File, one: Langua
 cl=$(sed -n '/    private fun compileLanguage(dir: File, one: LanguageData):[^{]*{/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
 [ -n "$fl" ] || f49="$f49 the-half-that-fetches-is-not-there;"
 [ -n "$cl" ] || f49="$f49 the-half-that-compiles-is-not-there;"
-printf '%s\n' "$fl" | head -1 | hasp ': SetupFailure? {' || f49="$f49 the-half-that-fetches-does-not-answer-with-a-reason;"
-printf '%s\n' "$cl" | head -1 | hasp ': SetupFailure? {' || f49="$f49 the-half-that-compiles-does-not-answer-with-a-reason;"
+printf '%s\n' "$fl" | head -1 | hasp ': Setup? {' || f49="$f49 the-half-that-fetches-does-not-answer-with-a-reason;"
+printf '%s\n' "$cl" | head -1 | hasp ': Setup? {' || f49="$f49 the-half-that-compiles-does-not-answer-with-a-reason;"
+# THE NUMBER THAT SAYS WHY (2026-12-24): the compiler's refusal carries its status, the bytes it compiled carry
+# their size, and what reaches the record is label() - "COMPILE:8" - so the code is still the index and the number
+# is what a reader gets. A refusal that carried no detail would read as the bare code, which is where this started.
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'SetupReason(SetupFailure.COMPILE, status.toString()' \
+  || f49="$f49 the-compiler's-refusal-does-not-say-what-it-refused-with;"
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'SetupReason(SetupFailure.COMPILE_BYTES, made.length().toString()' \
+  || f49="$f49 the-dictionary-that-came-out-wrong-does-not-say-its-size;"
+grep -q 'voice.key to why.label()' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
+  || f49="$f49 the-record-keeps-the-code-and-throws-the-number-away;"
 printf '%s\n' "$fl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
   || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
 grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"

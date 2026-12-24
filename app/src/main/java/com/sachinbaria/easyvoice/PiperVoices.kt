@@ -1210,8 +1210,9 @@ object PiperVoices {
             val why = PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })
             if (why != null) {
                 failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
-                // The same sentence on the screen, and the half that failed on the record.
-                setupFailuresFlow.update { it + (voice.key to why.name) }
+                // The same sentence on the screen, and the half that failed on the record - with the number
+                // that says why where there is one ("COMPILE:8"); see PiperEngine.Setup.label().
+                setupFailuresFlow.update { it + (voice.key to why.label()) }
                 dir.deleteRecursively()
                 return false
             }
