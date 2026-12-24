@@ -11,6 +11,21 @@
 # ripple, #11 not deleting an announcement, #13 the copied quirks) are listed at
 # the end as a reminder, not checked.
 set -u
+# A CHECK MUST NOT FAIL BECAUSE OF THE PIPE, NOT THE PATTERN (2026-12-24). The comment below says every check counts
+# matches rather than testing an exit code; most of them do not - they still read `printf ... | grep -q X`, and
+# grep -q exits at its FIRST match, so a writer still holding more than a pipe buffer gets EPIPE. Under pipefail -
+# which tools/ci/gradle-retry.sh sets, and bash passes to its children through SHELLOPTS - the pipeline then fails
+# although the pattern WAS found. Build 51542933532 failed three invariants that way on a tree where every one held,
+# and the same race shows up as six on this tree: #27 #29 #37 #38 #39 #43, every time, with pipefail on.
+# `hasp` is the same question asked without the trap: grep -c reads its input to the end, so the writer is never cut
+# off, and the answer is the same 0 (found) or 1 (not found). pipefail stays ON, because a pipeline whose writer's
+# failure genuinely matters keeps its own status.
+hasp() {
+  local flags=()
+  while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do flags+=("$1"); shift; done
+  local pat=$1; shift
+  grep -c "${flags[@]}" -e "$pat" "$@" >/dev/null
+}
 # NOT pipefail. `something | grep -q x` exits as soon as grep finds a match,
 # the upstream gets SIGPIPE and exits 141, and with pipefail THAT becomes the
 # pipeline's status -- so a check would report "ok" precisely when it had found
@@ -142,7 +157,7 @@ uiread=$(for f in $KT/*.kt; do
            case "$f" in
              */LangStore.kt) continue ;;
            esac
-           sed 's://.*::' "$f" | grep -qE "PreferencesKey\(\"($settings_keys)\"\)" && echo "$f"
+           sed 's://.*::' "$f" | hasp -E "PreferencesKey\(\"($settings_keys)\"\)" && echo "$f"
          done)
 [ -z "$uiread" ] && ok "#4b settings live in statics -- only LangStore's loaders read their keys" \
                  || bad "#4b a setting's key is read outside LangStore's loaders:$uiread"
@@ -154,7 +169,7 @@ uiread=$(for f in $KT/*.kt; do
 # guide exactly: catch the IOException, emit emptyPreferences(), and NO second
 # read. Comments are stripped first; the history is allowed to name what went.
 old_store=$(for f in $KT/*.kt "$ROOT"/app/src/androidTest/java/com/sachinbaria/easyvoice/*.kt; do
-              sed 's://.*::' "$f" | grep -qE "SharedPreferences|getSharedPreferences|PreferenceManager|SharedPrefs" && echo "$f"
+              sed 's://.*::' "$f" | hasp -E "SharedPreferences|getSharedPreferences|PreferenceManager|SharedPrefs" && echo "$f"
             done)
 retry=$(sed 's://.*::' $KT/LangStore.kt | grep -nE "\.retry(When)?\(" || true)
 [ -z "$old_store$retry" ] && ok "#4c settings are DataStore only -- no old store, no retried read" \
@@ -276,8 +291,8 @@ else
   # check called a method that still guards itself unguarded: the tip's own gate went red on correct code. The body
   # is taken to its closing brace instead. A window is a bet on how long a method is, and this one lost.
   body=$(awk -v s="$sig" 'NR>=s { o+=gsub(/\{/,"{"); c+=gsub(/\}/,"}"); print; if (o>0 && c>=o) exit }' "$KT/EasyVoiceTtsService.kt")
-  echo "$body" | grep -q "onSynthesizeTextImpl" || guarded=0
-  echo "$body" | grep -q "catch (ex: Throwable)" || guarded=0
+  echo "$body" | hasp "onSynthesizeTextImpl" || guarded=0
+  echo "$body" | hasp "catch (ex: Throwable)" || guarded=0
   # AND THE DELEGATE IS THE FIRST THING THAT CAN THROW (2026-12-24). Presence is not the property: onSynthesizeText
   # ran `boostSynthesisThread()` BEFORE the try, and a throw there kills the process on the one entry point where
   # that is fatal. The ten-line window this check used never saw it, because the delegate and the catch were both
@@ -303,12 +318,12 @@ else
 fi
 # onStop must release in a finally.
 grep -A 200 "override fun onStop() {" "$KT/EasyVoiceTtsService.kt" \
-  | sed -n '1,200p' | grep -q "} finally {" || guarded=0
+  | sed -n '1,200p' | hasp "} finally {" || guarded=0
 # the client-answer death handler carries its own catch, and nothing has brought a ServiceConnection back.
 conncatch=$(grep -cE "override fun on(ServiceConnected|ServiceDisconnected|BindingDied|NullBinding)\(" "$KT/EasyVoiceTtsService.kt")
 [ "$conncatch" = 0 ] || guarded=0
 grep -q "private fun onEngineProcessGone(pkg: String) {" "$KT/EasyVoiceTtsService.kt" || guarded=0
-sed -n '/private fun onEngineProcessGone(pkg: String) {/,/^    }/p' "$KT/EasyVoiceTtsService.kt" | grep -q "catch (ex: Throwable)" || guarded=0
+sed -n '/private fun onEngineProcessGone(pkg: String) {/,/^    }/p' "$KT/EasyVoiceTtsService.kt" | hasp "catch (ex: Throwable)" || guarded=0
 if [ "$guarded" = 1 ]; then
   ok "#27 the framework entry points on the speaking path cannot let a Throwable escape"
 else
@@ -480,10 +495,10 @@ initsdead=$(printf '%s\n' "$svc" | grep -A2 'Error when initializing' | grep -c 
 # every startup init is bounded too: an onInit that never arrives would leave
 # that engine at state 0, invisible to every recovery path
 # (Since the two-wave start, 2026-10-01, every client is built in startEngineClient.)
-printf '%s\n' "$svc" | sed -n '/fun startEngineClient/,/^    }/p' | grep -q 'mainHandler.postDelayed' \
+printf '%s\n' "$svc" | sed -n '/fun startEngineClient/,/^    }/p' | hasp 'mainHandler.postDelayed' \
   || fail29="$fail29 no-init-walk-timeout;"
 # a configured engine that is not ready asks for itself back
-printf '%s\n' "$svc" | grep -q 'recoverEngineNotReady(if' \
+printf '%s\n' "$svc" | hasp 'recoverEngineNotReady(if' \
   || fail29="$fail29 no-speak-time-recovery;"
 # a restore is taken once and has every way out giving it back: the watchdog,
 # the constructor's catch and the listener's finally
@@ -491,10 +506,10 @@ takes=$(printf '%s\n' "$svc" | grep -c 'wrapper.restoring = true' || true)
 frees=$(printf '%s\n' "$svc" | sed -n '/fun restoreEngineMain/,/^    }/p' | grep -c 'wrapper.restoring = false' || true)
 [ "$takes" = 1 ] || fail29="$fail29 restoring-taken-$takes-times;"
 [ "$frees" -ge 2 ] || fail29="$fail29 watchdog-or-constructor-catch-keeps-the-restore($frees);"
-printf '%s\n' "$svc" | sed -n '/inner class RestoreInitListener/,/^    }/p' | grep -A1 'finally {' | grep -q 'restoring = false' \
+printf '%s\n' "$svc" | sed -n '/inner class RestoreInitListener/,/^    }/p' | grep -A1 'finally {' | hasp 'restoring = false' \
   || fail29="$fail29 the-listener-does-not-give-the-restore-back-in-finally;"
 # and the bind that can never answer is bounded
-printf '%s\n' "$svc" | grep -q 'mainHandler.postDelayed(watchdog' \
+printf '%s\n' "$svc" | hasp 'mainHandler.postDelayed(watchdog' \
   || fail29="$fail29 no-restore-bind-timeout;"
 # the process coming back refreshes whatever state the wrapper is in (through
 # rearmRestore, the one event path), and an event that arrives mid-restore is
@@ -505,19 +520,19 @@ printf '%s\n' "$svc" | grep -q 'mainHandler.postDelayed(watchdog' \
 # binding is deleted. What replaces it is the death handler below (the wrapper goes to -1, so every later ask is a
 # new question) plus rearmRestore, which every event still reaches.
 back=$(printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p')
-printf '%s\n' "$back" | grep -q 'forgetClientState()' || fail29="$fail29 a-death-leaves-a-stale-cached-voice;"
+printf '%s\n' "$back" | hasp 'forgetClientState()' || fail29="$fail29 a-death-leaves-a-stale-cached-voice;"
 rearm=$(printf '%s\n' "$svc" | sed -n '/private fun rearmRestore/,/^    }/p')
-printf '%s\n' "$rearm" | grep -q 'restoreWanted = true' || fail29="$fail29 event-during-restore-is-dropped;"
-printf '%s\n' "$svc" | grep -q 'restoreSpent' && fail29="$fail29 a-restore-budget-is-back;"
-printf '%s\n' "$svc" | grep -q 'restoreSpentSecond' && fail29="$fail29 a-second-restore-budget-is-back;"
+printf '%s\n' "$rearm" | hasp 'restoreWanted = true' || fail29="$fail29 event-during-restore-is-dropped;"
+printf '%s\n' "$svc" | hasp 'restoreSpent' && fail29="$fail29 a-restore-budget-is-back;"
+printf '%s\n' "$svc" | hasp 'restoreSpentSecond' && fail29="$fail29 a-second-restore-budget-is-back;"
 # a process death takes the wrapper out of use (-1), so recovery can see it ...
-printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p' | grep -q 'state = -1' \
+printf '%s\n' "$svc" | sed -n '/fun onEngineProcessGone/,/^    }/p' | hasp 'state = -1' \
   || fail29="$fail29 a-dead-process-leaves-its-wrapper-selectable;"
 # ... and the death callbacks themselves never restore: that is onServiceConnected's
-printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDied)' | grep -q 'restoreEngine(' \
+printf '%s\n' "$svc" | grep -E 'override fun (onServiceDisconnected|onBindingDied)' | hasp 'restoreEngine(' \
   && fail29="$fail29 a-death-callback-restores;"
 # (the death handler, 2026-12-24, may not either: a death is not a licence to retry in place)
-printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'restoreEngine(' \
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | hasp 'restoreEngine(' \
   && fail29="$fail29 a-death-handler-restores;"
 [ -z "$fail29" ] \
   && ok "#29 every unusable engine wrapper can still be recovered" \
@@ -805,7 +820,7 @@ done
 # service's onCreate call the feature.
 f36=""
 psr=$(sed 's://.*::' "$KT/PhoneSpeakerRoute.kt")
-echo "$psr" | grep -q 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
+echo "$psr" | hasp 'AudioTrack' && f36="$f36 a track came back into the route (owner removed the empty player);"
 ask=$(echo "$psr" | grep -n 'am.setCommunicationDevice(speaker)' | head -1 | cut -d: -f1)
 [ -n "$ask" ] || f36="$f36 nothing asks for the speaker;"
 callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '^PhoneSpeakerRoute.kt$' | sort | tr '\n' ' ')
@@ -818,13 +833,13 @@ callers=$(grep -rln 'PhoneSpeakerRoute\.' "$KT" | xargs -n1 basename | grep -v '
 # device change alone only at the next playback (an app asks for its device just
 # before it talks). tools/verify/phoneroute proves it on AudioDeviceBroker's rules.
 w33=$(echo "$psr" | sed -n '/fun start() {/,/^        }/p')
-echo "$w33" | grep -q 'am.addOnCommunicationDeviceChangedListener(executor, comm)' || f36="$f36 nothing listens for the communication device;"
-echo "$w33" | grep -q 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 nothing listens for the end of a call;"
+echo "$w33" | hasp 'am.addOnCommunicationDeviceChangedListener(executor, comm)' || f36="$f36 nothing listens for the communication device;"
+echo "$w33" | hasp 'am.addOnModeChangedListener(executor, mode)' || f36="$f36 nothing listens for the end of a call;"
 re=$(echo "$psr" | sed -n '/private fun recheck(/,/^    }/p')
-echo "$re" | grep -q 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
-echo "$re" | grep -q 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
-echo "$re" | grep -q 'if (!immediate) {' || f36="$f36 a device change is answered at once;"
-echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }' \
+echo "$re" | hasp 'if (am.mode != AudioManager.MODE_NORMAL) {' || f36="$f36 it asks again during a call or voice chat;"
+echo "$re" | hasp 'if (inVoiceSession(am)) {' || f36="$f36 it asks again while another app talks;"
+echo "$re" | hasp 'if (!immediate) {' || f36="$f36 a device change is answered at once;"
+echo "$psr" | hasp 'OnCommunicationDeviceChangedListener { device -> again(device?.type ?: NONE, "the communication device changed", immediate = false) }' \
   || f36="$f36 a device change is answered at once;"
 [ -z "$f36" ] \
   && ok "#36 the phone speaker route has no player of its own; it asks for the speaker and answers Android's events" \
@@ -850,30 +865,30 @@ echo "$psr" | grep -q 'OnCommunicationDeviceChangedListener { device -> again(de
 f37=""
 for f in $KT/*.kt; do
   [ "$(basename "$f")" = EasyVoiceTtsService.kt ] && continue
-  sed 's://.*::' "$f" | grep -q 'recallScreenReader(' && f37="$f37 $(basename "$f") recalls the reader itself;"
+  sed 's://.*::' "$f" | hasp 'recallScreenReader(' && f37="$f37 $(basename "$f") recalls the reader itself;"
 done
 svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 other=$(echo "$svc" | grep 'recallScreenReader(' | grep -v 'fun recallScreenReader(' | grep -v 'recallScreenReader(this, ' || true)
 [ -z "$other" ] || f37="$f37 a recall from outside the running service: $(echo "$other" | head -1 | sed 's/^ *//');"
 # onStartCommand ASKS for the recall; it does not make it. The walk's end does.
-echo "$svc" | grep -q 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' \
+echo "$svc" | hasp 'intent?.getStringExtra(EXTRA_RECALL)?.let { recallWhenEveryEngineIsHeld(it) }' \
   || f37="$f37 onStartCommand does not ask for the recall it is asked for;"
 osc=$(echo "$svc" | sed -n '/override fun onStartCommand/,/^    }/p')
-printf '%s\n' "$osc" | grep -q 'recallScreenReader(' \
+printf '%s\n' "$osc" | hasp 'recallScreenReader(' \
   && f37="$f37 onStartCommand-recalls-the-reader-before-the-engines-are-held;"
 # The gate itself: nothing before the walk has held every engine, nothing for an empty pool.
 echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
-  | grep -q 'if (initializingIndex < walkList.size || enginePool.isEmpty())' \
+  | hasp 'if (initializingIndex < walkList.size || enginePool.isEmpty())' \
   || f37="$f37 the-recall-does-not-wait-for-the-walk;"
 # And the walk's own end is still where it is made, with the reason a start could not
 # recall itself (2026-12-23): the line names the event, not only the moment.
-echo "$svc" | grep -q 'recallScreenReader(this, recallWhy)' \
+echo "$svc" | hasp 'recallScreenReader(this, recallWhy)' \
   || f37="$f37 the-walk's-end-does-not-recall-the-reader;"
 echo "$svc" | sed -n '/private fun recallWhenEveryEngineIsHeld/,/^    }/p' \
-  | grep -q 'if (pendingRecallWhy == null) pendingRecallWhy = why' \
+  | hasp 'if (pendingRecallWhy == null) pendingRecallWhy = why' \
   || f37="$f37 a-deferred-recall-drops-its-reason;"
 # The empty walk recalls nothing: it holds nothing.
-echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | grep -q 'recallScreenReader(' \
+echo "$svc" | sed -n '/if (count == 0) {/,/^        }/p' | hasp 'recallScreenReader(' \
   && f37="$f37 the-empty-walk-still-recalls-the-reader;"
 [ -z "$f37" ] \
   && ok "#37 the screen reader is recalled only after Easy Voice has bound its engines" \
@@ -894,15 +909,15 @@ svc=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
 ef=$(sed 's://.*::' "$KT/EngineFinder.kt")
 iav=$(sed 's://.*::' "$KT/InAppVoices.kt")
 f38=""
-echo "$svc" | grep -q 'if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)' \
+echo "$svc" | hasp 'if (pkg != defaultEngine && !InAppVoices.isInApp(pkg)) rebuiltEngineList.add(pkg)' \
   || f38="$f38 a stored in-app engine can reach the engine list;"
-echo "$svc" | grep -q 'defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine))' \
+echo "$svc" | hasp 'defaultEngine != "Disable" && !InAppVoices.isInApp(defaultEngine))' \
   || f38="$f38 the phone language's in-app voice can become the first engine;"
-echo "$svc" | grep -q 'if (InAppVoices.isInApp(rawPkg)) return$' \
+echo "$svc" | hasp 'if (InAppVoices.isInApp(rawPkg)) return$' \
   || f38="$f38 recoverEngineNotReadyMain can add or restore an in-app voice;"
-echo "$ef" | grep -q 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
+echo "$ef" | hasp 'lastScanVoices.filter { !InAppVoices.isInApp(it.pkg) }' \
   || f38="$f38 the saved scan can carry in-app rows;"
-echo "$iav" | grep -q 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE$' \
+echo "$iav" | hasp 'fun isInApp(pkg: String?): Boolean = pkg == PiperVoices.ENGINE$' \
   || f38="$f38 InAppVoices.isInApp does not name Piper;"
 [ -z "$f38" ] \
   && ok "#38 an in-app voice (Piper) never becomes a TextToSpeech client" \
@@ -928,26 +943,26 @@ f39=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
 code=$(printf '%s\n' "$svc" | grep -v '^ *//')
 # nothing of ours starts another app's engine service
-printf '%s\n' "$code" | grep -q 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)' \
+printf '%s\n' "$code" | hasp 'startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)' \
   && f39="$f39 an-engine-service-is-started-again;"
 # nothing of ours binds another app's engine
-printf '%s\n' "$code" | grep -qE 'bindService\(intent, conn' && f39="$f39 the-keep-alive-binding-is-back;"
-printf '%s\n' "$code" | grep -q 'ServiceConnection' && f39="$f39 a-service-connection-is-back;"
+printf '%s\n' "$code" | hasp -E 'bindService\(intent, conn' && f39="$f39 the-keep-alive-binding-is-back;"
+printf '%s\n' "$code" | hasp 'ServiceConnection' && f39="$f39 a-service-connection-is-back;"
 # the death path exists and takes the wrapper out of use
-printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'state = -1' \
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | hasp 'state = -1' \
   || f39="$f39 the-death-handler-leaves-its-wrapper-selectable;"
-printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | grep -q 'catch (ex: Throwable)' \
+printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | hasp 'catch (ex: Throwable)' \
   || f39="$f39 the-death-handler-is-unguarded;"
 # the backstop: three clients that cannot answer is a wedged engine, said in the log
-printf '%s\n' "$code" | grep -q 'private const val FAILED_BUILDS_MAX = 3' || f39="$f39 no-failed-build-limit;"
-printf '%s\n' "$code" | grep -q 'w.failedBuilds++' || f39="$f39 a-failed-client-is-not-counted;"
+printf '%s\n' "$code" | hasp 'private const val FAILED_BUILDS_MAX = 3' || f39="$f39 no-failed-build-limit;"
+printf '%s\n' "$code" | hasp 'w.failedBuilds++' || f39="$f39 a-failed-client-is-not-counted;"
 # A COLD ENGINE IS STILL ASKED FOR A CLIENT (owner, 2026-12-24, his 1227 log: 21 restores refused on an engine
 # that had listed 0 voices and refused every setLanguage for forty minutes). The guard may refuse only an engine
 # that has ANSWERED - a voice list, or a setLanguage SUCCESS - so the mechanical rule is that its answer is
 # `wrapper.answered`, and that `wedged` no longer refuses on its own.
-printf '%s\n' "$code" | grep -q 'return wrapper.answered' || f39="$f39 the-guard-does-not-ask-whether-the-engine-answered;"
-printf '%s\n' "$code" | grep -q 'if (wrapper.wedged) return true' && f39="$f39 a-cold-engine-is-refused-on-its-failed-builds;"
-printf '%s\n' "$code" | grep -q 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
+printf '%s\n' "$code" | hasp 'return wrapper.answered' || f39="$f39 the-guard-does-not-ask-whether-the-engine-answered;"
+printf '%s\n' "$code" | hasp 'if (wrapper.wedged) return true' && f39="$f39 a-cold-engine-is-refused-on-its-failed-builds;"
+printf '%s\n' "$code" | hasp 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
 [ -z "$f39" ] \
   && ok "#39 nothing of ours holds another app's engine alive; a failed engine is replaced and then reported" \
   || bad "#39$f39"
@@ -965,25 +980,25 @@ printf '%s\n' "$code" | grep -q 'the engine itself is wedged' || f39="$f39 the-w
 # of the same MainTab, never scrollable either. docs/INVARIANTS.md #50.
 f40=""
 main=$(cat app/src/main/java/com/sachinbaria/easyvoice/MainActivity.kt)
-printf '%s\n' "$main" | grep -q 'PrimaryTabRow(selectedTabIndex = currentPage) {' \
+printf '%s\n' "$main" | hasp 'PrimaryTabRow(selectedTabIndex = currentPage) {' \
   || f40="$f40 the-main-screen-has-no-fixed-PrimaryTabRow;"
-printf '%s\n' "$main" | sed -n '/SecondaryTabRow(selectedTabIndex = configTab) {/,/^ *}$/p' | grep -q 'MainTab(' \
+printf '%s\n' "$main" | sed -n '/SecondaryTabRow(selectedTabIndex = configTab) {/,/^ *}$/p' | hasp 'MainTab(' \
   || f40="$f40 Configuration-has-no-fixed-row-of-its-own-two-tabs;"
-printf '%s\n' "$main" | grep -v '^ *//' | grep -q 'ScrollableTabRow' \
+printf '%s\n' "$main" | grep -v '^ *//' | hasp 'ScrollableTabRow' \
   && f40="$f40 a-scrollable-tab-row-is-back;"
 # Owner, 2026-12-10: "configuration Mein Jaate Hain FIR Jo donon system voice
 # Mein bich mein jo swiping Hoti Hai vah swiping nahin rakhni hai" -- a swipe
 # moves between the four main tabs only; Configuration's own two tabs are
 # chosen on their own row.
-printf '%s\n' "$main" | sed -n '/onDragStopped = {/,/dragTotal = 0f/p' | grep -v '^ *//' | grep -q 'configTab' \
+printf '%s\n' "$main" | sed -n '/onDragStopped = {/,/dragTotal = 0f/p' | grep -v '^ *//' | hasp 'configTab' \
   && f40="$f40 a-swipe-walks-into-Configuration's-own-tabs;"
 tab=$(printf '%s\n' "$main" | sed -n '/private fun MainTab/,/^}/p')
-printf '%s\n' "$tab" | grep -q 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"
-printf '%s\n' "$tab" | tr -d '\n' | grep -q 'onClick = onClick *) *\.clearAndSetSemantics { contentDescription = title }' \
+printf '%s\n' "$tab" | hasp 'role = Role.Tab' || f40="$f40 MainTab-is-not-a-Tab;"
+printf '%s\n' "$tab" | tr -d '\n' | hasp 'onClick = onClick *) *\.clearAndSetSemantics { contentDescription = title }' \
   || f40="$f40 the-tab-name-is-not-the-clearing-node-after-the-selectable;"
-printf '%s\n' "$tab" | grep -q 'autoSize = WholeWordsAutoSize(' || f40="$f40 the-tab-label-has-no-auto-size;"
+printf '%s\n' "$tab" | hasp 'autoSize = WholeWordsAutoSize(' || f40="$f40 the-tab-label-has-no-auto-size;"
 printf '%s\n' "$main" | sed -n '/private fun TextAutoSizeLayoutScope.fits/,/^    }/p' \
-  | grep -q 'minIntrinsicWidth <= constraints.maxWidth' || f40="$f40 the-auto-size-lets-a-word-break;"
+  | hasp 'minIntrinsicWidth <= constraints.maxWidth' || f40="$f40 the-auto-size-lets-a-word-break;"
 [ -z "$f40" ] \
   && ok "#40 every tab is on screen, each label sized to its tab, one node per tab" \
   || bad "#40$f40"
@@ -1001,21 +1016,21 @@ printf '%s\n' "$main" | sed -n '/private fun TextAutoSizeLayoutScope.fits/,/^   
 # tools/verify/inappplayer prove the behaviour.
 f41=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
-printf '%s\n' "$svc" | sed -n '/^        fun queuePiperAhead(/,/^        }/p' | grep -q '^ *held = true)$' \
+printf '%s\n' "$svc" | sed -n '/^        fun queuePiperAhead(/,/^        }/p' | hasp '^ *held = true)$' \
   || f41="$f41 the-chunk-queued-ahead-is-not-held;"
 promote=$(printf '%s\n' "$svc" | sed -n '/^        fun promote(queued: AheadChunk) {/,/^        }/p')
-printf '%s\n' "$promote" | grep -q 'PiperEngine.startHeld(piper)' || f41="$f41 promote-never-lets-it-play;"
+printf '%s\n' "$promote" | hasp 'PiperEngine.startHeld(piper)' || f41="$f41 promote-never-lets-it-play;"
 printf '%s\n' "$promote" | awk '/if \(ok\) speakingPkg = queued.wrapper.pkg/ { c = 1 } /PiperEngine.startHeld\(piper\)/ { if (!c) b = 1 } END { exit b }' \
   || f41="$f41 it-may-play-before-the-commit;"
-printf '%s\n' "$svc" | sed -n '/^        fun cancelAhead(stopEngine: Boolean) {/,/^        }/p' | grep -q 'PiperEngine.cancel(piper)' \
+printf '%s\n' "$svc" | sed -n '/^        fun cancelAhead(stopEngine: Boolean) {/,/^        }/p' | hasp 'PiperEngine.cancel(piper)' \
   || f41="$f41 a-take-back-leaves-it-in-the-player;"
 stopper=$(printf '%s\n' "$svc" | sed -n '/^    override fun onStop() {/,/^    }/p')
-printf '%s\n' "$stopper" | grep -q 'piperAhead = piperAheadGeneration == stoppingGeneration' || f41="$f41 an-interrupt-does-not-see-it;"
-printf '%s\n' "$stopper" | grep -q 'InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))' || f41="$f41 an-interrupt-does-not-stop-it;"
+printf '%s\n' "$stopper" | hasp 'piperAhead = piperAheadGeneration == stoppingGeneration' || f41="$f41 an-interrupt-does-not-see-it;"
+printf '%s\n' "$stopper" | hasp 'InAppVoices.stop(PiperVoices.ENGINE, orderOf(stoppingGeneration))' || f41="$f41 an-interrupt-does-not-stop-it;"
 player=$(cat app/src/main/java/com/sachinbaria/easyvoice/InAppPlayer.kt)
-printf '%s\n' "$player" | sed -n '/    private fun startNext() {/,/^    }/p' | grep -q 'if (!next.item.released) return' \
+printf '%s\n' "$player" | sed -n '/    private fun startNext() {/,/^    }/p' | hasp 'if (!next.item.released) return' \
   || f41="$f41 the-player-starts-a-held-chunk;"
-printf '%s\n' "$player" | grep -q 'private fun dead(item: Item) = stopped(item.order) || item.cancelled' \
+printf '%s\n' "$player" | hasp 'private fun dead(item: Item) = stopped(item.order) || item.cancelled' \
   || f41="$f41 the-player-plays-a-taken-back-chunk;"
 [ -z "$f41" ] \
   && ok "#41 a Piper chunk queued ahead is held until its turn, and taken back or stopped with it" \
@@ -1040,19 +1055,19 @@ f42=""
 svc=$(cat app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt)
 code=$(printf '%s\n' "$svc" | grep -v '^ *//')
 walk=$(printf '%s\n' "$svc" | sed -n '/    private fun startNextInitEngine() {/,/^    }/p')
-printf '%s\n' "$walk" | grep -q 'secondWave = (0 until count).filter { it !in first }' \
+printf '%s\n' "$walk" | hasp 'secondWave = (0 until count).filter { it !in first }' \
   || f42="$f42 the-unused-engines-are-not-the-second-wave;"
-printf '%s\n' "$svc" | sed -n '/    private fun initFinished() {/,/^    }/p' | grep -q 'for (myIndex in rest) startEngineClient(myIndex)' \
+printf '%s\n' "$svc" | sed -n '/    private fun initFinished() {/,/^    }/p' | hasp 'for (myIndex in rest) startEngineClient(myIndex)' \
   || f42="$f42 the-second-wave-is-never-started;"
-printf '%s\n' "$code" | grep -qE '\bdormant\b|wakeIfDormant|wakeDormantMain' && f42="$f42 an-engine-is-left-unheld-again;"
+printf '%s\n' "$code" | hasp -E '\bdormant\b|wakeIfDormant|wakeDormantMain' && f42="$f42 an-engine-is-left-unheld-again;"
 # THE BINDING ITSELF IS GONE (2026-12-24, invariant #39): there is no keep-alive to be plain or otherwise. What this
 # invariant still owns is that EVERY engine the app knows about is held by a client of ours - the walk builds the
 # engines in use, then the second wave for the rest - so no engine is left dormant for want of a client.
-printf '%s\n' "$code" | grep -q 'bindService(intent, conn' && f42="$f42 the-keep-alive-binding-is-back;"
-printf '%s\n' "$code" | grep -qE 'BIND_INCLUDE_CAPABILITIES|keepAliveExecutor' && f42="$f42 the-keep-alive-has-capabilities-or-its-own-thread-again;"
-printf '%s\n' "$code" | grep -q 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
+printf '%s\n' "$code" | hasp 'bindService(intent, conn' && f42="$f42 the-keep-alive-binding-is-back;"
+printf '%s\n' "$code" | hasp -E 'BIND_INCLUDE_CAPABILITIES|keepAliveExecutor' && f42="$f42 the-keep-alive-has-capabilities-or-its-own-thread-again;"
+printf '%s\n' "$code" | hasp 'BIND_ABOVE_CLIENT' && f42="$f42 BIND_ABOVE_CLIENT-is-used;"
 bridge=$(cat app/src/main/cpp/piper_bridge.c)
-printf '%s\n' "$bridge" | sed -n '/JNIEXPORT jint JNICALL JNI_OnLoad(/,/^}/p' | grep -q 'RegisterNatives(env, cls, &methods\[i\], 1)' \
+printf '%s\n' "$bridge" | sed -n '/JNIEXPORT jint JNICALL JNI_OnLoad(/,/^}/p' | hasp 'RegisterNatives(env, cls, &methods\[i\], 1)' \
   || f42="$f42 the-Piper-bridge-binds-nothing-at-load;"
 grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-Piper-bridge-hides-JNI_OnLoad;"
 [ -z "$f42" ] \
@@ -1072,18 +1087,18 @@ f43=""
 dl=$(sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
 printf '%s\n' "$dl" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} /voice.json.part/{m=NR} END{exit !(c && m && c<m)}' \
   || f43="$f43 a-download-installs-a-voice-unopened;"
-printf '%s\n' "$dl" | grep -v '^ *//' | grep -q 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
+printf '%s\n' "$dl" | grep -v '^ *//' | hasp 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
 pe=$(cat app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | grep -q 'splitThread.post { checkOpens(ctx, key) }' \
+printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | hasp 'splitThread.post { checkOpens(ctx, key) }' \
   || f43="$f43 a-voice-on-the-phone-is-unchecked-or-checked-where-speech-waits;"
 opens=$(printf '%s\n' "$pe" | sed -n '/    private fun opens(/,/^    }/p')
 for code in ORT_INVALID_GRAPH ORT_NOT_IMPLEMENTED ORT_INVALID_PROTOBUF ORT_NO_MODEL; do
-  printf '%s\n' "$opens" | grep -q "OrtErrorCode.$code" || f43="$f43 $code-is-no-refusal;"
+  printf '%s\n' "$opens" | hasp "OrtErrorCode.$code" || f43="$f43 $code-is-no-refusal;"
 done
 wf=$(grep -v '^ *#' .github/workflows/build.yml)
-printf '%s\n' "$wf" | grep -q 'gradle-retry.sh assembleRelease -PevAbiSplit \$EV_ORT_ARG' || f43="$f43 the-APKs-ignore-the-smaller-ONNX-Runtime;"
-printf '%s\n' "$wf" | grep -q 'gradle-retry.sh :app:bundleRelease \$EV_ORT_ARG' || f43="$f43 the-bundle-ignores-the-smaller-ONNX-Runtime;"
-printf '%s\n' "$wf" | grep -q 'tools/check/ort-inside.sh "\$apk" "\$EV_ORT_KIND"' || f43="$f43 nothing-checks-which-ONNX-Runtime-is-inside;"
+printf '%s\n' "$wf" | hasp 'gradle-retry.sh assembleRelease -PevAbiSplit \$EV_ORT_ARG' || f43="$f43 the-APKs-ignore-the-smaller-ONNX-Runtime;"
+printf '%s\n' "$wf" | hasp 'gradle-retry.sh :app:bundleRelease \$EV_ORT_ARG' || f43="$f43 the-bundle-ignores-the-smaller-ONNX-Runtime;"
+printf '%s\n' "$wf" | hasp 'tools/check/ort-inside.sh "\$apk" "\$EV_ORT_KIND"' || f43="$f43 nothing-checks-which-ONNX-Runtime-is-inside;"
 grep -q 'includeModule("com.microsoft.onnxruntime", "onnxruntime-android")' settings.gradle.kts \
   || f43="$f43 the-smaller-ONNX-Runtime-is-not-the-only-source;"
 grep -q -- '--include_ops_by_config "$ROOT/tools/ci/ort/ops.config"' tools/ci/ort/build.sh || f43="$f43 the-build-keeps-every-operator;"
@@ -1091,7 +1106,7 @@ grep -q -- '--include_ops_by_config "$ROOT/tools/ci/ort/ops.config"' tools/ci/or
 # natives; their one caller is ONNX Runtime's TelemetryInitializer provider, which
 # the manifest must keep removing, or the app would fail at its start.
 if grep -q -- '--no_telemetry' tools/ci/ort/build.sh; then
-  grep -A3 'android:name="ai.onnxruntime.TelemetryInitializer"' app/src/main/AndroidManifest.xml | grep -q 'tools:node="remove"' \
+  grep -A3 'android:name="ai.onnxruntime.TelemetryInitializer"' app/src/main/AndroidManifest.xml | hasp 'tools:node="remove"' \
     || f43="$f43 the-telemetry-provider-is-back-but-its-natives-are-gone;"
 fi
 # The eSpeak NG tables ship as a stored zip compressed with xz (2026-12-22), stored
@@ -1099,7 +1114,7 @@ fi
 # builds before never ship beside it.
 grep -q 'zipfile.ZipFile(stored, "w", zipfile.ZIP_STORED)' tools/ci/espeak-data.py && grep -q -- '--check=crc64' tools/ci/espeak-data.py && grep -q -- '"-T1"' tools/ci/espeak-data.py \
   || f43="$f43 the-eSpeak-tables-are-not-a-stored-zip-in-xz;"
-printf '%s\n' "$pe" | grep -q 'ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET)' || f43="$f43 the-app-does-not-read-the-core-xz;"
+printf '%s\n' "$pe" | hasp 'ZipInputStream(XZInputStream(ctx.assets.open(CORE_ASSET)' || f43="$f43 the-app-does-not-read-the-core-xz;"
 grep -q 'noCompress += "xz"' app/build.gradle.kts || f43="$f43 the-APK-deflates-the-xz-data-again;"
 grep -q 'the whole eSpeak NG data would ship again' app/build.gradle.kts || f43="$f43 the-whole-eSpeak-data-could-ship-again;"
 [ -z "$f43" ] \
@@ -1123,12 +1138,12 @@ adopt=$(printf '%s\n' "$del" | grep -n 'PiperVoices.adoptSherpaVoices(ctx)' | he
 clean=$(printf '%s\n' "$del" | grep -n 'PiperVoices.deleteUnfinished(ctx)' | head -1 | cut -d: -f1)
 { [ -n "$adopt" ] && [ -n "$clean" ] && [ "$adopt" -lt "$clean" ]; } || f44="$f44 unfinished-folders-are-not-cleaned-after-the-take-back;"
 du=$(printf '%s\n' "$pv" | sed -n '/fun deleteUnfinished(/,/^    }/p')
-printf '%s\n' "$du" | grep -q 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
-printf '%s\n' "$du" | grep -q 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
-printf '%s\n' "$pv" | grep -q 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
-printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | grep -q 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
-printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String) {/,/^    }/p' | grep -q 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
-sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () -> Unit) {/,/^    }/p' | grep -q 'splitThread.post { then() }' \
+printf '%s\n' "$du" | hasp 'synchronized(filesLock) {' || f44="$f44 the-clean-up-decides-outside-the-lock;"
+printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
+printf '%s\n' "$pv" | hasp 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
+printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | hasp 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
+printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String) {/,/^    }/p' | hasp 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
+sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () -> Unit) {/,/^    }/p' | hasp 'splitThread.post { then() }' \
   || f44="$f44 the-folder-is-not-deleted-on-the-split-thread;"
 [ -z "$f44" ] \
   && ok "#44 Piper's unfinished voice folders are deleted, never one being downloaded; a deleted voice waits for its split" \
@@ -1144,16 +1159,16 @@ sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () 
 # and engineSettled ticks engineEvents.
 f45=""
 svc45=$(sed 's://.*::' "$KT/EasyVoiceTtsService.kt")
-printf '%s\n' "$svc45" | grep -qE 'bypassed.*await|await[A-Za-z]*\([^)]*\(Test\)' \
+printf '%s\n' "$svc45" | hasp -E 'bypassed.*await|await[A-Za-z]*\([^)]*\(Test\)' \
   && f45="$f45 the-Test-waits-on-the-synthesis-thread-again;"
-printf '%s\n' "$svc45" | sed -n '/private fun engineSettled() {/,/^    }/p' | grep -q 'engineEventsFlow.update' \
+printf '%s\n' "$svc45" | sed -n '/private fun engineSettled() {/,/^    }/p' | hasp 'engineEventsFlow.update' \
   || f45="$f45 engineSettled-does-not-tick-engineEvents;"
-sed 's://.*::' "$KT/VoiceRows.kt" | sed -n '/fun speakTest(/,/^    }/p' | grep -q 'whenReady(row.pkg)' \
+sed 's://.*::' "$KT/VoiceRows.kt" | sed -n '/fun speakTest(/,/^    }/p' | hasp 'whenReady(row.pkg)' \
   || f45="$f45 speakTest-speaks-without-asking-whenReady;"
 vsa45=$(sed 's://.*::' "$KT/VoiceSetupActivity.kt")
-printf '%s\n' "$vsa45" | grep -q 'EasyVoiceTtsService.engineEvents.first' || f45="$f45 Voice-setup-does-not-wait-on-engineEvents;"
-printf '%s\n' "$vsa45" | grep -q 'testWhenReady = ' || f45="$f45 Voice-setup-does-not-pass-the-gate;"
-printf '%s\n' "$vsa45" | grep -q 'pendingTest?.cancel(); pendingTest = null' || f45="$f45 a-kept-Test-is-never-dropped;"
+printf '%s\n' "$vsa45" | hasp 'EasyVoiceTtsService.engineEvents.first' || f45="$f45 Voice-setup-does-not-wait-on-engineEvents;"
+printf '%s\n' "$vsa45" | hasp 'testWhenReady = ' || f45="$f45 Voice-setup-does-not-pass-the-gate;"
+printf '%s\n' "$vsa45" | hasp 'pendingTest?.cancel(); pendingTest = null' || f45="$f45 a-kept-Test-is-never-dropped;"
 [ -z "$f45" ] \
   && ok "#45 the Test waits for its engine on Voice setup, never on the synthesis thread" \
   || bad "#45$f45"
@@ -1164,9 +1179,9 @@ printf '%s\n' "$vsa45" | grep -q 'pendingTest?.cancel(); pendingTest = null' || 
 # share" with logging on (reproduced on the JVM, Robolectric). App Startup's
 # SettingsPreload runs first in every process; init keeps a file already set.
 f46=""
-sed 's://.*::' "$KT/LangStore.kt" | sed -n '/^class SettingsPreload /,/^}/p' | grep -q 'EasyVoiceLogger.init(context)' \
+sed 's://.*::' "$KT/LangStore.kt" | sed -n '/^class SettingsPreload /,/^}/p' | hasp 'EasyVoiceLogger.init(context)' \
   || f46="$f46 the-process-start-does-not-set-the-log-file;"
-sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^    }/p' | grep -q 'if (logFile != null) return' \
+sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^    }/p' | hasp 'if (logFile != null) return' \
   || f46="$f46 init-does-not-keep-a-file-already-set;"
 [ -z "$f46" ] \
   && ok "#46 the log file is set as the process starts, whichever component starts it" \
@@ -1180,10 +1195,10 @@ sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^ 
 # service start (found running the real service on the JVM with fake engines).
 f47=""
 sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | sed -n '/private fun recoverEngineNotReadyMain(/,/^    }/p' \
-  | grep -q 'if (!initDone || initializingIndex < walkList.size) return' \
+  | hasp 'if (!initDone || initializingIndex < walkList.size) return' \
   || f47="$f47 an-engine-missing-before-the-walk-is-added;"
 sed 's://.*::' "$KT/EasyVoiceTtsService.kt" | sed -n '/override fun onCreate() {/,/^    }/p' \
-  | awk '/initDone = true/{d=NR} /initAllEngines\(\)/{if(!d){print "early"}; if(d){print "ok"}; exit}' | grep -q '^ok$' \
+  | awk '/initDone = true/{d=NR} /initAllEngines\(\)/{if(!d){print "early"}; if(d){print "ok"}; exit}' | hasp '^ok$' \
   || f47="$f47 initDone-is-not-set-before-the-walk;"
 [ -z "$f47" ] \
   && ok "#47 no engine is added to the pool before the startup walk has built it" \
@@ -1230,26 +1245,26 @@ grep -q 'private const val SHARED_LANGUAGE = "en"' app/src/main/java/com/sachinb
 grep -q 'raw.githubusercontent.com/espeak-ng/espeak-ng/' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
   || f49="$f49 the-language-data-does-not-come-from-eSpeak-NG.s-own-repository;"
 sl=$(sed -n '/    private fun install(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$sl" | grep -q 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
+printf '%s\n' "$sl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
   || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
 grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"
-printf '%s\n' "$sl" | tr -d '\n' | grep -q 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
+printf '%s\n' "$sl" | tr -d '\n' | hasp 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
   || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
-printf '%s\n' "$sl" | tr -d '\n' | grep -q 'sources.deleteRecursively()' || f49="$f49 a-failed-install-leaves-its-sources;"
+printf '%s\n' "$sl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-install-leaves-its-sources;"
 # The marker is written only after the dictionary has been checked, so a language
 # that did not finish is never taken for one that did.
 printf '%s\n' "$sl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \
   || f49="$f49 a-language-is-marked-ready-before-its-dictionary-is-checked;"
 # A phone that already has the data keeps it: the setup never deletes the directory.
 ee=$(sed -n '/    private fun ensureEspeak(ctx: Context): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-printf '%s\n' "$ee" | grep -q 'deleteRecursively' && f49="$f49 an-upgrade-wipes-the-data-a-voice-already-speaks-with;"
-printf '%s\n' "$ee" | tr -d '\n' | grep -q 'unpackCore(ctx, dir) *stamp.writeText(wanted)' || f49="$f49 the-version-is-written-before-the-tables-are-there;"
+printf '%s\n' "$ee" | hasp 'deleteRecursively' && f49="$f49 an-upgrade-wipes-the-data-a-voice-already-speaks-with;"
+printf '%s\n' "$ee" | tr -d '\n' | hasp 'unpackCore(ctx, dir) *stamp.writeText(wanted)' || f49="$f49 the-version-is-written-before-the-tables-are-there;"
 # The tables are set up after a download, not at the voice's first word.
-sed -n '/    @JvmStatic fun prepare(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt | grep -q 'ensureEspeak(ctx)' \
+sed -n '/    @JvmStatic fun prepare(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt | hasp 'ensureEspeak(ctx)' \
   || f49="$f49 the-first-word-waits-for-the-tables;"
 br=$(sed -n '/^Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile(/,/^}/p' app/src/main/cpp/piper_bridge.c)
-printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' "$br" | grep -q 'espeak_ng_SetVoiceByProperties(&select)' \
-  && printf '%s\n' "$br" | grep -q 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
+printf '%s\n' "$br" | hasp 'espeak_ng_SetVoiceByName(dict)' && printf '%s\n' "$br" | hasp 'espeak_ng_SetVoiceByProperties(&select)' \
+  && printf '%s\n' "$br" | hasp 'espeak_ng_CompileDictionary(source, NULL, NULL, 0, &context)' || f49="$f49 the-bridge-compiles-unlike-the-cli;"
 grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice_PiperNative_espeakCompile}' app/src/main/cpp/piper_bridge.c \
   || f49="$f49 espeakCompile-is-not-registered;"
 # A download marks its voice installed only once its language's data is set up, and
@@ -1258,7 +1273,7 @@ sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinba
   | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
   || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up;"
 sed -n '/    suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
-  | tr -d '\n' | grep -q 'synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' || f49="$f49 the-language-data-is-set-up-off-Piper's-thread;"
+  | tr -d '\n' | hasp 'synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' || f49="$f49 the-language-data-is-set-up-off-Piper's-thread;"
 [ -z "$f49" ] \
   && ok "#49 the eSpeak NG dictionaries ship as sources, compiled on the phone as built and checked against the manifest" \
   || bad "#49$f49"
@@ -1280,7 +1295,7 @@ grep -qF 'synchronized(chunkQueue) { !handingAhead && ahead.get() == null && chu
   || f50="$f50 a-queue-ahead-pop-does-not-mark-the-hand-over;"
 [ "$(grep -c 'ahead\.set(' $S50)" = 2 ] && [ "$(grep -cF 'synchronized(chunkQueue) { ahead.set(queued); handingAhead = false }' $S50)" = 2 ] \
   || f50="$f50 ahead-is-published-outside-the-queue-monitor;"
-grep -B1 -F 'ahead.getAndSet(null)?.also {' $S50 | grep -qF 'val queued = synchronized(chunkQueue) {' \
+grep -B1 -F 'ahead.getAndSet(null)?.also {' $S50 | hasp -F 'val queued = synchronized(chunkQueue) {' \
   || f50="$f50 cancelAhead-clears-ahead-outside-the-queue-monitor;"
 [ "$(grep -c 'chunkQueue\.add(0' $S50)" = 3 ] && [ "$(grep 'chunkQueue\.add(0' $S50 | grep -vc 'if (myGeneration == synthesisGeneration)')" = 0 ] \
   || f50="$f50 a-chunk-goes-back-on-the-shared-queue-after-its-utterance-ended;"
@@ -1320,12 +1335,12 @@ grep -qF '"$BT/apksigner" verify --min-sdk-version 23 "$signed"' $Z51 || f51="$f
 f52=""
 L52=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
 S52=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
-awk '/fun loadFlags\(/{f=1} f && /^    }/{f=0} f' $L52 | grep -qF 'EasyVoiceTtsService.dedicatedEnginesFlag = (settings[booleanPreferencesKey("dedicated_engines")] ?: false)' \
+awk '/fun loadFlags\(/{f=1} f && /^    }/{f=0} f' $L52 | hasp -F 'EasyVoiceTtsService.dedicatedEnginesFlag = (settings[booleanPreferencesKey("dedicated_engines")] ?: false)' \
   || f52="$f52 dedicated-engines-not-loaded-by-loadFlags;"
 grep -q 'dedicated_engines' $S52 && f52="$f52 the-service-reads-dedicated-engines-itself;"
 [ "$(grep -c 'booleanPreferencesKey("dedicated_engines")' $L52)" = 2 ] || f52="$f52 dedicated-engines-read-or-written-elsewhere;"
-awk '/fun replaceAll\(/{f=1} f && /^    }/{f=0} f' $L52 | grep -q '^        languagesKnown = true$' || f52="$f52 replaceAll-does-not-mark-the-list-held;"
-awk '/fun persistLanguages\(/{f=1;n=0} f{n++} f && n==2' $L52 | grep -q '^        if (!languagesKnown) return$' || f52="$f52 persistLanguages-writes-a-list-never-held;"
+awk '/fun replaceAll\(/{f=1} f && /^    }/{f=0} f' $L52 | hasp '^        languagesKnown = true$' || f52="$f52 replaceAll-does-not-mark-the-list-held;"
+awk '/fun persistLanguages\(/{f=1;n=0} f{n++} f && n==2' $L52 | hasp '^        if (!languagesKnown) return$' || f52="$f52 persistLanguages-writes-a-list-never-held;"
 grep -q '^        if (languagesKnown) putLanguages(editor, snapshot())$' $L52 || f52="$f52 persistAll-writes-a-list-never-held;"
 [ "$(grep -c 'putLanguages(' $L52)" = 3 ] || f52="$f52 putLanguages-called-somewhere-new;"
 [ -z "$f52" ] \
@@ -1346,14 +1361,14 @@ L53=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
 S53=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 E53=app/src/main/java/com/sachinbaria/easyvoice/EngineFinder.kt
 b53=$(awk '/fun ensureLoaded\(ctx: Context\) \{/{f=1} f && /^    }/{f=0} f' $L53)
-echo "$b53" | grep -q '^        ensureSettings(ctx)$' || f53="$f53 the-screen-load-skips-the-settings;"
-echo "$b53" | grep -qF 'runBlocking { read.await() }' || f53="$f53 the-screen-does-not-wait-for-the-saved-scan;"
-echo "$b53" | grep -q '^            if (restored != null) EngineFinder.applyMemory(restored)$' || f53="$f53 the-screen-does-not-apply-the-saved-scan;"
-echo "$b53" | grep -q '^            if (empty) loadLanguages(prefs(ctx))$' || f53="$f53 no-stored-list-without-a-scan;"
-echo "$b53" | grep -qF 'entry.displayName = name' || f53="$f53 the-stored-list-left-without-names;"
+echo "$b53" | hasp '^        ensureSettings(ctx)$' || f53="$f53 the-screen-load-skips-the-settings;"
+echo "$b53" | hasp -F 'runBlocking { read.await() }' || f53="$f53 the-screen-does-not-wait-for-the-saved-scan;"
+echo "$b53" | hasp '^            if (restored != null) EngineFinder.applyMemory(restored)$' || f53="$f53 the-screen-does-not-apply-the-saved-scan;"
+echo "$b53" | hasp '^            if (empty) loadLanguages(prefs(ctx))$' || f53="$f53 no-stored-list-without-a-scan;"
+echo "$b53" | hasp -F 'entry.displayName = name' || f53="$f53 the-stored-list-left-without-names;"
 grep -q 'LangStore\.ensureSettings(applicationContext, settings)' $S53 || f53="$f53 the-service-does-not-load-its-settings;"
 grep -q 'LangStore\.ensureLoaded(' $S53 && f53="$f53 the-service-waits-for-the-saved-scan;"
-awk '/fun applyMemory\(/{f=1;n=0} f{n++} f && n==2' $E53 | grep -q '^        if (scanFlow.value.applied > 0) return$' || f53="$f53 applyMemory-overwrites-an-applied-scan;"
+awk '/fun applyMemory\(/{f=1;n=0} f{n++} f && n==2' $E53 | hasp '^        if (scanFlow.value.applied > 0) return$' || f53="$f53 applyMemory-overwrites-an-applied-scan;"
 [ -z "$f53" ] \
   && ok "#53 a screen takes the saved scan before it draws; with none, the stored list, named; the service never waits for it" \
   || bad "#53$f53"
@@ -1372,7 +1387,7 @@ grep -q 'val job = scope.launch(start = CoroutineStart.LAZY) {' $P54 || f54="$f5
 grep -q '^        if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }$' $P54 || f54="$f54 a-second-download-of-a-voice-can-start;"
 grep -q '^                jobs.remove(voice.key, coroutineContext\[Job\])$' $P54 || f54="$f54 a-download-removes-another-ones-job;"
 grep -q '^                if (!isActive) return@launch$' $P54 || f54="$f54 a-cancel-is-taken-for-a-failure;"
-awk '/fun cancel\(key: String\)/{f=1} f && /^    }/{f=0} f' $P54 | grep -q 'scope.launch { conn.disconnect() }' || f54="$f54 cancel-leaves-the-read-blocked;"
+awk '/fun cancel\(key: String\)/{f=1} f && /^    }/{f=0} f' $P54 | hasp 'scope.launch { conn.disconnect() }' || f54="$f54 cancel-leaves-the-read-blocked;"
 grep -q '^        connections\[key\] = conn$' $P54 || f54="$f54 the-read-connection-is-not-registered;"
 grep -q 'finally { connections.remove(key, conn); conn.disconnect() }' $P54 || f54="$f54 the-read-connection-stays-registered;"
 [ -z "$f54" ] \
@@ -1427,11 +1442,11 @@ S56=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 B56=app/build.gradle.kts
 F56=sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt
 SM56=sender/src/main/AndroidManifest.xml
-grep -A2 'android:name="com.google.firebase.provider.FirebaseInitProvider"' $M56 | grep -q 'tools:node="remove"' || f56="$f56 firebase-starts-with-the-process;"
-grep -A3 'android:name=".AnnouncementService"' $M56 | grep -q 'com.google.firebase.MESSAGING_EVENT' || f56="$f56 no-announcement-service;"
+grep -A2 'android:name="com.google.firebase.provider.FirebaseInitProvider"' $M56 | hasp 'tools:node="remove"' || f56="$f56 firebase-starts-with-the-process;"
+grep -A3 'android:name=".AnnouncementService"' $M56 | hasp 'com.google.firebase.MESSAGING_EVENT' || f56="$f56 no-announcement-service;"
 grep -q 'android:name="firebase_messaging_installation_id_enabled" android:value="true"' $M56 || f56="$f56 not-registered-by-installation-id;"
 [ "$(grep -rl 'FirebaseApp.initializeApp' app/src/main/java | wc -l)" = 1 ] && grep -q 'FirebaseApp.initializeApp' $A56 || f56="$f56 firebase-started-outside-Announcements;"
-awk '/private fun startupScan\(\) \{/{f=1} f && /^    }/{f=0} f' $S56 | grep -q 'Announcements.refresh(applicationContext, "the service is ready")' || f56="$f56 the-service-does-not-start-announcements-when-ready;"
+awk '/private fun startupScan\(\) \{/{f=1} f && /^    }/{f=0} f' $S56 | hasp 'Announcements.refresh(applicationContext, "the service is ready")' || f56="$f56 the-service-does-not-start-announcements-when-ready;"
 [ "$(grep -c 'Announcements.refresh(' $S56)" = 1 ] || f56="$f56 the-service-starts-announcements-elsewhere;"
 grep -q 'Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)' $A56 || f56="$f56 not-on-a-background-priority-thread;"
 grep -q '^        if (!want && applied == APPLIED_OFF) return$' $A56 || f56="$f56 firebase-starts-though-switched-off;"
@@ -1465,7 +1480,7 @@ SVC57=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 f57=""
 lv57=$(awk '/^    private fun loadVoiceImpl\(/{on=1} on&&/^    \/\/ THE CONFIGURED ENGINE IS NOT READY/{on=0} on' $SVC57)
 [ -n "$lv57" ] || f57="$f57 loadVoiceImpl-not-found;"
-printf '%s\n' "$lv57" | grep -v '^ *//' | grep -qE 'loggingOn|isLoggingEnabled' && f57="$f57 the-load-path-depends-on-logging;"
+printf '%s\n' "$lv57" | grep -v '^ *//' | hasp -E 'loggingOn|isLoggingEnabled' && f57="$f57 the-load-path-depends-on-logging;"
 grep -q '^            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null$' $SVC57 || f57="$f57 first-sound-timed-with-logging-off;"
 sp57=$(grep -n 'firstSound?.set(System.nanoTime())' $SVC57 | head -1 | cut -d: -f1)
 tk57=$(grep -n 'tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)' $SVC57 | head -1 | cut -d: -f1)
