@@ -348,19 +348,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isStopped || isFlushed) return false
             val n = kotlin.math.min(maxBytes / 2, pcm.size - offset)
             val bytes = ByteArray(n * 2)
-            // At 1.0 the multiply is exact, so the bytes are identical either way;
+            // THE SAMPLES ARE WRITTEN AS SHORTS, NOT AS TWO BYTES BY HAND (2026-12-24). The
+            // callback's stream is 16-bit little-endian mono (see startCallback above), which is
+            // exactly what a LITTLE_ENDIAN ShortBuffer writes: low byte, then high byte, signed.
+            // The ByteArray stays because SynthesisCallback has only the byte[] overload.
+            val shorts = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            // At 1.0 the multiply is exact, so the samples are identical either way;
             // below 1.0 it is the only place the per-voice share is applied.
             if (scaled == 1f) {
-                for (i in 0 until n) {
-                    val s = pcm[offset + i].toInt()
-                    bytes[i * 2] = (s and 0xff).toByte()
-                    bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
-                }
+                shorts.put(pcm, offset, n)
             } else {
                 for (i in 0 until n) {
-                    val s = (pcm[offset + i] * scaled).toInt().coerceIn(-32768, 32767)
-                    bytes[i * 2] = (s and 0xff).toByte()
-                    bytes[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+                    shorts.put((pcm[offset + i] * scaled).toInt().coerceIn(-32768, 32767).toShort())
                 }
             }
             if (cb.audioAvailable(bytes, 0, bytes.size) != TextToSpeech.SUCCESS) return false
