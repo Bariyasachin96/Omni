@@ -1168,7 +1168,14 @@ printf '%s\n' "$du" | hasp 'synchronized(filesLock) {' || f44="$f44 the-clean-up
 printf '%s\n' "$du" | hasp 'downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)' || f44="$f44 the-clean-up-may-take-a-download-or-a-voice;"
 printf '%s\n' "$pv" | hasp 'synchronized(filesLock) { downloadsFlow.update' || f44="$f44 a-download-registers-outside-the-lock;"
 printf '%s\n' "$pv" | sed -n '/private fun readInstalled(/,/^    }/p' | hasp 'if (!finished(ctx, key)) continue' || f44="$f44 the-list-and-the-clean-up-ask-different-questions;"
-printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String) {/,/^    }/p' | hasp 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
+# THE RANGE MUST BE FOUND BEFORE IT IS READ (2026-12-24). This opened on the literal parameter list, and the junk
+# audit's patch 0004 added `onDone: (Boolean) -> Unit = {}` to it, so the range matched NOTHING and the check went
+# red on an empty body - a red that says "the call is missing" when what is missing is the pattern. A range that
+# matches nothing and a body that genuinely lacks the call must not look the same: this asserts the function is
+# there FIRST, and the property second.
+delrange=$(printf '%s\n' "$pv" | sed -n '/fun delete(context: Context, key: String/,/^    }/p')
+[ -n "$delrange" ] || f44="$f44 the-delete-function-was-not-found-so-nothing-was-checked;"
+printf '%s\n' "$delrange" | hasp 'PiperEngine.forget(key) {' || f44="$f44 a-deleted-voice-s-folder-goes-beside-a-split;"
 sed 's://.*::' "$KT/PiperEngine.kt" | sed -n '/fun forget(key: String, then: () -> Unit) {/,/^    }/p' | hasp 'splitThread.post { then() }' \
   || f44="$f44 the-folder-is-not-deleted-on-the-split-thread;"
 [ -z "$f44" ] \
