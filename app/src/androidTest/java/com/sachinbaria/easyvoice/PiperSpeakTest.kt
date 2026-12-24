@@ -127,18 +127,21 @@ class PiperSpeakTest {
         val espeakVoice = config.optJSONObject("espeak")?.optString("voice") ?: ESPEAK_VOICE
         results.put("voice_language", espeakVoice)
 
-        val ready = runBlocking { PiperEngine.awaitLanguage(ctx, espeakVoice) }
-        results.put("espeak", if (ready) "ok" else "not ready")
-        note("eSpeak language for the voice ($espeakVoice) ready: $ready")
-        if (!ready) {
-            // WHY, because the boolean does not say: what is on the device, and how
-            // much room is left for a dictionary compile.
+        // The answer is the reason it is not ready, or null when it is (PiperEngine.SetupFailure).
+        val why = runBlocking { PiperEngine.awaitLanguage(ctx, espeakVoice) }
+        results.put("espeak", why?.name ?: "ok")
+        note("eSpeak language for the voice ($espeakVoice) ready: ${why == null}" +
+            (why?.let { " ($it)" } ?: ""))
+        if (why != null) {
+            // WHY, in eSpeak's own words, and what is on the device, and how much room
+            // is left for a dictionary compile.
             val dir = File(ctx.filesDir, "piper/espeak")
             note("eSpeak dir ${dir.absolutePath}: exists=${dir.isDirectory}, " +
                 "files=" + (dir.listFiles()?.take(20)?.joinToString { "${it.name}(${it.length()})" } ?: "none"))
             note("free space in filesDir: ${ctx.filesDir.usableSpace} bytes")
         }
-        assertTrue("eSpeak NG's data for the voice's own language ($espeakVoice) is not ready", ready)
+        assertTrue("eSpeak NG's data for the voice's own language ($espeakVoice) is not ready" +
+            (why?.let { " ($it)" } ?: ""), why == null)
 
         val set = PiperNative.espeakVoice(espeakVoice.toByteArray(Charsets.UTF_8))
         results.put("espeak_voice", "$espeakVoice (set=$set)")

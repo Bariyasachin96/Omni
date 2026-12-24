@@ -1288,10 +1288,17 @@ grep -q 'raw.githubusercontent.com/espeak-ng/espeak-ng/' app/src/main/java/com/s
 # are off its thread; the compile (compileLanguage) IS eSpeak NG's work and must stay on it.
 # An extraction that finds nothing is a failure here, not a pass: the "nothing of eSpeak's"
 # line below is true of an empty string, so the two halves are proved present first.
-fl=$(sed -n '/    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
-cl=$(sed -n '/    private fun compileLanguage(dir: File, one: LanguageData): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+# THE EXTRACTION DOES NOT NAME THE ANSWER'S TYPE (2026-12-24). It was `: Boolean {` in both
+# anchors, and the day the halves started answering with a reason (PiperEngine.SetupFailure)
+# both extractions came back empty and EVERY check below it failed for that one reason -- a
+# check reporting a fault it did not have. The signature is asserted on its own line instead,
+# so a change of answer is one named failure and not eight.
+fl=$(sed -n '/    private fun fetchLanguage(ctx: Context, dir: File, one: LanguageData, cat: Catalog):[^{]*{/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+cl=$(sed -n '/    private fun compileLanguage(dir: File, one: LanguageData):[^{]*{/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
 [ -n "$fl" ] || f49="$f49 the-half-that-fetches-is-not-there;"
 [ -n "$cl" ] || f49="$f49 the-half-that-compiles-is-not-there;"
+printf '%s\n' "$fl" | head -1 | hasp ': SetupFailure? {' || f49="$f49 the-half-that-fetches-does-not-answer-with-a-reason;"
+printf '%s\n' "$cl" | head -1 | hasp ': SetupFailure? {' || f49="$f49 the-half-that-compiles-does-not-answer-with-a-reason;"
 printf '%s\n' "$fl" | hasp 'PiperVoices.hexDigest(local, MessageDigest.getInstance("SHA-256")) == need.sha256' \
   || f49="$f49 a-downloaded-file-is-not-checked-against-the-catalogue;"
 grep -q 'not the bytes the build wrote' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt || f49="$f49 the-fetch-does-not-check-what-it-received;"
@@ -1301,7 +1308,13 @@ printf '%s\n' "$fl" | hasp 'PiperNative\.' && f49="$f49 eSpeak-NG-is-called-wher
 # happens-before, and the next word could skip a voice reload. Every write must be in the
 # compile half or in ensureLanguage, both reached only from the posted lambda.
 printf '%s\n' "$fl" | hasp 'espeakVoiceSet *=' && f49="$f49 espeakVoiceSet-is-written-off-Piper's-thread;"
-printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (status != 0 || made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
+# TWO WAYS THE COMPILE CAN BE WRONG, AND BOTH ARE STILL CHECKED (2026-12-24): the compiler
+# refusing (its status) and the compiler finishing with something that is not what the build
+# compiled (size and SHA-256). They used to share one `if`; they answer with different reasons
+# now, so they are asserted separately -- one line instead of two would let half the rule go.
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (status != 0)' \
+  || f49="$f49 a-compile-that-refused-is-not-checked;"
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
   || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
 printf '%s\n' "$fl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-fetch-leaves-its-sources;"
 printf '%s\n' "$cl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-compile-leaves-its-sources;"
@@ -1333,7 +1346,7 @@ EOPOS49
 # The bytes are fetched on the IO dispatcher, then the compile is posted to Piper's own
 # thread -- in that order, inside the one lock that keeps two downloads of a language that
 # they share (English) from writing the same files.
-sed -n '/    suspend fun awaitLanguage(context: Context, espeakVoice: String): Boolean {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
+sed -n '/    suspend fun awaitLanguage(context: Context, espeakVoice: String):[^{]*{/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt \
   | tr -d '\n' | hasp 'installLock.withLock {.*withContext(Dispatchers.IO) { fetchLanguages(ctx, espeakVoice) }.*synthHandler.post {.*ensureLanguage(ctx, espeakVoice)' \
   || f49="$f49 the-fetch-or-the-compile-is-on-the-wrong-thread;"
 [ -z "$f49" ] \

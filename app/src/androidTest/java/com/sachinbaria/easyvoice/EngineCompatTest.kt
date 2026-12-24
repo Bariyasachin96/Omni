@@ -153,7 +153,14 @@ class EngineCompatTest {
     private fun awaitDownload(timeoutMs: Long): String? {
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
-            PiperVoices.failures.value[voiceKey]?.let { return reason(it) }
+            // THE SENTENCE AND THE HALF (2026-12-24): "eSpeak NG's data could not be set
+            // up" is one sentence for six different failures, and PiperVoices records which
+            // one beside it (PiperEngine.SetupFailure). Without it this test reports the
+            // sentence and leaves the reader to guess between the network and the app.
+            PiperVoices.failures.value[voiceKey]?.let { id ->
+                val half = PiperVoices.setupFailures.value[voiceKey]
+                return if (half != null) reason(id) + " (" + half + ")" else reason(id)
+            }
             if (PiperVoices.isInstalled(ctx, voiceKey)) return null
             Thread.sleep(250)
         }

@@ -71,8 +71,9 @@ class EspeakLanguageReloadTest {
         // 1. The first language. This is the download path: it unpacks the shared
         //    tables if they are not there, starts eSpeak NG, fetches this language's
         //    file and dictionary sources, compiles the dictionary and checks it.
+        // null when the language is ready, the reason it is not otherwise (SetupFailure).
         val first = runBlocking { PiperEngine.awaitLanguage(ctx, "en") }
-        if (!first && !hostReachable()) {
+        if (first != null && !hostReachable()) {
             assumeTrue(
                 "SKIPPED, not passed: the network went away while the first language was " +
                     "being downloaded, so this test proves nothing",
@@ -80,8 +81,8 @@ class EspeakLanguageReloadTest {
         }
         assertTrue(
             "the first language (en) could not be set up although the network was up -- " +
-                "this is a download or compile failure, not the reload bug",
-            first)
+                "this is a download or compile failure, not the reload bug (" + first + ")",
+            first == null)
         assertEquals(
             "eSpeak NG does not know the first language (en), which it was started with",
             0, PiperNative.espeakVoice("en".toByteArray(Charsets.UTF_8)))
@@ -89,7 +90,7 @@ class EspeakLanguageReloadTest {
         // 2. A second language, installed in the SAME process, after eSpeak NG has
         //    already started and built its voice list.
         val second = runBlocking { PiperEngine.awaitLanguage(ctx, "hi") }
-        if (!second && !hostReachable()) {
+        if (second != null && !hostReachable()) {
             assumeTrue(
                 "SKIPPED, not passed: the network went away while the second language was " +
                     "being downloaded, so this test proves nothing",
@@ -99,8 +100,8 @@ class EspeakLanguageReloadTest {
             "the second language (hi) could not be set up after eSpeak NG had started " +
                 "although the network was up -- this is the reload bug: the dictionary " +
                 "compile inside the install cannot select the language because eSpeak NG's " +
-                "voice list is stale",
-            second)
+                "voice list is stale (" + second + ")",
+            second == null)
         assertEquals(
             "eSpeak NG does not know the language (hi) that was installed after it " +
                 "started: the voice list it keeps was built before the file was on the phone",

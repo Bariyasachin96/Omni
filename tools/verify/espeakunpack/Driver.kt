@@ -105,8 +105,12 @@ fun main(args: Array<String>) {
     if (one == null) { println("  FAIL  the catalogue has no language with sources"); failures++ }
     else {
         val before = fetches
-        val installed = fetchLanguage(ctx, dir, one, cat) && compileLanguage(dir, one)
-        check(installed, "fetchLanguage + compileLanguage (" + one.code + ") answered true")
+        // THE INSTALL ANSWERS WITH A REASON, NOT A BOOLEAN (2026-12-24): null when the language is
+        // ready, and which half failed when it is not (PiperEngine.SetupFailure). A failure here says
+        // which half, instead of "answered false".
+        val installed = fetchLanguage(ctx, dir, one, cat) ?: compileLanguage(dir, one)
+        check(installed == null, "fetchLanguage + compileLanguage (" + one.code + ") answered ready" +
+            (installed?.let { " (" + it + ")" } ?: ""))
         val langFile = File(dir, one.langFile)
         val langNeed = cat.files[one.langFile]
         check(langNeed != null && langFile.isFile && langFile.length() == langNeed.size && sha256Of(langFile) == langNeed.sha256,
@@ -126,8 +130,9 @@ fun main(args: Array<String>) {
 
         println("== a second install of the same language fetches nothing")
         val again = fetches
-        val second = fetchLanguage(ctx, dir, one, cat) && compileLanguage(dir, one)
-        check(second, "fetchLanguage + compileLanguage (" + one.code + ") answered true the second time")
+        val second = fetchLanguage(ctx, dir, one, cat) ?: compileLanguage(dir, one)
+        check(second == null, "fetchLanguage + compileLanguage (" + one.code + ") answered ready the second time" +
+            (second?.let { " (" + it + ")" } ?: ""))
         check(fetches == again, "nothing was fetched again (" + (fetches - again) + " files)")
     }
 

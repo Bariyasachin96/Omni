@@ -15,7 +15,9 @@ text = open(src, encoding="utf-8").read()
 
 def body(name):
     """The declaration of `name` from PiperEngine.kt, braces balanced."""
-    m = re.search(r"^[ \t]*(?:private |@JvmStatic |internal )*(?:fun|class|object) " + name + r"\b", text, re.M)
+    # `enum class` BEFORE `class`: an enum is a declaration this lift has to carry now that the install
+    # answers with a reason (PiperEngine.SetupFailure), and the bare `class` alternative cannot match it.
+    m = re.search(r"^[ \t]*(?:private |@JvmStatic |internal )*(?:fun|enum class|class|object) " + name + r"\b", text, re.M)
     if not m:
         sys.exit("espeakunpack: no " + name + " in PiperEngine.kt")
     i = m.start()
@@ -63,7 +65,7 @@ def const(name):
 
 parts = []
 parts.append("// ---- lifted from PiperEngine.kt; see tools/verify/espeakunpack/README in run.sh")
-for name in ["LanguageData", "FileNeed", "Catalog"]:
+for name in ["SetupFailure", "SetupReason", "LanguageData", "FileNeed", "Catalog"]:
     parts.append(body(name))
 for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
              "ready", "fetchLanguage", "compileLanguage", "fetch"]:

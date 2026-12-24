@@ -529,6 +529,16 @@ object PiperVoices {
     // tried again.
     private val failuresFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
     val failures: StateFlow<Map<String, Int>> = failuresFlow.asStateFlow()
+    // WHICH HALF OF THE SETUP FAILED, beside the sentence the person is shown
+    // (2026-12-24). piper_failed_setup is one sentence for six different things -- a file
+    // that never arrived, one that arrived as the wrong bytes, a compiler that refused, a
+    // dictionary that compiled into something else, the build's own manifest, eSpeak NG
+    // itself -- and the screen is right to say the same thing to a person about all of
+    // them. This is the record for everything that is not a person: a test says which
+    // half failed instead of "could not be set up", and nothing is written to a log to
+    // get it (PiperEngine.SetupFailure names each code).
+    private val setupFailuresFlow = MutableStateFlow<Map<String, String>>(emptyMap())
+    val setupFailures: StateFlow<Map<String, String>> = setupFailuresFlow.asStateFlow()
     private val jobs = ConcurrentHashMap<String, Job>()
     // The connection a download is reading now, by voice, so Cancel can close it
     // (cancel): a read blocked on a stalled network ends only with its socket.
@@ -660,6 +670,7 @@ object PiperVoices {
         }
         if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
         failuresFlow.update { it - voice.key }
+        setupFailuresFlow.update { it - voice.key }
         // From here until the download ends (its finally) the clean-up leaves the
         // voice's folder alone.
         synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
@@ -1195,10 +1206,15 @@ object PiperVoices {
         // only while English's dictionary is there.
         val espeak = JSONObject(configFile(ctx, voice.key).readText())
             .optJSONObject("espeak")?.optString("voice", "").orEmpty()
-        if (type != "text" && !PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
-            dir.deleteRecursively()
-            return false
+        if (type != "text") {
+            val why = PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })
+            if (why != null) {
+                failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
+                // The same sentence on the screen, and the half that failed on the record.
+                setupFailuresFlow.update { it + (voice.key to why.name) }
+                dir.deleteRecursively()
+                return false
+            }
         }
         kotlin.coroutines.coroutineContext.ensureActive()
         val tmp = File(dir, "voice.json.part")
