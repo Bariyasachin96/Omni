@@ -29,22 +29,30 @@ KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 NEG=${EV_NEG:-}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-espeakunpack${NEG:+-$NEG}
 SVC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt
-ASSETS=$ROOT/app/espeak/assets/piper
+# THE ASSETS ROOT, NOT THE DIRECTORY INSIDE IT (2026-12-24). PiperEngine asks for "piper/espeak-ng-core.zip.xz"
+# (CORE_ASSET, PiperEngine.kt:536), i.e. relative to app/espeak/assets - and this passed app/espeak/assets/piper as
+# the root, so with the REAL assets present the harness asked for piper/piper/<name> and died with
+# FileNotFoundException before its first assertion. With the real assets ABSENT it built a synthetic fixture rooted
+# correctly and PASSED. So its green was the fake-data path and its red was the real-data path, and the red was read
+# as a crash. It had never once run against the data the app actually ships.
+ASSETS=$ROOT/app/espeak/assets
 rm -rf "$WORK"; mkdir -p "$WORK"
 
 # THE FIXTURE. With the real assets present (CI builds them first) the harness reads them;
 # without them it builds a small one of the same shape, so the harness can be run on a
 # laptop - and says which of the two it used, because a synthetic tree proves the code and
 # not the data.
-if [ -s "$ASSETS/espeak-ng-core.zip.xz" ] && [ -s "$ASSETS/espeak-languages.txt.xz" ] \
-   && [ -s "$ASSETS/espeak-ng-data.version" ]; then
+if [ -s "$ASSETS/piper/espeak-ng-core.zip.xz" ] && [ -s "$ASSETS/piper/espeak-languages.txt.xz" ] \
+   && [ -s "$ASSETS/piper/espeak-ng-data.version" ]; then
   USE_ASSETS=$ASSETS
   # the files the catalogue's F lines name, as eSpeak NG's repository holds them
   USE_SOURCES=$ROOT/app/src/main/cpp/espeak_src
-  echo "assets: the tree's own ($ASSETS)"
+  WHICH_ASSETS="the tree's own"
+  echo "assets: the tree's own ($ASSETS/piper)"
 else
   USE_ASSETS=$WORK/fixture
   USE_SOURCES=$WORK/fixture/sources
+  WHICH_ASSETS="a SYNTHETIC fixture"
   echo "assets: a SYNTHETIC fixture (the tree has none -- run tools/ci/espeak.sh for the real ones)"
   python3 - "$USE_ASSETS" <<'PY'
 import hashlib, lzma, os, sys, zipfile
@@ -96,4 +104,4 @@ rm -f "$WORK/check.jar"
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-java -cp "$WORK/check.jar:$XZ" CheckKt "$USE_ASSETS" "$USE_SOURCES" "$WORK/files" 2>&1 | grep -v JAVA_TOOL
+java -cp "$WORK/check.jar:$XZ" CheckKt "$USE_ASSETS" "$USE_SOURCES" "$WORK/files" "$WHICH_ASSETS" 2>&1 | grep -v JAVA_TOOL

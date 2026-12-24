@@ -149,5 +149,8 @@ fun main(args: Array<String>) {
 
     println()
     if (failures > 0) { println("FAILED (" + failures + ")"); kotlin.system.exitProcess(1) }
-    println("PASS: the install writes the tree the catalogue describes")
+    // THE VERDICT NAMES ITS INPUTS (2026-12-24). This harness has two paths - the tree's own assets and a synthetic
+    // fixture - and its green once came from the fixture while CI, which builds the real ones, was red. A pass that
+    // does not say which data it read is a pass nobody can trust, so the verdict says it.
+    println("PASS: the install writes the tree the catalogue describes (assets: ${args.getOrNull(3) ?: "not stated"})")
 }
