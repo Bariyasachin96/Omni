@@ -93,7 +93,7 @@ internal object TraceEnv {
                 " files=" + sizeOf(files) +
                 " cache=" + sizeOf(cache) +
                 " code_cache=" + sizeOf(if (codeCachePath.isEmpty()) null else File(codeCachePath)) +
-                " logs=" + sizeOf(File(files, "logs")) +
+                " logs=" + sizeOf(files?.let { File(it, "logs") }) +
                 " free=" + freeBytes(files) +
                 " total=" + totalBytes(files)
         }
@@ -175,6 +175,7 @@ internal object TraceEnv {
         return total
     }
 
-    private fun freeBytes(file: File): Long = try { StatFs(file.absolutePath).availableBytes } catch (_: Throwable) { -1L }
-    private fun totalBytes(file: File): Long = try { StatFs(file.absolutePath).totalBytes } catch (_: Throwable) { -1L }
+    // A null directory (a path that was never captured) answers -1 rather than throwing on the trace path.
+    private fun freeBytes(file: File?): Long = try { if (file == null) -1L else StatFs(file.absolutePath).availableBytes } catch (_: Throwable) { -1L }
+    private fun totalBytes(file: File?): Long = try { if (file == null) -1L else StatFs(file.absolutePath).totalBytes } catch (_: Throwable) { -1L }
 }
