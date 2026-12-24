@@ -3655,9 +3655,10 @@ karke hi karna hai."*
 - **Engine calls on their own elastic view:** `Dispatchers.IO.limitedParallelism(Int.MAX_VALUE, "EasyVoiceEngineCall")`
   -- not counted against IO's 64 threads (coroutines' documented elasticity; `>= MAX_POOL_SIZE` returns the unlimited
   scheduler, read in Dispatcher.kt), so wedged engines cannot starve DataStore's own IO work.
-- **Why the last process ended:** with logging ON, the service's start logs every `ApplicationExitInfo` (API 30+,
-  `getHistoricalProcessExitReasons`, its own toString: reason, status, importance, memory) since the last one logged
-  (`last_exit_logged` key), off the main thread. For the "suddenly stopped" reports.
+- **Why the last process ended: GONE with the logging layer** (2026-12-24). With logging ON, the service's start
+  used to log every `ApplicationExitInfo` (API 30+, `getHistoricalProcessExitReasons`, its own toString: reason,
+  status, importance, memory) since the last one logged (`last_exit_logged` key), off the main thread. It was a
+  binder call and a settings write on every process start whose only product was log lines.
 - **QUERY_ALL_PACKAGES REMOVED** (Play-restricted; lint error). AOSP `AppsFilterUtils.canQueryViaComponents` matches our
   `<queries>` TTS_SERVICE intent against each app's manifest components (exported, enabled or not), and a package
   update swaps the rules in one `addPackage(isReplace)` -- so every engine stays visible. New on-device

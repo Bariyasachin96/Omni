@@ -342,14 +342,39 @@ Android ka jo source hai usi ko chhan maro"*.
   `MAX_TTS_FAILURES = 3` it moves to the next engine (Google) and stays there
   until `TTS_DEFAULT_SYNTH` changes or TalkBack restarts. A cold start that takes
   a few utterances is all it needs.
-- The exit-reason read is a binder call (`ActivityManager`
-  `getHistoricalProcessExitReasons`, the platform's own record, with no androidx
-  form), so it runs off the main thread on `backgroundWork`, and each exit is
-  written once: the newest timestamp written is kept in the settings.
+- **The exit-reason read went with the logging layer** (2026-12-24). It was a
+  binder call (`ActivityManager.getHistoricalProcessExitReasons`, the platform's
+  own record, with no androidx form) plus a settings write (`last_exit_logged`)
+  on every process start, and its only product was log lines. With no logger
+  there is nothing left to read it for. `backgroundWork` stays: it has other
+  users (`preloadInAppVoices`).
 - `backgroundWork` is cancelled in `onDestroy` (structured concurrency). A
   throwaway `CoroutineScope(...).launch` belongs to nothing, which is the
   GlobalScope pattern kotlinx.coroutines warns about, outliving the service that
   started it. `SupervisorJob`: one failed job does not cancel the others.
+
+### The detector's answer, and the marker that is still on it
+
+**Traps**
+
+- **`detectWindowOrSpans` still returns `<language>\u0001<log text>`, and the strip
+  in `detectWindowThenAggregate` is NOT dead code.** The logging layer was removed
+  on 2026-12-24, and the two halves of this crossing moved differently: the Kotlin
+  side stopped passing a logging flag (it passes a literal `false` now, so the
+  payload is always empty) and stopped printing the payload, while the native side
+  was never opened and still appends the marker unconditionally
+  (`tts_engine_core.cpp`, `flat.push_back(result + "\x01" + log)`). The strip is
+  therefore the only thing between the answer and a language string ending in
+  `\u0001`. Delete it as "dead logging code" and every windowed answer becomes
+  `en\u0001`, which is not a language: it falls through to `aggregateOf`, then to
+  the script family, and the reader hears the wrong voice in auto and Google mode
+  with nothing failing anywhere. The append and the strip go in one commit or
+  neither does.
+- **What proves the removal itself changed nothing:** modegold, `PASS: 576 golden
+  lines unchanged`, on the removal tree and on its parent; and
+  `tts_engine_core.cpp` is byte-identical between the two (`git diff --stat`
+  empty). scriptfamily and the segmenter harness read the same file, so their
+  answers cannot have moved either.
 
 ### The version line, the notification switch, and the kinds of start
 

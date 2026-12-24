@@ -28,11 +28,6 @@ object InAppVoices {
     const val REMOVED_MMS = "com.sachinbaria.easyvoice.mms"
     const val REMOVED_NINADA = "com.sachinbaria.easyvoice.ninada"
     @JvmStatic fun isRemoved(pkg: String?): Boolean = pkg == REMOVED_SUPERTONIC || pkg == REMOVED_MMS || pkg == REMOVED_NINADA
-    @JvmStatic fun removedName(pkg: String?): String = when (pkg) {
-        REMOVED_MMS -> "MMS"
-        REMOVED_NINADA -> "Ninada"
-        else -> "Supertonic"
-    }
 
     // As the service starts (off its main thread): the folders the removed
     // engines downloaded to are deleted -- after sherpa-onnx's Piper voices are
