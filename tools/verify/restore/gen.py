@@ -38,14 +38,18 @@ def fun(name):
 def cls(name):
     i = text.index("inner class " + name + "(")
     return block(i)
-FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
-        "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
+# THE KEEP-ALIVE IS GONE (2026-12-24, the documented-path change): onEngineProcessGone, onEngineProcessBack,
+# engineProcessUp, reconcileKeepAlive, onKeepAliveConnected, onKeepAliveLost and keepEngineStarted no longer exist,
+# and restoreEngineMain no longer waits for a process before it constructs. What this harness proves now is what is
+# left: a restore constructs a new client, and the events that hand it back.
+FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
+        "rearmRestore", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
-        "engineProcessUp", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead", "alreadyReleasedThisEngine",
-        "releasedEngineRefusesRebuild",
+        "onMainThread", "enginePackageChanged", "clientIsDead",
+        "releasedEngineRefusesRebuild", "releaseHeldEngine",
         "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
-        "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
+        "recallWhenEveryEngineIsHeld"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
 # EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained a per-episode
 # restore budget and then a second one, and the fake had neither. A hand-written copy of a class the app owns is a second

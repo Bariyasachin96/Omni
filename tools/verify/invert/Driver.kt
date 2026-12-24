@@ -44,6 +44,8 @@ class AppSetup(val pkg: String, val langs: List<AppVoice> = emptyList()) {
     fun voiceFor(iso3: String): AppVoice? { for (v in langs) if (v.iso3 == iso3) return v; return null }
 }
 
+// THE APP'S COMPANION CONSTANT, restated: the harness lifts functions, not the companion object.
+const val FAILED_BUILDS_MAX = 3
 const val A = "com.google.android.tts"
 const val B = "com.vocalizer.tts"
 const val C = "com.other.tts"
@@ -100,6 +102,10 @@ class Svc {
         // A CLIENT HAS BEEN BUILT SINCE THE RELEASE (2026-12-24): the release's own answer, and the only thing
         // that may refuse the next rebuild. See releasedEngineRefusesRebuild.
         @Volatile var newClientAfterRelease: Boolean = false
+        // THE FAILED EPISODE (2026-12-24): the app's fields, in the fake, because the lifted release and the lifted
+        // refusal read them. FAILED_BUILDS_MAX is the app's companion constant, restated below.
+        @Volatile var failedBuilds: Int = 0
+        @Volatile var wedged: Boolean = false
         var processGone = false
         var refusedLocale: String? = null
         var refusedLasting = false
@@ -315,79 +321,59 @@ fun main() {
         expect("S30 the next refusal asks the engine: it has a Hindi voice now, not lasting", !s.voiceLoadLasting && !w.refusedLasting)
     }
 
-    // S31-S31c (2026-12-24): THE RELEASE. An engine that answers with an EMPTY voice list is let go of - its
-    // client, the service we started, our binding - and the guard is which engine it was, not how long ago.
-    run {   // S31: the first empty list releases
+    // S31-S32 (2026-12-24, rewritten the same day): THE RELEASE, after the keep-alive was deleted. It used to drop
+    // three things - its client, the engine service we started, and our binding - and these scenarios asserted all
+    // three, plus that the same binder instance was let go of again rather than trusted. The last two are gone with
+    // the keep-alive: nothing of ours is started or bound, so the platform destroys the engine's service when our
+    // last client unbinds, and the binder identity the old guard tested no longer exists. What is left to prove: an
+    // empty voice list lets go of the CLIENT, counts it, and is not followed by a restore; one rebuild is permitted
+    // after a release and a second ask is refused; a second release re-opens that question; a list that could not be
+    // read is not evidence; and three failed clients make a WEDGED engine.
+    run {   // S31: the first empty list releases the client
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
-        expect("S31 an empty voice list releases the engine", s.stops.contains(A), "stops=${s.stops}")
-        expect("S31 the binding is released", !s.engineServiceBinders.containsKey(A))
-        expect("S31 the started flag is cleared", !s.engineServicesStarted.contains(A))
-        // AND IT IS NOT RESTORED (2026-12-24): his 1215 log shows the release deciding "no voices" and the very next
-        // line refreshing the client, which re-bound the same engine and defeated the release.
+        expect("S31 an empty voice list lets go of the client", w.tts == null && w.state == -1,
+            "tts=${w.tts} state=${w.state}")
+        expect("S31 and counts it as a failed build", w.failedBuilds == 1, "failed=${w.failedBuilds}")
         expect("S31 the engine is NOT restored", s.restores.isEmpty(), "restores=${s.restores}")
     }
-    run {   // S31b: the same instance answering again is not released again
+    run {   // S31b: the rebuild after a release is permitted, and a second ask is refused
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        val instance = Any()
-        s.engineServiceBinders[A] = instance; s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
-        // A RELEASED WRAPPER HOLDS NO CLIENT (2026-12-24), so the second refusal is a NEW client's - which is what
-        // the rebuild constructs. The engine behind it is the same one, and that is the case this scenario is about.
-        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
-        s.engineServiceBinders[A] = instance          // our unbind did not take it away: the same engine
-        s.refused(w, -2)
-        // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log): the same instance is let go of AGAIN
-        // rather than trusted, because a flag set by a release that never happened would leave nothing released
-        // and nothing rebuilt. What must not happen is a restore.
-        expect("S31b the same engine is let go of again, not trusted", s.engineServiceBinders[A] == null,
-            "binding=${s.engineServiceBinders[A]}")
-        expect("S31b and it is not restored either", s.restores.isEmpty(), "restores=${s.restores}")
+        expect("S31b the rebuild after a release is permitted", !s.releasedEngineRefusesRebuild(A))
+        w.newClientAfterRelease = true
+        expect("S31b a second ask on the same engine is refused", s.releasedEngineRefusesRebuild(A))
     }
-    run {   // S31c: a new instance is a new question
+    run {   // S31c: a new release re-opens the question
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
-        // the system created a fresh engine, and its connect started the service again - so the second
-        // release has the same two things to do as the first. The client is a new one too: a released wrapper
-        // holds none (2026-12-24).
+        w.newClientAfterRelease = true
         w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
-        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
-        expect("S31c a fresh engine instance is released again", s.stops.count { it == A } == 2, "stops=${s.stops}")
+        expect("S31c a second release re-opens the question",
+            !s.releasedEngineRefusesRebuild(A) && !w.newClientAfterRelease && w.failedBuilds == 2,
+            "flag=${w.newClientAfterRelease} failed=${w.failedBuilds}")
     }
     run {   // S31d: a list that could not be read is not evidence, so nothing is released
         val s = fresh(); val w = s.wrap(A, voices = null)
-        s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
-        expect("S31d no release on a list that could not be read", s.stops.isEmpty(), "stops=${s.stops}")
+        // A list that could not be read is a CLIENT that did not answer, not an engine with no voices: it is
+        // refreshed, and it does not count towards the failed builds that make an engine wedged.
+        expect("S31d a list that could not be read refreshes the client, and is not a failed build",
+            w.failedBuilds == 0 && w.state == -1 && s.restores.isNotEmpty(),
+            "failed=${w.failedBuilds} state=${w.state} restores=${s.restores}")
     }
-
-    run {   // S32: the rebuild after a release is the other half of the cure, and it is spent by one construction
+    run {   // S32 (TalkBack's MAX_TTS_FAILURES): three clients that cannot answer is a WEDGED ENGINE
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
-        val instance = Any()
-        s.engineServiceBinders[A] = instance; s.engineServicesStarted.add(A); s.engineComponents[A] = A
-        s.refused(w, -2)
-        // THE RELEASE LEAVES NO CLIENT ON THE WRAPPER (2026-12-24, his 1216 log): a shut client left at state 2 is
-        // a wrapper that claims to be ready and cannot speak.
-        expect("S32 the release leaves no client on the wrapper", w.tts == null && w.state == -1,
-            "tts=${w.tts} state=${w.state}")
-        // OUR KEEP-ALIVE HANDS THE SAME BINDER BACK for an engine whose process never died - his 1216 log - and
-        // that must not refuse the rebuild, because a TextToSpeech is the only thing that asks the system for an
-        // engine at all.
-        s.engineServiceBinders[A] = instance
-        expect("S32 the rebuild after a release is permitted", !s.releasedEngineRefusesRebuild(A))
-        // the rebuild is constructed: the release's answer is spent, and the same instance answering again is
-        // what may be refused
-        w.newClientAfterRelease = true
-        expect("S32 the same instance answering after the rebuild refuses another",
-            s.releasedEngineRefusesRebuild(A))
-        // the fresh client lists no voices either: a new release, and the question opens again
-        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
-        s.refused(w, -2)
-        expect("S32 a second release re-opens the question",
-            !s.releasedEngineRefusesRebuild(A) && !w.newClientAfterRelease, "flag=${w.newClientAfterRelease}")
+        repeat(3) {
+            s.refused(w, -2)
+            w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
+        }
+        expect("S32 three failed clients wedge the engine", w.wedged && w.failedBuilds == 3,
+            "failed=${w.failedBuilds} wedged=${w.wedged}")
+        expect("S32 a wedged engine is not asked again", s.releasedEngineRefusesRebuild(A))
+        expect("S32 and the log says the engine is wedged and something outside us holds it",
+            EasyVoiceLogger.lines.any { it.contains("the engine itself is wedged") }, "lines=${EasyVoiceLogger.lines.size}")
     }
     // ---- every combination, against the rule written out independently ----
     var cases = 0; var wrong = 0; var movedCount = 0
@@ -421,7 +407,9 @@ fun main() {
         var w: Svc.EngineWrapper? = null
         if (present) {
             w = s.wrap(A, state = state, live = live, voices = voiceSets[vs]?.toMutableSet())
-            w.restoring = restoring; w.processGone = gone
+            // `gone` was the keep-alive's processGone, and the app no longer has that field (2026-12-24): the axis is
+            // kept so the case count is comparable with yesterday's run, and it changes nothing.
+            w.restoring = restoring
             if (!bound) w.tts?.boundTo = SELF
         }
         val before = LangStore.config["hin"]
@@ -444,7 +432,7 @@ fun main() {
             }
             else -> false
         }
-        val upNow = w != null && w.state == 2 && !w.restoring && !w.processGone && w.tts != null
+        val upNow = w != null && w.state == 2 && !w.restoring && w.tts != null
         val lasting = goneForGood || (kind == 1 && refusalLasting) || (kind == 2 && upNow)
         val expected = backup && mode != 3 && !pending && cfgSame && lasting
         if (moved) movedCount++
