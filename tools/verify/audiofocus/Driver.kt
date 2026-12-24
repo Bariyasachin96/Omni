@@ -115,6 +115,30 @@ fun main(args: Array<String>) {
         j.expect("sample: nothing after the abandon", s.ends == 0)
     }
 
+    // ----- 1b. SCRIPTED: the output leaves (ACTION_AUDIO_BECOMING_NOISY) -----
+    // The headphones come out while the sample plays. Android sends the broadcast,
+    // the screen hands it to the sample, and the sample ENDS -- it does not pause,
+    // because there is nothing to resume into a room that can hear it -- and a
+    // prompt that arrives afterwards cannot bring it back.
+    run {
+        val am = newManager()
+        val s = RecSound()
+        val sample = AudioFocus.Sample { s }
+        val focus = AudioFocus(ctx, AppSpeech.accessibility, sample)
+        s.isPlaying = true
+        focus.request()
+        sample.noisy()
+        j.expect("noisy: the sample ended", s.ends == 1 && !s.isPlaying)
+        am.otherApp(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        Handler.drain()
+        am.otherAppLeaves()
+        Handler.drain()
+        j.expect("noisy: nothing resumes it", s.resumes == 0)
+        j.eq("noisy: still ended once", 1, s.ends)
+        focus.abandon()
+        j.eq("noisy: the audio was given back", 1, am.abandons)
+    }
+
     // ----- 2. SCRIPTED: the Test sentence -----------------------------------
     run {
         val am = newManager()

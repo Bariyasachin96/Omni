@@ -1,5 +1,9 @@
 package com.sachinbaria.easyvoice
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.text.format.Formatter
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,6 +76,17 @@ class PiperVoicesActivity : EvActivity() {
         override fun end() { stopPreview() }
     }
     private val sample by lazy { AudioFocus.Sample { sound } }
+    // THE OUTPUT LEAVES AND THE SAMPLE GOES WITH IT (2026-12-25). Android sends
+    // ACTION_AUDIO_BECOMING_NOISY when headphones are unplugged or a Bluetooth output
+    // goes away. Registered only while a sample is playing, and it ends the sample
+    // instead of pausing it: an audition has nothing to resume into, and end() is the
+    // ending that gives the audio back and puts the button back.
+    private val noisy = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) sample.noisy()
+        }
+    }
+    private var noisyRegistered = false
     private val focus by lazy { AudioFocus(this, AppSpeech.accessibility, sample) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,6 +186,11 @@ class PiperVoicesActivity : EvActivity() {
             previewing.value = key
             sample.ended()
             focus.request()
+            try {
+                ContextCompat.registerReceiver(this, noisy,
+                    IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+                noisyRegistered = true
+            } catch (_: Throwable) {}
             mp.prepareAsync()
         } catch (ex: Exception) {
             if (player === mp) stopPreview() else try { mp.release() } catch (_: Exception) {}
@@ -178,6 +199,10 @@ class PiperVoicesActivity : EvActivity() {
     }
 
     private fun stopPreview() {
+        if (noisyRegistered) {
+            noisyRegistered = false
+            try { unregisterReceiver(noisy) } catch (_: Throwable) {}
+        }
         sample.ended()
         focus.abandon()
         val mp = player ?: return

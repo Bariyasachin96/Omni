@@ -19,6 +19,7 @@
 #                          gain       (asks for a permanent GAIN, the AutoTTS defect)
 #                          nospeech   (a cut sentence is not said again)
 #                          nostop     (a call does not stop the sentence)
+#                          nonoisy    (the output leaves and the sample plays on)
 #   EV_HISTORIES           size (default 20000)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -51,6 +52,10 @@ elif neg == "nospeech":
     # a sentence a call cut is never said again
     t = t.replace("            if (!inFront() || text.isEmpty()) return\n            say(text)",
                   "            if (!inFront() || text.isEmpty()) return", 1)
+elif neg == "nonoisy":
+    # the output leaves and the sample plays on into the room
+    t = t.replace("        fun noisy() {\n            paused = false\n            sound()?.end()\n        }",
+                  "        fun noisy() {\n            paused = false\n        }", 1)
 elif neg == "nostop":
     # a call does not stop the sentence
     t = t.replace("            speaking = false\n            cut = last\n            stop()",
