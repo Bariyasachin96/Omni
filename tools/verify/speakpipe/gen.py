@@ -103,7 +103,11 @@ def lift(path, cls):
     # it carries writeToCallback. Both are expression-bodied, so the lift runs to the
     # end of the expression and not to the first closing brace: effectiveLangOf's
     # when closes and its else follows on the same line.
-    for extra in ("dualLoadLang", "effectiveLangOf"):
+    # THE ID THE CALLBACK IS KEYED BY (2026-12-25, run 51660104995): callbackId was one hand-built string at each
+    # call site until it became one function, so the lifted loop calls a member the lift did not carry and speakpipe
+    # stopped building: "Check.kt:4307:30: error: unresolved reference 'callbackId'". It is expression-bodied, which
+    # is why it goes through this loop rather than through fun(): fun() would start at the if's brace and lift half of it.
+    for extra in ("dualLoadLang", "effectiveLangOf", "callbackId"):
         m = re.search(r"(?m)^    private fun " + extra + r"\(", t)
         if not m: continue
         out = []; depth = 0; started = False
