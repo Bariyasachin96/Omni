@@ -386,7 +386,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                             while (enableIdx < LangStore.languages.size) {
                                 val entry = LangStore.languages[enableIdx]
                                 enableIdx++
-                                if (shownCodes.contains(entry.iso3)) entry.disabled = false
+                                if (shownCodes.contains(entry.iso3)) LangStore.setLanguageOn(entry.iso3)
                             }
                         }
                         LangStore.persistDisabled(context, later = true)
@@ -413,7 +413,7 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
                             while (keepIdx < LangStore.languages.size) {
                                 val entry = LangStore.languages[keepIdx]
                                 keepIdx++
-                                if (requiredForClear.contains(entry.iso3)) entry.disabled = false
+                                if (requiredForClear.contains(entry.iso3)) LangStore.setLanguageOn(entry.iso3)
                             }
                         }
                         for (index in codes.indices) {

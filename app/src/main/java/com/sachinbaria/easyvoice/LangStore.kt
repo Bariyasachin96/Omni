@@ -833,9 +833,9 @@ object LangStore {
                 index++
                 if (pkg != null && !entry.enginePkgs.contains(pkg)) continue
                 when (modeInt) {
-                    1 -> if (entry.iso3.equals(dualLang, true)) entry.disabled = false
-                    2, 3 -> if (entry.iso3.equals(autoLang, true)) entry.disabled = false
-                    4, 5 -> if (entry.iso3.equals(mixLatin, true) || entry.iso3.equals(mixNonLatin, true)) entry.disabled = false
+                    1 -> if (entry.iso3.equals(dualLang, true)) setLanguageOn(entry.iso3)
+                    2, 3 -> if (entry.iso3.equals(autoLang, true)) setLanguageOn(entry.iso3)
+                    4, 5 -> if (entry.iso3.equals(mixLatin, true) || entry.iso3.equals(mixNonLatin, true)) setLanguageOn(entry.iso3)
                 }
                 out.add(!entry.disabled)
             }
@@ -1564,6 +1564,29 @@ object LangStore {
     // mode. The header and the answer are logged; the walk that also logged
     // every language before the match is gone with the walk.
     @JvmStatic
+    // ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`,
+    // which the Languages screen and the Home screen write, and the "Disable" sentinel in `enginePkg`, which the
+    // voice setup screen's Disable row writes (VoiceRows). Every path that turned a language ON cleared `disabled`
+    // and nothing else - so a language switched off from that row and then switched on anywhere else kept
+    // enginePkg = "Disable", and every consumer returns early on that string (EasyVoiceTtsService 132, 1908, 4015,
+    // 4831), so it never spoke again. One fact, one place: every ON path calls this, so a fourth ON path added
+    // later cannot forget the sentinel, which is the failure mode that produced the bug.
+    const val DISABLED_ENGINE = "Disable"
+    @JvmStatic
+    fun setLanguageOn(iso3: String) {
+        synchronized(languages) {
+            for (entry in languages) {
+                if (!entry.iso3.equals(iso3, true)) continue
+                entry.disabled = false
+                if (entry.enginePkg.equals(DISABLED_ENGINE, true)) {
+                    // THE SENTINEL BECOMES AN ENGINE THAT CAN SPEAK IT. An empty package is not "on" either -
+                    // every consumer treats it as off - so the choice is the first engine the scan knows speaks
+                    // this language, and the built-in engine when the scan knows none.
+                    entry.enginePkg = entry.enginePkgs.firstOrNull() ?: EngineFinder.builtInEngine
+                }
+            }
+        }
+    }
     fun engineFor(lang: String, modeInt: Int): String {
         if (modeInt == 3) return EngineFinder.builtInEngine
         var found = false; var disabled = false; var pkg = ""

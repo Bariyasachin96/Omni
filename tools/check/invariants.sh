@@ -1535,6 +1535,40 @@ buildstray=$(cat app/src/main/cpp/CMakeLists.txt .github/workflows/build.yml |
 [ -z "$buildstray" ] \
   && ok "no CLD3 or protobuf input in CMakeLists or build.yml" \
   || bad "a CLD3/protobuf build input is back: $buildstray"
+# --- 62. turning a language back on goes through ONE function -----------------
+# "A language is off" has two carriers: `disabled`, written by the Languages screen and the Home screen, and the
+# "Disable" sentinel in `enginePkg`, written by the voice setup screen's Disable row (VoiceRows). The ON paths used
+# to clear `disabled` only, so a language switched off from that row and on anywhere else kept enginePkg =
+# "Disable" and never spoke again - every consumer returns early on that string. One fact, one place: every ON path
+# calls LangStore.setLanguageOn, and no ON path clears the flag inline. A fourth ON path added later that clears it
+# by hand goes red here, which is the failure mode that produced the bug.
+LS62=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
+f62=""
+grep -q 'fun setLanguageOn(iso3: String)' $LS62 || f62="$f62 the-one-on-function-is-gone;"
+grep -q 'const val DISABLED_ENGINE = "Disable"' $LS62 || f62="$f62 the-sentinel-has-no-name;"
+# the function itself clears BOTH carriers
+awk '/fun setLanguageOn\(iso3: String\)/,/^    }$/' $LS62 | grep -q 'entry.disabled = false' \
+  || f62="$f62 the-on-function-does-not-clear-disabled;"
+awk '/fun setLanguageOn\(iso3: String\)/,/^    }$/' $LS62 | grep -q 'DISABLED_ENGINE' \
+  || f62="$f62 the-on-function-leaves-the-sentinel-behind;"
+# no ON path clears the flag by hand any more
+for f in $LS62 app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt; do
+  n=$(grep -c 'entry.disabled = false' "$f" || true)
+  case "$f" in
+    # TWO are allowed in LangStore: the one inside setLanguageOn, and the LOADER's (rebuildFromScan clears the flag
+    # for a required language as it fills a fresh list, before any sentinel can exist). Every other file: none.
+    *LangStore.kt) [ "$n" -le 2 ] || f62="$f62 langstore-clears-the-flag-inline-$n-times;";;
+    *) [ "$n" -eq 0 ] || f62="$f62 $(basename $f)-clears-the-flag-inline;";;
+  esac
+done
+# and the three ON paths call it
+grep -q 'LangStore.setLanguageOn(iso3)' app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt || f62="$f62 the-home-screen-does-not-call-it;"
+grep -q 'LangStore.setLanguageOn(entry.iso3)' app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt || f62="$f62 the-languages-screen-does-not-call-it;"
+awk '/fun checkedStatesFor\(/,/^    }$/' $LS62 | grep -q 'setLanguageOn(entry.iso3)' || f62="$f62 the-checked-states-do-not-call-it;"
+[ -z "$f62" ] \
+  && ok "#62 a language is turned back on in one place, and that place clears both carriers" \
+  || bad "#62$f62"
+
 # --- 61. the advanced-detection flag starts where the store says it starts ------
 # Owner, 2026-09-02: "already by default off hona chahie, hamare mein on rahata hai". LangStore's loadFlags reads
 # the key with `?: false` and says in as many words not to restore it to true. The service's own field initializer

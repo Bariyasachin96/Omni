@@ -187,7 +187,7 @@ private fun tickPicked(context: android.content.Context, iso3: String) {
         while (index < LangStore.languages.size) {
             val entry = LangStore.languages[index]
             index++
-            if (entry.disabled && entry.iso3.equals(iso3, true)) { entry.disabled = false; hit = true }
+            if (entry.iso3.equals(iso3, true)) { LangStore.setLanguageOn(iso3); hit = true }
         }
         hit
     }
