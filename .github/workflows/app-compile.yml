@@ -16,7 +16,14 @@ name: App compiles
 # dispatched when the set is ready.
 on:
   push:
-    branches: ["instinct/integration"]
+    # EVERY BRANCH, NOT ONLY integration (2026-12-24). Until this change a branch
+    # could change app code, compile every harness against it and never compile the
+    # app: harness-compile.yml fires on '**' and this did not, so the gate that would
+    # have caught a broken app build did not run where the app was being changed. A
+    # gate that only exists on the branch where work arrives already finished is not a
+    # gate. It fires wherever app code changes now; workflow_dispatch stays as a manual
+    # path for a re-run.
+    branches: ['**']
     paths:
       - "app/**"
       - "sender/**"
