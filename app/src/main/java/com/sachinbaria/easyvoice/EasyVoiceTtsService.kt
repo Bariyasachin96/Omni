@@ -1717,7 +1717,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
                             languageLoaded(wrapper, locale, exact)
                             wrapper.voicePath = "by language"
-                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" }
                             // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
                             // its own answer chose, and keep the name. getVoice() reads the client's params and
                             // then the engine's list, so it is asked only when no name is recorded yet - never on
@@ -3443,9 +3442,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return TextToSpeech.SUCCESS
     }
     override fun onStop() {
-        // onStop logs, then calls q0(TRUE), which logs and only then clears R.
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStop calling!!!" }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stopAllTts " + true }
         // THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner,
         // 2026-11-04: "stop wala sahi tarike se nahin hai ... jaldi-jaldi swipe").
         //
@@ -6184,9 +6180,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // queue of silence in front of the first word, and the buffer and the write
         // path untouched.
         if (keepAliveFlag && !callbackDirect) {
-            // AutoTTS logs this immediately before k0(callback), and spells it
-            // "Keep-live", not "Keep-alive".
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
             synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
         }
         // Byte for byte AutoTtsService:2165. It is woken by the utterance listener,
