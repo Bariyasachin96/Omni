@@ -1,11 +1,11 @@
 # Reviewing a harness, or a check, or a gate
 
-Eight rules, seven of them paid for on 2026-12-24. They are here together because they are one idea seen eight
+Nine rules, eight of them paid for on 2026-12-24. They are here together because they are one idea seen nine
 ways: a check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did
 not measure, or that measures the neighbouring symbol, or that never applied at all, is worse than no check - it
 is a green you will trust.
 
-Before a harness or a check is called proven, it is reviewed against all eight.
+Before a harness or a check is called proven, it is reviewed against all nine.
 
 ## 1. Every assertion names the exact symbol it means
 
@@ -117,3 +117,25 @@ tree that builds: the same defect in the other coat, a check accusing code of a 
 
 And a lift says what it does not cover. The refusal path - a -5 reaching the record as `COMPILE:-5:0x2:<sentence>`
 - is measured by nothing in this repository, and it is the exact path that produced the missing `en_rules` red.
+
+## 9. A check that cannot tell a correct answer from the fault it looks for will report whichever its author expected
+
+An assertion that only allows the answers its author pictured will eventually count a correct answer as a fault.
+The number it then prints is not a measurement of the code; it is a measurement of how narrow the assertion was.
+
+The case: chunkiso3's threaded half compared `iso3()` against the language read BEFORE the call and the language
+read AFTER it. Four threads reassign languages every fiftieth read, so a chunk can change twice inside that window,
+and the answer - correct for the language `iso3()` actually saw - matched neither candidate. It reported 1
+difference in 800000 threaded reads, on run 51632665154, on a tree whose two app files were byte-identical to a tree
+where the same harness was green. The fix was not to widen the tolerance: the chunk now records the iso3 answers of
+every language it has held (recorded before the assignment, so a reader never sees one that is not yet in the set),
+which is a question the race cannot falsify.
+
+And the same rule catching its own author twenty minutes later: the first cut of that fix compared the ANSWER
+("asm") against the chunk's LANGUAGES ("as") and reported 765487 differences in 800000 reads on a tree where the
+app was right. It was caught only because the number was absurd.
+
+So: a new or changed assertion is run against a tree known to be right before it is believed against one that is
+not, and an implausibly large number is treated as a fault in the check rather than as a finding about the app.
+Two of us wrote a false accusation on 2026-12-24 - this one, and an inventory that named two red harnesses as
+proof of a change - and neither was caught by reading it.
