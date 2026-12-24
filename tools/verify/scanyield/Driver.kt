@@ -92,7 +92,13 @@ fun main(args: Array<String>) {
         speechMs += utts.sumOf { it.second - it.first }
         if (!finished) notFinished++
         if (memoryFrom < 0) { emptyScans++; if (parkedSteps > parkedBefore || emptyParked) emptyScanParked++ }
-        if (firedWatchdog && walkTime <= budget) watchdogWrong++
+        // AT THE BUDGET IS NOT INSIDE IT (2026-12-24). The walk used its whole budget, so the watchdog firing
+        // there is the watchdog working. `<=` counted that as an early cut: seeds 59255, 67944 and 71171 reach
+        // walking time exactly == budget (the budget is a multiple of the read durations) and were reported as
+        // "fired inside the budget". A fire at the budget is counted apart and printed, so the case stays
+        // visible; cutWithinBound still fails a fire whose every read was inside the per-engine bound.
+        if (firedWatchdog && walkTime == budget) watchdogAtBudget++
+        if (firedWatchdog && walkTime < budget) watchdogWrong++
         // A walk whose every read finished inside the per-engine bound was never
         // stuck, so the watchdog must not have ended it (J-23).
         if (firedWatchdog && reads.all { it <= ScanYield.PER_ENGINE_BUDGET_MS }) cutWithinBound++
@@ -106,6 +112,7 @@ fun main(args: Array<String>) {
     println("  watchdog fired with walking time inside the budget: $watchdogWrong; not fired past it: $watchdogMissed (of $pastBudget walks past it)")
     println("  steps parked for speech: $parkedSteps")
     println("  walks cut by the watchdog although every read was inside the per-engine bound: $cutWithinBound")
+    println("  walks cut at exactly the budget (their whole budget used, so the cut is correct): $watchdogAtBudget")
     val ok = readsDuringSpeech == 0 && notFinished == 0 && emptyScanParked == 0 && emptyScans > 0 && parkedSteps > 0 && watchdogWrong == 0 && watchdogMissed == 0 && cutWithinBound == 0
     println(if (ok) "PASS" else "FAIL")
     if (!ok) kotlin.system.exitProcess(1)

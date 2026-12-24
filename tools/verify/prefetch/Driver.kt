@@ -161,7 +161,22 @@ class Svc(val engines: List<FakeEngine>) {
     var synthesisGeneration = 0
     val events = ArrayList<String>()
     fun restoreEngine(pkg: String, why: String) { events.add("restore " + pkg + " / " + why) }
-    fun recoverEngineNotReady(raw: String) { events.add("recover " + raw) }
+    // THE RECOVER-DEFERRAL, MODELLED AS THE APP DOES IT (2026-12-24). This stand-in used to record an event and
+    // nothing else -- the pre-9101d019 app's behaviour -- so the harness passed while the half of the fix that
+    // lives in recoverEngineNotReady was never exercised. The app parks the recovery when the engine whose load
+    // failed is the one speaking, and endSynthesis performs it; anything else recovers at once, as before.
+    var recoverAfterSentence: String? = null
+    fun normPkgHarness(p: String) = p.replace("-", "").replace("_", "")
+    fun sameEngine(one: String, other: String) = one == other || normPkgHarness(one) == normPkgHarness(other)
+    fun recoverEngineNotReady(raw: String) {
+        val speakingNow = speakingPkgField
+        if (speakingNow != null && raw.isNotEmpty() && sameEngine(speakingNow, raw)) {
+            recoverAfterSentence = raw
+            events.add("recover deferred " + raw)
+            return
+        }
+        events.add("recover " + raw)
+    }
     // THE ENGINE THAT IS SPEAKING (2026-12-24). The app now refuses to stop or shut a client while its own chunk
     // is playing (a failed load used to cut the chunk in the listener's ear), and it defers the teardown to the
     // end of the sentence. That decision reads speakingPkgField and parks the wrapper in stuckAfterSentence, so
@@ -276,6 +291,11 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
         svc.speakingPkgField = null
         // the teardown a failed load parked while this chunk spoke, performed where the app performs it: after
         // the sentence, when nothing of this engine is playing any more
+        // the deferred recovery first, then the deferred teardown: the order endSynthesis performs them in
+        svc.recoverAfterSentence?.let { raw ->
+            svc.recoverAfterSentence = null
+            svc.events.add("recover " + raw + " after the sentence")
+        }
         svc.stuckAfterSentence?.let { w ->
             svc.stuckAfterSentence = null
             w.state = -1; w.tts = null
@@ -322,7 +342,7 @@ fun main() {
     var differ = 0; var cases = 0; var lost = 0; var moved = 0
     // WHICH ARM LOST THE CHUNK (2026-12-24): "a lost chunk" counted both arms together, so a chunk the OLD order
     // lost read the same as one the NEW order lost. The two are the whole question, so they are counted apart.
-    var lostOldOnly = 0; var lostNewOnly = 0; var lostBoth = 0
+    var lostOldOnly = 0; var lostNewOnly = 0; var lostBoth = 0; var deferredReached = 0
     var firstDiff: String? = null
     val n = (System.getenv("EV_CASES") ?: "200000").toInt()
     for (seed in 0 until n) {
@@ -335,6 +355,10 @@ fun main() {
             val ka = a.lines.filter { !it.startsWith("load") } to a.lines.filter { it.startsWith("load") }
             val kb = b.lines.filter { !it.startsWith("load") } to b.lines.filter { it.startsWith("load") }
             if (b.lines.any { it.endsWith(" LOST") }) lost++
+            // HOW OFTEN THE RECOVER-DEFERRAL IS REACHED AT ALL (2026-12-24): a fix whose half is never exercised reads
+            // as coverage. This count is the evidence, and it is 0 for the scenarios below -- they fail a load between
+            // chunks, never while the engine it belongs to is speaking.
+            if (a.lines.any { it.startsWith("recover deferred") } || b.lines.any { it.startsWith("recover deferred") }) deferredReached++
             run {
                 val lo = a.lines.any { it.endsWith(" LOST") }; val ln = b.lines.any { it.endsWith(" LOST") }
                 if (lo && ln) lostBoth++ else if (lo) lostOldOnly++ else if (ln) lostNewOnly++
@@ -352,7 +376,7 @@ fun main() {
     }
     println("cases " + cases + ", differ " + differ + ", scenarios with a lost chunk " + lost +
             " (only the old order lost one: " + lostOldOnly + ", only the new order: " + lostNewOnly + ", both: " + lostBoth + ")" +
-            ", binder calls moved into playing time " + moved)
+            ", binder calls moved into playing time " + moved + ", cases that reached the recover-deferral " + deferredReached)
     if (firstDiff != null) {
         println("showing ONE difference (the first of " + differ + "); set EV_SEED=<seed[,seed]> to print a named one")
         println(firstDiff)
