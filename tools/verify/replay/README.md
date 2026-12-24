@@ -58,6 +58,11 @@ no Kotlin port of these eleven functions in this tree yet. When one lands, its
 window runs the same corpus with `RecordedCld2` in place of CLD2, and the bar is
 the same: every record identical, and a red that names the function and the case.
 
+THE PORT'S ARM LIVES BESIDE THIS ONE: `tools/verify/portreplay` asks the
+Kotlin port the same question over this corpus, and its README records what it
+found -- 14 cases where the port's own chunker differs from the core's, and a
+green over all 1,752 once the chunks are the core's.
+
 `sentenceEndBetween` is asked about every pair of chunks, not just neighbours --
 the first version of this harness asked only neighbours, recorded 1,752 answers
 of "no", and was a window that could only say one thing. Pairing every pair puts
