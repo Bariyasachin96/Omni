@@ -23,9 +23,17 @@
 # WHAT THE NUMBER IN THE ANNOTATION MEANS (2026-12-24). "N harnesses built" is a count of SUCCESSES, not of
 # harnesses looked at: a harness that fails is printed as RED and is not counted. So on a red run, subtract the
 # number of REDS named below the line from the tree's own count - `ls tools/verify/*/run.sh | wc -l` - and the
-# answer must be exactly the "N built" figure. 72 built + 3 red = 75 in the tree on 4cad28d1. If the subtraction
-# ever leaves anything over, that is missing coverage - a harness the gate did not build - and not arithmetic.
-# The same rule for a green run: built must equal the tree's count, because nothing is skipped by name.
+# answer must be exactly the "N built" figure. If the subtraction ever leaves anything over, that is missing
+# coverage - a harness the gate did not build - and not arithmetic. The same rule for a green run: built must
+# equal the tree's count, because nothing is skipped by name.
+#
+# THIS SENTENCE USED TO CARRY A TOTAL AND THE TOTAL WENT STALE (2026-12-24). It said "72 built + 3 red = 75 in the
+# tree on 4cad28d1", and a harness added afterwards made it wrong by one while the script itself stayed right,
+# because the script counts what it finds. So the numbers below are a dated measurement with its run, not a
+# restatement of the tree: run 51585224795 on 929404cc reported "69 built, 0 skipped, 289 checks run" with five
+# reds, and that tree held 74 run.sh files - 69 + 5 = 74, nothing over, which is the subtraction above. Read the
+# tree and the run in front of you; do not carry a total out of this comment, because the next harness added will
+# be right and this sentence will not.
 # IT BUILDS AND DOES NOT RUN. Every run.sh stops after its own build when
 # EV_COMPILE_ONLY=1, so the build recipe stays in the harness that owns it and
 # this script owns no second one. Shell scripts are parsed with bash -n and
