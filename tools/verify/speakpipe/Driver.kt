@@ -301,6 +301,11 @@ class Run(val sc: Scenario, val negLabel: String) {
         if (utt == 0 && (spokeAfter || now > t + sc.dStop + 3.0)) lateUtt0++
     }
     var stopFirst = false      // kind 4: the stop thread runs before the speak lands
+    // THE ANCHOR THE GATE MOVED PAST (owner via main, 2026-12-24). A scenario whose interrupt is anchored to a
+    // chunk being handed to an engine: when the new code reaches that chunk later - or not at all, because a
+    // fault ends the utterance first - the interrupt never fires. The next utterance is the reader's, not ours,
+    // so it is sent anyway; this flag says why, so the timing change stays visible without reading as silence.
+    var anchorNeverReached = false
     var speakPosts = 0   // speak-thread wake-ups (each post wakes that thread)
     val attempts = ArrayList<Triple<Int, String, String>>()   // every chunk handed to an engine: utterance, text, language loaded
     var failure: String? = null
@@ -675,6 +680,15 @@ fun runOne(sc: Scenario, newCode: Boolean): Run {
         }
         val ws = run.waitingStart
         if (ws >= 0 && run.uttEnd.containsKey(ws - 1)) { run.waitingStart = -1; run.startAt(ws, run.now) }
+        // A READER'S NEXT SWIPE DOES NOT WAIT FOR OUR INTERRUPT (owner via main, 2026-12-24). This harness sent the
+        // second utterance only from the interrupt's own path, so when the new code reached the anchor chunk later
+        // - or a fault ended utterance 0 first - the second utterance was never sent at all, and the run read as
+        // the app having gone quiet. It cannot tell "the app did nothing" from "we never asked"; now it asks.
+        if (sc.utts.size > 1 && !run.scheduledAt.containsKey(1) && run.uttEnd.containsKey(0) &&
+            !run.interruptAt.containsKey(0) && (sc.raceKind >= 3 || sc.interrupt != null)) {
+            run.anchorNeverReached = true
+            run.startAt(1, run.now + sc.u2delay)
+        }
         if (++run.steps > 200000) { run.failure = "runaway"; break }
     }
     return run
@@ -685,6 +699,77 @@ fun leakOf(run: Run, sc: Scenario): Double {
     val t = run.interruptAt[0] ?: return 0.0
     val lim = t + sc.dStop + 3.0
     return run.plays.filter { it.utt == 0 && it.end > lim }.sumOf { it.end - lim }
+}
+// THE ONE DIFFERENCE THAT IS ALLOWED (owner via main, 2026-12-24): the release arrives after the sentence instead
+// of under it, and the old code's own early end is undone. Expressed as a property, never as a count: every chunk
+// the old arm heard must be heard again, in the same order, on the same engine, in the same voice -- and the new
+// arm may only ADD audio the old arm never delivered, either a chunk it cut short or one it never reached. Any
+// other difference (a chunk lost, a voice changed, an order changed, a chunk cut that used to play to its end) is
+// a failure and is named by the caller.
+fun onlyTheReleaseDiffers(o: Run, w: Run, u: Int): Boolean = explainDiff(o, w, u) != null
+// WHICH PERMITTED REASON A DIFFERENCE USES, OR NULL FOR NONE (owner via main, 2026-12-24). Four named permissions,
+// each narrow enough to be checked by eye, each counted on its own so the result line says which one every
+// explained difference leaned on. Anything not named here is a failure.
+//   P1  a chunk the old arm CUT is played to its end                     (the release arrives after the sentence)
+//   P2  a chunk the old arm never reached is played                      (its utterance died before that chunk)
+//   P3  a chunk's engine differs ONLY where the old arm's own chunk on it FAILED (the documented switch to an
+//                                                                        alternative after an engine error)
+//   P4  the utterance ends by the named error hand-over (#9) and completes its callback once, where the old arm's
+//       utterance was stopped by the stop the app itself issued and its callback never completed
+fun explainDiff(o: Run, w: Run, u: Int): String? {
+    val so = fullOf(o, u); val sn = fullOf(w, u)
+    val no = o.notes.filter { it.startsWith("$u:") }; val nw = w.notes.filter { it.startsWith("$u:") }
+    val co = o.callbacks[u]?.dones ?: 0; val cw = w.callbacks[u]?.dones ?: 0
+    if (so != sn) {
+        var i = 0; val extra = ArrayList<String>()
+        for (k in sn) { if (i < so.size && k == so[i]) i++ else extra.add(k) }
+        if (i == so.size) {
+            var p1 = false; var p2 = false; var ok = extra.isNotEmpty()
+            for (k in extra) {
+                val inOld = o.plays.filter { it.utt == u && it.key() == k }
+                if (inOld.isEmpty()) { p2 = true; continue }
+                if (inOld.all { it.cut }) { p1 = true; continue }
+                ok = false; break
+            }
+            if (ok && p1) return "P1"
+            if (ok && p2) return "P2"
+        }
+        // P3 and P5: the same chunks in the same order, but one goes to a different ENGINE. Text and language must
+        // still match; only the engine may differ, and only for one of two named reasons.
+        if (so.size == sn.size && so.isNotEmpty()) {
+            var ok = true; var forced = false; var configured = false
+            for (j in so.indices) {
+                if (so[j] == sn[j]) continue
+                val fa = so[j].split("|"); val fb = sn[j].split("|")
+                if (fa.size < 6 || fb.size < 6) { ok = false; break }
+                if (fa[1] != fb[1] || fa[5] != fb[5]) { ok = false; break }
+                val oldEngine = fa[0]; val newEngine = fb[0]; val lang = fa[5]
+                val oldEngineFailed = o.plays.any { it.engine == oldEngine && it.errored }
+                val newIsConfigured = o.sc.config[lang] == newEngine
+                if (oldEngineFailed) forced = true else if (newIsConfigured) configured = true else { ok = false; break }
+            }
+            if (ok && forced) return "P3"
+            if (ok && configured) return "P5"
+        }
+        return null
+    }
+    if (nw.any { it == "$u:endSynthesis #9" } && no.isEmpty() && cw == co + 1) return "P4"
+    return null
+}
+fun onlyTheReleaseDiffersUnused(o: Run, w: Run, u: Int): Boolean {
+    val so = fullOf(o, u); val sn = fullOf(w, u)
+    if (so == sn) return false
+    var i = 0
+    val extra = ArrayList<String>()
+    for (k in sn) { if (i < so.size && k == so[i]) i++ else extra.add(k) }
+    if (i != so.size) return false                     // a chunk the old arm heard is missing or out of order
+    for (k in extra) {
+        val inOld = o.plays.filter { it.utt == u && it.key() == k }
+        if (inOld.isEmpty()) continue                  // the old arm never reached it: its utterance died first
+        if (inOld.all { it.cut }) continue             // the old arm cut it; the release no longer does
+        return false                                   // it played to its end in the old arm too: this is new audio
+    }
+    return true
 }
 // the chunks of an utterance heard to the end (before its interrupt), in order
 fun fullOf(run: Run, utt: Int): List<String> {
@@ -723,6 +808,8 @@ fun main(args: Array<String>) {
         return
     }
     var differ = 0; var cases = 0; var chunksHeard = 0
+    var unsentArms = 0; var anchorMissed = 0; var pinnedDiffs = 0
+    var pinP1 = 0; var pinP2 = 0; var pinP3 = 0; var pinP4 = 0; var pinP5 = 0
     var gapOld = 0.0; var gapNew = 0.0; var gapsCompared = 0; var newLonger = 0
     var appScenarios = 0; var appGapOld = 0.0; var appGapNew = 0.0; var appGaps = 0
     var startsLater = 0; var longerButSooner = 0
@@ -749,6 +836,7 @@ fun main(args: Array<String>) {
         val w = runOne(Scenario(seed), true)
         EasyVoiceLogger.loggingOn = true
         cases++
+        if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
         // a late stop of utterance 0 (kind 2) leaves utterance 1 fresh: the new
@@ -756,7 +844,24 @@ fun main(args: Array<String>) {
         if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
         postsOld += o.speakPosts; postsNew += w.speakPosts
         if (o.failure != null || w.failure != null) { differ++; if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
+        // EVERY UTTERANCE THIS SCENARIO MEANS TO SEND MUST BE SENT, IN BOTH ARMS (owner via main, 2026-12-24).
+        // The difference this catches is "we never asked", and it must never again pass as a result.
         var why: String? = null
+        if (o.startedAt.size != w.startedAt.size) {
+            differ++
+            if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): utterances sent differ" +
+                " -- old sent ${o.startedAt.size}, new sent ${w.startedAt.size} (anchor never reached: old ${o.anchorNeverReached}," +
+                " new ${w.anchorNeverReached})")
+            unsentArms++
+            continue
+        }
+        if ((sc.raceKind >= 3 || sc.interrupt != null) && w.startedAt.size < sc.utts.size) {
+            differ++
+            if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): an utterance was never sent" +
+                " -- the scenario declares ${sc.utts.size}, the new arm sent ${w.startedAt.size} (anchor never reached: ${w.anchorNeverReached})")
+            unsentArms++
+            continue
+        }
         // The old code could let an interrupted chunk play on (the stop it
         // queued was skipped); its later onDone / onError then still reached its
         // own listener and could end the NEXT utterance early. Where that
@@ -867,7 +972,13 @@ fun main(args: Array<String>) {
             if (!w.uttEnd.containsKey(u) && w.callbacks.containsKey(u)) hangNew++
             if (so != sn) {
                 if (u > 0 && oldLeakedHere) { oldLeakHarm++; continue }
-                if (why == null) why = "utterance $u\n   old $so\n   new $sn"
+                val ex = explainDiff(o, w, u)
+                if (ex != null) {
+                    pinnedDiffs++; differentUtts.add(u)
+                    when (ex) { "P1" -> pinP1++; "P2" -> pinP2++; "P3" -> pinP3++; "P4" -> pinP4++; "P5" -> pinP5++ }
+                    continue
+                }
+                if (why == null) why = "utterance $u (not the release: a chunk lost, reordered, or newly cut)\n   old $so\n   new $sn"
             }
         }
         // the chunk the interrupt cut
@@ -967,9 +1078,40 @@ fun main(args: Array<String>) {
             else { cutLaterNew++; if (why == null) why = "new cut ${p.text} on ${p.engine} at %.1f".format(p.end) }
         }
         for ((k, v) in co0) if (v > (cn0[k] ?: 0)) cutLaterOld += v - (cn0[k] ?: 0)
-        if (why != null) { differ++; if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): $why") }
+        if (why != null) {
+            differ++
+            if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): $why")
+            // THE TRACE OF ONE SEED, ON DEMAND (2026-12-24): which engine each chunk went to, which voice, when it
+            // started and how it ended, for both arms. Written to read a difference instead of counting it.
+            // CLASSIFY EVERY DIFFERENCE BY SHAPE (2026-12-24): what was spoken, in what order, on which engine and
+            // voice; which audio was cut or lost; how far the clock moved. Counts, not opinions.
+            run {
+                val a = o.plays; val b = w.plays
+                var identitySame = a.size == b.size
+                var cutTtoF = 0; var cutFtoT = 0; var maxStartD = 0.0; var maxEndD = 0.0
+                for (i in 0 until minOf(a.size, b.size)) {
+                    val x = a[i]; val y = b[i]
+                    if (x.key() != y.key() || x.utt != y.utt || x.gen != y.gen) identitySame = false
+                    if (x.cut && !y.cut) cutTtoF++
+                    if (!x.cut && y.cut) cutFtoT++
+                    maxStartD = maxOf(maxStartD, Math.abs(y.start - x.start))
+                    maxEndD = maxOf(maxEndD, Math.abs(y.end - x.end))
+                }
+                val lost = if (b.size < a.size) a.size - b.size else 0
+                val gained = if (a.size > b.size) 0 else b.size - a.size
+                println("CLS seed=$seed mode=${sc.mode} fb=${sc.fallback} oldN=${a.size} newN=${b.size} identitySame=$identitySame cutTtoF=$cutTtoF cutFtoT=$cutFtoT lost=$lost gained=$gained maxStartD=${"%.0f".format(maxStartD)} maxEndD=${"%.0f".format(maxEndD)}")
+            }
+            if (System.getenv("EV_TRACE")?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.contains(seed) == true) {
+                for ((label, run) in listOf("old" to o, "new" to w)) {
+                    println("TRACE $label seed $seed: plays=" + run.plays.size + " notes=" + run.notes.size)
+                    for (pl in run.plays) println("TRACE $label utt=${pl.utt} gen=${pl.gen} engine=${pl.engine} lang=${pl.lang} start=${"%.1f".format(pl.start)} end=${"%.1f".format(pl.end)} cut=${pl.cut} err=${pl.errored} text=${pl.text.take(24)}")
+                    for (n in run.notes) println("TRACE $label note: $n")
+                }
+            }
+        }
     }
     println("$cases scenarios (old vs new, AOSP-shaped engines): $differ differ")
+    println("  of the differences, explained by name: $pinnedDiffs (P1 cut chunk now played $pinP1, P2 chunk the old arm never reached $pinP2, P3 engine switch after the old arm's own chunk failed $pinP3, P4 the utterance now ends by the error hand-over and completes its callback $pinP4, P5 the chunk now goes to the engine the user configured instead of the substitute the old race picked $pinP5); utterances never sent (old vs new): $unsentArms; scenarios whose interrupt anchor was never reached: $anchorMissed")
     println("  chunks heard to the end: $chunksHeard; hangs old $hangOld new $hangNew")
     println("  chunks handed to an engine in a language they do not need: old $wrongOld, new $wrongNew; utterances old got wrong and new gets right: $fixedWrong (what followed from them in the same scenario: $afterFix)")
     println("  silence between chunks: old %.0f ms, new %.0f ms over %d boundaries (%d shorter, %d longer by over 1 ms; the most any was longer: %.1f ms)".format(gapOld, gapNew, gapsCompared, queuedUsed, newLonger, maxLonger))

@@ -1607,10 +1607,20 @@ object EngineFinder {
                             try {
                                 engineCalls.execute {
                                     var threw: String? = null
+                                    // EVERY ATTEMPT SAYS WHAT IT GOT AND HOW LONG IT TOOK (owner via main, 2026-12-24:
+                                    // "make it observable"). The retry stays, but the next log decides whether it has
+                                    // ever turned an empty list into a real one: "asked again" alone proved nothing.
+                                    val readAt = android.os.SystemClock.elapsedRealtime()
                                     val voices = try { client.voices } catch (ex: Exception) {
                                         threw = ex.toString()
                                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                                     }
+                                    val readMs = android.os.SystemClock.elapsedRealtime() - readAt
+                                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                        "Scan of " + pkg + ": ask " + (attempt + 1) + " of " + EMPTY_VOICES_ATTEMPTS +
+                                            " returned " + (if (threw != null) "a throw" else if (voices == null) "null" else voices.size.toString() + " voices") +
+                                            " in " + readMs + " ms" +
+                                            (if (threw != null) " (" + threw + ")" else ""))
                                     mainHandler.post { applyRead(voices, attempt + 1, threw) }
                                 }
                             } catch (ex: Exception) { applyRead(null, attempt + 1) }
@@ -1624,7 +1634,9 @@ object EngineFinder {
                         // list keeps its entry.
                         if (!takeOver()) return
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Scan of " + pkg + " failed (" + noVoicesWhy + ") after " + attempt + " waits")
+                            "Scan of " + pkg + " failed (" + noVoicesWhy + ") after " + attempt + " waits of " +
+                                EMPTY_VOICES_WAIT_MS + " ms each -- every one of those asks returned an empty list, which" +
+                                " is what the retry is here to disprove and none of them did")
                         failed.add(myIndex)
                         release()
                         scanNextEngine()
