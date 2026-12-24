@@ -56,6 +56,16 @@ class TextToSpeech(ctx: Any?, val listener: OnInitListener, val pkg: String) {
 // JDK is the same function with the same behaviour, and this harness does not lift IsoCodes.kt.
 fun java.util.Locale.cachedIso3Language(): String = getISO3Language()
 object EngineFinder {
+
+    // THE WEDGED ENGINE'S MARK (2026-12-24): the service's wedged branch calls this, and these harnesses lift
+    // that branch, so the fake has to have what the app has. A stub that lacks a member the lifted code names is
+    // a compile break that says nothing about what the harness measures.
+    data class Unavailable(val reason: String, val boundTo: String?)
+    const val WHY_SYSTEM = "system"
+    const val WHY_BOUND = "bound"
+    const val WHY_WEDGED = "wedged"
+    val unavailable = HashMap<String, Unavailable>()
+    fun markUnavailable(pkg: String, why: Unavailable) { unavailable[pkg] = why }
     var builtInEngine = "com.google.android.tts"
     var boundTo: String? = null
     // J-21: the packages the package manager no longer knows about.

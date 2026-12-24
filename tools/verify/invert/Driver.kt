@@ -23,6 +23,16 @@ class TextToSpeech(val engine: String) {
     fun isLanguageAvailable(l: Locale): Int = LANG_NOT_SUPPORTED
 }
 object EngineFinder {
+
+    // THE WEDGED ENGINE'S MARK (2026-12-24): the service's wedged branch calls this, and these harnesses lift
+    // that branch, so the fake has to have what the app has. A stub that lacks a member the lifted code names is
+    // a compile break that says nothing about what the harness measures.
+    data class Unavailable(val reason: String, val boundTo: String?)
+    const val WHY_SYSTEM = "system"
+    const val WHY_BOUND = "bound"
+    const val WHY_WEDGED = "wedged"
+    val unavailable = HashMap<String, Unavailable>()
+    fun markUnavailable(pkg: String, why: Unavailable) { unavailable[pkg] = why }
     // 1 = a TTS service the package manager resolves, 0 = not (uninstalled),
     // -1 = the package manager could not be asked
     val installed = HashMap<String, Int>()

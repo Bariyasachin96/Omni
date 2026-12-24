@@ -98,7 +98,19 @@ class TextToSpeech(val engine: FakeEngine) {
     val voice: Voice? get() = null
     val language: java.util.Locale? get() = null
 }
-object EngineFinder { fun boundEngineOf(t: TextToSpeech, raw: String): String = t.boundTo }
+object EngineFinder {
+    fun boundEngineOf(t: TextToSpeech, raw: String): String = t.boundTo
+
+    // THE WEDGED ENGINE'S MARK (2026-12-24): the service's wedged branch calls this, and these harnesses lift
+    // that branch, so the fake has to have what the app has. A stub that lacks a member the lifted code names is
+    // a compile break that says nothing about what the harness measures.
+    data class Unavailable(val reason: String, val boundTo: String?)
+    const val WHY_SYSTEM = "system"
+    const val WHY_BOUND = "bound"
+    const val WHY_WEDGED = "wedged"
+    val unavailable = HashMap<String, Unavailable>()
+    fun markUnavailable(pkg: String, why: Unavailable) { unavailable[pkg] = why }
+}
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     var sink: ((String) -> Unit)? = null
