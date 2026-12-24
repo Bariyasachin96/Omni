@@ -17,7 +17,9 @@
 #   * a stale version stamp unpacks the tables again and rewrites the stamp.
 #
 #   run.sh                 the tree's own assets (app/espeak/assets/piper)
-#   EV_NEG=wrongpath|skipfile|staleversion   break the install on purpose; each must FAIL
+#   EV_NEG=wrongpath|skipfile|staleversion|dirwipe   break the install on purpose; each must FAIL
+#   dirwipe puts the directory-wide sources.deleteRecursively() back in place of deleteOwnSources(dir, one), which is
+#   the defect the scoped delete fixed: "the other language's source is still there after a failed fetch" must go red.
 #
 # WHAT IT DOES NOT PROVE, said here rather than implied: the dictionary compile (the
 # native compiler is espeaktree.sh's proof, docs/INVARIANTS.md 59) and the network itself

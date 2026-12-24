@@ -201,6 +201,15 @@ elif neg == "staleversion":
     # the version stamp is ignored, so a stale tree is never unpacked again
     lifted = lifted.replace("if (!tablesHere(dir) || !stamp.isFile || stamp.readText().trim() != wanted) {",
                             "if (!tablesHere(dir)) {")
+elif neg == "dirwipe":
+    # THE DEFECT BACK (2026-12-24). The scoped clean-up becomes the directory-wide one it replaced, so the assertions
+    # that a failed language takes only its own sources must go red - and "the other language's source is still there
+    # after a failed fetch" is the one this fixture exists for. A REPLACEMENT THAT DOES NOT APPLY MUST FAIL, NOT PASS:
+    # if the call is gone the mutation is not the defect and this exits rather than proving a tree that never had it.
+    call = "deleteOwnSources(dir, one)"
+    if call not in lifted:
+        sys.exit("espeakunpack: EV_NEG=dirwipe found no " + call + " to replace - the app's clean-up moved again")
+    lifted = lifted.replace(call, "sources.deleteRecursively()")
 elif neg != "":
     sys.exit("espeakunpack: unknown EV_NEG " + neg)
 
