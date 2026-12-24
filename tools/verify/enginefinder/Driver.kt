@@ -68,10 +68,18 @@ fun expectedBuiltIn(pm: PackageManager): String =
         .sortedWith(compareByDescending<Engine> { it.flags and 129 != 0 }.thenByDescending { it.priority })
         .firstOrNull { it.pkg.startsWith("com.google.") }?.pkg ?: ""
 
+// The receiver's call, in whichever shape the version being lifted offers: with force when the function has the
+// parameter, without it when it does not (the ref 9800ce1 predates it).
+fun forceRefresh(arm: Any) {
+    val c = arm.javaClass
+    try { c.getMethod("refreshBuiltInEngine", java.lang.Boolean.TYPE).invoke(arm, true) }
+    catch (_: NoSuchMethodException) { c.getMethod("refreshBuiltInEngine").invoke(arm) }
+}
+
 fun main() {
     val rnd = java.util.Random(9)
     val pkgs = listOf("com.google.android.tts", "com.samsung.SMT", "com.eloq", "com.voc", "our.old.easyvoice", "org.rh", "com.x.my_tts")
-    var cases = 0; var bad = 0; var toGoogle = 0; var google = 0
+    var cases = 0; var bad = 0; var badLabel = 0; var badTts = 0; var badBuiltIn = 0; var badBuiltInAfterChange = 0; var labelIntended = 0; var toGoogle = 0; var google = 0
     var oldLabels = 0; var newLabels = 0; var oldQ = 0; var newQ = 0
     repeat(3000) { round ->
         val pmO = PackageManager(); val pmN = PackageManager()
@@ -87,6 +95,7 @@ fun main() {
                 rnd.nextInt(3) * 50, listed, listed, listed) }.shuffled(rnd)
         val first = randomEngines(); pmO.engines = first; pmN.engines = first
         Shared.lastScanVoices = emptyList()
+        var changed = false
         repeat(60) {
             when (rnd.nextInt(7)) {
                 0, 1 -> { OldEF.attach(ctxO); NewEF.attach(ctxN) }                       // a screen opens
@@ -99,21 +108,45 @@ fun main() {
                     val e = randomEngines(); pmO.engines = e; pmN.engines = e
                     val p = pkgs[rnd.nextInt(pkgs.size)]
                     OldEF.labelCache.remove(p); OldEF.selfCache.remove(p); NewEF.labelCache.remove(p); NewEF.selfCache.remove(p)
-                    OldEF.refreshBuiltInEngine(); NewEF.refreshBuiltInEngine()
+                    // A PACKAGE CHANGE IS THE REASON THE ANSWER MAY HAVE CHANGED (2026-12-24): the app's receiver
+                    // asks with force, because refreshBuiltInEngine returns early while the answer is known. Asking
+                    // without force here left both arms holding a stale answer while `want` was recomputed from the
+                    // new engine list - which is exactly the 130526 differences this harness reported when both arms
+                    // were the same code.
+                    // THE RECEIVER TELLS THE CODE THE ANSWER MAY HAVE CHANGED (2026-12-24). The app's package
+                    // receiver calls refreshBuiltInEngine(force = true) (EngineFinder.kt:445); the tree's function
+                    // returns early while the answer is known, so asking without force leaves it holding the old
+                    // answer - which is what this harness did, and it produced 77619 built-in differences that were
+                    // all, every one of them, after a package change. The ref predates the parameter, so its own
+                    // receiver asked the no-argument form: forceRefresh asks each version the way that version's
+                    // receiver asks, rather than pretending one signature fits both.
+                    forceRefresh(OldEF); forceRefresh(NewEF)
+                    changed = true
                 }
                 else -> {
                     val p = if (rnd.nextInt(8) == 0) "" else pkgs[rnd.nextInt(pkgs.size)]
                     cases++
                     val a = OldEF.engineLabel(ctxO, p); val b = NewEF.engineLabel(ctxN, p)
-                    if (a != b) { bad++; if (bad < 5) println("DIFF label $p: $a vs $b") }
+                    // THE ONE BEHAVIOUR THAT CHANGED ON PURPOSE (2026-12-24). c2a3ce85, "an engine with no label of
+                    // its own is not given an invented name": engineLabel used to fall back to friendlyName(pkg) and
+                    // now falls back to ctx.getString(R.string.engine_name_unknown, pkg). That is a deliberate change
+                    // to what a person sees, so the two arms SHOULD differ there - and only there. The exception is
+                    // therefore as narrow as the change: the old arm must have produced exactly its own fallback and
+                    // the new arm exactly its own. A case where the old arm had a real label and the new one says
+                    // unknown is still a difference, and it is the one that would matter.
+                    val oldFallback = OldEF.friendlyName(p)
+                    val newFallback = "Unknown engine (" + p + ")"
+                    val intended = a == oldFallback && b == newFallback
+                    if (a != b && !intended) { bad++; badLabel++; if (bad < 5) println("DIFF label $p: $a vs $b") }
+                    if (a != b && intended) labelIntended++
                     val c = OldEF.isTtsEngine(ctxO, p); val d = NewEF.isTtsEngine(ctxN, p)
-                    if (c != d) { bad++; if (bad < 5) println("DIFF isTtsEngine $p") }
+                    if (c != d) { bad++; badTts++; if (bad < 5) println("DIFF isTtsEngine $p") }
                 }
             }
             cases++
             if (OldEF.appContext != null) {
                 val want = expectedBuiltIn(pmN)
-                if (NewEF.builtInEngine != want) { bad++; if (bad < 5) println("DIFF builtIn round $round: old ${OldEF.builtInEngine}, new ${NewEF.builtInEngine}, want $want") }
+                if (NewEF.builtInEngine != want) { bad++; badBuiltIn++; if (changed) { badBuiltInAfterChange++ }; if (bad < 5) println("DIFF builtIn round $round: old ${OldEF.builtInEngine}, new ${NewEF.builtInEngine}, want $want") }
                 if (want.startsWith("com.google.")) google++
                 if (want != OldEF.builtInEngine) toGoogle++
             }
@@ -123,7 +156,7 @@ fun main() {
         OldEF.builtInEngine = ""; NewEF.builtInEngine = ""
         OldEF.labelCache.clear(); NewEF.labelCache.clear(); OldEF.selfCache.clear(); NewEF.selfCache.clear(); NewEF.scanLabels = null
     }
-    println("cases $cases  differ $bad")
+    println("cases $cases  differ $bad  (by shape: label $badLabel, isTtsEngine $badTts, builtIn $badBuiltIn, of which after a package change: $badBuiltInAfterChange; label differences that are c2a3ce85 by design: $labelIntended)")
     println("Google mode's engine: Google's TTS in $google checks; where the old rule named another engine instead: $toGoogle")
     if (toGoogle == 0) { println("FAILED: no case where the phone ranks another engine above Google's"); kotlin.system.exitProcess(1) }
     println("package-manager queries: old $oldQ  new $newQ;  loadLabel calls: old $oldLabels  new $newLabels")
