@@ -1493,24 +1493,27 @@ grep -q 'put("notification"' $F56 && f56="$f56 the-sender-sends-a-notification-m
 # loadVoiceImpl kept a voice-set marshal for logging on only (the old read, so
 # the log could name the voice): every *Default switch on a shared engine then
 # read the engine's whole voice list -- in the state the owner's delay reports
-# are taken in. The load decides the same way logging on or off, and the first
-# sound of a chunk spoken with QUEUE_FLUSH is timed only while logging is on.
+# are taken in. The load decides the same way whatever any logging flag says; the
+# first-sound timing that used to sit beside it retired with the logging (below).
 SVC57=app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt
 f57=""
 lv57=$(awk '/^    private fun loadVoiceImpl\(/{on=1} on&&/^    \/\/ THE CONFIGURED ENGINE IS NOT READY/{on=0} on' $SVC57)
 [ -n "$lv57" ] || f57="$f57 loadVoiceImpl-not-found;"
 printf '%s\n' "$lv57" | grep -v '^ *//' | hasp -E 'loggingOn|isLoggingEnabled' && f57="$f57 the-load-path-depends-on-logging;"
-# THE STAMP IS UNCONDITIONAL SINCE THE LOGGING WENT (2026-12-24): the flag used to
-# decide whether a logged run measured anything, which made a logged run a
-# different program. It is allocated always now, with no reader - the latency
-# workstream owns the consumer (todo-01MAGHCW7P8SD78GTCAZMDC10N).
-grep -q '^            val firstSound = java.util.concurrent.atomic.AtomicLong()$' $SVC57 || f57="$f57 first-sound-not-stamped;"
-sp57=$(grep -n 'firstSound?.set(System.nanoTime())' $SVC57 | head -1 | cut -d: -f1)
-tk57=$(grep -n 'tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)' $SVC57 | head -1 | cut -d: -f1)
-{ [ -n "$sp57" ] && [ -n "$tk57" ] && [ $((tk57 - sp57)) = 1 ]; } || f57="$f57 first-sound-not-stamped-at-the-speak;"
-grep -q 'override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }' $SVC57 || f57="$f57 the-routing-listener-drops-the-first-sound;"
+# THE FIRST-SOUND TIMING RETIRED WITH THE LOGGING (2026-12-24). This asserted that the engine's first sound
+# was stamped at the speak and read by the listener, gated on the logging switch. What left, in full: the engine's
+# first sound used to be timed for one log line ("first sound from <engine>: N ms after speak <id>"); the log line
+# is gone, so the timing had a writer, a reader and a discard and nothing else - the listener read the stamp and
+# threw the value away, which the app's own comment said in as many words. The app no longer allocates it, no longer
+# passes it and no longer stamps it, and there is nothing left for a harness to observe, because there was never
+# anything for the app to observe. The latency workstream reintroduces the measurement together with a consumer and
+# its own assertion (todo-01MAGHCW7P8SD78GTCAZMDC10N), and that assertion belongs to it, not to this file.
+# What is asserted here is the half that survived and still matters: the load path decides the same way whatever
+# any logging flag says, and the listener hands the engine's own audio through to the caller unchanged.
+printf '%s\n' "$lv57" | grep -v '^ *//' | hasp -E 'firstSound' && f57="$f57 the-retired-first-sound-timing-is-back;"
+grep -q 'override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }' $SVC57 || f57="$f57 the-routing-listener-drops-the-audio;"
 [ -z "$f57" ] \
-  && ok "#57 logging never changes which voice is loaded; the engine's first sound is timed only while logging is on" \
+  && ok "#57 no logging flag changes which voice is loaded; the listener hands the engine's own audio through (the first-sound timing retired with the logging, 2026-12-24)" \
   || bad "#57$f57"
 
 # --- 12. the workflow file must stay far under 512,000 bytes ---------------

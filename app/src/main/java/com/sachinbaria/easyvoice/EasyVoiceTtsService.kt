@@ -5111,19 +5111,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // `appVoice` is the app's voice the chunk is spoken with, or null: an
         // app's language has its OWN Backup TTS switch (see handOver).
         fun makeListener(wrapper: EngineWrapper, expectedId: String, mine: AheadChunk?, lang: String,
-                         appVoice: LangStore.AppLangVoice? = null,
-                         firstSound: java.util.concurrent.atomic.AtomicLong? = null): UtteranceProgressListener =
+                         appVoice: LangStore.AppLangVoice? = null): UtteranceProgressListener =
             object : UtteranceProgressListener() {
                 init { mine?.handOver = { code, n -> handOver(code, n) } }
-                override fun onAudioAvailable(id: String?, audio: ByteArray?) {
-                    // AOSP's PlaybackSynthesisCallback.audioAvailable hands every
-                    // buffer it plays to the client too, so the first one arriving
-                    // is the moment the engine's sound exists. Read by nothing
-                    // while logging is gone; the latency work owns the consumer.
-                    if (firstSound == null || id != expectedId) return
-                    val at = firstSound.getAndSet(0L)
-                    if (at == 0L) return
-                }
                 override fun onStart(id: String) {
                     // The engine really spoke, so its episode is over and its
                     // one restore is handed back: an event that means exactly
@@ -5915,8 +5905,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // timing-based systems out of the app until that work measures them
             // properly, so the stamp waits for its consumer rather than being
             // rebuilt from nothing. If that work is dropped, this goes with it.
-            val firstSound = java.util.concurrent.atomic.AtomicLong()
-            val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice, firstSound)
+            val listener = makeListener(wrapper, expectedId, null, effectiveLang, chunkAppVoice)
             currentListener = listener
             tts.setOnUtteranceProgressListener(listener)
             val params = buildParams(wrapper, finalVolume)
@@ -5947,7 +5936,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // leaves this one alone (EngineWrapper.stop).
                     val speakResult = synchronized(wrapper.speakLock) {
                         wrapper.flushedGeneration = myGeneration
-                        firstSound.set(System.nanoTime())
                         tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)
                     }
                     // WHOEVER COMES SECOND STOPS IT. An interrupt after the commit
