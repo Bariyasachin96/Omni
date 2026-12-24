@@ -3597,7 +3597,11 @@ aata hai vah proto buffer mein"* -- the settings STAY Preferences DataStore (no 
   serves the bundle the same way. `native-pagesize.sh` now also checks each stored 64-bit library's OFFSET in the
   APK (negative: a library at offset 231 -> FAIL); CI runs it before publishing ("Check 16 KB alignment").
 - **Play bundle**: CI builds `EasyVoice-<n>.aab` in its own Gradle run (AGP fails with ABI splits on:
-  "Multiple shrunk-resources files found"); ~3 min, build cache reused. Published beside the APKs.
+  "Multiple shrunk-resources files found"); ~3 min, build cache reused. Kept as a short-lived run artifact and
+  NOT published: a minified bundle carries the R8 mapping and the native symbol tables in BUNDLE-METADATA, so
+  a public .aab hands out the deobfuscation of every class (2026-12-24; the .aab was a release asset until
+  build 1066's was found to carry a 44 MB proguard.map). The APKs are what a user installs; the bundle is
+  what Play receives.
 - **Manifest**: no `installLocation="auto"` (Android's page: a service on external storage "is killed and isn't
   restarted when external storage is remounted" -- the TTS engine IS a service), no `WAKE_LOCK` (never used), no
   accessibility attributes on the TTS `<service>` (they configure an accessibility service; cargo from AutoTTS).

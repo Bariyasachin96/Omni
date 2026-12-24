@@ -622,6 +622,34 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+      # THE PLAY BUNDLE IS HERE, AND NOWHERE ELSE (2026-12-24). It used to be a
+      # public release asset beside the APKs, and a minified bundle carries
+      # BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map -- the
+      # R8 mapping -- plus the native .so.sym symbol tables, so publishing it was
+      # publishing the key that undoes the obfuscation of every class in the app
+      # (proguard-rules.pro:12-13 and the mapping step below both say it must
+      # never ship publicly). Play needs the mapping INSIDE the bundle it
+      # receives; a file on a release page does not.
+      #
+      # EVERY RUN, not only a dispatch, because the push to main is the build
+      # whose bundle goes to Play; a dispatch is the other build a bundle is
+      # wanted from, while an upload is being prepared.
+      #
+      # ONE DAY, not three: the bundle is ~45 MB (build 1066's is 45,561,169
+      # bytes) and it is a hand-off to the Play Console, not an archive -- the
+      # commit rebuilds it in three minutes ("Build the Play bundle"), and the
+      # published source archive carries the instruction. One day of bundles is
+      # about 90 MB against the 500 MB quota; three days would be 270 MB for a
+      # file nobody opens after the upload.
+      - name: Upload the Play bundle
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: easyvoice-bundle-${{ github.run_number }}
+          path: EasyVoice-${{ github.run_number }}.aab
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Publish APK to GitHub Release
         # Push to main publishes, exactly as before. A workflow_dispatch does
         # NOT: it is a build to inspect, and its APKs are in the artifact above.
@@ -639,14 +667,9 @@ jobs:
             code in it -- `arm64-v8a` is the one for any phone from about 2015
             onwards, and it is roughly half the download.
 
-            **EasyVoice-${{ github.run_number }}.aab** is the same build as an
-            Android App Bundle, the file the Google Play Console takes. It is
-            not installed on a phone directly.
-
             **EasyVoiceSender-${{ github.run_number }}.apk** is the developer's own
             app for sending announcements to every Easy Voice user. It works only
             with the developer's Firebase key, which is not in it.
-
             Every APK is signed with v1, v2, v3 and v4 signatures. The v4
             signature is its own file, the **.apk.idsig** beside each APK; only
             `adb install --incremental` uses it, and a normal install does not
@@ -666,7 +689,6 @@ jobs:
             EasyVoice-${{ github.run_number }}.apk.idsig
             EasyVoice-${{ github.run_number }}-arm64-v8a.apk.idsig
             EasyVoice-${{ github.run_number }}-armeabi-v7a.apk.idsig
-            EasyVoice-${{ github.run_number }}.aab
             EasyVoiceSender-${{ github.run_number }}.apk
             EasyVoiceSender-${{ github.run_number }}.apk.idsig
             EasyVoice-${{ github.run_number }}-source.zip
@@ -694,17 +716,31 @@ jobs:
       # each says what it could not keep and the run goes on.
       # mapping.txt must never ship publicly - it undoes the obfuscation.
       # Kept as a repo-private build artifact so only we can retrace a crash.
+      #
+      # THIS UPLOAD IS THE ONE THAT MUST NOT BE ALLOWED TO FAIL QUIETLY
+      # (2026-12-24). Every other upload here says what it could not keep and
+      # the run goes on, because a missing APK backup can be rebuilt. A missing
+      # mapping cannot: R8 renamed every class (-repackageclasses ''), so once
+      # the file is gone a crash from that build can never be read again, and a
+      # user reports a crash weeks after installing, not the same day. So a
+      # missing mapping is an error and the run is red -- the opposite of every
+      # other upload's rule, deliberately.
+      #
+      # 30 DAYS, NOT 7 (2026-12-24). Seven was set against the artifact quota and
+      # is shorter than a user takes to report a crash. 30 mappings at about
+      # 2.4 MB is roughly 72 MB, inside the 500 MB the quota allows now that the
+      # APK backups and the 90-day mappings are gone (the paragraph above). If
+      # the quota ever bites again, the answer is a private place to keep the
+      # mapping that is not the artifact store -- never a shorter retention and
+      # never a silent failure.
       - name: Upload R8 mapping (private)
         uses: actions/upload-artifact@v7
         if: always()
-        continue-on-error: true
         with:
           name: r8-mapping-${{ github.run_number }}
           path: app/build/outputs/mapping/release/mapping.txt
-          # 7 days (was 15): 150 mappings of ~2.4 MB filled the quota again by
-          # 2026-10-14 (build 971 could upload nothing); all were deleted then.
-          retention-days: 7
-          if-no-files-found: warn
+          retention-days: 30
+          if-no-files-found: error
 
       # THE ARTIFACT GOES BACK INTO THE BRANCH, ONCE, WHEN IT IS ASKED FOR
       # (2026-12-22). Last on purpose: the source archive above is `git archive
