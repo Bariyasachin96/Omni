@@ -164,6 +164,10 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
         var created = 0
         var rateChanges = 0
         var all = ArrayList<AudioTrack>()
+        // THE PAIR EACH TRACK WAS MADE FOR, in the order they were made (2026-12-24): the
+        // rule that a track is made only when the pair changes is checked from this, and a
+        // rate the player changes later (setPlaybackRate) does not rewrite what it was made with.
+        var madeWith = ArrayList<Pair<Int, AudioAttributes>>()
     }
     class Builder {
         var a = AudioAttributes(); var f = AudioFormat.Format(16000); var size = 0
@@ -172,7 +176,11 @@ class AudioTrack private constructor(val attrs: AudioAttributes, var rate: Int, 
         fun setBufferSizeInBytes(b: Int): Builder { size = b; return this }
         fun setTransferMode(m: Int) = this
         fun setPerformanceMode(m: Int) = this
-        fun build(): AudioTrack { created++; return AudioTrack(a, f.rate, size / 2).also { all.add(it) } }
+        fun build(): AudioTrack {
+            created++
+            madeWith.add(f.rate to a)
+            return AudioTrack(a, f.rate, size / 2).also { all.add(it) }
+        }
     }
     interface OnPlaybackPositionUpdateListener {
         fun onMarkerReached(t: AudioTrack?)

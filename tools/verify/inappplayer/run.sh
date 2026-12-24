@@ -46,6 +46,9 @@ elif neg == "pad31":
 elif neg == "norate":
     # a voice of another rate makes a new track
     t = t.replace("held.bufferCapacityInFrames >= bufferFrames(rate) && held.setPlaybackRate(rate) == AudioTrack.SUCCESS", "false", 1)
+elif neg == "sametrack":
+    # a track is remade for a pair it already has: the churn the old count cap was reaching for
+    t = t.replace("trackRate == rate && trackAttributes == attributes", "false", 1)
 elif neg == "nopoke":
     # a held chunk let play is not started: the player is not woken
     t = t.replace("fun poke() { playHandler.post { startNext() } }", "fun poke() { }", 1)

@@ -333,7 +333,21 @@ fun check(sc: Scn, res: Result, run: Run? = null): String? {
         if (s == null || s.frames != c.pieces.sum().toLong()) return "${c.id} (again) heard ${s?.frames} of ${c.pieces.sum()}"
     }
     if (sc.sdk >= 31 && res.padded > 0) return "silence added on Android 12+: ${res.padded} frames"
-    if (res.created > 2) return "${res.created} tracks made"
+    // A TRACK IS MADE FOR A PAIR, AND ONLY WHEN THE PAIR CHANGES (2026-12-24). This was
+    // `if (res.created > 2) return "${res.created} tracks made"` -- one track per voice rate,
+    // which is not the design: trackFor keeps ONE held track and remakes it whenever the rate
+    // or the attributes change, and its own header says so ("voices cost one createTrack at
+    // the change and nothing else"). Over the same two-rate scenarios the old player made 587
+    // tracks and the new one 587, so the cap failed the tree's player for doing what it
+    // documents, and a count could never say whether a track was made for a reason. What the
+    // rule means is this: never two tracks in a row for the same pair. That is the churn the
+    // cap was reaching for, and it names the pair instead of a number.
+    for (i in 1 until AudioTrack.madeWith.size) {
+        val (rate0, attrs0) = AudioTrack.madeWith[i - 1]
+        val (rate1, attrs1) = AudioTrack.madeWith[i]
+        if (rate0 == rate1 && attrs0 == attrs1)
+            return "a track was remade for the same pair: rate $rate1, usage ${attrs1.usage}"
+    }
     return null
 }
 
@@ -350,7 +364,8 @@ fun main(args: Array<String>) {
             Clock.reset()
             lateinit var runRef: Run
             Build.VERSION.SDK_INT = sdk
-            Clock.reset(); Heard.reset(); AudioTrack.created = 0; AudioTrack.all = ArrayList(); EasyVoiceLogger.errors.clear()
+            Clock.reset(); Heard.reset(); AudioTrack.created = 0; AudioTrack.all = ArrayList()
+            AudioTrack.madeWith = ArrayList(); EasyVoiceLogger.errors.clear()
             WriteFaults.after.clear(); WriteFaults.after.putAll(sc.writeFails)
             val p = NewP { runRef }
             runRef = Run(sc, p)
