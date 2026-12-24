@@ -305,11 +305,8 @@ object PiperEngine {
                 ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_NOT_IMPLEMENTED ||
                 ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_INVALID_PROTOBUF ||
                 ex.code == ai.onnxruntime.OrtException.OrtErrorCode.ORT_NO_MODEL
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ONNX Runtime " + (if (refused) "cannot open " else "did not open ") +
-                model.name + ": " + ex.code + " " + ex.message)
             if (refused) false else null
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ONNX Runtime did not open " + model.name + ": " + ex.toString())
             null
         }
     }
@@ -331,14 +328,12 @@ object PiperEngine {
             if (!model.isFile || PiperVoices.opensWith(ctx, key, runtime)) return
             when (opens(model)) {
                 false -> {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be opened by ONNX Runtime " + runtime + " -- removing it")
                     PiperVoices.delete(ctx, key)
                 }
                 true -> PiperVoices.markOpens(ctx, key, runtime)
                 null -> {}
             }
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper open check " + key + ": " + ex.toString())
         }
     }
 
@@ -348,7 +343,6 @@ object PiperEngine {
         if (!configFile.isFile) return null
         val config = Config(JSONObject(configFile.readText()))
         if (config.idMap.isEmpty() || !PiperVoices.spokenPhonemeType(config.phonemeType)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot be spoken here (" + config.phonemeType + ")")
             return null
         }
         return config
@@ -407,10 +401,6 @@ object PiperEngine {
                 try { dec[0]?.close() } catch (_: Throwable) {}
                 throw problem
             }
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "piper load " + key + ": wall " + wallMs + " ms, encoder " + encMs[0] +
-                    " ms, decoder " + decMs[0] + " ms; one after the other would be " +
-                    (encMs[0] + decMs[0]) + " ms")
             Loaded(key, config, null, enc[0], dec[0], split, decoderKeepsMemory = true)
         } else {
             val model = PiperVoices.modelFile(ctx, key)
@@ -425,7 +415,6 @@ object PiperEngine {
             if (victim < 0) break
             loaded.removeAt(victim).close()
         }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + (if (split != null) " (streamed)" else "") + " loaded in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
         if (split == null) scheduleSplit(ctx, key, config)
         return made
     }
@@ -447,7 +436,6 @@ object PiperEngine {
         val ids = try {
             pieces(config, phonemize(ctx, config, PiperVoices.calibrationText(ctx, key), key)).firstOrNull()
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper split " + key + ": " + ex.toString())
             null
         } ?: return
         splitThread.post { splitVoice(ctx, key, config, ids) }
@@ -496,7 +484,6 @@ object PiperEngine {
             if (worst > tolerance) throw IllegalStateException("split sound differs by " + worst)
             PiperVoices.writeSplitInfo(ctx, key, PiperVoices.SplitInfo(peak, result.float16))
             model.delete()
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + key + " split for streaming in " + (android.os.SystemClock.uptimeMillis() - started) + " ms (largest difference " + worst + ")" }
             // A HELD VOICE STAYS HELD ACROSS ITS SPLIT (2026-12-23). Holding a voice that has
             // not been split yet holds the WHOLE model, and this step used to close it and
             // leave the next chunk to load the halves -- so a voice the engine had just
@@ -516,14 +503,11 @@ object PiperEngine {
                         try {
                             load(ctx, key)
                         } catch (ex: Throwable) {
-                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                                "Piper hold " + key + " after its split: " + ex.toString())
                         }
                     }
                 }
             }
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " cannot stream, it reads whole: " + ex.toString())
             encoderFile.delete()
             decoderFile.delete()
             PiperVoices.splitInfoFile(ctx, key).delete()
@@ -622,7 +606,6 @@ object PiperEngine {
         }
         val result = PiperNative.espeakInit(dir.absolutePath.toByteArray(Charsets.UTF_8))
         if (result != 0) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG did not start: " + result)
             return false
         }
         espeakReady = true
@@ -657,7 +640,6 @@ object PiperEngine {
                 val ready = try {
                     ensureLanguage(ctx, espeakVoice)
                 } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG data could not be set up: " + ex.toString())
                     false
                 }
                 waiting.resume(ready)
@@ -676,8 +658,6 @@ object PiperEngine {
         // voice did before this change, and it still speaks.
         val named = espeakVoice.ifEmpty { SHARED_LANGUAGE }
         val one = cat.language(named) ?: cat.language(SHARED_LANGUAGE) ?: return false
-        if (!one.code.equals(named, ignoreCase = true))
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG has no language " + named + "; " + one.code + " is used")
         val wanted = ArrayList<LanguageData>(2)
         wanted.add(one)
         if (one.code.lowercase() != SHARED_LANGUAGE) cat.language(SHARED_LANGUAGE)?.let { wanted.add(it) }
@@ -723,9 +703,7 @@ object PiperEngine {
             //     anything tries to select it. The compile below selects the voice
             //     itself, so without this the second language installed in one
             //     process cannot be compiled at all (2026-12-22).
-            val reloaded = PiperNative.espeakReload()
-            if (reloaded != 0)
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG could not re-read its languages: " + reloaded)
+            PiperNative.espeakReload()
             // The reload FREES the list the current voice may still point into, and
             // only the compile below re-selects a voice. If that compile fails, this
             // install throws and ensureLanguage never reaches its own reset, so the
@@ -745,14 +723,12 @@ object PiperEngine {
                 for (path in one.sources) File(sources, path.substringAfterLast('/')).delete()
             }
             File(dir, "lang-" + one.code + ".ready").writeText(one.dictSha256)
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "eSpeak NG data for " + one.code + " is on the phone" }
             return true
         } catch (ex: Exception) {
             // Nothing half-installed: this attempt's sources go and no marker is written,
             // so the next try starts from the first byte. The language file, when it did
             // arrive, is a file the catalogue vouches for and is kept.
             sources.deleteRecursively()
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "eSpeak NG data for " + one.code + ": " + ex.toString())
             return false
         }
     }
@@ -856,7 +832,6 @@ object PiperEngine {
         try {
             zhPhrases = Pinyin.Phrases.load(ctx.assets.open("piper/zh_phrases.tsv.gz"))
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "piper pinyin phrases: " + ex.toString())
         }
     }
 
@@ -1265,8 +1240,6 @@ object PiperEngine {
             runStoppable(encoder, inputsFor(config, ids, floatArrayOf(config.noiseScale, lengthScale, config.noiseW), made, speaker), request)
                 .use { Latent.of(it, voice.float16) }
         }
-        SynthTrace.span(request.id, "enc", encodeStart)
-        SynthTrace.at(request.id, "enc")
         clock.frameSeconds = config.hopLength.toDouble() / config.sampleRate
         var pos = 0
         while (pos < z.frames) {
@@ -1277,16 +1250,10 @@ object PiperEngine {
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
-            SynthTrace.span(request.id, "dec", decodeStart)
-            SynthTrace.at(request.id, "dec")
-            SynthTrace.note(request.id, "chunk " + (end - pos) + "f " + sound.size + "s r " +
-                String.format(java.util.Locale.US, "%.3f", clock.secondsPerFrame / clock.frameSeconds))
             if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
             clock.audioSeconds += sound.size.toDouble() / config.sampleRate
             val deliverStart = System.nanoTime()
             deliver(sound)
-            SynthTrace.span(request.id, "deliver", deliverStart)
-            SynthTrace.at(request.id, "deliver")
             pos = end
         }
     }
@@ -1408,9 +1375,6 @@ object PiperEngine {
         } catch (ex: Throwable) {
             // A READING THAT FAILS LEAVES THE FLOOR IN PLACE AND SAYS SO, rather than quietly
             // pretending the phone is small.
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                "piper hold: this phone's memory class could not be read (" + ex.toString() +
-                    "), so the reference stays at the " + (HELD_REFERENCE_FLOOR_BYTES / 1048576L) + " MB floor")
         }
         val fromClass = if (classMb > 0) classMb.toLong() * 2L * 1048576L else 0L
         return HeldScale(maxOf(HELD_REFERENCE_FLOOR_BYTES, fromClass), totalMb, classMb, largeMb)
@@ -1476,8 +1440,6 @@ object PiperEngine {
                         // summary below, so it can never read as a language that is simply
                         // held less.
                         failed.add(key)
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Piper hold " + key + ": " + ex.toString())
                         continue
                     }
                     val cost = (pssKb() - before).coerceAtLeast(0L) * 1024L
@@ -1485,27 +1447,9 @@ object PiperEngine {
                     spent += cost
                     held.add(key)
                     markHeld(key)
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                        "piper hold " + key + ": pss +" + (cost / 1048576L) + " MB (native +" + (nativeCost / 1048576L) +
-                            " MB), " + held.size + " held, " + (spent / 1048576L) + " MB pss above the " +
-                            (baseline / 1024L) + " MB this process used before the first hold")
                 }
                 // THE WHOLE SET, BY NAME, WITH WHAT IT COSTS: the decision to hold everything
                 // is only honest if the bill is on the record.
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                    "piper hold: " + held.size + " of " + wanted.size + " enabled voice(s) held: " +
-                        held.joinToString(", ") + " - " + (spent / 1048576L) + " MB pss above the " +
-                        (baseline / 1024L) + " MB the process used before the first hold, now " +
-                        (pssKb() / 1024L) + " MB pss" +
-                        " (reference " + (scale.referenceBytes / 1048576L) + " MB on this phone: " +
-                        scale.totalMb + " MB total memory, " + scale.classMb + " MB memory class, " +
-                        scale.largeClassMb + " MB large class, floor " +
-                        (HELD_REFERENCE_FLOOR_BYTES / 1048576L) + " MB" +
-                        (if (spent > scale.referenceBytes) "; past it, held anyway" else "") + ")")
-                if (failed.isNotEmpty()) EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                    "piper hold: " + failed.size + " of " + wanted.size + " enabled voice(s) could NOT be held: " +
-                        failed.joinToString(", ") + " - every utterance in those languages pays the load, and the " +
-                        "error above says why")
             } finally {
                 then?.invoke()
             }
@@ -1523,7 +1467,7 @@ object PiperEngine {
             try {
                 load(ctx, key); ensureEspeak(ctx)
                 if (configOf(ctx, key)?.phonemeType == "pinyin") ensureZhPhrases(ctx)
-            } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper hold " + key + ": " + ex.toString()) } finally { then?.invoke() }
+            } catch (_: Throwable) {} finally { then?.invoke() }
         }
     }
 
@@ -1536,7 +1480,7 @@ object PiperEngine {
         synthHandler.post(object : Runnable {
             override fun run() {
                 if (speaksWaiting.get() > 0) { synthHandler.post(this); return }
-                try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preload " + key + ": " + ex.toString()) }
+                try { load(ctx, key); ensureEspeak(ctx) } catch (ex: Throwable) {  }
             }
         })
     }
@@ -1551,7 +1495,6 @@ object PiperEngine {
             try {
                 if (configOf(ctx, key)?.phonemeType != "text") ensureEspeak(ctx)
             } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ", eSpeak NG data: " + ex.toString())
             }
             try {
                 if (PiperVoices.splitInfo(ctx, key) != null || !PiperVoices.modelFile(ctx, key).isFile) return@post
@@ -1565,7 +1508,6 @@ object PiperEngine {
                 val config = configOf(ctx, key) ?: return@post
                 scheduleSplit(ctx, key, config)
             } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper prepare " + key + ": " + ex.toString())
             }
         }
     }
@@ -1581,26 +1523,16 @@ object PiperEngine {
 
     private fun synthesize(ctx: Context, request: Request) {
         if (dead(request)) return
-        // THE PRODUCER'S OWN TIMELINE (SynthTrace): every step from here to the
-        // request's end, so one run can say where the milliseconds are.
-        SynthTrace.at(request.id, "engine")
-        SynthTrace.note(request.id, "prio " + try { Process.getThreadPriority(Process.myTid()) } catch (_: Throwable) { 0 } +
-            " cores " + Runtime.getRuntime().availableProcessors())
         try {
             val voice = load(ctx, request.key)
-            SynthTrace.at(request.id, "loaded")
             if (voice == null) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + request.key + " is not on the phone")
                 request.listener.onError(request.id, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                 return
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
             val clock = StreamClock()
             val phonemes = phonemize(ctx, voice.config, request.text, voice.key)
-            SynthTrace.at(request.id, "phonemes")
             val pieces = pieces(voice.config, phonemes)
-            SynthTrace.at(request.id, "pieces")
-            SynthTrace.note(request.id, "pieces " + pieces.size + " chars " + request.text.length)
             for ((index, piece) in pieces.withIndex()) {
                 if (dead(request)) return
                 if (voice.decoder != null) {
@@ -1618,7 +1550,6 @@ object PiperEngine {
             // stopped while it ran
         } catch (ex: Throwable) {
             if (dead(request)) return
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper could not speak with " + request.key + ": " + ex.toString())
             // A request the service carries itself has no track to fail on: the
             // error goes straight to the listener, as the player's would.
             if (request.sink != null) request.listener.onError(request.id, TextToSpeech.ERROR_SYNTHESIS)
@@ -1636,19 +1567,16 @@ object PiperEngine {
         if (sink == null) {
             val t = System.nanoTime()
             player.play(request, rate, pcm)
-            SynthTrace.span(request.id, "hand", t)
             return true
         }
         val t = System.nanoTime()
         val took = sink(pcm, rate)
-        SynthTrace.span(request.id, "sink", t)
         return took
     }
     private fun endRequest(request: Request) {
-        if (request.sink == null) { player.end(request); SynthTrace.finish(request.id); return }
+        if (request.sink == null) { player.end(request); return }
         if (dead(request)) return
         request.listener.onDone(request.id)
-        SynthTrace.finish(request.id)
     }
     // THE OTHER END CANNOT TAKE ANY MORE OF THIS REQUEST'S SOUND. A request that
     // was stopped needs nothing -- the service's own stop ended its utterance --

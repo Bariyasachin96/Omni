@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -203,15 +202,10 @@ class AudioFocus(
         val granted = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) request26(am) else requestLegacy(am)
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
             false
         }
         asked = true
         held = granted
-        Trace.note(Trace.AUDIO, "focus.request") { "granted=" + granted + " sdk=" + Build.VERSION.SDK_INT }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-            "audio focus: " + (if (granted) "granted" else "not granted") + " for the app's own sound"
-        }
         return granted
     }
 
@@ -256,7 +250,6 @@ class AudioFocus(
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) abandon26(am) else abandonLegacy(am)
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
         }
     }
 
@@ -271,7 +264,6 @@ class AudioFocus(
     }
 
     private fun onFocusChange(c: Int) {
-        Trace.note(Trace.AUDIO, "focus.change") { "code=" + c }
         main.post {
             when (c) {
                 AudioManager.AUDIOFOCUS_GAIN -> {

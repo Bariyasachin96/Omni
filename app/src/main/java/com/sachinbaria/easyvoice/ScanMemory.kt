@@ -37,8 +37,16 @@ object ScanMemory {
     // keyed by EngineFinder.defaultVoiceKey(pkg, locale). Saved beside the voices because it is the
     // same kind of thing - what an engine told us - and because a new process must not have to ask
     // again for a name it already has (EasyVoiceTtsService, 2026-12-23).
+    // unread: the engines this scan LISTED but could not read. Not inferable from
+    // voices, because an unread engine keeps the voices it had, so "has voices"
+    // and "was read this time" are different facts and the memory only held the
+    // first. bounds: the engine the platform actually bound us to when it refused
+    // the one we asked for, per engine, with the reason - the identity the log
+    // used to be the only record of (owner, 2026-12-24, logging removed).
     data class Saved(val engines: List<String>, val groups: List<Group>, val voices: Map<String, List<SavedVoice>>,
-                     val defaults: Map<String, String> = emptyMap())
+                     val defaults: Map<String, String> = emptyMap(),
+                     val unread: List<String> = emptyList(),
+                     val bounds: Map<String, Pair<String, String>> = emptyMap())
 
     fun encode(saved: Saved): String {
         val root = JSONObject()
@@ -65,6 +73,16 @@ object ScanMemory {
         // Written only when there is something to write, so a memory from before this existed and a
         // memory with no names yet are the same bytes - and an older build reading this text simply
         // never looks for the key. No version bump: nothing here changes the meaning of v1's fields.
+        if (saved.unread.isNotEmpty()) {
+            val unread = JSONArray()
+            for (pkg in saved.unread) unread.put(pkg)
+            root.put("unread", unread)
+        }
+        if (saved.bounds.isNotEmpty()) {
+            val bounds = JSONArray()
+            for ((pkg, pair) in saved.bounds) bounds.put(JSONArray().put(pkg).put(pair.first).put(pair.second))
+            root.put("bounds", bounds)
+        }
         if (saved.defaults.isNotEmpty()) {
             val defaults = JSONArray()
             for ((key, name) in saved.defaults) defaults.put(JSONArray().put(key).put(name))
@@ -108,7 +126,16 @@ object ScanMemory {
                 val pair = defaultsJson.getJSONArray(index)
                 defaults[pair.getString(0)] = pair.getString(1)
             }
-            Saved(engines, groups, voices, defaults)
+            val unreadJson = root.optJSONArray("unread")
+            val unread = ArrayList<String>(unreadJson?.length() ?: 0)
+            if (unreadJson != null) for (index in 0 until unreadJson.length()) unread.add(unreadJson.getString(index))
+            val bounds = LinkedHashMap<String, Pair<String, String>>()
+            val boundsJson = root.optJSONArray("bounds")
+            if (boundsJson != null) for (index in 0 until boundsJson.length()) {
+                val row = boundsJson.getJSONArray(index)
+                bounds[row.getString(0)] = row.getString(1) to row.getString(2)
+            }
+            Saved(engines, groups, voices, defaults, unread, bounds)
         }
     } catch (_: Exception) { null }
 

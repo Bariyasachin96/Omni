@@ -75,7 +75,7 @@
          older platform ignores an attribute it does not know, which is the
          intent. -->
     <application
-        android:name=".EasyVoiceApp"
+        
         tools:ignore="DataExtractionRules,UnusedAttribute"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -152,9 +152,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <provider android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="androidx.core.content.FileProvider">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/provider_paths" />
-        </provider>
         <!-- App Startup (androidx.startup) runs SettingsPreload as the process
              starts: it begins reading the DataStore settings file on a
              background thread, so the TTS service's first, blocking read is

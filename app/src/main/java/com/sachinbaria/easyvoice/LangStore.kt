@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -60,7 +59,6 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
 // the process start is the earliest such moment, for every component.
 class SettingsPreload : Initializer<Unit> {
     override fun create(context: Context) {
-        EasyVoiceLogger.init(context)
         LangStore.preload(context)
     }
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
@@ -126,7 +124,6 @@ object LangStore {
             .catch { ex ->
                 if (ex !is IOException) throw ex
                 readFailed = true
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings could not be read -- using defaults, saving nothing: $ex")
                 emit(emptyPreferences())
             }
             .first()
@@ -189,7 +186,9 @@ object LangStore {
     // writeLater() does not -- the speaking path and a switch tap. A failed
     // write is logged, never thrown into the caller.
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1) +
-        CoroutineExceptionHandler { _, ex -> EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings write failed: $ex") })
+        // Nothing to report to any more: the write failing is still swallowed
+        // here rather than thrown into the caller, as it always was.
+        CoroutineExceptionHandler { _, _ -> })
     @JvmStatic
     fun write(ctx: Context, block: (MutablePreferences) -> Unit) {
         if (refusedAfterFailedRead()) return
@@ -199,12 +198,11 @@ object LangStore {
                 writes.launch {
                     app.settingsStore.edit { prefs ->
                         block(prefs)
-                        Trace.note(Trace.STORE, "settings.write") { "now=" + prefs.asMap() }
                     }
                 }.join()
             }
         }
-        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings write failed: $ex") }
+        catch (ex: Throwable) {}
     }
     @JvmStatic
     fun writeLater(ctx: Context, block: (MutablePreferences) -> Unit) {
@@ -213,13 +211,11 @@ object LangStore {
         writes.launch {
             app.settingsStore.edit { prefs ->
                 block(prefs)
-                Trace.note(Trace.STORE, "settings.write") { "now=" + prefs.asMap() }
             }
         }
     }
     private fun refusedAfterFailedRead(): Boolean {
         if (!readFailed) return false
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings write skipped: this process could not read the settings file")
         return true
     }
     @JvmStatic val languages: java.util.ArrayList<LangEntry> = java.util.ArrayList()
@@ -230,7 +226,6 @@ object LangStore {
     @JvmStatic var currentVoiceChosen: Boolean = false
     @JvmStatic
     fun loadLanguages(settings: Preferences) {
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguages" }
         replaceAll(parseLanguages(settings))
     }
     // The stored list, parsed and nothing else: loadLanguages puts it in memory,
@@ -270,7 +265,6 @@ object LangStore {
             val entry = LangEntry("", iso, speed, volume, pitch, engine, locale, variant)
             entry.disabled = settings[booleanPreferencesKey(iso + "_disabled")] ?: false
             parsed.add(entry)
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " - " + iso + " " + engine + " " + locale + " " + variant }
             index++
         }
         return parsed
@@ -932,19 +926,6 @@ object LangStore {
             "none" -> 0; "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 2
         }
     }
-    // THE LOGGING SWITCH is the one setting saved the moment it changes, as
-    // AutoTTS's logger (c3.p) does, and read before anything else -- first in
-    // the service's onCreate and in MainActivity's -- to seed EasyVoiceLogger.
-    @JvmStatic
-    fun loggingEnabled(settings: Preferences): Boolean = (settings[booleanPreferencesKey("logging_enabled")] ?: false)
-    @JvmStatic
-    fun persistLogging(ctx: Context, on: Boolean) = writeLater(ctx) { it[booleanPreferencesKey("logging_enabled")] = on }
-    // The newest process-exit record the service has already written to the log
-    // (EasyVoiceTtsService.logRecentExits), so each one is written once.
-    @JvmStatic
-    fun lastExitLogged(ctx: Context): Long = (prefs(ctx)[longPreferencesKey("last_exit_logged")] ?: 0L)
-    @JvmStatic
-    fun persistLastExitLogged(ctx: Context, at: Long) = writeLater(ctx) { it[longPreferencesKey("last_exit_logged")] = at }
     // Load the statics ONLY if this process has never loaded them.
     //
     // AutoTTS has one settings screen, NewSettingsActivity, and it both loads
@@ -989,7 +970,6 @@ object LangStore {
         loadModeLangs(settings)
         loadMode(ctx, settings)
         loadFlags(ctx, settings)
-        EasyVoiceLogger.setLoggingEnabled(loggingEnabled(settings))
     }
     // A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED
     // (2026-12-16, found by recreating every screen in a fresh process). Android
@@ -1585,13 +1565,11 @@ object LangStore {
     // every language before the match is gone with the walk.
     @JvmStatic
     fun engineFor(lang: String, modeInt: Int): String {
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "getEngine4Language " + lang }
         if (modeInt == 3) return EngineFinder.builtInEngine
         var found = false; var disabled = false; var pkg = ""
         synchronized(languages) { indexed().byIso3[lang]?.get(0)?.let { found = true; disabled = it.disabled; pkg = it.enginePkg } }
-        if (!found) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res ''" }; return "" }
-        if (disabled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res1 Disable" }; return "Disable" }
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " res " + pkg }
+        if (!found) { return "" }
+        if (disabled) { return "Disable" }
         return pkg
     }
     // The sliders of a language: its first entry's, else 100.

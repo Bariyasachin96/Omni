@@ -27,7 +27,7 @@ python3 "$HERE/gen.py" "$WORK/old.kt" "$ROOT/$SVC" "$HERE/Driver.kt" "$WORK/Chec
 # runs it, so it follows the JVM in use unless EV_JVM_TARGET says otherwise (this
 # box has an 11 runtime, and a harness that cannot run is not a check).
 JVM_TARGET=${EV_JVM_TARGET:-17}
-"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -jvm-target "$JVM_TARGET" -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" -nowarn -jvm-target "$JVM_TARGET" -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

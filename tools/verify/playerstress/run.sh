@@ -62,8 +62,7 @@ cp "$ROOT/tools/verify/inappplayer/Fakes.kt" "$HERE/Stress.kt" "$WORK/"
 # by hand. The package line is stripped from the copy because this harness compiles in the default package:
 # with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
 # gen.py strips the same line from IsoCodes for the same reason.
-sed 's/^package com\.sachinbaria\.easyvoice$//' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/SynthTrace.kt" > "$WORK/SynthTrace.kt"
-"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn "$WORK/Fakes.kt" "$WORK/Player.kt" "$WORK/Stress.kt" "$WORK/SynthTrace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" -nowarn "$WORK/Fakes.kt" "$WORK/Player.kt" "$WORK/Stress.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0

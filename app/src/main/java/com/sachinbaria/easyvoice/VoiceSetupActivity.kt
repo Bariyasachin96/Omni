@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -11,13 +10,13 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +40,7 @@ class VoiceSetupActivity : EvActivity() {
         AudioFocus.Sentence(
             say = { text ->
                 try { testTts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test") }
-                catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test again: " + ex.toString()) }
+                catch (ex: Exception) {}
             },
             stop = { try { testTts?.stop() } catch (_: Exception) { } },
             inFront = { inFront }
@@ -83,7 +82,6 @@ class VoiceSetupActivity : EvActivity() {
         super.onCreate(savedInstanceState)
         // The screen's own opening line: the activity callbacks say an activity
         // started, this says which screen of the app it is.
-        Trace.note(Trace.UI, "screen.open") { "name=VoiceSetup restored=" + (savedInstanceState != null) }
         // This screen persists in onPause, so it must not run with unloaded
         // statics: Android can restore it alone into a fresh process. No-op
         // whenever anything is already loaded -- see LangStore.ensureLoaded.
@@ -103,7 +101,7 @@ class VoiceSetupActivity : EvActivity() {
         // service reads the same request: readerAsksAccessibility sees these, so
         // the "force" switch no longer has to stand in for them.
         try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
-        catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
+        catch (ex: Exception) {}
         // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, and it is given back on
         // every ending -- done, error, or this screen leaving -- because a request
         // that outlives its sound keeps the next app's music ducked.
@@ -118,7 +116,7 @@ class VoiceSetupActivity : EvActivity() {
                 // audio is given back by whoever stopped it.
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { sentence.finished() }
             })
-        } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client listener: " + ex.toString()) }
+        } catch (ex: Exception) {}
         sampleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
@@ -135,7 +133,6 @@ class VoiceSetupActivity : EvActivity() {
             val offered = if (result.resultCode != android.speech.tts.TextToSpeech.LANG_AVAILABLE) null
                 else try { result.data?.getStringExtra(android.speech.tts.TextToSpeech.Engine.EXTRA_SAMPLE_TEXT) } catch (_: Throwable) { null }
             val text = offered?.takeIf { locale == null || EngineSample.fitsLanguage(it, locale) }
-            if (offered != null && text == null) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Sample from " + key + " is not in " + locale + "'s script -- using the built-in one" }
             // "" is written on EVERY answered launch, including a null one, so a
             // declining engine is asked once and never again. Only a launch that
             // never happened leaves the key absent.

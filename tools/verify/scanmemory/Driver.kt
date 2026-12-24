@@ -13,7 +13,11 @@ fun main(args: Array<String>) {
     fun same(a: ScanMemory.Saved, b: ScanMemory.Saved?): Boolean = b != null && a.engines == b.engines &&
         a.groups.size == b.groups.size && a.groups.indices.all { i -> val x = a.groups[i]; val y = b.groups[i]
             x.pkg == y.pkg && x.engineName == y.engineName && x.locale == y.locale && x.variants == y.variants } &&
-        a.voices.keys.toList() == b.voices.keys.toList() && a.voices.all { (k, v) -> b.voices[k] == v }
+        a.voices.keys.toList() == b.voices.keys.toList() && a.voices.all { (k, v) -> b.voices[k] == v } &&
+        // THE TWO KEYS ADDED WITH THE LOGGING'S REMOVAL (2026-12-24). Without these
+        // two clauses a key dropped from encode or decode round-trips silently:
+        // both sides default to empty and every other field still matches.
+        a.unread == b.unread && a.bounds == b.bounds
     fun roundTrip(saved: ScanMemory.Saved, what: String) {
         checked++
         val text = try { ScanMemory.encode(saved) } catch (ex: Throwable) { fail("$what: encode threw $ex"); return }
@@ -54,6 +58,15 @@ fun main(args: Array<String>) {
         }
         roundTrip(ScanMemory.Saved(engines, groups, voices), "random scan $k")
     }
+    // 3b. the scan's own read outcomes: which engines it could not read, and which
+    // engine the platform bound us to instead. Both are read off the device by
+    // tools/ci/engine-scenarios.sh now that the log they came from is gone, so a
+    // key that stopped surviving the round trip would make that assertion lie.
+    roundTrip(ScanMemory.Saved(listOf("com.a", "com.b"), emptyList(), emptyMap(),
+        unread = listOf("com.b"), bounds = mapOf("com.b" to ("com.google.android.tts" to "bound"))),
+        "unread and bounds")
+    roundTrip(ScanMemory.Saved(listOf("com.a"), emptyList(), emptyMap(),
+        unread = listOf("com.a"), bounds = mapOf("com.a" to ("" to "system"))), "unread only, no bound engine")
     // 4. what this build did not write: null, never a throw
     val good = ScanMemory.encode(ScanMemory.Saved(listOf("com.e"), listOf(ScanMemory.Group("com.e", "E", Locale("hi", "IN"), listOf("v"))),
         mapOf("com.e" to listOf(ScanMemory.SavedVoice("v", Locale("hi", "IN"), 400, 100, false)))))

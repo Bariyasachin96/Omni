@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 
 import android.content.Context
 import android.os.Build
@@ -331,7 +330,6 @@ object PiperVoices {
                 if (voices.isEmpty()) throw IOException("the voice list is empty")
                 catalogFlow.value = voices
             } catch (ex: Exception) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice list: " + ex.toString())
                 catalogFailedFlow.value = true
             }
         }
@@ -416,7 +414,6 @@ object PiperVoices {
                 if (downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)) return@synchronized
                 val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
                 dir.deleteRecursively()
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
             }
         }
     }
@@ -548,18 +545,11 @@ object PiperVoices {
             // The catalogue offers more voices than the phone can speak, and the
             // difference has been invisible: the download simply did not finish.
             // Every value here is read at this call.
-            Trace.note(Trace.ENG, "voice.download.start") {
-                "voice=" + voice.key + " size=" + voice.downloadSize + " dir=" + dir.name +
-                    " config=" + (voice.config != null) + " model=" + (voice.model != null)
-            }
             try {
                 val config = voice.config ?: throw IOException("no config")
                 val model = voice.model ?: throw IOException("no model")
                 dir.mkdirs()
                 if (!roomFor(ctx, voice.downloadSize)) {
-                    Trace.warn(Trace.ENG, "voice.download.failed") {
-                        "voice=" + voice.key + " why=no_storage_room needed=" + voice.downloadSize
-                    }
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_storage) }
                     dir.deleteRecursively()
                     return@launch
@@ -610,7 +600,6 @@ object PiperVoices {
                 val tmp = File(dir, "voice.json.part")
                 tmp.writeText(voice.entry.toString())
                 if (!tmp.renameTo(markerFile(ctx, voice.key))) throw IOException("could not finish " + voice.key)
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice downloaded: " + voice.key }
                 changed(ctx)
                 // Split for streaming now, before its first word (PiperEngine).
                 PiperEngine.prepare(ctx, voice.key)
@@ -618,14 +607,10 @@ object PiperVoices {
                 dir.deleteRecursively()
                 throw ex
             } catch (ex: Exception) {
-                Trace.failure(Trace.ENG, "voice.download.failed", ex) {
-                    "voice=" + voice.key + " why=exception"
-                }
                 dir.deleteRecursively()
                 // Cancel closed the connection under a read (cancel): the read's
                 // IOException is the Cancel, not a failed download.
                 if (!isActive) return@launch
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " download failed: " + ex.toString())
                 failuresFlow.update { it + (voice.key to when {
                     ex is BadFileException -> R.string.piper_failed_damaged
                     noSpace(ex) -> R.string.piper_failed_storage
@@ -706,8 +691,7 @@ object PiperVoices {
         val ctx = context.applicationContext
         PiperEngine.forget(key) {
             try { voiceDir(ctx, key).deleteRecursively() }
-            catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " delete: " + ex.toString()) }
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice deleted: " + key }
+            catch (ex: Throwable) {}
             changed(ctx)
         }
     }
@@ -733,9 +717,6 @@ object PiperVoices {
         try {
             kotlin.coroutines.coroutineContext.ensureActive()
             answered(conn, url)
-            Trace.event(Trace.ENG, "voice.fetch") {
-                "voice=" + key + " path=" + info.path + " published=" + info.size + " url=" + url
-            }
             // The platform's DigestInputStream feeds the digest as the bytes pass
             // (2026-12-11; a digest.update of our own did it in this loop). The
             // loop itself stays: it honours Cancel and reports the progress.
@@ -771,10 +752,6 @@ object PiperVoices {
             throw BadFileException(info.path + ": " + received + " bytes, " + digest.algorithm + " " + hash)
         }
         if (!part.renameTo(dest)) { part.delete(); throw IOException("could not save " + dest.name) }
-        Trace.note(Trace.ENG, "voice.fetch.done") {
-            "voice=" + key + " path=" + info.path + " received=" + received + " published=" + info.size +
-                " hash=" + hash + " saved=" + dest.name
-        }
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
     }
 
@@ -852,7 +829,6 @@ object PiperVoices {
                 if (markerFile(ctx, voice.key).isFile) continue
                 if (model.length() > modelInfo.size) java.io.RandomAccessFile(model, "rw").use { it.setLength(modelInfo.size) }
                 if (!matches(config, configInfo) || !matches(model, modelInfo)) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " from sherpa-onnx does not check: not taken")
                     continue
                 }
                 val target = voiceDir(ctx, voice.key)
@@ -863,9 +839,7 @@ object PiperVoices {
                 tmp.writeText(entry.toString())
                 if (!tmp.renameTo(markerFile(ctx, voice.key))) { target.deleteRecursively(); continue }
                 adopted++
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + voice.key + " taken back from sherpa-onnx's folder" }
             } catch (ex: Exception) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice from sherpa-onnx " + dir.name + ": " + ex.toString())
             }
         }
         if (adopted > 0) changed(ctx)
