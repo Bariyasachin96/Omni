@@ -105,7 +105,14 @@ run() {
     local names
     names=$(grep -E '^  [A-Za-z0-9_.-]+:' "$log" | sed 's/^  //; s/:.*//' | sort -u | tr '\n' ',' | sed 's/,$//')
     if [ -z "$names" ]; then
-      echo "HARNESS CASES: audioemit api$sdk${neg:+ ($neg)}: (none named - its failures printed nothing this pattern reads)"
+      # AND WHEN NOTHING IS NAMED, SAY WHAT THE LOG'S LAST LINE WAS (2026-12-25, run 51660104995). The fallback above was
+      # right to refuse to print nothing, but on the runner it printed "(none named...)" and stopped there, so the red said
+      # the measurement failed in a way that named no case and gave no reason - the same silence one layer along. A failure
+      # that names no case is a failure before the comparison (a crash, a missing fixture, an environment fault), and its
+      # last line is where that shows.
+      local tail_line
+      tail_line=$(grep -v '^[[:space:]]*$' "$log" | tail -1 | cut -c1-300)
+      echo "HARNESS CASES: audioemit api$sdk${neg:+ ($neg)}: (none named - its failures printed nothing this pattern reads; its last line: ${tail_line:-(nothing)})"
     else
       echo "HARNESS CASES: audioemit api$sdk${neg:+ ($neg)}: $names"
     fi
