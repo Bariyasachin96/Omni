@@ -13,6 +13,21 @@ package android.net
 // a voice's key (letters, digits, "-", "_", "."), and its form encoding differs from Android's only in the
 // space, which a key never has.
 class Uri private constructor(private val text: String) {
+    // THE SCHEME, BECAUSE THE APP ASKS FOR IT (2026-12-24). PiperVoices.Voice.url now decides whether a preview
+    // path is already an address by asking `it.toUri().scheme == "https"`, and this stand-in only knew how to
+    // build and print - so the lifted code did not compile and the whole catalogue harness went red with
+    // "unresolved reference 'scheme' on receiver of type 'Uri'". Android's own rule: the scheme is what precedes
+    // the first ':' when that part is a legal scheme (a letter first, then letters, digits, '+', '-' or '.'), and
+    // it is lower-cased; a relative path has none. That is the whole of what the app asks of it.
+    val scheme: String?
+        get() {
+            val i = text.indexOf(':')
+            if (i <= 0) return null
+            val s = text.substring(0, i)
+            if (!s[0].isLetter()) return null
+            if (!s.all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }) return null
+            return s.lowercase()
+        }
     fun buildUpon(): Builder = Builder(text)
     override fun toString(): String = text
 
