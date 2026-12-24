@@ -36,16 +36,23 @@ elif neg == "nocancel":
     t = t.replace("private fun dead(item: Item) = stopped(item.order) || item.cancelled", "private fun dead(item: Item) = stopped(item.order)", 1)
 elif neg == "nofailflush":
     # a failed chunk's sound goes on
-    t = t.replace("        if (playing === item) dropTrackContent()\n        forget(item)\n        item.listener.onError(item.id, code)", "        forget(item)\n        item.listener.onError(item.id, code)", 1)
+    # THE TRACE LINE MOVED BETWEEN THE TWO IT USED TO SIT BETWEEN (2026-12-24): the replacement no longer matched,
+    # and a negative that changes nothing is a control that is not controlling - the guard below said so, which is
+    # how this was found. The mutation is the same one: the failed chunk's sound goes on.
+    t = t.replace("        if (playing === item) dropTrackContent()\n        reportTrace(\"failed\")\n        forget(item)\n        item.listener.onError(item.id, code)", "        reportTrace(\"failed\")\n        forget(item)\n        item.listener.onError(item.id, code)", 1)
 elif neg == "nobroken":
     # the rest of a chunk whose playback failed is played after all
-    t = t.replace("        if (item in broken) return\n", "", 1)
+    # THE GUARD GREW A BODY (2026-12-24): it now also un-counts the frames it refuses, so the one-line removal this
+    # used to do matched nothing and the control had stopped controlling (the guard below is what said so).
+    t = t.replace("        if (item in broken) { queued(-pcm.size.toLong()); return }\n", "", 1)
 elif neg == "pad31":
-    # silence added on Android 12 too
-    t = t.replace("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n                    lowered", "if (false) {\n                    lowered", 1)
+    # silence added on Android 12 too: the fill is no longer kept below S, it happens everywhere
+    t = t.replace("if (playFrames < capacity && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {",
+                  "if (playFrames < capacity) {", 1)
 elif neg == "norate":
-    # a voice of another rate makes a new track
-    t = t.replace("held.bufferCapacityInFrames >= bufferFrames(rate) && held.setPlaybackRate(rate) == AudioTrack.SUCCESS", "false", 1)
+    # a voice of ANOTHER RATE keeps the track it finds: the pair check is what trackFor makes its decision on now
+    # (2026-12-24 - the old mutation named setPlaybackRate, which this player no longer calls)
+    t = t.replace("trackRate == rate && trackAttributes == attributes", "true", 1)
 elif neg == "sametrack":
     # a track is remade for a pair it already has: the churn the old count cap was reaching for
     t = t.replace("trackRate == rate && trackAttributes == attributes", "false", 1)

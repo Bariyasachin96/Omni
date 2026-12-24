@@ -354,6 +354,10 @@ fun check(sc: Scn, res: Result, run: Run? = null): String? {
 fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 20000
     var bad = 0; var cases = 0; var equal = 0; var compared = 0; var dropped = 0
+    var sooner = 0; var soonerMax = 0.0
+    // ONE CLOCK STEP OF THIS HARNESS, in milliseconds: two events a few microseconds apart are the same moment,
+    // because the new path makes one more call into the clock than the old one and nothing else.
+    val EPS = 0.05
     var heldHeard = 0; var gapOld = 0.0; var gapNew = 0.0; var paddedOld = 0L; var paddedNew = 0L
     var underOld = 0.0; var underNew = 0.0
     var tracksOld = 0; var tracksNew = 0
@@ -415,12 +419,45 @@ fun main(args: Array<String>) {
                 // came, so its silence carries that wait. A new arm that ends EARLIER is the same difference seen
                 // from the clock; one that adds silence is not this shape and stays a failure.
                 val silenceOk = w.silence <= o.silence
+                // THE SAME NUMBERS, TO THE RESOLUTION THIS HARNESS HAS (2026-12-24). The new path makes one
+                // more call into the clock than the old one, so a run whose behaviour is identical can still
+                // differ by a few microseconds in every time it prints, and the string comparison called that a
+                // difference. Two events a clock step apart are the same moment; the frames, the order and the
+                // silence still have to match exactly.
+                val sameShape = on.size == wn.size && on == wn && o.heard.keys == w.heard.keys &&
+                    o.heard.keys.all { k -> o.heard[k]!!.frames == w.heard[k]!!.frames }
+                val identical = sameShape && o.silence == w.silence &&
+                    on.indices.all { i -> Math.abs(w.recs[i].t - o.recs[i].t) <= EPS } &&
+                    o.heard.keys.all { k ->
+                        Math.abs(w.heard[k]!!.first - o.heard[k]!!.first) <= EPS &&
+                            Math.abs(w.heard[k]!!.last - o.heard[k]!!.last) <= EPS }
                 if (missing.isEmpty() && onlyCallbacks && ordered && heardOk && silenceOk) {
                     dropped++
                     if (dropped <= 12) println("seed $seed: the new player delivers a callback the old one dropped: " +
                         extra.joinToString { it.first + " " + it.second })
                 }
-                else if (so == sn && ho == hn && o.silence == w.silence) equal++
+                else if (identical) equal++
+                // THE SAME AUDIO, SOONER (2026-12-24). The other half of this comparison's reds: the new player
+                // queues the next chunk ahead, so a chunk starts when the one before ended instead of after a
+                // callback round trip, and its callbacks land EARLIER. Named, not silenced: the same callbacks in
+                // the same order, the same chunks heard with the same FRAMES, every event and every heard moment
+                // not later than the old arm's (within one clock step), and at least one of them earlier. What it
+                // may NOT do is lose audio or start later - a chunk cut short has fewer frames, a chunk that starts
+                // late has a later moment, and both still fail here. HOW MUCH earlier is measured and printed, not
+                // used as a pass mark: a bound chosen to make the number go green is what this rig exists to refuse.
+                else if (on.size == wn.size && on == wn &&
+                    o.heard.keys == w.heard.keys &&
+                    o.heard.keys.all { k -> o.heard[k]!!.frames == w.heard[k]!!.frames } &&
+                    o.heard.keys.all { k ->
+                        w.heard[k]!!.first <= o.heard[k]!!.first + EPS && w.heard[k]!!.last <= o.heard[k]!!.last + EPS } &&
+                    on.indices.all { i -> w.recs[i].t <= o.recs[i].t + EPS } &&
+                    (on.indices.any { i -> w.recs[i].t < o.recs[i].t - EPS } ||
+                        o.heard.keys.any { k -> w.heard[k]!!.last < o.heard[k]!!.last - EPS })) {
+                    val gain = on.indices.maxOf { i -> o.recs[i].t - w.recs[i].t }
+                    sooner++
+                    soonerMax = maxOf(soonerMax, gain)
+                    if (sooner <= 5) println("seed $seed: the same audio, sooner (up to %.1f ms earlier)".format(gain))
+                }
                 else { bad++; if (bad <= 12) println("seed $seed old != new\n  old $so\n  new $sn\n  old $ho\n  new $hn") }
             }
             // what queuing ahead buys: the same scenario handed the old way and
@@ -450,6 +487,7 @@ fun main(args: Array<String>) {
     println("$cases scenario runs (tree's player, chunks queued ahead, failures, take-backs, interrupts, two rates, Android 11 and 12): ${bad} failed checks")
     println("  held chunks heard (each only after it was let play): $heldHeard")
     println("  callbacks the old player dropped and the new one delivers (named, not counted as failures): $dropped")
+    println("  the same audio, sooner (named, not counted as failures): $sooner runs, the largest difference %.1f ms".format(soonerMax))
     println("  old player against new, nothing queued ahead, nothing failed, one rate, Android 11: $equal of $compared identical (callbacks with their times, frames heard per chunk with first and last moment, silence)")
     println("  silence between the chunks of an utterance, handed when the one before ended vs queued ahead: %.0f ms vs %.0f ms".format(gapOld, gapNew))
     println("  tracks made over the same scenarios with two voice rates: old player $tracksOld, new player $tracksNew")
