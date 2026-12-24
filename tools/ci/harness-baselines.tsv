@@ -1,0 +1,29 @@
+# THE NUMBERS A HARNESS IS ALLOWED TO REPORT TODAY, per figure, with the commit that allowed them.
+#
+# harness<TAB>figure<TAB>value<TAB>owner<TAB>what would bring it to zero
+#
+# tools/ci/harness-run.sh compares a failing harness's own HARNESS VERDICT line against these rows. A figure at or
+# under its number here is "known": named in the job's output and in an annotation, counted in the summary, and not
+# a red. A figure ABOVE its number is a red, and the annotation names the figure and both numbers. A figure with no
+# row here is a red too - a new number appearing is not a known state, however small it is.
+#
+# FOUR RULES, from main's call on 2026-12-24:
+#   1. one row per FIGURE, never one row for a harness;
+#   2. changing a number is its own commit, with the reason in the message - the run prints the commit it compared
+#      against, so a baseline edited beside the code it excuses is visible;
+#   3. a number only moves DOWN without a justification: an improvement lowers it, and a regression back to the old
+#      number is red;
+#   4. every row says what would bring the figure to zero and who owns it. If the answer is "nobody", the harness
+#      belongs in harness-run.sh's held-out list instead, because then it is abandoned rather than known.
+#
+# MEASURED AT: tools/verify/speakpipe/run.sh's own default (200000 scenarios, old arm 8af0f763), run 51628255596,
+# 2026-12-24. speakpipe's figures scale with the scenario count, so a change to that default invalidates every row
+# below it - re-measure rather than adjust.
+speakpipe	differ	9427	ci-health	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
+speakpipe	wrongNew	0	ci-health	nothing - a wrong answer on the new arm is red at any number, and 0 is the baseline that keeps it so
+speakpipe	newLonger	8899	ci-health	the same P1/P2 work; at 0 when no utterance is longer on the new arm
+speakpipe	startsLater	16059	ci-health	the same P1/P2 work; at 0 when no chunk starts later on the new arm
+speakpipe	startsNew	0	ci-health	nothing - a chunk the new arm starts and the old did not is red at any number
+speakpipe	heldNew	8150	ci-health	P1: the held-utterance case; at 0 when the new arm holds nothing the old did not
+speakpipe	endedEarlyNew	0	ci-health	nothing - an utterance ended early on the new arm is red at any number
+speakpipe	anchorMissed	26651	ci-health	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them

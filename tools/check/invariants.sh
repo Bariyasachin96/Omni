@@ -1827,6 +1827,24 @@ EOF
   && ok "#64 the notification switch is drawn from the choice, the permission and the refusal" \
   || bad "#64 the notification switch can claim ON without a foreground service: $fail64"
 
+# THE BASELINES ARE PART OF THE GATE, SO THEY ARE CHECKED (2026-12-24). A baseline row is what lets a red stay red
+# without mailing anyone, which makes it the most abusable file in tools/ci: a malformed row could excuse a harness
+# nobody runs, a row with no owner is an excuse with no one behind it, and a row for a harness that has left the
+# push list is a dead number reading as a recorded state. Five fields, a numeric value, an owner, a way to zero,
+# and a harness that is actually on the list.
+if [ -f tools/ci/harness-baselines.tsv ]; then
+  bl_bad=$(awk -F'\t' '/^#/ {next} NF == 0 {next} { if (NF != 5 || $3 !~ /^[0-9]+$/ || $4 == "" || $5 == "") printf "%s ", $1 }' tools/ci/harness-baselines.tsv)
+  pset=$(sed -n 's/^PUSH_SET="\(.*\)"$/\1/p' tools/ci/harness-run.sh)
+  for bl_h in $(awk -F'\t' '!/^#/ && NF { print $1 }' tools/ci/harness-baselines.tsv | sort -u); do
+    printf '%s\n' $pset | grep -qx "$bl_h" || bl_bad="$bl_bad $bl_h(not-on-the-push-list)"
+  done
+  [ -z "$bl_bad" ] \
+    && ok "#65 every baseline row is a figure, a number, an owner and a way to zero, for a harness the push list runs" \
+    || bad "#65 a baseline excuses something it cannot: $(printf '%s' "$bl_bad" | tr -s ' ')"
+else
+  bad "#65 the baseline file tools/ci/harness-baselines.tsv is gone, and harness-run.sh reads it"
+fi
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

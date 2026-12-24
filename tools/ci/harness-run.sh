@@ -81,6 +81,50 @@ TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
 fails=()
+known=()
+# A KNOWN STATE IS A NUMBER THAT CAN MOVE (2026-12-24, main's call, option (b) over holding harnesses out).
+# Four harnesses on this list are red for states no commit closes: speakpipe reports every difference between the
+# two arms as FAIL and the differences that remain are a product question being read, oldnew counts differences
+# nobody has triaged, inapplayer's four reds are documented, audioemit's controls disagree between a developer box
+# and a runner. Holding them out (the prefetch precedent) loses the signal; a recorded baseline keeps it and turns
+# "red" into "these numbers, today". FOUR CONDITIONS, because a baseline is the most abusable thing in this file:
+#   1. per FIGURE, not per harness - speakpipe's verdict is eight numbers and "speakpipe may be red" would let any
+#      of the eight move freely;
+#   2. a baseline change is its own commit with the reason in the message, and this job prints which baseline
+#      commit it compared against, so a number edited in the same commit as the code it excuses is visible;
+#   3. it only moves DOWN without a justification - an improvement lowers the baseline, so a regression back to the
+#      old number is red, and a baseline that is only ever raised is a red that gets quieter over time;
+#   4. every line names what would bring the figure to zero and who owns it. If the answer is "nobody" the harness
+#      belongs in the held-out list instead, because then it is not a known state, it is an abandoned one.
+BASELINES=tools/ci/harness-baselines.tsv
+baseline_for() {  # baseline_for <harness> <figure> -> the recorded value, or nothing
+  [ -f "$BASELINES" ] || return 0
+  awk -F'\t' -v h="$1" -v f="$2" '$1 == h && $2 == f { print $3; exit }' "$BASELINES"
+}
+# known_state <harness> <verdict line>: 0 when EVERY figure the verdict states is at or under its recorded
+# baseline, and 1 otherwise - which includes a figure with no baseline at all, because a new number appearing is
+# not a known state even when it is small. Sets MOVED to say which figure decided it.
+known_state() {
+  local h=$1 line=$2 rest name figs kv f v b
+  MOVED=""
+  [ -f "$BASELINES" ] || { MOVED="no $BASELINES"; return 1; }
+  case "$line" in
+    "HARNESS VERDICT: FAIL "*) rest=${line#HARNESS VERDICT: FAIL } ;;
+    *) MOVED="its verdict line is not a FAIL it can be compared"; return 1 ;;
+  esac
+  name=${rest%% *}
+  [ "$name" = "$h" ] || { MOVED="it names itself $name, not $h"; return 1; }
+  figs=${rest#* }
+  [ "$figs" != "$rest" ] || { MOVED="its verdict states no figures"; return 1; }
+  for kv in $figs; do
+    f=${kv%%=*}; v=${kv#*=}
+    case "$v" in ''|*[!0-9]*) MOVED="$f is not a number ($v)"; return 1 ;; esac
+    b=$(baseline_for "$h" "$f")
+    if [ -z "$b" ]; then MOVED="$f has no baseline"; return 1; fi
+    if [ "$v" -gt "$b" ]; then MOVED="$f is $v, above its baseline $b"; return 1; fi
+  done
+  return 0
+}
 # THE LIST IS PART OF THE RECORD (2026-12-24). A green run that does not say what it ran is a green that could
 # be one harness or ten, and the next person extending the list has nothing to go on. So the SET it took, the
 # COUNT it is about to run, the list itself and the per-harness timeout are printed whether it passes or fails.
@@ -88,6 +132,14 @@ started_all=$SECONDS
 set_names=$(printf '%s\n' $LIST | grep -c . )
 echo "harness run: set=${EV_HARNESS_SET:-push} count=${set_names} timeout=${TIMEOUT}s"
 echo "harness list: $LIST"
+if [ -f "$BASELINES" ]; then
+  # CONDITION 2: the number that is allowed today, and the commit that allowed it. A baseline edited in the same
+  # commit as the code it excuses reads as one change and hides itself; this line makes the two commits visible
+  # side by side in the job's own output.
+  echo "baselines: $BASELINES at $(git log -1 --format=%h -- "$BASELINES" 2>/dev/null || echo 'not in git')"
+else
+  echo "baselines: none ($BASELINES is absent - every red is a red)"
+fi
 
 # DID IT RUN AT ALL (2026-12-24). A harness that cannot build its own tools has NOT failed an assertion, and the
 # two must not read the same: on the first full run a bootstrap miss reported as "FAIL run" would teach everyone
@@ -113,7 +165,10 @@ for h in $LIST; do
     echo "ok           $h in $((SECONDS - started))s: $(printf '%s\n' "$out" | tail -1)"
   else
     code=$?
-    fail=1
+    # NOT `fail=1` HERE (2026-12-24). The flag used to be set the moment the harness exited non-zero, BEFORE its own
+    # verdict was read - so a harness at its recorded baseline was reported "known" and still failed the job, which
+    # is the worst of both: the state is visible and the gate is red anyway. The list of failures is what decides
+    # now, and it is appended only where a failure is actually decided.
     if [ "$code" -eq 124 ]; then
       fails+=("$h: did not finish inside ${TIMEOUT}s")
       echo "FAIL timeout $h (${TIMEOUT}s)"
@@ -143,6 +198,17 @@ for h in $LIST; do
       # what the compile job uses. Build fails: nothing was measured. Build passes and the run still fails: the
       # assertion failed. It costs nothing on a green run because it only runs when something is already red, and
       # its result goes into the annotation so the label is evidence rather than a verdict.
+      # AT ITS RECORDED BASELINE IS NOT GREEN AND IS NOT HIDDEN: it is named on its own line with the numbers, it
+      # is counted in the summary, and it is repeated in the annotation. What it stops doing is mailing a red for a
+      # state no commit closes - which is how a red stops being read (this file's own words, about prefetch).
+      if known_state "$h" "$why"; then
+        known+=("$h: at its recorded baseline ($why)")
+        echo "known        $h after $((SECONDS - started))s: $why"
+        continue
+      fi
+      # A figure that moved is a red, and the annotation says WHICH figure and by how much, because "speakpipe
+      # failed" over eight numbers is the same as saying nothing.
+      [ -n "$MOVED" ] && why="$why [not a known state: $MOVED]"
       build_out=$(EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" 2>&1)
       build_rc=$?
       if [ "$build_rc" -ne 0 ]; then
@@ -162,7 +228,7 @@ if [ "$ran" -eq 0 ]; then
   echo "nothing ran: the list matched no harness, which is a failure and not a pass" >&2
   exit 1
 fi
-summary="$((ran - ${#fails[@]})) of $ran harnesses ran green in $((SECONDS - started_all))s"
+summary="$((ran - ${#fails[@]} - ${#known[@]})) of $ran harnesses ran green, ${#known[@]} at their recorded baseline, ${#fails[@]} red, in $((SECONDS - started_all))s"
 echo "$summary: $LIST"
 # THE COUNT GOES INTO THE ANNOTATION, ON EVERY RUN, PASS OR FAIL (2026-12-24). Two runs of this job were read as
 # "63 of 64 green" and "one red" from an annotation that lists failures only, and the difference between that and
@@ -171,7 +237,14 @@ echo "$summary: $LIST"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   echo "::notice title=harness run: $summary::$summary (set=${EV_HARNESS_SET:-push}, timeout=${TIMEOUT}s)"
 fi
-if [ "$fail" != 0 ]; then
+# THE BASELINE IS READ OUT LOUD ON A GREEN RUN TOO. A job that says "61 of 64 green" and says nothing about the
+# three it excused has hidden the difference between a state someone recorded and a state nobody looked at.
+if [ -n "${GITHUB_ACTIONS:-}" ] && [ "${#known[@]}" -gt 0 ]; then
+  for k in "${known[@]}"; do
+    echo "::notice title=harness run: at its baseline::$k"
+  done
+fi
+if [ "${#fails[@]}" -gt 0 ]; then
   # ONE ANNOTATION PER HARNESS, NOT ONE CONCATENATED MESSAGE. The old form joined every failure into a single
   # message and cut it at 3500 characters, so a run with enough reds would have silently lost the tail of the
   # list - and a truncated list of failures reads exactly like a shorter list of failures.
