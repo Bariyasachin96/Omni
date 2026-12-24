@@ -1694,6 +1694,19 @@ object EngineFinder {
                         "Scan of " + expectedPkg + ": which engine this client is actually on could not be" +
                             " read, so a fallback cannot be ruled out here. Reading it anyway.")
                 }
+                // NOT WHILE ANOTHER ENGINE IS SPEAKING (2026-12-24, his 1215 log): a background read of an engine that
+                // is not the one holding the utterance is exactly the touch that put Google in the state it is in.
+                // This engine is left unread for THIS pass and picked up by the next one (the scan is re-armed by
+                // every change, and by the end of the walk), so nothing is lost but the overlap.
+                val speaking = EasyVoiceTtsService.speakingNowForScan
+                if (speaking != null && speaking != pkg) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + ": left unread, " + speaking +
+                        " is speaking right now -- an engine is not read while another one holds the utterance")
+                    takeOver()
+                    release()
+                    scanNextEngine()
+                    return
+                }
                 // THE TIMEOUT STAYS ARMED while the engine is read: a wedged engine
                 // answers getVoices never, and the walk must still move on.
                 try {

@@ -463,6 +463,9 @@ class XSvc(val run: Run) : Svc {
     val mainHandler = SimHandler(SerialQueue(run, run.sc.mainHop).also { mainQ = it })
     val speakHandler = SimHandler(SerialQueue(run, 0.3, true))
     val enginePool = ArrayList<EngineWrapper>()
+    // the mirror the release reads (2026-12-24), and the app's companion constant
+    @Volatile var speakingPkgField: String? = null
+    companion object { const val FAILED_BUILDS_MAX = 3 }
     @Volatile var engineIndex = -1
     val mayAwaitEngine = ThreadLocal<Boolean>()
     val syncLock = Object()

@@ -57,6 +57,7 @@ class Svc {
     val FAIL_SPEAK = 2
     var modeInt = 4
     val enginePool = ArrayList<EngineWrapper>()
+    @Volatile var speakingPkgField: String? = null
     // WHAT THE RELEASE TOUCHES (2026-12-24): the service we started, the component we resolved, the binding we
     // hold, and the call that stops a started service. The release is lifted whole into this harness, so these
     // are the only fakes it needs - and `stops` is how a scenario sees that it fired.
@@ -105,6 +106,7 @@ class Svc {
         // THE FAILED EPISODE (2026-12-24): the app's fields, in the fake, because the lifted release and the lifted
         // refusal read them. FAILED_BUILDS_MAX is the app's companion constant, restated below.
         @Volatile var failedBuilds: Int = 0
+        @Volatile var releaseWanted: Boolean = false
         @Volatile var wedged: Boolean = false
         var processGone = false
         var refusedLocale: String? = null

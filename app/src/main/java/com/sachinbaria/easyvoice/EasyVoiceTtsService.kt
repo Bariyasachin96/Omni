@@ -243,7 +243,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // speakingPkg names the engine currently holding the utterance, so the
     // connection callback can tell "the engine I am waiting on died" from "some
     // other engine in the pool died". Cleared when the utterance ends.
-    @Volatile private var speakingPkg: String? = null
+    // WHO IS SPEAKING, MIRRORED FOR THE SCAN (2026-12-24). The scan must not read an engine while another one holds
+    // the utterance, and speakingPkg is an instance field. One property, so every existing assignment keeps working
+    // and there is exactly one place that can forget to mirror it.
+    @Volatile private var speakingPkgField: String? = null
+    private var speakingPkg: String?
+        get() = speakingPkgField
+        set(value) { speakingPkgField = value; speakingNowForScan = value }
     // The utterance (its generation) that has a Piper chunk queued ahead of its
     // turn -- behind a chunk of any engine, which speakingPkg names (2026-12-08,
     // queuePiperAhead). Written under syncLock with the commit, read by onStop
@@ -365,6 +371,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return true
     }
     private fun endSynthesis(callback: SynthesisCallback?, n: String) {
+        // A RELEASE THAT WAITED FOR THIS SENTENCE (2026-12-24, see releaseHeldEngine).
+        try {
+            for (w in ArrayList(enginePool)) {
+                if (!w.releaseWanted) continue
+                w.releaseWanted = false
+                releaseHeldEngine(w.rawPkg, "released now that its sentence has ended")
+            }
+        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred release: " + ex.toString()) }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
         if (callback?.hasFinished() == false) callback.done()
@@ -608,6 +622,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 SPOKE (onStart). At FAILED_BUILDS_MAX the engine is marked `wedged` and the language is
         //                 spoken on another engine instead, which is TalkBack's own answer (MAX_TTS_FAILURES, then
         //                 move the failed engine to the back of the list). Counted from events, never from a clock.
+        @Volatile var releaseWanted: Boolean = false
         @Volatile var failedBuilds: Int = 0
         @Volatile var wedged: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
@@ -1071,6 +1086,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of the client we hold for it, so" +
             " the system can build the engine fresh: no service of ours is started and no binding of ours is made" +
             " (2026-12-24), and a new client is the only thing that asks for an engine")
+        // THE ENGINE THAT IS SPEAKING IS RELEASED WHEN THE SENTENCE ENDS (2026-12-24, his "mTTSIndex refers null tts").
+        // Shutting a client while the utterance that is using it is still running left the utterance holding a null
+        // client a moment later. The release is remembered instead, and endSynthesis performs it.
+        val speakingNow = speakingPkgField
+        if (speakingNow != null && isSameEnginePkg(speakingNow, pkg)) {
+            for (w in ArrayList(enginePool)) if (w.rawPkg == pkg) w.releaseWanted = true
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- it is holding the utterance, so it is" +
+                " released when that sentence ends rather than under it")
+            return true
+        }
         // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
         for (w in ArrayList(enginePool)) {
             if (w.rawPkg != pkg) continue
@@ -6267,6 +6292,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     companion object {
         // THREE CLIENTS THAT CANNOT ANSWER IS AN ENGINE THAT IS WEDGED (2026-12-24, TalkBack's MAX_TTS_FAILURES).
         private const val FAILED_BUILDS_MAX = 3
+        // Read by EngineFinder's scan: which engine is holding the utterance right now, or null. Written only by
+        // speakingPkg's setter above.
+        @Volatile @JvmStatic var speakingNowForScan: String? = null
         // THE RUNNING SERVICE, WEAKLY, for the settings scan (EngineFinder, same
         // process): it reads engines through our live clients, hands their voices
         // over, reports a live client that does not answer, and says when it has

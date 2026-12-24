@@ -82,9 +82,15 @@ def lift(path, cls):
     # an utterance's callback is finished by startAndFinish (refs before
     # 2026-10-14, which also STARTED it) or by finishCallback (done() alone)
     end_fn = "finishCallback" if "    private fun finishCallback(" in t else "startAndFinish"
+    # releaseHeldEngine is lifted for the NEW arm only: endSynthesis performs a deferred release since 2026-12-24.
+    # The old arm's copy stops an engine service; the fake driver has no such thing, and the new copy no longer does.
+    def lifted(name):
+        if name == "releaseHeldEngine" and "val started = engineServicesStarted.remove(pkg)" in t:
+            return ""
+        return fun(t, "    private fun " + name + "(")
     funs = [fun(t, "    private fun startCallback("), fun(t, "    private fun " + end_fn + "("),
             fun(t, "    private fun endSynthesis("), fun(t, "    private fun unlockSynthesis("),
-            fun(t, "    private fun onEngineProcessGone("), fun(t, "    override fun onStop() {"),
+            fun(t, "    private fun onEngineProcessGone("), lifted("releaseHeldEngine"), fun(t, "    override fun onStop() {"),
             fun(t, "    inner class EngineWrapper(")]
     # writeToCallback is where the sound actually reaches the callback (2026-12-23):
     # the loop calls it, and it is the function whose 100% branch the volume change
