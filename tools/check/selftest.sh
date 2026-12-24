@@ -378,6 +378,8 @@ run "#12 grow build.yml past the ceiling" "#12" \
     "head -c 500000 /dev/zero | tr '\\0' '#' >> .github/workflows/build.yml"
 run "put a CLD3 source back in CMakeLists" "a CLD3/protobuf build input" \
     "sed -i 's|    \${CLD2_DIR}/cldutil.cc|    \${CLD3_DIR}/nnet_language_identifier.cc\\n    \${CLD2_DIR}/cldutil.cc|' app/src/main/cpp/CMakeLists.txt"
+run "#60 a keep/release decision reads the scan's saved list" "#60" \
+    "sed -i 's/^        wrapper.answered = answered\$/        wrapper.answered = answered; if (EngineFinder.knownVoices.isEmpty()) return false/' $K/EasyVoiceTtsService.kt"
 echo
 [ "$fail" = 0 ] && echo "EVERY CHECK FIRES" || echo "AT LEAST ONE CHECK IS ASLEEP"
 exit $fail

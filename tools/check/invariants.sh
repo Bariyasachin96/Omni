@@ -1499,6 +1499,47 @@ else
   echo "$copies" | sed 's/^/        /'
 fi
 
+# --- 60. the scan's saved lists are DATA, never proof that an engine is alive (owner, 2026-12-24) -----
+# The owner's design, in his words: read the engines when one is installed, updated or removed, keep the whole
+# picture from that moment, and never read it back as evidence that an engine is alive. The decisions that KEEP,
+# RELEASE or RESTORE a client are a closed set, so the rule is mechanical: not one of them may mention any of the
+# scan's lists. What those lists are for is elsewhere and is allowed - which voice NAME to try (loadVoiceImpl,
+# loadVoiceDedicated), which engine a language was set up on (LangStore.engineFor), the language list and every
+# screen - because each of those ends in a call the engine itself answers. EngineWrapper.answered is the only
+# thing in this file that counts as an answer: a voice list, or a setLanguage SUCCESS.
+fail60=$(python3 - <<'EOF'
+import re
+svc = open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read()
+svc = "\n".join(re.sub(r"//.*", "", l) for l in svc.split("\n"))
+def body(name):
+    m = re.search(r"^[ \t]*(?:private )?fun " + name + r"\(", svc, re.M)
+    if not m: return None
+    j = svc.index("{", m.start()); d = 0
+    while True:
+        c = svc[j]
+        if c == "{": d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0: return svc[m.start():j+1]
+        j += 1
+LISTS = ("lastScanVoices", "lastScanEngines", "knownVoices", "knownVoice(", "knownDefaultVoice(",
+         "defaultVoiceNames", "voiceList", "ScanMemory")
+DECIDERS = ("restoreEngineMain", "releaseHeldEngine", "releasedEngineRefusesRebuild", "clientIsDead",
+            "setLanguageFailed", "setVoiceFailed", "clientListsNoVoices", "speakRefused", "onEngineProcessGone",
+            "recoverEngineNotReadyMain", "afterStartupFailure")
+fails = []
+for n in DECIDERS:
+    b = body(n)
+    if b is None: fails.append(n + " not found"); continue
+    for name in LISTS:
+        if name in b: fails.append(n + " reads " + name)
+print("; ".join(fails))
+EOF
+) || fail60="the check itself did not run (python exited non-zero)"
+[ -z "$fail60" ] \
+  && ok "#60 the scan's saved lists are data: no keep/release/restore decision reads them" \
+  || bad "#60 a saved list is treated as evidence of a live engine: $fail60"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

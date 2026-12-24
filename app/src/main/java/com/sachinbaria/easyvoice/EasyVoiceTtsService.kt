@@ -2382,6 +2382,55 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                     // THE POOL CHANGED, SO THE BINDINGS FOLLOW IT - one decision, after the loop, instead of
                     // one bind per engine it happened to add.
+                    //
+                    // AND IT FOLLOWS THE SCAN IN THE OTHER DIRECTION TOO (owner, 2026-12-24). The loop above only
+                    // ADDS: an engine uninstalled while this process lived kept its wrapper for the rest of the
+                    // process, client and all, so a language still configured on it asked a package that is not
+                    // there on every utterance -- setLanguage -2, a restore, a bind that cannot connect, the 30 s
+                    // watchdog -- until the process died. The scan already knows which engines are gone: it drops
+                    // them from lastScanEngines and moves their languages to another engine (repointUninstalled),
+                    // and persistEngines has just replaced engineList with what it kept. So the pool is told the
+                    // same thing, once, when that result is applied.
+                    //
+                    // MARKED, NOT REMOVED. engineIndex and walkList are indexes into this list, and dropping an
+                    // entry would move every engine after it; `notInstalled` is the flag restoreEngine already
+                    // refuses on, and rearmRestore clears it the moment an event says the engine is back (an
+                    // install, a package change, Easy Voice being chosen).
+                    //
+                    // AND ONLY ON A LIST THAT NAMED SOMETHING: an applied scan that lists no engine at all is the
+                    // floor's own last word (see publishScan), and reading it as "every engine is gone" would
+                    // release the whole pool.
+                    if (EngineFinder.lastScanEngines.isNotEmpty()) {
+                        val kept = HashSet(EngineFinder.lastScanEngines)
+                        for (wrapper in ArrayList(enginePool)) {
+                            if (wrapper.rawPkg == packageName || EngineFinder.isSelfEngine(wrapper.rawPkg)) continue
+                            if (InAppVoices.isInApp(wrapper.rawPkg)) continue
+                            if (wrapper.rawPkg in kept) {
+                                // Listed again: whatever made it "not installed" is over. Nothing is restored
+                                // here -- a language that needs it asks, and an install event re-arms it.
+                                if (wrapper.notInstalled) {
+                                    wrapper.notInstalled = false
+                                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is in the scan again --" +
+                                        " the engine is installed, so it may be asked for a client again")
+                                }
+                                continue
+                            }
+                            if (wrapper.notInstalled) continue
+                            // AND ONLY WHEN THE PACKAGE MANAGER AGREES (2026-12-24): a scan can leave an engine out
+                            // for a moment (mid-update it is briefly not a TTS service, and publishScan already
+                            // adds those back), and taking a live engine's client away on the strength of one
+                            // omission is how a language goes silent for no reason. The scan says which engines it
+                            // kept; the package manager says whether the package is really gone.
+                            if (EngineFinder.isInstalled(this@EasyVoiceTtsService, wrapper.rawPkg)) continue
+                            wrapper.notInstalled = true
+                            try { wrapper.stop() } catch (_: Throwable) {}
+                            try { wrapper.shutdown() } catch (_: Throwable) {}
+                            wrapper.tts = null; wrapper.forgetClientState(); wrapper.state = -1
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is not in the scan any more --" +
+                                " the engine is gone, so its client is released and it is not asked again until an" +
+                                " install says it is back")
+                        }
+                    }
                 }
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onScanFinished: " + ex.toString())

@@ -3059,3 +3059,60 @@ will be read as evidence for the wrong explanation.
 
 **No check of its own:** this one is read, not grepped. The greppable half of it is already enforced where it can be --
 #32 keeps `.voices` inside three named functions, and #50 keeps a comment from being counted as a publish.
+
+## 71. The scan's saved lists are data, never proof that an engine is alive
+
+Owner, 2026-12-24, answering the question of when an engine's voices should be read: *"not every time. When the
+application is installed or updated, at that time getVoices scanning should start. And all the voices, getLanguages and
+getVoices, everything, engine everything, collect it and set it."* And, in the same breath, the rule that keeps it
+safe: the result is something to work FROM, never evidence that an engine is alive.
+
+**What reads the engines, and when.** One scan (`EngineFinder.runScan`), one way into it (`scanIfOwed`), and three
+kinds of trigger, none of them a clock:
+
+- **Easy Voice itself updated.** `AppUpdatedReceiver` (manifest, `ACTION_MY_PACKAGE_REPLACED`, not exported) ->
+  `EasyVoiceTtsService.afterAppUpdated` -> `recallWhenBound` -> the process starts -> the startup walk ends ->
+  `startupScan` asks for the scan. The update killed the process, so the process-start change is owed as well; it is
+  the same one scan.
+- **A TTS engine added or replaced.** `EngineFinder.packageReceiver`, registered at runtime on the APPLICATION context
+  (so it lives as long as the process, not as long as a service is bound) in `watchPackages`, for
+  `ACTION_PACKAGE_ADDED`, `ACTION_PACKAGE_REPLACED`, `ACTION_PACKAGE_CHANGED` and `ACTION_PACKAGE_REMOVED` with the
+  `package` data scheme, `RECEIVER_NOT_EXPORTED` -- which still receives system broadcasts (AOSP
+  `ActivityManager.checkComponentPermission`: "Root, system server get to do everything"). An engine package is
+  `engineChanged` -> `changeSeq++` -> `scanIfOwed`.
+- **A TTS engine removed.** The same receiver: a removal that is not a replace, of a package this process has in
+  `lastScanEngines` or in the pool. The scan then drops it (`gone`), keeps no voices for it, and moves the languages
+  configured on it to an engine that is there (`repointUninstalled`).
+
+An engine's own voice data being installed (`ACTION_TTS_DATA_INSTALLED`) is a fourth event, but it is not a package
+event: it is the platform saying the voices inside an engine changed, and the service's receiver numbers it the same
+way.
+
+**One scan, not two.** Every trigger only NUMBERS a change (`changeSeq`); a scan covers every change numbered before
+it started (`coveredSeq`), one scan runs at a time (`scanRunning`), and a change that arrives during a scan is asked
+for again when that scan's result is applied. So two events for one update collapse into one scan by construction, with
+no debounce and no window. And our own package cannot enter the engine path at all: the receiver tests
+`isSelfEngine(changed)` first, so an Easy Voice update is one trigger, not two.
+
+**Where the saved lists may be read, and where they may not.** They are data: which voice NAME to try
+(`loadVoiceImpl`, `loadVoiceDedicated` -> `EngineFinder.knownVoice`), which engine a language was set up on
+(`LangStore.engineFor`), the language list, the voice rows and every screen. Each of those ends in a call the engine
+itself answers, and the answer is what the app acts on -- `EngineWrapper.answered`: a voice list, or a
+`setLanguage` SUCCESS. The decisions that KEEP, RELEASE or RESTORE a client are the ones that could get this wrong, and
+they are a closed set: `restoreEngineMain`, `releaseHeldEngine`, `releasedEngineRefusesRebuild`, `clientIsDead`,
+`setLanguageFailed`, `setVoiceFailed`, `clientListsNoVoices`, `speakRefused`, `onEngineProcessGone`,
+`recoverEngineNotReadyMain`, `afterStartupFailure`. Not one of them may mention any of the lists.
+`invariants.sh` #60 enforces exactly that, and `tools/check/selftest.sh` breaks it on purpose to prove the check fires.
+
+**The one place the pool did follow the saved list as if it were the truth (fixed 2026-12-24).**
+`EasyVoiceTtsService.onScanFinished` only ever ADDED engines to the pool. An engine uninstalled while the process
+lived kept its wrapper, client and all, for the rest of the process, so a language still configured on it asked a
+package that was not there on every utterance. It now marks the wrappers the applied scan no longer lists as
+`notInstalled` (the flag `restoreEngine` already refuses on), releases their clients, and clears the mark for an
+engine the scan lists again -- marked rather than removed, because `engineIndex` and `walkList` are indexes into that
+list.
+
+**What cannot be received, stated.** A package broadcast only reaches a running process. If an engine is installed,
+updated or removed while Easy Voice is not running, nothing hears it at that moment; the process-start change is owed
+(`changeSeq` starts above `coveredSeq`), so the first scan after the next start covers it. Since API 26 these
+broadcasts cannot be received by a manifest receiver at all, so a process that is not running cannot be woken by one.
