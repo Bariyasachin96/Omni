@@ -1577,11 +1577,6 @@ object LangStore {
     // The name a language's row shows (its first entry's), or null with no row.
     @JvmStatic
     fun nameOf(iso3: String): String? = synchronized(languages) { indexed().byIso3[iso3]?.get(0)?.displayName }
-    // The engine of a language: the FIRST entry with that code -- "Disable" when
-    // it is disabled -- or "" when there is none; the built-in engine in Google
-    // mode. The header and the answer are logged; the walk that also logged
-    // every language before the match is gone with the walk.
-    @JvmStatic
     // ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`,
     // which the Languages screen and the Home screen write, and the "Disable" sentinel in `enginePkg`, which the
     // voice setup screen's Disable row writes (VoiceRows). Every path that turned a language ON cleared `disabled`
@@ -1605,6 +1600,11 @@ object LangStore {
             }
         }
     }
+    // The engine of a language: the FIRST entry with that code -- "Disable" when
+    // it is disabled -- or "" when there is none; the built-in engine in Google
+    // mode. The header and the answer are logged; the walk that also logged
+    // every language before the match is gone with the walk.
+    @JvmStatic
     fun engineFor(lang: String, modeInt: Int): String {
         if (modeInt == 3) return EngineFinder.builtInEngine
         var found = false; var disabled = false; var pkg = ""
