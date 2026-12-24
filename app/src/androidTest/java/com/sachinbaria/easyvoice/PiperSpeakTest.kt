@@ -127,9 +127,10 @@ class PiperSpeakTest {
         val espeakVoice = config.optJSONObject("espeak")?.optString("voice") ?: ESPEAK_VOICE
         results.put("voice_language", espeakVoice)
 
-        // The answer is the reason it is not ready, or null when it is (PiperEngine.SetupFailure).
+        // The answer is the reason it is not ready, or null when it is (PiperEngine.Setup). label() is what the
+        // record carries: the code, and the number that says why when there is one ("COMPILE:8").
         val why = runBlocking { PiperEngine.awaitLanguage(ctx, espeakVoice) }
-        results.put("espeak", why?.name ?: "ok")
+        results.put("espeak", why?.label() ?: "ok")
         note("eSpeak language for the voice ($espeakVoice) ready: ${why == null}" +
             (why?.let { " ($it)" } ?: ""))
         if (why != null) {
