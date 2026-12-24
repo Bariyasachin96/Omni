@@ -31,7 +31,14 @@ A negative control that controls nothing reads as proof: the file says the fault
 
 The case: four of the eight EV_NEG controls in inapplayer each mutated a line the player no longer had, and each
 exited "changed nothing" - silently, until a guard was added that fails when a mutation does not apply. A green
-that measured nothing is at least visible once you look; a negative that controls nothing is not.
+that measured nothing is at least visible once you look; a negative that controls nothing is not. It happened
+twice more the same night, in speakpipe: norate's replacement required a line that a comment had taken the place
+of, and a dead control came back to life only because the guard refused to let the mutation match nothing.
+
+THE GUARD ITSELF IS LOAD-BEARING AND IS PROTECTED. Nobody removes it or weakens it, and a patch that does must
+say in its message what it replaced it with. A rule whose enforcement can be deleted without anything noticing
+is a rule that will be deleted: both dead controls above were invisible to every person who read them, and the
+guard is the only thing that made either of them loud.
 
 ## 4. An anchor must not hardcode a return type
 
