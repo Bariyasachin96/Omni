@@ -20,6 +20,12 @@
 # reference to the removed field stopped it compiling). A harness that names a ref should
 # pin it to a commit that still contains the code it means, and say so in its header.
 #
+# WHAT THE NUMBER IN THE ANNOTATION MEANS (2026-12-24). "N harnesses built" is a count of SUCCESSES, not of
+# harnesses looked at: a harness that fails is printed as RED and is not counted. So on a red run, subtract the
+# number of REDS named below the line from the tree's own count - `ls tools/verify/*/run.sh | wc -l` - and the
+# answer must be exactly the "N built" figure. 72 built + 3 red = 75 in the tree on 4cad28d1. If the subtraction
+# ever leaves anything over, that is missing coverage - a harness the gate did not build - and not arithmetic.
+# The same rule for a green run: built must equal the tree's count, because nothing is skipped by name.
 # IT BUILDS AND DOES NOT RUN. Every run.sh stops after its own build when
 # EV_COMPILE_ONLY=1, so the build recipe stays in the harness that owns it and
 # this script owns no second one. Shell scripts are parsed with bash -n and
