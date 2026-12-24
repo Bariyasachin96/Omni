@@ -1139,11 +1139,14 @@ object PiperVoices {
     // size, no words of our own. VISIBILITY_VISIBLE_NOTIFY_COMPLETED is the completion
     // announcement; there is no progress channel of ours, and none is added: the
     // system's own notification is the one that shows real progress.
-    private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean): android.app.DownloadManager.Request =
+    private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean, visible: Boolean = true): android.app.DownloadManager.Request =
         android.app.DownloadManager.Request(voice.url(info.path).toUri())
             .setTitle(InAppVoices.fullLabel(ctx, voice))
             .setDescription(android.text.format.Formatter.formatShortFileSize(ctx, info.size))
-            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            // A HIDDEN REQUEST STILL DOWNLOADS AND STILL RESOLVES (2026-12-24): visibility is the notification,
+            // nothing else. The config's bytes arrive and its row is finished exactly as before.
+            .setNotificationVisibility(if (visible) android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                                          else android.app.DownloadManager.Request.VISIBILITY_HIDDEN)
             .setAllowedOverMetered(metered)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(ctx, VoiceStaging.DIR, voice.key + "/" + info.path.substringAfterLast('/'))
@@ -1160,7 +1163,12 @@ object PiperVoices {
         if (!roomFor(ctx, voice.downloadSize * 2)) return false
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
         return try {
-            val configId = dm.enqueue(request(ctx, voice, config, metered))
+            // ONE VOICE, ONE NOTIFICATION (owner, 2026-12-24). A voice is two files, so it is two requests, and
+            // until now both were VISIBILITY_VISIBLE_NOTIFY_COMPLETED: the config - about a kilobyte - announced
+            // itself as a finished download while the model was still arriving, and the owner read that as two
+            // downloads of the same voice. The config's request is hidden; the model's notification is the one
+            // whose progress means something, and it is the one a person needs.
+            val configId = dm.enqueue(request(ctx, voice, config, metered, visible = false))
             val modelId = dm.enqueue(request(ctx, voice, model, metered))
             // Both ids, so a completion that arrives while this process lives is heard.
             watchCompletion(ctx, voice.key, listOf(configId, modelId))
