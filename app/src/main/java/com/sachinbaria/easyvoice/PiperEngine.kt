@@ -678,6 +678,12 @@ object PiperEngine {
         ESPEAK_FAULT,   // eSpeak NG itself: its tables would not start, or a call into it faulted
         COMPILE,        // its compiler returned non-zero for the dictionary
         COMPILE_BYTES,  // the dictionary compiled, and was not the one the build compiled
+        // THE SOURCES WERE TAKEN BETWEEN THE FETCH AND THE COMPILE (2026-12-24). Not a failure: awaitLanguage
+        // turns it into one re-fetch and one retry, which is what a cold install would have done, and only a
+        // second one in the same attempt reaches the record. It exists because a language's sources can be
+        // deleted by ANOTHER language's install between the moment its own fetch checked them and the moment
+        // its compile is handed them - which is the ENOENT that took four runs to name.
+        SOURCES_GONE,
     }
 
     // A failure that already knows which site it came from, so fetchLanguage and compileLanguage
@@ -715,7 +721,15 @@ object PiperEngine {
             Setup(SetupFailure.CATALOGUE)
         }
         fetched?.let { return it }
-        return suspendCancellableCoroutine { waiting ->
+        // ONE RE-FETCH AND ONE RETRY, BOUNDED (2026-12-24). A compile can find its sources gone because another
+        // language's install deleted them between this language's fetch and this compile; the answer is what a
+        // cold install does - fetch again, compile again - and never a third time. A second SOURCES_GONE returns
+        // as it is, so a missing file ends as a reason rather than as a spinner.
+        var attempt = 0
+        while (true) {
+        // `answer`, not `why`: the message body below has its own `why`, and a shadowed name is a warning,
+        // which this build makes an error.
+        val answer: Setup? = suspendCancellableCoroutine { waiting ->
             // ON eSPEAK'S OWN THREAD, AND IT CANNOT LEAVE WITHOUT ANSWERING (2026-12-24). This
             // lambda runs as a Handler message: a throw escaping it takes the Piper synthesis
             // thread down for the life of the process, and every Piper voice goes silent with
@@ -734,6 +748,17 @@ object PiperEngine {
                     waiting.resume(why)
                 }
             }
+        }
+        if (answer?.code != SetupFailure.SOURCES_GONE || attempt > 0) return answer
+        attempt = 1
+        val again = try {
+            installLock.withLock { withContext(Dispatchers.IO) { fetchLanguages(ctx, espeakVoice) } }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Throwable) {
+            Setup(SetupFailure.CATALOGUE)
+        }
+        again?.let { return it }
         }
     }
 
@@ -871,6 +896,21 @@ object PiperEngine {
                 // whether the fetch never left it there or a clean-up took it away is how many files were in
                 // dictsource at this moment. It is a count of what the compiler was given, not a new reason
                 // code: -1 means the directory could not be listed at all, 0 means it was empty.
+                // ARE ITS SOURCES STILL THERE? (2026-12-24). The fetch that ran before this checked them and
+                // found them; another language's install can have deleted them since. Checked against the
+                // catalogue's own sizes - a file at the wrong size counts as missing, and nothing is compared
+                // that the fetch does not already carry (no mtimes, no checksums). Only languages the catalogue
+                // has a size for are checked, so an entry the manifest does not know still reaches the compiler
+                // and fails there, as it did before.
+                catalogLoaded?.let { cat ->
+                    val gone = one.sources.firstOrNull { path ->
+                        val need = cat.files[path] ?: return@firstOrNull false
+                        val local = File(sources, path.substringAfterLast('/'))
+                        !local.isFile || local.length() != need.size
+                    }
+                    if (gone != null) throw SetupReason(SetupFailure.SOURCES_GONE, gone.substringAfterLast('/'),
+                        "the sources went between the fetch and the compile: " + gone)
+                }
                 val sourcesHere = sources.list()?.size ?: -1
                 val status = PiperNative.espeakCompile((sources.absolutePath + File.separator).toByteArray(Charsets.UTF_8),
                     one.dict.toByteArray(Charsets.UTF_8))
