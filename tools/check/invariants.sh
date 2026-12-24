@@ -1120,9 +1120,20 @@ dl=$(sed -n '/    private suspend fun finishInstall(ctx: Context, voice: Voice):
 [ -n "$dl" ] || f43="$f43 finishInstall-is-not-there;"
 c43=$(printf '%s\n' "$dl" | grep -n 'PiperEngine.cannotOpen(modelFile' | head -1 | cut -d: -f1)
 m43=$(printf '%s\n' "$dl" | grep -n 'voice.json.part' | head -1 | cut -d: -f1)
+a43=$(printf '%s\n' "$dl" | grep -n 'PiperEngine.awaitLanguage(ctx' | head -1 | cut -d: -f1)
 { [ -n "$c43" ] && [ -n "$m43" ] && [ "$c43" -lt "$m43" ]; } \
   || f43="$f43 a-download-installs-a-voice-unopened(cannotOpen-at=${c43:-none},voice.json.part-at=${m43:-none});"
-printf '%s\n' "$dl" | grep -v '^ *//' | hasp 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
+# TWO ensureActive CALLS, AND BOTH PLACES MATTER (2026-12-24). One sits between the open check
+# and the language set-up: opening the model takes up to a second, and a Cancel pressed in it
+# must be honoured before anything else is done. The other sits between the language set-up and
+# the rename that marks the voice installed: the set-up now waits on the network, so a Cancel
+# arriving during it must be honoured before "Downloaded" is ever said. `hasp 'ensureActive()'`
+# could only tell that one existed somewhere in the slice -- removing either one still passed --
+# so each is asserted in its own gap, and the failure names the line found for each.
+e1=$(printf '%s\n' "$dl" | grep -n 'ensureActive()' | awk -F: -v lo="$c43" -v hi="$a43" '$1 > lo && $1 < hi {print $1; exit}')
+e2=$(printf '%s\n' "$dl" | grep -n 'ensureActive()' | awk -F: -v lo="$a43" -v hi="$m43" '$1 > lo && $1 < hi {print $1; exit}')
+{ [ -n "$e1" ] && [ -n "$e2" ]; } \
+  || f43="$f43 a-cancel-is-not-honoured-before-the-voice-is-marked-installed(open-check-to-language=${e1:-none},language-to-marker=${e2:-none});"
 pe=$(cat app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
 printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | hasp 'splitThread.post { checkOpens(ctx, key) }' \
   || f43="$f43 a-voice-on-the-phone-is-unchecked-or-checked-where-speech-waits;"
