@@ -24,6 +24,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+// WHERE THE SCREEN IS, CARRIED BY THE FRAMEWORK'S OWN SAVED STATE (2026-12-24).
+// langIndex moves with Previous/Next and with the swipe, and it was a plain field
+// re-read from the intent in onCreate, so every recreation -- a rotate, a fold, a
+// freeform resize, a font-size or theme change, and a process death -- put the
+// screen back on the language it was OPENED on, not the one on it. Nothing
+// declares android:configChanges, so recreation is the ordinary case here.
+// Activity.onSaveInstanceState is the mechanism: the value is an Int and the
+// framework already carries it across both recreations.
+private const val SAVED_LANG_INDEX = "lang_index_now"
 class VoiceSetupActivity : EvActivity() {
     // THE TEST SENTENCE IS THIS APP'S OWN SOUND (2026-12-22, AudioFocus). The
     // client below is ours and nobody else asks it to speak, so nothing else
@@ -151,6 +160,11 @@ class VoiceSetupActivity : EvActivity() {
             // its size is the list Configuration shows -- the same list to walk.
             total = voiceLanguageLabels(this, modeInt).size
         }
+        // THE LANGUAGE ON SCREEN SURVIVES THE RECREATION, and only when there is
+        // a saved state to restore from: on entry the intent's own index is the
+        // answer, and the restore must not fight it. Clamped to the list because
+        // the list is rebuilt here and could have shrunk.
+        savedInstanceState?.getInt(SAVED_LANG_INDEX)?.let { if (it in 0 until total) langIndex = it }
         // applyTitle() is deliberately NOT called here. See its comment: on
         // entry the window already announces the manifest title, and setting a
         // second one during startup meant the screen introduced itself twice.
@@ -327,6 +341,10 @@ class VoiceSetupActivity : EvActivity() {
         inFront = false
         persistCurrent()
         super.onPause()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(SAVED_LANG_INDEX, langIndex)
     }
     // THE TEST CLIENT IS RELEASED HERE, AND THIS SCREEN IS OURS TO GET RIGHT.
     //

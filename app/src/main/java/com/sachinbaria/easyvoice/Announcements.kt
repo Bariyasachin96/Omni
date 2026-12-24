@@ -184,8 +184,19 @@ object Announcements {
                         .build())
                 .build())
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
+        // THE TASK SURVIVES THE TAP (2026-12-24). CLEAR_TOP alone does not mean
+        // "reuse the running screen": the platform's own note on the flag says
+        // that when the designated activity's launch mode is "standard" -- and
+        // MainActivity declares no launchMode -- "it too is removed from the stack
+        // and a new instance is launched in its place to handle the incoming
+        // intent". So tapping an announcement while the user was in Voice setup,
+        // Languages or an app's configuration destroyed that stack and restarted
+        // Easy Voice at its root, losing the screen and the tab they were on.
+        // SINGLE_TOP is what makes CLEAR_TOP read as intended: everything above
+        // MainActivity is closed and the running instance is reused.
         val open = if (link != null) Intent(Intent.ACTION_VIEW, link.toUri())
-            else Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            else Intent(ctx, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val id = (messageId ?: (title + "\n" + body)).hashCode()
         val tap = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
