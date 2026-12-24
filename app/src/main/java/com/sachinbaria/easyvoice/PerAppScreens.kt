@@ -490,7 +490,7 @@ class AppConfigActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LangStore.ensureLoaded(this)
-        val pkg = intent.getStringExtra("app_pkg").orEmpty()
+        val pkg = intent.getStringExtra(IntentExtras.APP_PKG).orEmpty()
         val name = appLabel(packageManager, pkg)
         setContent { EasyVoiceTheme { AppConfigScreen(pkg, name, refresh) } }
     }
@@ -519,7 +519,7 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
             ExtendedFloatingActionButton(
                 onClick = {
                     // Where the app went next: this app's own language list.
-                    context.startActivity(Intent(context, LanguagesActivity::class.java).putExtra("app_pkg", pkg))
+                    context.startActivity(Intent(context, LanguagesActivity::class.java).putExtra(IntentExtras.APP_PKG, pkg))
                 },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -533,7 +533,7 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
                 engines = engines,
                 onLanguage = { index ->
                     context.startActivity(Intent(context, VoiceSetupActivity::class.java)
-                        .putExtra("app_pkg", pkg).putExtra("lang_index", index))
+                        .putExtra(IntentExtras.APP_PKG, pkg).putExtra(IntentExtras.LANG_INDEX, index))
                 },
                 // The Configuration tab's two actions, for this app: Delete
                 // configuration wipes the language's voice here AND drops it from

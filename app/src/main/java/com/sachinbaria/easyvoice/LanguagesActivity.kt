@@ -63,7 +63,7 @@ class LanguagesActivity : EvActivity() {
         // configuration Mein"): opened from an app's screen, this is that app's
         // Add language -- the same screen and the same list, the ticks being the
         // app's own languages.
-        val appPkg = intent.getStringExtra("app_pkg")?.takeIf { it.isNotEmpty() }
+        val appPkg = intent.getStringExtra(IntentExtras.APP_PKG)?.takeIf { it.isNotEmpty() }
         val appName = if (appPkg != null) appLabel(packageManager, appPkg) else ""
         setContent { EasyVoiceTheme { LanguagesScreen(appPkg, appName) } }
     }

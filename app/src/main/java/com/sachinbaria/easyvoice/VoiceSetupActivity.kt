@@ -148,8 +148,8 @@ class VoiceSetupActivity : EvActivity() {
             if (key != null) EngineSample.put(key, text ?: "")
             try { retry?.invoke() } catch (_: Throwable) { }
         }
-        langIndex = intent.getIntExtra("lang_index", -1)
-        appPkg = intent.getStringExtra("app_pkg")?.takeIf { it.isNotEmpty() }
+        langIndex = intent.getIntExtra(IntentExtras.LANG_INDEX, -1)
+        appPkg = intent.getStringExtra(IntentExtras.APP_PKG)?.takeIf { it.isNotEmpty() }
         val forApp = appPkg
         if (forApp != null) {
             appName = appLabel(packageManager, forApp)

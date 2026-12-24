@@ -181,11 +181,11 @@ class MainActivity : EvActivity() {
                     },
                     onAddLanguage = { startActivity(Intent(this, LanguagesActivity::class.java)) },
                     onLanguage = { index ->
-                        startActivity(Intent(this, VoiceSetupActivity::class.java).putExtra("lang_index", index))
+                        startActivity(Intent(this, VoiceSetupActivity::class.java).putExtra(IntentExtras.LANG_INDEX, index))
                     },
                     onAddApp = { startActivity(Intent(this, AppsActivity::class.java)) },
                     onOpenApp = { pkg ->
-                        startActivity(Intent(this, AppConfigActivity::class.java).putExtra("app_pkg", pkg))
+                        startActivity(Intent(this, AppConfigActivity::class.java).putExtra(IntentExtras.APP_PKG, pkg))
                     },
                     // The Download voices tab's two buttons (owner, 2026-12-09:
                     // "download voiceis wala uska alag se tab rakhiye").
