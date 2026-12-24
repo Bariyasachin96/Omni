@@ -1,11 +1,15 @@
 package com.sachinbaria.easyvoice
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.storage.StorageManager
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import java.io.File
@@ -16,6 +20,7 @@ import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -901,18 +906,111 @@ object PiperVoices {
         val ctx = context.applicationContext
         val dir = stagingDir(ctx) ?: return
         val staged = dir.listFiles() ?: return
-        if (staged.isEmpty()) return
+        if (staged.isEmpty()) {
+            // Nothing staged: nothing to finish, and nothing to keep listening for.
+            unwatchIfIdle(ctx)
+            return
+        }
+        // One at a time: a completion, a resume and a process start can arrive together,
+        // and two passes over the same staged files would promote the same voice twice.
+        if (!reconciling.compareAndSet(false, true)) return
         scope.launch {
-            val catalog = catalogFlow.value ?: catalogue(ctx) ?: return@launch
-            val rows = downloaderRows(ctx)
-            for (one in staged) {
-                val voice = catalog.firstOrNull { it.key == one.name } ?: continue
-                // One voice that cannot be finished must not stop the others. This is a
-                // suspend call, so a cancellation passing through here has to keep
-                // going: bestEffort rethrows it.
-                bestEffort { finishSystemDownload(ctx, voice, rows) }
+            try {
+                val catalog = catalogFlow.value ?: catalogue(ctx) ?: return@launch
+                val rows = downloaderRows(ctx)
+                for (one in staged) {
+                    val voice = catalog.firstOrNull { it.key == one.name } ?: continue
+                    // One voice that cannot be finished must not stop the others. This is
+                    // a suspend call, so a cancellation passing through here has to keep
+                    // going: bestEffort rethrows it.
+                    bestEffort { finishSystemDownload(ctx, voice, rows) }
+                }
+            } finally {
+                reconciling.set(false)
+                unwatchIfIdle(ctx)
             }
         }
+    }
+
+    // ----- completion (2026-12-24, build 1238) ------------------------------
+
+    // NOTHING OBSERVED COMPLETION. On build 1238 the downloader finished both files in
+    // three seconds and the app said nothing for twenty minutes: reconcile ran only at
+    // process start and on the voices screen's create, so a download that finished while
+    // the screen was open was found by nothing, and no failure was recorded either. The
+    // app now listens while it has something to listen for: a receiver registered when a
+    // voice is enqueued (or when a pass finds one still running), filtered to this app's
+    // own download ids, and removed as soon as the downloader has nothing of ours in
+    // flight -- a receiver that outlives what it waits for is a leak with a battery cost.
+    //
+    // Registered at RUNTIME, not in the manifest, and that is the point: a manifest
+    // receiver for this broadcast would be created for the system's every download, in
+    // every process, whether or not this app is waiting for anything. A process killed
+    // mid-download is still covered without any receiver: the next process start's
+    // reconcile reads the downloader's rows by URL and finishes the voice with no
+    // broadcast at all, and a pass that finds a download still running registers for it.
+    private val waitingLock = Any()
+    private val waiting = HashMap<String, MutableSet<Long>>()
+    private var completionReceiver: BroadcastReceiver? = null
+    private val reconciling = AtomicBoolean(false)
+
+    private fun watchCompletion(ctx: Context, key: String, ids: List<Long>) {
+        if (ids.isEmpty()) return
+        // Replaces what this voice was waiting for: a re-enqueue's old ids are gone from
+        // the downloader and must not keep the receiver alive.
+        synchronized(waitingLock) { waiting[key] = ids.toMutableSet() }
+        if (completionReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val id = intent.getLongExtra(android.app.DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id < 0L) return
+                // Only this app's own requests: a download the user started elsewhere is
+                // not ours to reconcile.
+                val ours = synchronized(waitingLock) {
+                    val key = waiting.entries.firstOrNull { id in it.value }?.key
+                    if (key != null) waiting[key]?.remove(id)
+                    key != null
+                }
+                if (!ours) return
+                // One file of a voice, not the voice: reconcile reads both rows and
+                // finishes the voice only when both are there.
+                reconcile(context)
+            }
+        }
+        try {
+            // EXPORTED: this broadcast is sent by DownloadManager, a different process.
+            // It is a protected broadcast, so only the system can send it.
+            ContextCompat.registerReceiver(ctx, receiver,
+                IntentFilter(android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_EXPORTED)
+            completionReceiver = receiver
+        } catch (ex: Exception) {
+            // No receiver this time. The download still finishes; the screen's resume and
+            // the next process start both reconcile, so the voice still installs.
+            completionReceiver = null
+        }
+    }
+
+    private fun forgetCompletion(ctx: Context, key: String) {
+        synchronized(waitingLock) { waiting.remove(key) }
+        unwatchIfIdle(ctx)
+    }
+
+    // The ids a pass found still running, so this process hears about them too (a
+    // process that started mid-download has no record of them otherwise).
+    private fun runningIds(rows: Map<String, List<Row>>, urls: List<String>): List<Long> =
+        urls.flatMap { url -> rows[url].orEmpty().filter { running(listOf(it)) }.map { it.id } }
+
+    private fun unwatchIfIdle(ctx: Context) {
+        val idle = synchronized(waitingLock) {
+            val idle = waiting.values.all { it.isEmpty() }
+            if (idle) waiting.clear()
+            idle
+        }
+        if (!idle) return
+        val receiver = synchronized(waitingLock) { completionReceiver.also { completionReceiver = null } } ?: return
+        bestEffort { ctx.unregisterReceiver(receiver) }
     }
 
     // The catalogue for a process no screen has run in (the initializer): the asset
@@ -929,11 +1027,19 @@ object PiperVoices {
         val dir = File(stagingDir(ctx) ?: return, voice.key)
         val found = urls.map { finished(rows[it]) }
         if (found.any { it == null }) {
-            // Still downloading (or waiting for Wi-Fi): leave it. Otherwise nothing
-            // finished for these URLs, so this folder is rubbish and goes.
-            if (urls.any { running(rows[it]) }) return
+            // Still downloading (or waiting for Wi-Fi): leave it, and listen for it -- a
+            // pass that started after the download did has no ids of its own.
+            if (urls.any { running(rows[it]) }) {
+                watchCompletion(ctx, voice.key, runningIds(rows, urls))
+                return
+            }
+            // Nothing finished for these URLs: the folder is rubbish, it goes, and the
+            // failure is SAID. Silence here is what a person read as "still downloading"
+            // for twenty minutes on build 1238.
             dir.deleteRecursively()
             downloadsFlow.update { it - voice.key }
+            failuresFlow.update { it + (voice.key to R.string.piper_failed_network) }
+            forgetCompletion(ctx, voice.key)
             return
         }
         downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true, system = true)) }
@@ -982,6 +1088,7 @@ object PiperVoices {
         stagingDir(ctx)?.let { File(it, key).deleteRecursively() }
         try { File(root(ctx), "re-enqueued-" + key).delete() } catch (_: Exception) {}
         downloadsFlow.update { it - key }
+        forgetCompletion(ctx, key)
     }
 
     // Cancel is a tap on the main thread: the rows are read, and the catalogue may have
@@ -1028,8 +1135,10 @@ object PiperVoices {
         if (!roomFor(ctx, voice.downloadSize * 2)) return false
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
         return try {
-            dm.enqueue(request(ctx, voice, config, metered))
-            dm.enqueue(request(ctx, voice, model, metered))
+            val configId = dm.enqueue(request(ctx, voice, config, metered))
+            val modelId = dm.enqueue(request(ctx, voice, model, metered))
+            // Both ids, so a completion that arrives while this process lives is heard.
+            watchCompletion(ctx, voice.key, listOf(configId, modelId))
             File(root(ctx), "re-enqueued-" + voice.key).delete()
             markerFile(ctx, voice.key).delete()
             downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }

@@ -76,11 +76,6 @@ class PiperVoicesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PiperVoices.loadCatalog(this)
-        // A shortcut, not the guarantee: a download that finished while this process
-        // was dead is installed by the startup initializer on the next start
-        // (LangStore.SettingsPreload). Opening the screen reconciles now, so the voice
-        // is there while the user is looking at it.
-        PiperVoices.reconcile(this)
         setContent {
             EasyVoiceTheme {
                 val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
@@ -190,6 +185,17 @@ class PiperVoicesActivity : EvActivity() {
         previewing.value = null
         try { mp.stop() } catch (_: Exception) {}
         try { mp.release() } catch (_: Exception) {}
+    }
+
+    // THE SCREEN'S RESUME, NOT ONLY ITS CREATE (2026-12-24, build 1238). The user sits
+    // here while a voice downloads, so this is the moment to look: a download that
+    // finished while this process was dead is the initializer's job
+    // (LangStore.SettingsPreload), and one that finishes while the process lives is the
+    // completion receiver's, but the person in front of the screen must not depend on
+    // either -- coming back to it is enough, and it is what they will do.
+    override fun onResume() {
+        super.onResume()
+        PiperVoices.reconcile(this)
     }
 
     override fun onStop() {
