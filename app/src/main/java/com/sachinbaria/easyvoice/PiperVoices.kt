@@ -902,33 +902,46 @@ object PiperVoices {
     // same finishInstall the coroutine fetch ends in); a folder with a live row is
     // left alone; a folder with no finished row behind it is deleted, because it
     // cannot be checked against anything.
+    // One at a time -- a completion, a resume and a process start can arrive together, and
+    // two passes over the same staged files would promote the same voice twice -- but a
+    // call that finds a pass running is NOT DROPPED. Its snapshot of the downloader's rows
+    // may predate whatever just happened, so the running pass is asked to go once more
+    // when it ends (reconcileAgain). That is why this is a repeat, not a longer lock: the
+    // second pass reads the rows again, and the event is never lost.
     @JvmStatic fun reconcile(context: Context) {
         val ctx = context.applicationContext
-        val dir = stagingDir(ctx) ?: return
-        val staged = dir.listFiles() ?: return
-        if (staged.isEmpty()) {
-            // Nothing staged: nothing to finish, and nothing to keep listening for.
-            unwatchIfIdle(ctx)
+        if (!reconciling.compareAndSet(false, true)) {
+            reconcileAgain.set(true)
             return
         }
-        // One at a time: a completion, a resume and a process start can arrive together,
-        // and two passes over the same staged files would promote the same voice twice.
-        if (!reconciling.compareAndSet(false, true)) return
         scope.launch {
             try {
-                val catalog = catalogFlow.value ?: catalogue(ctx) ?: return@launch
-                val rows = downloaderRows(ctx)
-                for (one in staged) {
-                    val voice = catalog.firstOrNull { it.key == one.name } ?: continue
-                    // One voice that cannot be finished must not stop the others. This is
-                    // a suspend call, so a cancellation passing through here has to keep
-                    // going: bestEffort rethrows it.
-                    bestEffort { finishSystemDownload(ctx, voice, rows) }
-                }
+                do {
+                    reconcileAgain.set(false)
+                    reconcilePass(ctx)
+                } while (reconcileAgain.get())
             } finally {
                 reconciling.set(false)
+                // An event that arrived as the last pass was ending: run it now that the
+                // guard is free, rather than losing it in the gap.
+                if (reconcileAgain.compareAndSet(true, false)) reconcile(ctx)
                 unwatchIfIdle(ctx)
             }
+        }
+    }
+
+    private suspend fun reconcilePass(ctx: Context) {
+        val dir = stagingDir(ctx) ?: return
+        val staged = dir.listFiles() ?: return
+        if (staged.isEmpty()) return
+        val catalog = catalogFlow.value ?: catalogue(ctx) ?: return
+        val rows = downloaderRows(ctx)
+        for (one in staged) {
+            val voice = catalog.firstOrNull { it.key == one.name } ?: continue
+            // One voice that cannot be finished must not stop the others. This is a
+            // suspend call, so a cancellation passing through here has to keep going:
+            // bestEffort rethrows it.
+            bestEffort { finishSystemDownload(ctx, voice, rows) }
         }
     }
 
@@ -953,6 +966,7 @@ object PiperVoices {
     private val waiting = HashMap<String, MutableSet<Long>>()
     private var completionReceiver: BroadcastReceiver? = null
     private val reconciling = AtomicBoolean(false)
+    private val reconcileAgain = AtomicBoolean(false)
 
     private fun watchCompletion(ctx: Context, key: String, ids: List<Long>) {
         if (ids.isEmpty()) return
