@@ -88,7 +88,29 @@ run() {
     return 2
   fi
   echo "--- Android API $sdk${neg:+ ($neg)}"
-  python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out"
+  # WHICH CASE FAILED, NOT ONLY THAT THE MEASUREMENT DID (2026-12-25). The verdict carried the controls' counts and the
+  # number of APIs that failed, so a red read "failedApis=2" and nothing about which measurement was wrong - and the case
+  # names sat in a log nobody without a token can read. audio.py prints one "  <case>: <what is wrong>" line per
+  # failure; those names are collected here and stated on their own line, which tools/ci/harness-run.sh quotes.
+  local log="$WORK/measure-$sdk${neg:+-$neg}.log"
+  python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out" > "$log" 2>&1
+  local st=$?
+  cat "$log"
+  if [ "$st" -ne 0 ]; then
+    # TWO SPACES, AND IT IS audio.py THAT DECIDES THAT: it prints each failure as print("  " + f), so the
+    # case name sits two spaces in (audio.py:251). Measured on this tree 2026-12-25: with four spaces the
+    # extraction returned nothing at all on the declare16000 negative - a check that cannot see its subject
+    # passing silently, which is the defect this line exists to remove. If audio.py's indent ever changes,
+    # this stops matching, so the no-names branch below says so out loud instead of printing nothing.
+    local names
+    names=$(grep -E '^  [A-Za-z0-9_.-]+:' "$log" | sed 's/^  //; s/:.*//' | sort -u | tr '\n' ',' | sed 's/,$//')
+    if [ -z "$names" ]; then
+      echo "HARNESS CASES: audioemit api$sdk${neg:+ ($neg)}: (none named - its failures printed nothing this pattern reads)"
+    else
+      echo "HARNESS CASES: audioemit api$sdk${neg:+ ($neg)}: $names"
+    fi
+  fi
+  return $st
 }
 
 # A MISSING MEASUREMENT PACKAGE IS NOT A BROKEN APP (2026-12-24). audio.py measures the produced audio with numpy.

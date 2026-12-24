@@ -209,6 +209,12 @@ for h in $LIST; do
       # A figure that moved is a red, and the annotation says WHICH figure and by how much, because "speakpipe
       # failed" over eight numbers is the same as saying nothing.
       [ -n "$MOVED" ] && why="$why [not a known state: $MOVED]"
+      # THE HARNESS'S OWN CASE NAMES GO IN THE ANNOTATION TOO (2026-12-25). A verdict that says how many failed and not
+      # which is the thing this layer exists to end, and the names are on a line of their own because they are not a number
+      # a baseline can hold - audioemit prints "HARNESS CASES: audioemit api31: tone22050,vowel22050" for each API that
+      # failed. Appended AFTER the baseline comparison, so it never reaches the figure parser above.
+      cases=$(printf '%s\n' "$out" | grep -m1 '^HARNESS CASES:' || true)
+      [ -z "$cases" ] || why="$why | $cases"
       build_out=$(EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" 2>&1)
       build_rc=$?
       if [ "$build_rc" -ne 0 ]; then
