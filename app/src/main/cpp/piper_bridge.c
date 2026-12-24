@@ -72,6 +72,22 @@ static char *g_data_dir = NULL;
  *                            keeps the status it came with (below).
  *
  * espeakVoice answers -1/-3/-4 for the same three conditions; espeakInit answers -1/-2/-3 for its own.
+ *
+ * WHAT -5 CAN BE, ALL FOUR OF IT (compiledict.c at the pinned commit 724808c5a83f9ef95fdd0db886ba7ba537ff224a;
+ * espeak_ng_CompileDictionary has no other non-ENS_OK return):
+ *
+ *   A. errno from fopen of "<dsource><dict>_rules.txt", then "<dsource><dict>_rules", for READING - the bare
+ *      errno: ENOENT 2 if the sources are not where we point, EACCES 13, ENOTDIR 20, EISDIR 21,
+ *      ENAMETOOLONG 36, ELOOP 40.
+ *   B. errno from fopen of "<path_home>/<dict>_dict" for WRITING - ENOENT 2 if the data directory is not
+ *      there, EACCES 13, ENOSPC 28, EROFS 30, EMFILE 24.
+ *   C. whatever compile_dictrules returns when the rules text itself is rejected.
+ *   D. ENS_COMPILE_ERROR 0x100001ff when ctx->error_count > 0 after the roots, list, listx, emoji and extra
+ *      files were compiled: the dictionary's own text was refused, or one of those five could not be read.
+ *
+ * THE SPLIT THAT MATTERS: A and B are the file system and are our call (the path we pass, the directory we
+ * write into); C and D are the data, and the compiler rejecting what it was given. One line to fix or a
+ * rework of the install path depends on which of the four this is, which is why the status is kept.
  */
 #define ES_COMPILE_NO_BYTES   -1
 #define ES_COMPILE_NO_DATA    -3
@@ -113,9 +129,20 @@ static void record_compile_failure(espeak_ng_STATUS status, espeak_ng_ERROR_CONT
     size_t n = strlen(text);
     while (n > 0 && (text[n - 1] == '\n' || text[n - 1] == '\r' || text[n - 1] == ' ')) text[--n] = '\0';
     if (n >= sizeof(g_compile_detail)) {
-        size_t keep = sizeof(g_compile_detail) - 4;
-        memcpy(g_compile_detail, text, keep);
-        memcpy(g_compile_detail + keep, "...", 4);
+        /* A CUT NEVER LANDS INSIDE A NAME (2026-12-24): half a directory or half a file name reads as a
+         * different path, and a reader would take the fragment for the real one. So the cut backs off to the
+         * last separator in what fits and the truncation is marked at that boundary - ".../dictsource/..."
+         * is a path that visibly ends in a truncation, "dictsour" is a path that does not exist. */
+        size_t keep = sizeof(g_compile_detail) - 6;
+        while (keep > 0 && text[keep] != '/' && text[keep] != '\\') keep--;
+        if (keep > 0) {
+            memcpy(g_compile_detail, text, keep);
+            memcpy(g_compile_detail + keep, "/...", 4);
+            g_compile_detail[keep + 4] = '\0';
+        } else {
+            memcpy(g_compile_detail, text, sizeof(g_compile_detail) - 4);
+            memcpy(g_compile_detail + sizeof(g_compile_detail) - 4, "...", 4);
+        }
     } else {
         memcpy(g_compile_detail, text, n + 1);
     }

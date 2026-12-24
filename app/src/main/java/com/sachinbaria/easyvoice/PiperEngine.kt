@@ -840,7 +840,11 @@ object PiperEngine {
         val raw = PiperNative.espeakCompileStatus()
         val name = if (raw == 0x100001FF) "ENS_COMPILE_ERROR" else "0x" + Integer.toHexString(raw)
         val message = try { PiperNative.espeakCompileMessage()?.toString(Charsets.UTF_8).orEmpty() } catch (ex: Throwable) { "" }
-        return ":" + name + if (message.isEmpty()) "" else ":" + message
+        // AN EMPTY SENTENCE IS SAID AS AN EMPTY SENTENCE, NOT LEFT BLANK. eSpeak fills the status for every
+        // refusal and an error context only for some, so no message here is a fact about this path rather
+        // than a missing value, and the record has to read as that fact: a reader who sees the words knows
+        // eSpeak answered and named nothing, instead of wondering whether the bridge failed to carry it.
+        return ":" + name + (if (message.isEmpty()) ":eSpeak named no message for this refusal" else ":" + message)
     }
 
     // eSPEAK NG'S OWN HALF, on its own thread (2026-12-24): the reload, the compile and the
