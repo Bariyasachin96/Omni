@@ -67,6 +67,19 @@
          handed over, WakeLockHolder) and c2dm.permission.RECEIVE (what lets
          Google Play services deliver the message). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ACCESS_NETWORK_STATE, DECLARED HERE RATHER THAN BORROWED (2026-12-24). Until now this
+         permission reached the app only through firebase-messaging's manifest merge, which the
+         paragraph above explains; a permission we depend on and do not declare is one a change
+         to that library, or to the merge, can take away with nothing in this tree noticing. The
+         app's own code now reads connectivity state as well, before a download, so that a phone
+         with no connection is told so instead of watching a request fail.
+         DO NOT REMOVE THIS AS UNUSED. It looks unused to a sweep that greps only our own calls
+         for a reason: the permission gates a platform service, not a method of ours, and the
+         Firebase SDK's topic and token syncs check for a connection with it too. Nothing in
+         tools/check reads uses-permission lines today, so this paragraph is what stands between
+         the line and that sweep. Declaring it changes nothing in the merged manifest: the same
+         permission already arrives by merge, and a duplicate declaration merges to one. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Two lint warnings are answered here rather than silenced blindly
          (2026-10-08). DataExtractionRules asks for android:fullBackupContent for
          API 24-30, but allowBackup="false" already turns every kind of backup off
