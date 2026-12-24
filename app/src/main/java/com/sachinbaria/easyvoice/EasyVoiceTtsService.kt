@@ -172,7 +172,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             usable
         } catch (_: Throwable) { false }
     }
-    private val keepAliveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     @Volatile var engineIndex = -1
     // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
     // kotlin.Any does not expose them, so this is the one place the compiler's
@@ -1636,10 +1635,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // looper inside onDone's post, and from speakChunk's bypass branch
                     // on the synthesis thread itself.
                     //
-                    // entryAt is the accessor the same pass introduced: it takes the
-                    // list monitor for ONE element and answers null past the end, so
-                    // no lock is held across the body and the logging inside the
-                    // sibling loop cannot nest the logger's monitor inside this one
+                    // The list is read one element at a time under its own monitor,
+                    // answering null past the end, so no lock is held across the body
+                    // and the logging inside the sibling loop cannot nest the logger's
+                    // monitor inside this one
                     // (INVARIANTS #3).
                     // One lookup under one lock, the locale written once (owner,
                     // 2026-10-01; the language index since 2026-11-19): this was a

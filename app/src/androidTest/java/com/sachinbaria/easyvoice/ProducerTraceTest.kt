@@ -252,7 +252,7 @@ class ProducerTraceTest {
         assertTrue("the engine did not finish holding " + keys + " within 120 s",
             done.await(120, TimeUnit.SECONDS))
         for (key in keys) {
-            assertTrue("not held after the engine said it was done: " + key, PiperEngine.isVoiceHeld(key))
+            assertTrue("not held after the engine said it was done: " + key, PiperEngine.isHeld(key))
         }
     }
 

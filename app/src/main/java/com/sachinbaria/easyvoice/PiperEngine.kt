@@ -1416,7 +1416,9 @@ object PiperEngine {
         return HeldScale(maxOf(HELD_REFERENCE_FLOOR_BYTES, fromClass), totalMb, classMb, largeMb)
     }
     private val heldOrder = java.util.ArrayDeque<String>()
-    private fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
+    // internal, not private: ProducerTraceTest asserts a hold through it, and the one-line isVoiceHeld
+    // wrapper that existed only for that test is gone (2026-12-24).
+    internal fun isHeld(key: String): Boolean = synchronized(heldOrder) { heldOrder.contains(key) }
     private fun markHeld(key: String) = synchronized(heldOrder) {
         heldOrder.remove(key)
         heldOrder.addLast(key)
@@ -1439,7 +1441,7 @@ object PiperEngine {
     // utterance still read `loaded@325`, because the hold had not run yet and the request
     // then waited behind it on that same thread. Sleeping is not a signal. `then` runs on the
     // synthesis thread when the last voice is in (or has failed), so a caller that needs to
-    // know says so instead of guessing, and isVoiceHeld() answers it afterwards.
+    // know says so instead of guessing, and isHeld() answers it afterwards.
     @JvmStatic @JvmOverloads fun holdAll(context: Context, keys: List<String>, then: (() -> Unit)? = null) {
         val ctx = context.applicationContext
         val wanted = LinkedHashSet(keys)
@@ -1528,7 +1530,6 @@ object PiperEngine {
     // Is this voice resident now? Marked when a hold is accepted, so this answers "the
     // engine is not going to load it on the request path" only once the load has finished;
     // a hold still in flight reports true, which is why the callback above exists.
-    @JvmStatic fun isVoiceHeld(key: String): Boolean = isHeld(key)
 
     @JvmStatic fun preload(context: Context, key: String) {
         val ctx = context.applicationContext

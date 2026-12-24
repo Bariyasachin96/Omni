@@ -321,12 +321,6 @@ object LangStore {
     // disabled flag is written (LangEntry's setters). Only ever compared for
     // equality, so a lost race between two writers still leaves it changed.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
-    // getOrNull is `if (index in 0..lastIndex) get(index) else null` -- two
-    // steps against a list another thread can replace between them, so it can
-    // throw rather than answer null. Under the monitor it cannot.
-    @JvmStatic
-    fun entryAt(index: Int): LangEntry? = synchronized(languages) { languages.getOrNull(index) }
-
     // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN
     // (owner, 2026-11-20: "Ram mein ... vah Charon chijon kar do"). Every return to
     // the main screen, every visit to the System voice configuration tab, every

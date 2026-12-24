@@ -447,7 +447,7 @@ class AccessibilityChecksTest {
     // tab on 2026-10-06), so its checked state is measured too.
     @Test
     fun voiceSetupBackupOn() {
-        EasyVoiceTtsService.backupLangs = setOf(LangStore.entryAt(0)?.iso3 ?: "eng")
+        EasyVoiceTtsService.backupLangs = setOf(LangStore.languages.firstOrNull()?.iso3 ?: "eng")
         check { VoiceScreen(0, 3, { }) { null } }
     }
 
