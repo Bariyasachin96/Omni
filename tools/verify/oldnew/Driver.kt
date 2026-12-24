@@ -139,5 +139,14 @@ fun main(args: Array<String>) {
         if (why != null) { bad++; if (bad <= 10) println("DIFF case ${oh[1]} quick=$quick text '$text': $why") }
     }
     println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly; cases where the text is identical and only an emoji run's classification differs (the 2026-10-06 emoji table): $emojiReclassified")
+    // A VERDICT LINE, SO THE NUMBER CAN BE HELD TO ACCOUNT (2026-12-24). This harness exited 1 with its counts inside a
+    // sentence, so tools/ci/harness-run.sh could only quote its last line and tools/ci/harness-baselines.tsv had nothing
+    // numeric to compare: a red that cannot be baselined is a red nobody can hold to a number. The figures are the ones
+    // the sentence above already carries, under names a machine can read.
+    if (bad == 0) {
+        println("HARNESS VERDICT: PASS oldnew cases=$cases differ=0")
+    } else {
+        println("HARNESS VERDICT: FAIL oldnew cases=$cases differ=$bad onlyOldLog=$removed cutOnly=$segmentationOnly emojiOnly=$emojiReclassified")
+    }
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
 }

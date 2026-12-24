@@ -27,3 +27,8 @@ speakpipe	startsNew	0	ci-health	nothing - a chunk the new arm starts and the old
 speakpipe	heldNew	8150	ci-health	P1: the held-utterance case; at 0 when the new arm holds nothing the old did not
 speakpipe	endedEarlyNew	0	ci-health	nothing - an utterance ended early on the new arm is red at any number
 speakpipe	anchorMissed	26651	ci-health	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them
+# oldnew, measured on run 51632665154 (6245a70b), its own corpus and its pinned old ref.
+oldnew	differ	2854	ci-health	triage of the 2854: the differences nobody has read yet, and mine to read
+oldnew	onlyOldLog	10354	ci-health	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
+oldnew	cutOnly	256	ci-health	the merge rule: the same text cut differently; at 0 when both arms cut the same way
+oldnew	emojiOnly	144	ci-health	the 2026-10-06 emoji table; at 0 when the pinned old ref carries the same table
