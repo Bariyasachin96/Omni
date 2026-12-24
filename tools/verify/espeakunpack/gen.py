@@ -67,13 +67,39 @@ parts = []
 parts.append("// ---- lifted from PiperEngine.kt; see tools/verify/espeakunpack/README in run.sh")
 for name in ["SetupFailure", "Setup", "SetupReason", "LanguageData", "FileNeed", "Catalog"]:
     parts.append(body(name))
+# A HELPER THE TWO HALVES CALL IS PART OF THE LIFT (2026-12-24, run 51631186863). The clean-up of a failed
+# language moved into deleteOwnSources(dir, one) and both halves call it, so the lift had a call to a function it
+# did not carry: Check.kt:130:13: error: unresolved reference 'deleteOwnSources', and the compile gate went red on
+# the commit that moved it. The list below is not the fix by itself - the guard under it is, because the next
+# helper to move will be moved by someone who does not know this file exists.
 for name in ["catalog", "espeakDir", "dataDir", "tablesHere", "ensureEspeak", "unpackCore",
-             "ready", "fetchLanguage", "compileLanguage", "fetch"]:
+             "ready", "fetchLanguage", "compileLanguage", "compileRefusal", "deleteOwnSources", "fetch"]:
     parts.append(body(name))
 for name in ["CORE_ASSET", "CATALOG_ASSET", "DATA_VERSION_ASSET", "ESPEAK_REPO", "SHARED_LANGUAGE",
              "DOWNLOAD_TIMEOUT"]:
     parts.append(const(name))
 lifted = "\n\n".join(parts)
+
+# EVERY PRIVATE FUNCTION THE LIFTED CODE CALLS HAS TO BE IN THE LIFT (2026-12-24). The failure above was not that
+# the list was short by one name; it was that nothing said so until a runner compiled it. So the lift is asked the
+# question directly: which functions does PiperEngine.kt declare privately, which of those does the lifted text
+# call, and which are not in the lift? A missing one is a broken lift and is named here, with the line that calls
+# it, instead of surfacing as "unresolved reference" in a scratch directory nobody reads.
+_declared = re.findall(r"^[ \t]*private fun ([A-Za-z_][A-Za-z0-9_]*)", text, re.M)
+# A FUNCTION THE DRIVER PROVIDES IS NOT MISSING (2026-12-24). The harness replaces three things the JVM cannot run -
+# the native compile and reload, the HTTP fetch, the logger - and compileRefusal is one of them: Driver.kt declares
+# its own, so the lifted code's call to it resolves. A guard that did not know that would have failed this harness on
+# a tree where it builds, which is the same defect in the other coat: a check accusing code of a fault it has not got.
+_provided = set(re.findall(r"^[ \t]*(?:private |internal )?fun ([A-Za-z_][A-Za-z0-9_]*)", open(driver, encoding="utf-8").read(), re.M))
+_missing = []
+for _fn in sorted(set(_declared) - _provided):
+    if re.search(r"(?<![A-Za-z0-9_.])" + _fn + r"\s*\(", lifted):
+        if not re.search(r"(?m)^[ \t]*(?:private |internal )?fun " + _fn + r"\b", lifted):
+            _missing.append(_fn)
+if _missing:
+    sys.exit("espeakunpack: the lift calls " + ", ".join(_missing) + " but does not carry " +
+             ("them" if len(_missing) > 1 else "it") + " - add " + ("them" if len(_missing) > 1 else "it") +
+             " to the list above, because the app's code moved and this lift did not")
 
 # ---- the replacements, each one named ---------------------------------------
 # 1. THE NATIVE CALLS. The phone compiles a dictionary with eSpeak's own compiler in
@@ -102,6 +128,13 @@ def drop_call(text, prefix, replacement):
 
 lifted = drop_call(lifted, "PiperNative.espeakInit(", "0")
 lifted = drop_call(lifted, "PiperNative.espeakCompile(", "0")
+# THE TWO THE REFUSAL READS (2026-12-24). compileRefusal asks the bridge what the compiler answered and what it said;
+# this harness's compiler never refuses (its stand-in answers 0 above), so both answer the quiet case: status 0 and no
+# message. WHAT THAT DOES NOT PROVE, said here rather than implied: the refusal path itself - that a -5 reaches the
+# record as "COMPILE:-5:0x2:<eSpeak's sentence>" - is not measured by this harness at all. It is measured by nothing
+# in this tree today, and it is the exact path that produced tonight's missing en_rules red.
+lifted = drop_call(lifted, "PiperNative.espeakCompileStatus(", "0")
+lifted = drop_call(lifted, "PiperNative.espeakCompileMessage(", "null")
 lifted = lifted.replace("PiperNative.espeakReload()", "0")
 # 2. THE HTTP FETCH, REPLACED WHOLE. The network is not what this harness proves, and the
 #    app's fetch is a URL read: the stand-in makes the same checks the app's own fetch

@@ -1,11 +1,11 @@
 # Reviewing a harness, or a check, or a gate
 
-Seven rules, six of them paid for on 2026-12-24. They are here together because they are one idea seen seven
+Eight rules, seven of them paid for on 2026-12-24. They are here together because they are one idea seen eight
 ways: a check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did
 not measure, or that measures the neighbouring symbol, or that never applied at all, is worse than no check - it
 is a green you will trust.
 
-Before a harness or a check is called proven, it is reviewed against all seven.
+Before a harness or a check is called proven, it is reviewed against all eight.
 
 ## 1. Every assertion names the exact symbol it means
 
@@ -96,3 +96,24 @@ any control would have gone red, and the clock would simply have become real.
 
 That one was found before the change it describes rather than after, which is the first time today a rule has
 arrived ahead of its defect instead of behind it.
+
+## 8. A lift knows what it owes, and a guard asks the question rather than keeping a list
+
+A harness that lifts code out of the app has to carry everything that code calls. A list of names can be complete
+today and short tomorrow, and it fails in one direction only: it exits on a name it holds and cannot find, and says
+nothing when the lift is complete but no longer enough. The hole is in the direction nobody writes a test for.
+
+The case: the clean-up of a failed language moved into `deleteOwnSources(dir, one)`, both halves called it, and
+espeakunpack's lift had a call to a function it did not carry - so the compile gate went red on the commit that
+moved it (run 51631186863, `Check.kt:130:13: error: unresolved reference 'deleteOwnSources'`). Worse, and this is
+the part worth keeping: `compileRefusal` was ALREADY unlifted before that commit, and the error list did not name
+it, because Kotlin reports only the first unresolved reference in a file. The gate was one error short of the
+truth, and a gate that reports one error at a time against a file with two teaches you to fix in rounds.
+
+So the fix is the question rather than a longer list: every private function the app file declares, which of those
+the lifted text calls, which are missing - named with the line that calls them. A function the Driver provides is
+excluded, because the harness deliberately replaces three things, and a guard that did not know that would fail a
+tree that builds: the same defect in the other coat, a check accusing code of a fault it has not got.
+
+And a lift says what it does not cover. The refusal path - a -5 reaching the record as `COMPILE:-5:0x2:<sentence>`
+- is measured by nothing in this repository, and it is the exact path that produced the missing `en_rules` red.
