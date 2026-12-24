@@ -68,7 +68,14 @@ permissions:
 
 concurrency:
   group: engine-scenarios-${{ github.ref }}
-  cancel-in-progress: true
+  # NO WORKFLOW CANCELS ITS OWN RUNS (2026-12-24). This was `cancel-in-progress: true` on a per-ref group, so a push
+  # arriving while a run was in progress killed it - and a cancelled run is an unrun gate that reads in the list as a
+  # cancellation nobody has to explain. That is not a theory: every harness compile run after 2246ae5e was cancelled
+  # by the next push, and in the same window the app moved under four harnesses without the gate that exists to say
+  # so ever saying it (harness-compile.yml carries the full account). The same sweep is applied to every workflow that
+  # still had it. What it costs: runner minutes, one run's worth per queued push, and GitHub keeps ONE pending run per
+  # group - so the middle of three fast pushes is dropped, visibly, never the running one.
+  cancel-in-progress: false
 
 jobs:
   engine-scenarios:
