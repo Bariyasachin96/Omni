@@ -36,7 +36,7 @@ fun main() {
         e.disabled = rnd.nextInt(3) == 0
         return e
     }
-    var bad = 0; var cases = 0
+    var bad = 0; var cases = 0; var removed = 0
     // #4 and #5: the one-walk answers against the old separate walks.
     repeat(20000) {
         val list = ArrayList<LangEntry>(); repeat(rnd.nextInt(12)) { list.add(entry()) }
@@ -57,7 +57,15 @@ fun main() {
                 EasyVoiceLogger.on = on
                 EasyVoiceLogger.lines.clear(); val oe = OldLS.engineFor(lang, mode); val ol = EasyVoiceLogger.lines.filter { !it.startsWith("- ") }
                 EasyVoiceLogger.lines.clear(); val ne = NewLS.engineFor(lang, mode); val nl = ArrayList(EasyVoiceLogger.lines)
-                if (oe != ne || ol != nl) { bad++; if (bad < 5) println("DIFF engineFor $lang/$mode log=$on: $oe/$ne $ol vs $nl") }
+                // THE DECISION IS THE CHECK; THE LOG IS A RECORD (2026-12-24). The tree stopped writing these lines
+                // (the logging removal), so comparing the two logs counted 900000 cases as differences in which the
+                // ANSWERS agreed - "/" against "/", "com.google.android.tts" against "com.google.android.tts". The
+                // answer is compared first and still counts when it differs. The log is compared only where BOTH arms
+                // write one; where only the old arm does, that is the removal, counted rather than hidden.
+                val logRemoved = ol.isNotEmpty() && nl.isEmpty()
+                if (oe != ne || (ol.isNotEmpty() && nl.isNotEmpty() && ol != nl)) {
+                    bad++; if (bad < 5) println("DIFF engineFor $lang/$mode log=$on: $oe/$ne $ol vs $nl")
+                } else if (logRemoved) removed++
             }
             EasyVoiceLogger.on = false
             val a = NewLS.isAvailable(lang); val b = OldLS.availableLanguagesFor(null, true).contains(lang)

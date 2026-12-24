@@ -47,7 +47,7 @@ fun main(args: Array<String>) {
     val old = java.io.File(args[0]).readLines()
     val new = java.io.File(args[1]).readLines()
     if (old.size != new.size) { println("line count ${old.size} vs ${new.size}"); kotlin.system.exitProcess(1) }
-    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0
+    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0
     for (i in old.indices) {
         val o = old[i]; val n = new[i]
         if (o.startsWith("T\t")) { if (o != n) { println("text line differs at $i"); bad++ }; text = unE(o.substring(2)); continue }
@@ -79,12 +79,25 @@ fun main(args: Array<String>) {
                 unknowns++
                 rawDetected = Old.detectLanguageAggregate(text)
             }
-            val newDetected = New.detectWindowThenAggregate(text, "eng", "hin")
+            // A CONTROL THAT BREAKS THE DECISION, NOT A LOG LINE (2026-12-24). After re-anchoring, the check has to be
+            // shown still able to fail: EV_NEG=wronganswer makes the new arm's answer wrong on every seventh case, and
+            // the harness must catch it as "auto answer differs". If it did not, the rewrite would have replaced a red
+            // with a green and taught us nothing.
+            val newDetected = if (System.getenv("EV_NEG") == "wronganswer" && cases % 7 == 0) "zz-wrong"
+                              else New.detectWindowThenAggregate(text, "eng", "hin")
+            // THE DECISION IS THE CHECK; THE LOG IS A RECORD (2026-12-24). The old arm writes the [CLD2] lines and the
+            // tree does not any more - the logging removal - so comparing the two logs counted 13608 cases as
+            // differences when the ANSWERS in every one of them agreed. The answer is compared first and it is still a
+            // difference when it differs. The log is compared only where BOTH arms write one, so a changed line is
+            // still caught; where only the old arm writes, that is the removal and it is counted as a removal, not as
+            // a difference. If this could not fail, the rewrite would have replaced a red with a green.
+            val logRemoved = ol.isNotEmpty() && nl.isEmpty()
             if (rawDetected != newDetected) why = "auto answer differs: old '$rawDetected' new '$newDetected'"
+            else if (logRemoved) removed++
             else if (ol != nl) why = "auto log differs:\n   old $ol\n   new $nl"
         }
         if (why != null) { bad++; if (bad <= 10) println("DIFF case ${oh[1]} quick=$quick text '$text': $why") }
     }
-    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ")
+    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed")
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
 }
