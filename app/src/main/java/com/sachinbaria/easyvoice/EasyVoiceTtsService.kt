@@ -1177,12 +1177,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // THE THREE TRIGGERS ARE NAMED IN THE LOG (owner via main, 2026-12-23), because his next log has to say WHICH one
     // his phone is on instead of us inferring it from a build that works: refresh[ask-refused] - the engine refused the
     // language it says is available; refresh[spoke-nothing] - the sentence did not speak on a client that answers every
-    // call; refresh[stale-client] - the language loaded and the client lists no voices at all.
-    private fun buyRestore(wrapper: EngineWrapper, evidence: String) {
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + evidence + " -- the engine is fine and" +
-            " the client is stale, so the client is refreshed")
-        clientIsDead(wrapper, evidence)
-    }
+    // call; refresh[stale-client] - the language loaded and the client lists no voices at all. Each site logs its own
+    // tag and calls clientIsDead directly (2026-12-24): the wrapper that used to sit here was the budget's last
+    // remains, and a wrapper whose body is "log, then call" is a name to keep in step with the thing it wraps.
     private fun languageLoaded(wrapper: EngineWrapper, locale: java.util.Locale, appLoaded: Boolean) {
         wrapper.localeSet = true
         wrapper.loadSucceeded(locale)
@@ -1193,7 +1190,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // REFUSAL branch only, so a client that answers SUCCESS and lists nothing - the owner's shape, which
         // 1181 did not fix - was never tested. The question is asked here, once, for every way a language loads.
         if (!clientListsNoVoices(wrapper)) return
-        buyRestore(wrapper, "refresh[stale-client] setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all")
+        val staleWhy = "refresh[stale-client] setLanguage(" + locale + ") answered SUCCESS and the client lists NO voices at all"
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + staleWhy + " -- the engine is fine and" +
+            " the client is stale, so the client is refreshed")
+        clientIsDead(wrapper, staleWhy)
     }
     private fun setLanguageFailed(wrapper: EngineWrapper, locale: java.util.Locale, result: Int?) {
         voiceLoadFailed = true
@@ -1300,8 +1300,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // client ended up with no voice at all" - a client to replace, not an engine to blame. It comes
                 // BEFORE the empty-list test because his list is NOT empty.
                 if (result == TextToSpeech.LANG_NOT_SUPPORTED && available != null && available >= TextToSpeech.LANG_AVAILABLE) {
-                    buyRestore(wrapper, "refresh[ask-refused] setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
-                        " (the engine says available, the client refuses: its list is stale)")
+                    val askWhy = "refresh[ask-refused] setLanguage(" + locale + ") = -2 while isLanguageAvailable = " + available +
+                        " (the engine says available, the client refuses: its list is stale)"
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + askWhy + " -- the engine is fine" +
+                        " and the client is stale, so the client is refreshed")
+                    clientIsDead(wrapper, askWhy)
                     return
                 }
                 if (voices.isEmpty()) {
@@ -1410,7 +1413,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // one refresh per client at a time, and the utterance that failed is handed on as before.
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + why + " while it is connected and" +
                     " answering -- the client is stale, so it is refreshed")
-                buyRestore(wrapper, "refresh[spoke-nothing] " + why + " while the engine answers")
+                val spokeWhy = "refresh[spoke-nothing] " + why + " while the engine answers"
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " " + spokeWhy + " -- the engine is fine" +
+                    " and the client is stale, so the client is refreshed")
+                clientIsDead(wrapper, spokeWhy)
                 return
             }
             clientIsDead(wrapper, why + " and the engine does not answer")

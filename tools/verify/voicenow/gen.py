@@ -31,7 +31,7 @@ def lift(path):
         if "{" in head and head.rstrip().endswith("}"): return head
         return block(i)
     parsed = "private class ParsedVoices(" in text   # 2026-11-20: the list's lookups, lifted as one piece
-    FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "loadVoiceImpl",
+    FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "clientListsNoVoices", "loadVoiceImpl",
             "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if parsed else ["voiceEntries"]) + ["parseVoiceNameAsLocale",
             "parseVoiceNameAsLocaleUncached", "isSameEnginePkg", "normPkg", "nullableIso3",
             "nullableIso3Country", "localeIso3", "localeMatches"]
@@ -106,5 +106,10 @@ if "class ParsedVoices(" in old_body:
 d = d.replace("//OLD//", old_body).replace("//NEW//", new_body)
 iso = open(os.path.join(os.path.dirname(new_svc), "IsoCodes.kt"), encoding="utf-8").read()
 if "private const val NO_CODE" in iso: d += "\n" + iso[iso.index("private const val NO_CODE"):]
+# THE OLD ARM'S buyRestore CALL IS REWRITTEN TO WHAT IT FORWARDED TO (2026-12-24). The app's buyRestore was a
+# wrapper whose body logged and called clientIsDead; it was deleted as the budget's last remains. The old arm is a
+# recording of an earlier version and still contains the call, so the generated text points it at clientIsDead -
+# this harness compares the answers of two versions, and a log line is not one of them.
+d = d.replace("buyRestore(wrapper, ", "clientIsDead(wrapper, ")
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST", "DEPRECATION")\n' + d)

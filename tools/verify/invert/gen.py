@@ -48,7 +48,7 @@ def stmt(start, nlines):
     pad = min(len(l) - len(l.lstrip()) for l in lines if l.strip())
     return "\n".join("        " + l[pad:] for l in lines)
 
-FUNS = ["setLanguageFailed", "clientIsDead", "buyRestore", "clientListsNoVoices", "engineGoneForGood", "engineUpAndAnswering",
+FUNS = ["setLanguageFailed", "clientIsDead", "clientListsNoVoices", "engineGoneForGood", "engineUpAndAnswering",
         "failureIsLasting", "mayMoveSetting", "switchToAlternative", "wrapperFor", "normPkg",
         "isSameEnginePkg", "walkPending", "appEngineUsable", "findAppBackup"]
 body = "\n".join(fun(n) for n in FUNS)

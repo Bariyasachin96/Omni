@@ -42,7 +42,7 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "engineProcessState", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead",
-        "buyRestore", "clientListsNoVoices",
+        "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]
 # THE ENGINE'S OWN RECORD IS LIFTED, NOT RESTATED (2026-12-23, CI health). Driver.kt used to hand-write
