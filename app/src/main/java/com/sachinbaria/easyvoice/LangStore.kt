@@ -41,6 +41,16 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
     name = LangStore.SETTINGS_NAME,
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
+// THE SCAN RESULT HAS ITS OWN FILE (2026-12-25). It used to be one ~49 KB string value inside
+// the settings file, so every settings write -- every onPause, every switch tap -- rewrote it:
+// measured, 49,040 of the file's 49,075 bytes were the scan, and one setting change rewrote all
+// of them (tools/verify/scanblob). The library's own delegate, a name of its own, the same
+// corruption handler: DataStore's typed store per file, which is what the guide asks for when a
+// value is a cache rather than a setting. See LangStore.migrateScan for the one move.
+val Context.scanStore: DataStore<Preferences> by preferencesDataStore(
+    name = LangStore.SCAN_NAME,
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 // THE PRELOAD'S ENTRY POINT IS THE LIBRARY'S (androidx.startup, 2026-10-08).
 // App Startup's InitializationProvider -- already in the APK for emoji2,
 // lifecycle-process and profileinstaller -- creates this from its manifest entry
@@ -104,6 +114,8 @@ object LangStore {
     // The DataStore's name: files/datastore/easy_voice_settings.preferences_pb.
     // It is the name the settings have always had, so it stays.
     const val SETTINGS_NAME = "easy_voice_settings"
+    // files/datastore/easy_voice_scan.preferences_pb: the saved scan, and nothing else.
+    const val SCAN_NAME = "easy_voice_scan"
     // THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()). The
     // first call in a process reads the file; after that DataStore answers from
     // memory. The app reads its settings once into the statics and the screens
@@ -158,7 +170,11 @@ object LangStore {
         val read = preloads.async {
             try {
                 val settings = app.settingsStore.data.first()
-                settings[stringPreferencesKey(SCAN_MEMORY_KEY)]?.let { EngineFinder.readMemory(app, it) }
+                val key = stringPreferencesKey(SCAN_MEMORY_KEY)
+                // The move happens before the read, and the snapshot read above is the fallback:
+                // after the migration the settings file no longer holds the key.
+                migrateScan(app.settingsStore, app.scanStore, key)
+                (app.scanStore.data.first()[key] ?: settings[key])?.let { EngineFinder.readMemory(app, it) }
             } catch (_: Throwable) { null }
         }
         preloaded = read
@@ -179,6 +195,22 @@ object LangStore {
     // opens before the read's apply has run (ensureLoaded). Set once per process
     // by the preload; a screen that finds none starts it.
     @Volatile private var preloaded: Deferred<EngineFinder.Restored?>? = null
+    // THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25). A phone that ran an earlier build
+    // has the scan inside the settings file. Read it there, write it to the scan's own file, and
+    // only THEN remove it from the settings file: the removal is the one write that still pays the
+    // whole ~49 KB, and doing it before the copy lands would lose the scan outright. It is a plain
+    // suspend function over two DataStores so tools/verify/scanblob can drive this exact body
+    // against two real files.
+    //   A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's
+    //   default voice until the scan lands. Accepted, and written here so it is not rediscovered.
+    @JvmStatic
+    suspend fun migrateScan(settings: DataStore<Preferences>, scan: DataStore<Preferences>,
+                            key: Preferences.Key<String>) {
+        if (scan.data.first()[key] != null) return
+        val old = settings.data.first()[key] ?: return
+        scan.edit { it[key] = old }
+        settings.edit { it.remove(key) }
+    }
     private const val SCAN_MEMORY_KEY = "scan_memory"
     // The scan's result as ScanMemory writes it; queued like every write, and
     // WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
@@ -192,7 +224,7 @@ object LangStore {
         val app = ctx.applicationContext
         writes.launch {
             val text = build() ?: return@launch
-            app.settingsStore.edit { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
+            app.scanStore.edit { it[stringPreferencesKey(SCAN_MEMORY_KEY)] = text }
         }
     }
 

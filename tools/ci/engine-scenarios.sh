@@ -37,8 +37,8 @@
 #   7. stub-uninstalled  it is removed while the app is waiting on it (J-21)
 #
 # THE EVIDENCE IS THE LIST THE APP PERSISTS, read back off the device. Every scan
-# writes its whole result to the settings store (scan_memory, a JSON document:
-# ScanMemory.encode), so `run-as ... cat files/datastore/easy_voice_settings.preferences_pb`
+# writes its whole result to a store of its own (scan_memory, a JSON document:
+# ScanMemory.encode), so `run-as ... cat files/datastore/easy_voice_scan.preferences_pb`
 # answers "which engines does the app believe exist" in the app's own words, after
 # a fresh process, from the file rather than from a log line. That is what these
 # scenarios assert. The scan's start is a logcat line at E ("Scan: <why>"), which
@@ -100,6 +100,13 @@ TALKBACK=$TALKBACK_PKG/com.google.android.marvin.talkback.TalkBackService
 # own delegate makes this file (LangStore.settingsStore), and scan_memory is one
 # string in it -- the whole scan as JSON.
 PREFS=files/datastore/easy_voice_settings.preferences_pb
+# THE SCAN HAS A FILE OF ITS OWN (2026-12-25, finding 42). scan_memory used to be one ~49 KB value inside the
+# settings file; LangStore.migrateScan moves it to easy_voice_scan on the first start of this build. BOTH files
+# are read, scan first, because the two states this script can meet are "this build has run and moved it" and
+# "this build has not started yet, so the old build's copy is still in the settings file" - and a read that
+# looked in one of them only would answer "no engines key in scan_memory" on a tree that is right. That is a
+# false red in the one place this script exists to have teeth, so it is the read that changed, not the assertion.
+SCANPREFS=files/datastore/easy_voice_scan.preferences_pb
 
 # EVERY WAY OUT ANNOTATES (2026-12-24). This script already annotated its two VERDICT reds, and runs 24-28 still
 # showed only "The process '/usr/bin/sh' failed with exit code 1" - because those runs died on an EARLY path (an
@@ -221,7 +228,8 @@ engines_now() {
 # A MISSING FILE IS AN ANSWER TOO: before the app has ever scanned there is no
 # settings file, and that is different from a file this script could not read.
 mem_read() {
-  adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null > "$1"
+  adb shell run-as "$PKG" cat "$SCANPREFS" 2>/dev/null > "$1"
+  adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null >> "$1"
 }
 # The engine packages out of scan_memory's JSON, one per line, sorted. The JSON is
 # a string inside DataStore's protobuf, so it is grepped out of the bytes (-a) by
@@ -592,7 +600,7 @@ talkback_on() {
 #
 # RETURNS 0 the scan finished and the key is there, 2 the scan finished and left no key, 1 no scan
 # finished in the limit. Nothing here is a failure by itself: what the list says is asserted below.
-engines_json() { adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | grep -a -o '"engines":\[[^]]*\]' | head -1; }
+engines_json() { { adb shell run-as "$PKG" cat "$SCANPREFS" 2>/dev/null; adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null; } | grep -a -o '"engines":\[[^]]*\]' | head -1; }
 # A FINISH THIS WINDOW SAW, AND TIME FOR ITS WRITE TO REACH THE DISK (2026-12-23, runs 51333471229 and
 # 51339650800). Two faults in the wait as it was:
 #   1. "Scan finished: " was searched in the whole buffer, so any earlier launch's line answered for this

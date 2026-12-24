@@ -20,6 +20,13 @@
 #               is a product question - whether the prefetch window should settle on the voice's own locale -
 #               so it stays off this list until it is answered. Putting it on now would make this job red every
 #               run for a question no commit can close, which is how a red stops being read.
+#   added 2026-12-25  scanblob, finding 42's own harness, and it is here in the commit that adds it because a
+#            harness no list names is compiled and never run - the same shape as a check that cannot see its
+#            subject. 8 s of work, and the CONDITIONS matter as much as the number: measured by hand on this
+#            box's JDK 11 with -Xallow-pre-17-runtime-jdk passed explicitly (run.sh does not pass it; the
+#            harness itself compiles and runs on 17 and 21, which is what harness-compile.yml and build.yml
+#            use), with its eight DataStore jars already in tools/.cache - so on a clean runner add its jar
+#            fetches. A runtime whose conditions are not written down becomes a wrong number later.
 # Measured on a developer box, 2026-12-24. A harness that starts taking ten times longer still finishes inside
 # the per-harness timeout; one that hangs fails instead of running the job out.
 #
@@ -65,7 +72,7 @@ cd "$ROOT" || exit 2
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
 NIGHTLY_SET="fgquery piper voicenow ortreduced"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
