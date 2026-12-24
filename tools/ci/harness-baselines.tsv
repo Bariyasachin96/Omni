@@ -32,3 +32,8 @@ oldnew	differ	2854	ci-health	triage of the 2854: the differences nobody has read
 oldnew	onlyOldLog	10354	ci-health	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
 oldnew	cutOnly	256	ci-health	the merge rule: the same text cut differently; at 0 when both arms cut the same way
 oldnew	emojiOnly	144	ci-health	the 2026-10-06 emoji table; at 0 when the pinned old ref carries the same table
+# inappplayer (its directory name; its verdict used to say "inapplayer"), measured on this tree 2026-12-24 (40000 cases, its own default). The 110 are five kinds, printed by the
+# harness above its verdict: 84 callback-count + different-chunks-heard, 10 fewer frames, 8 callback-count + starts
+# later + ends later, 4 callback-count only, 4 different chunks heard.
+inappplayer	differ	110	ci-health	the five kinds are read one at a time; the 84 that change which chunks are heard are the first, because a chunk heard by one arm and not the other is the largest question in the set
+inappplayer	kinds	5	ci-health	at 0 when every kind is answered; a NEW kind raises this even when the total stays at 110

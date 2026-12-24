@@ -353,7 +353,12 @@ fun check(sc: Scn, res: Result, run: Run? = null): String? {
 
 fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 20000
-    var bad = 0; var cases = 0; var equal = 0; var compared = 0; var dropped = 0
+    var bad = 0
+    // WHAT THE DIFFERENCES ARE, NOT ONLY HOW MANY (2026-12-24). The harness counts differences and prints the first
+    // twelve; a red therefore said a number and nothing about which rule the player broke. The verdict names the kinds.
+    val kinds = java.util.TreeMap<String, Int>()
+    fun count(kind: String) { kinds[kind] = (kinds[kind] ?: 0) + 1 }
+    var cases = 0; var equal = 0; var compared = 0; var dropped = 0
     var sooner = 0; var soonerMax = 0.0
     // ONE CLOCK STEP OF THIS HARNESS, in milliseconds: two events a few microseconds apart are the same moment,
     // because the new path makes one more call into the clock than the old one and nothing else.
@@ -374,14 +379,14 @@ fun main(args: Array<String>) {
             val p = NewP { runRef }
             runRef = Run(sc, p)
             runRef.speak(sc.chunks[0])
-            if (!Clock.runUntilIdle()) { bad++; println("seed $seed sdk $sdk: runaway"); continue }
+            if (!Clock.runUntilIdle()) { bad++; count("runaway"); println("seed $seed sdk $sdk: runaway"); continue }
             for (t in AudioTrack.all) t.playbackHeadPosition
             val res = Result(runRef.recs, HashMap(Heard.spans), ArrayList(Heard.order), Heard.silence, AudioTrack.created,
                 AudioTrack.all.sumOf { it.paddedFrames }, AudioTrack.all.sumOf { it.underrunMs }, EasyVoiceLogger.errors.size)
             cases++
             heldHeard += sc.chunks.count { it.held && res.heard.containsKey(it.n) }
             val why = check(sc, res, runRef)
-            if (why != null) { bad++; if (bad <= 12) println("seed $seed sdk $sdk ahead=${sc.ahead}: $why") }
+            if (why != null) { bad++; count(why.substringBefore('\n').take(70)); if (bad <= 12) println("seed $seed sdk $sdk ahead=${sc.ahead}: $why") }
             // old against new where nothing differs by design
             if (seed % 2 == 1) {
                 // FOUR RUNS THIS COMPARISON STILL FAILS, AND WHY THEY ARE NOT PINNED (2026-12-24).
@@ -492,7 +497,23 @@ fun main(args: Array<String>) {
                     soonerMax = maxOf(soonerMax, gain)
                     if (sooner <= 5) println("seed $seed: the same audio, sooner (up to %.1f ms earlier, up to %d frames the old arm never played)".format(gain, head))
                 }
-                else { bad++; if (bad <= 12) println("seed $seed old != new\n  old $so\n  new $sn\n  old $ho\n  new $hn") }
+                else {
+                    // WHAT DIFFERS, NOT ONLY THAT SOMETHING DID (2026-12-24). Every one of the 110 fell into "old != new",
+                    // which names nothing a reader can act on. The discriminator asks the questions the rule above asks -
+                    // same callbacks? same chunks? enough frames? starts late? ends late? - and the verdict counts them.
+                    val differs = ArrayList<String>()
+                    if (on.size != wn.size) differs.add("callback count differs")
+                    else if (on != wn) differs.add("callback times or order")
+                    if (o.heard.keys != w.heard.keys) differs.add("different chunks heard")
+                    else {
+                        if (o.heard.keys.any { k -> w.heard[k]!!.frames < o.heard[k]!!.frames }) differs.add("fewer frames")
+                        if (o.heard.keys.any { k -> w.heard[k]!!.first > o.heard[k]!!.first + EPS }) differs.add("starts later")
+                        if (o.heard.keys.any { k -> w.heard[k]!!.last > o.heard[k]!!.last + EPS }) differs.add("ends later")
+                    }
+                    bad++
+                    count("old != new: " + (if (differs.isEmpty()) "none of the named ways" else differs.joinToString(" + ")))
+                    if (bad <= 12) println("seed $seed old != new\n  old $so\n  new $sn\n  old $ho\n  new $hn")
+                }
             }
             // what queuing ahead buys: the same scenario handed the old way and
             // the new way, both on the tree's player, silence between chunks
@@ -527,5 +548,17 @@ fun main(args: Array<String>) {
     println("  tracks made over the same scenarios with two voice rates: old player $tracksOld, new player $tracksNew")
     println("  silence added after short chunks (one rate): Android 11 $paddedOld frames, Android 12 $paddedNew frames")
     println("  underrun time (a playing track with nothing to play, same scenarios): old %.0f ms, new %.0f ms".format(underOld, underNew))
+    // THE 110, NAMED (2026-12-24), UNDER THE NAME THE PUSH LIST AND THE BASELINES USE. The verdict used to call this
+    // harness "inapplayer" while its directory, the push list and tools/ci/harness-baselines.tsv call it "inappplayer",
+    // and invariants #65 refused the row for it - the check was right: a baseline filed under a name nothing runs is a
+    // baseline for nothing. A verdict that says only how many cannot be reviewed, baselined or argued with; the
+    // kinds are what a reader acts on, and the count of kinds is the figure a baseline can hold: a NEW kind of
+    // difference appearing raises it even when the total stays the same.
+    for ((kind, n) in kinds) println("inappplayer: %d x %s".format(n, kind))
+    if (bad == 0) {
+        println("HARNESS VERDICT: PASS inappplayer cases=$cases differ=0 kinds=0")
+    } else {
+        println("HARNESS VERDICT: FAIL inappplayer cases=$cases differ=$bad kinds=${kinds.size}")
+    }
     if (bad > 0) kotlin.system.exitProcess(1)
 }
