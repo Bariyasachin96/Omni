@@ -445,18 +445,29 @@ fun main(args: Array<String>) {
                 // may NOT do is lose audio or start later - a chunk cut short has fewer frames, a chunk that starts
                 // late has a later moment, and both still fail here. HOW MUCH earlier is measured and printed, not
                 // used as a pass mark: a bound chosen to make the number go green is what this rig exists to refuse.
+                // THE HEAD THE OLD PLAYER LOST (2026-12-24). Some of these runs do not differ in WHEN a chunk was
+                // played but in HOW MUCH of it: the old arm starts the track after the chunk has begun, so the
+                // first frames of a short chunk are never heard (seed 113: chunk 1, 68 frames from 80.458 against
+                // 293 from 70.254; seed 155: chunk 3, 2231 from 693.195 against 3466 from 637.186 - same END in
+                // both, a head missing in the old one). So the rule is one-way, and that is the whole of it: the
+                // new arm may hear MORE of a chunk and never less. Every chunk the old heard, the new hears from
+                // no later a moment, to no later a moment, and with at least as many frames; the callbacks are
+                // the same in the same order within one clock step; and something has to be better - earlier, or
+                // more frames - or this is not the difference being named and it falls through to a failure.
                 else if (on.size == wn.size && on == wn &&
                     o.heard.keys == w.heard.keys &&
-                    o.heard.keys.all { k -> o.heard[k]!!.frames == w.heard[k]!!.frames } &&
+                    o.heard.keys.all { k -> w.heard[k]!!.frames >= o.heard[k]!!.frames } &&
                     o.heard.keys.all { k ->
                         w.heard[k]!!.first <= o.heard[k]!!.first + EPS && w.heard[k]!!.last <= o.heard[k]!!.last + EPS } &&
                     on.indices.all { i -> w.recs[i].t <= o.recs[i].t + EPS } &&
                     (on.indices.any { i -> w.recs[i].t < o.recs[i].t - EPS } ||
-                        o.heard.keys.any { k -> w.heard[k]!!.last < o.heard[k]!!.last - EPS })) {
+                        o.heard.keys.any { k -> w.heard[k]!!.last < o.heard[k]!!.last - EPS } ||
+                        o.heard.keys.any { k -> w.heard[k]!!.frames > o.heard[k]!!.frames })) {
                     val gain = on.indices.maxOf { i -> o.recs[i].t - w.recs[i].t }
+                    val head = o.heard.keys.maxOf { k -> w.heard[k]!!.frames - o.heard[k]!!.frames }
                     sooner++
                     soonerMax = maxOf(soonerMax, gain)
-                    if (sooner <= 5) println("seed $seed: the same audio, sooner (up to %.1f ms earlier)".format(gain))
+                    if (sooner <= 5) println("seed $seed: the same audio, sooner (up to %.1f ms earlier, up to %d frames the old arm never played)".format(gain, head))
                 }
                 else { bad++; if (bad <= 12) println("seed $seed old != new\n  old $so\n  new $sn\n  old $ho\n  new $hn") }
             }
