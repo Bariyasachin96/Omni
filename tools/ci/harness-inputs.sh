@@ -74,3 +74,12 @@ pip_install modelfmt -r tools/verify/modelfmt/requirements.txt
 # calibrated against (2.2.6, the box where audioemit passes), and a change to that line is a change to what the harness
 # measures, so it belongs in a commit with a reason.
 pip_install numpy numpy==2.2.6
+# AND THE INTERPRETER THAT USES IT MUST BE ABLE TO SEE IT (2026-12-25, run 51664134087). audio.py is run under `python3 -I`,
+# and a plain `import numpy` in this script proves only that some interpreter can find it: on that run the install succeeded,
+# the check passed, and the measurement then reported "needs numpy". So the question is asked in the same mode the harness
+# uses, and a miss fails HERE with the reason, instead of arriving as a red about the app's audio.
+python3 -I -c 'import numpy' >/dev/null 2>&1 || {
+  echo "harness-inputs: numpy is installed but not importable under 'python3 -I', which is how audioemit runs its measurement."
+  echo "harness-inputs: python3 is $(command -v python3); its isolated sys.path is $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
+  exit 1
+}
