@@ -32,15 +32,32 @@ HELPERS = ["putLanguages", "putEngines", "putVoiceList", "putModeLangs", "putMod
 def body(path):
     text = open(path, encoding="utf-8").read()
     parts = []
+    # A DECLARATION THE LIFT NEEDS MUST BE FOUND, NOT SKIPPED (2026-12-24). These three were `if m: parts.append`,
+    # which omits the declaration when the text moves and lets the harness compile against less of the app than it
+    # says it lifts. That usually fails at compile because something refers to the missing name - but "usually" is
+    # the word that let four harnesses go red under a gate nobody was reading. So a miss stops the generator and
+    # names what it could not find.
+    def need(pat, why, required=True):
+        m = re.search(pat, text, re.M)
+        if m: return m.group(0).strip()
+        if required:
+            sys.exit("gen.py: " + why + " is not where this lift reads it (" + pat + ") - update the lift, and say "
+                     "what changed in the app, rather than lifting around it")
+        return None
     # DataStore (2026-10-07): the new file names its settings key once.
-    m = re.search(r"^[ \t]*private val ENGINE_FALLBACK = .*$", text, re.M)
-    if m: parts.append(m.group(0).strip().replace("private ", ""))
+    # Required on the ref, GONE FROM THE TREE (removed after 7d8649e): the old side's code reads it and the tree no
+    # longer declares it. Stated per side rather than skipped, so if it ever comes back - or disappears from the ref
+    # too - this stops instead of quietly lifting one declaration less.
+    _ef = need(r"^[ \t]*private val ENGINE_FALLBACK = .*$", "ENGINE_FALLBACK", required=(path == old_ls))
+    if _ef: parts.append(_ef.replace("private ", ""))
     # THE KEY THE ANNOUNCEMENTS FLAG IS WRITTEN UNDER (2026-12-23): persistFlags began
     # writing it, and the lift copied the writer without the constant it names.
-    m = re.search(r"^[ \t]*const val ANNOUNCEMENTS_KEY = .*$", text, re.M)
-    if m: parts.append(m.group(0).strip())
-    m = re.search(r"^[ \t]*private class Persisted\(.*$", text, re.M)
-    if m: parts.append(m.group(0).strip().replace("private ", ""))
+    # Required on the tree, absent from the ref by history: the ref 7d8649e predates the key (added 2026-12-23),
+    # so the old side legitimately has no such declaration. That is stated here rather than skipped quietly, and the
+    # new side still stops if it moves.
+    _ak = need(r"^[ \t]*const val ANNOUNCEMENTS_KEY = .*$", "ANNOUNCEMENTS_KEY", required=(path != old_ls))
+    if _ak: parts.append(_ak)
+    parts.append(need(r"^[ \t]*private class Persisted\(.*$", "the Persisted class").replace("private ", ""))
     names = [n for n in FUNS if n == "voiceRowKey" or ("fun " + n + "(") in text] \
         + (["snapshot"] if "fun snapshot(" in text else []) + [h for h in HELPERS if ("fun " + h + "(") in text]
     for n in names:
