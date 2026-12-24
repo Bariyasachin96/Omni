@@ -10,7 +10,10 @@
 #      read of every page -- the cost the first detection pays.
 # Waiting for the readahead to land is the HARNESS's doing, so the effect can
 # be measured; the app never waits for it.
-#   run.sh            EV_NEG=noadvise|nopopulate|norewarm breaks one step on purpose (must FAIL)
+# The rewarm rounds also read the worker's own counters (evwarmCounters): the
+# probe's answer on THIS machine, and whether a rewarm request moves anything when
+# the pages are resident (it must not) and when they were really evicted (it must).
+#   run.sh            EV_NEG=noadvise|nopopulate|norewarm|noprobe breaks one step on purpose (must FAIL)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -25,6 +28,10 @@ case "${EV_NEG:-}" in
   noadvise)   sed -i 's/MADV_WILLNEED) == 0/MADV_NORMAL) == 0/; s/MADV_POPULATE_READ) != 0/MADV_NORMAL) != 0/' "$WORK/src/image_warm.h" ;;
   nopopulate) sed -i 's/MADV_POPULATE_READ) != 0/MADV_NORMAL) != 0/' "$WORK/src/image_warm.h" ;;
   norewarm)   sed -i 's/    g_rewarmWanted = true;/    g_rewarmWanted = false;/' "$WORK/src/image_warm.h" ;;
+  # The probe is what keeps step 2 honest: this makes it answer "EINVAL, the
+  # kernel does not know advice 22", so step 2 must be skipped and the page tables
+  # must NOT be filled. 4095 is an advice number no kernel knows.
+  noprobe)    sed -i 's/, 0, MADV_POPULATE_READ);/, 0, 4095);/' "$WORK/src/image_warm.h" ;;
   *) echo "unknown EV_NEG"; exit 2 ;;
 esac
 INC="-I$JH/include -I$JH/include/linux -I$CPP/cld2_src/public -I$CPP/cld2_src/internal -I$WORK/src"
@@ -53,7 +60,10 @@ for i in 1 2 3 4 5; do
   "$WORK/driver" "$WORK/libeasyvoice.so" cold
   "$WORK/driver" "$WORK/libeasyvoice.so" advised
 done > "$WORK/rounds.txt"
-awk '{ printf "  %-8s resident before %5d / %d pages, at first read %5d; first read of every page %.2f ms, %d minor faults\n", $1, $2, $4, $3, $5, $6 }' "$WORK/rounds.txt"
+awk '$1 == "cold" || $1 == "advised" { printf "  %-8s resident before %5d / %d pages, at first read %5d; first read of every page %.2f ms, %d minor faults\n", $1, $2, $4, $3, $5, $6 }
+  # THE PROBE, ONCE, BEFORE THE AVERAGE: it is the one call that says whether step
+  # 2 can do anything on this machine at all (0 never asked, 1 known, 2 EINVAL).
+  $1 == "probe" && !shown { shown = 1; printf "  probe: %s (errno %s)\n", ($2 == 1 ? "the kernel knows MADV_POPULATE_READ, step 2 runs" : ($2 == 2 ? "the kernel answered EINVAL: step 2 is skipped and step 1 stands" : "NOT ASKED")), $3 }' "$WORK/rounds.txt"
 awk '
   $1 == "cold"    { cn++; cr += $3; cm += $5; cf += $6; t = $4 }
   $1 == "advised" { an++; ar += $3; am += $5; af += $6 }
@@ -70,10 +80,38 @@ awk '
     print "PASS: the tables are read in, and mapped, before the first detection"
   }' "$WORK/rounds.txt"
 for i in 1 2 3; do "$WORK/driver" "$WORK/libeasyvoice.so" rewarm; done > "$WORK/rewarm.txt"
-awk '{ printf "  rewarm: after eviction %d of %d pages resident, after an utterance start %d\n", $2, $4, $3 }
-  { n++; ev += $2; back += $3; t = $4 }
+awk '$1 == "rewarm" { printf "  rewarm: after eviction %d of %d pages resident, after an utterance start %d\n", $2, $4, $3 }
+  $1 == "rewarm" { n++; ev += $2; back += $3; t = $4 }
   END {
     if (ev/n > t*0.5) { print "FAIL: the harness could not evict the tables"; exit 1 }
     if (back/n < t*0.9) { print "FAIL: an utterance start did not read the dropped tables back"; exit 1 }
     print "PASS: tables the kernel dropped are read back at the next utterance start"
+  }' "$WORK/rewarm.txt"
+# THE PROBE AND THE COUNTER (2026-12-25). Step 2 is only worth having if the kernel
+# was asked whether it knows advice 22; step 3 is only worth having if anyone can
+# see it fire, and the app logs nothing. Both come from the worker's counters.
+#   probe  <0 unasked|1 known|2 EINVAL> <errno>
+#   nowarm <pieces-missing> <pieces-read> <runs> <resident> <total>   (nothing evicted)
+#   warm   <pieces-missing> <pieces-read> <bytes> <nanos> <runs> <refused>
+awk '
+  $1 == "probe"  { p = $2; pe = $3 }
+  $1 == "nowarm" { nr++; if ($4 != 1) served++; if ($2 != 0 || $3 != 0) moved++ }
+  $1 == "warm"   { wr++; if ($6 != 1) served++
+                   if ($2 == 0 || $3 == 0) found++
+                   # On a kernel that knows the advice the populate must be counted
+                   # and timed; on one that refuses it, nothing may claim to have
+                   # been populated, which is what makes the refusal visible.
+                   if (p == 1 && ($4 == 0 || $5 == 0)) populated++
+                   if (p == 2 && $4 != 0) populated++ }
+  END {
+    if (p == "") { print "FAIL: the harness read no probe answer"; exit 1 }
+    if (p == 0) { print "FAIL: nothing asked the kernel whether it knows advice 22"; exit 1 }
+    printf "  probe: %s (errno %s)\n", (p == 1 ? "the kernel knows MADV_POPULATE_READ, step 2 runs" : "the kernel answered EINVAL: step 2 is skipped and step 1 stands"), pe
+    if (nr == 0 || wr == 0) { print "FAIL: the driver printed no counter lines"; exit 1 }
+    if (served) { print "FAIL: a rewarm request was not served (" served ")"; exit 1 }
+    if (moved) { print "FAIL: the counter moved with every page resident (" moved " round(s))"; exit 1 }
+    if (found) { print "FAIL: the rewarm found nothing evicted after PAGEOUT + DONTNEED (" found " round(s))"; exit 1 }
+    if (populated) { print "FAIL: the populate counter disagrees with the probe (" populated " round(s))"; exit 1 }
+    printf "  counter: %d request(s) with every page resident moved nothing; %d after an eviction counted the pieces and the time\n", nr, wr
+    print "PASS: the probe answered, and the counter moves only when pages were really evicted"
   }' "$WORK/rewarm.txt"

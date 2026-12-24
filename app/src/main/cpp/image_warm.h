@@ -9,7 +9,8 @@
 // synthesis thread, while the screen reader waits for the first word.
 //
 // THREE KERNEL HINTS, ALL ON ONE WORKER THREAD OF OUR OWN, NONE ON THE SPEAKING
-// PATH, NO CLOCK:
+// PATH, NO CLOCK IN ANY DECISION (the one clock read measures the populate for
+// the harness's counter; nothing waits on it):
 //
 //  1. At library load (JNI_OnLoad -- the system binding the engine, before any
 //     text exists): madvise(MADV_WILLNEED) over this object's read-only
@@ -21,7 +22,17 @@
 //
 //  2. Then MADV_POPULATE_READ (Linux 5.14+, value 22) over the same pieces: the
 //     page TABLES are filled too, so the first detection does not even take a
-//     minor fault per page. An older kernel answers EINVAL and step 1 stands.
+//     minor fault per page. The kernel is asked ONCE, before the first populate,
+//     whether it knows that advice at all (madvise(NULL, 0, 22): 0 = it does,
+//     -1/EINVAL = it does not), so a 4.19 or 5.10 kernel is known to lack it
+//     before any populate is attempted, instead of being guessed at from a
+//     failure -- and the answer is recorded, so nobody has to guess afterwards.
+//     Step 1 then stands exactly as before. Inside a range the two refusals mean
+//     different things and are counted apart: EINVAL is the kernel not knowing
+//     the advice (stop), while ENOMEM, EFAULT and EAGAIN are about THAT piece
+//     (skip it; the next one may succeed). One span across the gap between two
+//     segments answers ENOMEM for the hole, which is why the ranges stay per
+//     segment.
 //
 //  3. At every utterance start (nativeRewarmTables, one mutex + notify on the
 //     synthesis thread): the worker asks mincore() whether the tables are
@@ -31,6 +42,14 @@
 //
 // Nothing is detected, copied or pinned (the page cache stays reclaimable), and
 // if any step is refused the library behaves exactly as before.
+//
+// WHAT IT DID, IN NUMBERS (owner, 2026-12-25: no logging anywhere):
+// evwarmCounters() at the foot of this file answers every counter -- the probe's
+// verdict, bytes advised and populated, pieces refused for EINVAL and for
+// anything else, and per rewarm run how many pieces mincore() found evicted, how
+// many were read back, and how long the populate took. tools/verify/warmtables
+// dlsym()s it and prints it; the shipped library keeps it local (exports.map), so
+// the ABI gains nothing.
 // Proof: tools/verify/warmtables/run.sh.
 #pragma once
 #include <link.h>
@@ -40,6 +59,9 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <errno.h>
+#include <time.h>
+#include <atomic>
 #include <vector>
 
 #ifndef MADV_POPULATE_READ
@@ -47,6 +69,43 @@
 #endif
 
 namespace evwarm {
+
+// THE COUNTERS, AND NOTHING ELSE: no line is written anywhere (the app has no
+// logging), so this struct is how anyone learns whether step 2 was refused and
+// whether step 3 ever found anything. Filled by evwarmCounters() below.
+struct Counters {
+    uint64_t probe;               // 0 = not asked yet, 1 = the kernel knows advice 22, 2 = it answered EINVAL
+    int64_t  probeErrno;          // errno from that one call
+    uint64_t adviseBytes;         // MADV_WILLNEED accepted, at load
+    uint64_t adviseFailed;        // MADV_WILLNEED refused
+    uint64_t populateBytes;       // MADV_POPULATE_READ accepted
+    uint64_t populateRefused;     // pieces answered EINVAL: the kernel does not know the advice
+    uint64_t populateFailed;      // pieces answered anything else (ENOMEM, EFAULT, EAGAIN)
+    int64_t  populateErrno;       // the last such errno
+    uint64_t rewarmRequests;      // requestRewarm() calls
+    uint64_t rewarmRuns;          // rewarmEvicted() runs the worker has finished
+    uint64_t rewarmPiecesMissing; // 128 KB pieces mincore() found short of a page
+    uint64_t rewarmPiecesRead;    // pieces handed back to readIn()
+    uint64_t rewarmPopulateBytes; // of those, what the page tables took
+    uint64_t rewarmPopulateNanos; // how long the populate of those pieces took
+    uint64_t loadPopulateNanos;   // the same, for the load-time populate
+};
+
+static std::atomic<int>      g_probe{0};
+static std::atomic<int64_t>  g_probeErrno{0};
+static std::atomic<uint64_t> g_adviseBytes{0};
+static std::atomic<uint64_t> g_adviseFailed{0};
+static std::atomic<uint64_t> g_populateBytes{0};
+static std::atomic<uint64_t> g_populateRefused{0};
+static std::atomic<uint64_t> g_populateFailed{0};
+static std::atomic<int64_t>  g_populateErrno{0};
+static std::atomic<uint64_t> g_rewarmRequests{0};
+static std::atomic<uint64_t> g_rewarmRuns{0};
+static std::atomic<uint64_t> g_rewarmPiecesMissing{0};
+static std::atomic<uint64_t> g_rewarmPiecesRead{0};
+static std::atomic<uint64_t> g_rewarmPopulateBytes{0};
+static std::atomic<uint64_t> g_rewarmPopulateNanos{0};
+static std::atomic<uint64_t> g_loadPopulateNanos{0};
 
 struct Segment { uintptr_t start, end; };
 static const uintptr_t kPiece = 128 * 1024;
@@ -91,26 +150,68 @@ static std::vector<Segment> segmentsOf(const void* anyAddress) {
     return out;
 }
 
+// DOES THIS KERNEL KNOW ADVICE 22? One call answers it and touches no memory
+// either way: a zero-length request over no address is accepted (0) when the
+// advice is one the kernel knows and refused (-1, EINVAL) when the number means
+// nothing to it. That is the man page's own test, and the one Chromium uses for
+// this same advice. Asked once, cached in g_probe, and never asked again.
+static bool populateReadSupported() {
+    int known = g_probe.load(std::memory_order_acquire);
+    if (known == 0) {
+        errno = 0;
+        const int r = madvise(reinterpret_cast<void*>(0), 0, MADV_POPULATE_READ);
+        g_probeErrno.store(r == 0 ? 0 : static_cast<int64_t>(errno), std::memory_order_relaxed);
+        g_probe.store(r == 0 ? 1 : 2, std::memory_order_release);
+        known = g_probe.load(std::memory_order_acquire);
+    }
+    return known == 1;
+}
+
 // Reads [s, e) in: readahead for every piece first (the reads queue up in
-// parallel), then the page tables filled where the kernel can.
-static size_t readIn(uintptr_t s, uintptr_t e) {
-    size_t advised = 0;
+// parallel), then the page tables filled where the kernel can. Answers what the
+// two passes did, so the caller can put it in the counters.
+struct ReadIn { size_t advised, populated; uint64_t nanos; };
+
+static ReadIn readIn(uintptr_t s, uintptr_t e) {
+    ReadIn out{0, 0, 0};
     for (uintptr_t a = s; a < e; a += kPiece) {
         uintptr_t n = (e - a < kPiece) ? e - a : kPiece;
-        if (madvise(reinterpret_cast<void*>(a), n, MADV_WILLNEED) == 0) advised += n;
+        if (madvise(reinterpret_cast<void*>(a), n, MADV_WILLNEED) == 0) out.advised += n;
+        else g_adviseFailed.fetch_add(1, std::memory_order_relaxed);
     }
+    // STEP 2 IS NOT ATTEMPTED AT ALL on a kernel that does not know the advice.
+    if (!populateReadSupported()) return out;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     for (uintptr_t a = s; a < e; a += kPiece) {
         uintptr_t n = (e - a < kPiece) ? e - a : kPiece;
-        if (madvise(reinterpret_cast<void*>(a), n, MADV_POPULATE_READ) != 0) break;   // EINVAL: an older kernel
+        errno = 0;
+        if (madvise(reinterpret_cast<void*>(a), n, MADV_POPULATE_READ) != 0) {
+            // TWO REFUSALS, TWO MEANINGS. EINVAL: the kernel does not know this
+            // advice, the rest of the range would answer the same, so step 1
+            // stands and the loop ends. ENOMEM/EFAULT/EAGAIN: this piece, not the
+            // kernel -- counted, skipped, and the next piece still tried.
+            const int failed = errno;
+            g_populateErrno.store(static_cast<int64_t>(failed), std::memory_order_relaxed);
+            if (failed == EINVAL) { g_populateRefused.fetch_add(1, std::memory_order_relaxed); break; }
+            g_populateFailed.fetch_add(1, std::memory_order_relaxed);
+            continue;
+        }
+        out.populated += n;
     }
-    return advised;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    const int64_t d = static_cast<int64_t>(t1.tv_sec - t0.tv_sec) * 1000000000LL
+                    + static_cast<int64_t>(t1.tv_nsec - t0.tv_nsec);
+    out.nanos = d > 0 ? static_cast<uint64_t>(d) : 0;
+    g_populateBytes.fetch_add(out.populated, std::memory_order_relaxed);
+    return out;
 }
 
 // Advises every read-only segment of the object that contains `anyAddress`.
 // Answers how many bytes were advised (0 if nothing was).
 static size_t adviseOwnImage(const void* anyAddress) {
     size_t advised = 0;
-    for (const Segment& g : segmentsOf(anyAddress)) advised += readIn(g.start, g.end);
+    for (const Segment& g : segmentsOf(anyAddress)) advised += readIn(g.start, g.end).advised;
     return advised;
 }
 
@@ -131,9 +232,13 @@ static size_t rewarmEvicted() {
             bool missing = false;
             for (size_t q = p; q < last; q++) if (!(resident[q] & 1)) { missing = true; break; }
             if (!missing) continue;
+            g_rewarmPiecesMissing.fetch_add(1, std::memory_order_relaxed);
             uintptr_t a = g.start + p * static_cast<size_t>(pageSize);
             uintptr_t b = g.start + last * static_cast<size_t>(pageSize);
-            readIn(a, b);
+            const ReadIn in = readIn(a, b);
+            g_rewarmPiecesRead.fetch_add(1, std::memory_order_relaxed);
+            g_rewarmPopulateBytes.fetch_add(in.populated, std::memory_order_relaxed);
+            g_rewarmPopulateNanos.fetch_add(in.nanos, std::memory_order_relaxed);
             pieces++;
         }
     }
@@ -142,7 +247,13 @@ static size_t rewarmEvicted() {
 
 static void* worker(void* anyAddress) {
     std::vector<Segment> segs = segmentsOf(anyAddress);
-    for (const Segment& g : segs) readIn(g.start, g.end);
+    uint64_t loadNanos = 0;
+    for (const Segment& g : segs) {
+        const ReadIn in = readIn(g.start, g.end);
+        g_adviseBytes.fetch_add(in.advised, std::memory_order_relaxed);
+        loadNanos += in.nanos;
+    }
+    g_loadPopulateNanos.fetch_add(loadNanos, std::memory_order_relaxed);
     pthread_mutex_lock(&g_lock);
     g_segments = segs;
     for (;;) {
@@ -150,6 +261,7 @@ static void* worker(void* anyAddress) {
         g_rewarmWanted = false;
         pthread_mutex_unlock(&g_lock);
         rewarmEvicted();
+        g_rewarmRuns.fetch_add(1, std::memory_order_release);   // a run the harness can wait for
         pthread_mutex_lock(&g_lock);
     }
     return nullptr;
@@ -172,10 +284,36 @@ static void startAdvisingOwnImage(const void* anyAddress) {
 
 // An utterance is starting: have the worker check the tables are still in.
 static void requestRewarm() {
+    g_rewarmRequests.fetch_add(1, std::memory_order_relaxed);
     pthread_mutex_lock(&g_lock);
     g_rewarmWanted = true;
     pthread_cond_signal(&g_wake);
     pthread_mutex_unlock(&g_lock);
+}
+
+// THE COUNTERS, FOR THE HARNESS: tools/verify/warmtables dlsym()s this and
+// prints every field (nothing is written to a log anywhere). Defined here
+// because this header is included by one translation unit -- the JNI half, whose
+// slicer (tools/verify/make_core_inc.py) drops the include. exports.map keeps it
+// local in the shipped library; the harness links without that map, so the
+// symbol is there for it.
+extern "C" void evwarmCounters(Counters* out) {
+    if (!out) return;
+    out->probe = static_cast<uint64_t>(g_probe.load(std::memory_order_acquire));
+    out->probeErrno = g_probeErrno.load(std::memory_order_relaxed);
+    out->adviseBytes = g_adviseBytes.load(std::memory_order_relaxed);
+    out->adviseFailed = g_adviseFailed.load(std::memory_order_relaxed);
+    out->populateBytes = g_populateBytes.load(std::memory_order_relaxed);
+    out->populateRefused = g_populateRefused.load(std::memory_order_relaxed);
+    out->populateFailed = g_populateFailed.load(std::memory_order_relaxed);
+    out->populateErrno = g_populateErrno.load(std::memory_order_relaxed);
+    out->rewarmRequests = g_rewarmRequests.load(std::memory_order_relaxed);
+    out->rewarmRuns = g_rewarmRuns.load(std::memory_order_acquire);
+    out->rewarmPiecesMissing = g_rewarmPiecesMissing.load(std::memory_order_relaxed);
+    out->rewarmPiecesRead = g_rewarmPiecesRead.load(std::memory_order_relaxed);
+    out->rewarmPopulateBytes = g_rewarmPopulateBytes.load(std::memory_order_relaxed);
+    out->rewarmPopulateNanos = g_rewarmPopulateNanos.load(std::memory_order_relaxed);
+    out->loadPopulateNanos = g_loadPopulateNanos.load(std::memory_order_relaxed);
 }
 
 }  // namespace evwarm
