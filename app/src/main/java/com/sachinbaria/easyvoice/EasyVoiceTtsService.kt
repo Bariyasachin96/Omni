@@ -249,9 +249,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // queuePiperAhead). Written under syncLock with the commit, read by onStop
     // in the same monitor: an interrupt then stops Piper as well.
     @Volatile private var piperAheadGeneration = -1
-    // NOTHING HANDS A CHUNK OVER ON A PROCESS DEATH ANY MORE (2026-12-24): the binding that reported the death is
-    // gone, and the client's own answer does this job instead - a speak that returns ERROR, or the listener's
-    // onError, reaches handOver -> retryChunkElsewhere on the same thread that is speaking.
+    // The live utterance's "say this chunk on another engine", so a client found dead hands the chunk over instead of
+    // only ending it. Set by the utterance, called by onEngineGoneFromClientAnswers.
+    @Volatile private var retryOnEngineDeath: ((String) -> Boolean)? = null
     // `appCtx` USED TO SIT HERE AND IT LEAKED THE WHOLE SERVICE (2026-09-10).
     // It was `lateinit var appCtx: Context`, assigned `appCtx = this` on the
     // first line of onCreate, and read by NOTHING -- swept for readers across
@@ -1096,6 +1096,37 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return true
     }
+    // A CLIENT THAT ANSWERS "NO CONNECTION" IS THE WITNESS, NOT OUR SERVICE CONNECTION (2026-12-24). We deleted the
+    // keep-alive binding today because a SERVICE CONNECTION is the wrong witness: it is a fact about our own plumbing,
+    // and holding it kept a foreign process alive so the fact never changed (his 1217 log: the same binder before and
+    // after a release, because our startService kept the engine's service from ever being destroyed). The client's own
+    // answers are the right witness - getVoices and getLanguage answer null when its session is gone, and a speak that
+    // returns ERROR says so - and they are what TalkBack uses ("Bad TextToSpeech instance detected. Re-creating.").
+    // They cost nothing in lifecycle: nothing of ours is bound and nothing is started.
+    //
+    // What is kept from the deleted handler is its BODY, because the behaviour was right and only its witness was
+    // wrong: the cached voice describes a connection that is gone, so it is cleared; the wrapper stops being
+    // selectable; and the utterance it was holding is unblocked, with the chunk handed to another engine when one can
+    // take it. Never called from a ServiceConnection, and never a licence to retry in place: three failed clients for
+    // one engine is a wedged engine (releasedEngineRefusesRebuild). The name is the one the deleted handler had, so
+    // the harness that proved its body still proves it; the witness in front of it is what changed.
+    private fun onEngineProcessGone(pkg: String) {
+        val normPkg = normPkg(pkg)
+        for (index in 0 until enginePool.size) {
+            val dead = enginePool[index]
+            if (dead.pkg != normPkg) continue
+            dead.forgetClientState()
+            if (dead.state == 2) dead.state = -1
+            break
+        }
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": its client answers that it has no connection -- the cached" +
+            " voice is cleared, the wrapper is not selectable, and the utterance it held is released")
+        if (speakingPkg != normPkg) return
+        speakingPkg = null
+        val retry = retryOnEngineDeath
+        if (retry != null && retry(pkg)) return
+        synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
+    }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
         val voices = try { wrapper.tts?.voices } catch (_: Exception) { null } ?: return false
@@ -1381,6 +1412,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 clientIsDead(wrapper, spokeWhy)
                 return
             }
+            // THE CLIENT ITSELF SAYS IT HAS NO CONNECTION: that is the witness, and the handler is told before the
+            // client is taken out of use, so the utterance it was holding is released now rather than at its next
+            // error callback.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": the client says it has no connection (" + why + ")")
+            onEngineProcessGone(wrapper.rawPkg)
             clientIsDead(wrapper, why + " and the engine does not answer")
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "speakRefused: " + ex.toString())
@@ -1400,7 +1436,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val wrapper = wrapperFor(rawPkg) ?: return@onMainThread
                 if (wrapper.tts !== client || wrapper.state != 2 || wrapper.restoring) return@onMainThread
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the scan found our client not answering")
-                clientIsDead(wrapper, "the scan found its client not answering")
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the client says it has no connection (the scan's getVoices)")
+            onEngineProcessGone(rawPkg)
+            clientIsDead(wrapper, "the scan found its client not answering")
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onLiveClientFailed: " + ex.toString())
             }
@@ -4992,6 +5030,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             true
         }
+        retryOnEngineDeath = retryOnDeath
         // The bundle handed to speak(), the same for the chunk queued ahead.
         fun buildParams(wrapper: EngineWrapper, finalVolume: Float): android.os.Bundle {
             val params = android.os.Bundle(requestParams ?: android.os.Bundle())
@@ -6044,6 +6083,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         }
         speakingPkg = null
+        if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
         finishCallback(callback)
     }

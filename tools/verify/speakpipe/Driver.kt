@@ -637,6 +637,8 @@ class XSvc(val run: Run) : Svc {
         if (pendingTail == null) { run.uttEnd[index] = run.now; synchronized(syncLock) { stopsAtLastEnd = stopsSeen } }
     }
     override fun stopNow() { svcOnStop() }
+    // THE DEATH AXIS (2026-12-24): the app's handler is now fed by the client's own answers, not by a service
+    // connection - the harness drives it directly, which is exactly what the app does when getVoices answers nothing.
     override fun death(raw: String) { onEngineProcessGone(raw) }
     override fun tick() {
         val t = pendingTail ?: return

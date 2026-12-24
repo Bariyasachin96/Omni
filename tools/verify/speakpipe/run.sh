@@ -5,7 +5,11 @@
 # AOSP-shaped engines on one virtual clock.
 #   run.sh [old-ref] [scenarios]        EV_NEG=<name> breaks the new code on purpose
 set -euo pipefail
-REF=${1:-HEAD}
+# PINNED (2026-12-24). This was HEAD, which is what the compile gate's own header warns about: the day the app
+# moved past the commit this harness means, the old arm stops containing the code it lifts. 8af0f763 is the last
+# commit before the keep-alive was deleted, so its onEngineProcessGone is the one the old arm is about; the new arm
+# is the working tree, whose handler is now fed by the client's own answers instead of a ServiceConnection.
+REF=${1:-8af0f763}
 N=${2:-200000}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
