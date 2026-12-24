@@ -118,18 +118,26 @@ fun main() {
     // a service start goes through attach().
     reset(listOf(maker, google), true); EngineFinder.attach(Context())
     expect("start: engine", EngineFinder.builtInEngine, "com.google.android.tts")
-    Pm.engines = listOf(maker); EngineFinder.refreshBuiltInEngine()
+    Pm.engines = listOf(maker); EngineFinder.refreshBuiltInEngine(force = true)
     expect("disabled: engine", EngineFinder.builtInEngine, "")
     expect("disabled: mode 3 has no forced engine", EngineFinder.builtInEngine.isEmpty(), true)
-    Pm.engines = listOf(maker, google); EngineFinder.refreshBuiltInEngine()
+    Pm.engines = listOf(maker, google); EngineFinder.refreshBuiltInEngine(force = true)
     expect("enabled: engine", EngineFinder.builtInEngine, "com.google.android.tts")
-    EngineFinder.refreshBuiltInEngine()
+    EngineFinder.refreshBuiltInEngine(force = true)
     expect("killed: engine unchanged", EngineFinder.builtInEngine, "com.google.android.tts")
-    Pm.engines = listOf(maker); EngineFinder.refreshBuiltInEngine()
+    Pm.engines = listOf(maker); EngineFinder.refreshBuiltInEngine(force = true)
     expect("uninstalled: engine", EngineFinder.builtInEngine, "")
     expect("switch, no Google: mode 3 engine", EngineFinder.builtInEngine, "")
     expect("switch, no Google: language engine", languageEngine, "com.samsung.tts")
 
     println(if (failures == 0) "INITIALISATION AND TRANSITIONS: every case passed" else "FAILED: $failures")
-    if (failures != 0) throw AssertionError("$failures failed")
+    // A VERDICT, NOT A CRASH (2026-12-24). This threw AssertionError, so the last line of a red run was
+    // "Exception in thread main java.lang.AssertionError: 4 failed" - a stack trace where a verdict belongs, and the
+    // annotation quoted it. The harness now states its own verdict on one line (the shape harness-run.sh reads) and
+    // exits non-zero.
+    if (failures != 0) {
+        println("HARNESS VERDICT: FAIL googleinit failures=$failures")
+        kotlin.system.exitProcess(1)
+    }
+    println("HARNESS VERDICT: PASS googleinit")
 }
