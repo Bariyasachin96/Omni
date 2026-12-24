@@ -15,6 +15,22 @@ that existed only for Share logs; invariant #14; `tools/verify/logger` and
 `tools/verify/playtrace` (both retired with a reason); and the native detector's
 `jWantLog` argument with its C++ log collection.
 
+RETIRED OUT LOUD, WITH WHAT EACH COVERED:
+- tools/verify/logger - it compared two builds of a file that no longer exists.
+- tools/verify/playtrace - its fifteen playback assertions all parsed the trace line,
+  so its subject was the trace layer. It covered the player's starvation and underrun
+  behaviour; that behaviour is covered by nothing now, and the successor is a named
+  item on the latency workstream (todo-01MAGHCW7P8SD78GTCAZMDC10N): expose the
+  player's own counters again and read the record instead of a string.
+- app/src/androidTest/.../ProducerTraceTest.kt - it asserted the producer-side trace
+  events (what the synthesiser emitted and when) through SynthTrace. SynthTrace is
+  gone, so there is nothing left for it to assert. WHAT REPLACES IT: nothing yet, and
+  that is deliberate - the producer-latency work reintroduces observation together
+  with a consumer and its own test, which is the right way round
+  (todo-01MAGHCW7P8SD78GTCAZMDC10N).
+- invariant #14 (log tags) and #46 (the log file at process start) - their subjects
+  were the logging itself.
+
 WHAT STAYED AND WHY: the language memo now runs unconditionally (a logged run and
 a shipped run were two different programs); the engine's first-audio stamp stays
 with no reader, owned by the latency workstream
