@@ -1,11 +1,11 @@
 # Reviewing a harness, or a check, or a gate
 
-Nine rules, eight of them paid for on 2026-12-24. They are here together because they are one idea seen nine
+Ten rules, nine of them paid for on 2026-12-24. They are here together because they are one idea seen ten
 ways: a check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did
 not measure, or that measures the neighbouring symbol, or that never applied at all, is worse than no check - it
 is a green you will trust.
 
-Before a harness or a check is called proven, it is reviewed against all nine.
+Before a harness or a check is called proven, it is reviewed against all ten.
 
 ## 1. Every assertion names the exact symbol it means
 
@@ -139,3 +139,22 @@ So: a new or changed assertion is run against a tree known to be right before it
 not, and an implausibly large number is treated as a fault in the check rather than as a finding about the app.
 Two of us wrote a false accusation on 2026-12-24 - this one, and an inventory that named two red harnesses as
 proof of a change - and neither was caught by reading it.
+
+## 10. "No state" is a claim about a path, and it must say which path wrote nothing
+
+When a wait gives up because nothing recorded anything, the message is only as good as its ability to say WHICH
+way through the code wrote nothing. Otherwise the reader is told that a thing did not happen, by the one component
+that cannot see where it did not happen.
+
+The case: `EngineCompatTest.aPiperVoiceDownloadsAndSpeaks` timed out on b8eb3408 with "timed out waiting for the
+voice download (no state recorded)" - and that sentence was written on purpose, to replace a bare timeout. It was
+still silent, because the state it reads is written at `PiperVoices.kt:1168`, inside the in-process watch, while
+`start()` has two returns before it reaches there: line 633, `if (claimed.putIfAbsent(voice.key, true) != null)
+return`, and line 636, `if (enqueue(ctx, voice, ...)) return`. A download that took either of those paths records
+nothing at all, so "no state recorded" meant "one of two silent paths", which is what the reader already knew.
+
+Two things to carry with it. If the stale claim at 633 is the answer, that is a real app bug - a claim held from an
+earlier attempt in the same process - and not a harness fault. And the test itself did not lie: on 4e172957 it
+reported "eSpeak NG's data could not be set up (COMPILE:-5:0x2: ... dictsource/en_rules: No such file or directory)"
+and on b8eb3408 it reported the next thing honestly. Five reds that were two different reasons is a test that was
+right twice.
