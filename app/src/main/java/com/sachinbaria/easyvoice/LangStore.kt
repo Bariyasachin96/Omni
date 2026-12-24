@@ -397,12 +397,6 @@ object LangStore {
     // disabled flag is written (LangEntry's setters). Only ever compared for
     // equality, so a lost race between two writers still leaves it changed.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
-    // getOrNull is `if (index in 0..lastIndex) get(index) else null` -- two
-    // steps against a list another thread can replace between them, so it can
-    // throw rather than answer null. Under the monitor it cannot.
-    @JvmStatic
-    fun entryAt(index: Int): LangEntry? = synchronized(languages) { languages.getOrNull(index) }
-
     // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN
     // (owner, 2026-11-20: "Ram mein ... vah Charon chijon kar do"). Every return to
     // the main screen, every visit to the System voice configuration tab, every
@@ -1663,17 +1657,16 @@ object LangStore {
         if (disabled) { return "Disable" }
         return pkg
     }
-    // The sliders of a language: its first entry's, else 100.
-    @JvmStatic fun speedFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.speed ?: 100 }
-    @JvmStatic fun volumeFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.volume ?: 100 }
-    @JvmStatic fun pitchFor(lang: String): Int = synchronized(languages) { indexed().byIso3[lang]?.get(0)?.pitch ?: 100 }
+    // The three one-at-a-time slider accessors that stood here (speedFor, volumeFor,
+    // pitchFor) are gone (2026-12-25): nothing called them, and voiceParamsFor below is
+    // the only reader of the sliders -- one lock for all three.
     // onIsLanguageAvailable / onIsValidVoiceName's question: an entry with that
     // code that is not disabled.
     @JvmStatic
     fun isAvailable(name: String?): Boolean = synchronized(languages) {
         if (name == null) false else indexed().byIso3[name]?.any { !it.disabled } ?: false
     }
-    // speedFor, pitchFor and volumeFor at once: the first entry whose iso3 is
+    // A language's speed, pitch and volume at once: the first entry whose iso3 is
     // `lang`, else 100 each. Order: speed, pitch, volume.
     @JvmStatic
     fun voiceParamsFor(lang: String): IntArray = synchronized(languages) {

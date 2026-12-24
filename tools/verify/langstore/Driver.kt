@@ -174,7 +174,9 @@ fun main() {
             if (NewLS.engineFor(lang, mode) != PrevLS.engineFor(lang, mode)) bad("engineFor")
             if (!NewLS.voiceTargetFor(lang, mode).contentEquals(PrevLS.voiceTargetFor(lang, mode))) bad("voiceTargetFor")
             if (!NewLS.voiceTargetFor(lang, mode).contentEquals(arrayOf(PrevLS.localeFor(lang, mode), PrevLS.engineFor(lang, mode), PrevLS.variantFor(lang, mode)))) bad("voiceTargetFor vs the three walks")
-            if (NewLS.speedFor(lang) != PrevLS.speedFor(lang) || NewLS.volumeFor(lang) != PrevLS.volumeFor(lang) || NewLS.pitchFor(lang) != PrevLS.pitchFor(lang)) bad("sliders")
+            // The one-at-a-time slider accessors are gone from the tree (2026-12-25, nothing called
+            // them); voiceParamsFor on the next line is the comparison that covers the same three
+            // values, so the sliders are still checked against PrevLS through it.
             if (!NewLS.voiceParamsFor(lang).contentEquals(PrevLS.voiceParamsFor(lang))) bad("voiceParamsFor")
             if (NewLS.isAvailable(lang) != PrevLS.isAvailable(lang)) bad("isAvailable")
             for (raw in listOf(lang, isos[rnd.nextInt(isos.size)], "")) {

@@ -1694,11 +1694,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // looper inside onDone's post, and from speakChunk's bypass branch
                     // on the synthesis thread itself.
                     //
-                    // entryAt is the accessor the same pass introduced: it takes the
-                    // list monitor for ONE element and answers null past the end, so
-                    // no lock is held across the body and the logging inside the
-                    // sibling loop cannot nest the logger's monitor inside this one
-                    // (INVARIANTS #3).
+                    // entryAt was the element accessor that pass introduced, and it is
+                    // gone (2026-12-25): nothing called it. The lookup below needs no
+                    // element accessor -- variantForEngineLocale takes the list monitor
+                    // ONCE and answers from the engine index, so no lock is held across
+                    // the body and the logging inside the sibling loop cannot nest the
+                    // logger's monitor inside this one (INVARIANTS #3).
                     // One lookup under one lock, the locale written once (owner,
                     // 2026-10-01; the language index since 2026-11-19): this was a
                     // lock per entry and a toString() per entry on every switch.

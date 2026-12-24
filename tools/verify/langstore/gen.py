@@ -53,8 +53,11 @@ def cls(path, name):
     j = text.index("\n}\n", i)
     return text[i:j+2]
 OLD = ["engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFor", "availableLanguagesFor"]
+# speedFor / volumeFor / pitchFor left NEW on 2026-12-25: the tree deleted them as unreachable, so
+# there is nothing to lift. They stay in OLD and PREV, which are other commits' files, and
+# voiceParamsFor (still lifted) is what reads those three values now.
 NEW = ["isAvailable", "voiceParamsFor", "voiceTargetFor", "replaceAll", "sameDerivedContent", "engineFor", "loadPlan",
-       "indexed", "usable", "indexOf", "variantForEngineLocale", "speedFor", "volumeFor", "pitchFor"]
+       "indexed", "usable", "indexOf", "variantForEngineLocale"]
 # the walks the language index replaced (2026-11-19), from the commit before it
 PREV = ["indexOf", "variantForEngineLocale", "engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFor",
         "isAvailable", "voiceParamsFor", "loadPlan", "voiceTargetFor"]
