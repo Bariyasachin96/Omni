@@ -87,6 +87,16 @@ object EngineFinder {
         w = world; appContext = world.ctx; changeSeq.set(1); coveredSeq = 0L; scanRunning = false
         mainScreenInFront = false; heldApply = null; rescanOnReturn = false; scanFlow.value = ScanState()
     }
+    // WHICH PACKAGES ARE KNOWN GONE (2026-12-24). runScan asks isKnownAbsent(ctx, pkg), and the app answers it from
+    // PackageManager. This harness has no package manager, and the rule that turns a PackageManager answer into
+    // NOT_INSTALLED / UNKNOWN / disabled / not-a-TTS-engine is enginefinder's subject, not this one's - that harness
+    // already carries a fake package manager. So the question here is a set the scenarios fill, declared with the
+    // app's own signature, the same way the logger, Announcements and the service are stand-ins in this driver.
+    // What is NOT proven here: that the app classifies a package correctly. What IS proven: the scan's scheduling
+    // reacts to the answer it is given.
+    // The answer comes from the same world map isInstalled reads, so "gone" is the world's own fact: a package the
+    // scenarios removed (installed[pkg] = false) is the one the app would hear NOT_INSTALLED about.
+    fun isKnownAbsent(ctx: Context, pkg: String): Boolean = w.installed[pkg] == false
 //FINDER//
 }
 

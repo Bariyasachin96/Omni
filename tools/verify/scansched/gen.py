@@ -69,12 +69,18 @@ muts = {
   "applyalways": ("finder", "fun mayApplyNow(): Boolean = mainScreenInFront || !appOnScreen()", "fun mayApplyNow(): Boolean = true"),
   # opening the main screen is counted as a change (the old scan on every open)
   "openscans": ("finder", "            val back = rescanOnReturn\n", "            val back = true\n"),
+  # AN ENGINE THE SYSTEM SAYS IS GONE IS SCANNED ANYWAY (2026-12-24): the driver's isKnownAbsent is the one place
+  # the app's "known gone" answer enters this harness, so making it always false must show up as needless scans.
+  "noabsent": ("driver", "fun isKnownAbsent(ctx: Context, pkg: String): Boolean = w.installed[pkg] == false",
+               "fun isKnownAbsent(ctx: Context, pkg: String): Boolean = false"),
   # coming back from installing voices is not counted
   "noreturn": ("finder", "            if (back) { rescanOnReturn = false; changeSeq.incrementAndGet() }", "            if (back) { rescanOnReturn = false }"),
 }
 if NEG:
     where, a, b = muts[NEG]
-    if where == "finder":
+    if where == "driver":
+        pass   # applied to the driver text below, after it is read
+    elif where == "finder":
         if a not in body: sys.exit("EV_NEG " + NEG + " changed nothing")
         body = body.replace(a, b, 1)
     else:
@@ -82,5 +88,9 @@ if NEG:
         svc = svc.replace(a, b, 1)
 
 src = open(driver, encoding="utf-8").read()
+if NEG and muts[NEG][0] == "driver":
+    _a, _b = muts[NEG][1], muts[NEG][2]
+    if _a not in src: sys.exit("EV_NEG " + NEG + " changed nothing")
+    src = src.replace(_a, _b, 1)
 src = src.replace("//FINDER//", body).replace("//SERVICE//", svc)
 open(out, "w", encoding="utf-8").write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "unused", "NAME_SHADOWING", "CAST_NEVER_SUCCEEDS")\n' + src)
