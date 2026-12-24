@@ -72,4 +72,18 @@ abstract class EvActivity : ComponentActivity() {
         super.onResume()
         EasyVoiceTtsService.screenInFront(this)
     }
+    // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
+    // unticked, a voice set to *Disabled, a language picked for the mode: each
+    // changes which languages the detector is hinted with, and those hints reach the
+    // native core only from ensureList -- the next screen that builds the list. Until
+    // then Marathi just ticked beside Hindi was still read as Hindi, and with the Home
+    // button pressed it stayed so. An unchanged set of hints costs no call.
+    // ONCE, HERE, FOR EVERY SCREEN (2026-12-23): three screens carried this line each,
+    // after their own save, and it is the same work for the same leave. One place,
+    // after the screen has saved (a screen saves before it calls super), and the
+    // function decides for itself whether anything changed.
+    override fun onPause() {
+        super.onPause()
+        try { EasyVoiceTtsService.pushLanguageSets() } catch (_: Throwable) { }
+    }
 }

@@ -34,8 +34,16 @@ class TextToSpeech(ctx: Any?, val listener: OnInitListener, val pkg: String) {
     fun interface OnInitListener { fun onInit(status: Int) }
     companion object { const val SUCCESS = 0; const val ERROR = -1; val built = ArrayList<TextToSpeech>() }
     var shut = false
-    // what getVoices() answers: null = no connection (AOSP runAction's errorResult)
-    var voices: MutableSet<String>? = mutableSetOf("v")
+    // what getVoices() answers: null = no connection (AOSP runAction's errorResult). VOICES, NOT STRINGS
+    // (2026-12-24): the app's voicesOf returns Set<Voice>?, and a fake typed for strings cannot carry the real
+    // function when it is lifted - the lift failed with "actual type is MutableSet<String>?, but Set<Voice>? was
+    // expected". The type here is the app's type.
+    private var voicesValue: MutableSet<Voice>? = mutableSetOf(Voice("v", java.util.Locale.US))
+    // EVERY READ IS COUNTED, so "one read per load" is a number this harness can fail on rather than a claim.
+    var voicesReads = 0
+    var voices: MutableSet<Voice>?
+        get() { voicesReads++; return voicesValue }
+        set(v) { voicesValue = v }
     var language: java.util.Locale? = null
     var voice: Voice? = null
     init { built.add(this) }
@@ -302,8 +310,13 @@ fun main() {
     scenario {
         val s = fresh(); val w = ready(s)
         val c = TextToSpeech.built[0]
-        c.voices = mutableSetOf("v")
+        c.voices = mutableSetOf(Voice("v", java.util.Locale.US))
         s.speakRefused(w, c, "refused to speak")
+        // ONE READ PER LOAD (2026-12-24). voicesOf exists so that the callers which used to read an engine's voice
+        // list themselves share ONE read. This is that claim as a number the harness can fail on: a build that
+        // reads the list twice in one refusal fails here, whether the second read is a direct .voices or a second
+        // call to the helper.
+        check("S13 one voice-list read in a refusal", c.voicesReads == 1, "reads=${c.voicesReads}")
         check("S13 a client that answers and did not speak is refreshed",
             TextToSpeech.built.size == 2 && w.state == 1 && settled { c.shut },
             "clients=${TextToSpeech.built.size} state=${w.state} shut=${c.shut}")

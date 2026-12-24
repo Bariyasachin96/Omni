@@ -148,12 +148,12 @@ class MainActivity : EvActivity() {
         // holds it too (see recallWhenBound: recalling first is how a force stop
         // left Google TTS refusing every language).
         if (savedInstanceState == null) EasyVoiceTtsService.recallWhenBound(this, "app opened")
-        // Announcements (Announcements.kt): bring the topic in line with the switch,
-        // and ask once for the notification permission they need.
-        if (savedInstanceState == null) {
-            Announcements.refresh(this, "the main screen opened")
-            askForAnnouncementsOnce()
-        }
+        // Announcements (Announcements.kt): ask once for the notification permission
+        // they need. The topic is brought in line with the switch by the service's own
+        // start (Announcements.refresh at the end of its startup walk), which opening
+        // this screen makes happen; asking here as well was the same call for the same
+        // moment.
+        if (savedInstanceState == null) askForAnnouncementsOnce()
         setContent {
             // The scan's state, held in memory and collected only while this
             // screen is started (lifecycle-runtime-compose).

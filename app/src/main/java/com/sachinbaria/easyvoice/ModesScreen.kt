@@ -429,14 +429,6 @@ class ModeSettingsActivity : EvActivity() {
     }
     override fun onPause() {
         LangStore.persistAll(this)
-        // THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or
-        // unticked here, a voice set to *Disabled, a language picked for the mode:
-        // each changes which languages the detector is hinted with, and those
-        // hints reached the native core only from ensureList -- the next screen
-        // that builds the list. Until then Marathi just ticked beside Hindi was
-        // still read as Hindi, and with the Home button pressed it stayed so.
-        // An unchanged set of hints costs no call.
-        try { EasyVoiceTtsService.pushLanguageSets() } catch (_: Throwable) { }
         super.onPause()
     }
 }

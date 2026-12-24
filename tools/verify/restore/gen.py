@@ -54,6 +54,11 @@ FUNS = ["restoreEngine", "wrapperFor", "restoreEngineMain", "restoreFailed",
 # EngineWrapper, and twice today that copy was the thing that broke the gate: the app gained a per-episode
 # restore budget and then a second one, and the fake had neither. A hand-written copy of a class the app owns is a second
 # source of truth that goes stale silently; prefetch and voicenow already lift this class whole.
+# voicesOf IS LIFTED WHEN THE APP HAS IT (2026-12-24, patch 08): one helper that reads an engine's voice list once
+# for the callers that used to read it themselves. Lifted, not stubbed - a hand-written stub was typed for strings
+# where the real function returns Set<Voice>?, and the lift carries the real type with the real body. Conditional
+# so this file works on a tree that has not taken patch 08 yet.
+if "fun voicesOf(" in text: FUNS.append("voicesOf")
 body = "\n".join(fun(n) for n in FUNS) + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()' + "\n" + cls("EngineInitListener") + "\n" + cls("RestoreInitListener") + "\n" + cls("EngineWrapper")
 body = body.replace("private fun", "fun").replace("android.os.Looper", "Looper")
 # the lifted EngineWrapper records a Voice (2026-12-23, CI health); the harness declares that type itself

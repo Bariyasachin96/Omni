@@ -677,7 +677,14 @@ for m in re.finditer(r"\.voices\b", svc):
     # #32. Every other read of .voices in this file is still a failure.
     # pollVoices IS THE SECOND ALLOWED EXCEPTION (2026-12-23): the restore's own readiness check, bounded to sixteen
     # reads and stopping at the first voice or at COLD_WAIT_MS. INVARIANTS.md says why beside #37.
-    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices", "pollVoices"):
+    # voicesOf IS THE THIRD ALLOWED EXCEPTION (2026-12-24, patch 08): one helper that reads the list ONCE and
+    # answers for the callers that each used to read it themselves - setLanguageFailed, setVoiceFailed and
+    # clientListsNoVoices. It is allowed because it STRENGTHENS what this check protects: three reads on the
+    # speaking path became one, on the same client, through the same API, at the same moment in the load. This
+    # check counts SITES (every .voices occurrence, attributed to the function that contains it), so the site
+    # count is what fell - the check can still tell one read from three, and a fourth caller that reads the list
+    # itself is still a failure.
+    if not owner or owner[-1] not in ("setLanguageFailed", "setVoiceFailed", "speakRefused", "clientListsNoVoices", "pollVoices", "voicesOf"):
         fails.append("an engine's voice list is read in " + (owner[-1] if owner else "?"))
 if re.search(r"\bvoicesCache\b", svc): fails.append("a per-client voice list is back (voicesCache)")
 # THE ONE BOUNDED EXCEPTION ON THE LOAD PATH (2026-12-23, setVoice with the engine's own default name).

@@ -513,7 +513,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         try { preloadInAppVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voices preload failed: " + ex.toString()) }
-        try { registerPackageReceiver() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "registerPackageReceiver failed: " + ex.toString()) }
         try { watchDefaultEngine() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the preferred engine failed: " + ex.toString()) }
         try { logRecentExits() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "exit reasons failed: " + ex.toString()) }
         running = java.lang.ref.WeakReference(this)
@@ -640,6 +639,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 forgetClientState), so the stale-client question is asked once per client and never
         //                 once per utterance.
         @Volatile var voicesSeen: Boolean = false
+        // THE ANSWER THIS LOAD GOT FROM THE CLIENT (2026-12-24). One load asks the engine
+        // for its voice list at up to three places - a refused setVoice, a refused
+        // setLanguage, and the stale-client test on a successful load - and every read
+        // marshals EVERY Voice the engine has (hundreds on Google TTS) across a binder.
+        // They are one question to one client inside one load, so the first answer is
+        // kept and the others use it. Cleared by forgetClientState (the client is gone)
+        // and at the top of EVERY function that can read it: loadVoiceImpl,
+        // loadVoiceOriginal and loadVoiceDedicated. Each one clears it itself, so a new
+        // load can never answer from the last one's read.
+        var loadVoices: Set<android.speech.tts.Voice>? = null
+        var loadVoicesRead = false
         @Volatile var restoreWanted: Boolean = false
         @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
@@ -732,6 +742,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             namedBy = 0
             appLoaded = false
             voicesSeen = false
+            loadVoices = null
+            loadVoicesRead = false
         }
         // The locale of the voice the client's params name, read with
         // TextToSpeech.getLanguage(), whose body is "No service call, but we're
@@ -1219,13 +1231,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onEngineProcessGone: " + ex.toString()) }
     }
+    // THE ENGINE'S VOICE LIST, READ ONCE PER LOAD. The three readers below (this one, a
+    // refused setLanguage, a refused setVoice) ask the same client the same question
+    // inside one load, so the first read answers for all of them. What can change an
+    // engine's list between those points is a voice-data install (its own broadcast,
+    // which starts a new load) or the client being replaced (cleared by
+    // forgetClientState); neither can happen between two reads of one load.
+    private fun voicesOf(wrapper: EngineWrapper): Set<android.speech.tts.Voice>? {
+        if (wrapper.loadVoicesRead) return wrapper.loadVoices
+        val read = try { wrapper.tts?.voices } catch (_: Exception) { null }
+        wrapper.loadVoices = read
+        wrapper.loadVoicesRead = true
+        return read
+    }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
         // BOTH SIDES (2026-12-24): the tracing's read and answer line, and the liveness rule's record of whether the
         // engine ANSWERED. Taking either alone would be a silent revert of the other - the tracing without
         // EngineWrapper.answered is the pre-fix app with new log lines, and the liveness rule without the read is
         // a rule with nothing to read.
-        val voicesRead = try { wrapper.tts?.voices } catch (_: Exception) { null }
+        val voicesRead = voicesOf(wrapper)
         Trace.answer(Trace.ENG, "voices.read", voicesRead, null, "engine=" + wrapper.pkg + " client=" + System.identityHashCode(wrapper.tts))
         val voices = voicesRead ?: return false
         if (voices.isNotEmpty()) { wrapper.voicesSeen = true; wrapper.answered = true; return false }
@@ -1326,7 +1351,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             val client = wrapper.tts
             val available = try { client?.isLanguageAvailable(locale) } catch (_: Exception) { null }
-            val voices = try { client?.voices } catch (_: Exception) { null }
+            // THE LOAD'S ONE READ (see voicesOf): a refused setVoice earlier in this same
+            // load already asked, and this is that answer.
+            val voices = voicesOf(wrapper)
             val forLang = voices?.count { v -> try { v.locale.cachedIso3Language() == locale.cachedIso3Language() } catch (_: Exception) { false } }
             // THE ENGINE'S ANSWER, RECORDED WHERE IT IS READ (owner, 2026-12-24). This is the read that says whether
             // the engine answered - a voice list - or refused: -2 or an empty list is COLD, and the restore guard
@@ -1483,7 +1510,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // restore guard asks.
         val client = wrapper.tts
         val returned = result != null && result >= TextToSpeech.ERROR
-        val voices = try { client?.voices } catch (_: Exception) { null }
+        // THE LOAD'S ONE READ (see voicesOf): the first read of this load answers here
+        // too, so a load whose setVoice is refused and whose setLanguage is refused
+        // marshals the list once instead of twice.
+        val voices = voicesOf(wrapper)
         val answered = voices != null && voices.isNotEmpty()
         wrapper.answered = answered
         EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " setVoice(" + voice.name + ") = " + result +
@@ -1522,8 +1552,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // reconnect) holds a live session -- to Easy Voice itself, or through the
     // system's TTS manager, which keeps its own binding to the engine until the
     // client asks to disconnect. Nothing waits for that to be released.
-    private fun clientIsDead(wrapper: EngineWrapper, why: String) {
+    // `releaseUtterance`: the client was found dead BY THE SENTENCE IT WAS HOLDING (a
+    // refused speak, the scan finding it not answering), so the utterance is released
+    // before the client is taken out of use rather than at its next error callback. The
+    // two calls that used to stand side by side at those sites are one call now, in the
+    // one order that is safe: onEngineProcessGone marks the wrapper BEFORE it releases,
+    // so the hand-over cannot pick this same client again, and the marking below then
+    // finds it already at -1 and only shuts the client down.
+    private fun clientIsDead(wrapper: EngineWrapper, why: String, releaseUtterance: Boolean = false) {
         if (wrapper.restoring || (wrapper.state == -1 && wrapper.tts == null)) return
+        if (releaseUtterance) onEngineProcessGone(wrapper.rawPkg)
         wrapper.state = -1
         try { wrapper.stop(); wrapper.shutdown() } catch (_: Exception) {}
         wrapper.tts = null; wrapper.forgetClientState()
@@ -1570,8 +1608,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // error callback.
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": the client says it has no connection (" + why +
                 ") -- evidence: speak() returned an error and the client's own getVoices answered nothing")
-            onEngineProcessGone(wrapper.rawPkg)
-            clientIsDead(wrapper, why + " and the engine does not answer")
+            clientIsDead(wrapper, why + " and the engine does not answer", releaseUtterance = true)
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "speakRefused: " + ex.toString())
         }
@@ -1592,8 +1629,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the scan found our client not answering")
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the client says it has no connection -- evidence: the" +
                 " scan's own getVoices call on that client answered nothing")
-            onEngineProcessGone(rawPkg)
-            clientIsDead(wrapper, "the scan found its client not answering")
+                clientIsDead(wrapper, "the scan found its client not answering", releaseUtterance = true)
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onLiveClientFailed: " + ex.toString())
             }
@@ -1610,6 +1646,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (idx != -1) {
             engineIndex = idx
             val wrapper = enginePool[idx]
+            // A NEW LOAD, A NEW ANSWER (see voicesOf): nothing read for the last one is used.
+            wrapper.loadVoicesRead = false; wrapper.loadVoices = null
             if (variant.isEmpty() && wrapper.voiceName.isNotEmpty()) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Load voice original" }; loadVoiceOriginal(normPkg, locale); return }
             // A PLACEHOLDER, NOT A LOCALE (2026-12-23): nothing ever reports zxx. It stands for "no voice was
             // read from this client", and getVoice() answers null exactly when setLanguage returned before it
@@ -1972,6 +2010,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         for (index in 0 until enginePool.size) { if (enginePool[index].pkg == normPkg && enginePool[index].state == 2) { idx = index; break } }
         if (idx != -1) {
             engineIndex = idx; val wrapper = enginePool[idx]
+            // A NEW LOAD, A NEW ANSWER (see voicesOf). Its one caller clears it too; this
+            // clears it again so the function is right on its own, whatever calls it next.
+            wrapper.loadVoicesRead = false; wrapper.loadVoices = null
             // g0 runs the comparison unconditionally: the wrapper's locale can
             // be null, and n.e(null) is "zxx" while n.d(null) is "". Skipping
             // the whole test on null is not the same thing -- a request whose
@@ -1996,6 +2037,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val previousEngineIndex = engineIndex
         engineIndex = idx
         val wrapper = enginePool[idx]
+        // A NEW LOAD, A NEW ANSWER (see voicesOf).
+        wrapper.loadVoicesRead = false; wrapper.loadVoices = null
         // THIS GUARD PINS ONE VOICE PER **ENGINE**, NOT PER LANGUAGE, and until
         // 2026-09-11 it was the only path in the app that could keep the wrong
         // voice while writing NOTHING to the log.
@@ -2904,39 +2947,35 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // API 26), not exported: AOSP delivers a system broadcast to a non-exported
     // receiver anyway -- ActivityManager.checkComponentPermission, "Root, system
     // server get to do everything".
-    private val packageReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
-            try {
-                // THE DOCUMENTED EVENT FOR "THIS ENGINE'S VOICES CHANGED" (owner, 2026-12-23, via main:
-                // "for detection too ... remove that too"). A package event says an ENGINE was installed or
-                // updated; it says nothing about VOICE DATA being downloaded inside an engine that was already
-                // there, which is the common case for a Google voice and the one that changes what getVoices()
-                // answers. TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED is the platform's own broadcast for
-                // exactly that, so we stop inferring it from a call that failed.
-                if (intent?.action == android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED) {
-                    voiceDataInstalled()
-                    return
-                }
-                val changed = intent?.data?.schemeSpecificPart ?: return
-                // The engine lists are read again by EngineFinder's own receiver
-                // (one scan, 2026-11-19); this one makes the pool's engine ready
-                // again.
-                val replacing = intent.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)
-                if (intent.action == android.content.Intent.ACTION_PACKAGE_REMOVED) return
-                // ONE REBIND PER UPDATE (2026-09-30, "koi chijen double double
-                // nahin honi chahie"). An update sends ADDED(replacing) and then
-                // REPLACED; both used to unbind and bind the keep-alive and ask for
-                // the restore, the second while the first bind was still
-                // connecting. The ADDED half is skipped here, as EngineFinder's
-                // receiver skips it; REPLACED does the work.
-                if (intent.action == android.content.Intent.ACTION_PACKAGE_ADDED && replacing) return
-                val wrapper = wrapperFor(changed) ?: return
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
-                enginePackageChanged(wrapper, intent.action?.substringAfterLast('_')?.lowercase() ?: "changed")
-            } catch (ex: Throwable) {
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "packageReceiver: " + ex.toString())
-            }
+    // AN ENGINE'S PACKAGE CHANGED, OR ITS VOICES WERE INSTALLED. EngineFinder's own
+    // receiver -- one for the process -- hands both here (see the statics below), on the
+    // main thread. This class registered a second receiver for the same broadcasts until
+    // 2026-12-24: one broadcast delivered twice, to do one rearm and one change number.
+    private fun handlePackageIntent(intent: android.content.Intent) {
+        // THE DOCUMENTED EVENT FOR "THIS ENGINE'S VOICES CHANGED" (owner, 2026-12-23, via main:
+        // "for detection too ... remove that too"). A package event says an ENGINE was installed or
+        // updated; it says nothing about VOICE DATA being downloaded inside an engine that was already
+        // there, which is the common case for a Google voice and the one that changes what getVoices()
+        // answers. TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED is the platform's own broadcast for
+        // exactly that, so we stop inferring it from a call that failed.
+        if (intent.action == android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED) {
+            voiceDataInstalled()
+            return
         }
+        val changed = intent.data?.schemeSpecificPart ?: return
+        // The engine lists are read again by EngineFinder's own receiver (one scan,
+        // 2026-11-19); this half makes the pool's engine ready again.
+        val replacing = intent.getBooleanExtra(android.content.Intent.EXTRA_REPLACING, false)
+        if (intent.action == android.content.Intent.ACTION_PACKAGE_REMOVED) return
+        // ONE REBIND PER UPDATE (2026-09-30, "koi chijen double double nahin honi
+        // chahie"). An update sends ADDED(replacing) and then REPLACED; both used to
+        // unbind and bind the keep-alive and ask for the restore, the second while the
+        // first bind was still connecting. The ADDED half is skipped here, as
+        // EngineFinder's receiver skips it; REPLACED does the work.
+        if (intent.action == android.content.Intent.ACTION_PACKAGE_ADDED && replacing) return
+        val wrapper = wrapperFor(changed) ?: return
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Package " + changed + ": " + intent.action)
+        enginePackageChanged(wrapper, intent.action?.substringAfterLast('_')?.lowercase() ?: "changed")
     }
     // An engine's package was installed, replaced or changed (the install is
     // over: the system sends these after it, AOSP InstallPackageHelper's post-
@@ -2967,18 +3006,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
-    }
-    @Volatile private var packageReceiverRegistered = false
-    private fun registerPackageReceiver() {
-        val filter = android.content.IntentFilter()
-        filter.addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
-        filter.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED)
-        filter.addAction(android.content.Intent.ACTION_PACKAGE_CHANGED)
-        filter.addAction(android.content.Intent.ACTION_PACKAGE_REMOVED)
-        filter.addAction(android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED)
-        filter.addDataScheme("package")
-        ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        packageReceiverRegistered = true
     }
     // Its own client and its own wrapper, captured: several restores can be in
     // flight at once, so nothing here may read a shared field to learn which
@@ -6516,7 +6543,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // main handler's messages below, and nothing else would ever release it.
         try { for (client in pendingClients) try { client.shutdown() } catch (_: Throwable) {} } catch (_: Throwable) {}
         pendingClients.clear()
-        try { if (packageReceiverRegistered) { packageReceiverRegistered = false; unregisterReceiver(packageReceiver) } } catch (_: Throwable) {}
         try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
         try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Throwable) {}
         try { speakHandler.removeCallbacksAndMessages(null); speakThread.quitSafely() } catch (_: Throwable) {}
@@ -6764,19 +6790,38 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun startFromVisibleMoment(ctx: android.content.Context) {
             try {
                 val app = ctx.applicationContext
-                app.startService(android.content.Intent(app, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED))
+                val intent = android.content.Intent(app, EasyVoiceTtsService::class.java).setAction(ACTION_KEEP_STARTED)
+                // THE RECALL A COLD OPEN WANTED RIDES THIS START (2026-12-24). It used to
+                // make a start of its own, so opening the app sent two starts and two
+                // onStartCommands for one moment. One moment, one start: the reason is
+                // carried here and onStartCommand does the recall, exactly as before.
+                recallOnNextStart?.let { why -> recallOnNextStart = null; intent.putExtra(EXTRA_RECALL, why) }
+                app.startService(intent)
             } catch (ex: Throwable) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "visible-moment start: " + ex.toString() }
             }
         }
+        // A recall asked for while no service instance exists (MainActivity, on a cold
+        // open). Cleared as it is used; if no start follows, nothing is lost, because the
+        // startup walk's own end recalls anyway.
+        @Volatile private var recallOnNextStart: String? = null
+        // THE RECALL, WITHOUT A START OF ITS OWN (2026-12-24). It used to start the
+        // service with EXTRA_RECALL, and every screen's resume already starts it, so an
+        // app open sent two starts for one moment. Now: with the service up, the running
+        // instance recalls directly (no start at all); with none up, the reason is left
+        // for the start that follows, which is the visible-moment one every screen makes.
         @JvmStatic fun recallWhenBound(ctx: android.content.Context, why: String) {
             try {
                 val app = ctx.applicationContext
                 val default = android.provider.Settings.Secure.getString(
                     app.contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH)
                 if (default != app.packageName) return
-                app.startService(android.content.Intent(app, EasyVoiceTtsService::class.java)
-                    .setAction(ACTION_KEEP_STARTED).putExtra(EXTRA_RECALL, why))
+                val service = running?.get()
+                if (service != null && !service.destroyed) {
+                    service.onMainThread { service.recallWhenEveryEngineIsHeld(why) }
+                    return
+                }
+                recallOnNextStart = why
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "recallWhenBound: " + ex.toString())
             }
@@ -6803,6 +6848,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 service.foregroundRefused = false
                 if (!service.isForegroundActive()) service.startForegroundIfPossible()
             }
+        }
+        // ONE RECEIVER FOR THE PROCESS, BOTH JOBS ON IT (2026-12-24). This class used to
+        // register a receiver of its own for the same four package actions plus the
+        // voice-data one: one broadcast delivered twice while the service ran, and this
+        // half of it missing entirely while it did not. EngineFinder's receiver lives as
+        // long as the process, so it hands this half here, through the running instance.
+        @JvmStatic fun enginePackageEvent(intent: android.content.Intent?) {
+            val event = intent ?: return
+            try { running?.get()?.let { service -> service.onMainThread { service.handlePackageIntent(event) } } } catch (_: Throwable) {}
+        }
+        @JvmStatic fun voiceDataInstalledFromSystem() {
+            try { running?.get()?.let { service -> service.onMainThread { service.voiceDataInstalled() } } } catch (_: Throwable) {}
         }
         // Every scan ends here, whichever screen or service started it.
         @JvmStatic fun scanFinished() {

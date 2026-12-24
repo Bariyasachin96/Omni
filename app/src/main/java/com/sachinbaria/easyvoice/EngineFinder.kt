@@ -51,7 +51,7 @@ object EngineFinder {
     @JvmStatic fun builtInEngineKnown(): Boolean = builtInKnown
     @JvmStatic fun attach(ctx: Context) {
         if (appContext == null) appContext = ctx.applicationContext
-        if (!builtInKnown) refreshBuiltInEngine()
+        refreshBuiltInEngine()
         watchPackages()
     }
     // THE ENGINE'S OWN NAME, AS ANDROID GIVES IT (2026-09-24). The scan has always
@@ -439,6 +439,13 @@ object EngineFinder {
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             try {
+                // THE ENGINE'S VOICES CHANGED: its own broadcast, with no package name in
+                // it. The service's half (every client's answer may have changed) is the
+                // same hand-over as below.
+                if (intent?.action == android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED) {
+                    EasyVoiceTtsService.voiceDataInstalledFromSystem()
+                    return
+                }
                 val changed = intent?.data?.schemeSpecificPart ?: return
                 // Any app at all: the phone's app list and that app's name, which
                 // the App configuration screens keep in memory, are read again.
@@ -448,7 +455,7 @@ object EngineFinder {
                 forget(changed)
                 // An engine installed, updated or turned on can change which one
                 // is the phone's built-in engine; ask again.
-                refreshBuiltInEngine()
+                refreshBuiltInEngine(force = true)
                 // The halves of an update (REMOVED and ADDED while replacing) are
                 // skipped; REPLACED follows them. A removed package is known only
                 // by our own lists, since the system no longer resolves it.
@@ -459,6 +466,10 @@ object EngineFinder {
                     Intent.ACTION_PACKAGE_ADDED -> !replacing && isTtsEngine(ctx, changed)
                     else -> isTtsEngine(ctx, changed)
                 }
+                // THE SERVICE'S HALF OF THE SAME BROADCAST (the restore it gives back),
+                // through the running instance. It used to be a second receiver
+                // registered for these same four actions.
+                EasyVoiceTtsService.enginePackageEvent(intent)
                 if (isEngine) engineChanged(ctx, changed, "package " + changed + ": " + intent.action?.substringAfterLast('_')?.lowercase())
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "package receiver: " + ex.toString())
@@ -479,6 +490,12 @@ object EngineFinder {
                 filter.addAction(Intent.ACTION_PACKAGE_REMOVED)
                 filter.addDataScheme("package")
                 ContextCompat.registerReceiver(ctx, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                // THE VOICE-DATA BROADCAST CARRIES NO DATA, and a filter with a data scheme
+                // matches only intents that have one, so it gets its own filter on the SAME
+                // receiver rather than a second receiver.
+                ContextCompat.registerReceiver(ctx, packageReceiver,
+                    IntentFilter(android.speech.tts.TextToSpeech.Engine.ACTION_TTS_DATA_INSTALLED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED)
                 packagesWatched = true
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching packages failed: " + ex.toString())
@@ -671,7 +688,13 @@ object EngineFinder {
             .firstOrNull { it.pkg.startsWith(GOOGLE_NAMESPACE) }?.pkg ?: ""
     }
 
-    @JvmStatic fun refreshBuiltInEngine() {
+    // ONE ENTRY, ONE CONDITION. Every caller used to carry its own test for when
+    // the answer may be asked again -- attach asked only while it was unknown, the
+    // package receiver asked every time -- so the rule lived in two places. It lives
+    // here now: asked when it is not known yet, or when the caller says the reason it
+    // may have changed (a package was installed, replaced or removed).
+    @JvmStatic fun refreshBuiltInEngine(force: Boolean = false) {
+        if (builtInKnown && !force) return
         val ctx = appContext ?: return
         try {
             // null = the package manager could not be asked at all: the answer
@@ -679,6 +702,15 @@ object EngineFinder {
             // first failure heals without the user opening a screen: the service's
             // own onCreate calls attach(), and attach() asks again while this is
             // false.
+            // WITHOUT LABELS, AND THAT IS WHY THIS IS NOT THE SCAN'S QUERY (2026-12-24, asked and
+            // answered). The scan asks the same question with labels (getEngines ->
+            // installedEngines), so a process start asks the package manager twice. The two
+            // cannot share one answer: a label is another app's resource, loaded on the thread
+            // that asks, and this runs on the main thread at process start (attach, from a
+            // screen's onCreate or the service's). Taking the labelled answer here would move
+            // every engine's label load onto that thread; taking this one there would lose the
+            // names the language list shows. Two queries, one on the main thread and cheap,
+            // one on the scan's thread with the labels it needs.
             val engines = queryEngines(ctx, null, withLabels = false) ?: return
             builtInEngine = pickBuiltIn(engines)
             builtInKnown = true
@@ -773,6 +805,10 @@ object EngineFinder {
     // function cleared on entry, and nothing outside EngineFinder ever read it.
     private fun getEngines(ctx: Context, seen: HashMap<String, EngineInfo>): List<EngineInfo> {
         val list = mutableListOf<EngineInfo>()
+        // THE ONE LABELLED QUERY (2026-12-24). refreshBuiltInEngine asks the same question
+        // without labels at process start, on the main thread, and the two are kept apart on
+        // purpose -- see the note there. This one runs on the scan's own thread, which is what
+        // makes the label loads affordable.
         for (engine in installedEngines(ctx)) {
             if (seen.containsKey(engine.pkg)) continue
             if (isSelfEngine(engine.pkg)) {
