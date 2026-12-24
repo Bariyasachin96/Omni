@@ -36,7 +36,15 @@ elif neg:
 iso = open(os.path.join(os.path.dirname(new), "IsoCodes.kt"), encoding="utf-8").read()
 cache = iso[iso.index("private const val NO_CODE"):].replace("Locale", "java.util.Locale").replace("java.util.java.util", "java.util")
 with open(out, "w") as f:
+    # THE OBJECT THE LIFTED CODE NAMES (2026-12-25, run 51662627143). The cache above is sliced out of IsoCodes.kt, so the
+    # `object IsoCodes` wrapper is not in this file; EngineFinder now calls IsoCodes.foldChinese(...) because that member
+    # moved inside the object, and the generated file would not compile without it. Carried as the app writes it.
     f.write(cache + "\n")
+    m = re.search(r"(?m)^    fun foldChinese\(.*$", iso)
+    if not m:
+        sys.exit("voicelist: IsoCodes.foldChinese is gone from the app - this harness must be told what replaced it")
+    f.write("object IsoCodes {\n" + m.group(0) + "\n}\n")
+
     f.write("fun localeOf(l: String, c: String = \"\", v: String = \"\") = java.util.Locale(l, c, v)\n")
     f.write("class OldS(val voiceList: ArrayList<String>) {\n" + helpersOld + "\n" + block(o, "private fun findEngineForLocale(") + "\nfun find(l: java.util.Locale) = findEngineForLocale(l)\nfun parse(t: String?) = parseVoiceNameAsLocale(t)\n}\n")
     f.write("class NewS(var voiceList: ArrayList<String>) {\n" + helpers + "\n" + block(n, "private inner class VoiceEntry(").replace("private inner", "inner") + "\n" +
