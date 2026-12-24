@@ -14,6 +14,16 @@ package com.sachinbaria.easyvoice
 // is why the danda stays neutral - a dozen scripts write it, so it names none.
 internal data class ScriptRun(val start: Int, val length: Int, val script: Int)
 
+// A text whose runs are named: `named` false for one that only lies between
+// others (a number or punctuation chunk of processDirect), read only for its
+// sentence ends; `pieces` per run: where each piece of it ends, and its language.
+internal class SpanText(
+    val text: CharSequence,
+    var named: Boolean = false,
+    val runs: MutableList<ScriptRun> = ArrayList(),
+    val pieces: MutableList<MutableList<Pair<Int, String>>> = ArrayList(),
+)
+
 internal object Spans {
 
     fun scriptSlot(cp: Int): Int {
@@ -48,5 +58,40 @@ internal object Spans {
             curScript = script
         }
         if (len - spanStart >= 1) runs.add(ScriptRun(spanStart, len - spanStart, curScript))
+    }
+
+    // The characters that end a sentence, from the core's own list: the ASCII
+    // stop, the Arabic ones, the danda and the double danda, and the CJK and
+    // fullwidth forms.
+    private val SENTENCE_END = intArrayOf(
+        0x0A, 0x21, 0x2E, 0x3B, 0x3F, 0x61B, 0x61F, 0x6D4, 0x964, 0x965,
+        0x3002, 0xFF01, 0xFF1F)
+
+    fun isSentenceEnd(cp: Int): Boolean {
+        for (mark in SENTENCE_END) if (cp == mark) return true
+        return false
+    }
+
+    // Does a sentence end stand between run `a` of text `ta` and run `b` of text
+    // `tb`? Within one text it is the gap between them; across texts it is the
+    // tail of the first, every text between, and the head of the last. A shared
+    // script split into sentences asks exactly this.
+    fun sentenceEndBetween(texts: List<SpanText>, ta: Int, a: Int, tb: Int, b: Int): Boolean {
+        fun scan(t: CharSequence, from: Int, to: Int): Boolean {
+            var i = from
+            val end = if (to > t.length) t.length else to
+            while (i < end) {
+                val cp = Character.codePointAt(t, i)
+                if (isSentenceEnd(cp)) return true
+                i += Character.charCount(cp)
+            }
+            return false
+        }
+        val ra = texts[ta].runs[a]
+        val rb = texts[tb].runs[b]
+        if (ta == tb) return scan(texts[ta].text, ra.start + ra.length, rb.start)
+        if (scan(texts[ta].text, ra.start + ra.length, texts[ta].text.length)) return true
+        for (t in ta + 1 until tb) if (scan(texts[t].text, 0, texts[t].text.length)) return true
+        return scan(texts[tb].text, 0, rb.start)
     }
 }
