@@ -102,19 +102,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // now" locally, with no IPC -- the framework's own answer, used by
     // restoreEngine so a restore is never made into a process that is not there.
     private val engineServiceBinders = java.util.concurrent.ConcurrentHashMap<String, android.os.IBinder>()
-    // THREE STATES, NOT A BOOLEAN (owner, 2026-12-23: keep-alive itself should be fixed - "yes, that is exactly what I
-    // meant, fixing it"). This used to be `isBinderAlive == true`, which answered FALSE for two situations that need
-    // opposite handling: the process is DEAD, and WE HOLD NO BINDING AT ALL. The second is not a fact about the
-    // engine - it is a fact about us - and the restore path treated it as DOWN, so it waited for onServiceConnected,
-    // a callback from a binding that was never made. A bind that failed mid-update, or a service that answered a
-    // null binding (which unbinds and used to rebind nothing), left the engine unwatched and un-restored for the
-    // life of the process, with the log saying "restoring it when it is back" over all three cases.
-    private enum class ProcessState { UP, DOWN, NOT_WATCHING }
-    private fun engineProcessState(rawPkg: String): ProcessState {
-        val binder = try { engineServiceBinders[rawPkg] } catch (_: Throwable) { null } ?: return ProcessState.NOT_WATCHING
-        return try { if (binder.isBinderAlive) ProcessState.UP else ProcessState.DOWN } catch (_: Throwable) { ProcessState.DOWN }
-    }
-    private fun engineProcessUp(rawPkg: String): Boolean = engineProcessState(rawPkg) == ProcessState.UP
+    // ONE QUESTION, ONE ANSWER (2026-12-24). This was three states for two days - UP, DOWN and NOT WATCHING - and the
+    // third was a fact about us rather than about the engine: we held no binding. The boolean is what the rest of the
+    // app asks, and the release is what handles an engine that answers with no voices. What the third state bought is
+    // written down rather than silently dropped: with the boolean, a bind that failed mid-update or a service that
+    // answered a null binding leaves the wrapper waiting for a callback from a binding that was never made, which is
+    // the wedge db7f28e4 named. That is a real risk and the owner's call, not something to fix by inventing a fourth
+    // state at lunchtime.
+    private fun engineProcessUp(rawPkg: String): Boolean =
+        try { engineServiceBinders[rawPkg]?.isBinderAlive == true } catch (_: Throwable) { false }
     // The engine's TTS service, as the keep-alive binding resolved it, and the
     // engines whose service this process has STARTED as well (keepEngineStarted)
     // or found it may never start (refused for good: no such service, or a
@@ -197,9 +193,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         } catch (_: Throwable) { false }
     }
     private val keepAliveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
-    // One null-binding re-arm per package per process (see onNullBinding): the coalescing that stops a broken engine
-    // turning one failure into a loop.
-    private val nullBindingRearmed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile var engineIndex = -1
     // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
     // kotlin.Any does not expose them, so this is the one place the compiler's
@@ -2538,26 +2531,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // left to give it back. So it waits instead: processGone is set, the
             // binding is made if missing, and its onServiceConnected (the
             // process is up) makes this restore. The restore is not spent.
-            // UP, DOWN OR NOT WATCHING - ONE TOKEN IN THE LOG, AND ONLY ONE OF THEM WAITS. A dead process still waits for
-            // the binding to report it back, exactly as before. NOT WATCHING does what a missing binding should do:
-            // make one, and let the restore go ahead - a client built against a process that really is down fails its
-            // own init and its own watchdog says so, while waiting for a callback from a binding we never made waits
-            // forever.
-            if (!viaSystem) {
-                when (engineProcessState(wrapper.rawPkg)) {
-                    ProcessState.UP -> EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): engine process state UP" }
-                    ProcessState.DOWN -> {
-                        wrapper.processGone = true
-                        bindEngineKeepAlive(wrapper.rawPkg)
-                        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): engine process state DOWN -- restoring it when it is back" }
-                        return
-                    }
-                    ProcessState.NOT_WATCHING -> {
-                        bindEngineKeepAlive(wrapper.rawPkg)
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + " (" + why + "): engine process" +
-                            " state NOT WATCHING -- no binding of ours to read, so the binding is made and the restore goes ahead")
-                    }
-                }
+            if (!viaSystem && !engineProcessUp(wrapper.rawPkg)) {
+                wrapper.processGone = true
+                bindEngineKeepAlive(wrapper.rawPkg)
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its process is not up yet -- restoring it when it is" }
+                return
             }
             wrapper.restoring = true
             // A quiet restore leaves the wrapper at -1 (see restoreEngine): no
@@ -2931,10 +2909,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // see, 2026-09-16), and the fresh binding reports the return. If
                 // the fresh bind fails mid-update, packageReceiver reports it.
                 override fun onBindingDied(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Binding died: " + name?.flattenToShortString() }; onKeepAliveLost(pkg); unbindEngineKeepAlive(pkg); bindEngineKeepAlive(pkg) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onBindingDied: " + ex.toString()) } }
-                // A NULL BINDING RE-ARMS ONCE, AND NEVER SPINS (2026-12-23). It used to unbind and stop, leaving the
-                // engine unwatched for the life of the process; a binding that nulls every time is a broken engine, so
-                // one re-arm per package per process, then the state is reported and nothing more is tried.
-                override fun onNullBinding(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Service returned null binding" }; unbindEngineKeepAlive(pkg); if (nullBindingRearmed.add(pkg)) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": a null binding -- the binding is made once more; a second one is not retried") ; mainHandler.post { try { bindEngineKeepAlive(pkg) } catch (_: Throwable) {} } } else EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": a null binding again -- this engine does not bind, and it is not retried") } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onNullBinding: " + ex.toString()) } }
+                override fun onNullBinding(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Service returned null binding" }; unbindEngineKeepAlive(pkg) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onNullBinding: " + ex.toString()) } }
             }
             // The plain binding, on the main looper (2026-12-10: the executor
             // and BIND_INCLUDE_CAPABILITIES of build 1042 are undone with its

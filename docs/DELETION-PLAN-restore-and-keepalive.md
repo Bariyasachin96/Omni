@@ -82,3 +82,21 @@ touched.
 (`restore`, `invert`, `prefetch`, `voicenow`), and a build at the end. Each step is its own
 push with the numbers in the commit message. The two device checks still owed to the owner:
 the phone-speaker route with and without a headset, and the refusal-path proof window.
+
+## What this morning taught, in the words that matter
+
+**The plan was written by reading the code. The scenarios are what know which behaviours someone once cared
+about.** Four items on the list turned out to be load-bearing, each caught by a scenario that names the behaviour
+by hand: `needRetryUsed` by S3 ("no restore per utterance after that"), `processGone` by S3, S6, S10 and S11,
+`restoreWanted` by the coalescing's own comments and the not-installed branch, `engineStartRefused` by S21. They
+stay, and the reason each stays is one line long.
+
+The rule that follows: **no item is removed until the scenario that names its behaviour has been run.** Compiled
+is not run. The two things that were genuinely rubbish came out before that rule was written - the readiness wait
+with `coldWaits` (02251f58) and `buyRestore` (07c8ceac) - and the one item that was ours and could go was the
+three-state process check, whose scenarios were written the night before and were rewritten with it.
+
+A second lesson, from the same morning: a scripted edit that removes a region by searching for the next marker can
+take code it was never meant to touch. The invariant caught it (engineSettled had vanished, and #45 said so), and
+the fix was to restore the file and make three narrow replacements instead of one wide one. **Read the diff before
+running the gate**, not after.

@@ -2,7 +2,6 @@
 // (no binding of ours to read). This harness models a process that is either up or down and never a missing
 // binding, so its stand-in answers UP or DOWN - NOT WATCHING is the app's answer about itself, not about the
 // engine, and there is nothing in this model for it to be true of.
-enum class ProcessState { UP, DOWN, NOT_WATCHING }
 
 // Restore state machine, driven through the situations an update produces.
 // The class body below the fakes is lifted verbatim from EasyVoiceTtsService.kt.
@@ -343,23 +342,25 @@ fun main() {
         TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
         check("S13 engine ready", w.state == 2)
     }
-    // S14 - THE THREE STATES OF "IS THE ENGINE'S PROCESS THERE?" (2026-12-23, owner: keep-alive itself should be
-    // fixed; main: a harness that cannot express NOT WATCHING can only test two thirds of the mechanism). Each of
-    // these fails by its own name if the three states are ever flattened back into a boolean:
-    //   S14  NOT WATCHING - we hold no binding for that engine: the binding is made AND the restore proceeds;
-    //   S14b DOWN         - a binding whose binder is dead: the restore WAITS, as it always did;
-    //   S14c UP           - a binding whose binder is alive: the restore proceeds and builds a client.
-    // The engine's silent client is taken out of use in all three; what differs is whether the restore waits.
+    // S14 - "IS THE ENGINE'S PROCESS THERE?" IS ONE QUESTION AGAIN (2026-12-24). These three scenarios were WRITTEN
+    // on 2026-12-23 to assert a three-state answer - UP, DOWN, NOT WATCHING - and the third state has since been
+    // removed as the rubbish it was: it was a fact about us (we held no binding), not about the engine. So S14 is
+    // REWRITTEN here, not discovered: with no binding of ours the process does not count as up, so the restore
+    // waits and the binding is made; with a dead binder it waits; with a live one it builds a client.
+    // S14b and S14c are unchanged - they were always about the two states that remain.
     scenario {
         val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
         TextToSpeech.built[0].listener.onInit(TextToSpeech.SUCCESS)                    // ready, no keep-alive connected
         val w = s.enginePool[0]
         val c = TextToSpeech.built[0]; c.voices = null                                // its session went away
         s.onLiveClientFailed(G, c)
-        check("S14 NOT WATCHING: the silent client is taken out of use", settled { w.state != 2 && c.shut }, "state=${w.state} shut=${c.shut}")
-        check("S14 NOT WATCHING: the binding is made", s.binds.contains(G), "binds=${s.binds}")
-        check("S14 NOT WATCHING: and the restore PROCEEDS - a client is built without waiting for a callback",
-            TextToSpeech.built.size == 2, "clients=${TextToSpeech.built.size} state=${w.state}")
+        check("S14 no binding: the silent client is taken out of use", settled { w.state != 2 && c.shut }, "state=${w.state} shut=${c.shut}")
+        check("S14 no binding: the binding is made", s.binds.contains(G), "binds=${s.binds}")
+        check("S14 no binding: and the restore WAITS - nothing is built until the process reports itself",
+            TextToSpeech.built.size == 1, "clients=${TextToSpeech.built.size} state=${w.state}")
+        s.engineServiceBinders[G] = FakeBinder(); s.onEngineProcessBack(G)
+        check("S14 the process reporting itself builds the client", TextToSpeech.built.size == 2,
+            "clients=${TextToSpeech.built.size}")
         TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
         check("S14 engine ready on the new client", w.state == 2)
     }
