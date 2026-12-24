@@ -97,8 +97,9 @@ body += "\n" + sites
 # of the new; a scenario must then FAIL.
 NEGS = {
     # the release fires again on the same engine (2026-12-24): S31b must fail
-    "noreleaseguard": [("        val released = releasedInstance[pkg] ?: return false\n        val held = engineServiceBinders[pkg] ?: return false\n        return held === released",
-                        "        return false")],
+    # the release trusts the flag instead of performing itself (2026-12-24): S31b must fail
+    "trustsrelease": [("        if (alreadyReleasedThisEngine(pkg)) {\n            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + \": \" + why + \" -- this is the engine instance we already\"",
+                       "        if (alreadyReleasedThisEngine(pkg)) { if (true) return true\n            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + \": \" + why + \" -- this is the engine instance we already\"")],
     # every failure moves the setting again (the code before 2026-11-12)
     "always": [("!walkPending(rawPkg) && rawPkg.isNotEmpty() && isSameEnginePkg(LangStore.engineFor(lang, modeInt), rawPkg) &&\n            failureIsLasting(rawPkg, kind)",
                 "!walkPending(rawPkg)")],

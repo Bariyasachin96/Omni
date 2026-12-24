@@ -1112,16 +1112,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return held === released
     }
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
-        if (alreadyReleasedThisEngine(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- and this is the engine instance we" +
-                " already let go of (binder " + System.identityHashCode(engineServiceBinders[pkg]) + "), so it is not" +
-                " released again: a connection is not its problem, it has no voices of its own to give")
-            return false
-        }
+        // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log). The guard used to return early when it
+        // recognised the instance, so a flag set by a release that never actually happened would leave nothing
+        // released and nothing rebuilt - the same defect in a new place. Doing it again is harmless (there is
+        // nothing left to drop); not doing it is the bug. So the three steps always run, and the guard's only job
+        // now is to say in the log which case this was.
         val letGoOf = engineServiceBinders[pkg]
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it" +
-            " (binder " + (letGoOf?.let { System.identityHashCode(it) } ?: "none") + "): its client, the service we" +
-            " started, and our binding, so the system can create the engine fresh")
+        val binderId = letGoOf?.let { System.identityHashCode(it) } ?: -1
+        if (alreadyReleasedThisEngine(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- this is the engine instance we already" +
+                " let go of (binder " + binderId + "), and it is let go of AGAIN rather than trusted: a release that" +
+                " did not happen is worse than one that happens twice")
+        } else {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it" +
+                " (binder " + (if (binderId == -1) "none" else binderId.toString()) + "): its client, the service we" +
+                " started, and our binding, so the system can create the engine fresh")
+        }
         // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
         for (w in ArrayList(enginePool)) {
             if (w.rawPkg != pkg) continue

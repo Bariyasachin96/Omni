@@ -332,8 +332,10 @@ fun main() {
         s.refused(w, -2)
         s.engineServiceBinders[A] = instance          // our unbind did not take it away: the same engine
         s.refused(w, -2)
-        // the guard is what leaves the binding alone: a release would remove it again
-        expect("S31b the same engine is not released twice", s.engineServiceBinders[A] === instance,
+        // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log): the same instance is let go of AGAIN
+        // rather than trusted, because a flag set by a release that never happened would leave nothing released
+        // and nothing rebuilt. What must not happen is a restore.
+        expect("S31b the same engine is let go of again, not trusted", s.engineServiceBinders[A] == null,
             "binding=${s.engineServiceBinders[A]}")
         expect("S31b and it is not restored either", s.restores.isEmpty(), "restores=${s.restores}")
     }
