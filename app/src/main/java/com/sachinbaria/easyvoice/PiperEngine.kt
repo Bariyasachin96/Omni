@@ -1590,8 +1590,14 @@ object PiperEngine {
     // MEASURED in PSS and stated in PSS, per voice and for the whole held set, and nothing is
     // decided from it here.
     //
-    // A SCALE FOR THE LOG, NOT A GATE. The measurement (ProducerTraceTest,
-    // producer-out/*.txt on this branch, API 30 and API 34) is:
+    // A SCALE FOR THE LOG, NOT A GATE. The measurement is from ProducerTraceTest on the
+    // producer-latency branch, API 30 and API 34. THAT TEST AND ITS OUTPUT ARE BOTH GONE (2026-12-25):
+    // the test went with the trace layer on 2026-12-24 (CLAUDE.md's absorbed-statements list), and the
+    // producer-out/*.txt files it printed were deleted on 2026-12-25 because not one of them named the
+    // commit it measured -- the folder's own rule says such a file says nothing. So the figures below
+    // are what that run reported, kept as a scale for the log, and they are NOT reproducible from this
+    // repository; the successor that observes the producer again is the latency workstream
+    // (todo-01MAGHCW7P8SD78GTCAZMDC10N). What was measured, in PSS, is:
     //   the FIRST held voice      +62 MB / +64 MB PSS  (native +72 / +73 MB)
     //   a SECOND voice beside it  +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB
     // The second is the number that matters, because a reader with two languages holds two,
