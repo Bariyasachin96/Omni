@@ -21,44 +21,55 @@ import re, sys
 src, out, neg = sys.argv[1:4]
 t = open(src, encoding="utf-8").read()
 t = re.sub(r"(?m)^(package|import) .*\n", "", t)
-# THE TRACE READS THIS HARNESS'S CLOCK (2026-12-23): every number the player reports
-# -- the producer gaps, the time inside a write, the starvation windows -- is then the
-# time this harness made, so a run can assert what the instrumentation says instead of
-# watching a wall clock it cannot control.
-t = t.replace("private fun nowNs(): Long = System.nanoTime()", "private fun nowNs(): Long = Clock.nowNs()", 1)
+# A REPLACEMENT THAT DOES NOT APPLY MUST FAIL, AND SAY WHICH ONE (2026-12-24). str.replace
+# returns the string unchanged when its pattern is gone, so a harness that builds its subject by
+# replacement silently stops building anything the moment a line is renamed or deleted - and then
+# compiles, runs, and goes green on values it never controlled. Every mutation below goes through
+# sub(), so a pattern that stops matching is a named failure instead of a quiet one. The negative
+# guard below (`changed nothing`) stays as the second net.
+def sub(text, old, new):
+    if old not in text:
+        sys.exit("replacement did not apply: " + old.strip().splitlines()[0][:80])
+    return text.replace(old, new, 1)
+# NO CLOCK IS INJECTED ANY MORE (2026-12-24). The player's per-chunk measurement record went
+# with the logging layer, and its clock (nowNs) lost its last caller with it, so both are
+# deleted: there is no time left for this harness to drive. What it asserts now is what it
+# always asserted about the sound - the frames heard per chunk and their first and last moment,
+# the order, the silence - which the fake track records from the writes themselves rather than
+# from the player's own numbers.
 before = t
 if neg == "noheld":
     # a held chunk plays as soon as its sound is made
-    t = t.replace("if (!next.item.released) return", "", 1)
+    t = sub(t, "if (!next.item.released) return", "", 1)
 elif neg == "nocancel":
     # a take-back is not heeded: the chunk is neither dropped nor taken for dead
-    t = t.replace("            if (playing === item) dropTrackContent()\n            waiting.removeAll { it.item === item }\n", "", 1)
-    t = t.replace("private fun dead(item: Item) = stopped(item.order) || item.cancelled", "private fun dead(item: Item) = stopped(item.order)", 1)
+    t = sub(t, "            if (playing === item) dropTrackContent()\n            waiting.removeAll { it.item === item }\n", "", 1)
+    t = sub(t, "private fun dead(item: Item) = stopped(item.order) || item.cancelled", "private fun dead(item: Item) = stopped(item.order)", 1)
 elif neg == "nofailflush":
     # a failed chunk's sound goes on
-    # THE TRACE LINE MOVED BETWEEN THE TWO IT USED TO SIT BETWEEN (2026-12-24): the replacement no longer matched,
-    # and a negative that changes nothing is a control that is not controlling - the guard below said so, which is
-    # how this was found. The mutation is the same one: the failed chunk's sound goes on.
-    t = t.replace("        if (playing === item) dropTrackContent()\n        reportTrace(\"failed\")\n        forget(item)\n        item.listener.onError(item.id, code)", "        reportTrace(\"failed\")\n        forget(item)\n        item.listener.onError(item.id, code)", 1)
+    # THE MUTATION IS THE SAME ONE (2026-12-24): the failed chunk's sound goes on. It names the two
+    # lines it removes from failed() rather than three, because reportTrace went with the logging
+    # layer; sub()'s guard is what says so if this pattern ever stops matching.
+    t = sub(t, "        if (playing === item) dropTrackContent()\n        forget(item)\n        item.listener.onError(item.id, code)", "        forget(item)\n        item.listener.onError(item.id, code)")
 elif neg == "nobroken":
     # the rest of a chunk whose playback failed is played after all
     # THE GUARD GREW A BODY (2026-12-24): it now also un-counts the frames it refuses, so the one-line removal this
     # used to do matched nothing and the control had stopped controlling (the guard below is what said so).
-    t = t.replace("        if (item in broken) { queued(-pcm.size.toLong()); return }\n", "", 1)
+    t = sub(t, "        if (item in broken) { queued(-pcm.size.toLong()); return }\n", "", 1)
 elif neg == "pad31":
     # silence added on Android 12 too: the fill is no longer kept below S, it happens everywhere
-    t = t.replace("if (playFrames < capacity && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {",
+    t = sub(t, "if (playFrames < capacity && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {",
                   "if (playFrames < capacity) {", 1)
 elif neg == "norate":
     # a voice of ANOTHER RATE keeps the track it finds: the pair check is what trackFor makes its decision on now
     # (2026-12-24 - the old mutation named setPlaybackRate, which this player no longer calls)
-    t = t.replace("trackRate == rate && trackAttributes == attributes", "true", 1)
+    t = sub(t, "trackRate == rate && trackAttributes == attributes", "true", 1)
 elif neg == "sametrack":
     # a track is remade for a pair it already has: the churn the old count cap was reaching for
-    t = t.replace("trackRate == rate && trackAttributes == attributes", "false", 1)
+    t = sub(t, "trackRate == rate && trackAttributes == attributes", "false", 1)
 elif neg == "nopoke":
     # a held chunk let play is not started: the player is not woken
-    t = t.replace("fun poke() { playHandler.post { startNext() } }", "fun poke() { }", 1)
+    t = sub(t, "fun poke() { playHandler.post { startNext() } }", "fun poke() { }", 1)
 elif neg:
     sys.exit("unknown EV_NEG " + neg)
 if neg and t == before: sys.exit("EV_NEG " + neg + " changed nothing")

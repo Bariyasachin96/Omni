@@ -119,9 +119,10 @@ abstract class UtteranceProgressListener {
 object EasyVoiceLogger {
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
-    // The trace is an INFO line per chunk (InAppPlayer.reportTrace); the harness reads
-    // it back from here and asserts what it says, which is how the instrumentation is
-    // proven rather than believed.
+    // A STUB WITH NOTHING BEHIND IT (2026-12-24): the player's per-chunk trace went with the
+    // logging layer, and this object is kept only because the lifted code still names it. What
+    // this harness asserts about the sound comes from the fake track's own writes (Heard), not
+    // from anything the player reports about itself.
     val infos = ArrayList<String>()
     fun info(tag: String, msg: String) { infos.add(msg) }
     fun error(tag: String, msg: String) { errors.add(msg) }
