@@ -552,6 +552,14 @@ object PiperVoices {
     private val downloadStatesFlow = MutableStateFlow<Map<String, String>>(emptyMap())
     val downloadStates: StateFlow<Map<String, String>> = downloadStatesFlow.asStateFlow()
     // The codes, as constants so a reader and a check can both name them exactly.
+    // WHICH TRANSPORT A DOWNLOAD WENT TO (2026-12-24). "No state recorded" says the path never got as far as
+    // listening, and that is two different defects: the downloader never took the voice (so the in-place fetch
+    // ran, and stalled), or the download was never begun at all. These two say which, and they are written at the
+    // points the transport is chosen rather than inside a branch that was reached - a value written inside a
+    // branch can only describe branches that were reached, which is the blindness being removed here.
+    const val DOWNLOAD_STARTING = "STARTING"
+    const val DOWNLOAD_CLAIMED = "CLAIMED"
+    const val DOWNLOAD_INPLACE = "INPLACE"
     const val DOWNLOAD_WATCHING = "WATCHING"
     const val DOWNLOAD_NO_CALLBACK = "NO_CALLBACK"
     const val DOWNLOAD_TERMINAL_STATUS = "TERMINAL_STATUS"
@@ -623,6 +631,10 @@ object PiperVoices {
     @JvmStatic fun dismissMetered() { meteredFlow.value = null }
 
     private fun start(ctx: Context, voice: Voice) {
+        // BEFORE ANYTHING IS CHOSEN (2026-12-24): a download that reaches here and writes nothing further never got
+        // as far as picking a transport, which is a different defect from one that picked the in-place fetch and
+        // stalled. DOWNLOAD_WATCHING, written by watchCompletion, is the system downloader's answer.
+        downloadStatesFlow.update { it + (voice.key to DOWNLOAD_STARTING) }
         // The one notification, and the words it uses for this voice (VoiceDownloadNotice):
         // both ways into a download pass here -- download() and downloadAnyway() -- so this
         // is where the notice machinery is started and the voice is named.
@@ -630,7 +642,13 @@ object PiperVoices {
         noteLabel(ctx, voice)
         // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING. Taps arrive on the main thread, so the claim is
         // taken and released in one order and there is no window between the check and the take.
-        if (claimed.putIfAbsent(voice.key, true) != null) return
+        // THE CLAIM REFUSED IT (2026-12-24): a claim left over from an earlier attempt in this process returns here
+        // and does nothing at all, which used to record nothing at all. That is one of the two silent returns this
+        // field exists to name - the other is the system route, whose DOWNLOAD_WATCHING is written inside the watch.
+        if (claimed.putIfAbsent(voice.key, true) != null) {
+            downloadStatesFlow.update { it + (voice.key to DOWNLOAD_CLAIMED) }
+            return
+        }
         // Mobile data is allowed when the connection is not metered, or when the
         // question was answered yes (metered-asked is written only on a yes).
         if (enqueue(ctx, voice, !meteredNow(ctx) || meteredAsked(ctx))) return
@@ -703,7 +721,9 @@ object PiperVoices {
         if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
         failuresFlow.update { it - voice.key }
         setupFailuresFlow.update { it - voice.key }
-        downloadStatesFlow.update { it - voice.key }
+        // THIS ROUTE IS THE IN-PLACE FETCH (2026-12-24): the downloader did not take the voice, so the coroutine
+        // below is what fetches it - and if that stalls, this is the value the record holds instead of nothing.
+        downloadStatesFlow.update { it + (voice.key to DOWNLOAD_INPLACE) }
         // From here until the download ends (its finally) the clean-up leaves the
         // voice's folder alone.
         synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
