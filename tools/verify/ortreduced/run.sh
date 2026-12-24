@@ -110,4 +110,7 @@ java -Donnxruntime.native.path="$NATIVE" -cp "$T:$ORT" Open $models "$T/det.onnx
   || { echo "ortreduced  FAILED: a model did not open, or Det was not refused"; exit 1; }
 
 # 2. the Piper harness on it.
-EV_ORT_NATIVE="$NATIVE" bash "$ROOT/tools/verify/piper/run.sh"
+# PIPER BUILDS IN THIS HARNESS'S OWN DIRECTORY, NOT IN ITS OWN (2026-12-24): the compile gate builds the
+# harnesses in parallel, and a second piper build in /tmp/ev-verify-piper is the same shared-directory race that
+# put a linker error in run 51610413773 (see tools/check/harness-workdirs.sh).
+EV_WORK="$WORK/piper" EV_ORT_NATIVE="$NATIVE" bash "$ROOT/tools/verify/piper/run.sh"

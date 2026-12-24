@@ -11,8 +11,16 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-readers
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
-ANS=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-oldnew/new.txt
-[ -f "$ANS" ] || bash "$ROOT/tools/verify/oldnew/run.sh" >/dev/null 2>&1 || true
+# ITS OWN ANSWERS, IN ITS OWN DIRECTORY (2026-12-24, run 51610413773). This used to read
+# /tmp/ev-verify-oldnew/new.txt -- the work directory of the harness next door -- and build it by running oldnew
+# when it was not there. The compile gate builds harnesses in parallel, so readers' oldnew and the gate's oldnew
+# met in one directory and one of them deleted an object the other was linking. A harness owns its work
+# directory and nothing else's: readers runs oldnew under ITS OWN EV_WORK, so the two can never meet.
+OWN=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-readers
+# oldnew appends "ev-verify-oldnew" to whatever EV_WORK it is given, so this names the answers by the directory
+# readers owns, not by the harness next door (tools/check/harness-workdirs.sh checks that by name).
+ANS=$OWN/core-answers/new.txt
+[ -f "$ANS" ] || EV_OLDNEW_WORK="$OWN/core-answers" bash "$ROOT/tools/verify/oldnew/run.sh" >/dev/null 2>&1 || true
 [ -f "$ANS" ] || { echo "no core answers at $ANS"; exit 2; }
 mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" > "$WORK/old.kt"

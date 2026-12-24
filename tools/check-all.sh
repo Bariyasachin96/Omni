@@ -38,6 +38,7 @@ step "c++ syntax"              bash    tools/check/cpp-syntax.sh
 step "native PGO profile fresh" bash   tools/check/pgo-fresh.sh
 step "minSdk API usage"        bash    tools/check/minsdk-api.sh
 step "workflow shell"          bash    tools/check/workflow-shell.sh
+step "harness work directories" bash   tools/check/harness-workdirs.sh
 step "gradle compile (app + androidTest)" bash tools/check/gradle-compile.sh
 step "android lint (Android + AndroidX rules)" bash tools/check/lint.sh
 

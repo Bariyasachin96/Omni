@@ -9,7 +9,23 @@ REF=${1:-ae274b9}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 CPP="$ROOT/app/src/main/cpp"
-WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-oldnew
+# EV_OLDNEW_WORK NAMES THE DIRECTORY ITSELF (2026-12-24): a caller that must keep its own copy -- readers builds
+# these answers for itself -- otherwise has to name "ev-verify-oldnew" to find the output, and tools/check/
+# harness-workdirs.sh (rightly) will not let one harness name another's directory at all.
+WORK=${EV_OLDNEW_WORK:-${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-oldnew}
+# TWO RUNS OF THIS HARNESS MUST NOT SHARE ONE WORK DIRECTORY (2026-12-24, run 51610413773). The compile gate
+# builds the harnesses in parallel, and tools/verify/readers builds its core answers by RUNNING this script when
+# they are not on the machine yet. Both then built in /tmp/ev-verify-oldnew, and each object is made by
+# `rm -f "$obj"; g++ -c -o "$obj"` -- so one run's rm landed between the other's compile and its link and the
+# linker said what it said: "cannot find /tmp/ev-verify-oldnew/obj/<hash>.o". A lock, not a race: the second
+# run waits, then finds the objects and the output the first one made. readers no longer shares this directory
+# either (see its own note); this is the guard for every other caller that ever does.
+if ! command -v flock >/dev/null 2>&1; then echo "oldnew: no flock (util-linux) to keep two runs out of $WORK" >&2; exit 2; fi
+# The directory exists BEFORE the lock file does: a caller that names a directory nobody has made yet (readers)
+# would otherwise die on the redirect, which is a failure with nothing to do with what this harness measures.
+mkdir -p "$WORK"
+exec 9>"$WORK/.lock"
+flock 9
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 [ -d "$CPP/cld2_src/internal" ] || { echo "clone CLD2 into app/src/main/cpp/cld2_src first"; exit 2; }
