@@ -384,6 +384,29 @@ fun main(args: Array<String>) {
             if (why != null) { bad++; if (bad <= 12) println("seed $seed sdk $sdk ahead=${sc.ahead}: $why") }
             // old against new where nothing differs by design
             if (seed % 2 == 1) {
+                // FOUR RUNS THIS COMPARISON STILL FAILS, AND WHY THEY ARE NOT PINNED (2026-12-24).
+                // Seeds 633 and 705, both SDKs. The scenario interrupts the first utterance while chunk 2 is
+                // playing (stopAtChunk = 2, offsets 108.2 ms and 56.0 ms). The new player had queued ahead, so it
+                // had already started chunk 2 and played its head before the stop arrived (868 of 3300 frames on
+                // 633, 340 of 1800 on 705); the old player was still behind and never started it at all. Both arms
+                // honour the same rule - audio plays until the stop - and the new one simply got further.
+                //
+                // The frames differences elsewhere in this comparison are NOT a lost head either, and seed 155
+                // chunk 3 says why: the new arm added 1235 frames where its start moved only 56.009 ms, which is
+                // 896 frames at that chunk's 16 kHz. The new span is 157.188 ms and carries 3466 frames (216.6 ms
+                // of audio at 16 kHz); the old span is 101.179 ms and carries 2231 (139.4 ms). Both arms write
+                // faster than real time, and the new one gets more audio in because it never waits. That is the
+                // underrun improvement this harness already measures on its own line, seen as frames - a fact
+                // about the player, not a shape with a boundary.
+                //
+                // SO THESE FOUR ARE NOT PINNED. Four attempts at a rule were measured and every one either hid a
+                // control or rejected legitimate runs: "more frames, the end may move" gave 0 failed checks of
+                // 4000 and nocancel 0, norate 0; requiring the ends to match whenever the frames differ gave
+                // nocancel 80, norate 80 and 294 of 2000 legitimate failures; adding "the chunk nothing was done
+                // to" gave nocancel 8 and still 24 legitimate failures; the head identity (extra frames = start
+                // gap x rate) gave nocancel 2 and 10 legitimate failures, because that identity is not true.
+                // ANY FUTURE ATTEMPT MUST RE-RUN EVERY EV_NEG CONTROL BEFORE IT SHIPS: a pin that swallows
+                // nocancel is worse than four red runs, because after that nobody looks at this harness again.
                 // a scenario's chunks carry what happened to them: one per run
                 val o = runIt(Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 30), false)
                 val w = runIt(Scn(seed, ahead = false, allowFail = false, oneRate = true, sdk = 30), true)
