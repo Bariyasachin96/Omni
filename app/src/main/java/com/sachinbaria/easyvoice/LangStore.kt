@@ -60,12 +60,6 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
 class SettingsPreload : Initializer<Unit> {
     override fun create(context: Context) {
         LangStore.preload(context)
-        // A VOICE WHOSE DOWNLOAD FINISHED IS INSTALLED HERE, not by a screen or the
-        // service (2026-12-24): this runs on every process start, whichever component
-        // started it, so a phone where Easy Voice is not the engine -- no bind, no
-        // service, no screen -- still installs it. Cheap when there is nothing staged:
-        // one directory listing. PiperVoices.reconcile does the rest on its own thread.
-        PiperVoices.reconcile(context)
     }
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
 }

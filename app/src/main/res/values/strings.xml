@@ -340,20 +340,6 @@
     <string name="piper_failed_damaged">The downloaded file was damaged. Try again.</string>
     <string name="piper_failed_unsupported">This voice cannot be used in Easy Voice.</string>
     <string name="piper_failed_unusable">This voice\'s file cannot be opened by Easy Voice\'s speech engine, so it was not installed.</string>
-    <!-- ASKED BEFORE A DOWNLOAD OVER MOBILE DATA (PiperVoices.METERED_ASK_BYTES).
-         %1$s is the voice, %2$s its size already formatted ("461 MB"). Two sentences
-         on purpose: the fact, then the consequence. piper_cancel is the no. -->
-    <string name="piper_metered_title">Download over mobile data?</string>
-    <string name="piper_metered_question">%1$s is %2$s. This will use your mobile data. Connect to Wi-Fi to avoid the cost.</string>
-    <string name="piper_metered_continue">Use mobile data</string>
-    <!-- The row of a voice the system downloader is fetching. No percentage: the
-         downloader's own notification shows the real progress, and a second number
-         here could only disagree with it. -->
-    <string name="piper_downloading_system">Downloading. Progress is in your notifications.</string>
-    <!-- The system downloader is handed a voice only with room for twice its size,
-         because promotion copies it across volumes; a phone that cannot give that
-         gets the in-place fetch, and this is said when even that has no room. -->
-    <string name="piper_failed_storage_double">There is not enough free space for this voice. While it installs it needs room for twice its size. Free some space and try again.</string>
     <!-- Download voices: the button to the list of voices already on the phone. -->
     <string name="downloaded_voices_button">Downloaded voices</string>
     <string name="downloaded_voices_description">The voices on your phone, each with its own Delete button.</string>

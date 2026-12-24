@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,15 +74,9 @@ class PiperVoicesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PiperVoices.loadCatalog(this)
-        // A shortcut, not the guarantee: a download that finished while this process
-        // was dead is installed by the startup initializer on the next start
-        // (LangStore.SettingsPreload). Opening the screen reconciles now, so the voice
-        // is there while the user is looking at it.
-        PiperVoices.reconcile(this)
         setContent {
             EasyVoiceTheme {
                 val catalog by PiperVoices.catalog.collectAsStateWithLifecycle()
-                val metered by PiperVoices.meteredWaiting.collectAsStateWithLifecycle()
                 val failed by PiperVoices.catalogFailed.collectAsStateWithLifecycle()
                 val installed by PiperVoices.installedVoices.collectAsStateWithLifecycle()
                 val downloads by PiperVoices.downloads.collectAsStateWithLifecycle()
@@ -101,36 +93,9 @@ class PiperVoicesActivity : EvActivity() {
                     onRetry = { PiperVoices.loadCatalog(context) },
                     onPreview = { voice, speaker -> togglePreview(voice, speaker) },
                     onDownload = { voice -> PiperVoices.download(context, voice) },
-                    // Two transports, two cancels: the in-place fetch closes its
-                    // connection, the system downloader is told to remove its requests.
-                    onCancel = { voice -> PiperVoices.cancel(voice.key); PiperVoices.cancelSystemDownload(context, voice.key) },
+                    onCancel = { voice -> PiperVoices.cancel(voice.key) },
                     onDelete = { voice -> deleteVoice(voice) }
                 )
-                // MOBILE DATA IS ASKED FOR, NOT REFUSED. The copy of the question is
-                // the owner's: res/values/strings.xml, piper_metered_question.
-                metered?.let { voice ->
-                    AlertDialog(
-                        onDismissRequest = { PiperVoices.dismissMetered() },
-                        confirmButton = {
-                            TextButton(onClick = { PiperVoices.downloadAnyway(context) }) {
-                                Text(stringResource(R.string.piper_metered_continue))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { PiperVoices.dismissMetered() }) {
-                                Text(stringResource(R.string.piper_cancel))
-                            }
-                        },
-                        title = { Text(stringResource(R.string.piper_metered_title)) },
-                        text = {
-                            Text(stringResource(
-                                R.string.piper_metered_question,
-                                InAppVoices.fullLabel(context, voice),
-                                Formatter.formatShortFileSize(context, voice.downloadSize)
-                            ))
-                        }
-                    )
-                }
             }
         }
     }
@@ -351,9 +316,6 @@ private fun PiperChooser(
     // What is happening to this voice, said once per change.
     val status = when {
         progress?.preparing == true -> stringResource(R.string.piper_preparing)
-        // The system downloader has it: no percentage of ours, because the real one is
-        // in its own notification and a second number here could only disagree.
-        progress != null && progress.system -> stringResource(R.string.piper_downloading_system)
         progress != null -> {
             val percent = if (progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0
             // The phone's own way of writing a percentage ("40%", "٤٠٪").

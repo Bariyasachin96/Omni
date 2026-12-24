@@ -515,9 +515,7 @@ object PiperVoices {
     // A download in progress: bytes received of the total, and whether every byte
     // is here and the voice is being made ready to speak (its open check and, on
     // a phone that never had it, eSpeak NG's data), which the screen says.
-    // `system`: the system downloader has it, so the app has no percentage of its
-    // own to show -- the downloader's notification is the progress (see the row).
-    class Progress(val done: Long, val total: Long, val preparing: Boolean = false, val system: Boolean = false)
+    class Progress(val done: Long, val total: Long, val preparing: Boolean = false)
     private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
     // Why the last download of a voice failed (a string resource), until it is
@@ -545,62 +543,8 @@ object PiperVoices {
     // map from before it runs (LAZY, then start) until its own finally removes it
     // -- only itself -- and no other download of that voice starts meanwhile; and
     // Cancel closes the connection, so a cancelled download ends at once.
-    // THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24, platform goal).
-    // DownloadManager resumes a dropped connection from the byte it stopped at, retries
-    // by itself, finishes while our process is dead and across a reboot, and posts the
-    // progress notification we had no channel for (PiperDownloads' header has the
-    // sourcing). It writes into the destination it is given as the bytes arrive, so that
-    // destination is VoiceStaging's staging directory and nothing else reads it; a file
-    // reaches files/piper/voices/<key>/ only after its size and hash are the published
-    // ones (VoiceStaging.promote), and voice.json is still written last.
-    //
-    // TWO THINGS DECIDE THE TRANSPORT, and both keep today's path alive: a phone with no
-    // external files directory, and a phone that cannot give TWICE the voice's size (the
-    // staged file plus the promoted one while a voice is promoted). Those use the
-    // in-place coroutine fetch below, which needs the space once -- it is not dead code
-    // and must not be deleted as unused.
-    //
-    // MOBILE DATA IS ASKED, NOT REFUSED. setAllowedOverMetered(false) would fail the
-    // download rather than ask, so a request over METERED_ASK_BYTES on a metered
-    // connection puts the voice in meteredWaiting for the screen to ask about, and the
-    // request is made only after the answer (downloadAnyway).
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
-        if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
-            meteredFlow.value = voice
-            return
-        }
-        start(ctx, voice)
-    }
-
-    // The user said yes to the mobile-data question. The flag is set HERE, after the
-    // ask and only on a yes: a download over mobile data is never started without
-    // having asked, and a yes is not asked about twice. A no sets nothing, so the
-    // next tap asks again (nothing was downloaded, so nothing was used).
-    @JvmStatic fun downloadAnyway(context: Context) {
-        val voice = meteredFlow.value ?: return
-        meteredFlow.value = null
-        markMeteredAsked(context.applicationContext)
-        start(context.applicationContext, voice)
-    }
-
-    // The user said no (or dismissed it): nothing is downloaded, nothing is left behind.
-    @JvmStatic fun dismissMetered() { meteredFlow.value = null }
-
-    private fun start(ctx: Context, voice: Voice) {
-        // Mobile data is allowed when the connection is not metered, or when the
-        // question was answered yes (metered-asked is written only on a yes).
-        if (enqueue(ctx, voice, !meteredNow(ctx) || meteredAsked(ctx))) return
-        // The fallback needs the space once; a phone that cannot give twice the
-        // voice's size is told so rather than downloading into a full disk.
-        if (!roomFor(ctx, voice.downloadSize)) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_storage_double) }
-            return
-        }
-        downloadInPlace(ctx, voice)
-    }
-
-    private fun downloadInPlace(ctx: Context, voice: Voice) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val dir = voiceDir(ctx, voice.key)
             // A VOICE THAT DOES NOT ARRIVE MUST LEAVE A LINE (owner, 2026-12-24).
@@ -637,8 +581,44 @@ object PiperVoices {
                     return@launch
                 }
                 fetch(voice, model, modelFile(ctx, voice.key), config.size.coerceAtLeast(0L))
-                // Every byte is here; the rest is the same for both transports.
-                if (!finishInstall(ctx, voice)) return@launch
+                // Every byte is here; what follows makes the voice ready to speak,
+                // and the screen says "Preparing the voice" rather than "100%".
+                downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
+                // And whether ONNX Runtime can open the model at all: a voice it
+                // refuses is not installed to fail at every word
+                // (PiperEngine.cannotOpen).
+                if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_unusable) }
+                    dir.deleteRecursively()
+                    return@launch
+                }
+                // Opening it takes up to a second and asks nothing of the job: a
+                // Cancel pressed meanwhile is honoured here, before the voice is
+                // marked installed (CancellationException below removes it).
+                ensureActive()
+                // And eSpeak NG's data for this voice's language, without which a
+                // voice of eSpeak phonemes cannot speak: its language file and its
+                // dictionary come from eSpeak NG's own repository and are checked
+                // here, so "Downloaded" is never said of a voice that cannot speak
+                // yet (PiperEngine.ensureLanguage). English comes with every
+                // language, because eSpeak speaks an English word inside another
+                // language only while English's dictionary is there. It runs on
+                // Piper's own thread, as every use of eSpeak NG does; a Cancel stops
+                // this wait, not the setup.
+                val espeak = JSONObject(configFile(ctx, voice.key).readText())
+                    .optJSONObject("espeak")?.optString("voice", "").orEmpty()
+                if (type != "text" && !PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })) {
+                    failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
+                    dir.deleteRecursively()
+                    return@launch
+                }
+                ensureActive()
+                val tmp = File(dir, "voice.json.part")
+                tmp.writeText(voice.entry.toString())
+                if (!tmp.renameTo(markerFile(ctx, voice.key))) throw IOException("could not finish " + voice.key)
+                changed(ctx)
+                // Split for streaming now, before its first word (PiperEngine).
+                PiperEngine.prepare(ctx, voice.key)
             } catch (ex: CancellationException) {
                 dir.deleteRecursively()
                 throw ex
@@ -773,300 +753,6 @@ object PiperVoices {
     // The phoneme type as Piper's PiperConfig.from_dict reads it: absent means eSpeak.
     @JvmStatic fun phonemeType(config: JSONObject): String =
         if (!config.has("phoneme_type") || config.isNull("phoneme_type")) "espeak" else config.optString("phoneme_type", "espeak")
-
-    // ----- the system's DownloadManager (2026-12-24) ------------------------
-
-    // A request over this much is asked about on a metered connection before it is
-    // made. setAllowedOverMetered(false) alone holds a request until Wi-Fi, which is
-    // not the same as asking; a yes turns the flag back on for that request.
-    private const val METERED_ASK_BYTES = 5L * 1024 * 1024
-
-    private val meteredFlow = MutableStateFlow<Voice?>(null)
-    val meteredWaiting: StateFlow<Voice?> = meteredFlow.asStateFlow()
-
-    // ASKED ONCE, AND THE FLAG IS SET ONLY AFTER THE ASK (metered-asked, beside the
-    // other state this class keeps in root()): a download over mobile data is never
-    // started without having asked, and a yes is not asked about twice. A no sets
-    // nothing, so the next tap asks again -- nothing was downloaded, nothing was used.
-    private fun meteredAsked(ctx: Context): Boolean = File(root(ctx), "metered-asked").isFile
-
-    private fun markMeteredAsked(ctx: Context) {
-        try {
-            root(ctx).mkdirs()
-            File(root(ctx), "metered-asked").writeText("")
-        } catch (_: Exception) {
-            // nothing to report: the flag is a best-effort marker, and its absence only means
-            // the next tap asks again.
-        }
-    }
-
-    private fun meteredNow(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-    }
-
-    // WHERE THE DOWNLOADER WRITES: app-private external files (no storage permission
-    // from API 19; minSdk 24), read by nothing. A file leaves it only through
-    // VoiceStaging.promote, after its size and hash are the published ones.
-    @JvmStatic fun stagingDir(ctx: Context): File? = ctx.getExternalFilesDir(VoiceStaging.DIR)
-
-    // A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID. enqueue()
-    // returns an id, but a process death between the call and writing the id down
-    // loses it for good, and the catalogue in the APK already carries both URLs. So
-    // no request state is persisted at all: a finished download is found by asking
-    // the downloader for the row whose COLUMN_URI is this voice's own URL, and the
-    // file is read through ContentResolver.openInputStream on COLUMN_LOCAL_URI.
-    //
-    // DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME. That column is deprecated
-    // at API 24, and it is the wrong question to ask: a row's file can be a content://
-    // the downloader owns rather than a path, so a filename is either empty or a path
-    // that stops being readable. COLUMN_LOCAL_URI plus ContentResolver.openInputStream
-    // is the documented way to read a finished download's bytes, and it works whether
-    // the downloader wrote to a file or to its own store.
-    private fun urlsOf(voice: Voice): List<String>? {
-        val config = voice.config ?: return null
-        val model = voice.model ?: return null
-        return listOf(voice.url(config.path), voice.url(model.path))
-    }
-
-    // One row of the downloader, as this class needs it.
-    private class Row(val id: Long, val status: Int, val local: String?)
-
-    // Every row, by URL. DownloadManager.Query filters by id and status only, so the
-    // URL is matched here; a phone has a handful of rows, and this is read once per
-    // reconcile, not per voice.
-    private fun rows(ctx: Context): Map<String, List<Row>> {
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return emptyMap()
-        val out = HashMap<String, MutableList<Row>>()
-        try {
-            dm.query(android.app.DownloadManager.Query()).use { c ->
-                if (c == null) return emptyMap()
-                val iId = c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_ID)
-                val iUri = c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_URI)
-                val iStatus = c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)
-                val iLocal = c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_LOCAL_URI)
-                while (c.moveToNext()) {
-                    val url = c.getString(iUri) ?: continue
-                    out.getOrPut(url) { ArrayList() }.add(Row(c.getLong(iId), c.getInt(iStatus), c.getString(iLocal)))
-                }
-            }
-        } catch (_: Exception) {
-            return emptyMap()
-        }
-        return out
-    }
-
-    // The newest finished row for a URL: the last request is the one that counts.
-    private fun finished(rows: List<Row>?): Row? =
-        rows.orEmpty().filter { it.status == android.app.DownloadManager.STATUS_SUCCESSFUL && it.local != null }.maxByOrNull { it.id }
-
-    // A row that is still going, or waiting for a network: whatever is on disk belongs
-    // to it and must be left alone.
-    private fun running(rows: List<Row>?): Boolean = rows.orEmpty().any {
-        it.status == android.app.DownloadManager.STATUS_PENDING ||
-            it.status == android.app.DownloadManager.STATUS_RUNNING ||
-            it.status == android.app.DownloadManager.STATUS_PAUSED
-    }
-
-    // THE ONE PLACE A DOWNLOAD IS FINISHED, and it runs on every process start: the
-    // androidx.startup initializer calls it (LangStore.SettingsPreload), so a phone
-    // where Easy Voice is not the default engine -- no service, no screen -- still
-    // installs a voice whose download finished while nothing of ours was running. The
-    // voices screen calls it too, which is only a shortcut for the open app.
-    //
-    // A staged folder is resolved from the downloader's own rows, never from a record
-    // of ours: both files must have a finished row behind them (promote, then the
-    // same finishInstall the coroutine fetch ends in); a folder with a live row is
-    // left alone; a folder with no finished row behind it is deleted, because it
-    // cannot be checked against anything.
-    @JvmStatic fun reconcile(context: Context) {
-        val ctx = context.applicationContext
-        val dir = stagingDir(ctx) ?: return
-        val staged = dir.listFiles() ?: return
-        if (staged.isEmpty()) return
-        scope.launch {
-            val catalog = catalogFlow.value ?: savedCatalog(ctx) ?: return@launch
-            val rows = rows(ctx)
-            for (one in staged) {
-                val voice = catalog.firstOrNull { it.key == one.name } ?: continue
-                try { finishSystemDownload(ctx, voice, rows) }
-                catch (_: Exception) { }
-            }
-        }
-    }
-
-    // The catalogue as it was last read from disk, for a process that has not fetched
-    // it (the initializer, before any screen): the two files loadCatalog saves.
-    private fun savedCatalog(ctx: Context): List<Voice>? {
-        fun read(file: File, base: String, preview: String): List<Voice>? =
-            if (file.isFile) try { parseCatalog(file.readText(), base, preview) } catch (_: Exception) { null } else null
-        val rhasspy = read(File(root(ctx), SAVED_RHASSPY), RHASSPY, "samples/speaker_0.mp3") ?: return null
-        return merged(rhasspy, read(File(root(ctx), SAVED_COLLECTION), COLLECTION, "sample.mp3"))
-    }
-
-    private suspend fun finishSystemDownload(ctx: Context, voice: Voice, rows: Map<String, List<Row>>) {
-        val urls = urlsOf(voice) ?: return
-        val config = voice.config ?: return
-        val model = voice.model ?: return
-        val dir = File(stagingDir(ctx) ?: return, voice.key)
-        val found = urls.map { finished(rows[it]) }
-        if (found.any { it == null }) {
-            // Still downloading (or waiting for Wi-Fi): leave it. Otherwise nothing
-            // finished for these URLs, so this folder is rubbish and goes.
-            if (urls.any { running(rows[it]) }) return
-            dir.deleteRecursively()
-            downloadsFlow.update { it - voice.key }
-            return
-        }
-        downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true, system = true)) }
-        val configBad = VoiceStaging.promote({ open(ctx, found[0]!!.local) }, configFile(ctx, voice.key),
-            config.size, expectedHash(config), digestFor(config))
-        if (configBad != null) return systemFailed(ctx, voice, configBad, meteredNow(ctx))
-        val modelBad = VoiceStaging.promote({ open(ctx, found[1]!!.local) }, modelFile(ctx, voice.key),
-            model.size, expectedHash(model), digestFor(model))
-        if (modelBad != null) return systemFailed(ctx, voice, modelBad, meteredNow(ctx))
-        if (!finishInstall(ctx, voice)) return
-        dropSystemDownload(ctx, voice.key)
-    }
-
-    // The bytes, through the resolver on the row's own local URI.
-    private fun open(ctx: Context, local: String?): java.io.InputStream? =
-        local?.let { try { ctx.contentResolver.openInputStream(android.net.Uri.parse(it)) } catch (_: Exception) { null } }
-
-    // A DOWNLOADED FILE THAT DOES NOT MATCH IS DOWNLOADED ONCE MORE. The downloader
-    // retries a dropped connection by itself, but it cannot verify bytes: a file whose
-    // size or hash is not the published one is deleted here and its row removed, and
-    // the request is made again -- once, so a source that serves a bad file is not
-    // hammered. The second failure is reported as a damaged download.
-    private fun systemFailed(ctx: Context, voice: Voice, why: String, metered: Boolean) {
-        voiceDir(ctx, voice.key).deleteRecursively()
-        stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
-        downloadsFlow.update { it - voice.key }
-        if (!reEnqueued(ctx, voice.key) && enqueue(ctx, voice, metered)) {
-            markReEnqueued(ctx, voice.key)
-            return
-        }
-        failuresFlow.update { it + (voice.key to when {
-            why == "no staged file" || why.startsWith("copy:") -> R.string.piper_failed_network
-            else -> R.string.piper_failed_damaged
-        }) }
-    }
-
-    private fun reEnqueued(ctx: Context, key: String): Boolean = File(root(ctx), "re-enqueued-" + key).isFile
-
-    private fun markReEnqueued(ctx: Context, key: String) {
-        try { root(ctx).mkdirs(); File(root(ctx), "re-enqueued-" + key).writeText("") }
-        catch (_: Exception) { }
-    }
-
-    private fun dropSystemDownload(ctx: Context, key: String) {
-        stagingDir(ctx)?.let { File(it, key).deleteRecursively() }
-        try { File(root(ctx), "re-enqueued-" + key).delete() } catch (_: Exception) {}
-        downloadsFlow.update { it - key }
-    }
-
-    // Cancel is a tap on the main thread: the rows are read, and the catalogue may have
-    // to come off disk, so it all happens on the class's own scope.
-    @JvmStatic fun cancelSystemDownload(context: Context, key: String) {
-        val ctx = context.applicationContext
-        scope.launch {
-            val voice = catalogFlow.value?.firstOrNull { it.key == key } ?: savedCatalog(ctx)?.firstOrNull { it.key == key }
-            val urls = voice?.let { urlsOf(it) }
-            val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
-            if (urls != null && dm != null) {
-                val rows = rows(ctx)
-                for (url in urls) for (row in rows[url].orEmpty()) {
-                    if (running(listOf(row))) try { dm.remove(row.id) } catch (_: Exception) {}
-                }
-            }
-            dropSystemDownload(ctx, key)
-        }
-    }
-
-    // The request itself. The title and the description are what the notification and
-    // a screen reader say: the voice in words ("Hindi, India, rohan, Medium") and its
-    // size, no words of our own. VISIBILITY_VISIBLE_NOTIFY_COMPLETED is the completion
-    // announcement; there is no progress channel of ours, and none is added: the
-    // system's own notification is the one that shows real progress.
-    private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean): android.app.DownloadManager.Request =
-        android.app.DownloadManager.Request(android.net.Uri.parse(voice.url(info.path)))
-            .setTitle(InAppVoices.fullLabel(ctx, voice))
-            .setDescription(android.text.format.Formatter.formatShortFileSize(ctx, info.size))
-            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setAllowedOverMetered(metered)
-            .setAllowedOverRoaming(false)
-            .setDestinationInExternalFilesDir(ctx, VoiceStaging.DIR, voice.key + "/" + info.path.substringAfterLast('/'))
-
-    // Hands the voice to the downloader, or says it cannot: no external files
-    // directory, or not TWICE the voice's size free (the download is promoted by a
-    // copy across volumes, so the staged file and the promoted one exist together).
-    // false means the caller falls back to the in-place fetch, which needs the space
-    // once -- that fallback is not dead code and must not be deleted later.
-    private fun enqueue(ctx: Context, voice: Voice, metered: Boolean): Boolean {
-        val config = voice.config ?: return false
-        val model = voice.model ?: return false
-        if (stagingDir(ctx) == null) return false
-        if (!roomFor(ctx, voice.downloadSize * 2)) return false
-        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
-        return try {
-            dm.enqueue(request(ctx, voice, config, metered))
-            dm.enqueue(request(ctx, voice, model, metered))
-            File(root(ctx), "re-enqueued-" + voice.key).delete()
-            markerFile(ctx, voice.key).delete()
-            downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
-            true
-        } catch (_: Exception) {
-            stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
-            downloadsFlow.update { it - voice.key }
-            false
-        }
-    }
-
-    // From "every byte is here" to "installed": the same steps whichever transport
-    // brought the bytes, so a voice installed either way ends in the same state. The
-    // marker is written last, and only after the language's eSpeak data is on the phone.
-    private suspend fun finishInstall(ctx: Context, voice: Voice): Boolean {
-        val dir = voiceDir(ctx, voice.key)
-        downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
-        val type = phonemeType(JSONObject(configFile(ctx, voice.key).readText()))
-        if (type !in SPOKEN_PHONEME_TYPES) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_unsupported) }
-            dir.deleteRecursively()
-            return false
-        }
-        // Whether ONNX Runtime can open the model at all: a voice it refuses is not
-        // installed to fail at every word (PiperEngine.cannotOpen).
-        if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_unusable) }
-            dir.deleteRecursively()
-            return false
-        }
-        // Opening it takes up to a second and asks nothing of the job: a Cancel
-        // pressed meanwhile is honoured here, before the voice is marked installed.
-        kotlin.coroutines.coroutineContext.ensureActive()
-        // eSpeak NG's data for this voice's language, without which a voice of eSpeak
-        // phonemes cannot speak: its language file and its dictionary come from eSpeak
-        // NG's own repository and are checked here, so "Downloaded" is never said of a
-        // voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with
-        // every language, because eSpeak speaks an English word inside another language
-        // only while English's dictionary is there.
-        val espeak = JSONObject(configFile(ctx, voice.key).readText())
-            .optJSONObject("espeak")?.optString("voice", "").orEmpty()
-        if (type != "text" && !PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })) {
-            failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
-            dir.deleteRecursively()
-            return false
-        }
-        kotlin.coroutines.coroutineContext.ensureActive()
-        val tmp = File(dir, "voice.json.part")
-        tmp.writeText(voice.entry.toString())
-        if (!tmp.renameTo(markerFile(ctx, voice.key))) throw IOException("could not finish " + voice.key)
-        changed(ctx)
-        // Split for streaming now, before its first word (PiperEngine).
-        PiperEngine.prepare(ctx, voice.key)
-        return true
-    }
 
     private class BadFileException(message: String) : IOException(message)
 
