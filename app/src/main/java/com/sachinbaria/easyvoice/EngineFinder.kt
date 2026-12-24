@@ -736,40 +736,33 @@ object EngineFinder {
     // reason above: the platform offers no public way to ask which engine a
     // client is bound to (AOSP's own comment says so), the read is guarded, and
     // a blocked field degrades to the caller's own answer.
-    private val currentEngineField: java.lang.reflect.Field? by lazy {
-        try {
-            @android.annotation.SuppressLint("DiscouragedPrivateApi")
-            val field = TextToSpeech::class.java.getDeclaredField("mCurrentEngine")
-            field.also { it.isAccessible = true }
-        } catch (ex: Exception) {
-            EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Reflection failed", ex)
-            null
-        }
-    }
     // THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23). boundEngineOf answers the expected
     // package when the platform will not say which engine a client is on. That is right for the SERVICE --
     // refusing to speak because a private field became unreadable is worse, and the service has a
     // reflection-free backstop of its own -- but it is wrong for the SCAN, which is the thing that decides
     // whether an engine can be listed. A check that fails open on the exact thing it exists to detect is
     // worse than no check, so the scan asks this instead and treats null as its own answer.
+    // THE REFLECTION IS GONE (2026-12-24, the owner's instruction: "remove all the old ways, use only the official
+    // ones"). This read TextToSpeech.mCurrentEngine through a private field, the one hidden-API access on the engine
+    // path. The platform offers no public way to ask which engine a client is bound to, so there is no official
+    // replacement and the capability goes with it: THE SCAN CAN NO LONGER DETECT A SILENT FALLBACK - a client the
+    // platform quietly bound to the default engine instead of the one we asked for now looks like the engine we
+    // asked for. What is left is the named state below, said once per process, so a reader of the log knows the
+    // question was asked and could not be answered rather than inferring it from silence. Do not re-add the field
+    // thinking it was dropped by accident: it was removed, and this paragraph is the record.
     fun boundEngineOrNull(client: TextToSpeech?): String? {
         if (client == null) return null
-        val field = currentEngineField
-        if (field == null) { saidCannotTell(); return null }
-        return try {
-            (field.get(client) as? String)?.takeIf { it.isNotEmpty() } ?: run { saidCannotTell(); null }
-        } catch (ex: Exception) {
-            saidCannotTell(); null
-        }
+        saidCannotTell()
+        return null
     }
     @Volatile private var cannotTellSaid = false
     private fun saidCannotTell() {
         if (cannotTellSaid) return
         cannotTellSaid = true
         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-            "Scan: this platform will not say which engine a client is bound to (mCurrentEngine is not" +
-                " accessible), so a silent fallback to another engine CANNOT be detected by the scan." +
-                " Said once per process.")
+            "Scan: the platform offers no public way to say which engine a client is bound to (the private field" +
+                " that answered this was removed on the owner's instruction, 2026-12-24), so a silent fallback to" +
+                " another engine CANNOT be detected by the scan. Said once per process.")
     }
     // The SERVICE's answer: the engine it is on, or the one it asked for when the platform will not say.
     // Refusing to speak is worse than speaking on a client whose engine we cannot name, and the service has a

@@ -1420,7 +1420,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // THE CLIENT ITSELF SAYS IT HAS NO CONNECTION: that is the witness, and the handler is told before the
             // client is taken out of use, so the utterance it was holding is released now rather than at its next
             // error callback.
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": the client says it has no connection (" + why + ")")
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": the client says it has no connection (" + why +
+                ") -- evidence: speak() returned an error and the client's own getVoices answered nothing")
             onEngineProcessGone(wrapper.rawPkg)
             clientIsDead(wrapper, why + " and the engine does not answer")
         } catch (ex: Throwable) {
@@ -1441,7 +1442,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val wrapper = wrapperFor(rawPkg) ?: return@onMainThread
                 if (wrapper.tts !== client || wrapper.state != 2 || wrapper.restoring) return@onMainThread
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the scan found our client not answering")
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the client says it has no connection (the scan's getVoices)")
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": the client says it has no connection -- evidence: the" +
+                " scan's own getVoices call on that client answered nothing")
             onEngineProcessGone(rawPkg)
             clientIsDead(wrapper, "the scan found its client not answering")
             } catch (ex: Throwable) {
