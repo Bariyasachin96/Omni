@@ -470,6 +470,14 @@ class XSvc(val run: Run) : Svc {
     val enginePool = ArrayList<EngineWrapper>()
     // the mirror the release reads (2026-12-24), and the app's companion constant
     @Volatile var speakingPkgField: String? = null
+    // the engine a failed load decided to let go of, parked until the sentence that is speaking on it ends
+    // (EasyVoiceTtsService.recoverEngineNotReady / the empty-voice-list path, 2026-12-24)
+    var stuckAfterSentence: EngineWrapper? = null
+    // the same rule for a failed load's recovery: endSynthesis performs it after the sentence, on the main
+    // thread the immediate path used. This harness has no main thread to hop to, so the hop is the call.
+    var recoverAfterSentence: String? = null
+    fun onMainThread(block: () -> Unit) { block() }
+    fun recoverEngineNotReadyMain(raw: String) { run.notes.add("recovered after the sentence: " + raw) }
     companion object { const val FAILED_BUILDS_MAX = 3 }
     @Volatile var engineIndex = -1
     val mayAwaitEngine = ThreadLocal<Boolean>()

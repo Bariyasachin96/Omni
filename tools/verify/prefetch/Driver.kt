@@ -162,6 +162,13 @@ class Svc(val engines: List<FakeEngine>) {
     val events = ArrayList<String>()
     fun restoreEngine(pkg: String, why: String) { events.add("restore " + pkg + " / " + why) }
     fun recoverEngineNotReady(raw: String) { events.add("recover " + raw) }
+    // THE ENGINE THAT IS SPEAKING (2026-12-24). The app now refuses to stop or shut a client while its own chunk
+    // is playing (a failed load used to cut the chunk in the listener's ear), and it defers the teardown to the
+    // end of the sentence. That decision reads speakingPkgField and parks the wrapper in stuckAfterSentence, so
+    // this stand-in carries both and the harness sets them as the app does: set when a chunk starts speaking,
+    // cleared when it ends, with the parked teardown performed there.
+    var speakingPkgField: String? = null
+    var stuckAfterSentence: EngineWrapper? = null
 
     // THE ONE SUCCESS TAIL, AS THE APP KEEPS IT (2026-12-23). The lifted setLanguage success lines call
     // languageLoaded now, so the harness carries the same four assignments. The stale-client question inside
@@ -258,6 +265,7 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
         if (w == null || c == null || w.state != 2) { out.add("chunk " + i + " not spoken"); speaking = null; return }
         out.add("chunk " + i + " on " + c.engine.pkg + " lang=" + c.paramLang + " voice=" + c.paramVoice)
         c.engine.playing = i; speaking = c.engine
+        svc.speakingPkgField = c.engine.pkg
     }
     fun midpoint(i: Int) { for ((k, s) in sc.specs.withIndex()) if (s.deathAt == i) { engines[k].dead = true; engines[k].boundTo = s.boundTo } }
     fun finish(i: Int) {
@@ -265,6 +273,14 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
         val lost = e.dead || i in e.cut
         out.add("chunk " + i + (if (lost) " LOST" else " complete"))
         e.playing = -1; speaking = null
+        svc.speakingPkgField = null
+        // the teardown a failed load parked while this chunk spoke, performed where the app performs it: after
+        // the sentence, when nothing of this engine is playing any more
+        svc.stuckAfterSentence?.let { w ->
+            svc.stuckAfterSentence = null
+            w.state = -1; w.tts = null
+            svc.events.add("let go of " + w.pkg + " after the sentence")
+        }
     }
     load(0, "first")
     speak(0)
@@ -304,6 +320,9 @@ fun main() {
     // differs. So the per-load lines are compared as a sequence, and so are the
     // chunk lines. Interleaving between the two kinds is what moved.
     var differ = 0; var cases = 0; var lost = 0; var moved = 0
+    // WHICH ARM LOST THE CHUNK (2026-12-24): "a lost chunk" counted both arms together, so a chunk the OLD order
+    // lost read the same as one the NEW order lost. The two are the whole question, so they are counted apart.
+    var lostOldOnly = 0; var lostNewOnly = 0; var lostBoth = 0
     var firstDiff: String? = null
     val n = (System.getenv("EV_CASES") ?: "200000").toInt()
     for (seed in 0 until n) {
@@ -316,15 +335,28 @@ fun main() {
             val ka = a.lines.filter { !it.startsWith("load") } to a.lines.filter { it.startsWith("load") }
             val kb = b.lines.filter { !it.startsWith("load") } to b.lines.filter { it.startsWith("load") }
             if (b.lines.any { it.endsWith(" LOST") }) lost++
+            run {
+                val lo = a.lines.any { it.endsWith(" LOST") }; val ln = b.lines.any { it.endsWith(" LOST") }
+                if (lo && ln) lostBoth++ else if (lo) lostOldOnly++ else if (ln) lostNewOnly++
+            }
             if (ka != kb) {
                 differ++
                 if (firstDiff == null) firstDiff = "seed " + seed + "\nOLD\n" + a.lines.joinToString("\n") + "\nNEW\n" + b.lines.joinToString("\n")
+                // ONE NAMED SEED, ON DEMAND (2026-12-24): the harness printed only its first difference, so a seed
+                // someone reports by number could not be looked at without guessing. EV_SEED=4227 shows both arms.
+                if (System.getenv("EV_SEED")?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.contains(seed) == true) {
+                    println("SEED " + seed + " logging=" + logging + "\nOLD\n" + a.lines.joinToString("\n") + "\nNEW\n" + b.lines.joinToString("\n"))
+                }
             }
         }
     }
     println("cases " + cases + ", differ " + differ + ", scenarios with a lost chunk " + lost +
+            " (only the old order lost one: " + lostOldOnly + ", only the new order: " + lostNewOnly + ", both: " + lostBoth + ")" +
             ", binder calls moved into playing time " + moved)
-    if (firstDiff != null) println(firstDiff)
+    if (firstDiff != null) {
+        println("showing ONE difference (the first of " + differ + "); set EV_SEED=<seed[,seed]> to print a named one")
+        println(firstDiff)
+    }
     if (differ != 0) System.exit(1)
 }
 

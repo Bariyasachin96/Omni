@@ -379,6 +379,31 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 releaseHeldEngine(w.rawPkg, "released now that its sentence has ended")
             }
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred release: " + ex.toString()) }
+        // THE RECOVERY A FAILED LOAD DEFERRED (2026-12-24): it happens here, once, and not before the sentence it
+        // would have cut. A failure that is set aside for the sentence and then forgotten is worse than the
+        // tear-down it replaced, so it is performed on the same main thread the immediate path used.
+        val deferredRecover = recoverAfterSentence
+        if (deferredRecover != null) {
+            recoverAfterSentence = null
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, deferredRecover + ": the sentence that was speaking has" +
+                " ended, so the recovery its failed load was owed happens now")
+            try { onMainThread { recoverEngineNotReadyMain(deferredRecover) } } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred recovery: " + ex.toString())
+            }
+        }
+        // AND THE ENGINE A FAILED LOAD DECIDED TO LET GO OF (2026-12-24): performed here, once, after the sentence
+        // that was speaking on it. Swallowed would be worse than the tear-down it replaced.
+        val deferredStuck = stuckAfterSentence
+        if (deferredStuck != null) {
+            stuckAfterSentence = null
+            try {
+                deferredStuck.stop(); deferredStuck.shutdown()
+                deferredStuck.tts = null; deferredStuck.forgetClientState()
+                deferredStuck.state = -1
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, deferredStuck.rawPkg + ": the sentence that was speaking" +
+                    " has ended, so it is let go of now, as its failed load decided")
+            } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred teardown: " + ex.toString()) }
+        }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
         if (callback?.hasFinished() == false) callback.done()
@@ -1347,9 +1372,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "ACTION: " + wrapper.rawPkg + " is stuck (no voices for" +
                         " any language). Force-stop it in Android Settings > Apps > " + wrapper.rawPkg + " > Force stop." +
                         " That clears it; nothing inside Easy Voice can.")
-                    try { wrapper.stop(); wrapper.shutdown() } catch (_: Throwable) {}
-                    wrapper.tts = null; wrapper.forgetClientState()
-                    wrapper.state = -1
+                    // NOT UNDER THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). This is a load that
+                    // failed, and the chunk in his ear belongs to this same engine: stopping and shutting it
+                    // here cuts that chunk to fix a load for the NEXT one. The decision is recorded now, the
+                    // teardown waits for the end of the sentence, and endSynthesis performs it.
+                    val speakingNow = speakingPkgField
+                    if (speakingNow != null && isSameEnginePkg(speakingNow, wrapper.rawPkg)) {
+                        stuckAfterSentence = wrapper
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + ": it is speaking, so it is let go" +
+                            " of when this sentence ends rather than under it -- the chunk in his ear is not cut to" +
+                            " repair a load for the next one")
+                    } else {
+                        try { wrapper.stop(); wrapper.shutdown() } catch (_: Throwable) {}
+                        wrapper.tts = null; wrapper.forgetClientState()
+                        wrapper.state = -1
+                    }
                     wrapper.refusedLocale = locale.toString()
                     wrapper.refusedLasting = false
                     wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Throwable) { null }
@@ -1767,7 +1804,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // the engine back. No clock, and nothing on the healthy path runs.
     // It runs on the main looper, which is where the pool is grown and the walk
     // runs; the callers are the synthesis and binder threads.
-    private fun recoverEngineNotReady(rawPkg: String) { onMainThread { recoverEngineNotReadyMain(rawPkg) } }
+    // A FAILED LOAD DOES NOT GET TO STOP THE SENTENCE HE IS HEARING (owner via main, 2026-12-24). A load that
+    // fails while its own engine is speaking used to recover that engine on the spot -- stop and shut -- which
+    // cut the chunk in the listener's ear in order to fix a load for the NEXT chunk. tools/verify/prefetch seed
+    // 4227 is the case: the prefetch for chunk 4 failed while chunk 3 spoke, and chunk 3 was the one lost. The
+    // failure is recorded and the recovery waits for the end of the sentence, so the switch happens where the
+    // next chunk is spoken (switchToAlternative, :2958) - one switch path, not a second one invented here.
+    // The record is NOT swallowed: endSynthesis performs the recovery it deferred.
+    @Volatile private var recoverAfterSentence: String? = null
+    // the same rule for the engine a failed load decided to let go of: the teardown waits for the end of the
+    // sentence that is speaking on it, and endSynthesis performs it.
+    @Volatile private var stuckAfterSentence: EngineWrapper? = null
+    private fun recoverEngineNotReady(rawPkg: String) {
+        val speakingNow = speakingPkgField
+        if (speakingNow != null && rawPkg.isNotEmpty() && isSameEnginePkg(speakingNow, rawPkg)) {
+            recoverAfterSentence = rawPkg
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, rawPkg + ": a load failed while it is speaking -- recovering" +
+                " it would stop the sentence he is hearing, so the recovery waits for the end of this sentence")
+            return
+        }
+        onMainThread { recoverEngineNotReadyMain(rawPkg) }
+    }
     private fun recoverEngineNotReadyMain(rawPkg: String) {
         try {
             if (rawPkg.isEmpty() || rawPkg.equals("disable", true) || rawPkg == packageName) return
