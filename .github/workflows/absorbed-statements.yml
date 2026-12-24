@@ -1,0 +1,46 @@
+# A DELETION MUST NOT MOVE A STATEMENT INTO A BRANCH IT WAS NOT IN (2026-12-24, CI health).
+#
+# The logging removal deleted calls that were the ENTIRE body of a branch, and a branch that loses
+# its body keeps the next statement: `if (x) <log>` then `doThing()` becomes `if (x) doThing()`.
+# That compiles and silently changes what doThing is guarded by. On the removal branch it happened
+# five times in two pushes - three broke the build, two did not, and the two that did not were found
+# by reading a diff rather than by any gate.
+#
+# Diff-time, because the damage is the deletion: there is nothing in the resulting file to look at.
+# The base is the commit the push replaced, so the check runs on every branch and every push.
+name: absorbed statements
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  absorbed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 so the pre-image commit is in the clone; the check reads files out of it.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # THE CHECK PROVES ITSELF FIRST. A diff-time check that has never been seen to fail is not a check,
+      # and this one can only be seen to fail on a commit that has the defect - which is exactly the commit
+      # you cannot rely on arriving. So four throwaway shapes are built and the check must get all four right
+      # before it is trusted with the real range.
+      - name: the check fails when it should
+        run: bash tools/check/absorbed-selftest.sh
+      - name: no deletion may move a statement into a branch
+        env:
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          base="${BEFORE:-}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            echo "absorbed: first push on this branch, no pre-image to compare - not a pass, nothing to check"
+            exit 0
+          fi
+          python3 tools/check/absorbed.py "$base" "$HEAD_SHA"
