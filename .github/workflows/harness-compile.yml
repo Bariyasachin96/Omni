@@ -79,3 +79,40 @@ jobs:
         run: python3 -m pip install --quiet -r tools/verify/modelfmt/requirements.txt
       - name: build every harness, run none
         run: bash tools/ci/harness-compile.sh
+
+  # A HARNESS NOTHING RUNS IS INDISTINGUISHABLE FROM ONE THAT PASSES (2026-12-24). The job above proves every
+  # harness still BUILDS; it says nothing about whether any of them is right. Three were in that state until
+  # today and none of it was visible: persist asserted an equivalence the app had deliberately ended (4000 red
+  # cases nobody saw), prefetch reports 27 differences nobody has ever read, and voicenow had never completed a
+  # run. This job RUNS a short list and fails when one does not pass or does not finish.
+  #
+  # THE LIST IS SHORT ON PURPOSE and grows only with a measured runtime, written beside the harness in
+  # tools/ci/harness-run.sh: persist 40 s and voicenow 77 s at their own defaults, measured on a developer box
+  # on 2026-12-24. prefetch is measured too (30 s) and deliberately NOT on the list: it is red on a product
+  # question - 27 cases in 400000 where the prefetch window settles on a different locale - and a job that is
+  # red every run for a question no commit can close is a red nobody reads. It joins when that is answered.
+  # The per-harness timeout is 20 minutes, so a harness that starts taking ten times longer still finishes and
+  # a hung one fails instead of running the job out. WHEN THE LIST GROWS, add the harness's measured runtime to
+  # the table in tools/ci/harness-run.sh and to the sentence above, in the same commit - the numbers are the
+  # only thing that tells the next person what extending this job costs.
+  #
+  # WHAT IT COSTS, so nobody extends it by accident: unlike the compile job, these run for real. prefetch and
+  # voicenow compile the app's own Kotlin, persist fetches the Jetpack DataStore jars, and a harness that wanted
+  # models or an emulator would make this job depend on those. That is why the list is short.
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # fetch-depth: 0 for the same reason as the compile job: harnesses read old commits of the app's own source.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          # 17, the floor the harnesses promise, exactly as the compile job runs it.
+          distribution: temurin
+          java-version: '17'
+      - name: the harnesses' tools, from the version catalog
+        run: bash tools/bootstrap.sh --harness-tools
+      - name: run the harnesses on the list
+        run: bash tools/ci/harness-run.sh

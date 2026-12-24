@@ -76,6 +76,18 @@ var current = Prefs()
 // The screen-reader-on-the-phone switch (2026-11-21) is a key no ref has; it is
 // left out here and checked on its own below.
 const val PHONE_SPEAKER_KEY = "speech_on_phone_speaker"
+// THE ANNOUNCEMENTS FLAG'S KEY, NAMED HERE SO A FAILURE CAN NAME IT (2026-12-24): persistFlags began writing
+// it in 4c8c9e42, and it is the one key the tip persists that the harness's October ref does not.
+const val ANNOUNCEMENTS_KEY = "announcements"
+// A VOICE SETUP ROW'S KEY. voiceRowKey builds "<pkg>#<locale>" (or "Disable#<locale>"), and with row 0 the
+// language's own key holds that row key - so a row key is one that contains '#' or whose value does.
+fun rowKeys(m: Map<String, Any>): Set<String> {
+    // "<pkg>#<locale>" or "Disable#<locale>" is a row key by its own shape; the language's own key holds a
+    // row key only when it POINTS AT ONE THAT IS IN THE MAP, which is why a seeded "com.before#hi_IN" on a
+    // key nothing else names is not counted - a seeded value must not be able to look like a written row.
+    val shaped = m.keys.filter { it.contains("#") }.toSet()
+    return m.filter { (k, v) -> k.contains("#") || (v is String && v in shaped) }.keys
+}
 fun comparable(m: Map<String, Any>): HashMap<String, Any> =
     HashMap(m).also { it.remove(PHONE_SPEAKER_KEY); if (!OLD_DS) { it.remove("engine_fallback"); it.remove("backup_languages") } }
 fun prefs(ctx: Context) = current
@@ -110,7 +122,7 @@ fun main() {
     val isos = listOf("eng", "hin", "guj", "mar", "ara", "zho", "rus")
     val pkgs = listOf("com.google.android.tts", "com.eloq", "com.voc", BuildConfig.APPLICATION_ID)
     val locs = listOf(java.util.Locale("en", "US"), java.util.Locale("hi", "IN"), java.util.Locale("gu"), java.util.Locale("ar"))
-    var bad = 0; var cases = 0; var oldUnder = 0; var newUnder = 0; var oldCommits = 0; var newCommits = 0; var replacedSame = 0
+    var bad = 0; var cases = 0; var rowsSeen = 0; var oldUnder = 0; var newUnder = 0; var oldCommits = 0; var newCommits = 0; var replacedSame = 0
     var allReads = 0
     val ctx = Context()
     repeat((System.getenv("EV_STEPS") ?: "2000").toInt()) { step ->
@@ -168,8 +180,49 @@ fun main() {
             if (EasyVoiceTtsService.engineList != e1 || EasyVoiceTtsService.voiceList != v1) { bad++; println("DIFF repeat persist changed the lists") }
             EasyVoiceTtsService.engineList = e1; EasyVoiceTtsService.voiceList = v1
             // compared as maps: name -> value, what the settings file holds
-            if (comparable(oldMap) != comparable(newMap) || oldE != EasyVoiceTtsService.engineList || oldV != EasyVoiceTtsService.voiceList) {
-                bad++; if (bad < 5) println("DIFF fn#$i step $step\n old $oldMap\n new $newMap")
+            // WHAT IS ASSERTED, AND WHY IT IS NOT EQUALITY ANY MORE (2026-12-24). This compared the two
+            // maps for equality, which was true when the harness was written and stopped being true twice,
+            // both deliberately:
+            //   announcements  4c8c9e42 (2026-12-17) made the tip persist a preference the October ref never
+            //                  had. Equality turned that into 4000 red cases that said nothing was wrong.
+            //                  (speech_on_phone_speaker, a7ac3dcd, is already dropped by comparable().)
+            //   the rows       persistAll stopped writing Voice setup's rows on 2026-11-20; persistVoiceSetup
+            //                  writes them, and fn#3 compares those two functions.
+            // So each run states what it expects to differ, by name. A THIRD key appearing later is a
+            // failure, not a diff nobody reads - which is the whole point of naming these two.
+            val a = comparable(oldMap); val b = comparable(newMap)
+            val added = b.keys - a.keys; val lost = a.keys - b.keys
+            val changed = a.keys.intersect(b.keys).filter { a[it] != b[it] }.toSet()
+            val allowed: Set<String> = when (i) {
+                // persistAll, both sides: only the announcements flag is new.
+                2 -> setOf(ANNOUNCEMENTS_KEY)
+                // Voice setup's save against the old persistAll: the flag, and the row keys the old one
+                // stopped writing on 2026-11-20.
+                3 -> setOf(ANNOUNCEMENTS_KEY) + rowKeys(b)
+                else -> emptySet()
+            }
+            val unexpectedAdded = added - allowed
+            if (unexpectedAdded.isNotEmpty() || lost.isNotEmpty() || changed.isNotEmpty() ||
+                oldE != EasyVoiceTtsService.engineList || oldV != EasyVoiceTtsService.voiceList) {
+                bad++
+                if (bad < 5) println("DIFF fn#$i step $step\n added $added\n unexpected $unexpectedAdded" +
+                        "\n lost $lost\n changed $changed\n old $oldMap\n new $newMap")
+            }
+            // PERSISTALL DOES NOT WRITE THE VOICE SETUP ROWS, AND THAT IS THE ASSERTION (2026-12-24). fn#3's
+            // two sides are different functions on purpose since 2026-11-20: Voice setup's own save writes the
+            // rows, persistAll does not. Asserting only that the old arm lacks them would say nothing about the
+            // tip, because the harness's ref is older than the change. So the tip's own persistAll is run here
+            // and must write no row key at all - the day someone makes persistAll write them again, this fails.
+            if (i == 3) {
+                freshStore(seed); NewP.persistAll(ctx)
+                val rowsInAll = rowKeys(dsMap())
+                val rowsInSetup = rowKeys(newMap)
+                if (rowsInAll.isNotEmpty()) {
+                    bad++
+                    if (bad < 5) println("DIFF fn#3 step $step: persistAll wrote voice setup rows again: " +
+                            rowsInAll.sorted() + " (persistVoiceSetup wrote " + rowsInSetup.sorted() + ")")
+                }
+                if (rowsInSetup.isNotEmpty()) rowsSeen++
             }
             // written exactly where the other flags are, with the switch's value
             if (newMap.containsKey(PHONE_SPEAKER_KEY) != oldMap.containsKey("keep_alive_mode") ||
@@ -236,7 +289,7 @@ fun main() {
     println("after a visit: $histories histories, the later change undone: old $oldUndone, new $newUndone")
     println("persistAll's reads of the stored copy (new): $allReads")
     if (newUndone != 0 || allReads != 0) bad++
-    println("cases $cases  differ $bad  content-equal lists replaced on a repeat persist: $replacedSame")
+    println("cases $cases  differ $bad  rows persistAll must not write seen $rowsSeen  content-equal lists replaced on a repeat persist: $replacedSame")
     if (replacedSame != 0) bad++
     println("commits: old $oldCommits ($oldUnder under the list lock)  new $newCommits ($newUnder under the list lock)")
     println(if (bad == 0 && newUnder == 0) "IDENTICAL, never under the lock" else "FAILED")
