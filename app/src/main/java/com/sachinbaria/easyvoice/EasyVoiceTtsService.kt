@@ -5925,8 +5925,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (isForceAccessibility && !wrapper.audioAttrSet) {
                 try { tts.setAudioAttributes(accessibilitySpeech); wrapper.audioAttrSet = true } catch (ex: Exception) {  }
             }
-            {
-            }
             val speakRunnable = Runnable {
                 try {
                     // THE COMMIT (owner, 2026-11-04: "stop wala sahi tarike se
@@ -5949,7 +5947,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // leaves this one alone (EngineWrapper.stop).
                     val speakResult = synchronized(wrapper.speakLock) {
                         wrapper.flushedGeneration = myGeneration
-                        firstSound?.set(System.nanoTime())
+                        firstSound.set(System.nanoTime())
                         tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)
                     }
                     // WHOEVER COMES SECOND STOPS IT. An interrupt after the commit
