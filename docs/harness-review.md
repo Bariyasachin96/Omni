@@ -1,11 +1,11 @@
 # Reviewing a harness, or a check, or a gate
 
-Ten rules, nine of them paid for on 2026-12-24. They are here together because they are one idea seen ten
+Eleven rules, ten of them paid for on 2026-12-24. They are here together because they are one idea seen eleven
 ways: a check must be able to tell you it is wrong. A check that cannot fail, or that fails for a reason it did
 not measure, or that measures the neighbouring symbol, or that never applied at all, is worse than no check - it
 is a green you will trust.
 
-Before a harness or a check is called proven, it is reviewed against all ten.
+Before a harness or a check is called proven, it is reviewed against all eleven.
 
 ## 1. Every assertion names the exact symbol it means
 
@@ -158,3 +158,20 @@ earlier attempt in the same process - and not a harness fault. And the test itse
 reported "eSpeak NG's data could not be set up (COMPILE:-5:0x2: ... dictsource/en_rules: No such file or directory)"
 and on b8eb3408 it reported the next thing honestly. Five reds that were two different reasons is a test that was
 right twice.
+
+## 11. An extraction that can return nothing must say whether nothing was found or the pattern does not fit
+
+A pattern that matches nothing yields nothing, and nothing reads as a clean result. So every extraction, parse or grep
+whose empty answer is legal has to distinguish the two cases and say which one it got: "there were none" is a fact
+about the data, and "the pattern does not fit" is a fact about the check.
+
+The case, twice in one hour on 2026-12-24. The audioemit verdict was to name the cases that failed, by reading
+audio.py's `    <case>: <what is wrong>` lines - with four spaces of indent. audio.py writes two. The extraction
+therefore returned nothing on every real tree, the `HARNESS CASES:` line would never have appeared, and the red would
+have gone on saying only how many APIs failed: the exact silence the line existed to remove. It was caught because the
+integrator ran the negative on the real tree instead of believing the extraction, and the empty case now prints
+"(none named - its failures printed nothing this pattern reads)" rather than printing nothing at all.
+
+The same shape is rule 7's `str.replace` that does not fail when its pattern is gone, and rule 9's check that cannot
+tell a right answer from a wrong one. What is different here is the direction of the silence: rules 7 and 9 fail
+loudly in the wrong place, and this one says nothing at all, which is indistinguishable from success.
