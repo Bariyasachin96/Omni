@@ -304,6 +304,8 @@ run "#56 the sender sends to another topic" "#56" \
     "sed -i 's/const val TOPIC = \"announcements\"/const val TOPIC = \"news\"/' sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt"
 run "#56 shown without the notification permission" "#56" \
     "sed -i 's/ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED/false/' $K/Announcements.kt"
+run "#56 the sender follows a redirect with a credential" "#56" \
+    "sed -i '/connection.instanceFollowRedirects = false/d' sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt"
 run "#57 the load path depends on logging again" "#57" \
     "sed -i 's/^            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown) {$/            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown \&\& !EasyVoiceLogger.loggingOn) {/' $K/EasyVoiceTtsService.kt"
 run "#57 the first sound is timed with logging off" "#57" \

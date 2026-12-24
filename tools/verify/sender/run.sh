@@ -16,7 +16,7 @@
 #     not a service account key (google-services.json, no private key, a broken
 #     key) is refused at import.
 # The key is a fresh RSA 2048 PKCS#8 PEM from openssl, the shape Google issues.
-# EV_NEG=normal|longexp|noaud|topic|link|padding breaks FcmSender: must FAIL.
+# EV_NEG=normal|longexp|noaud|topic|link|padding|redirect breaks FcmSender: must FAIL.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -38,6 +38,7 @@ case "${EV_NEG:-}" in
   topic)   sed -i 's/const val TOPIC = "announcements"/const val TOPIC = "announcement"/' "$f" ;;
   link)    sed -i 's/if (link\.isNotEmpty()) data\.put("link", link)/data.put("link", link)/' "$f" ;;
   padding) sed -i 's/Base64\.getUrlEncoder()\.withoutPadding()/Base64.getUrlEncoder()/' "$f" ;;
+  redirect) sed -i '/connection.instanceFollowRedirects = false/d' "$f" ;;
   *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
 esac
 if [ -n "${EV_NEG:-}" ] && cmp -s "$SRC" "$f"; then echo "EV_NEG=$EV_NEG changed nothing"; exit 2; fi

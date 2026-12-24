@@ -124,6 +124,16 @@ object FcmSender {
         val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
+            // NO REDIRECTS, ON THE ONLY TWO REQUESTS IN THE APP THAT CARRY A CREDENTIAL
+            // (2026-12-24). This one function posts both of them: the token exchange (the signed
+            // assertion is in the body) and the send (Authorization: Bearer). HttpURLConnection
+            // follows redirects by default and keeps the request headers across one -- it drops a
+            // POST body on 301/302/303 and re-sends it on 307/308 -- so a redirect would hand the
+            // bearer token, or the assertion, to whatever host the redirect names. Google's two
+            // endpoints do not redirect today; this makes "only ever sent to Google" a property of
+            // our code rather than of their configuration. A redirect now arrives as
+            // Failure(code, reason) instead of being followed.
+            connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.connectTimeout = 30_000
             connection.readTimeout = 30_000

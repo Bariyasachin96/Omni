@@ -47,6 +47,8 @@ fun main(args: Array<String>) {
 
     var tokenMode = "ok"
     var sendMode = "ok"
+    // Where /redirect points. Set in check 5, after the trap server is listening.
+    var redirectTo = ""
     var assertion = ""
     var sendBody = ""
     var sendAuth = ""
@@ -80,6 +82,11 @@ fun main(args: Array<String>) {
             "unauth" -> respond(ex, 401, """{"error":{"code":401,"message":"Request had invalid authentication credentials.","status":"UNAUTHENTICATED"}}""")
             else -> respond(ex, 404, "<html>not found</html>", "text/html")
         }
+    }
+    server.createContext("/redirect") { ex ->
+        ex.responseHeaders.add("Location", redirectTo)
+        ex.sendResponseHeaders(302, -1)
+        ex.close()
     }
     server.start()
     val base = "http://127.0.0.1:" + server.address.port
@@ -164,6 +171,34 @@ fun main(args: Array<String>) {
     expectRefused("not JSON") { ServiceAccount.parse("not json") }
     val noUri = ServiceAccount.parse(JSONObject(keyJson).apply { remove("token_uri") }.toString())
     check(noUri.tokenUri == "https://oauth2.googleapis.com/token", "parse: Google's token_uri when the file names none")
+
+    // 5. A REDIRECT IS NOT FOLLOWED, AND THE CREDENTIAL NEVER REACHES THE HOST IT NAMES
+    // (2026-12-24). FcmSender.post() posts the only two requests in the app that carry a
+    // credential -- the token exchange (the signed assertion is in the body) and the send
+    // (Authorization: Bearer) -- and HttpURLConnection follows a redirect by default, keeping
+    // the request headers across it. The trap below stands in for "somewhere else": it records
+    // every request that reaches it, and none may.
+    var trapHits = 0
+    val trap = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    trap.createContext("/") { ex -> trapHits++; respond(ex, 200, "{}") }
+    trap.start()
+    redirectTo = "http://127.0.0.1:" + trap.address.port + "/token"
+    val redirected = ServiceAccount.parse(JSONObject(keyJson).put("token_uri", "$base/redirect").toString())
+    // THE OUTCOME IS CAUGHT HERE, NOT THROWN: a redirect that IS followed answers the trap with
+    // a 200 and no access_token, and the JSON exception that raises would escape main before the
+    // two servers below are stopped, leaving the harness hanging instead of red (found by running
+    // EV_NEG=redirect, 2026-12-24).
+    val redirectOutcome = try {
+        FcmSender.send(redirected, "T", "B", "", now, base)
+        "no failure"
+    } catch (ex: FcmSender.Failure) {
+        ex.message
+    } catch (ex: Exception) {
+        ex.toString()
+    }
+    check(redirectOutcome == "HTTP 302", "a redirect on the token endpoint: '$redirectOutcome', not 'HTTP 302'")
+    check(trapHits == 0, "a redirect was followed: the assertion reached another host ($trapHits request(s))")
+    trap.stop(0)
 
     server.stop(0)
     println(if (problems == 0) "harness: every check passed" else "harness: $problems problem(s)")

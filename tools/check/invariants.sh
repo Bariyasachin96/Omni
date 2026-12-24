@@ -1523,6 +1523,7 @@ grep -q '^if (file("google-services.json").exists()) apply(plugin = "com.google.
 t1=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $A56); t2=$(sed -n 's/^ *const val TOPIC = "\([^"]*\)".*/\1/p' $F56)
 { [ -n "$t1" ] && [ "$t1" = "$t2" ]; } || f56="$f56 the-sender-sends-to-another-topic;"
 grep -q 'put("android", JSONObject().put("priority", "HIGH"))' $F56 || f56="$f56 the-sender-sends-at-normal-priority;"
+[ "$(grep -c 'instanceFollowRedirects = false' $F56)" = 1 ] || f56="$f56 the-sender-follows-a-redirect-with-a-credential;"
 grep -q 'put("notification"' $F56 && f56="$f56 the-sender-sends-a-notification-message;"
 { grep -q 'android:allowBackup="false"' $SM56 && grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' $SM56; } || f56="$f56 the-senders-key-can-be-backed-up;"
 [ -z "$f56" ] \
