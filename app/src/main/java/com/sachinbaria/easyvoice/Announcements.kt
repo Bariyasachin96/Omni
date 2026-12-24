@@ -140,6 +140,37 @@ object Announcements {
         refresh(ctx, "a new installation id")
     }
 
+    // THE CHANNEL EXISTS BEFORE THE FIRST ANNOUNCEMENT (2026-12-24). It used to be
+    // created inside show(), so until the developer's first message arrived the
+    // channel was not in system Settings at all: a user who wanted to allow it, or
+    // to silence it, had nothing to look at. And a channel first created by an older
+    // build keeps that build's importance for good, because Android does not let an
+    // app raise a channel's importance after the user has seen it. LangStore.preload
+    // calls this on its own background thread as the process starts, so the channel
+    // is there the moment the app first runs; show() calls the same function, so
+    // there is exactly one definition of the level.
+    //
+    // HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that comes
+    // to the top of the screen). IMPORTANCE_HIGH is what makes a notification a
+    // heads-up one: it drops over whatever is on screen and rings, instead of
+    // waiting silently in the shade for the next pull-down. The sound is the
+    // device's own notification sound, so it is the one the user already knows;
+    // nothing here picks a sound of its own.
+    @JvmStatic
+    fun ensureChannel(ctx: Context) {
+        if (!configured(ctx)) return
+        NotificationManagerCompat.from(ctx).createNotificationChannel(
+            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName(ctx.getString(R.string.announcements_channel))
+                .setDescription(ctx.getString(R.string.announcements_channel_description))
+                .setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build())
+                .build())
+    }
     // An announcement arrived (AnnouncementService, on Firebase's own background
     // thread). The message carries "title" and "body", and may carry an https
     // "link" that a tap opens; without one a tap opens Easy Voice.
@@ -161,28 +192,11 @@ object Announcements {
             return
         }
         val manager = NotificationManagerCompat.from(ctx)
-        // HIGH, not DEFAULT (owner, 2026-12-22: the announcement is the kind that
-        // comes to the top of the screen). IMPORTANCE_HIGH is what makes a
-        // notification a heads-up one: it drops over whatever is on screen and
-        // rings, instead of waiting silently in the shade for the next pull-down.
-        // The sound is the device's own notification sound, so it is the one the
-        // user already knows; nothing here picks a sound of its own.
-        //
-        // The channel is created the first time an announcement arrives, so this
-        // level is the one every installation gets; Android does not let an app
-        // raise a channel's importance after the user has seen it, which is why
-        // the level belongs here rather than being changed later.
-        manager.createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName(ctx.getString(R.string.announcements_channel))
-                .setDescription(ctx.getString(R.string.announcements_channel_description))
-                .setSound(
-                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-                    AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                        .build())
-                .build())
+        // THE CHANNEL IS DEFINED ONCE, AND IT IS DEFINED EARLIER (2026-12-24):
+        // ensureChannel runs as the process starts, so the channel is in system
+        // Settings before the first announcement rather than after it. This call
+        // is the same definition, not a second one.
+        ensureChannel(ctx)
         val link = data["link"]?.trim()?.takeIf { it.startsWith("https://") }
         // THE TASK SURVIVES THE TAP (2026-12-24). CLEAR_TOP alone does not mean
         // "reuse the running screen": the platform's own note on the flag says

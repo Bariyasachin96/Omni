@@ -157,6 +157,11 @@ object LangStore {
         }
         preloaded = read
         preloads.launch { try { read.await()?.let { EngineFinder.applyMemoryLater(it) } } catch (_: Throwable) {} }
+        // THE ANNOUNCEMENTS CHANNEL, BEFORE THE FIRST ANNOUNCEMENT (2026-12-24): on
+        // this same background thread, so a process start pays nothing for it, and
+        // so the channel is in system Settings from the first run rather than from
+        // the developer's first message. See Announcements.ensureChannel.
+        preloads.launch { try { Announcements.ensureChannel(app) } catch (_: Throwable) {} }
     }
     // This process's read of the saved scan, the one a screen waits for when it
     // opens before the read's apply has run (ensureLoaded). Set once per process
