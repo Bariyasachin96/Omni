@@ -1154,7 +1154,15 @@ fun main(args: Array<String>) {
     println("  an utterance ended while its own audio still played (a late callback of the one before): old $endedEarlyOld, new $endedEarlyNew")
     println("  interrupt tied to a chunk the new code queued ahead, so it came sooner (utterance 0 heard a prefix of the old): $raceSooner, the chunk it cut: $raceSoonerCuts, later utterances that went otherwise after it: $afterSooner")
     println("  a chunk queued ahead already playing when the interrupt came (the old run had not started it), cut by its stop: $cutWhilePlaying")
-    if (differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 || cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0) kotlin.system.exitProcess(1)
+    // A VERDICT, ON ONE LINE, LAST (2026-12-24). This harness printed its measurements and then exited non-zero,
+    // so a red run's last line was a measurement and tools/ci/harness-run.sh had nothing to quote: "no HARNESS
+    // VERDICT line, so its own reason is not recorded". The numbers above are the evidence; this is the verdict.
+    val red = differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
+              cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0
+    println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe differ=$differ wrongNew=$wrongNew " +
+            "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
+            "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed")
+    if (red) kotlin.system.exitProcess(1)
 }
 
 // The inbuilt Piper voices (2026-11-25): their names, for the lifted code.
