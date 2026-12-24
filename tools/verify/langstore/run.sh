@@ -18,7 +18,7 @@ git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/LangStore.
 # the walks the language index replaced (2026-11-19)
 git -C "$ROOT" show "${EV_PREV:-98d44dd}:app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt" > "$WORK/PrevLangStore.kt"
 python3 "$HERE/gen.py" "$WORK/OldLangStore.kt" "$SRC/LangStore.kt" "$SRC/EasyVoiceTtsService.kt" "$HERE/Driver.kt" "$WORK/Check.kt" "$WORK/PrevLangStore.kt"
-"$KOTLINC" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
