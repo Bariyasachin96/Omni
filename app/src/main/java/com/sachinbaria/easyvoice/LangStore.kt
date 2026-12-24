@@ -941,8 +941,8 @@ object LangStore {
     @JvmStatic
     fun loadModeLangs(settings: Preferences) {
         val deviceIso3 = try {
-            val index = java.util.Locale.getDefault().cachedIso3Language()
-            if (index == "cmn" || index == "lzh" || index == "gan" || index == "hak") "zho" else index
+            // The Chinese fold is IsoCodes.foldChinese's, once for the whole app (2026-12-25).
+            IsoCodes.foldChinese(java.util.Locale.getDefault().cachedIso3Language())
         } catch (_: Exception) { "zxx" }
         EasyVoiceTtsService.autoLang = (settings[stringPreferencesKey("auto_mode_language")] ?: "").ifEmpty { deviceIso3 }
         EasyVoiceTtsService.mixLatinLang = (settings[stringPreferencesKey("mixed_mode_latin_language")] ?: "").ifEmpty { deviceIso3 }

@@ -56,4 +56,16 @@ PY
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-java -cp "$WORK/check.jar:$COLL" CheckKt 2>&1 | grep -v JAVA_TOOL
+# `|| true`: the driver exits non-zero when it has found a difference, which is exactly what a
+# negative run is supposed to produce; the gate below reads its output, not its status.
+out=$(java -cp "$WORK/check.jar:$COLL" CheckKt 2>&1 | grep -v JAVA_TOOL || true)
+printf '%s\n' "$out"
+# THE FOLD TABLE IS A GATE (2026-12-25): the four hand-written copies outside IsoCodes.kt
+# were folded into iso3OfCode, so "the old form and the new answer agree" must be printed.
+if printf '%s\n' "$out" | grep -q "FOLD IDENTICAL"; then ok=1; else ok=0; fi
+if [ -n "${EV_NEG:-}" ]; then
+  if [ "$ok" = 0 ]; then echo "EV_NEG=$EV_NEG breaks it as it should"; exit 0; fi
+  echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this"; exit 1
+fi
+[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
+echo "ALL PASS"

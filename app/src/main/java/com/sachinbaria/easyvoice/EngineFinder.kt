@@ -975,8 +975,8 @@ object EngineFinder {
     private val globalTimeoutHandler = androidx.core.os.HandlerCompat.createAsync(android.os.Looper.getMainLooper())
     // The scan's 180 s watchdog, and scanIfOwed's hand-off to the main thread.
     @JvmStatic fun iso3Of(loc: Locale?): String = if (loc == null) "zxx" else try {
-        val code = loc.cachedIso3Language()
-        if (code == "cmn" || code == "lzh" || code == "gan" || code == "hak") "zho" else code
+        // The Chinese fold is IsoCodes.foldChinese's, once for the whole app (2026-12-25).
+        IsoCodes.foldChinese(loc.cachedIso3Language())
     } catch (_: Exception) { "zxx" }
     @JvmStatic fun iso3CountryOf(loc: Locale?): String = if (loc == null) "" else try { loc.cachedIso3Country() } catch (_: Exception) { "" }
     // ONE VOICE INTO THE SCAN'S ROWS, found through a map (owner, 2026-11-20:

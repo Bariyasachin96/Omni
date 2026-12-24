@@ -3889,8 +3889,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (locale == null) "" else try { locale.cachedIso3Country() } catch (_: Exception) { "" }
     private fun localeIso3(locale: java.util.Locale = java.util.Locale.getDefault()): String {
         return try {
-            val iso3 = locale.cachedIso3Language()
-            when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
+            // The Chinese fold is IsoCodes.foldChinese's, once for the whole app (2026-12-25).
+            IsoCodes.foldChinese(locale.cachedIso3Language())
         } catch (_: Exception) { "zxx" }
     }
     // localeMatches against the client's params: p = the current voice's ISO3
@@ -4416,9 +4416,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         }
                         val iso3 = locale.getISO3Language()
                         when {
-                            iso3 == "cmn" || iso3 == "lzh" || iso3 == "gan" || iso3 == "hak" -> "zho"
+                            // The Chinese fold is IsoCodes.foldChinese's, once for the whole app (2026-12-25).
                             iso3.isEmpty() -> latinFallback
-                            else -> iso3
+                            else -> IsoCodes.foldChinese(iso3)
                         }
                     } catch (_: Exception) { latinFallback }
                 }

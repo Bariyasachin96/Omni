@@ -27,6 +27,28 @@ fun main() {
     } }
     threads.forEach { it.start() }; threads.forEach { it.join() }
     println("$calls calls over ${inputs.toSet().size} codes, 4 threads, cached vs uncached vs the old class: " + if (bad == 0) "IDENTICAL" else "$bad DIFFER")
+    // THE FOLD, ONE FUNCTION NOW (2026-12-25). Four sites outside IsoCodes.kt carried the
+    // same hand-written test -- cmn/lzh/gan/hak -> zho -- and now call IsoCodes.foldChinese.
+    // This is the table of every code the fold touches, every Chinese variant it must NOT
+    // touch, every neighbouring code, and the case and near-miss shapes: the OLD hand-written
+    // form against the ONE function, for every string in it -- including two-letter codes and
+    // the empty string, which is why the function is foldChinese and not iso3OfCode (iso3OfCode
+    // resolves a two-letter code through ICU, and "zh" would answer "zho" where the copies said
+    // "zh"; the harness caught that, and the fold is its own function because of it).
+    val foldTable = listOf(
+        "cmn", "lzh", "gan", "hak",                    // folded by the hand-written copies
+        "wuu", "hsn", "cjy", "nan", "mnp",             // Chinese variants the fold does NOT touch
+        "zho", "zh", "zh_CN", "eng", "hin", "und", "zxx", "", "mis", "mul",
+        "CMN", "Hak", "cMn", "GAN",                    // the copies compared exact strings
+        "cm", "cmnn", "haka", "gan1", "x", "cmn_Hans", "lzh_TW")
+    var fbad = 0
+    for (c in foldTable) {
+        val oldForm = if (c == "cmn" || c == "lzh" || c == "gan" || c == "hak") "zho" else c
+        val newForm = foldChinese(c)
+        if (oldForm != newForm) { fbad++; if (fbad < 8) println("FOLD DIFF '" + c + "': old=" + oldForm + " new=" + newForm) }
+    }
+    println("fold table: " + foldTable.size + " codes, " + (if (fbad == 0) "FOLD IDENTICAL" else fbad.toString() + " FOLD DIFFER"))
+
     // localeOf's two methods: Locale.of (Android 16+) and the constructor below
     // it, over every language above with every country and variant shape the
     // app builds Locales from (engine voice names, stored tags, ISO lookups).

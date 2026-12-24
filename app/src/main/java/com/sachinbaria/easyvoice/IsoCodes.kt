@@ -129,8 +129,19 @@ private val iso3OfCodeCache = androidx.collection.lruCache<String, String>(512, 
 fun iso3OfCode(lang: String): String = iso3OfCodeCache[lang] ?: iso3OfCodeUncached(lang)
 fun iso3OfCodeUncached(lang: String): String {
     val iso3 = if (lang.length != 2) lang else try { localeOf(lang).isO3Language.ifEmpty { lang } } catch (_: Exception) { lang }
-    return when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
+    return foldChinese(iso3)
 }
+
+// THE CHINESE FOLD, IN ONE PLACE (2026-12-25). Mandarin, Literary Chinese, Gan and Hakka are
+// named "zho" to an engine that offers Chinese; the other Chinese variants (wuu, hsn, cjy, nan,
+// mnp) are NOT folded and never were. Four sites outside this file -- EngineFinder.iso3Of,
+// EasyVoiceTtsService.localeIso3 and its stored-tag path, and LangStore.loadModeLangs --
+// carried their own copy of exactly this test, character for character. They now call this.
+// It takes and returns any string unchanged unless it is one of the four: the call sites pass
+// the three-letter code an engine reported, and the fold answers the same for every input the
+// old copies saw, two-letter codes and the empty string included (tools/verify/toiso3's fold
+// table, which is a gate).
+fun foldChinese(iso3: String): String = when (iso3) { "cmn", "lzh", "gan", "hak" -> "zho"; else -> iso3 }
 
 // A LOCALE'S ISO 639-2 LANGUAGE AND ISO 3166 ALPHA-3 COUNTRY, asked of ICU once
 // per Locale value (owner, 2026-11-20: "jo bhi item mili hai sabhi fix kar do").
