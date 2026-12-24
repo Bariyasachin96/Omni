@@ -1110,10 +1110,23 @@ grep -q '^    JNI_OnLoad;$' app/src/main/cpp/piper_exports.map || f42="$f42 the-
 # built when there is one (APKs and bundle alike), only from there, and checks
 # what each APK carries. docs/INVARIANTS.md #53.
 f43=""
-dl=$(sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
-printf '%s\n' "$dl" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} /voice.json.part/{m=NR} END{exit !(c && m && c<m)}' \
+# THE SUBJECT MOVED AND THE SLICE MOVES WITH IT (2026-12-24). The download is start() -> downloadInPlace()
+# with the shared tail in finishInstall(); the two things this asserts - the model opened before the voice
+# is marked installed, and a Cancel honoured in between - both live in finishInstall.
+dl=$(sed -n '/    private suspend fun finishInstall(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
+[ -n "$dl" ] || f43="$f43 the-install-path-is-not-where-this-looks-for-it;"
+printf '%s\n' "$dl" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} !m && /voice.json.part/{m=NR} END{exit !(c && m && c<m)}' \
   || f43="$f43 a-download-installs-a-voice-unopened;"
-printf '%s\n' "$dl" | grep -v '^ *//' | hasp 'ensureActive()' || f43="$f43 a-cancel-during-the-check-installs-it;"
+# TWO CANCELS MATTER AND THEY ARE TWO ASSERTIONS, NOT ONE (2026-12-24). Opening the model takes up to a second,
+# so a Cancel pressed there must be honoured before the language set-up starts; and the language set-up waits
+# on the network now, so a Cancel arriving during it must be honoured before "Downloaded" is ever said. A
+# single presence check cannot tell which of the two calls it found - that was 0104's finding, and it stays.
+d43c=$(printf '%s\n' "$dl" | grep -v '^ *//')
+read -r c43 a43 m43 e431 e432 <<EOPOS
+$(printf '%s\n' "$d43c" | awk '/PiperEngine.cannotOpen\(modelFile/{c=NR} /PiperEngine.awaitLanguage\(ctx/{a=NR} !m && /voice.json.part/{m=NR} /ensureActive\(\)/ { if (c && !a) e1=NR; else if (a && !m) e2=NR } END{ printf "%s %s %s %s %s\n", c, a, m, e1, e2 }')
+EOPOS
+{ [ -n "$e431" ] && [ -n "$e432" ]; } \
+  || f43="$f43 a-cancel-during-the-check-installs-it(open-check-to-language=${e431:-none},language-to-marker=${e432:-none});"
 pe=$(cat app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
 printf '%s\n' "$pe" | sed -n '/    @JvmStatic fun prepare(/,/^    }/p' | hasp 'splitThread.post { checkOpens(ctx, key) }' \
   || f43="$f43 a-voice-on-the-phone-is-unchecked-or-checked-where-speech-waits;"
@@ -1310,9 +1323,13 @@ grep -q '{"espeakCompile", "(\[B\[B)I", (void \*) Java_com_sachinbaria_easyvoice
   || f49="$f49 espeakCompile-is-not-registered;"
 # A download marks its voice installed only once its language's data is set up (the
 # fetch off Piper's thread, the compile on it -- checked below).
-sed -n '/    @JvmStatic fun download(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt \
-  | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} /voice.json.part/{m=NR} END{exit !(a && m && a<m)}' \
-  || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up;"
+dl49=$(sed -n '/    private suspend fun finishInstall(/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt)
+[ -n "$dl49" ] || f49="$f49 the-install-path-is-not-where-this-looks-for-it;"
+read -r a49 m49 <<EOPOS49
+$(printf '%s\n' "$dl49" | awk '/PiperEngine.awaitLanguage\(ctx/{a=NR} !m && /voice.json.part/{m=NR} END{ printf "%s %s\n", a, m }')
+EOPOS49
+{ [ -n "$a49" ] && [ -n "$m49" ] && [ "$a49" -lt "$m49" ]; } \
+  || f49="$f49 a-voice-is-marked-installed-before-its-language-is-set-up(awaitLanguage-at=${a49:-none},voice.json.part-at=${m49:-none});"
 # The bytes are fetched on the IO dispatcher, then the compile is posted to Piper's own
 # thread -- in that order, inside the one lock that keeps two downloads of a language that
 # they share (English) from writing the same files.
@@ -1452,7 +1469,11 @@ f55=""
 P55=app/src/main/java/com/sachinbaria/easyvoice/PiperVoices.kt
 V55=app/src/main/java/com/sachinbaria/easyvoice/VoiceScreen.kt
 L55=app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt
-d55=$(awk '/fun download\(context: Context, voice: Voice\)/{f=1} f && /^    }/{f=0} f' $P55)
+# THE SLICE IS downloadInPlace, AND THAT MATTERS: start() has its own roomFor for the fallback's
+# twice-the-space, so a slice that contained both would let the room check pass on start()'s line even
+# with downloadInPlace's deleted - an assertion that cannot fail. That was 0101's finding.
+d55=$(awk '/private fun downloadInPlace\(ctx: Context, voice: Voice\)/{f=1} f && /^    }/{f=0} f' $P55)
+[ -n "$d55" ] || f55="$f55 the-download-path-is-not-where-this-looks-for-it;"
 r=$(printf '%s\n' "$d55" | grep -n 'if (!roomFor(ctx, voice.downloadSize)) {' | head -1 | cut -d: -f1)
 c=$(printf '%s\n' "$d55" | grep -n 'fetch(voice, config' | head -1 | cut -d: -f1)
 { [ -n "$r" ] && [ -n "$c" ] && [ "$r" -lt "$c" ]; } || f55="$f55 no-room-check-before-the-first-file;"
