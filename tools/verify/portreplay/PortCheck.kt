@@ -1,0 +1,481 @@
+// THE PORT'S WINDOW: the Kotlin span walk, answered from the corpus, no CLD2.
+//
+//   PortCheck <corpus> [window]
+//
+// tools/verify/replay records what CLD2 and the native span walk answered for
+// 1,752 cases. Its own replay_check proves the corpus is complete and the stub
+// faithful -- but it runs the NATIVE functions. This runs the Kotlin port's
+// function over the same cases, in the same order, and compares the same
+// recorded line, so "ported" stops being a claim about source and becomes a
+// printed result.
+//
+// THE INPUTS ARE THE SAME INPUTS. The window does not invent a text or a chunk
+// list: it builds the chunks with the port's own MixChunker, exactly as
+// expose.inc builds them with the core's buildMixChunks, and it scans runs with
+// the port's own Spans.scanScriptRuns, exactly as expose.inc calls
+// scanScriptRuns. Only then does it ask sentenceEndBetween, over every pair of
+// named chunks, in the order expose.inc asks it.
+//
+// IT FAILS BY NAME. The first disagreement in a window is printed with the
+// window's name, the case number, the hints and both values. A red that says
+// "the port differs" would send someone through 1,752 cases; this does not.
+//
+// A CRASH IS A FAILURE, NOT A SILENCE. A broken port can throw where the native
+// one would have answered (an index off the end of a run list is the easy one),
+// and a harness that dies with it cannot say which case failed. Every case is
+// caught and named.
+package replay
+
+import com.sachinbaria.easyvoice.MixChunker
+import com.sachinbaria.easyvoice.ReadingModes
+import com.sachinbaria.easyvoice.SpanText
+import com.sachinbaria.easyvoice.Spans
+import java.io.File
+import kotlin.system.exitProcess
+
+private class Case(val n: Long, val hints: String, val text: String) {
+    val fns = ArrayList<String>()
+}
+
+// The corpus's escaping, undone: expose.inc's rpEscape writes \n, \t, \r, \\
+// and \xNN for other control characters, and nothing else is escaped.
+private fun unescape(s: String): String {
+    val out = StringBuilder(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '\\' && i + 1 < s.length) {
+            when (val n = s[i + 1]) {
+                'n' -> { out.append('\n'); i += 2 }
+                't' -> { out.append('\t'); i += 2 }
+                'r' -> { out.append('\r'); i += 2 }
+                '\\' -> { out.append('\\'); i += 2 }
+                'x' -> {
+                    if (i + 3 >= s.length) { out.append(c); i++ }
+                    else { out.append(s.substring(i + 2, i + 4).toInt(16).toChar()); i += 4 }
+                }
+                else -> { out.append('\\').append(n); i += 2 }
+            }
+        } else {
+            out.append(c); i++
+        }
+    }
+    return out.toString()
+}
+
+private fun field(line: String, at: Int): String {
+    val f = line.split('\t')
+    return if (at < f.size) f[at] else ""
+}
+
+// The value the corpus recorded for this window in this case, or null when the
+// case holds no record for it (which is a failure in its own right: a window
+// that is not asked about a case asserts nothing about it).
+private fun recorded(c: Case, window: String): String? {
+    for (line in c.fns) if (line.startsWith("fn\t") && field(line, 1) == window) return field(line, 2)
+    return null
+}
+
+fun main(args: Array<String>) {
+    if (args.isEmpty() || args.size > 2) {
+        System.err.println("usage: PortCheck <corpus> [window]")
+        exitProcess(2)
+    }
+    val corpus = args[0]
+    // TWO WINDOWS NOW, AND A RUN PROVES BOTH. `sentenceEndBetween` is the pair
+    // walk over the chunks; `spanTriples` is the flattening over the whole text.
+    // The argument narrows nothing yet: it is accepted so the named form keeps
+    // working, and every run judges both, because a run that proved one and
+    // said nothing about the other reads as a green for both.
+    val window = if (args.size == 2) args[1] else ""
+    if (window.isNotEmpty() && window != "sentenceEndBetween" && window != "spanTriples") {
+        System.err.println("PortCheck: no such window: $window (this harness carries sentenceEndBetween and spanTriples)")
+        exitProcess(2)
+    }
+    val file = File(corpus)
+    if (!file.isFile) {
+        System.err.println("PortCheck: cannot read $corpus")
+        exitProcess(2)
+    }
+
+    // THE CHUNK LIST CAN COME FROM THE CORE INSTEAD OF THE PORT. sentenceEndBetween
+    // is only one link in the walk: the chunks it is asked about are built by
+    // buildMixChunks, and a difference in THAT list would be reported here as a
+    // difference in the sentence walk. EV_CHUNKS=<file> feeds the window the
+    // core's own chunks (tools/verify/portreplay/native-chunks.sh writes them),
+    // so the sentence walk can be judged on its own.
+    val chunkFile = System.getenv("EV_CHUNKS") ?: ""
+    val nativeChunks = HashMap<Long, MutableList<Pair<Int, String>>>()
+    if (chunkFile.isNotEmpty()) {
+        val cf = File(chunkFile)
+        if (!cf.isFile) { System.err.println("PortCheck: cannot read EV_CHUNKS=$chunkFile"); exitProcess(2) }
+        cf.forEachLine { line ->
+            if (line.startsWith("chunk\t")) {
+                val f = line.split('\t')
+                if (f.size >= 4) {
+                    val list = nativeChunks.getOrPut(f[1].toLong()) { ArrayList() }
+                    list.add(Pair(f[2].toInt(), unescape(f[3])))
+                }
+            }
+        }
+    }
+
+    val cases = ArrayList<Case>()
+    file.forEachLine { line ->
+        if (line.isEmpty()) return@forEachLine
+        when {
+            line.startsWith("case\t") && line.split('\t').size >= 4 ->
+                cases.add(Case(field(line, 1).toLong(), field(line, 2), field(line, 3)))
+            line.startsWith("fn\t") && cases.isNotEmpty() -> cases[cases.size - 1].fns.add(line)
+        }
+    }
+    if (cases.isEmpty()) {
+        System.err.println("PortCheck: the corpus holds no cases")
+        exitProcess(2)
+    }
+
+    // WHAT THE CORPUS ACTUALLY EXERCISES, printed with the result. The core's
+    // list of sentence ends has thirteen characters; a corpus that never puts
+    // one of them between two runs cannot see it, and a green that does not say
+    // so reads as coverage it does not have. This is the list mirrored from
+    // Spans.isSentenceEnd, and gate.sh is what catches it drifting: a character
+    // removed from the port and still named here would go green here and red
+    // there.
+    val marks = intArrayOf(
+        0x0A, 0x21, 0x2E, 0x3B, 0x3F, 0x61B, 0x61F, 0x6D4, 0x964, 0x965,
+        0x3002, 0xFF01, 0xFF1F)
+    val markCases = IntArray(marks.size)
+
+    var checked = 0
+    var failed = 0
+    var missing = 0
+    var ones = 0
+    var zeros = 0
+    var firstFail = ""
+    val failCases = ArrayList<String>()
+    val dump = System.getenv("EV_DUMP") ?: ""
+
+    for (c in cases) {
+        val want = recorded(c, "sentenceEndBetween")
+        var got: String
+        try {
+            val text = unescape(c.text)
+            for (m in marks.indices) if (text.indexOf(marks[m].toChar()) >= 0) markCases[m]++
+            val built: List<com.sachinbaria.easyvoice.ChunkResult> = if (chunkFile.isNotEmpty())
+                (nativeChunks[c.n] ?: ArrayList()).map {
+                    com.sachinbaria.easyvoice.ChunkResult("", it.second, it.first)
+                }
+            else
+                MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "", false)
+            val chunks = ArrayList(built)
+            if (chunks.isEmpty()) {
+                chunks.add(com.sachinbaria.easyvoice.ChunkResult("", text, 1))
+            }
+            val texts = ArrayList<SpanText>(chunks.size)
+            for (ch in chunks) texts.add(SpanText(ch.text))
+            for (i in chunks.indices) {
+                val ch = chunks[i]
+                if (ch.type < 0 || ch.type > 2 || ch.text.isEmpty()) continue
+                texts[i].named = true
+                Spans.scanScriptRuns(texts[i].text, texts[i].runs)
+            }
+            val named = ArrayList<Int>()
+            for (i in texts.indices) if (texts[i].named && texts[i].runs.isNotEmpty()) named.add(i)
+            if (dump.isNotEmpty() && dump == c.n.toString()) {
+                System.err.println("case ${c.n} hints=${c.hints} chunks=${chunks.size} text=[$text]")
+                for ((i, ch) in chunks.withIndex()) {
+                    System.err.println("  chunk $i type=${ch.type} lang=${ch.lang} named=${texts[i].named} runs=${texts[i].runs.size} text=[${ch.text}]")
+                }
+            }
+            val bits = StringBuilder()
+            for (x in named.indices) {
+                for (y in x + 1 until named.size) {
+                    val a = named[x]
+                    val b = named[y]
+                    bits.append(
+                        if (Spans.sentenceEndBetween(texts, a, texts[a].runs.size - 1, b, 0)) '1' else '0')
+                }
+            }
+            got = if (bits.isEmpty()) "-" else bits.toString()
+        } catch (t: Throwable) {
+            got = "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
+        }
+
+        if (want == null) {
+            missing++
+            if (firstFail.isEmpty()) firstFail = "case ${c.n} (${c.hints}): no record in the corpus for $window"
+            continue
+        }
+        checked++
+        for (ch in got) { if (ch == '1') ones++ else if (ch == '0') zeros++ }
+        if (want == got) continue
+        failed++
+        if (failCases.size < 24) failCases.add("${c.n}")
+        if (firstFail.isEmpty()) {
+            firstFail = "case ${c.n} (${c.hints}):\n    want $want\n    got  $got"
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // WINDOW: the two fixed-slot tables, EVERY slot.
+    //
+    // A table emitted to Kotlin is where a hand-copied value hides, so this
+    // does not trust the generator: it re-parses the two C sources at run time
+    // and compares all 19 SCRIPT_FIXED_LANG entries and all 30
+    // kUniFixedSlotLang entries, by slot, before it looks at a single case. A
+    // drift is named by slot number and both values.
+    //
+    // Then the behaviour: every run in every case whose script is one of those
+    // slots must come back with that table's language. The corpus hits all 19
+    // and all 30, so the behavioural half covers the whole table as well.
+    var bad = 0
+    var slotBad = 0
+    val root = System.getProperty("ev.root") ?: ""
+    if (root.isEmpty()) {
+        slotBad++
+        println("FAIL  %-20s ev.root is not set, so the tables cannot be checked against the sources".format("fixedSlots"))
+    } else {
+        try {
+            val core = File(root, "app/src/main/cpp/tts_engine_core.cpp").readText()
+            val header = File(root, "app/src/main/cpp/unicode_tables.h").readText()
+            val wantScript = Regex("SCRIPT_FIXED_LANG\\[19\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
+                .find(core)?.groupValues?.get(1)
+                ?.let { Regex("\"([^\"]*)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
+                ?: throw IllegalStateException("SCRIPT_FIXED_LANG is not in tts_engine_core.cpp any more")
+            val first = Regex("#define\\s+EV_FIXED_SLOT_FIRST\\s+(\\d+)").find(header)?.groupValues?.get(1)?.toInt()
+                ?: throw IllegalStateException("EV_FIXED_SLOT_FIRST is not in unicode_tables.h")
+            val count = Regex("#define\\s+EV_FIXED_SLOT_COUNT\\s+(\\d+)").find(header)?.groupValues?.get(1)?.toInt()
+                ?: throw IllegalStateException("EV_FIXED_SLOT_COUNT is not in unicode_tables.h")
+            val wantFixed = Regex("kUniFixedSlotLang\\[EV_FIXED_SLOT_COUNT\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
+                .find(header)?.groupValues?.get(1)
+                ?.let { Regex("\"([^\"]*)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
+                ?: throw IllegalStateException("kUniFixedSlotLang is not in unicode_tables.h")
+            var slots = 0
+            if (com.sachinbaria.easyvoice.FixedSlots.SCRIPT_FIXED_FIRST != 7) {
+                slotBad++
+                println("FAIL  fixedSlots slot base: the port says ${com.sachinbaria.easyvoice.FixedSlots.SCRIPT_FIXED_FIRST}, the core's table starts at 7")
+            }
+            for (i in wantScript.indices) {
+                val slot = 7 + i
+                val port = com.sachinbaria.easyvoice.FixedSlots.SCRIPT_FIXED_LANG.getOrNull(i)
+                slots++
+                if (port != wantScript[i]) {
+                    slotBad++
+                    println("FAIL  fixedSlots slot $slot: the port says ${port ?: "(missing)"}, the source says ${wantScript[i]}")
+                }
+            }
+            if (com.sachinbaria.easyvoice.FixedSlots.FIXED_SLOT_FIRST != first ||
+                com.sachinbaria.easyvoice.FixedSlots.FIXED_SLOT_COUNT != count) {
+                slotBad++
+                println("FAIL  fixedSlots base/count: the port says ${com.sachinbaria.easyvoice.FixedSlots.FIXED_SLOT_FIRST}/${com.sachinbaria.easyvoice.FixedSlots.FIXED_SLOT_COUNT}, the header says $first/$count")
+            }
+            for (i in wantFixed.indices) {
+                val slot = first + i
+                val port = com.sachinbaria.easyvoice.FixedSlots.FIXED_SLOT_LANG.getOrNull(i)
+                slots++
+                if (port != wantFixed[i]) {
+                    slotBad++
+                    println("FAIL  fixedSlots slot $slot: the port says ${port ?: "(missing)"}, the source says ${wantFixed[i]}")
+                }
+            }
+            var hit = 0
+            var hitBad = 0
+            var firstHit = ""
+            for (c in cases) {
+                val line = recorded(c, "nameRunAlone") ?: continue
+                if (line == "-") continue
+                for (pair in line.split(',')) {
+                    val script = pair.substringBefore(':').toIntOrNull() ?: continue
+                    val want = pair.substringAfter(':')
+                    val port = com.sachinbaria.easyvoice.FixedSlots.tableLang(script) ?: continue
+                    hit++
+                    if (port != want) {
+                        hitBad++
+                        if (firstHit.isEmpty()) firstHit = "case ${c.n} (${c.hints}) slot $script: want $want, got $port"
+                    }
+                }
+            }
+            if (slotBad == 0 && hitBad == 0) {
+                println("ok    %-20s %d slots identical to the sources, %d runs named by them".format("fixedSlots", slots, hit))
+            } else {
+                bad++
+                if (hitBad > 0) println("FAIL  %-20s %d of %d runs differ, first at %s".format("fixedSlots", hitBad, hit, firstHit))
+            }
+        } catch (t: Throwable) {
+            bad++
+            println("FAIL  %-20s ${t::class.java.simpleName}: ${t.message}".format("fixedSlots"))
+        }
+    }
+
+        // ------------------------------------------------------------------
+    // WINDOW: spanTriples, over the whole text, in both shapes.
+    //
+    // The named text is rebuilt from the corpus's own `nameSpanTexts` record
+    // and the answer is compared to the two lines the core wrote for the same
+    // text. Nothing is invented: the runs come from the port's own
+    // scanScriptRuns (gated over 4,390 texts), the pieces come from the corpus,
+    // and the only thing this file computes is the conversion between the
+    // corpus's UTF-8 byte offsets and the port's UTF-16 indices.
+    //
+    // THAT CONVERSION IS PART OF WHAT IS PROVEN, not a convenience of the
+    // harness. Two ways it can be wrong and one way it is checked: the map is
+    // built from the text with the same UTF-8 lengths the core's encoder writes
+    // (U+0000 as two bytes, a lone surrogate as three, a pair as four), and for
+    // every run the corpus's own recorded run end must land on exactly the char
+    // index the port's run ends at. A conversion that is off anywhere fails
+    // there, by case and by run, before any triple is compared. EV_BAD_CONV=1
+    // shifts the map by one character on purpose, so the check can be shown to
+    // fire rather than assumed to.
+    var tChecked = 0
+    var tFailed = 0
+    var tMissing = 0
+    var tFirst = ""
+    val tFailCases = ArrayList<String>()
+    var tSpans = 0
+    for (c in cases) {
+        val want = recorded(c, "spanTriples")
+        val wantBlank = recorded(c, "spanTriples/blank")
+        val piecesLine = recorded(c, "nameSpanTexts")
+        if (want == null || wantBlank == null || piecesLine == null) { tMissing++; continue }
+        var got: String
+        var gotBlank: String
+        try {
+            val text = unescape(c.text)
+            val t = SpanText(text)
+            t.named = true
+            Spans.scanScriptRuns(t.text, t.runs)
+            val groups = if (piecesLine == "-") ArrayList<String>() else ArrayList(piecesLine.split(','))
+            if (groups.size != t.runs.size)
+                throw IllegalStateException("the corpus names ${groups.size} runs, the port scanned ${t.runs.size}")
+            val toChar = byteToChar(text)
+            val shift = if (System.getenv("EV_BAD_CONV") == "1") 1 else 0
+            fun at(byte: Int): Int {
+                val want = toChar[byte] + shift
+                return if (want < 0) 0 else if (want > text.length) text.length else want
+            }
+            for (r in t.runs.indices) {
+                val endByte = groups[r].substringBefore(':').toInt()
+                val portEnd = t.runs[r].start + t.runs[r].length
+                if (at(endByte) != portEnd)
+                    throw IllegalStateException("run $r: the corpus ends at byte $endByte = char ${at(endByte)}, the port at char $portEnd")
+                val list = ArrayList<Pair<Int, String>>()
+                val body = groups[r].substringAfter(':', "")
+                if (body.isNotEmpty()) for (piece in body.split('+')) {
+                    list.add(Pair(at(piece.substringBefore(':').toInt()), piece.substringAfter(':')))
+                }
+                t.pieces.add(list)
+            }
+            got = joinTriples(Spans.spanTriples(t, false))
+            gotBlank = joinTriples(Spans.spanTriples(t, true))
+            tSpans += got.split('\u001f').size / 3
+        } catch (th: Throwable) {
+            got = "THREW " + (th::class.java.simpleName) + ": " + (th.message ?: "")
+            gotBlank = got
+        }
+        tChecked++
+        if (want != got || wantBlank != gotBlank) {
+            tFailed++
+            if (tFailCases.size < 24) tFailCases.add("${c.n}")
+            if (tFirst.isEmpty())
+                tFirst = "case ${c.n} (${c.hints}):\n    want $want\n    got  $got\n    want/blank $wantBlank\n    got/blank  $gotBlank"
+        }
+    }
+    if (tChecked > 0 && tFailed == 0) {
+        println("ok    %-20s %d records, %d triples".format("spanTriples", tChecked, tSpans))
+    } else {
+        bad++
+        if (tChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("spanTriples"))
+        else {
+            println("FAIL  %-20s %d of %d records differ, first at %s".format("spanTriples", tFailed, tChecked, tFirst))
+            if (tFailed > 1) println("      all ${tFailed} differing cases: ${tFailCases.joinToString(" ")}${if (tFailed > tFailCases.size) " ..." else ""}")
+        }
+    }
+    if (tMissing > 0) {
+        bad++
+        println("FAIL  %-20s %d cases hold no spanTriples or nameSpanTexts record".format("corpus", tMissing))
+    }
+
+    if (checked > 0 && failed == 0) {
+        println("ok    %-20s %d records".format(window, checked))
+    } else {
+        bad++
+        if (checked == 0) {
+            println("FAIL  %-20s no records at all -- this window asserted nothing".format(window))
+        } else {
+            println("FAIL  %-20s %d of %d records differ, first at %s".format(window, failed, checked, firstFail))
+            if (failed > 1) println("      all ${failed} differing cases: ${failCases.joinToString(" ")}${if (failed > failCases.size) " ..." else ""}")
+        }
+    }
+    if (missing > 0) {
+        bad++
+        println("FAIL  %-20s %d cases hold no record for it".format("corpus", missing))
+    }
+    val present = StringBuilder()
+    val absent = StringBuilder()
+    for (m in marks.indices) {
+        val b = if (markCases[m] > 0) present else absent
+        if (b.isNotEmpty()) b.append(' ')
+        // Named by code point, not by character: the JVM's stdout encoding is the
+        // platform's, and an ASCII one prints every non-Latin mark as "?" -- a
+        // coverage line that cannot be read is not a coverage line.
+        b.append("U+%04X".format(marks[m])).append('(').append(markCases[m]).append(')')
+    }
+    println("chars  sentence ends in the case texts: $present")
+    if (absent.isNotEmpty()) println("       never in any case text, so this corpus cannot see them: $absent")
+    println("%s: %d cases, %d records, %d yes / %d no across the pairs".format(
+        if (bad == 0) "PASSED" else "FAILED", cases.size, checked, ones, zeros))
+    exitProcess(if (bad == 0) 0 else 1)
+}
+
+// THE CORPUS'S OWN ESCAPING, UNDONE AND REDONE. rpEscape (expose.inc) writes
+// \\, \t, \n, \r and \xNN for the other control characters, and rpJoin
+// separates fields with U+001F and answers "-" for an empty list.
+private fun rpEscape(s: String): String {
+    val o = StringBuilder(s.length)
+    for (ch in s) {
+        when {
+            ch == '\\' -> o.append("\\\\")
+            ch == '\t' -> o.append("\\t")
+            ch == '\n' -> o.append("\\n")
+            ch == '\r' -> o.append("\\r")
+            ch < ' ' -> o.append("\\x%02x".format(ch.code))
+            else -> o.append(ch)
+        }
+    }
+    return o.toString()
+}
+
+private fun joinTriples(v: List<String>): String {
+    if (v.isEmpty()) return "-"
+    val o = StringBuilder()
+    for (i in v.indices) { if (i > 0) o.append('\u001f'); o.append(rpEscape(v[i])) }
+    return o.toString()
+}
+
+// UTF-8 BYTE OFFSET -> UTF-16 CHAR INDEX, with the lengths the core's encoder
+// writes: U+0000 is two bytes (C0 80), a lone surrogate three, a pair four.
+private fun utf8Len(cp: Int): Int = when {
+    cp == 0 -> 2
+    cp < 0x80 -> 1
+    cp < 0x800 -> 2
+    cp < 0x10000 -> 3
+    else -> 4
+}
+
+private fun byteToChar(text: CharSequence): IntArray {
+    var total = 0
+    var i = 0
+    while (i < text.length) { val cp = Character.codePointAt(text, i); total += utf8Len(cp); i += Character.charCount(cp) }
+    val map = IntArray(total + 1)
+    var b = 0
+    i = 0
+    while (i < text.length) {
+        val cp = Character.codePointAt(text, i)
+        val n = utf8Len(cp)
+        for (k in 0 until n) map[b + k] = i
+        b += n
+        i += Character.charCount(cp)
+        map[b] = i
+    }
+    return map
+}

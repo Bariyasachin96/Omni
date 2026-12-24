@@ -1,0 +1,66 @@
+// THE ONLY NATIVE CODE THE PORT NEEDS: CLD2, and nothing else.
+//
+// Everything the core used to do around CLD2 -- folding, segmenting, script
+// runs, sentence naming, the hint tables, the ISO maps, the caches -- is
+// Kotlin now (MixChunker.kt, FancyFold.kt, SpanNamer.kt). What cannot move is
+// CLD2 itself: it is the library, it is C++, and there is no JVM detector that
+// returns per-span languages with per-script hints and a reliability flag.
+//
+// So this file is a marshalling surface, not logic: bytes in, numbers out. Every
+// function below is a straight call into CLD2's public API.
+#include <jni.h>
+#include <string>
+#include <vector>
+#include "compact_lang_det.h"
+#include "encodings.h"
+
+static jintArray newIntArray(JNIEnv* env, const int* values, int n) {
+    jintArray arr = env->NewIntArray(n);
+    if (!arr) return nullptr;
+    env->SetIntArrayRegion(arr, 0, n, reinterpret_cast<const jint*>(values));
+    return arr;
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_sachinbaria_easyvoice_Cld2Bridge_detect(JNIEnv* env, jclass, jbyteArray jBytes, jint jHint) {
+    if (!jBytes) return nullptr;
+    const jsize len = env->GetArrayLength(jBytes);
+    std::vector<char> buf(static_cast<size_t>(len));
+    if (len > 0) env->GetByteArrayRegion(jBytes, 0, len, reinterpret_cast<jbyte*>(buf.data()));
+    if (env->ExceptionCheck()) return nullptr;
+    CLD2::CLDHints hints = {nullptr, nullptr, CLD2::UNKNOWN_ENCODING,
+                            jHint < 0 ? CLD2::UNKNOWN_LANGUAGE : static_cast<CLD2::Language>(jHint)};
+    CLD2::Language lang3[3];
+    int percent3[3];
+    double score3[3];
+    int textBytes = 0;
+    bool reliable = false;
+    CLD2::Language summary = CLD2::ExtDetectLanguageSummary(
+        buf.data(), len, true, &hints, 0x4000, lang3, percent3, score3, nullptr, &textBytes, &reliable);
+    int out[8];
+    out[0] = static_cast<int>(summary);
+    out[1] = static_cast<int>(lang3[0]);
+    out[2] = static_cast<int>(lang3[1]);
+    out[3] = static_cast<int>(lang3[2]);
+    out[4] = percent3[0];
+    out[5] = percent3[1];
+    out[6] = percent3[2];
+    out[7] = (reliable ? 1 : 0) | (textBytes << 1);
+    return newIntArray(env, out, 8);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_sachinbaria_easyvoice_Cld2Bridge_languageCode(JNIEnv* env, jclass, jint lang) {
+    const char* code = CLD2::LanguageCode(static_cast<CLD2::Language>(lang));
+    return env->NewStringUTF(code ? code : "");
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_sachinbaria_easyvoice_Cld2Bridge_languageFromCode(JNIEnv* env, jclass, jstring jCode) {
+    if (!jCode) return static_cast<jint>(CLD2::UNKNOWN_LANGUAGE);
+    const char* chars = env->GetStringUTFChars(jCode, nullptr);
+    if (!chars) return static_cast<jint>(CLD2::UNKNOWN_LANGUAGE);
+    CLD2::Language lang = CLD2::GetLanguageFromName(chars);
+    env->ReleaseStringUTFChars(jCode, chars);
+    return static_cast<jint>(lang);
+}
