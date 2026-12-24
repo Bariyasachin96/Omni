@@ -106,7 +106,7 @@ object PhoneSpeakerRoute {
     @JvmStatic fun sync(ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try { sync33(ctx.applicationContext) }
-        catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route: " + ex.toString()) }
+        catch (ex: Throwable) {}
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -142,11 +142,9 @@ object PhoneSpeakerRoute {
                     requested = am.setCommunicationDevice(speaker)
                     if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
                 }
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: " + (if (requested) "asked" else "refused") }
             } else if (!want && requested) {
                 am.clearCommunicationDevice()
                 requested = false
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "screen reader voice on the phone speaker: given back" }
             }
         }
     }
@@ -170,36 +168,25 @@ object PhoneSpeakerRoute {
             val am = app.getSystemService<AudioManager>() ?: return
             synchronized(lock) { if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return }
             val type = knownType ?: am.communicationDevice?.type
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                val at = askedAt
-                "phone speaker: Android uses " + deviceName(type) + " for communication, mode " + am.mode + " (" + why + "; " +
-                    (if (at == 0L) "no request made yet" else ((android.os.SystemClock.elapsedRealtime() - at) / 1000).toString() + " s after our request") +
-                    "; media playing: " + (if (mediaPlaying(am)) "yes" else "no") + ")"
-            }
             if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return
             synchronized(lock) {
                 if (!requested || !watching || !EasyVoiceTtsService.phoneSpeakerFlag) return
                 if (am.mode != AudioManager.MODE_NORMAL) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: a call or voice chat has the route now -- asked again when it ends" }
                     return
                 }
                 if (inVoiceSession(am)) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app is in a voice session -- asked again when it ends" }
                     watch?.waitForPlayback(sessionEnd = true)
                     return
                 }
                 if (!immediate) {
-                    EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "phone speaker: another app asked for " + deviceName(type) + " -- the next playback decides" }
                     watch?.waitForPlayback(sessionEnd = false)
                     return
                 }
                 val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
                 requested = am.setCommunicationDevice(speaker)
                 if (requested) askedAt = android.os.SystemClock.elapsedRealtime()
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker: asked again (" + why + "; Android was using " + deviceName(type) + "): " + (if (requested) "asked" else "refused"))
             }
         } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker recheck: " + ex.toString())
         }
     }
 

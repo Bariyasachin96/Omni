@@ -150,9 +150,8 @@ stray=$(awk '/\/\/  SYNTHESIS /,/\/\/  SHUTDOWN/' $SERVICE |
 # LangStore.loadModeLangs/loadMode/loadFlags as the screens do, so a screen that
 # wanted a setting from storage would name its KEY on the DataStore snapshot.
 # Only LangStore.kt (its loaders and persist functions) may name one -- the
-# logging switch included, which LangStore reads and saves for the service and
-# the screens (loggingEnabled / persistLogging).
-settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|keep_alive_mode|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages|logging_enabled|last_exit_logged'
+# (the logging switch's keys left with the logging, owner 2026-12-24).
+settings_keys='auto_mode|auto_mode_language|dual_mode_language|mixed_mode_latin_language|mixed_mode_non_latin_language|number_mode_language|punc_mode_language|emoji_mode_language|number_specific_language|punc_specific_language|emoji_specific_language|locale_spans|strip_audio_attr|force_accessibility_stream|keep_alive_mode|show_notification|disable_advanced_detection|quick_character_reading|punctuation_with_sentence|smart_number_reading|smart_number_reading_group_size|backup_languages'
 uiread=$(for f in $KT/*.kt; do
            case "$f" in
              */LangStore.kt) continue ;;
@@ -404,20 +403,14 @@ strays=$(sed 's://.*::' $CPP $KT/*.kt |
   && ok "#16 CLD2 is the only detector -- no CLD3 symbol anywhere" \
   || bad "#16 CLD3 has come back: $strays"
 
-# --- 14. a log tag is EasyVoiceLogger.TAG, or "TTS" at AutoTTS's own sites --
-# AutoTTS logs under exactly two tags: "AutoTTS" everywhere (133 calls) and
-# "TTS" at six -- the three audio-focus lines, the focus request, and the two
-# notification-permission lines. Ours keeps the last two (the audio focus
-# request went on 2026-10-15). EasyVoiceLogger.TAG is our "AutoTTS". Any
-# OTHER literal is a mistake: `debug("TAG", ...)` shipped in localeFor and
-# variantFor, which put the string "TAG" in the log file the owner attaches
-# when reporting a problem. Comments are stripped so prose about tags is fine.
-badtags=$(sed 's://.*::' $KT/*.kt |
-          grep -oE 'EasyVoiceLogger\.[a-z]+\("[^"]*"' |
-          grep -oE '"[^"]*"$' | grep -v '^"TTS"$' | sort -u || true)
-[ -z "$badtags" ] \
-  && ok "#14 every log tag is EasyVoiceLogger.TAG or AutoTTS's \"TTS\"" \
-  || bad "#14 log call with a stray tag literal: $badtags"
+# --- 14. RETIRED WITH THE LOGGING (2026-12-24, owner: "remove all this logging")
+# It read "every log tag is EasyVoiceLogger.TAG or AutoTTS's TTS", and with no log
+# call left in the app its badtags list is empty for the only reason it could be:
+# there is nothing to check. A check that passes because its subject was deleted
+# is not coverage, so the check goes with the subject rather than passing quietly.
+# What replaces it: nothing, and that is recorded here rather than in a commit
+# message nobody reads. If logging comes back (Firebase, at the owner's word), a
+# tag check comes back with it.
 
 # --- 28. a client-describing flag must not outlive the client --------------
 # EngineWrapper carries fields that describe THE TextToSpeech OBJECT in `tts`
@@ -486,11 +479,22 @@ fail29=""
 # window and the check fails on a clean tree.
 svc=$(sed 's://.*::' $SERVICE | grep -v '^[[:space:]]*$')
 # every engine-construction catch marks the wrapper dead rather than leaving it at 0
-# -A2 because one of the two catches is a multi-line block, so the assignment is
-# not on the log line itself; grouping markers are stripped so the count is clean.
-inits=$(printf '%s\n' "$svc" | grep -c 'Error when initializing' || true)
-initsdead=$(printf '%s\n' "$svc" | grep -A2 'Error when initializing' | grep -c 'state = -1' || true)
-# (One site since 2026-09-23: startNextInitEngine, which now starts every engine at once.)
+# THE ANCHOR IS THE CATCH, NOT THE LINE IT WRITES (2026-12-24, the logging removal). This
+# used to count the message the catch logged ("Error when initializing"), so a tree that
+# stopped writing that line made the count 0 and the invariant went red about text rather
+# than about the behaviour - and a count of 0 also passed the "-ge 1" clause for the wrong
+# reason. The behaviour it was always about: a client that cannot be built leaves its
+# wrapper DEAD (-1), never at 0, where every recovery path ignores it. So count the catches
+# in the one function that builds clients and require EVERY one of them to mark its wrapper
+# dead, whatever it does or does not write.
+# (One construction site since 2026-10-01: startEngineClient builds every client; the walk
+# only decides the order.)
+initfn=$(printf '%s\n' "$svc" | sed -n '/fun startEngineClient/,/^    }$/p')
+# A BLOCK catch, not a one-line guard: "} catch (_: Throwable) {}" around a shutdown is not a
+# construction catch and does not have to mark anything. Requiring every BLOCK catch to mark its
+# wrapper dead is the fact: a client that could not be built leaves nothing selectable behind.
+inits=$(printf '%s\n' "$initfn" | grep -cE 'catch \([^)]*\) \{[[:space:]]*$' || true)
+initsdead=$(printf '%s\n' "$initfn" | awk '/catch \([^)]*\) \{[[:space:]]*$/ { at = NR } /state = -1/ { if (at && NR - at <= 4) { n++; at = 0 } } END { print n + 0 }')
 [ "$inits" -ge 1 ] && [ "$initsdead" = "$inits" ] || fail29="$fail29 construction-catch($initsdead/$inits marks state=-1);"
 # every startup init is bounded too: an onInit that never arrives would leave
 # that engine at state 0, invisible to every recovery path
@@ -969,7 +973,22 @@ printf '%s\n' "$code" | hasp 'w.failedBuilds++' || f39="$f39 a-failed-client-is-
 # `wrapper.answered`, and that `wedged` no longer refuses on its own.
 printf '%s\n' "$code" | hasp 'return wrapper.answered' || f39="$f39 the-guard-does-not-ask-whether-the-engine-answered;"
 printf '%s\n' "$code" | hasp 'if (wrapper.wedged) return true' && f39="$f39 a-cold-engine-is-refused-on-its-failed-builds;"
-printf '%s\n' "$code" | hasp 'the engine itself is wedged' || f39="$f39 the-wedged-engine-is-not-reported;"
+# THE WEDGED ENGINE IS REPORTED WHERE A USER HEARS IT (2026-12-24, the logging removal). This used to assert the
+# log line "the engine itself is wedged" - a sentence nobody but us ever read, and one the removal deletes. The
+# report itself still has to happen, and the place it happens is the engine's own row: the wedged branch marks the
+# engine unavailable, and VoiceRows turns that mark into a sentence from strings.xml. Both halves are checked,
+# because a mark nothing produces is a dead end and a sentence nothing maps is a string in a file.
+printf '%s\n' "$code" | sed -n '/if (w.failedBuilds >= FAILED_BUILDS_MAX/,/^            }$/p' | hasp 'navailable' \
+  || f39="$f39 the-wedged-engine-is-not-reported;"
+rows=$(cat $KT/VoiceRows.kt 2>/dev/null || true)
+printf '%s\n' "$rows" | hasp 'EngineFinder.unavailableEngine(row.pkg)' \
+  || f39="$f39 the-row-does-not-read-the-unavailable-mark;"
+# EVERY REASON HAS A SENTENCE. The reason names are the engine's own list of why it is unusable; a reason added
+# there and not answered in the row is a mark that reaches a user as nothing at all. Counted rather than named,
+# so a new reason (WHY_WEDGED, 2026-12-24) cannot be added without its sentence.
+whys=$(printf '%s\n' "$(cat $KT/EngineFinder.kt)" | grep -cE 'const val WHY_[A-Z_]+' || true)
+mapped=$(printf '%s\n' "$rows" | grep -cE 'EngineFinder\.WHY_[A-Z_]+ ->' || true)
+[ "$whys" -ge 1 ] && [ "$mapped" -ge "$whys" ] || f39="$f39 a-reason-has-no-sentence($mapped/$whys);"
 [ -z "$f39" ] \
   && ok "#39 nothing of ours holds another app's engine alive; a failed engine is replaced and then reported" \
   || bad "#39$f39"
@@ -1180,19 +1199,12 @@ printf '%s\n' "$vsa45" | hasp 'pendingTest?.cancel(); pendingTest = null' || f45
   && ok "#45 the Test waits for its engine on Voice setup, never on the synthesis thread" \
   || bad "#45$f45"
 
-# --- 46. the log file is set as the process starts (2026-12-11) -------------
-# Only the TTS service's onCreate set it, so in a process a SCREEN started every
-# line the screens logged was dropped and Share logs answered "No log file to
-# share" with logging on (reproduced on the JVM, Robolectric). App Startup's
-# SettingsPreload runs first in every process; init keeps a file already set.
-f46=""
-sed 's://.*::' "$KT/LangStore.kt" | sed -n '/^class SettingsPreload /,/^}/p' | hasp 'EasyVoiceLogger.init(context)' \
-  || f46="$f46 the-process-start-does-not-set-the-log-file;"
-sed 's://.*::' "$KT/EasyVoiceLogger.kt" | sed -n '/fun init(ctx: Context) {/,/^    }/p' | hasp 'if (logFile != null) return' \
-  || f46="$f46 init-does-not-keep-a-file-already-set;"
-[ -z "$f46" ] \
-  && ok "#46 the log file is set as the process starts, whichever component starts it" \
-  || bad "#46$f46"
+# --- 46. RETIRED: the log file is set as the process starts (logging removed) --
+# It asserted that App Startup's SettingsPreload set the log file before anything
+# else ran, because only the service's onCreate had set it and a screen-started
+# process dropped its lines. There is no log file to set any more (owner,
+# 2026-12-24), so the check goes with its subject rather than passing on a file
+# that no longer exists. If logging returns, this comes back with it.
 
 # --- 47. no engine is added to the pool before the startup walk (2026-12-15) --
 # AOSP's TextToSpeechService.onCreate loads the default language inside our
@@ -1488,7 +1500,11 @@ f57=""
 lv57=$(awk '/^    private fun loadVoiceImpl\(/{on=1} on&&/^    \/\/ THE CONFIGURED ENGINE IS NOT READY/{on=0} on' $SVC57)
 [ -n "$lv57" ] || f57="$f57 loadVoiceImpl-not-found;"
 printf '%s\n' "$lv57" | grep -v '^ *//' | hasp -E 'loggingOn|isLoggingEnabled' && f57="$f57 the-load-path-depends-on-logging;"
-grep -q '^            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null$' $SVC57 || f57="$f57 first-sound-timed-with-logging-off;"
+# THE STAMP IS UNCONDITIONAL SINCE THE LOGGING WENT (2026-12-24): the flag used to
+# decide whether a logged run measured anything, which made a logged run a
+# different program. It is allocated always now, with no reader - the latency
+# workstream owns the consumer (todo-01MAGHCW7P8SD78GTCAZMDC10N).
+grep -q '^            val firstSound = java.util.concurrent.atomic.AtomicLong()$' $SVC57 || f57="$f57 first-sound-not-stamped;"
 sp57=$(grep -n 'firstSound?.set(System.nanoTime())' $SVC57 | head -1 | cut -d: -f1)
 tk57=$(grep -n 'tts.speak(chunkText, TextToSpeech.QUEUE_FLUSH, params, expectedId)' $SVC57 | head -1 | cut -d: -f1)
 { [ -n "$sp57" ] && [ -n "$tk57" ] && [ $((tk57 - sp57)) = 1 ]; } || f57="$f57 first-sound-not-stamped-at-the-speak;"

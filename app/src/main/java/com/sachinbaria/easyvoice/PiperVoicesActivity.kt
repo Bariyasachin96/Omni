@@ -16,12 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -134,7 +134,6 @@ class PiperVoicesActivity : EvActivity() {
             focus.request()
             mp.prepareAsync()
         } catch (ex: Exception) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preview: " + ex.toString())
             if (player === mp) stopPreview() else try { mp.release() } catch (_: Exception) {}
             Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
         }

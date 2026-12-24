@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace as TraceLog
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -301,7 +300,6 @@ class InAppPlayer(threadName: String,
         // DEPTH AT EVERY OFFER AND EVERY TAKE (owner, 2026-12-24): "no sound" can
         // start here as easily as at the engine, and a queue that is full or empty
         // at the wrong moment says which.
-        TraceLog.event(TraceLog.AUDIO, "queue") { "delta=" + delta + " samples=" + queuedSamples }
     }
     private fun wakeProducers() {
         queueLock.lock()
@@ -485,11 +483,6 @@ class InAppPlayer(threadName: String,
         try {
             val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val minFrames = minBytes / 2
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "track " + rate + " Hz: platform minimum " + minBytes + " bytes (" + minFrames + " frames, " +
-                (if (minBytes > 0) minFrames.toLong() * 1000L / rate else -1L) + " ms); asked " +
-                bufferFrames(rate) + " frames (" + BUFFER_FLOOR_MS + " ms floor); the track holds " +
-                made.bufferCapacityInFrames + " frames (" + made.bufferCapacityInFrames.toLong() * 1000L / rate + " ms)")
         } catch (_: Throwable) {}
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try { startThreshold31(made, startThresholdFrames(rate)) } catch (_: Throwable) {}
@@ -562,7 +555,6 @@ class InAppPlayer(threadName: String,
             // A device that refuses the combination keeps the rate it was given
             // (trackFor's setPlaybackRate) and no pitch or speed change, which
             // is the state before this call rather than a wrong pitch.
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice rate/pitch/speed: " + ex.toString())
         }
     }
 
@@ -572,7 +564,6 @@ class InAppPlayer(threadName: String,
         try {
             val trackStart = nowNs()
             val t = trackFor(rate, item.attributes)
-            SynthTrace.span(item.id, "track", trackStart)
             synchronized(trackLock) {
                 if (dead(item)) return false
                 playingOrder = item.order
@@ -586,13 +577,11 @@ class InAppPlayer(threadName: String,
             trace = Trace(rate, t.bufferCapacityInFrames, t.underrunCount,
                 if (lastMarkerNs != 0L) nowNs() - lastMarkerNs else -1L)
             item.listener.onStart(item.id)
-            SynthTrace.at(item.id, "begin")
             return true
         } catch (ex: Throwable) {
             if (dead(item)) return false
             // Not stop(order): the utterance goes on (the chunk is retried on
             // another engine, and a later chunk may be this engine's again).
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
             dropTrackContent()
             broken.add(item)
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
@@ -625,10 +614,6 @@ class InAppPlayer(threadName: String,
                 if (dead(item)) { flushIfDead(); return }
                 val w0 = nowNs()
                 val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
-                if (n < 0) {
-                    // TraceLog, not Trace: this file has a private class of that name.
-                    TraceLog.warn(TraceLog.AUDIO, "write.failed") { "ret=" + n + " rate=" + trackRate }
-                }
                 if (tr != null) {
                     val w1 = nowNs()
                     val d = w1 - w0
@@ -636,7 +621,6 @@ class InAppPlayer(threadName: String,
                     if (d > tr.writeMaxNs) tr.writeMaxNs = d
                     val u = t.underrunCount
                     if (u > underrunsSeen) {
-                        TraceLog.warn(TraceLog.AUDIO, "underrun") { "count=" + u + " delta=" + (u - underrunsSeen) + " rate=" + trackRate }
                         tr.underruns += u - underrunsSeen
                         if (tr.firstUnderrunAtNs < 0 && tr.t0 != 0L) tr.firstUnderrunAtNs = w1 - tr.t0
                         underrunsSeen = u
@@ -650,7 +634,6 @@ class InAppPlayer(threadName: String,
             if (tr != null) tr.lastWriteEndNs = nowNs()
         } catch (ex: Throwable) {
             if (dead(item)) return
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
             dropTrackContent()
             broken.add(item)
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
@@ -695,7 +678,6 @@ class InAppPlayer(threadName: String,
             t.notificationMarkerPosition = playBase + playFrames
         } catch (ex: Throwable) {
             if (dead(item)) return
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback end: " + ex.toString())
             dropTrackContent()
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
         }
@@ -707,15 +689,6 @@ class InAppPlayer(threadName: String,
     private fun reportTrace(why: String) {
         val tr = trace ?: return
         trace = null
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-            "playback " + why + ": " + tr.rate + " Hz, buffer " + msOf(bufferNsOf(tr)) +
-            " (" + tr.capFrames + " frames); pieces " + tr.pieces + ", samples " + tr.samples +
-            "; producer gap max " + msOf(tr.gapMaxNs) + " (" + tr.gapsOverBuffer + " over the buffer)" +
-            "; write blocked " + msOf(tr.writeNs) + ", max " + msOf(tr.writeMaxNs) +
-            "; starved " + tr.starvedWindows + " windows, " + msOf(tr.starvedNs) + ", max " + msOf(tr.starvedMaxNs) +
-            "; dispatch max " + msOf(tr.dispatchMaxNs) +
-            "; underruns +" + tr.underruns + (if (tr.firstUnderrunAtNs >= 0) " first at " + msOf(tr.firstUnderrunAtNs) else "") +
-            (if (tr.sinceMarkerNs >= 0) "; " + msOf(tr.sinceMarkerNs) + " after the last chunk's end" else ""))
     }
 
     // On the play thread: whatever a stopped or taken-back chunk left on the

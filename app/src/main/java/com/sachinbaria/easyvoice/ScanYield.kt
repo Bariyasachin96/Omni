@@ -121,7 +121,6 @@ class ScanYield(
             val steps = synchronized(parked) { val list = parked.map { it.key to it.value }; parked.clear(); list }
             for ((scan, run) in steps) {
                 try { scan.step(run) } catch (ex: Throwable) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "parked scan step: " + ex.toString())
                 }
             }
         }

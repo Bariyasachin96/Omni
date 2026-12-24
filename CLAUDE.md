@@ -1,3 +1,30 @@
+# LOGGING AND TRACING ARE GONE (2026-12-24)
+
+Owner, verbatim: "I don't think we need logging for now. Whatever extra trace and
+logs you added, remove all of it, everything." Then, later the same day: "remove
+everything - all the useless stuff, the error log, all this logging, remove all of
+it. I don't want the logging option at all now. We'll integrate Firebase directly,
+that's a later thing."
+
+WHAT LEFT: `EasyVoiceLogger` and its file, rotation and Share path; the Advanced
+screen's logging switch and its Clear/Share buttons; the `logging_enabled` and
+`last_exit_logged` preferences; the whole `trace` package (`Trace`, `TraceLine`,
+`TraceSink`, `TraceEnv`, `TraceHooks`, `TraceCrash`), `SynthTrace` and
+`EasyVoiceApp` (whose own header said to delete it with them); the FileProvider
+that existed only for Share logs; invariant #14; `tools/verify/logger` and
+`tools/verify/playtrace` (both retired with a reason); and the native detector's
+`jWantLog` argument with its C++ log collection.
+
+WHAT STAYED AND WHY: the language memo now runs unconditionally (a logged run and
+a shipped run were two different programs); the engine's first-audio stamp stays
+with no reader, owned by the latency workstream
+(todo-01MAGHCW7P8SD78GTCAZMDC10N); the scan's read outcomes are now persisted in
+ScanMemory (`unread`, `bounds`) so `tools/ci/engine-scenarios.sh` asserts them
+from the app's own memory instead of from logcat.
+
+EVERY DATE-STAMPED ENTRY BELOW THAT DESCRIBES THE LOGGING IS HISTORY, NOT CURRENT
+STATE. They are kept because they record why the app behaves as it does.
+
 # EasyVoice — Claude Session Context
 
 ## Project Overview

@@ -1,5 +1,4 @@
 package com.sachinbaria.easyvoice
-import com.sachinbaria.easyvoice.trace.Trace
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -283,10 +282,6 @@ fun LabeledDropdown(
                             // "Items in a list" -- SegmentTick's own KDoc.
                             if (index != selectedIndex) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             // Which option was chosen, and which one it replaced.
-                            Trace.note(Trace.UI, "dropdown") {
-                                "name=" + label + " from=" + selectedIndex + " to=" + index +
-                                    " option=" + (options.getOrNull(index) ?: "-")
-                            }
                             onSelect(index); expanded = false
                         },
                         trailingIcon = {
@@ -400,7 +395,6 @@ fun ValueSlider(label: String, decrease: String, increase: String, value: Int, m
         // Every way the slider moves -- the two buttons, a drag, a TalkBack
         // scroll action -- comes through here, so this is one line per change
         // and it carries what it was measured against.
-        Trace.note(Trace.UI, "slider") { "name=" + label + " from=" + value + " to=" + next + " max=" + maxValue }
         onValue(next)
         Toast.makeText(context, resources.getString(R.string.slider_state, next, maxValue), Toast.LENGTH_SHORT).show()
     }

@@ -68,8 +68,7 @@ cat "$WORK/Player.kt" "$HERE/Driver.kt" > "$WORK/Check.kt"
 # by hand. The package line is stripped from the copy because this harness compiles in the default package:
 # with it, the object lands in com.sachinbaria.easyvoice and the lift cannot see it. tools/verify/runlang's
 # gen.py strips the same line from IsoCodes for the same reason.
-sed 's/^package com\.sachinbaria\.easyvoice$//' "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/SynthTrace.kt" > "$WORK/SynthTrace.kt"
-"$KOTLINC" "$ROOT/tools/verify/lib/trace-stub.kt" -nowarn -Xallow-pre-17-runtime-jdk "$WORK/Check.kt" "$WORK/SynthTrace.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
+"$KOTLINC" -nowarn -Xallow-pre-17-runtime-jdk "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # THE COMPILE GATE STOPS HERE (tools/check builds every harness with this set).
 # Without it the gate would run the whole measurement -- the fixture generator,

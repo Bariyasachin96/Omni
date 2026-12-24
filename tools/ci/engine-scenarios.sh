@@ -235,15 +235,28 @@ window_log() {
   local name=$1
   if [ -s "$OUT/logcat-$name.txt" ]; then cat "$OUT/logcat-$name.txt"; else adb logcat -d 2>/dev/null; fi
 }
+# THE ENGINES THE SCAN LISTED BUT COULD NOT READ, out of the app's own memory
+# (2026-12-24, logging removed). This used to grep the log for "Scan could not
+# read ", which meant the assertion went green the moment the app stopped writing
+# that line. It reads ScanMemory's own "unread" array now, so it is stronger in two
+# ways: it cannot be satisfied by the evidence being removed, and it catches the
+# scan that read nothing at all, which the log version could not.
 unread_pkgs() {
-  window_log "$1" | grep -a 'Scan could not read ' |
-    sed -E 's/.*Scan could not read ([^;]+);.*/\1/' | sed 's/ *$//' | sort -u
+  [ -s "$OUT/memory-$1.pb" ] || return 0
+  grep -a -o '"unread":\[[^]]*\]' "$OUT/memory-$1.pb" 2>/dev/null |
+    sed 's/^"unread":\[//; s/\]$//' | tr ',' '\n' | tr -d '"' |
+    sed 's/^ *//; s/ *$//' | sed '/^$/d' | sort -u
 }
 # THE ENGINE THE PLATFORM ACTUALLY BOUND US TO, when the app caught the fallback and said so (f7a6eab1 and
 # after). "bound[stub->google]" is the finding; the app's older line names it in words.
+# THE ENGINE THE PLATFORM ACTUALLY BOUND US TO, out of the app's own memory
+# (2026-12-24, logging removed). It used to grep the log; ScanMemory now persists
+# the binding outcome per engine, so the fact survives without a log line.
 bound_to() {
-  window_log "$1" | grep -a 'the platform bound this client to ' |
-    sed -E 's/.*bound this client to ([^ ]+) instead.*/\1/' | head -1
+  [ -s "$OUT/memory-$1.pb" ] || return 0
+  grep -a -o '"bounds":\[[^]]*\]' "$OUT/memory-$1.pb" 2>/dev/null |
+    sed 's/^"bounds":\[//; s/\]$//' |
+    sed -E 's/.*\["[^"]*","([^"]*)","bound"\].*/\1/' | grep -v '^\[' | head -1
 }
 short_pkg() {
   case "$1" in

@@ -33,6 +33,7 @@ object VoiceRows {
         val tail = when (why?.reason) {
             EngineFinder.WHY_SYSTEM -> context.getString(R.string.voice_engine_not_recognised, name)
             EngineFinder.WHY_BOUND -> context.getString(R.string.voice_engine_unavailable, name)
+            EngineFinder.WHY_WEDGED -> context.getString(R.string.voice_engine_wedged, name)
             else -> null
         }
         return if (tail == null) shown else shown + ". " + tail
