@@ -321,6 +321,9 @@ fun main() {
         expect("S31 an empty voice list releases the engine", s.stops.contains(A), "stops=${s.stops}")
         expect("S31 the binding is released", !s.engineServiceBinders.containsKey(A))
         expect("S31 the started flag is cleared", !s.engineServicesStarted.contains(A))
+        // AND IT IS NOT RESTORED (2026-12-24): his 1215 log shows the release deciding "no voices" and the very next
+        // line refreshing the client, which re-bound the same engine and defeated the release.
+        expect("S31 the engine is NOT restored", s.restores.isEmpty(), "restores=${s.restores}")
     }
     run {   // S31b: the same instance answering again is not released again
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
@@ -332,6 +335,7 @@ fun main() {
         // the guard is what leaves the binding alone: a release would remove it again
         expect("S31b the same engine is not released twice", s.engineServiceBinders[A] === instance,
             "binding=${s.engineServiceBinders[A]}")
+        expect("S31b and it is not restored either", s.restores.isEmpty(), "restores=${s.restores}")
     }
     run {   // S31c: a new instance is a new question
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())

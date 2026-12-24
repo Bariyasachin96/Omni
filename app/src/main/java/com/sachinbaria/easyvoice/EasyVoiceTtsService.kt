@@ -1114,13 +1114,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
         if (alreadyReleasedThisEngine(pkg)) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- and this is the engine instance we" +
-                " already let go of, so it is not released again: a connection is not its problem, it has no voices" +
-                " of its own to give")
+                " already let go of (binder " + System.identityHashCode(engineServiceBinders[pkg]) + "), so it is not" +
+                " released again: a connection is not its problem, it has no voices of its own to give")
             return false
         }
         val letGoOf = engineServiceBinders[pkg]
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it:" +
-            " its client, the service we started, and our binding, so the system can create the engine fresh")
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it" +
+            " (binder " + (letGoOf?.let { System.identityHashCode(it) } ?: "none") + "): its client, the service we" +
+            " started, and our binding, so the system can create the engine fresh")
         // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
         for (w in ArrayList(enginePool)) {
             if (w.rawPkg != pkg) continue
@@ -1314,10 +1315,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         voiceLoadLasting = false
                         return
                     }
+                    // AND THEN IT IS NOT RESTORED (2026-12-24, his 1215 log). The release decides "this engine
+                    // instance has no voices" and the very next line used to refresh it: clientIsDead -> restoreEngine
+                    // -> bindEngineKeepAlive on the SAME instance, which is the connection the release had just
+                    // dropped. That is how a release is defeated - his log shows the guard saying "not released
+                    // again" eight times over sixteen restores and no first sound from Google at all. So the
+                    // decision stands: the client is shut down and left, and the system gets its chance to build
+                    // a fresh engine. The next load asks again; if it answers, we speak.
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg +
-                        " setLanguage(" + locale + ") refused and the client lists NO voices at all -- a stale" +
-                        " client and a cold engine look identical here, so it is refreshed and asked again")
-                    clientIsDead(wrapper, "setLanguage refused and the client lists no voices")
+                        " setLanguage(" + locale + ") refused and the client lists NO voices at all -- the engine was" +
+                        " let go of and is NOT restored: rebuilding a client over the same connection is what" +
+                        " defeated the release, so this instance is left to the system")
+                    try { wrapper.stop(); wrapper.shutdown() } catch (_: Throwable) {}
+                    wrapper.tts = null; wrapper.forgetClientState()
+                    wrapper.state = -1
+                    wrapper.refusedLocale = locale.toString()
+                    wrapper.refusedLasting = false
+                    wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Throwable) { null }
+                    wrapper.refusedWhy = "released, not restored: setLanguage = " + result + ", " + engineSays
+                    voiceLoadLasting = false
                     return
                 }
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is connected and answering -- kept, not restored" +
@@ -2492,6 +2508,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         if (destroyed) return
+        // NOT INTO AN ENGINE THE RELEASE LET GO OF (2026-12-24). The release drops our client, the started service
+        // and our binding so the system can build the engine fresh. A restore that rebuilds at once takes the
+        // connection back and the engine is never fresh - his 1215 log is that loop: sixteen restores, eight
+        // "already let go of", zero sounds. While the instance is the one we released, nothing is rebuilt.
+        if (alreadyReleasedThisEngine(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- this is the" +
+                " engine instance the release let go of, and rebuilding it would take back the connection that was dropped")
+            return
+        }
         try {
             // NORMALISED, like every other pool lookup in this file (2026-09-16):
             // the keep-alive callbacks hand over the RAW name out of engineList.
