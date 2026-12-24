@@ -131,7 +131,13 @@ for neg in declare16000 paramsreset; do
     1)
       caught=$((caught + 1))
       echo "negative $neg failed as it must:"
-      grep -E '^(  |FAIL)' "$WORK/neg-$neg.log" | sed 's/^/  /' ;;
+      # A GREP THAT FINDS NOTHING MUST NOT END THE HARNESS (2026-12-24). Under `set -euo pipefail` this pipeline's
+      # status is grep's, and grep exits 1 when it matches nothing - so a negative whose log happened to print no
+      # indented line and no FAIL killed the script HERE, between printing "failed as it must:" and the verdict. That
+      # is exactly what CI showed: the last line of the run was "negative declare16000 failed as it must:" and no
+      # verdict followed. Locally the same negative printed lines, grep matched, and the script lived - which is why
+      # this never reproduced here. The listing is decoration; its absence is not a failure.
+      grep -E '^(  |FAIL)' "$WORK/neg-$neg.log" | sed 's/^/  /' || true ;;
     *)
       echo "NEGATIVE $neg: THE HARNESS ITSELF FAILED (exit $st), not the bug it models -- see $WORK/neg-$neg.log"
       sed -n '1,6p' "$WORK/neg-$neg.log" | sed 's/^/  /'
