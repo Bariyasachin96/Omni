@@ -108,5 +108,5 @@ internal object TraceHooks {
             " smallest_width_dp=" + config.smallestScreenWidthDp +
             " density_dpi=" + config.densityDpi +
             " font_scale=" + config.fontScale +
-            " locale=" + config.locales?.get(0)?.toString()
+            " locale=" + config.locales.get(0)?.toString()
 }

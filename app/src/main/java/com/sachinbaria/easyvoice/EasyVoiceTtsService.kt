@@ -4272,7 +4272,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // SynthesisRequest.speaker and .callingUid are NOT on the platform class at this project's
                 // compileSdk (they arrived later), so the caller is not on this line. Who called is logged
                 // elsewhere in this file; do not add these two back without raising compileSdk first.
-                " rate=" + request?.speechRate + " pitch=" + request?.pitch + " len=" + (request?.text?.length ?: -1)
+                // charSequenceText, not text: SynthesisRequest.text is deprecated and this compile has -Werror.
+                // The trace line only needs the length, and charSequenceText has been there since API 21. The
+                // app's own reading of the request elsewhere is untouched.
+                " rate=" + request?.speechRate + " pitch=" + request?.pitch + " len=" + (request?.charSequenceText?.length ?: -1)
         }
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
