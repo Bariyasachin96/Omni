@@ -429,11 +429,57 @@ class EasyVoiceTtsService : TextToSpeechService() {
         params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
             ?.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
     } catch (_: Throwable) { false }
+    // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24). It carried no
+    // contentIntent, so a tap did nothing at all: the one permanent piece of this
+    // app a user can see was the one piece they could not use to reach it. The same
+    // contentIntent was proposed independently by the accessibility audit
+    // (0002-fgs-notification-content-intent); this is the one patch that carries it,
+    // together with the two lines below.
+    //
+    // AND IT IS A DOOR THE APP OTHERWISE DOES NOT HAVE. App Standby puts an app the
+    // user has not interacted with into the "rare" bucket and, after 8 days on
+    // Android 13+, into "restricted" (developer.android.com/topic/performance/
+    // appstandby); in the rare bucket network access is disabled and jobs get 10
+    // minutes in a rolling 24 hours, and in the restricted bucket one job a day
+    // (power-details, "Resource limits based on app standby bucket"). One of the
+    // interactions that promotes an app back to "active" is "the user taps on a
+    // notification that your app sends", and that page says plainly that "if the
+    // users can't interact with app notifications, users are unable to trigger the
+    // app's promotion to the active bucket". A TTS engine is used without ever being
+    // opened, so 8 days of screen reading with the app never in front is this app's
+    // normal life. With no contentIntent the only route back to "active" is opening
+    // the app from the launcher, which is the one thing its users never do.
+    //
+    // The BAL change that the old comment in CLAUDE.md ("BAL restrictions extended
+    // to IntentSender") noted the app was clear of does not touch this one: a
+    // notification's contentIntent is the case BAL allows, because the user tapped
+    // it. FLAG_IMMUTABLE, as Announcements.kt:191 does. CATEGORY_SERVICE and
+    // setShowWhen(false) are what a permanent service notification is: not an
+    // event, so no timestamp. The Intent is fully qualified because that is how this
+    // file names it everywhere else.
+    //
+    // NO setForegroundServiceBehavior HERE, AND THAT IS A DECISION, not an
+    // omission. Android 12+ defers a foreground service's notification for 10 s by
+    // default and the flag exists to opt out, but a mediaPlayback service is
+    // already in the platform's always-immediate mask: AOSP
+    // services/core/java/com/android/server/am/ActiveServices.java, "Foreground
+    // service types that always get immediate notification display ... static final
+    // int FGS_IMMEDIATE_DISPLAY_MASK = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+    // | ..._PHONE_CALL | ..._CONNECTED_DEVICE | ..._MEDIA_PROJECTION". The flag
+    // would be a no-op that reads like a fix, which is the defect class this file
+    // has been bitten by before.
     private fun buildNotification(): Notification {
+        val open = android.content.Intent(this, MainActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val tap = android.app.PendingIntent.getActivity(this, 0, open,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
             .setContentTitle("Easy Voice active")
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setShowWhen(false)
+            .setContentIntent(tap)
             .build()
     }
     @Volatile private var foregroundStarted = false
