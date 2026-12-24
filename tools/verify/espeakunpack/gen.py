@@ -80,6 +80,13 @@ lifted = "\n\n".join(parts)
 #    parentheses, because a regex on [^)]* stops at the first one and left a stray ")".
 def drop_call(text, prefix, replacement):
     i = text.find(prefix)
+    # A REPLACEMENT THAT DOES NOT HAPPEN MUST NOT PASS QUIETLY (2026-12-24). This returned the text unchanged when the
+    # call was not there, so a renamed or moved native call would leave the REAL call in the lifted code: the harness
+    # would then call into the native bridge on the JVM and fail at run with something that says nothing about the
+    # cause. The call being gone is a fact about the app, and it is reported as one.
+    if i < 0:
+        sys.exit("gen.py: " + prefix + " is not in the lifted code any more - update this replacement and say what "
+                 "changed, rather than leaving the real call in place")
     while i >= 0:
         j = i + len(prefix)
         depth = 1
