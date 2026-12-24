@@ -194,12 +194,25 @@ object Trace {
             if (id != 0) body.append(" u=").append(id)
             if (fields.isNotEmpty()) body.append(' ').append(fields)
             val tag = component
-            when (priority) {
-                Log.ERROR -> Log.e(tag, body.toString())
-                Log.WARN -> Log.w(tag, body.toString())
-                Log.INFO -> Log.i(tag, body.toString())
-                else -> Log.d(tag, body.toString())
+            val text = body.toString()
+            val level = when (priority) {
+                Log.ERROR -> "E"
+                Log.WARN -> "W"
+                Log.INFO -> "I"
+                else -> "D"
             }
+            when (priority) {
+                Log.ERROR -> Log.e(tag, text)
+                Log.WARN -> Log.w(tag, text)
+                Log.INFO -> Log.i(tag, text)
+                else -> Log.d(tag, text)
+            }
+            // AND THE FILE (owner's 1231 log, 2026-12-24: the sink opened, the header was written, and not one
+            // event followed). This is the defect: when Timber was replaced by android.util.Log, TraceTree went
+            // with it, and TraceTree.log was the ONLY thing that handed a rendered line to TraceSink - so the
+            // events went to logcat and nowhere else. The file is EasyVoiceLogger's, one writer, one rotation,
+            // one Share, so the line goes through TraceSink to it exactly as it did before.
+            TraceSink.offer(TraceLine.Rec(System.currentTimeMillis(), level, tag, text))
         } catch (ex: Throwable) {
             // A trace line that throws would be the crash it was meant to explain.
             Log.e("Trace", "emit failed", ex)
