@@ -1336,8 +1336,13 @@ printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (status != 0)' \
   || f49="$f49 a-compile-that-refused-is-not-checked;"
 printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (made.length() != one.dictSize || *PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)' \
   || f49="$f49 a-dictionary-is-not-checked-against-the-manifest;"
-printf '%s\n' "$fl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-fetch-leaves-its-sources;"
-printf '%s\n' "$cl" | tr -d '\n' | hasp 'sources.deleteRecursively()' || f49="$f49 a-failed-compile-leaves-its-sources;"
+# SCOPED, NOT DIRECTORY-WIDE (2026-12-24). Both halves still clean up after themselves, and what they
+# delete is one language's own sources - never the whole dictsource directory, which took every other
+# language's sources with it and turned one failed fetch into a language that could not compile. The
+# check follows the app here because the rule itself changed; the old form asserted the directory-wide
+# delete and would now assert the defect.
+printf '%s\n' "$fl" | tr -d '\n' | hasp 'deleteOwnSources(dir, one)' || f49="$f49 a-failed-fetch-leaves-its-sources;"
+printf '%s\n' "$cl" | tr -d '\n' | hasp 'deleteOwnSources(dir, one)' || f49="$f49 a-failed-compile-leaves-its-sources;"
 # The marker is written only after the dictionary has been checked, so a language
 # that did not finish is never taken for one that did.
 printf '%s\n' "$cl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \

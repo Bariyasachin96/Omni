@@ -814,16 +814,16 @@ object PiperEngine {
             }
             return null
         } catch (ex: SetupReason) {
-            // Nothing half-installed: this attempt's sources go and no marker is written,
-            // so the next try starts from the first byte. The language file, when it did
-            // arrive, is a file the catalogue vouches for and is kept.
-            sources.deleteRecursively()
+            // NOTHING HALF-INSTALLED, AND NOTHING OF ANYONE ELSE'S (2026-12-24). This attempt's sources go
+            // and no marker is written, so the next try starts from the first byte; the language file, when
+            // it did arrive, is a file the catalogue vouches for and is kept. What used to go with them was
+            // the WHOLE dictsource directory - every other language's sources, fetched for languages that
+            // had nothing to do with this failure. One language's failed fetch could leave another language
+            // unable to compile, a multi-language outage out of a single error.
+            deleteOwnSources(dir, one)
             return ex.setup()
         } catch (ex: Exception) {
-            // Nothing half-installed: this attempt's sources go and no marker is written,
-            // so the next try starts from the first byte. The language file, when it did
-            // arrive, is a file the catalogue vouches for and is kept.
-            sources.deleteRecursively()
+            deleteOwnSources(dir, one)
             return Setup(SetupFailure.FETCH)
         }
     }
@@ -902,12 +902,16 @@ object PiperEngine {
             File(dir, "lang-" + one.code + ".ready").writeText(one.dictSha256)
             return null
         } catch (ex: SetupReason) {
-            sources.deleteRecursively()
+            // ONE LANGUAGE'S SOURCES, NOT EVERY LANGUAGE'S (2026-12-24): a refusal here used to empty the
+            // whole dictsource directory. This language's own sources do go, deliberately - they are the
+            // input the compiler just refused, and ready() answers false without a marker, so the retry
+            // re-fetches them and starts from bytes the catalogue vouches for rather than from those.
+            deleteOwnSources(dir, one)
             return ex.setup()
         } catch (ex: Exception) {
             // Nothing half-installed: the sources go and no marker is written, so the next
             // attempt compiles again. The files the fetch vouched for are kept.
-            sources.deleteRecursively()
+            deleteOwnSources(dir, one)
             return Setup(SetupFailure.ESPEAK_FAULT)
         }
     }
@@ -917,6 +921,18 @@ object PiperEngine {
     // thread may read that directory: the rename is what makes a reader see the old file or the
     // new one and never a partial. Writing in place would make the split unsafe, with no test
     // standing between the two.
+    // THE FILES A FAILED LANGUAGE MAY TAKE WITH IT: its own sources and their .part files, and nothing else.
+    // One definition used by both halves' failure paths, because the scope of a clean-up is the same question
+    // in both, and two answers to it is how the directory-wide delete happened in the first place.
+    private fun deleteOwnSources(dir: File, one: LanguageData) {
+        val sources = File(dir, "dictsource")
+        for (path in one.sources) {
+            val local = File(sources, path.substringAfterLast('/'))
+            local.delete()
+            File(local.parentFile, local.name + ".part").delete()
+        }
+    }
+
     private fun fetch(url: String, local: File, need: FileNeed) {
         local.parentFile?.mkdirs()
         val part = File(local.parentFile, local.name + ".part")
