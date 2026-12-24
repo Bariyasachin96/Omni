@@ -126,12 +126,23 @@ if [ "$ran" -eq 0 ]; then
   echo "nothing ran: the list matched no harness, which is a failure and not a pass" >&2
   exit 1
 fi
-echo "$((ran - ${#fails[@]})) of $ran harnesses ran green in $((SECONDS - started_all))s: $LIST"
+summary="$((ran - ${#fails[@]})) of $ran harnesses ran green in $((SECONDS - started_all))s"
+echo "$summary: $LIST"
+# THE COUNT GOES INTO THE ANNOTATION, ON EVERY RUN, PASS OR FAIL (2026-12-24). Two runs of this job were read as
+# "63 of 64 green" and "one red" from an annotation that lists failures only, and the difference between that and
+# the truth could not be settled without the log, which needs a token nobody here has. A summary line in the
+# annotation is a number anyone can read without asking.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::notice title=harness run: $summary::$summary (set=${EV_HARNESS_SET:-push}, timeout=${TIMEOUT}s)"
+fi
 if [ "$fail" != 0 ]; then
+  # ONE ANNOTATION PER HARNESS, NOT ONE CONCATENATED MESSAGE. The old form joined every failure into a single
+  # message and cut it at 3500 characters, so a run with enough reds would have silently lost the tail of the
+  # list - and a truncated list of failures reads exactly like a shorter list of failures.
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    msg=""
-    for f in "${fails[@]}"; do msg="${msg:+$msg$'\n'}$f"; done
-    echo "::error title=harness run: ${#fails[@]} of $ran did not pass::$(printf '%s' "$msg" | head -c 3500)"
+    for f in "${fails[@]}"; do
+      echo "::error title=harness run: $summary::$f"
+    done
   fi
   exit 1
 fi
