@@ -44,6 +44,14 @@ FUNS = ["loadVoice", "setLanguageFailed", "setVoiceFailed", "clientIsDead", "cli
         "loadVoiceOriginal", "loadVoiceDedicated"] + ([] if PARSED else ["voiceEntries"]) + ["parseVoiceNameAsLocale", "parseVoiceNameAsLocaleUncached",
         "isSameEnginePkg", "normPkg", "nullableIso3", "nullableIso3Country", "localeIso3", "localeMatches", "localeMatchesParams",
         "languageDiffersFromParams"]
+# voicesOf IS LIFTED WHEN THE APP HAS IT (2026-12-24, patch 08): one helper that reads an engine's voice list once
+# per load for the callers that used to read it themselves. Lifted, not stubbed - a stub is a second opinion about
+# what it returns, and this one returns Set<Voice>?. Conditional so this file also works on a tree without it.
+if "fun voicesOf(" in text: FUNS.append("voicesOf")
+# clientIsDead now hands the utterance back through onEngineProcessGone (2026-12-24, patch 08-15). It is a
+# STAND-IN here, not a lift: lifting it drags in retryOnEngineDeath and the retry path, which is another
+# harness's subject, and what this one measures is clientIsDead's decision, not the hand-over.
+
 body = "\n".join(fun(n) for n in FUNS) + "\n" + cls("VoiceEntry") + "\n" + cls("EngineWrapper")
 
 

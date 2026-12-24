@@ -51,6 +51,10 @@ def stmt(start, nlines):
 FUNS = ["setLanguageFailed", "clientIsDead", "clientListsNoVoices", "engineGoneForGood", "engineUpAndAnswering",
         "failureIsLasting", "mayMoveSetting", "switchToAlternative", "wrapperFor", "normPkg",
         "isSameEnginePkg", "walkPending", "appEngineUsable", "findAppBackup"]
+# voicesOf IS LIFTED WHEN THE APP HAS IT (2026-12-24, patch 08): one helper that reads an engine's voice list once
+# per load for the callers that used to read it themselves. Lifted, not stubbed - a stub is a second opinion about
+# what it returns, and this one returns Set<Voice>?. Conditional so this file also works on a tree without it.
+if "fun voicesOf(" in text: FUNS.append("voicesOf")
 body = "\n".join(fun(n) for n in FUNS)
 
 # THE RELEASE IS LIFTED HERE, NOT STOOD IN FOR (2026-12-24). This is the harness whose subject is the refusal and
@@ -61,6 +65,10 @@ body = body + "\n" + fun("releaseHeldEngine") + "\n" + fun("releasedEngineRefuse
 body = body + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()'
 body = body.replace("stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))", "stopService(pkg)")
 
+# THE PLATFORM VOICE NAME, AS THE OTHER HARNESSES DO IT (2026-12-24): the lifted voicesOf is typed
+# Set<android.speech.tts.Voice>?, and this harness declares its own Voice. Without this the lift names a type the
+# file does not have and the lambda over the list cannot be typed.
+body = body.replace("android.speech.tts.Voice", "Voice")
 body = body.replace("private fun", "fun").replace("LangStore.AppLangVoice", "AppVoice")
 sites = """
     // onLoadLanguage, after its load failed

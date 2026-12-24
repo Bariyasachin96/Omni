@@ -136,6 +136,11 @@ object LangStore {
 }
 
 class Svc(val engines: List<FakeEngine>) {
+    //NOT-MODELLED: onEngineProcessGone -- a recorder standing in for the utterance hand-over: it proves the call
+    // happened, never that the state changed. clientIsDead's decision is what this harness measures.
+    fun onEngineProcessGone(pkg: String) { events.add("process gone " + pkg) }
+    // the engine whose sentence is playing (2026-12-24): onEngineProcessGone reads it, and the lift needs it
+    var speakingPkg: String? = null
     // releaseHeldEngine (2026-12-24): the app lets go of an engine that answered with an empty voice list, so
     // the system can build it fresh. It touches SystemClock, stopService and unbindService, none of which exist
     // here, and the lifted code branches on its answer. The stand-in records the call and answers what the

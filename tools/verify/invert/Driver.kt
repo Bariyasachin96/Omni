@@ -52,6 +52,10 @@ const val C = "com.other.tts"
 const val SELF = "com.sachinbaria.easyvoice"
 
 class Svc {
+    //NOT-MODELLED: onEngineProcessGone -- a recorder standing in for the utterance hand-over: it proves the call
+    // happened, never that the state changed. clientIsDead's decision is what this harness measures.
+    val processGone = ArrayList<String>()
+    fun onEngineProcessGone(pkg: String) { processGone.add(pkg) }
     val FAIL_AWAY = 0
     val FAIL_LOAD = 1
     val FAIL_SPEAK = 2
@@ -108,6 +112,11 @@ class Svc {
         // the tree; restore's was lifted onto the app's real class today for exactly this reason, and this
         // one should follow it. The budget fields it also carried are deleted: the owner had the budget
         // removed from the app at 21:35, so a fake that keeps one describes a tree that no longer exists.
+        // voicesOf CACHES THE READ PER LOAD (2026-12-24): the lifted helper reads these two, so the hand-written
+        // wrapper carries them. Without them the lift is an unresolved reference, which is how this harness went red
+        // on 4cad28d1.
+        var loadVoices: MutableSet<Voice>? = null
+        var loadVoicesRead = false
         @Volatile var voicesSeen: Boolean = false
         // A CLIENT HAS BEEN BUILT SINCE THE RELEASE (2026-12-24): the release's own answer, and the only thing
         // that may refuse the next rebuild. See releasedEngineRefusesRebuild.
@@ -173,6 +182,12 @@ val HIN = Locale("hi", "IN")
 fun Svc.notReady() { voiceLoadFailed = false; voiceLoadLasting = false; voiceLoadFailed = true }
 // the load's setLanguage failed with `result`
 fun Svc.refused(w: Svc.EngineWrapper, result: Int?, keepFlags: Boolean = false) {
+    // A NEW LOAD, A NEW ANSWER (2026-12-24): the app clears the per-load voice cache at the start of EVERY load
+    // (loadVoice, loadVoiceImpl, setLanguage - lines 746, 1650 and 2015 of the service). This harness models the
+    // load itself, so it clears it here: without that, the second refusal in S30 read the list the FIRST refusal
+    // had cached and reported "lasting" for a language the engine had since gained - a failure about the harness's
+    // model, not about the app.
+    w.loadVoicesRead = false; w.loadVoices = null
     if (!keepFlags) { voiceLoadFailed = false; voiceLoadLasting = false }
     setLanguageFailed(w, HIN, result)
 }
