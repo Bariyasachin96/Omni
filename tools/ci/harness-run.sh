@@ -53,10 +53,24 @@ fail=0
 ran=0
 fails=()
 # THE LIST IS PART OF THE RECORD (2026-12-24). A green run that does not say what it ran is a green that could
-# be one harness or ten, and the next person extending the list has nothing to go on. So the list, the
-# per-harness timeout and each harness's own time are printed whether the job passes or fails.
+# be one harness or ten, and the next person extending the list has nothing to go on. So the SET it took, the
+# COUNT it is about to run, the list itself and the per-harness timeout are printed whether it passes or fails.
 started_all=$SECONDS
-echo "harness run: $LIST (per-harness timeout ${TIMEOUT}s)"
+set_names=$(printf '%s\n' $LIST | grep -c . )
+echo "harness run: set=${EV_HARNESS_SET:-push} count=${set_names} timeout=${TIMEOUT}s"
+echo "harness list: $LIST"
+
+# DID IT RUN AT ALL (2026-12-24). A harness that cannot build its own tools has NOT failed an assertion, and the
+# two must not read the same: on the first full run a bootstrap miss reported as "FAIL run" would teach everyone
+# that the gate is broken, which is how a gate stops being read. Checked once, before anything runs, because the
+# cause is shared by every harness in the list.
+KOTLINC_BIN=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+if [ ! -x "$KOTLINC_BIN" ]; then
+  msg="the harnesses' own tools are not installed: $KOTLINC_BIN is missing (run tools/bootstrap.sh --harness-tools). Nothing ran; this is not a harness failure."
+  echo "NOT RUN: $msg" >&2
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error title=harness run: nothing ran::$msg"; fi
+  exit 2
+fi
 for h in $LIST; do
   r="tools/verify/$h/run.sh"
   if [ ! -f "$r" ]; then
@@ -78,8 +92,24 @@ for h in $LIST; do
       # the line that says why, not the harness's own noise - the same rule the compile gate follows
       why=$(printf '%s\n' "$out" | grep -m1 -E 'FAIL|DIFF|differ [1-9]|Error:|Exception|did not compile' ||
             printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1)
-      fails+=("$h: $why")
-      echo "FAIL run     $h after $((SECONDS - started))s"
+      # DID NOT RUN IS NOT DID NOT PASS (2026-12-24), DECIDED BY MECHANISM RATHER THAN BY WORDS. This first
+      # classified by grepping the output for "did not compile" and friends, which is the same defect as every
+      # source check we removed today: a genuine assertion failure that mentions a missing file would have been
+      # reported as infrastructure, and a build failure that words itself differently as a real red. So ask the
+      # question directly - every run.sh already stops after its build under EV_COMPILE_ONLY=1, which is exactly
+      # what the compile job uses. Build fails: nothing was measured. Build passes and the run still fails: the
+      # assertion failed. It costs nothing on a green run because it only runs when something is already red, and
+      # its result goes into the annotation so the label is evidence rather than a verdict.
+      build_out=$(EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" 2>&1)
+      build_rc=$?
+      if [ "$build_rc" -ne 0 ]; then
+        fails+=("$h: DID NOT RUN (its own build failed, so nothing was measured): $why")
+        echo "NOT RUN      $h after $((SECONDS - started))s: its build failed"
+        printf '%s\n' "$build_out" | tail -5
+      else
+        fails+=("$h: FAILED (assertion; it built, then failed): $why")
+        echo "FAIL run     $h after $((SECONDS - started))s"
+      fi
       printf '%s\n' "$out" | tail -20
     fi
   fi
