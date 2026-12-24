@@ -343,6 +343,17 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci/gradle-retry.sh :app:compileDebugAndroidTestKotlin --console=plain
 
+      # THE JNI BINDING IS CHECKED WHERE THE CLASSES IT READS EXIST (2026-12-24). registernatives reads the app's
+      # COMPILED debug classes out of app/build/intermediates and rebuilds the core plus CLD2 into a library whose
+      # only exported symbol is JNI_OnLoad, so every call in it can succeed only through RegisterNatives. On a
+      # harness runner there is no Gradle build and it exits 2 with "no compiled EasyVoiceTtsService.class", which
+      # reads as a red about the app when it is a red about the runner. Its own header names this workflow as the
+      # place it belongs, so it left the push set (tools/ci/harness-run.sh records the reason there) and runs here:
+      # after the compile that produces the classes, after the CLD2 clone it builds against, before anything is signed.
+      - name: Every JNI entry point RegisterNatives binds is declared in the compiled class
+        timeout-minutes: 10
+        run: bash tools/verify/registernatives/run.sh
+
       # THE OWNER'S RELEASE KEY (2026-10-14: "aage se ... sabhi file ko naya wala
       # keyStore se"): alias sachin, CN=Sachin Baria, certificate SHA-256
       # 1E:37:9A:EF:...:E0:B6:81:9B. It lives here, as the previous key did, not
