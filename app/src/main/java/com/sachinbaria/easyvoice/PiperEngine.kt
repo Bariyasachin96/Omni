@@ -385,30 +385,27 @@ object PiperEngine {
             val decoderFile = PiperVoices.decoderFile(ctx, key)
             val enc = arrayOfNulls<OrtSession>(1)
             val dec = arrayOfNulls<OrtSession>(1)
-            val encMs = longArrayOf(-1L)
-            val decMs = longArrayOf(-1L)
-            val failed = arrayOfNulls<Throwable>(1)
-            val encoderThread = Thread({
-                val t = System.nanoTime()
-                try {
-                    enc[0] = createSession(encoderFile, speakingThreads())
-                    encMs[0] = (System.nanoTime() - t) / 1_000_000L
-                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
-            }, "EasyVoicePiperEncoder")
-            val decoderThread = Thread({
-                val t = System.nanoTime()
-                try {
-                    dec[0] = createSession(decoderFile, speakingThreads(), keepWorkingMemory = true)
-                    decMs[0] = (System.nanoTime() - t) / 1_000_000L
-                } catch (ex: Throwable) { synchronized(failed) { if (failed[0] == null) failed[0] = ex } }
-            }, "EasyVoicePiperDecoder")
-            val wallStart = System.nanoTime()
-            encoderThread.start()
-            decoderThread.start()
-            encoderThread.join()
-            decoderThread.join()
-            val wallMs = (System.nanoTime() - wallStart) / 1_000_000L
-            val problem = synchronized(failed) { failed[0] }
+            // THE TWO HALVES ARE STILL OPENED TOGETHER; THE FUTURES CARRY THE FAILURE AND THE WAIT
+            // (2026-12-24). Same two loads in parallel, same files, same options, same threads.
+            // Two things change, and both are about what happens when one of them fails or the
+            // caller is interrupted: the failure is the future's instead of a Throwable cell under
+            // a lock, and the wait is join(), which is not interruptible. The old join() was: an
+            // interrupt threw out of here with one session already made and nobody left to close
+            // it, and a session is 20-140 MB resident. Now the load finishes and is handed back,
+            // and the caller's own isStopped / dead(request) checks are what stop the utterance,
+            // exactly as before. tools/verify/pipersplitload drives this block with a fake
+            // createSession: both succeed, either one fails, both fail, and an interrupt.
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
+                Thread(r, "EasyVoicePiperLoad").apply { isDaemon = true }
+            }
+            val encFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+                { createSession(encoderFile, speakingThreads()) }, pool)
+            val decFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+                { createSession(decoderFile, speakingThreads(), keepWorkingMemory = true) }, pool)
+            var problem: Throwable? = null
+            try { enc[0] = encFuture.join() } catch (ex: java.util.concurrent.CompletionException) { problem = ex.cause ?: ex }
+            try { dec[0] = decFuture.join() } catch (ex: java.util.concurrent.CompletionException) { if (problem == null) problem = ex.cause ?: ex }
+            pool.shutdown()
             if (problem != null) {
                 try { enc[0]?.close() } catch (_: Throwable) {}
                 try { dec[0]?.close() } catch (_: Throwable) {}
