@@ -89,9 +89,16 @@ for h in $LIST; do
       fails+=("$h: did not finish inside ${TIMEOUT}s")
       echo "FAIL timeout $h (${TIMEOUT}s)"
     else
-      # the line that says why, not the harness's own noise - the same rule the compile gate follows
-      why=$(printf '%s\n' "$out" | grep -m1 -E 'FAIL|DIFF|differ [1-9]|Error:|Exception|did not compile' ||
-            printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1)
+      # THE HARNESS'S OWN VERDICT LINE, NOT THE FIRST LINE THAT HAPPENS TO SAY FAIL (2026-12-24). A harness with a
+      # negative control prints FAIL lines on a GREEN run - that is the control proving itself - and quoting the
+      # first one told a reader nothing: audioemit's annotation read "negative declare16000 failed as it must:" as
+      # though that were the failure. So a harness states its own verdict on one line, prefixed HARNESS VERDICT:,
+      # and this quotes that line. A harness that fails without one is reported as having said nothing, which is
+      # itself the finding rather than a guess from its text.
+      why=$(printf '%s\n' "$out" | grep -m1 '^HARNESS VERDICT:' || true)
+      if [ -z "$why" ]; then
+        why="(the harness printed no HARNESS VERDICT line, so its own reason is not recorded)"
+      fi
       # DID NOT RUN IS NOT DID NOT PASS (2026-12-24), DECIDED BY MECHANISM RATHER THAN BY WORDS. This first
       # classified by grepping the output for "did not compile" and friends, which is the same defect as every
       # source check we removed today: a genuine assertion failure that mentions a missing file would have been

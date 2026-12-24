@@ -115,17 +115,21 @@ print("yes" if any(i.get("tracks") == 1 and i["dataRate"] != i["createdRate"]
                    for c in d if "items" in c for i in c["items"]) else "no")
 PY
 }
+caught=0; notapplicable=0; cannotsee=0
 for neg in declare16000 paramsreset; do
   st=0; run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1 || st=$?
   case "$st" in
     0)
       if [ "$neg" = paramsreset ] && [ "$(reuses "$neg")" = no ]; then
+        notapplicable=$((notapplicable + 1))
         echo "negative paramsreset: this tree reuses no track for another rate, so the bug it models cannot exist here"
       else
+        cannotsee=$((cannotsee + 1))
         echo "NEGATIVE $neg PASSED: the harness cannot see this bug"
         status=1
       fi ;;
     1)
+      caught=$((caught + 1))
       echo "negative $neg failed as it must:"
       grep -E '^(  |FAIL)' "$WORK/neg-$neg.log" | sed 's/^/  /' ;;
     *)
@@ -134,4 +138,13 @@ for neg in declare16000 paramsreset; do
       status=1 ;;
   esac
 done
+# THE VERDICT, ON ONE LINE, AND LAST (2026-12-24). Everything above prints FAIL lines ON A GREEN RUN, because a
+# negative control proves itself by failing: the run's own CI annotation quoted "negative declare16000 failed as
+# it must:" as if it were the failure, and told the reader nothing. So the harness states its own verdict, on one
+# line, in a form a machine can find: tools/ci/harness-run.sh quotes THIS line and nothing else.
+if [ "$status" -eq 0 ]; then
+  echo "HARNESS VERDICT: PASS audioemit negatives-caught=$caught not-applicable=$notapplicable"
+else
+  echo "HARNESS VERDICT: FAIL audioemit negatives-caught=$caught not-applicable=$notapplicable cannot-see=$cannotsee"
+fi
 exit $status
