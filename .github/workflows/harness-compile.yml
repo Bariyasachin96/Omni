@@ -35,6 +35,12 @@ on:
       - 'tools/ci/espeak.sh'
       - '.github/workflows/harness-compile.yml'
   workflow_dispatch:
+  # THE NIGHTLY SET (2026-12-24): the harnesses too slow or not yet measured for every push. A scheduled workflow
+  # run, not a cron inside a job, because a failed workflow run sends GitHub's "Run failed:" mail to the repository
+  # owner - that is what makes a nightly red reach a person without anyone deciding to look. If this ever stops
+  # mailing, the gate has gone dark and that is worth a message of its own.
+  schedule:
+    - cron: '43 20 * * *'
 
 permissions:
   contents: read
@@ -101,7 +107,9 @@ jobs:
   # models or an emulator would make this job depend on those. That is why the list is short.
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45, not 30: the push set is about 15 minutes of measured harness time plus each one's own build, and a job
+    # that runs out of time reports "cancelled", which reads as nothing rather than as a failure.
+    timeout-minutes: 45
     steps:
       # fetch-depth: 0 for the same reason as the compile job: harnesses read old commits of the app's own source.
       - uses: actions/checkout@v7
@@ -115,4 +123,8 @@ jobs:
       - name: the harnesses' tools, from the version catalog
         run: bash tools/bootstrap.sh --harness-tools
       - name: run the harnesses on the list
+        env:
+          # push: everything measured under 60 s. schedule: the slow and the unmeasured. Both are printed by the
+          # script whether the job passes or fails, so a green always says what it ran.
+          EV_HARNESS_SET: ${{ github.event_name == 'schedule' && 'nightly' || 'push' }}
         run: bash tools/ci/harness-run.sh

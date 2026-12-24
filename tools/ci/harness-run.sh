@@ -29,7 +29,25 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
-LIST=${EV_HARNESS_LIST:-"persist voicenow"}
+# THE WHOLE LAYER RUNS, NOT TWO OF IT (2026-12-24). Until today this default was "persist voicenow": two of
+# seventy-four harnesses executed their assertions on a push and the other seventy-two were only compiled, which
+# made the harness layer a gate that reported a state it was not in. The list below is the measured one - every
+# harness whose measured runtime is under 60 s, from the matrix taken on 0c382d67 (tools/verify's own run.sh as
+# the unit, 63 harnesses, 891 s of work in total). Everything not named here runs in the NIGHTLY set, and a
+# harness joins the push list only when someone has measured it and written the number down.
+#
+#   push     every harness measured under 60 s (63) plus persist (40 s, measured earlier) - about 15 minutes
+#   nightly  the slow and the unmeasured: fgquery 76 s, piper 96 s, voicenow 77 s, and the ones with no measured
+#            runtime yet (playerstress, segmenter, smartnumber, ttslatency), because an unmeasured harness on the
+#            push list is how a 20-minute job becomes an hour nobody watches
+#   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
+#   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
+PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew ortreduced persist phoneroute piperfiles playtrace readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily sender settingsread sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+NIGHTLY_SET="fgquery piper voicenow playerstress segmenter smartnumber ttslatency"
+case "${EV_HARNESS_SET:-push}" in
+  nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
+  *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
+esac
 TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
