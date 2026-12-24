@@ -30,6 +30,7 @@ compile() {
   fi
   echo "$obj"
 }
+if [ -z "$LOG" ]; then LOG=--stress; NO_LOG=1; fi   # see the note below: no argument is the self-contained corpus
 if [ "$LOG" = "--onecall" ]; then
   # The corpus: stress.txt, plus every text the segmenter proof uses.
   mkdir -p "$WORK"; CORPUS="$WORK/onecall.txt"
@@ -56,10 +57,13 @@ g++ -c ${EV_CXXFLAGS:--O2} -std=c++17 -w $INC -o "$WORK/obj/main.o" "$HERE/main.
 g++ -o "$WORK/probe" "$WORK/obj/main.o" $objs -L"$JH/lib/server" -ljvm -lpthread -Wl,-rpath,"$JH/lib/server"
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
-# THE LOG IS CHECKED AFTER THE BUILD, not before it (2026-12-23): the probe compiles
-# without one, and a usage line above the compile made the compile gate fail on a
-# harness that builds perfectly well.
-[ -n "$LOG" ] || { echo "usage: run.sh <auto_tts.log> | run.sh --stress [file]" >&2; exit 1; }
+# NO LOG MEANS THE MODE THAT NEEDS NO LOG (2026-12-24). This used to exit with a usage line, which made a push run
+# red for an input the harness can supply itself: --stress is its own corpus. A harness with a required input and no
+# way to get it is a prompt, not a check - and a set that runs it every push turns that prompt into a red nobody can
+# act on. The log replay is still there for whoever has a log: pass its path.
+if [ -n "${NO_LOG:-}" ]; then
+  echo "no log given: running the stress corpus (the mode that needs no input), not a log replay"
+fi
 
 if [ "$LOG" = "--onecall" ]; then exec "$WORK/probe" --onecall "$CORPUS"; fi
 if [ -n "$CASES" ]; then "$WORK/probe" "$CASES"; else "$WORK/probe" --stress "$STRESS"; fi
