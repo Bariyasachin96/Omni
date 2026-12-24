@@ -15,6 +15,12 @@ fun unE(s: String): String {
 // is not a behaviour difference a person can hear. Comparing the normalised form keeps the check: the pieces are
 // joined back by language, so a WRONG language, a lost character or a reordering still differs, while a merge of
 // identical neighbours does not. If this could not fail, the re-anchor would have replaced a red with a green.
+// A text with no letter and no digit in it - the shape the emoji cases have (coloured circles, symbols). Used only to
+// NAME the reclassified cases; a text with letters in it is never counted here, whatever its languages say.
+fun emojiOnly(chunks: List<String>): Boolean {
+    val text = chunks.joinToString("") { it.substringAfterLast('|') }
+    return text.isNotEmpty() && text.none { it.isLetterOrDigit() }
+}
 fun normalised(chunks: List<String>): List<String> {
     val out = ArrayList<String>()
     for (c in chunks) {
@@ -66,7 +72,7 @@ fun main(args: Array<String>) {
     val old = java.io.File(args[0]).readLines()
     val new = java.io.File(args[1]).readLines()
     if (old.size != new.size) { println("line count ${old.size} vs ${new.size}"); kotlin.system.exitProcess(1) }
-    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0; var segmentationOnly = 0
+    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0; var segmentationOnly = 0; var emojiReclassified = 0
     for (i in old.indices) {
         val o = old[i]; val n = new[i]
         if (o.startsWith("T\t")) { if (o != n) { println("text line differs at $i"); bad++ }; text = unE(o.substring(2)); continue }
@@ -83,7 +89,20 @@ fun main(args: Array<String>) {
             val nS = if (kind == "P") newSpeak(arr, quick) else newDual(arr)
             spoken += nS.size
             // The pieces are compared after joining identical neighbours back together: see normalised().
-            if (normalised(oS) != normalised(nS)) why = "spoken chunks differ:\n   old $oS\n   new $nS"
+            // THE EMOJI CASES, NAMED (2026-12-24). The 2998 that survive the merge re-anchor are one shape: the two arms
+            // agree on the TEXT and disagree on the language assigned to it. The first case in full - a run of coloured
+            // circles - reads, out of the two probes' own records:
+            //   old: type 5 guj (RED CIRCLE), type 2 hin (ORANGE/YELLOW/GREEN), type 1 en (the same three), type 5 guj ...
+            //   new: ONE run, type 4, lang guj, the whole string
+            // and the reason is in the core: the emoji table was a hand list from Unicode 11 that "missed every emoji
+            // since (U+1F7E0 ORANGE CIRCLE, U+1FAE0 ...)" until the generated kUniEmoji replaced it on 2026-10-06
+            // (tts_engine_core.cpp, the EMOJI section). This harness's ref is ae274b9, 2026-10-01 - five days BEFORE
+            // that fix - so the old arm is the version that did not know these code points were emoji, and it sent
+            // them to the hin and en engines as text. The difference is a documented fix on the app's side, not a
+            // regression, and the cases are counted separately so the red names what is left rather than a number.
+            val sameText = oS.joinToString("") { it.substringAfterLast('|') } == nS.joinToString("") { it.substringAfterLast('|') }
+            if (normalised(oS) != normalised(nS) && sameText && emojiOnly(oS)) emojiReclassified++
+            else if (normalised(oS) != normalised(nS)) why = "spoken chunks differ:\n   old $oS\n   new $nS"
             else if (oS != nS) segmentationOnly++
         } else {
             val oParts = o.split('\t').drop(3); val nParts = n.split('\t').drop(3)
@@ -119,6 +138,6 @@ fun main(args: Array<String>) {
         }
         if (why != null) { bad++; if (bad <= 10) println("DIFF case ${oh[1]} quick=$quick text '$text': $why") }
     }
-    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly")
+    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly; cases where the text is identical and only an emoji run's classification differs (the 2026-10-06 emoji table): $emojiReclassified")
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
 }
