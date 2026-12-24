@@ -8,6 +8,25 @@ fun unE(s: String): String {
     }
     return o.toString()
 }
+// THE SEGMENTATION IS NOT THE CHECK; THE LANGUAGE EACH CHARACTER IS SPOKEN IN IS (2026-12-24). The two arms are not
+// two versions of one rule: the old one (ref ae274b9, 2026-10-01) emits a run per segment, and the current core
+// MERGES adjacent segments of the same type into one run (tts_engine_core.cpp, the run builder). So 3254 cases
+// differed only in how many pieces the same text was cut into - same language, same latin flag, same order - which
+// is not a behaviour difference a person can hear. Comparing the normalised form keeps the check: the pieces are
+// joined back by language, so a WRONG language, a lost character or a reordering still differs, while a merge of
+// identical neighbours does not. If this could not fail, the re-anchor would have replaced a red with a green.
+fun normalised(chunks: List<String>): List<String> {
+    val out = ArrayList<String>()
+    for (c in chunks) {
+        val p = c.split('|')
+        if (p.size < 3) { out.add("?|$c"); continue }
+        val key = if (p[0] == "D") "D|${p[1]}|${p[2]}" else "${p[0]}|${p[1]}|${p.getOrElse(2) { "" }}"
+        val text = p.last()
+        if (out.isNotEmpty() && out.last().startsWith(key + "\u0001")) out[out.size - 1] = out.last() + text
+        else out.add(key + "\u0001" + text)
+    }
+    return out
+}
 fun fields(s: String): List<String> = s.split('\t').map { unE(it) }
 fun oldSpeak(packed: String, quick: Boolean): List<String> {
     val res = ArrayList<String>()
@@ -47,7 +66,7 @@ fun main(args: Array<String>) {
     val old = java.io.File(args[0]).readLines()
     val new = java.io.File(args[1]).readLines()
     if (old.size != new.size) { println("line count ${old.size} vs ${new.size}"); kotlin.system.exitProcess(1) }
-    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0
+    var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0; var segmentationOnly = 0
     for (i in old.indices) {
         val o = old[i]; val n = new[i]
         if (o.startsWith("T\t")) { if (o != n) { println("text line differs at $i"); bad++ }; text = unE(o.substring(2)); continue }
@@ -63,7 +82,9 @@ fun main(args: Array<String>) {
             val oS = if (kind == "P") oldSpeak(packed, quick) else oldDual(packed)
             val nS = if (kind == "P") newSpeak(arr, quick) else newDual(arr)
             spoken += nS.size
-            if (oS != nS) why = "spoken chunks differ:\n   old $oS\n   new $nS"
+            // The pieces are compared after joining identical neighbours back together: see normalised().
+            if (normalised(oS) != normalised(nS)) why = "spoken chunks differ:\n   old $oS\n   new $nS"
+            else if (oS != nS) segmentationOnly++
         } else {
             val oParts = o.split('\t').drop(3); val nParts = n.split('\t').drop(3)
             val oSep = oParts.indexOf("\\X"); val nSep = nParts.indexOf("\\X")
@@ -98,6 +119,6 @@ fun main(args: Array<String>) {
         }
         if (why != null) { bad++; if (bad <= 10) println("DIFF case ${oh[1]} quick=$quick text '$text': $why") }
     }
-    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed")
+    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly")
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
 }
