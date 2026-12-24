@@ -34,5 +34,23 @@ fi
 python3 -c 'import huggingface_hub' 2>/dev/null ||
   python3 -m pip install --quiet -r "$HERE/requirements.txt"
 
-python3 "$HERE/check.py"
-bash "$HERE/parse.sh"
+# A RED THAT SAYS NOTHING IS THE SAME DEFECT AS A CHECK THAT MEASURES NOTHING (2026-12-24). The run on 2d62266
+# failed on a Kotlin compile error and the only thing a person saw was "Process completed with exit code 1": the
+# reason was in the log, and the job log needs a token to read. So both steps below are captured, printed in full,
+# and on failure one ::error:: line carries the line that says why - the first line that names a cause, and when
+# none does, the last non-blank line, which is where a compiler or a traceback puts it.
+run_step() {  # <name> <command...>
+  local name=$1; shift
+  local out
+  if out=$("$@" 2>&1); then printf '%s\n' "$out"; return 0; fi
+  printf '%s\n' "$out"
+  local why
+  why=$(printf '%s\n' "$out" | grep -m1 -E 'error:|Error:|FAIL|did not compile|Traceback|not caught|was not caught' || true)
+  [ -n "$why" ] || why=$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1)
+  [ -n "$why" ] || why="(no line of its output said why)"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error title=voice catalogue: $name failed::$why"; fi
+  echo "FAILED: $name: $why" >&2
+  exit 1
+}
+run_step "the catalogue against the repository" python3 "$HERE/check.py"
+run_step "the app's parser on the asset" bash "$HERE/parse.sh"
