@@ -95,30 +95,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // main thread can no longer hold the next chunk up.
     private val speakThread = android.os.HandlerThread("EasyVoiceSpeak", android.os.Process.THREAD_PRIORITY_AUDIO).also { it.start() }
     private val speakHandler: android.os.Handler = androidx.core.os.HandlerCompat.createAsync(speakThread.looper)
-    private val engineBinders = java.util.concurrent.ConcurrentHashMap<String, android.content.ServiceConnection>()
-    // The engine's own IBinder, as the keep-alive binding received it in
-    // onServiceConnected; removed when that binding reports a death or is
-    // unbound. IBinder.isBinderAlive() answers "is the engine's process up right
-    // now" locally, with no IPC -- the framework's own answer, used by
-    // restoreEngine so a restore is never made into a process that is not there.
-    private val engineServiceBinders = java.util.concurrent.ConcurrentHashMap<String, android.os.IBinder>()
-    // ONE QUESTION, ONE ANSWER (2026-12-24). This was three states for two days - UP, DOWN and NOT WATCHING - and the
-    // third was a fact about us rather than about the engine: we held no binding. The boolean is what the rest of the
-    // app asks, and the release is what handles an engine that answers with no voices. What the third state bought is
-    // written down rather than silently dropped: with the boolean, a bind that failed mid-update or a service that
-    // answered a null binding leaves the wrapper waiting for a callback from a binding that was never made, which is
-    // the wedge db7f28e4 named. That is a KNOWN ACCEPTED RISK, by the owner's instruction (2026-12-24), not an
-    // oversight - recorded here and in docs/jugaad.md so the next reader knows it was chosen rather than missed, and
-    // not something to fix by inventing a fourth state.
-    private fun engineProcessUp(rawPkg: String): Boolean =
-        try { engineServiceBinders[rawPkg]?.isBinderAlive == true } catch (_: Throwable) { false }
-    // The engine's TTS service, as the keep-alive binding resolved it, and the
-    // engines whose service this process has STARTED as well (keepEngineStarted)
-    // or found it may never start (refused for good: no such service, or a
-    // permission). Keyed like engineBinders, by the raw package.
-    private val engineComponents = java.util.concurrent.ConcurrentHashMap<String, android.content.ComponentName>()
-    private val engineServicesStarted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    private val engineStartRefused: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    // NO KEEP-ALIVE, NO COMPONENTS (2026-12-24). engineComponents, engineServicesStarted and
+    // engineStartRefused described the engine service we used to resolve, start and watch; with the hold gone
+    // there is nothing to resolve and nothing to start. See the commit and the note where the binding used to be.
     // Only a thread that sets this may wait: the synthesis thread, or the speak
     // thread's next-chunk load. Never the main thread, never with a lock held.
     // See docs/CODE_NOTES.md, "The speech service".
@@ -253,11 +232,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //     TextToSpeech's own Connection.onServiceDisconnected just sets
     //     mService = null and tells the app nothing (dispatchOnInit(ERROR) fires
     //     only if a connect was still in flight), which is exactly why this hung.
-    //   * But we hold our OWN binding to every engine -- bindEngineKeepAlive is
-    //     called for each one as the pool is built, not only in keep-alive mode
-    //     -- and Android calls onServiceDisconnected / onBindingDied on it the
-    //     moment that process dies. That is the missing signal, it is free, and
-    //     it arrives sooner than any timeout could have fired.
+    //   * WE USED TO HOLD OUR OWN BINDING to every engine, and this comment used to say so -- bindEngineKeepAlive
+    //     was
+    //     called for each one as the pool is built, and Android called onServiceDisconnected / onBindingDied on it
+    //     the moment that process died. IT IS DELETED (2026-12-24): the research on the documented path says the
+    //     client's own answers are the signal - speak returning ERROR, the listener's onError, getLanguage()
+    //     null - and that our binding was what kept a wedged engine alive. What this comment described as a free
+    //     signal was in fact the mechanism that made the death never happen.
     //
     // speakingPkg names the engine currently holding the utterance, so the
     // connection callback can tell "the engine I am waiting on died" from "some
@@ -268,63 +249,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // queuePiperAhead). Written under syncLock with the commit, read by onStop
     // in the same monitor: an interrupt then stops Piper as well.
     @Volatile private var piperAheadGeneration = -1
-    // The live utterance's "say this chunk on another engine", so the death of
-    // the engine holding it hands the chunk over instead of only ending it.
-    @Volatile private var retryOnEngineDeath: ((String) -> Boolean)? = null
-    // Called from a ServiceConnection callback on the main thread. Ends the
-    // utterance the dead engine was holding; does nothing for any other engine.
-    private fun onEngineProcessGone(pkg: String) {
-        // NORMALISED, because the two sides were not (2026-09-11). speakingPkg is
-        // assigned `wrapper.pkg`, and EngineWrapper's constructor strips "-" and
-        // "_" from the package name; this callback is handed the RAW name out of
-        // engineList. For any engine package containing an underscore the compare
-        // could never match, so the one mechanism that unparks the synthesis
-        // thread when an engine dies was silently disabled for exactly those
-        // engines -- and a missed match here is the total failure this whole
-        // field exists to prevent.
-        val normPkg = normPkg(pkg)
-        // THE CACHED VOICE DESCRIBES A CONNECTION, AND THE CONNECTION IS GONE
-        // (2026-09-16). forgetClientState() ran only where `tts` was REPLACED, and
-        // a process death does not replace it -- the same object is still there,
-        // now dead. So currentVoice/currentVoiceKnown survived it, and loadVoice's
-        // "Do nothing!" short-circuit twenty lines into the method answered from
-        // that cache and RETURNED WITHOUT TOUCHING THE ENGINE. The utterance then
-        // spoke into a dead client.
-        //
-        // The 2026-09-11 caching change is what opened this. Before it, that test
-        // read `tts.voice` LIVE, and AOSP answers null on a client whose service
-        // connection is gone, so the short-circuit could not fire and the method
-        // fell through to setLanguage -- which failed, which called restoreEngine.
-        // Caching removed the app's only way to notice on the ordinary path.
-        //
-        // Clearing it HERE keeps the whole caching win: this runs on a process
-        // death, never on the speaking path. It also clears localeSet, so
-        // loadVoiceDedicated stops skipping the load for an engine that just died.
-        // Both callbacks that reach here are on the main looper, which is where
-        // enginePool is appended to, so this walk cannot tear.
-        //
-        // AND THE CLIENT ITSELF IS DEAD, so the wrapper stops being selectable
-        // (2026-09-23). Every client connects through the system's TTS manager,
-        // whose session answers a process death with onDisconnected and then
-        // drops the callback (`mCallback = null`), so nothing reconnects it. The
-        // wrapper goes to -1 and processGone is set: the restore is made ONCE,
-        // from onEngineProcessBack, when the process is back -- not now, while a
-        // new bind could only wait for the system's own restart.
-        for (index in 0 until enginePool.size) {
-            val dead = enginePool[index]
-            if (dead.pkg != normPkg) continue
-            dead.forgetClientState()
-            dead.processGone = true
-            if (dead.state == 2) dead.state = -1
-            break
-        }
-        if (speakingPkg != normPkg) return
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Engine holding this utterance died: " + pkg)
-        speakingPkg = null
-        val retry = retryOnEngineDeath
-        if (retry != null && retry(pkg)) return
-        synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-    }
+    // NOTHING HANDS A CHUNK OVER ON A PROCESS DEATH ANY MORE (2026-12-24): the binding that reported the death is
+    // gone, and the client's own answer does this job instead - a speak that returns ERROR, or the listener's
+    // onError, reaches handOver -> retryChunkElsewhere on the same thread that is speaking.
     // `appCtx` USED TO SIT HERE AND IT LEAKED THE WHOLE SERVICE (2026-09-10).
     // It was `lateinit var appCtx: Context`, assigned `appCtx = this` on the
     // first line of onCreate, and read by NOTHING -- swept for readers across
@@ -661,12 +588,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // ONE RESTORE PER EPISODE (owner, 2026-09-23) -- read restoreEngine and
         // docs/CODE_NOTES.md before changing any of these.
         //   restoring     a restore of THIS engine is in flight
-        //   processGone   the keep-alive binding saw the process die and not return
         //   restoreWanted an event arrived mid-restore; a failed restore is made once more
         //   needRetryUsed the language's one extra restore after a failed one is used
         //   notInstalled  the package was gone when a restore's init never answered (J-21)
         @Volatile var restoring: Boolean = false
-        @Volatile var processGone: Boolean = false
         //   voicesSeen    this client has listed voices since it was built. FALSE on a fresh client (see
         //                 forgetClientState), so the stale-client question is asked once per client and never
         //                 once per utterance.
@@ -679,6 +604,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //                 and cleared by the next release. It is not a count and not a clock: it says which of the
         //                 two states this engine is in, and the state changes on the two events that change it.
         @Volatile var newClientAfterRelease: Boolean = false
+        //   failedBuilds  how many clients have been built and then found unable to answer since this engine last
+        //                 SPOKE (onStart). At FAILED_BUILDS_MAX the engine is marked `wedged` and the language is
+        //                 spoken on another engine instead, which is TalkBack's own answer (MAX_TTS_FAILURES, then
+        //                 move the failed engine to the back of the list). Counted from events, never from a clock.
+        @Volatile var failedBuilds: Int = 0
+        @Volatile var wedged: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
         // setLanguageFailed. See docs/CODE_NOTES.md.
@@ -1111,11 +1042,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // cycle a connection that is not the problem - the engine itself cannot produce voices. If it is a
     // different instance, the system has created a fresh engine since, and a release is a new question.
     private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, android.os.IBinder>()
-    private fun alreadyReleasedThisEngine(pkg: String): Boolean {
-        val released = releasedInstance[pkg] ?: return false
-        val held = engineServiceBinders[pkg] ?: return false
-        return held === released
-    }
     // THE RELEASE REFUSES ONE REBUILD, NOT EVERY REBUILD (2026-12-24, his 1216 log). The release is only half of
     // the cure: it drops the client, the started service and our binding so the system can build the engine
     // fresh, and the system builds an engine ONLY when somebody constructs a TextToSpeech and asks. So the
@@ -1128,26 +1054,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // failed - it is the same engine, and a new client on the same engine is a new question, which is what the
     // release exists to ask. The release's own answer is the flag on the wrapper: a client has been built since.
     private fun releasedEngineRefusesRebuild(pkg: String): Boolean {
-        if (!alreadyReleasedThisEngine(pkg)) return false
-        return wrapperFor(pkg)?.newClientAfterRelease == true
+        val wrapper = wrapperFor(pkg) ?: return false
+        // A WEDGED ENGINE IS NOT ASKED AGAIN (2026-12-24, TalkBack's own rule). Three clients built and then found
+        // unable to answer is the evidence that the engine, not the client, is the fault; a fourth would be the same
+        // question. The language goes to another engine (switchToAlternative) and the log says why.
+        if (wrapper.wedged) return true
+        return wrapper.newClientAfterRelease
     }
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
-        // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log). The guard used to return early when it
-        // recognised the instance, so a flag set by a release that never actually happened would leave nothing
-        // released and nothing rebuilt - the same defect in a new place. Doing it again is harmless (there is
-        // nothing left to drop); not doing it is the bug. So the three steps always run, and the guard's only job
-        // now is to say in the log which case this was.
-        val letGoOf = engineServiceBinders[pkg]
-        val binderId = letGoOf?.let { System.identityHashCode(it) } ?: -1
-        if (alreadyReleasedThisEngine(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- this is the engine instance we already" +
-                " let go of (binder " + binderId + "), and it is let go of AGAIN rather than trusted: a release that" +
-                " did not happen is worse than one that happens twice")
-        } else {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of everything we hold for it" +
-                " (binder " + (if (binderId == -1) "none" else binderId.toString()) + "): its client, the service we" +
-                " started, and our binding, so the system can create the engine fresh")
-        }
+        // THE HOLD IS GONE, SO THE RELEASE IS THE CLIENT (2026-12-24, the research on the documented path). It used
+        // to drop three things: its client, the engine service we started, and our binding. The last two existed
+        // only because of the keep-alive, and the keep-alive is what made this release permanent - it started the
+        // engine's service again two seconds later and the system handed back the same binder, so the engine was
+        // never rebuilt (his 1217 log). Now there is nothing of ours to stop and nothing of ours to unbind, and the
+        // only thing that asks the system for an engine is a new client's constructor.
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + why + " -- letting go of the client we hold for it, so" +
+            " the system can build the engine fresh: no service of ours is started and no binding of ours is made" +
+            " (2026-12-24), and a new client is the only thing that asks for an engine")
         // 1. THE CLIENT. Shut down, so its own connection to the engine goes with it.
         for (w in ArrayList(enginePool)) {
             if (w.rawPkg != pkg) continue
@@ -1158,23 +1081,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // replacement, not a speak into a client we shut a moment ago.
             w.tts = null; w.forgetClientState(); w.state = -1
             // A RELEASE RE-OPENS THE QUESTION of whether a client may be built on this engine (see
-            // releasedEngineRefusesRebuild): the instance is the same, and the ask is new.
+            // releasedEngineRefusesRebuild): the instance is the same, and the ask is new - up to FAILED_BUILDS_MAX.
             w.newClientAfterRelease = false
+            w.failedBuilds++
+            if (w.failedBuilds >= FAILED_BUILDS_MAX && !w.wedged) {
+                w.wedged = true
+                // THE TRUTH, IN THE LOG HE WILL READ (owner via main, 2026-12-24): a client cannot force another
+                // app's process to die, so when the engine keeps answering with nothing, something outside Easy
+                // Voice is keeping it alive, and the honest answer is another engine, not another rebuild.
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": " + w.failedBuilds + " clients have been built and" +
+                    " none of them could answer -- the engine itself is wedged, and something outside Easy Voice is" +
+                    " keeping its process alive. It is not asked again; this language is spoken on another engine.")
+            }
         }
-        // 2. THE SERVICE WE STARTED (keepEngineStarted). A started service outlives the engine that stopped
-        // answering, and nothing else in this file ever stops one.
-        val started = engineServicesStarted.remove(pkg)
-        val component = engineComponents[pkg]
-        if (started && component != null) {
-            try {
-                stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": its service is stopped as well")
-            } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + ": stopService failed: " + ex) }
-        }
-        // 3. OUR BINDING. The last handle: with it gone nothing of ours keeps the engine's process alive. What
-        // we let go of is remembered by the instance itself, so the same engine answering again is recognised.
-        if (letGoOf != null) releasedInstance[pkg] = letGoOf
-        unbindEngineKeepAlive(pkg)
         return true
     }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
@@ -1802,7 +1721,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 wrapper = added
             }
             if (wrapper.state != -1) return
-            bindEngineKeepAlive(wrapper.rawPkg)
             // A RESTORE THAT FAILED WITH THE PROCESS UP WAITED FOR AN EVENT THAT
             // MAY NEVER COME (owner, 2026-10-01: "update karta hun ... tab kaam
             // nahin karta"). Nothing else hands the restore back when the engine
@@ -1820,15 +1738,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // is already released, and no later one waits on an engine that may
             // still be mid-install. If it fails, the episode waits for events as
             // before (the binding, the package, the scan, the engine speaking).
-            val keepAliveSaysDown = wrapper.processGone || !engineProcessUp(wrapper.rawPkg)
-            if (!wrapper.restoring && !wrapper.needRetryUsed && keepAliveSaysDown) {
+            // THE BINDING THAT USED TO ANSWER "IS ITS PROCESS BACK" IS GONE (2026-12-24), and with it the wait that
+            // hung on it: the constructor is what brings an engine up, so the language's need is answered now,
+            // through the system, once per episode (needRetryUsed).
+            if (!wrapper.restoring && !wrapper.needRetryUsed) {
                 wrapper.needRetryUsed = true
-                if (keepAliveSaysDown) {
-                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and our binding has not seen its process back -- once through the system")
-                    restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
-                    return
-                }
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": its last restore failed and a language needs it -- one more")
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + ": a language needs it and its" +
+                    " client is not ready -- one restore, through the system")
+                restoreEngine(wrapper.pkg, "not ready when a language asked for it", viaSystem = true, quiet = true)
+                return
             }
             restoreEngine(wrapper.pkg, "not ready when a language asked for it")
         } catch (ex: Throwable) {
@@ -2139,7 +2057,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun startEngineClient(myIndex: Int) {
         if (destroyed) return
         val enginePkg = walkList[myIndex]
-        bindEngineKeepAlive(enginePkg)
         val cell = arrayOfNulls<TextToSpeech>(1)
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
@@ -2184,7 +2101,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val state = when (wrapper.state) { 2 -> "ready"; 1 -> "restoring"; 0 -> "starting"; else -> "not ready" }
                 "engine " + wrapper.rawPkg + ": " + state +
                     (if (wrapper.restoring) ", a restore is running" else "") +
-                    (if (wrapper.processGone) ", its process is gone" else "") +
                     (wrapper.refusedLocale?.let { refused -> ", refused " + refused + (wrapper.refusedWhy?.let { why -> " (" + why + ")" } ?: "") } ?: "")
             }
         }
@@ -2192,8 +2108,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun afterStartupFailure(wrapper: EngineWrapper, why: String) {
         try {
             if (destroyed) return
-            if (engineProcessUp(wrapper.rawPkg)) restoreEngine(wrapper.pkg, why)
-            else { wrapper.processGone = true; bindEngineKeepAlive(wrapper.rawPkg); EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): restoring it when its process is up" } }
+            restoreEngine(wrapper.pkg, why)
         } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "afterStartupFailure: " + ex.toString()) }
     }
     private fun initFinished() {
@@ -2270,7 +2185,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     }
                     // THE POOL CHANGED, SO THE BINDINGS FOLLOW IT - one decision, after the loop, instead of
                     // one bind per engine it happened to add.
-                    reconcileKeepAlive()
                 }
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onScanFinished: " + ex.toString())
@@ -2548,7 +2462,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // refusals, zero constructions. His 1215 loop (sixteen restores, zero sounds) was a rebuild over a release
         // that never happened - the release is performed now, so the rebuild that follows it is the other half of
         // the cure, not the defeat of it. See releasedEngineRefusesRebuild for what may still refuse, and why.
-        val released = alreadyReleasedThisEngine(pkg)
+        val released = releasedInstance.containsKey(pkg)
         if (releasedEngineRefusesRebuild(pkg)) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- a client" +
                 " has already been built on the engine instance the release let go of and the same instance is still" +
@@ -2582,34 +2496,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // pointless; rearmRestore clears the flag the moment an event says the
             // engine is back.
             if (wrapper.notInstalled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its package is not installed any more" }; return }
-            if (via) {
-                // The system binds it (see restoreEngine); our binding's view of
-                // the process is not asked. A failure sets processGone again
-                // (restoreFailed) when the binding does not show the process up.
-                wrapper.processGone = false
-            } else if (wrapper.processGone) {
-                // Waiting needs a binding that can report the return. One that
-                // is missing (its bind failed mid-update) is made again here;
-                // if that fails too, the package receiver reports the install.
-                bindEngineKeepAlive(wrapper.rawPkg)
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its process is down -- restoring it when it is back" }
-                return
-            }
-            // ONLY INTO A PROCESS THAT IS UP (2026-09-24). The keep-alive binding
-            // holds the engine's IBinder, and isBinderAlive() says whether that
-            // process is running now. When it is not -- the binding is still
-            // connecting, or its bind failed while the engine was being updated
-            // -- a client built now can only wait for the same start, and when
-            // its init fails the episode's one restore is gone with no event
-            // left to give it back. So it waits instead: processGone is set, the
-            // binding is made if missing, and its onServiceConnected (the
-            // process is up) makes this restore. The restore is not spent.
-            if (!via && !engineProcessUp(wrapper.rawPkg)) {
-                wrapper.processGone = true
-                bindEngineKeepAlive(wrapper.rawPkg)
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its process is not up yet -- restoring it when it is" }
-                return
-            }
+            // NOTHING IS WAITED FOR ANY MORE (2026-12-24). These two branches waited for our keep-alive binding to
+            // say the engine's process was up, and that binding is gone. It was also the wrong thing to wait on: the
+            // constructor IS the ask - "This will also initialize the associated TextToSpeech engine if it isn't
+            // already running" (TextToSpeech.java, AOSP) - so a client built now is what starts the engine, and
+            // waiting for a process before asking for it was backwards.
             wrapper.restoring = true
             // A quiet restore leaves the wrapper at -1 (see restoreEngine): no
             // loader picks it either way, and no utterance waits for it.
@@ -2713,13 +2604,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             restoreEngine(wrapper.pkg, "an event arrived during the last restore", viaSystem = true)
             return
         }
-        if (!engineProcessUp(wrapper.rawPkg)) {
-            wrapper.processGone = true
-            bindEngineKeepAlive(wrapper.rawPkg)
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + ") and its process is not up -- restoring it when it is")
-            return
-        }
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + ") with its process up -- waiting for the next event")
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore of " + wrapper.pkg + " failed (" + why + ") -- the next event" +
+            " (its package changes, a language asks for it, Easy Voice is chosen in the settings) gives the restore back")
     }
     // THE ONE WAY AN EVENT GIVES THE RESTORE BACK. While a restore is in flight
     // the event is remembered (restoreFailed answers it) instead of dropped.
@@ -2735,20 +2621,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         wrapper.notInstalled = false
         if (wrapper.restoring) { wrapper.restoreWanted = true; return }
         if (wrapper.state == -1) restoreEngine(wrapper.pkg, why, viaSystem)
-    }
-    // THE ENGINE'S PROCESS IS BACK (keep-alive onServiceConnected). The event
-    // that ends a death episode: the restore is handed back, and a wrapper left
-    // without a client (-1) is restored now, once. It is also the first connect
-    // of every startup bind, while the init is still running -- that wrapper is
-    // at 0 or 2, and -1 is the exact test, so nothing is done for it.
-    //
-    // This is also what made -1 recoverable in the first place (2026-09-03):
-    // before it, a wrapper that reached -1 was terminal, because every other
-    // restore site found its wrapper with `state == 2`.
-    private fun onEngineProcessBack(pkg: String) {
-        val wrapper = wrapperFor(pkg) ?: return
-        wrapper.processGone = false
-        rearmRestore(wrapper, "its process is back")
     }
     // THE ENGINE'S PACKAGE WAS INSTALLED, UPDATED OR CHANGED. An update kills
     // the engine's process and the keep-alive's re-bind in onBindingDied can
@@ -2821,18 +2693,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try { EngineFinder.voiceDataChanged(this, "an engine's voice data was installed") } catch (_: Throwable) {}
     }
     private fun enginePackageChanged(wrapper: EngineWrapper, what: String) {
-        // An update or a force stop of the engine ended its started state with
-        // its process: the next connect starts it again (keepEngineStarted).
-        engineServicesStarted.remove(wrapper.rawPkg)
-        engineStartRefused.remove(wrapper.rawPkg)
-        // AN ENGINE WAS REPLACED: ITS OLD BINDING IS DEAD, and the reconciliation alone would not notice -
-        // it sees a package that is already in engineBinders and leaves the dead connection in place. So the
-        // dead one is dropped first and the reconciliation then makes it again (the pool did not change, so
-        // this is the one case where "already bound" does not mean "bound to something alive").
-        if (wrapper.processGone || !engineBinders.containsKey(wrapper.rawPkg)) {
-            unbindEngineKeepAlive(wrapper.rawPkg)
-            reconcileKeepAlive()
-        }
         rearmRestore(wrapper, "its package was " + what, viaSystem = true)
     }
     @Volatile private var packageReceiverRegistered = false
@@ -2907,15 +2767,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     wrapper.voiceName = ""
                     wrapper.locale = null
                     wrapper.restoreWanted = false
-                    // Its process is up: the client just connected to it. A
-                    // keep-alive binding that does not show it -- missing, or
-                    // parked (see restoreEngine) -- is made again now, into a
-                    // running process, so the next death is seen again.
-                    wrapper.processGone = false
-                    if (!engineProcessUp(wrapper.rawPkg)) {
-                        unbindEngineKeepAlive(wrapper.rawPkg)
-                        bindEngineKeepAlive(wrapper.rawPkg)
-                    }
+                    // Its process is up: the client just connected to it.
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.pkg + " restored")
                 } else {
                     try { initializingTts?.shutdown() } catch (_: Throwable) {}
@@ -2934,183 +2786,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (failure != null) restoreFailed(wrapper, failure)
         }
     }
-    private fun keepAliveLockFor(pkg: String): Any {
-        return keepAliveLocks.computeIfAbsent(pkg) { Any() }
-    }
-    // ONE PLACE DECIDES WHAT IS BOUND (owner, 2026-12-23, via main: "you have made the binding long and
-    // sprawling too. Keep the binding short, do the binding properly. Restore probably rides with the
-    // binding"). The keep-alive was asked for wherever something happened to notice an engine; this is that
-    // intention once: bind every engine the pool holds, unbind every engine it does not. Called from the
-    // three moments that actually change the pool - an engine added, an engine removed or replaced, a scan
-    // applied - so the set of bindings and the set of pool members cannot drift apart.
-    //
-    // WHAT WOULD BREAK IF THIS WENT: the documented events fire for an engine installed, updated, removed, or
-    // its voice data downloaded. NONE of them fires when the system KILLS the engine's process, and
-    // TextToSpeech reports onInit and not onDeath. This binding is the only signal for that, which is the
-    // owner's actual fault - so it is a guard for a signal the platform does not send, not machinery standing
-    // in for a call that exists. That sentence is the whole defence for keeping it.
-    private fun reconcileKeepAlive() {
-        val wanted = HashSet<String>()
-        for (wrapper in ArrayList(enginePool)) wanted.add(wrapper.rawPkg)
-        for (pkg in ArrayList(engineBinders.keys)) if (pkg !in wanted) unbindEngineKeepAlive(pkg)
-        for (pkg in wanted) bindEngineKeepAlive(pkg)
-    }
-    private fun bindEngineKeepAlive(pkg: String) {
-        synchronized(keepAliveLockFor(pkg)) {
-        if (engineBinders.containsKey(pkg)) return
-        try {
-            val intent = android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setPackage(pkg)
-            val resolveInfo = packageManager.resolveService(intent, 0)
-            if (resolveInfo == null || resolveInfo.serviceInfo == null) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "No TTS service found in " + pkg }; return }
-            val component = android.content.ComponentName(resolveInfo.serviceInfo.packageName, resolveInfo.serviceInfo.name)
-            intent.component = component
-            engineComponents[pkg] = component
-            // ALL FOUR ARE GUARDED (2026-09-11). Android delivers every
-            // ServiceConnection callback on the MAIN LOOPER, so an escape from any
-            // of them is an uncaught exception on the main thread and therefore the
-            // death of this process -- and a dead TTS engine process is a screen
-            // reader with no voice. onServiceDisconnected is the worst of the four:
-            // it is the path that unparks a waiting synthesis thread
-            // (onEngineProcessGone).
-            //
-            // NONE OF THEM RESTORES ON A DEATH ANY MORE (2026-09-23). A death marks
-            // the wrapper dead and waits; onServiceConnected -- the process is back
-            // -- is where the one restore of that episode is made. See restoreEngine.
-            val conn = object : android.content.ServiceConnection {
-                override fun onServiceConnected(name: android.content.ComponentName?, service: android.os.IBinder?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-alive bound to " + name?.flattenToShortString() }; onKeepAliveConnected(pkg, service) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onServiceConnected: " + ex.toString()) } }
-                override fun onServiceDisconnected(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Engine process died: " + name?.flattenToShortString() }; onKeepAliveLost(pkg) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onServiceDisconnected: " + ex.toString()) } }
-                // A binding death is what a Play Store update or a force stop of
-                // the engine produces. onEngineProcessGone takes the wrapper to -1
-                // (state 2 over a dead process was the one state recovery could not
-                // see, 2026-09-16), and the fresh binding reports the return. If
-                // the fresh bind fails mid-update, packageReceiver reports it.
-                override fun onBindingDied(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Binding died: " + name?.flattenToShortString() }; onKeepAliveLost(pkg); unbindEngineKeepAlive(pkg); bindEngineKeepAlive(pkg) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onBindingDied: " + ex.toString()) } }
-                override fun onNullBinding(name: android.content.ComponentName?) { try { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Service returned null binding" }; unbindEngineKeepAlive(pkg) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onNullBinding: " + ex.toString()) } }
-            }
-            // The plain binding, on the main looper (2026-12-10: the executor
-            // and BIND_INCLUDE_CAPABILITIES of build 1042 are undone with its
-            // unheld engines -- see startNextInitEngine). Never BIND_ABOVE_CLIENT:
-            // AOSP ProcessServiceRecord.modifyRawOomAdj makes the BINDING app one
-            // level less important, so Easy Voice would be killed before its
-            // engines and the screen reader would fail over.
-            val bound = try { bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT) } catch (_: Exception) { false }
-            if (bound) {
-                engineBinders[pkg] = conn
-            } else {
-                // A FAILED bindService STILL LEAVES THE CONNECTION REGISTERED,
-                // and only unbindService takes it back. Read from AOSP rather
-                // than from the return value's wording: ContextImpl.
-                // bindServiceCommon calls mPackageInfo.getServiceDispatcher(conn,
-                // ...) -- which registers it -- BEFORE it asks the
-                // ActivityManager, and when the AM answers 0 (this false) that
-                // registration is NOT undone. unbindService is what calls
-                // forgetServiceDispatcher.
-                //
-                // So every failed bind leaked one dispatcher entry, and this is
-                // not a one-shot path: onBindingDied does unbind-then-bind, so a
-                // flaky engine leaks one per cycle on a START_STICKY service that
-                // can run for days, until the context is destroyed and logcat
-                // says "ServiceConnection ... leaked".
-                try { unbindService(conn) } catch (_: Exception) {}
-                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "bindService failed for " + pkg }
-            }
-        } catch (_: Exception) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "bindService failed for " + pkg } }
-        }
-    }
-    // THE KEEP-ALIVE BINDING SAW THE ENGINE'S PROCESS UP (its connect): its
-    // binder is kept for engineProcessUp, its service is started as well
-    // (keepEngineStarted), and the episode's restore is handed back.
-    private fun onKeepAliveConnected(pkg: String, service: android.os.IBinder?) {
-        if (service != null) engineServiceBinders[pkg] = service
-        keepEngineStarted(pkg)
-        onEngineProcessBack(pkg)
-    }
-    // ... SAW IT GO (a disconnect, or the binding died): the process and its
-    // started state are gone; the wrapper is marked dead (onEngineProcessGone).
-    private fun onKeepAliveLost(pkg: String) {
-        engineServiceBinders.remove(pkg)
-        engineServicesStarted.remove(pkg)
-        onEngineProcessGone(pkg)
-    }
-    // ==========================================================================
-    //  AN ENGINE'S SERVICE OUTLIVES THIS PROCESS (owner, 2026-12-03: "update ke
-    //  bad Google TTS Nahin bola ... ek hi bar Mein vah zero Dikhai Hi Na ...
-    //  working zero Mein Aisa Hona Hi Nahin chahie", and "Clear all" on OnePlus).
-    //
-    //  The owner's three reports of an engine gone silent all came after THIS
-    //  process was killed while the screen reader spoke through it: a force
-    //  stop (2026-09-23), and an update of Easy Voice (2026-11-25, 2026-12-03).
-    //  Each time the engine came back answering, listing NO voices, accepting
-    //  speech and never saying a word -- until its OWN process died (Clear all
-    //  on the owner's phone). Read in AOSP, not assumed:
-    //    * ActiveServices.killServicesLocked: a dying client's connections are
-    //      all removed (removeConnectionLocked), and a service left with no
-    //      BIND_AUTO_CREATE connection that was never STARTED is brought down
-    //      at once (isServiceNeededLocked) -- whatever it is in the middle of.
-    //      TalkBack binds US, not the engine, so our bindings are usually the
-    //      engine's only ones: its service was destroyed under the sentence it
-    //      was saying, and a fresh one made in the same process a moment later
-    //      (TalkBack's failover, our restart). What breaks inside the engine
-    //      then is its own code, closed; that the teardown happens, and why, is
-    //      AOSP's.
-    //    * Service (class doc): "A service can be both started and have
-    //      connections bound to it. In such a case, the system will keep the
-    //      service running as long as either it is started or there are one or
-    //      more connections to it with the Context.BIND_AUTO_CREATE flag."
-    //    * ActiveServices.startServiceLocked checks the ENGINE's uid
-    //      (getAppStartModeLOSP(appUid = r.appInfo.uid)): while a reader's
-    //      session or our binding uses the engine its uid is active, and the
-    //      start is allowed. Service.onStartCommand's default only returns
-    //      START_STICKY; TextToSpeechService does not override it.
-    //    * Nothing is kept for ever: when nothing uses the engine its uid goes
-    //      idle and ActiveServices.stopInBackgroundLocked stops the started
-    //      service ("Stopping service due to app idle") -- quietly, with nothing
-    //      being spoken.
-    //  So every engine we bind is also STARTED. Our death takes away only our
-    //  connections; the engine's service stays up and finishes its stop the
-    //  ordinary way (our caller identity dies: TextToSpeechService's CallbackMap
-    //  stops our speech), and the reader's failover client and our next process
-    //  find that same, working service. Asked when the keep-alive binding sees
-    //  the engine up: one ask per engine per process. A death of the engine's
-    //  process forgets it, and the next connect asks again. A second ask after
-    //  the engine's first accepted speech, for an ask refused while its app was
-    //  in the background, was written and REMOVED on the owner's word
-    //  (2026-12-03: "background mein mana hone par bolne ke baad dobara poochna
-    //  ... sirf Hata Do"): nothing on the speaking path touches this.
-    //  docs/INVARIANTS.md #49, invariants.sh #39.
-    // ==========================================================================
-    private fun keepEngineStarted(pkg: String) {
-        if (engineServicesStarted.contains(pkg) || engineStartRefused.contains(pkg)) return
-        val component = engineComponents[pkg] ?: return
-        try {
-            val started = startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))
-            if (started != null) {
-                engineServicesStarted.add(pkg)
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " started as well, so its service outlives Easy Voice")
-            } else {
-                // Not found (or dropped by the system): nothing to ask again.
-                engineStartRefused.add(pkg)
-                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " could not be started (no such service)")
-            }
-        } catch (ex: SecurityException) {
-            engineStartRefused.add(pkg)
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " may not be started: " + ex.message)
-        } catch (ex: IllegalStateException) {
-            // Its app is in the background now (ServiceStartNotAllowedException
-            // from API 31 is one of these): asked again at its next connect.
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: " + pkg + " not started yet (its app is in the background): " + ex.message)
-        } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Keep-alive: starting " + pkg + " failed: " + ex.toString())
-        }
-    }
-    private fun unbindEngineKeepAlive(pkg: String) {
-        synchronized(keepAliveLockFor(pkg)) {
-            engineServiceBinders.remove(pkg)
-            val conn = engineBinders.remove(pkg) ?: return
-            try { unbindService(conn) } catch (_: Exception) {}
-        }
-    }
-    private fun unbindAllEngineKeepAlive() { for (boundPkg in engineBinders.keys.toList()) unbindEngineKeepAlive(boundPkg) }
 
     // ==========================================================================
     //  THE TextToSpeechService API SURFACE
@@ -3403,7 +3078,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // failure of the language's setting.
         if (InAppVoices.isInApp(rawPkg)) return false
         val wrapper = wrapperFor(rawPkg) ?: return false
-        return wrapper.state == 2 && !wrapper.restoring && !wrapper.processGone && wrapper.tts != null
+        return wrapper.state == 2 && !wrapper.restoring && wrapper.tts != null
     }
     // The answers that need no call first; the package manager (one binder call)
     // only when they say "for now", which is the only case it can change.
@@ -5317,7 +4992,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             true
         }
-        retryOnEngineDeath = retryOnDeath
         // The bundle handed to speak(), the same for the chunk queued ahead.
         fun buildParams(wrapper: EngineWrapper, finalVolume: Float): android.os.Bundle {
             val params = android.os.Bundle(requestParams ?: android.os.Bundle())
@@ -5404,6 +5078,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // True whichever utterance it belongs to, so it is not gated.
                     try {
                         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStart " + id }
+                        // IT SPOKE: the engine is not wedged and its failed builds are history (2026-12-24).
+                        if (wrapper.failedBuilds != 0 || wrapper.wedged) {
+                            wrapper.failedBuilds = 0; wrapper.wedged = false
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " spoke: it is not a wedged engine any more")
+                        }
                         if (id != expectedId) return
                         // No callback.start() here any more: see finishCallback.
                         // The engine has begun audio, so the whole of this chunk is
@@ -6365,7 +6044,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
         }
         speakingPkg = null
-        if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
         finishCallback(callback)
     }
@@ -6498,7 +6176,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // main handler's messages below, and nothing else would ever release it.
         try { for (client in pendingClients) try { client.shutdown() } catch (_: Throwable) {} } catch (_: Throwable) {}
         pendingClients.clear()
-        try { unbindAllEngineKeepAlive() } catch (_: Throwable) {}
         try { if (packageReceiverRegistered) { packageReceiverRegistered = false; unregisterReceiver(packageReceiver) } } catch (_: Throwable) {}
         try { if (defaultEngineWatched) { defaultEngineWatched = false; contentResolver.unregisterContentObserver(defaultEngineObserver) } } catch (_: Throwable) {}
         try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Throwable) {}
@@ -6515,6 +6192,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  per-utterance one. INVARIANTS #1 and #2.
     // ==========================================================================
     companion object {
+        // THREE CLIENTS THAT CANNOT ANSWER IS AN ENGINE THAT IS WEDGED (2026-12-24, TalkBack's MAX_TTS_FAILURES).
+        private const val FAILED_BUILDS_MAX = 3
         // THE RUNNING SERVICE, WEAKLY, for the settings scan (EngineFinder, same
         // process): it reads engines through our live clients, hands their voices
         // over, reports a live client that does not answer, and says when it has
