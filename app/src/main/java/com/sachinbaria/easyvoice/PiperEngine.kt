@@ -947,13 +947,16 @@ object PiperEngine {
             if (status != HttpURLConnection.HTTP_OK) throw IOException("HTTP " + status + " for " + url)
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            conn.inputStream.use { input ->
+            // THE DIGEST IS THE STREAM'S, NOT OURS (2026-12-24): DigestInputStream updates it on
+            // every read, which is the loop this used to do by hand. The same app already digests
+            // this way on the voice path (PiperVoices.kt:724-735, since 2026-12-11). What is
+            // checked afterwards is unchanged: the size and the sha256 the build wrote.
+            java.security.DigestInputStream(conn.inputStream, digest).use { input ->
                 part.outputStream().use { out ->
                     val buffer = ByteArray(1 shl 16)
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
-                        digest.update(buffer, 0, read)
                         out.write(buffer, 0, read)
                         size += read
                     }
