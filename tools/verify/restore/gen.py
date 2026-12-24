@@ -42,6 +42,7 @@ FUNS = ["onEngineProcessGone", "restoreEngine", "wrapperFor", "restoreEngineMain
         "rearmRestore", "onEngineProcessBack", "recoverEngineNotReady", "recoverEngineNotReadyMain",
         "afterStartupFailure", "startNextInitEngine", "firstWaveOf", "startEngineClient", "initFinished", "normPkg", "isSameEnginePkg",
         "engineProcessUp", "onMainThread", "enginePackageChanged", "reconcileKeepAlive", "clientIsDead", "alreadyReleasedThisEngine",
+        "releasedEngineRefusesRebuild",
         "clientListsNoVoices",
         "speakRefused", "onLiveClientFailed", "onDefaultEngineChanged", "easyVoiceChosen",
         "onKeepAliveConnected", "onKeepAliveLost", "keepEngineStarted", "recallWhenEveryEngineIsHeld"]

@@ -57,7 +57,7 @@ body = "\n".join(fun(n) for n in FUNS)
 # what follows it, so the release is the real function and the driver carries the four things it touches: the
 # started set, the component map, the binding map and stopService. invert and prefetch keep a stand-in because
 # their scenarios end where this one begins.
-body = body + "\n" + fun("releaseHeldEngine") + "\n" + fun("alreadyReleasedThisEngine")
+body = body + "\n" + fun("releaseHeldEngine") + "\n" + fun("alreadyReleasedThisEngine") + "\n" + fun("releasedEngineRefusesRebuild")
 body = body + "\n" + 'private val releasedInstance = java.util.concurrent.ConcurrentHashMap<String, Any>()'
 body = body.replace("stopService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))", "stopService(pkg)")
 
@@ -98,6 +98,14 @@ body += "\n" + sites
 NEGS = {
     # the release fires again on the same engine (2026-12-24): S31b must fail
     # the release trusts the flag instead of performing itself (2026-12-24): S31b must fail
+    # the release refuses the rebuild that follows it, which is the other half of the cure (2026-12-24, his 1216
+    # log): S32 must fail
+    "refusesalways": [("        if (!alreadyReleasedThisEngine(pkg)) return false\n        return wrapperFor(pkg)?.newClientAfterRelease == true",
+                       "        if (!alreadyReleasedThisEngine(pkg)) return false\n        return true")],
+    # the release leaves a shut client on the wrapper and the language speaks into it: S32 must fail
+    "noclientreset": [("            w.tts = null; w.forgetClientState(); w.state = -1\n", "")],
+    # a second release does not re-open the rebuild question: S32 must fail
+    "noreopen": [("            w.newClientAfterRelease = false\n", "")],
     "trustsrelease": [("        if (alreadyReleasedThisEngine(pkg)) {\n            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + \": \" + why + \" -- this is the engine instance we already\"",
                        "        if (alreadyReleasedThisEngine(pkg)) { if (true) return true\n            EasyVoiceLogger.error(EasyVoiceLogger.TAG, pkg + \": \" + why + \" -- this is the engine instance we already\"")],
     # every failure moves the setting again (the code before 2026-11-12)

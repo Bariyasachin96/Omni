@@ -674,6 +674,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var restoreWanted: Boolean = false
         @Volatile var needRetryUsed: Boolean = false
         @Volatile var notInstalled: Boolean = false
+        //   newClientAfterRelease  a client has been BUILT on the engine instance the release let go of (see
+        //                 releasedEngineRefusesRebuild). The release's own answer, spent by that one construction
+        //                 and cleared by the next release. It is not a count and not a clock: it says which of the
+        //                 two states this engine is in, and the state changes on the two events that change it.
+        @Volatile var newClientAfterRelease: Boolean = false
         // THE REFUSAL CACHE. Describes this client, so forgetClientState clears it;
         // a load of the same language ends it (loadSucceeded). Set by
         // setLanguageFailed. See docs/CODE_NOTES.md.
@@ -1111,6 +1116,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val held = engineServiceBinders[pkg] ?: return false
         return held === released
     }
+    // THE RELEASE REFUSES ONE REBUILD, NOT EVERY REBUILD (2026-12-24, his 1216 log). The release is only half of
+    // the cure: it drops the client, the started service and our binding so the system can build the engine
+    // fresh, and the system builds an engine ONLY when somebody constructs a TextToSpeech and asks. So the
+    // rebuild that follows a release is the other half, and refusing it is what left Google dead behind a
+    // correct release - his log has "not ready" at startup, three refusals, and not one construction.
+    //
+    // What made the old refusal permanent: it asked whether the engine's SERVICE BINDER was the instance we let go
+    // of, and our own keep-alive binding hands that same binder back for an engine whose process never died
+    // (recoverEngineNotReadyMain binds before it restores). The binder is therefore not evidence that the release
+    // failed - it is the same engine, and a new client on the same engine is a new question, which is what the
+    // release exists to ask. The release's own answer is the flag on the wrapper: a client has been built since.
+    private fun releasedEngineRefusesRebuild(pkg: String): Boolean {
+        if (!alreadyReleasedThisEngine(pkg)) return false
+        return wrapperFor(pkg)?.newClientAfterRelease == true
+    }
     private fun releaseHeldEngine(pkg: String, why: String): Boolean {
         // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log). The guard used to return early when it
         // recognised the instance, so a flag set by a release that never actually happened would leave nothing
@@ -1133,6 +1153,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (w.rawPkg != pkg) continue
             try { w.stop() } catch (_: Throwable) {}
             try { w.shutdown() } catch (_: Throwable) {}
+            // AND THE WRAPPER NO LONGER HOLDS A CLIENT (2026-12-24). A shut client left at state 2 is a wrapper
+            // that claims to be ready and cannot speak: the language's next ask has to be the one that BUILDS the
+            // replacement, not a speak into a client we shut a moment ago.
+            w.tts = null; w.forgetClientState(); w.state = -1
+            // A RELEASE RE-OPENS THE QUESTION of whether a client may be built on this engine (see
+            // releasedEngineRefusesRebuild): the instance is the same, and the ask is new.
+            w.newClientAfterRelease = false
         }
         // 2. THE SERVICE WE STARTED (keepEngineStarted). A started service outlives the engine that stopped
         // answering, and nothing else in this file ever stops one.
@@ -2514,15 +2541,29 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var destroyed = false
     private fun restoreEngineMain(pkg: String, why: String, viaSystem: Boolean = false, quiet: Boolean = false) {
         if (destroyed) return
-        // NOT INTO AN ENGINE THE RELEASE LET GO OF (2026-12-24). The release drops our client, the started service
-        // and our binding so the system can build the engine fresh. A restore that rebuilds at once takes the
-        // connection back and the engine is never fresh - his 1215 log is that loop: sixteen restores, eight
-        // "already let go of", zero sounds. While the instance is the one we released, nothing is rebuilt.
-        if (alreadyReleasedThisEngine(pkg)) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- this is the" +
-                " engine instance the release let go of, and rebuilding it would take back the connection that was dropped")
+        // A NEW CLIENT IS NOT THE RELEASED CLIENT (2026-12-24, his 1216 log). The release drops our client, the
+        // started service and our binding so the system can build the engine fresh - and then SOMETHING HAS TO ASK.
+        // AOSP builds an engine for a TextToSpeech constructor and for nothing else, so refusing the rebuild left
+        // his phone with a released engine, no replacement, and Hindi silent: "not ready" at startup, three
+        // refusals, zero constructions. His 1215 loop (sixteen restores, zero sounds) was a rebuild over a release
+        // that never happened - the release is performed now, so the rebuild that follows it is the other half of
+        // the cure, not the defeat of it. See releasedEngineRefusesRebuild for what may still refuse, and why.
+        val released = alreadyReleasedThisEngine(pkg)
+        if (releasedEngineRefusesRebuild(pkg)) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): NOT restored -- a client" +
+                " has already been built on the engine instance the release let go of and the same instance is still" +
+                " answering: asking again would only cycle the connection that was dropped")
             return
         }
+        if (released) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + pkg + " (" + why + "): the release let go of this" +
+                " engine instance and nothing has been built on it since -- a NEW client is constructed, which is the" +
+                " one thing that asks the system to bring the engine up")
+        }
+        // A RELEASED ENGINE IS ASKED FOR THROUGH THE SYSTEM (see restoreEngine). The two waits below are about our
+        // own keep-alive binding, and that is the handle the release just dropped; the constructor's bind is the
+        // system's, and it is the one that starts the engine even where a maker's auto-start control refuses ours.
+        val via = viaSystem || released
         try {
             // NORMALISED, like every other pool lookup in this file (2026-09-16):
             // the keep-alive callbacks hand over the RAW name out of engineList.
@@ -2541,7 +2582,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // pointless; rearmRestore clears the flag the moment an event says the
             // engine is back.
             if (wrapper.notInstalled) { EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its package is not installed any more" }; return }
-            if (viaSystem) {
+            if (via) {
                 // The system binds it (see restoreEngine); our binding's view of
                 // the process is not asked. A failure sets processGone again
                 // (restoreFailed) when the binding does not show the process up.
@@ -2563,7 +2604,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // left to give it back. So it waits instead: processGone is set, the
             // binding is made if missing, and its onServiceConnected (the
             // process is up) makes this restore. The restore is not spent.
-            if (!viaSystem && !engineProcessUp(wrapper.rawPkg)) {
+            if (!via && !engineProcessUp(wrapper.rawPkg)) {
                 wrapper.processGone = true
                 bindEngineKeepAlive(wrapper.rawPkg)
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "restoreTts " + wrapper.pkg + " (" + why + "): its process is not up yet -- restoring it when it is" }
@@ -2574,7 +2615,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // loader picks it either way, and no utterance waits for it.
             wrapper.state = if (quiet) -1 else 1
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restoreTts " + wrapper.pkg + " (" + why + ")" +
-                (if (viaSystem) " through the system" else "") + (if (quiet) ", not waited for" else ""))
+                (if (via) " through the system" else "") + (if (quiet) ", not waited for" else ""))
             // stop() and shutdown() capture the client at call time (see
             // EngineWrapper.stop), so dropping it from the wrapper right after is
             // safe, and nothing can speak into it while the new one binds.
@@ -2625,6 +2666,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             }
             try {
                 cell[0] = TextToSpeech(applicationContext, RestoreInitListener(cell, wrapper, done, watchdog, armedAt), wrapper.rawPkg)
+                // THE RELEASE'S ANSWER IS NOW SPENT (see releasedEngineRefusesRebuild): set after the constructor
+                // returned, so a constructor that threw leaves the question open rather than answered.
+                if (released) wrapper.newClientAfterRelease = true
                 if (!done.get()) cell[0]?.let { pendingClients.add(it) }
                 mainHandler.postDelayed(watchdog, RESTORE_INIT_BOUND_MS)
             } catch (ex: Throwable) {

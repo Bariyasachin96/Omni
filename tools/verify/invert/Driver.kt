@@ -97,6 +97,9 @@ class Svc {
         // one should follow it. The budget fields it also carried are deleted: the owner had the budget
         // removed from the app at 21:35, so a fake that keeps one describes a tree that no longer exists.
         @Volatile var voicesSeen: Boolean = false
+        // A CLIENT HAS BEEN BUILT SINCE THE RELEASE (2026-12-24): the release's own answer, and the only thing
+        // that may refuse the next rebuild. See releasedEngineRefusesRebuild.
+        @Volatile var newClientAfterRelease: Boolean = false
         var processGone = false
         var refusedLocale: String? = null
         var refusedLasting = false
@@ -330,6 +333,9 @@ fun main() {
         val instance = Any()
         s.engineServiceBinders[A] = instance; s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
+        // A RELEASED WRAPPER HOLDS NO CLIENT (2026-12-24), so the second refusal is a NEW client's - which is what
+        // the rebuild constructs. The engine behind it is the same one, and that is the case this scenario is about.
+        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
         s.engineServiceBinders[A] = instance          // our unbind did not take it away: the same engine
         s.refused(w, -2)
         // THE RELEASE IS PERFORMED, NOT ASSUMED (2026-12-24, his 1215 log): the same instance is let go of AGAIN
@@ -344,7 +350,9 @@ fun main() {
         s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
         // the system created a fresh engine, and its connect started the service again - so the second
-        // release has the same two things to do as the first
+        // release has the same two things to do as the first. The client is a new one too: a released wrapper
+        // holds none (2026-12-24).
+        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
         s.engineServiceBinders[A] = Any(); s.engineServicesStarted.add(A); s.engineComponents[A] = A
         s.refused(w, -2)
         expect("S31c a fresh engine instance is released again", s.stops.count { it == A } == 2, "stops=${s.stops}")
@@ -356,6 +364,31 @@ fun main() {
         expect("S31d no release on a list that could not be read", s.stops.isEmpty(), "stops=${s.stops}")
     }
 
+    run {   // S32: the rebuild after a release is the other half of the cure, and it is spent by one construction
+        val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
+        val instance = Any()
+        s.engineServiceBinders[A] = instance; s.engineServicesStarted.add(A); s.engineComponents[A] = A
+        s.refused(w, -2)
+        // THE RELEASE LEAVES NO CLIENT ON THE WRAPPER (2026-12-24, his 1216 log): a shut client left at state 2 is
+        // a wrapper that claims to be ready and cannot speak.
+        expect("S32 the release leaves no client on the wrapper", w.tts == null && w.state == -1,
+            "tts=${w.tts} state=${w.state}")
+        // OUR KEEP-ALIVE HANDS THE SAME BINDER BACK for an engine whose process never died - his 1216 log - and
+        // that must not refuse the rebuild, because a TextToSpeech is the only thing that asks the system for an
+        // engine at all.
+        s.engineServiceBinders[A] = instance
+        expect("S32 the rebuild after a release is permitted", !s.releasedEngineRefusesRebuild(A))
+        // the rebuild is constructed: the release's answer is spent, and the same instance answering again is
+        // what may be refused
+        w.newClientAfterRelease = true
+        expect("S32 the same instance answering after the rebuild refuses another",
+            s.releasedEngineRefusesRebuild(A))
+        // the fresh client lists no voices either: a new release, and the question opens again
+        w.tts = TextToSpeech(A); w.tts!!.voices = mutableSetOf(); w.state = 2
+        s.refused(w, -2)
+        expect("S32 a second release re-opens the question",
+            !s.releasedEngineRefusesRebuild(A) && !w.newClientAfterRelease, "flag=${w.newClientAfterRelease}")
+    }
     // ---- every combination, against the rule written out independently ----
     var cases = 0; var wrong = 0; var movedCount = 0
     val voiceSets: List<MutableSet<Voice>?> = listOf(null, mutableSetOf(), mutableSetOf(v("en", "US")),
