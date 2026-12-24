@@ -5,6 +5,13 @@
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 
+// THE SERVICE'S OWN HOLD ON AN ENGINE (2026-12-24): the cold-engine branch asks whether another binding to the
+// engine survives before shutting the scan's temporary client. Nothing is held here, which is the case the rule
+// is about: with no other binding, the temporary client is the last one and stays open.
+object EasyVoiceTtsService {
+    @JvmStatic fun liveClientFor(rawPkg: String): TextToSpeech? = null
+}
+
 object EasyVoiceLogger {
     const val TAG = "t"
     val lines = ArrayList<String>()

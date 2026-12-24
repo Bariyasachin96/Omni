@@ -1604,11 +1604,28 @@ object EngineFinder {
                     val answeredEmpty = engineVoices != null && engineVoices.isEmpty()
                     if (answeredEmpty) {
                         if (!takeOver()) return
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
-                                " not failed, its saved voices kept, and the utterance that needs it asks next," +
-                                " when the engine is warm (no retry, no wait)")
-                        release()
+                        // ONE BINDING MUST SURVIVE (owner via main, 2026-12-24). A client may be shut when another
+                        // binding to that engine survives it, and never when it is the last one: shutting the last
+                        // one lets the process die, which is exactly what put Google back to sleep. So the scan's
+                        // temporary client is shut only when the app still holds a live client of its own for this
+                        // engine; when it does not, the temporary one IS the last binding and it stays open.
+                        val heldElsewhere = try { EasyVoiceTtsService.liveClientFor(pkg) } catch (_: Throwable) { null }
+                        val lastBinding = heldElsewhere == null || heldElsewhere === cell[0]
+                        if (lastBinding) {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
+                                    " not failed, its saved voices kept, and the utterance that needs it asks next," +
+                                    " when the engine is warm (no retry, no wait). Its client is the only binding left" +
+                                    " to the engine, so it is left OPEN: shutting the last binding is what lets the" +
+                                    " process die")
+                        } else {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
+                                    " not failed, its saved voices kept, and the utterance that needs it asks next," +
+                                    " when the engine is warm (no retry, no wait). Another binding to the engine" +
+                                    " survives, so this scan's temporary client is shut")
+                            release()
+                        }
                         scanNextEngine()
                         return
                     }
