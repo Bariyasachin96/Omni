@@ -652,8 +652,6 @@ object EngineFinder {
     // client it already answered on, eight times at a quarter second: two seconds
     // is far past any real engine's voice load, and the per-engine bound still
     // covers an engine that never answers at all.
-    private const val EMPTY_VOICES_WAIT_MS = 250L
-    private const val EMPTY_VOICES_ATTEMPTS = 8
     @Volatile @JvmStatic var builtInEngine: String = ""
         private set
     // WHICH ENGINE GOOGLE MODE READS WITH: GOOGLE'S OWN, OR NONE (2026-12-23).
@@ -1590,54 +1588,26 @@ object EngineFinder {
                     }
                 } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
                 if (added == 0) {
-                    // THE ENGINE ANSWERED AND ITS LIST IS EMPTY (J-22): that is not a
-                    // failure, it is the "reports SUCCESS before its voices are
-                    // loaded" race the retry was really for -- and a re-bind starts
-                    // that race again. It is asked again on the client it already
-                    // answered on, a quarter second apart, eight times; the
-                    // per-engine bound is still armed above, so a client that never
-                    // fills is still cut.
+                    // A COLD ENGINE IS NOT A BROKEN ONE (owner via main, 2026-12-24). This used to ask again on the
+                    // same client eight times, 250 ms apart, then fail the engine for this scan. His 1222 log shows
+                    // what that costs: Google spoke Hindi at 12:14:37, was idle while another engine talked, and at
+                    // 12:15:06 listed zero voices -- a cold process, not a wedged one. Eight asks inside two seconds
+                    // cannot outwait a cold start, and counting to eight is exactly the clock-driven behaviour he
+                    // has ruled out. So it is asked ONCE.
+                    //
+                    // The empty answer is recorded as cold and the engine is left alone: it is NOT failed for this
+                    // scan and its saved voice list is NOT touched, so nothing is dropped from the language list and
+                    // nothing is poisoned. The next thing that asks is the utterance that needs the engine, and by
+                    // then it is warm because we are speaking to it. release() here shuts only the temporary client
+                    // THIS scan built for the read; it is not the engine's own client and it is not the release that
+                    // put Google back to sleep.
                     val answeredEmpty = engineVoices != null && engineVoices.isEmpty()
-                    val client = cell[0] ?: liveClient
-                    if (answeredEmpty && attempt < EMPTY_VOICES_ATTEMPTS && !finalized && client != null) {
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Scan of " + pkg + ": " + noVoicesWhy + " -- asking again in " + EMPTY_VOICES_WAIT_MS + " ms")
-                        mainHandler.postDelayed({
-                            if (handled || finalized) return@postDelayed
-                            try {
-                                engineCalls.execute {
-                                    var threw: String? = null
-                                    // EVERY ATTEMPT SAYS WHAT IT GOT AND HOW LONG IT TOOK (owner via main, 2026-12-24:
-                                    // "make it observable"). The retry stays, but the next log decides whether it has
-                                    // ever turned an empty list into a real one: "asked again" alone proved nothing.
-                                    val readAt = android.os.SystemClock.elapsedRealtime()
-                                    val voices = try { client.voices } catch (ex: Exception) {
-                                        threw = ex.toString()
-                                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
-                                    }
-                                    val readMs = android.os.SystemClock.elapsedRealtime() - readAt
-                                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                                        "Scan of " + pkg + ": ask " + (attempt + 1) + " of " + EMPTY_VOICES_ATTEMPTS +
-                                            " returned " + (if (threw != null) "a throw" else if (voices == null) "null" else voices.size.toString() + " voices") +
-                                            " in " + readMs + " ms" +
-                                            (if (threw != null) " (" + threw + ")" else ""))
-                                    mainHandler.post { applyRead(voices, attempt + 1, threw) }
-                                }
-                            } catch (ex: Exception) { applyRead(null, attempt + 1) }
-                        }, EMPTY_VOICES_WAIT_MS)
-                        return
-                    }
                     if (answeredEmpty) {
-                        // Two seconds of empty lists is an engine that cannot answer
-                        // this scan, and a fresh bind does not help: it has already
-                        // said SUCCESS. Failed for THIS scan only, so the persisted
-                        // list keeps its entry.
                         if (!takeOver()) return
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Scan of " + pkg + " failed (" + noVoicesWhy + ") after " + attempt + " waits of " +
-                                EMPTY_VOICES_WAIT_MS + " ms each -- every one of those asks returned an empty list, which" +
-                                " is what the retry is here to disprove and none of them did")
-                        failed.add(myIndex)
+                            "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
+                                " not failed, its saved voices kept, and the utterance that needs it asks next," +
+                                " when the engine is warm (no retry, no wait)")
                         release()
                         scanNextEngine()
                         return

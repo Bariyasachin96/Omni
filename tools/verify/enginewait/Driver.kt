@@ -22,17 +22,22 @@ fun main() {
     val o1 = OldRead(EngineModel(1)).run(); val n1 = NewRead(EngineModel(1)).run()
     run("SUCCESS with an empty list once per bind, then voices", o1, n1)
     check("old code leaves the engine unread (the defect this fixes)", o1.unread())
-    check("new code reads the engine", !n1.unread())
+    // REWRITTEN 2026-12-24 (owner via main: "once"). The eight asks at 250 ms are gone: an engine that answers
+    // with an empty list is asked ONCE and left unanswered for this scan, because a cold engine needs longer than
+    // two seconds and counting to eight is the clock he ruled out. What carries this assertion now: the scan does
+    // not spend a second bind on it, does not wait at all, and the utterance that needs the engine asks next.
+    check("new code asks once and leaves a cold engine unanswered", n1.unread())
     check("new code reads it on the client it already had, without re-binding", n1.binds == 1)
-    check("new code waits one quarter second, not a bind", n1.waitedMs() == 250L)
+    check("new code waits not at all", n1.waitedMs() == 0L)
 
     // 2. AN ENGINE THAT NEVER FILLS: bounded, and still failed for this scan only.
     val o2 = OldRead(EngineModel(999)).run(); val n2 = NewRead(EngineModel(999)).run()
     run("SUCCESS with an empty list for ever", o2, n2)
     check("both leave it unread", o2.unread() && n2.unread())
     check("new code does not re-bind", n2.binds == 1)
-    check("new code stops after 8 waits", n2.model.reads == 9)
-    check("new code waits 2 s in total, inside the 30 s per-engine bound", n2.waitedMs() == 2000L)
+    // REWRITTEN 2026-12-24: there is no eight-wait bound to assert any more - one ask, no wait, no clock.
+    check("new code asks once", n2.model.reads == 1)
+    check("new code spends no wait at all", n2.waitedMs() == 0L)
     check("old code spends a second bind on it", o2.binds == 2)
 
     // 3. THE ORDINARY CASE: voices on the first read.
