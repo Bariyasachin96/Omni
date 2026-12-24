@@ -1343,6 +1343,23 @@ printf '%s\n' "$cl" | tr -d '\n' | hasp 'if (made.length() != one.dictSize || *P
 # delete and would now assert the defect.
 printf '%s\n' "$fl" | tr -d '\n' | hasp 'deleteOwnSources(dir, one)' || f49="$f49 a-failed-fetch-leaves-its-sources;"
 printf '%s\n' "$cl" | tr -d '\n' | hasp 'deleteOwnSources(dir, one)' || f49="$f49 a-failed-compile-leaves-its-sources;"
+# THE HELPER IS CHECKED, NOT ONLY ITS NAME (2026-12-24). The two lines above say the call is there in both
+# halves; they say nothing about what the call does. A helper emptied to a no-op keeps both of them green while
+# a failed language leaves every source it fetched behind - the green that measured nothing, which is the fault
+# this whole file exists to make impossible. So the rule is asserted where it lives: the language's own sources
+# and their .part files go, and the directory-wide delete does not come back in either half or in the helper.
+os=$(sed -n '/    private fun deleteOwnSources(dir: File, one: LanguageData) {/,/^    }/p' app/src/main/java/com/sachinbaria/easyvoice/PiperEngine.kt)
+[ -n "$os" ] || f49="$f49 the-clean-up-that-takes-one-language's-sources-is-not-there;"
+printf '%s\n' "$os" | tr -d '\n' | hasp 'for (path in one.sources)' \
+  || f49="$f49 the-clean-up-does-not-walk-this-language's-own-sources;"
+printf '%s\n' "$os" | tr -d '\n' | hasp 'local.delete()' \
+  || f49="$f49 the-clean-up-leaves-a-source-of-the-failed-language-behind;"
+printf '%s\n' "$os" | tr -d '\n' | hasp 'local.name + ".part").delete()' \
+  || f49="$f49 the-clean-up-leaves-a-half-downloaded-file-behind;"
+printf '%s\n' "$os" | tr -d '\n' | hasp 'deleteRecursively' \
+  && f49="$f49 the-clean-up-deletes-more-than-this-language's-sources;"
+printf '%s\n' "$fl$cl" | tr -d '\n' | hasp 'sources.deleteRecursively()' \
+  && f49="$f49 a-failure-still-deletes-every-language's-sources;"
 # The marker is written only after the dictionary has been checked, so a language
 # that did not finish is never taken for one that did.
 printf '%s\n' "$cl" | awk '/made\.length\(\) != one\.dictSize/ {a=NR} /\.ready.\)\.writeText/ {m=NR} END{exit !(a && m && a<m)}' \

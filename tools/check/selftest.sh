@@ -282,6 +282,12 @@ run "#49 a downloaded file is not checked against the catalogue" "#49" \
     "sed -i 's/PiperVoices.hexDigest(local, MessageDigest.getInstance(\"SHA-256\")) == need.sha256/true/' $K/PiperEngine.kt"
 run "#49 the language data comes from somewhere else" "#49" \
     "sed -i 's|raw.githubusercontent.com/espeak-ng/espeak-ng/|example.invalid/|' $K/PiperEngine.kt"
+run "#49 a failed fetch deletes every language's sources again" "#49" \
+    "sed -i '0,/^            deleteOwnSources(dir, one)$/s//            sources.deleteRecursively()/' $K/PiperEngine.kt"
+run "#49 the clean-up deletes nothing" "#49" \
+    "perl -0pi -e 's/(private fun deleteOwnSources\\(dir: File, one: LanguageData\\) \\{)\\n.*?\\n    \\}/\$1\\n    }/s' $K/PiperEngine.kt"
+run "#49 the clean-up takes the whole dictsource directory" "#49" \
+    "perl -0pi -e 's/(private fun deleteOwnSources\\(dir: File, one: LanguageData\\) \\{\\n)/\$1        File(dir, \"dictsource\").deleteRecursively()\\n/' $K/PiperEngine.kt"
 run "#50 onDone ends the utterance without the hand-over mark" "#50" \
     "sed -i 's/synchronized(chunkQueue) { !handingAhead \&\& ahead.get() == null/synchronized(chunkQueue) { ahead.get() == null/' $K/EasyVoiceTtsService.kt"
 run "#50 a queue-ahead pop does not mark the hand-over" "#50" \
