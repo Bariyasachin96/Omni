@@ -168,6 +168,12 @@ object LangStore {
         // so the channel is in system Settings from the first run rather than from
         // the developer's first message. See Announcements.ensureChannel.
         preloads.launch { try { Announcements.ensureChannel(app) } catch (_: Throwable) {} }
+        // THE DOWNLOAD CHANNEL, FOR THE SAME REASON (2026-12-24): a voice's progress is
+        // announced on Easy Voice's own channel now, not the downloader's (see
+        // VoiceDownloadNotice), and a channel first created by a notification keeps
+        // whatever importance it was first created with. Made here, on the same
+        // background thread, so it is in the phone's Settings before the first download.
+        preloads.launch { try { VoiceDownloadNotice.ensureChannel(app) } catch (_: Throwable) {} }
     }
     // This process's read of the saved scan, the one a screen waits for when it
     // opens before the read's apply has run (ensureLoaded). Set once per process

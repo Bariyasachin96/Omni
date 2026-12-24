@@ -357,8 +357,9 @@ private fun PiperChooser(
     // What is happening to this voice, said once per change.
     val status = when {
         progress?.preparing == true -> stringResource(R.string.piper_preparing)
-        // The system downloader has it: no percentage of ours, because the real one is
-        // in its own notification and a second number here could only disagree.
+        // The system downloader has it: no percentage on this row, because the real one is
+        // in Easy Voice's own notification (VoiceDownloadNotice) and a second number here
+        // could only disagree with it -- and would chatter at a screen reader once a second.
         progress != null && progress.system -> stringResource(R.string.piper_downloading_system)
         progress != null -> {
             val percent = if (progress.total > 0) (progress.done * 100 / progress.total).toInt() else 0

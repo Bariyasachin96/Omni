@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -520,8 +521,10 @@ object PiperVoices {
     // A download in progress: bytes received of the total, and whether every byte
     // is here and the voice is being made ready to speak (its open check and, on
     // a phone that never had it, eSpeak NG's data), which the screen says.
-    // `system`: the system downloader has it, so the app has no percentage of its
-    // own to show -- the downloader's notification is the progress (see the row).
+    // `system`: the system downloader has it, so this map carries no percentage of its
+    // own -- the app's own notification carries the number, read from the downloader's
+    // row while it runs (VoiceDownloadNotice), and the screen's row says "Downloading"
+    // rather than a second number that could disagree with it.
     class Progress(val done: Long, val total: Long, val preparing: Boolean = false, val system: Boolean = false)
     private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
@@ -562,12 +565,15 @@ object PiperVoices {
     // Cancel closes the connection, so a cancelled download ends at once.
     // THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24, platform goal).
     // DownloadManager resumes a dropped connection from the byte it stopped at, retries
-    // by itself, finishes while our process is dead and across a reboot, and posts the
-    // progress notification we had no channel for (PiperDownloads' header has the
-    // sourcing). It writes into the destination it is given as the bytes arrive, so that
-    // destination is VoiceStaging's staging directory and nothing else reads it; a file
-    // reaches files/piper/voices/<key>/ only after its size and hash are the published
-    // ones (VoiceStaging.promote), and voice.json is still written last.
+    // by itself, and finishes while our process is dead and across a reboot. Its own
+    // progress notification is NOT used (owner, 2026-12-24: its tap opened the phone's
+    // Downloads screen and it listed every voice there): both of a voice's requests are
+    // VISIBILITY_HIDDEN and Easy Voice posts the one notification itself
+    // (VoiceDownloadNotice, started below). It writes into the destination it is given as
+    // the bytes arrive, so that destination is VoiceStaging's staging directory and
+    // nothing else reads it; a file reaches files/piper/voices/<key>/ only after its size
+    // and hash are the published ones (VoiceStaging.promote), and voice.json is still
+    // written last.
     //
     // TWO THINGS DECIDE THE TRANSPORT, and both keep today's path alive: a phone with no
     // external files directory, and a phone that cannot give TWICE the voice's size (the
@@ -603,6 +609,11 @@ object PiperVoices {
     @JvmStatic fun dismissMetered() { meteredFlow.value = null }
 
     private fun start(ctx: Context, voice: Voice) {
+        // The one notification, and the words it uses for this voice (VoiceDownloadNotice):
+        // both ways into a download pass here -- download() and downloadAnyway() -- so this
+        // is where the notice machinery is started and the voice is named.
+        startNotices(ctx)
+        noteLabel(ctx, voice)
         // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING. Taps arrive on the main thread, so the claim is
         // taken and released in one order and there is no window between the check and the take.
         if (claimed.putIfAbsent(voice.key, true) != null) return
@@ -928,6 +939,10 @@ object PiperVoices {
     // second pass reads the rows again, and the event is never lost.
     @JvmStatic fun reconcile(context: Context) {
         val ctx = context.applicationContext
+        // A pass at process start is also the first thing this process does about downloads:
+        // the notice machinery starts here (once), which clears what a killed process left
+        // in the shade before anything is drawn again.
+        startNotices(ctx)
         if (!reconciling.compareAndSet(false, true)) {
             reconcileAgain.set(true)
             return
@@ -991,6 +1006,145 @@ object PiperVoices {
     // ends, which is the same shape as reconcile's guard: a claim held for exactly as long as the work.
     private val claimed = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val reconcileAgain = AtomicBoolean(false)
+
+    // ----- the app's own notification for a download (2026-12-24) ------------
+    //
+    // THE OWNER'S COMPLAINT, AND WHY THE NOTIFICATION MOVED INTO THIS FILE. While a voice
+    // downloaded, the only progress outside the voices screen was the system downloader's
+    // notification: its tap opened the phone's Downloads screen, and it listed the voice
+    // there as if Easy Voice had saved a file into the user's Downloads folder. Nothing of
+    // ours was ever in that folder (the destination is app-specific staging, VoiceStaging),
+    // but the notification is what a person sees. Both requests are hidden now and this is
+    // the notification -- Easy Voice's own, on Easy Voice's own channel, one per voice,
+    // whose tap opens Easy Voice (VoiceDownloadNotice draws it; this file decides it).
+    //
+    // IT IS DRAWN FROM downloadsFlow AND NOWHERE ELSE. That map is already the one answer
+    // to "is this voice downloading, and how far", which the screen draws from, so the
+    // notification cannot disagree with the screen. A voice leaves that map on the last
+    // line of every way a download can end -- installed, failed, cancelled, refused before
+    // it began -- so a notification is cancelled by exactly one rule: its voice is no
+    // longer in the map. That is why the cancel cannot be forgotten on a path: there is no
+    // path here that cancels anything.
+    @Volatile private var appContext: Context? = null
+    private val noticeStarted = AtomicBoolean(false)
+    private val noticeKeys = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val noticeLabels = ConcurrentHashMap<String, String>()
+    private val noticeBytes = ConcurrentHashMap<String, Long>()
+    private var noticeTicker: Job? = null
+
+    // The voice in words, the same words the list and the screen use ("Hindi, India,
+    // rohan, Medium"). Recorded wherever a Voice is in hand, because a pass that resumes a
+    // download this process never started can run before the catalogue is on catalogFlow.
+    private fun noteLabel(ctx: Context, voice: Voice) {
+        bestEffort { noticeLabels[voice.key] = InAppVoices.fullLabel(ctx, voice) }
+    }
+
+    // Started from the two ways a download can begin (start) and from reconcile, which runs
+    // at every process start (LangStore.preload). Once per process, on this class's own
+    // scope: the first call clears what a killed process left in the shade, and from then on
+    // the map is drawn as it changes.
+    private fun startNotices(ctx: Context) {
+        val app = ctx.applicationContext
+        appContext = app
+        if (!noticeStarted.compareAndSet(false, true)) return
+        scope.launch {
+            // A NOTIFICATION OUTLIVES THE PROCESS THAT POSTED IT, and a process killed
+            // mid-download leaves one in the shade that nothing will ever cancel. The next
+            // process start cannot know which keys those were, so it clears the tag before
+            // it draws the truth again -- in this coroutine, ahead of the first emission.
+            bestEffort { VoiceDownloadNotice.cancelAll(app) }
+            downloadsFlow.collect { map -> bestEffort { syncNotices(app, map) } }
+        }
+    }
+
+    private fun syncNotices(ctx: Context, map: Map<String, Progress>) {
+        for ((key, progress) in map) {
+            noticeKeys.add(key)
+            // The system transport's bytes come from the downloader's own row (the ticker);
+            // the in-place one counts them itself and they are already in the map.
+            showNotice(ctx, key, progress, if (progress.system) noticeBytes[key] ?: -1L else progress.done)
+        }
+        // EVERY WAY A DOWNLOAD ENDS: the voice is not in the map any more.
+        for (key in noticeKeys.toList()) {
+            if (map.containsKey(key)) continue
+            noticeKeys.remove(key)
+            noticeBytes.remove(key)
+            bestEffort { VoiceDownloadNotice.cancel(ctx, key) }
+        }
+        val downloading = map.values.any { it.system && !it.preparing }
+        if (downloading) startNoticeTicker() else stopNoticeTicker()
+    }
+
+    private fun showNotice(ctx: Context, key: String, progress: Progress, done: Long) {
+        val label = noticeLabels[key]
+            ?: catalogFlow.value?.firstOrNull { it.key == key }?.let { InAppVoices.fullLabel(ctx, it) }
+            ?: key
+        if (progress.preparing) {
+            bestEffort { VoiceDownloadNotice.show(ctx, key, label, null, ctx.getString(R.string.piper_preparing)) }
+            return
+        }
+        val total = progress.total
+        if (done < 0L || total <= 0L) {
+            // No number yet: the downloader has not been asked, or it has not counted.
+            bestEffort { VoiceDownloadNotice.show(ctx, key, label, null, ctx.getString(R.string.voice_download_waiting)) }
+            return
+        }
+        // ROUNDED THE WAY THE SCREEN ROUNDS IT, so the notification and the row say the
+        // same number rather than two numbers a few points apart.
+        val percent = (((done * 100) / total).toInt() / 10) * 10
+        bestEffort {
+            VoiceDownloadNotice.show(ctx, key, label, percent.coerceIn(0, 100),
+                ctx.getString(R.string.piper_downloading,
+                    java.text.NumberFormat.getPercentInstance().format(percent / 100.0)))
+        }
+    }
+
+    // A REAL NUMBER, NOT A SPINNER. DownloadManager keeps the count on its own row and
+    // broadcasts nothing while bytes arrive, so it is asked: once a second, only while a
+    // system download is in the map, and the ticker stops with the last one. Two requests
+    // are two rows, so the bytes are the sum of both.
+    private fun startNoticeTicker() {
+        if (noticeTicker?.isActive == true) return
+        noticeTicker = scope.launch {
+            while (isActive) {
+                delay(1000L)
+                val ctx = appContext ?: break
+                val map = downloadsFlow.value
+                if (map.values.none { it.system && !it.preparing }) break
+                val ids = synchronized(waitingLock) { waiting.mapValues { it.value.toSet() } }
+                for ((key, progress) in map) {
+                    if (!progress.system || progress.preparing) continue
+                    val got = bytesOf(ctx, ids[key].orEmpty()) ?: continue
+                    noticeBytes[key] = got
+                    showNotice(ctx, key, progress, got)
+                }
+            }
+        }
+    }
+
+    private fun stopNoticeTicker() {
+        noticeTicker?.cancel()
+        noticeTicker = null
+    }
+
+    // How many bytes the downloader has for these rows, or null when it will not say (a
+    // downloader this process cannot read is a number not shown, never a download that
+    // stopped).
+    private fun bytesOf(ctx: Context, ids: Collection<Long>): Long? {
+        if (ids.isEmpty()) return null
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return null
+        return try {
+            dm.query(android.app.DownloadManager.Query().setFilterById(*ids.toLongArray())).use { c ->
+                if (c == null || !c.moveToFirst()) return null
+                val i = c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                var sum = 0L
+                do { sum += c.getLong(i) } while (c.moveToNext())
+                sum
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun watchCompletion(ctx: Context, key: String, ids: List<Long>) {
         if (ids.isEmpty()) return
@@ -1068,6 +1222,7 @@ object PiperVoices {
             // Still downloading (or waiting for Wi-Fi): leave it, and listen for it -- a
             // pass that started after the download did has no ids of its own.
             if (urls.any { running(rows[it]) }) {
+                noteLabel(ctx, voice)
                 // THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24). A download that was
                 // running before this process started is still in the downloader, but our map knew nothing about
                 // it, so the voices screen offered Download for a voice that was already arriving - and a tap there
@@ -1165,19 +1320,25 @@ object PiperVoices {
         }
     }
 
-    // The request itself. The title and the description are what the notification and
-    // a screen reader say: the voice in words ("Hindi, India, rohan, Medium") and its
-    // size, no words of our own. VISIBILITY_VISIBLE_NOTIFY_COMPLETED is the completion
-    // announcement; there is no progress channel of ours, and none is added: the
-    // system's own notification is the one that shows real progress.
-    private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean, visible: Boolean = true): android.app.DownloadManager.Request =
+    // The request itself. The title and the description are what a row of the downloader's
+    // own bookkeeping says, and what the notification WOULD say: the voice in words
+    // ("Hindi, India, rohan, Medium") and its size, no words of our own.
+    //
+    // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24).
+    // Visibility is the downloader's notification and its entry in the phone's Downloads
+    // list, and nothing else: the bytes arrive, the row is finished and the local URI
+    // resolves exactly as before -- a hidden request is proven to download by the API 34
+    // engine run, where the config's request is hidden and both of the voice's rows
+    // finished SUCCESSFUL (build 1240's accessibility job). What it takes away is the announcement
+    // that opened Downloads instead of Easy Voice, and the list that made every voice look
+    // like a file in the user's Downloads folder -- where none of them are, because the
+    // destination below is app-specific storage. Easy Voice's own notification replaces it
+    // (VoiceDownloadNotice), one per voice, and its tap opens Easy Voice.
+    private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean): android.app.DownloadManager.Request =
         android.app.DownloadManager.Request(voice.url(info.path).toUri())
             .setTitle(InAppVoices.fullLabel(ctx, voice))
             .setDescription(android.text.format.Formatter.formatShortFileSize(ctx, info.size))
-            // A HIDDEN REQUEST STILL DOWNLOADS AND STILL RESOLVES (2026-12-24): visibility is the notification,
-            // nothing else. The config's bytes arrive and its row is finished exactly as before.
-            .setNotificationVisibility(if (visible) android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                                          else android.app.DownloadManager.Request.VISIBILITY_HIDDEN)
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_HIDDEN)
             .setAllowedOverMetered(metered)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(ctx, VoiceStaging.DIR, voice.key + "/" + info.path.substringAfterLast('/'))
@@ -1194,12 +1355,11 @@ object PiperVoices {
         if (!roomFor(ctx, voice.downloadSize * 2)) return false
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
         return try {
-            // ONE VOICE, ONE NOTIFICATION (owner, 2026-12-24). A voice is two files, so it is two requests, and
-            // until now both were VISIBILITY_VISIBLE_NOTIFY_COMPLETED: the config - about a kilobyte - announced
-            // itself as a finished download while the model was still arriving, and the owner read that as two
-            // downloads of the same voice. The config's request is hidden; the model's notification is the one
-            // whose progress means something, and it is the one a person needs.
-            val configId = dm.enqueue(request(ctx, voice, config, metered, visible = false))
+            // ONE VOICE, ONE DOWNLOAD, ONE NOTIFICATION (owner, 2026-12-24). A voice is two files, so it is two
+            // requests -- and both are hidden now: the notification a person sees is Easy Voice's own, drawn from
+            // this voice's single entry in downloadsFlow, so two requests cannot announce themselves as two
+            // downloads of the same voice however the downloader orders them.
+            val configId = dm.enqueue(request(ctx, voice, config, metered))
             val modelId = dm.enqueue(request(ctx, voice, model, metered))
             // Both ids, so a completion that arrives while this process lives is heard.
             watchCompletion(ctx, voice.key, listOf(configId, modelId))

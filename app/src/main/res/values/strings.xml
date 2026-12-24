@@ -105,6 +105,12 @@
     <!-- The notification channel's name and description, shown in the phone's notification settings. -->
     <string name="announcements_channel">Announcements</string>
     <string name="announcements_channel_description">News from the developer of Easy Voice</string>
+    <!-- The download channel's name and description, shown in the phone's notification
+         settings. Its own channel, apart from the announcements': a user can silence a
+         download's progress without silencing the developer's news, and the other way
+         round. -->
+    <string name="voice_downloads_channel">Voice downloads</string>
+    <string name="voice_downloads_channel_description">Progress while a voice is downloading and being prepared</string>
     <string name="persistent_notification">Show persistent notification</string>
     <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off.</string>
     <string name="disable_battery_optimization">Disable battery optimization</string>
@@ -346,10 +352,14 @@
     <string name="piper_metered_title">Download over mobile data?</string>
     <string name="piper_metered_question">%1$s is %2$s. This will use your mobile data. Connect to Wi-Fi to avoid the cost.</string>
     <string name="piper_metered_continue">Use mobile data</string>
-    <!-- The row of a voice the system downloader is fetching. No percentage: the
-         downloader's own notification shows the real progress, and a second number
-         here could only disagree with it. -->
+    <!-- The row of a voice the system downloader is fetching. No percentage here: the
+         app's own notification carries the number (VoiceDownloadNotice), read from the
+         downloader's row, and a second number on this row would only chatter at a screen
+         reader once a second and could disagree with it. -->
     <string name="piper_downloading_system">Downloading. Progress is in your notifications.</string>
+    <!-- The same notification, before the downloader has said how many bytes are here:
+         no number yet, so it does not give one. -->
+    <string name="voice_download_waiting">Downloading</string>
     <!-- The system downloader is handed a voice only with room for twice its size,
          because promotion copies it across volumes; a phone that cannot give that
          gets the in-place fetch, and this is said when even that has no room. -->

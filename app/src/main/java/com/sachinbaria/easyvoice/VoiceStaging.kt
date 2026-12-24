@@ -9,9 +9,10 @@ import java.security.MessageDigest
 //  (2026-12-24).
 //
 //  The transport is the system's DownloadManager: it resumes a dropped
-//  connection from the byte it stopped at, retries by itself, survives our
-//  process being killed and a reboot, and posts the progress notification this
-//  app had no channel for. What it cannot do is verify bytes, and it writes
+//  connection from the byte it stopped at, retries by itself, and survives our
+//  process being killed and a reboot. Its own notification is hidden (its tap
+//  opened the phone's Downloads screen; Easy Voice posts its own instead,
+//  VoiceDownloadNotice). What it cannot do is verify bytes, and it writes
 //  into the destination it is given while they arrive -- so the destination is
 //  app-private staging, getExternalFilesDir("piper-staging")/<key>/ (no storage
 //  permission from API 19, minSdk 24), and nothing reads it.
