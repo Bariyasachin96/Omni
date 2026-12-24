@@ -603,6 +603,9 @@ object PiperVoices {
     @JvmStatic fun dismissMetered() { meteredFlow.value = null }
 
     private fun start(ctx: Context, voice: Voice) {
+        // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING. Taps arrive on the main thread, so the claim is
+        // taken and released in one order and there is no window between the check and the take.
+        if (claimed.putIfAbsent(voice.key, true) != null) return
         // Mobile data is allowed when the connection is not metered, or when the
         // question was answered yes (metered-asked is written only on a yes).
         if (enqueue(ctx, voice, !meteredNow(ctx) || meteredAsked(ctx))) return
@@ -610,6 +613,9 @@ object PiperVoices {
         // voice's size is told so rather than downloading into a full disk.
         if (!roomFor(ctx, voice.downloadSize)) {
             failuresFlow.update { it + (voice.key to R.string.piper_failed_storage_double) }
+            // NOTHING WAS ENQUEUED AND NOTHING WAS STARTED: the claim goes back, or the voice could never be
+            // tried again on this process.
+            claimed.remove(voice.key)
             return
         }
         downloadInPlace(ctx, voice)
@@ -665,6 +671,7 @@ object PiperVoices {
                 failuresFlow.update { it + (voice.key to failureKey(ex)) }
             } finally {
                 downloadsFlow.update { it - voice.key }
+                claimed.remove(voice.key)
                 jobs.remove(voice.key, coroutineContext[Job])
             }
         }
@@ -977,6 +984,12 @@ object PiperVoices {
     private val waiting = HashMap<String, MutableSet<Long>>()
     private var completionReceiver: BroadcastReceiver? = null
     private val reconciling = AtomicBoolean(false)
+    // ONE PAIR OF REQUESTS PER VOICE AT A TIME (owner, 2026-12-24). download() had no in-flight guard, so a second
+    // tap while the first was still going called start() again and enqueued a SECOND pair - two notifications, and
+    // the model's tens of megabytes fetched twice, on mobile data. A screen reader user tapping twice is ordinary,
+    // not an edge case. The claim is taken once per voice and released wherever the download ends, whichever way it
+    // ends, which is the same shape as reconcile's guard: a claim held for exactly as long as the work.
+    private val claimed = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val reconcileAgain = AtomicBoolean(false)
 
     private fun watchCompletion(ctx: Context, key: String, ids: List<Long>) {
@@ -1055,6 +1068,13 @@ object PiperVoices {
             // Still downloading (or waiting for Wi-Fi): leave it, and listen for it -- a
             // pass that started after the download did has no ids of its own.
             if (urls.any { running(rows[it]) }) {
+                // THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24). A download that was
+                // running before this process started is still in the downloader, but our map knew nothing about
+                // it, so the voices screen offered Download for a voice that was already arriving - and a tap there
+                // enqueued a second pair. The entry is what the screen reads for "downloading", so it is set here,
+                // and the claim is taken with it, so the guard covers the same window.
+                downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
+                claimed.putIfAbsent(voice.key, true)
                 watchCompletion(ctx, voice.key, runningIds(rows, urls))
                 return
             }
@@ -1063,6 +1083,7 @@ object PiperVoices {
             // for twenty minutes on build 1238.
             dir.deleteRecursively()
             downloadsFlow.update { it - voice.key }
+            claimed.remove(voice.key)
             failuresFlow.update { it + (voice.key to R.string.piper_failed_network) }
             forgetCompletion(ctx, voice.key)
             return
@@ -1074,7 +1095,14 @@ object PiperVoices {
         val modelBad = VoiceStaging.promote({ open(ctx, found[1]!!.local) }, modelFile(ctx, voice.key),
             model.size, expectedHash(model), digestFor(model))
         if (modelBad != null) return systemFailed(ctx, voice, modelBad, meteredNow(ctx))
-        if (!finishInstall(ctx, voice)) return
+        if (!finishInstall(ctx, voice)) {
+            // THE ROW ENDS HERE TOO (2026-12-24). This returned without clearing it, so a voice whose install failed
+            // sat at "preparing" until the process restarted - and with a claim taken it would never be retryable at
+            // all. The failure itself is already on failuresFlow.
+            downloadsFlow.update { it - voice.key }
+            claimed.remove(voice.key)
+            return
+        }
         dropSystemDownload(ctx, voice.key)
     }
 
@@ -1092,9 +1120,11 @@ object PiperVoices {
         stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
         downloadsFlow.update { it - voice.key }
         if (!reEnqueued(ctx, voice.key) && enqueue(ctx, voice, metered)) {
+            // The retry is the same download carrying on, so the claim stays taken.
             markReEnqueued(ctx, voice.key)
             return
         }
+        claimed.remove(voice.key)
         failuresFlow.update { it + (voice.key to when {
             why == "no staged file" || why.startsWith("copy:") -> R.string.piper_failed_network
             else -> R.string.piper_failed_damaged
@@ -1113,6 +1143,7 @@ object PiperVoices {
         stagingDir(ctx)?.let { File(it, key).deleteRecursively() }
         try { File(root(ctx), "re-enqueued-" + key).delete() } catch (_: Exception) {}
         downloadsFlow.update { it - key }
+        claimed.remove(key)
         forgetCompletion(ctx, key)
     }
 

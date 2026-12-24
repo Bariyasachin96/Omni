@@ -56,3 +56,16 @@ patch later, skipped.
 That is also the shape of the worst bug of the day: the downloader that finished in three seconds and said
 nothing for twenty minutes, because nothing was watching. A caller that still compiles and reads the wrong
 thing is the same silence one layer up.
+
+## 6. A running action is disabled AND says it is running
+
+While a long action is in flight its button is disabled, and the screen announces what is happening. A disabled
+button that says nothing is worse than an enabled one for a blind user: it reads as broken rather than busy. The
+in-flight guard underneath stays as well, as the second line of defence - a screen reader can deliver a tap from
+a stale node after the tree has already changed.
+
+The case: the owner tapped Download twice on a voice and two pairs of requests went out over mobile data. The
+screen swaps Download for Cancel while a download runs and the status line already announces itself, but a
+process that restarted mid-download knew nothing about the running work, so it offered Download for a voice that
+was already arriving. The state the screen reads now includes a download the system is running on our behalf,
+and the guard holds the same claim the button's absence does.
