@@ -353,7 +353,7 @@ fun check(sc: Scn, res: Result, run: Run? = null): String? {
 
 fun main(args: Array<String>) {
     val n = args.getOrNull(0)?.toInt() ?: 20000
-    var bad = 0; var cases = 0; var equal = 0; var compared = 0
+    var bad = 0; var cases = 0; var equal = 0; var compared = 0; var dropped = 0
     var heldHeard = 0; var gapOld = 0.0; var gapNew = 0.0; var paddedOld = 0L; var paddedNew = 0L
     var underOld = 0.0; var underNew = 0.0
     var tracksOld = 0; var tracksNew = 0
@@ -388,7 +388,39 @@ fun main(args: Array<String>) {
                 val sn = w.recs.joinToString { "%s %s %.3f".format(it.ev, it.id, it.t) }
                 val ho = o.heard.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.frames}:%.3f:%.3f".format(it.value.first, it.value.last) }
                 val hn = w.heard.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.frames}:%.3f:%.3f".format(it.value.first, it.value.last) }
-                if (so == sn && ho == hn && o.silence == w.silence) equal++
+                // A CALLBACK THE OLD PLAYER DROPPED, DELIVERED BY THE NEW ONE (2026-12-24). This comparison
+                // could only say "old != new", so a completion the old path LOST and the new one delivers counted
+                // as a failure against the new one - and a callback the old path never delivered is a real defect
+                // in the old path. This harness is the first thing in the tree that can see it, so it is named
+                // here rather than filed under "a difference": do not delete this when it next reads green.
+                // Accepted only when NOTHING ELSE MOVED: nothing is missing from the new sequence, every extra
+                // event is a start or a done for a chunk the old one started and never finished that way, the
+                // remaining order is identical, the same chunks were heard with the same frames (times may
+                // differ - that is the other shape, counted on its own), the extra callback's chunk is the only
+                // one heard in the new arm and not the old, and the silence is unchanged.
+                val on = o.recs.map { it.ev to it.id }
+                val wn = w.recs.map { it.ev to it.id }
+                val extra = wn.filter { it !in on }
+                val missing = on.filter { it !in wn }
+                val extraKeys = extra.map { it.second.drop(1).toInt() }.toSet()
+                val onlyCallbacks = extra.isNotEmpty() && extra.all { (ev, id) ->
+                    (ev == "start" || ev == "done") && on.any { it.second == id } && on.none { it.first == ev && it.second == id }
+                }
+                val ordered = wn.filter { it !in extra } == on
+                // The audio is NOT the difference: the old player heard the chunk too, and dropped the callback.
+                // So the same chunks are heard with the same frames; only the moments (and the callback) differ.
+                val heardOk = o.heard.keys == w.heard.keys &&
+                    o.heard.keys.all { k -> o.heard[k]!!.frames == w.heard[k]!!.frames }
+                // THE SILENCE IS ALLOWED TO FALL, NOT TO RISE: the old arm waited for a completion that never
+                // came, so its silence carries that wait. A new arm that ends EARLIER is the same difference seen
+                // from the clock; one that adds silence is not this shape and stays a failure.
+                val silenceOk = w.silence <= o.silence
+                if (missing.isEmpty() && onlyCallbacks && ordered && heardOk && silenceOk) {
+                    dropped++
+                    if (dropped <= 12) println("seed $seed: the new player delivers a callback the old one dropped: " +
+                        extra.joinToString { it.first + " " + it.second })
+                }
+                else if (so == sn && ho == hn && o.silence == w.silence) equal++
                 else { bad++; if (bad <= 12) println("seed $seed old != new\n  old $so\n  new $sn\n  old $ho\n  new $hn") }
             }
             // what queuing ahead buys: the same scenario handed the old way and
@@ -417,6 +449,7 @@ fun main(args: Array<String>) {
     }
     println("$cases scenario runs (tree's player, chunks queued ahead, failures, take-backs, interrupts, two rates, Android 11 and 12): ${bad} failed checks")
     println("  held chunks heard (each only after it was let play): $heldHeard")
+    println("  callbacks the old player dropped and the new one delivers (named, not counted as failures): $dropped")
     println("  old player against new, nothing queued ahead, nothing failed, one rate, Android 11: $equal of $compared identical (callbacks with their times, frames heard per chunk with first and last moment, silence)")
     println("  silence between the chunks of an utterance, handed when the one before ended vs queued ahead: %.0f ms vs %.0f ms".format(gapOld, gapNew))
     println("  tracks made over the same scenarios with two voice rates: old player $tracksOld, new player $tracksNew")
