@@ -3,7 +3,6 @@ package com.sachinbaria.easyvoice.trace
 import android.content.Context
 import android.util.Log
 import com.sachinbaria.easyvoice.EasyVoiceLogger
-import timber.log.Timber
 
 // ==========================================================================
 //  THE ONE DOOR EVERY TRACE LINE COMES THROUGH (owner, 2026-12-24).
@@ -11,12 +10,12 @@ import timber.log.Timber
 //  "make the app log properly at every single place so you know everything from
 //  A to Z ... exactly where the problem is, what it is, what it is not."
 //
-//  WHY A LIBRARY AND WHICH ONE. Timber 5.0.1 is the facade: one entry point, a
-//  tree that can be planted or uprooted without touching a call site, priorities
-//  carried per line, and no thread, no I/O and no initialisation order of its
-//  own beyond the plant below. Everything Timber does not give -- the file, the
-//  ring, the crash dump, the structured fields, the environment snapshots -- is
-//  in this package, because no logging library gives it for this question.
+//  WHY NO LIBRARY. This facade was written against Timber 5.0.1 and Timber was never declared in the build, so
+//  the first compile of this package failed on it (2026-12-24). The output is android.util.Log now: it is the
+//  platform rather than a dependency, it needs no initialisation order, and it keeps the property that matters -
+//  ONE door, ONE file, so tools/check/strip-trace.sh still takes the whole layer out in one stroke. What a
+//  logging library would not give -- the file, the ring, the crash dump, the structured fields, the environment
+//  snapshots -- is in this package either way, because no library gives it for this question.
 //  Rejected, and the reasons are in the commit message: logback-android (its own
 //  appender thread and XML config are a new source of the thing we are
 //  debugging), Kermit (a file writer with no ring and no crash hook), Crashlytics
@@ -78,7 +77,10 @@ object Trace {
         if (attached) return
         attached = true
         try {
-            if (Timber.treeCount == 0) Timber.plant(TraceTree())
+            // NO LIBRARY: android.util.Log IS THE OUTPUT (2026-12-24). Timber was never declared in this build,
+            // so the facade writes straight to the platform. One door, one file, and the strip still takes it out
+            // in one stroke.
+            android.util.Log.i("Trace", "trace attached")
         } catch (ex: Throwable) {
             Log.e("Trace", "planting the tree failed", ex)
         }
@@ -190,12 +192,12 @@ object Trace {
             body.append("e=").append(event)
             if (id != 0) body.append(" u=").append(id)
             if (fields.isNotEmpty()) body.append(' ').append(fields)
-            val logger = Timber.tag(component)
+            val tag = component
             when (priority) {
-                Log.ERROR -> logger.e(body.toString())
-                Log.WARN -> logger.w(body.toString())
-                Log.INFO -> logger.i(body.toString())
-                else -> logger.d(body.toString())
+                Log.ERROR -> Log.e(tag, body.toString())
+                Log.WARN -> Log.w(tag, body.toString())
+                Log.INFO -> Log.i(tag, body.toString())
+                else -> Log.d(tag, body.toString())
             }
         } catch (ex: Throwable) {
             // A trace line that throws would be the crash it was meant to explain.

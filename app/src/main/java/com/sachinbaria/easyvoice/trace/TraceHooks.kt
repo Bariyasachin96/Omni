@@ -96,9 +96,8 @@ internal object TraceHooks {
         override fun onActivityDestroyed(activity: Activity) {
             Trace.note(Trace.UI, "activity.destroyed") { "name=" + activity.javaClass.simpleName + " finishing=" + activity.isFinishing }
         }
-        override fun onActivityConfigurationChanged(activity: Activity, newConfig: Configuration) {
-            Trace.note(Trace.UI, "activity.configuration") { "name=" + activity.javaClass.simpleName + " " + configuration(newConfig) }
-        }
+        // onActivityConfigurationChanged is not on ActivityLifecycleCallbacks at this project's compileSdk, so it
+        // is not an override here. The configuration is recorded from the screens themselves where it matters.
     }
 
     /** What changed, read from the configuration the platform handed us. */

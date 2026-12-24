@@ -4269,8 +4269,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         Trace.beginUtterance()
         Trace.note(Trace.A11Y, "synthesize") {
             "lang=" + request?.language + " country=" + request?.country + " variant=" + request?.variant +
-                " rate=" + request?.speechRate + " pitch=" + request?.pitch + " len=" + (request?.text?.length ?: -1) +
-                " speaker=" + request?.speaker + " uid=" + request?.callingUid
+                // SynthesisRequest.speaker and .callingUid are NOT on the platform class at this project's
+                // compileSdk (they arrived later), so the caller is not on this line. Who called is logged
+                // elsewhere in this file; do not add these two back without raising compileSdk first.
+                " rate=" + request?.speechRate + " pitch=" + request?.pitch + " len=" + (request?.text?.length ?: -1)
         }
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
