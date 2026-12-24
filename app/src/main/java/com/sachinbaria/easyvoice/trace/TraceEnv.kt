@@ -26,70 +26,84 @@ import java.util.concurrent.Executors
 // ==========================================================================
 internal object TraceEnv {
 
-    private var app: Context? = null
+    // NO CONTEXT IS HELD HERE (owner via main, 2026-12-24). A Context in a static field is a leak lint refuses,
+    // and rightly: this object lives for the process. Everything the snapshot needs is a VALUE - the package name
+    // and the three directory paths - captured once at attach. The two readings that genuinely need a live
+    // Context (ActivityManager for memory and exit reasons) are handed one at the moment they run, by a caller
+    // that already has it: the Application or the Service in onTrimMemory/onLowMemory, and EasyVoiceApp at start.
+    private var packageName: String = ""
+    private var filesPath: String = ""
+    private var cachePath: String = ""
+    private var codeCachePath: String = ""
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "ev-trace-env").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
     }
     @Volatile private var queued = false
 
-    fun attach(context: Context) { app = context.applicationContext }
+    fun attach(context: Context) {
+        val c = context.applicationContext
+        packageName = c.packageName
+        filesPath = c.filesDir?.absolutePath ?: ""
+        cachePath = c.cacheDir?.absolutePath ?: ""
+        codeCachePath = c.codeCacheDir?.absolutePath ?: ""
+    }
 
     /**
      * The cheap part, safe anywhere including onTrimMemory: the level the system
      * sent and the memory numbers, read in place. No directory walk, no file.
      */
-    fun trim(level: Int, action: String) {
+    fun trim(context: Context, level: Int, action: String) {
         if (!Trace.on) return
-        val memory = memoryNow()
+        val memory = memoryNow(context)
         Trace.note(Trace.ENV, "trim") {
             "level=" + level + " level_name=" + trimName(level) + " action=" + action + " " + memory
         }
     }
 
-    fun lowMemory(action: String) {
+    fun lowMemory(context: Context, action: String) {
         if (!Trace.on) return
-        val memory = memoryNow()
+        val memory = memoryNow(context)
         Trace.warn(Trace.ENV, "low_memory") { "action=" + action + " " + memory }
     }
 
     /** The expensive part, always on the worker thread: directories, storage, exits. */
-    fun snapshot(why: String) {
+    fun snapshot(context: Context, why: String) {
         if (!Trace.on) return
         if (queued) return
         queued = true
-        val context = app
+        val app = context.applicationContext
         try {
             worker.execute {
                 queued = false
-                try { snapshotNow(context, why) } catch (ex: Throwable) {
+                try { snapshotNow(app, why) } catch (ex: Throwable) {
                     Trace.failure(Trace.ENV, "snapshot.failed", ex) { "why=" + why }
                 }
             }
         } catch (ex: Throwable) { queued = false }
     }
 
-    private fun snapshotNow(context: Context?, why: String) {
-        val memory = memoryNow()
+    private fun snapshotNow(context: Context, why: String) {
+        val memory = memoryNow(context)
         Trace.note(Trace.ENV, "memory") { "why=" + why + " " + memory }
-        if (context == null) return
-        val files = context.filesDir
-        val cache = context.cacheDir
+        exitsNow(context, why)
+        val files = if (filesPath.isEmpty()) null else File(filesPath)
+        val cache = if (cachePath.isEmpty()) null else File(cachePath)
         Trace.note(Trace.ENV, "dirs") {
             "why=" + why +
                 " files=" + sizeOf(files) +
                 " cache=" + sizeOf(cache) +
-                " code_cache=" + sizeOf(context.codeCacheDir) +
+                " code_cache=" + sizeOf(if (codeCachePath.isEmpty()) null else File(codeCachePath)) +
                 " logs=" + sizeOf(File(files, "logs")) +
                 " free=" + freeBytes(files) +
                 " total=" + totalBytes(files)
         }
-        exits(context, why)
     }
 
     // The platform's own record of how our previous processes ended. REASON_LOW_MEMORY
     // is the one that names a kill by memory pressure; REASON_ANR, REASON_CRASH and
     // REASON_OTHER carry the platform's own description, which is quoted, not read.
-    private fun exits(context: Context, why: String) {
+    private fun exitsNow(context: Context, why: String) {
+        if (packageName.isEmpty()) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val manager = context.getSystemService(ActivityManager::class.java) ?: return
         val list = try { manager.getHistoricalProcessExitReasons(context.packageName, 0, 5) } catch (ex: Throwable) { null } ?: return
@@ -106,7 +120,7 @@ internal object TraceEnv {
         }
     }
 
-    private fun memoryNow(): String {
+    private fun memoryNow(context: Context?): String {
         val runtime = Runtime.getRuntime()
         val used = runtime.totalMemory() - runtime.freeMemory()
         var native = -1L
@@ -115,7 +129,6 @@ internal object TraceEnv {
         var low = false
         var threshold = -1L
         try {
-            val context = app
             val manager = context?.getSystemService(ActivityManager::class.java)
             if (manager != null) {
                 val info = ActivityManager.MemoryInfo()

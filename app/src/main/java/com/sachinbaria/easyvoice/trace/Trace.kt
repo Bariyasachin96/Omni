@@ -84,6 +84,7 @@ object Trace {
         } catch (ex: Throwable) {
             Log.e("Trace", "planting the tree failed", ex)
         }
+        try { TraceEnv.attach(context.applicationContext) } catch (ex: Throwable) { Log.e("Trace", "env attach failed", ex) }
         try { TraceHooks.install(context.applicationContext) } catch (ex: Throwable) { Log.e("Trace", "hooks failed", ex) }
         try { TraceCrash.install(context.applicationContext) } catch (ex: Throwable) { Log.e("Trace", "crash handler failed", ex) }
     }

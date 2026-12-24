@@ -6445,7 +6445,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // the next thing the user hears.
     override fun onLowMemory() {
         super.onLowMemory()
-        TraceEnv.lowMemory("service")
+        TraceEnv.lowMemory(this, "service")
         releaseLoadedVoice()
     }
 
@@ -6460,7 +6460,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        TraceEnv.trim(level, "service")
+        TraceEnv.trim(this, level, "service")
         val legacyCritical = Build.VERSION.SDK_INT < 34 && (
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)

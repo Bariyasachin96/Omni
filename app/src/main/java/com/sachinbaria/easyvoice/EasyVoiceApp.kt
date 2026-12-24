@@ -29,7 +29,7 @@ class EasyVoiceApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Trace.attach(this)
-        TraceHooks.processStart("application")
+        TraceHooks.processStart(this, "application")
     }
 
     // The process-wide memory signals. MIUI's kills arrive without these, which is
@@ -37,12 +37,12 @@ class EasyVoiceApp : Application() {
     // arrive, they say the system was already short.
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        TraceEnv.trim(level, "application")
+        TraceEnv.trim(this, level, "application")
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        TraceEnv.lowMemory("application")
+        TraceEnv.lowMemory(this, "application")
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

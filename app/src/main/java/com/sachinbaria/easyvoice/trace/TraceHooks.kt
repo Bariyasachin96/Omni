@@ -59,7 +59,7 @@ internal object TraceHooks {
     }
 
     /** The process start, with what the platform says about the device and the build. */
-    fun processStart(why: String) {
+    fun processStart(context: Context, why: String) {
         if (!Trace.on) return
         val build = Build.VERSION.SDK_INT
         Trace.note(Trace.APP, "process.start") {
@@ -71,7 +71,7 @@ internal object TraceHooks {
                 " up_ms=" + SystemClock.elapsedRealtime() +
                 " since_boot_ms=" + SystemClock.elapsedRealtime()
         }
-        TraceEnv.snapshot("process.start")
+        TraceEnv.snapshot(context, "process.start")
     }
 
     private object Activities : Application.ActivityLifecycleCallbacks {
