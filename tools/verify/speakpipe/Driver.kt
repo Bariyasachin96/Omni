@@ -773,7 +773,12 @@ fun explainDiff(o: Run, w: Run, u: Int): String? {
         }
         return null
     }
-    if (nw.any { it == "$u:endSynthesis #9" } && no.isEmpty() && cw == co + 1) return "P4"
+    // P4 NO LONGER READS A NOTE FROM THE NEW ARM (2026-12-24): the logging removal means the new code writes no
+    // notes at all, so `nw.any { it == "$u:endSynthesis #9" }` could never be true again and P4 was unreachable -
+    // an explanation that cannot fire is a hole in the set, not a passing check. What P4 means is that the
+    // utterance now ends through the error hand-over and completes its callback; the hand-over is what the OLD
+    // arm's note records, and the extra done is the new arm's side of it.
+    if (no.any { it == "$u:endSynthesis #9" } && cw == co + 1) return "P4"
     return null
 }
 fun onlyTheReleaseDiffersUnused(o: Run, w: Run, u: Int): Boolean {
@@ -801,13 +806,17 @@ fun summary(run: Run, utt: Int): String {
     // it is the stop's business, counted on its own below.
     val until = run.interruptAt[utt] ?: Double.MAX_VALUE
     val full = run.plays.filter { it.utt == utt && !it.cut && !it.errored && it.end <= until }.sortedBy { it.start }.map { it.key() }
-    val notes = run.notes.filter { it.startsWith("$utt:") }
     val cb = run.callbacks[utt]
     val ended = run.uttEnd.containsKey(utt)
     // No utterance's callback is started since 2026-10-14 (no AudioTrack per
     // utterance; an empty one's earlier the same day), so only its done is
     // compared. The new code's starts are counted on their own and must be 0.
-    return "full=$full notes=$notes cb=${cb?.dones} ended=$ended"
+    // A NOTE IS NOT BEHAVIOUR (2026-12-24). This string carried the utterance's notes, and the logging removal means
+    // the old arm writes "endSynthesis #7" where the new one writes nothing - so every utterance in the run was
+    // "different" because of a log line, and 3893 of 4434 differences at 5000 scenarios were exactly that, with the
+    // plays identical. The notes are asserted on their own below (the new arm must write NONE) and explainDiff still
+    // reads them off the runs directly, so nothing that needs a note has lost it.
+    return "full=$full cb=${cb?.dones} ended=$ended"
 }
 
 fun main(args: Array<String>) {
@@ -849,6 +858,7 @@ fun main(args: Array<String>) {
     // 2026-11-19): that chunk is handed to its engine sooner, so the interrupt
     // tied to that moment comes sooner too
     var raceSooner = 0; var raceSoonerCuts = 0; var afterSooner = 0; var cutWhilePlaying = 0
+    var newNotes = 0
     for (seed in 1..n) {
         val sc = Scenario(seed)
         val o = runOne(Scenario(seed), false)
@@ -864,6 +874,17 @@ fun main(args: Array<String>) {
         if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
         postsOld += o.speakPosts; postsNew += w.speakPosts
         if (o.failure != null || w.failure != null) { differ++; if (differ <= 10) println("seed $seed runaway old=${o.failure} new=${w.failure}"); continue }
+        // THE NEW ARM MUST WRITE NO NOTES, AND THAT IS WHAT THE LOGGING REMOVAL MEANS (2026-12-24). Asserted here,
+        // on its own, rather than inferred from a comparison: the old arm's notes are evidence of what the old code
+        // logged, and the new code logging anything at all is the fault. Checked only where the new arm ran with
+        // logging ON (even seeds), because with it off a note could not appear and the check would prove nothing.
+        if (seed % 2 == 0 && w.notes.isNotEmpty()) {
+            differ++
+            newNotes += w.notes.size
+            if (differ <= 12) println("DIFF seed $seed: the app wrote a note, and the logging removal means it should " +
+                "write none: " + w.notes.take(3))
+            continue
+        }
         // EVERY UTTERANCE THIS SCENARIO MEANS TO SEND MUST BE SENT, IN BOTH ARMS (owner via main, 2026-12-24).
         // The difference this catches is "we never asked", and it must never again pass as a result.
         var why: String? = null
@@ -1101,6 +1122,13 @@ fun main(args: Array<String>) {
         if (why != null) {
             differ++
             if (differ <= 12) println("DIFF seed $seed (mode ${sc.mode} fallback ${sc.fallback}): $why")
+            if (System.getenv("EV_WHY") != null) println("WHY seed=$seed mode=${sc.mode} fb=${sc.fallback} why=$why")
+            if (System.getenv("EV_SO") != null && differ <= 4) {
+                for (u in 0 until sc.utts.size) {
+                    val a = summary(o, u); val b = summary(w, u)
+                    if (a != b) println("SO seed=$seed u=$u\n   old $a\n   new $b")
+                }
+            }
             // THE TRACE OF ONE SEED, ON DEMAND (2026-12-24): which engine each chunk went to, which voice, when it
             // started and how it ended, for both arms. Written to read a difference instead of counting it.
             // CLASSIFY EVERY DIFFERENCE BY SHAPE (2026-12-24): what was spoken, in what order, on which engine and
@@ -1131,6 +1159,7 @@ fun main(args: Array<String>) {
         }
     }
     println("$cases scenarios (old vs new, AOSP-shaped engines): $differ differ")
+    println("  notes written by the new arm (must be none since the logging removal): $newNotes")
     println("  of the differences, explained by name: $pinnedDiffs (P1 cut chunk now played $pinP1, P2 chunk the old arm never reached $pinP2, P3 engine switch after the old arm's own chunk failed $pinP3, P4 the utterance now ends by the error hand-over and completes its callback $pinP4, P5 the chunk now goes to the engine the user configured instead of the substitute the old race picked $pinP5); utterances never sent (old vs new): $unsentArms; scenarios whose interrupt anchor was never reached: $anchorMissed")
     println("  chunks heard to the end: $chunksHeard; hangs old $hangOld new $hangNew")
     println("  chunks handed to an engine in a language they do not need: old $wrongOld, new $wrongNew; utterances old got wrong and new gets right: $fixedWrong (what followed from them in the same scenario: $afterFix)")
