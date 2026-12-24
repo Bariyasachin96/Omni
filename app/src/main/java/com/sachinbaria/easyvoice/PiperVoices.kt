@@ -687,12 +687,16 @@ object PiperVoices {
     // The voice is unloaded first, and its folder is deleted after any split of
     // it in flight (PiperEngine.forget): a split still writing its halves into the
     // folder being deleted left a folder of tens of megabytes behind it.
-    @JvmStatic fun delete(context: Context, key: String) {
+    // THE ANSWER COMES BACK TO THE CALLER (2026-12-24). The delete waits for the engine to
+    // let the voice go and can fail: the folder may not come off the phone. It used to
+    // answer nothing, so the screen said "Deleted" before either was known.
+    @JvmStatic fun delete(context: Context, key: String, onDone: (Boolean) -> Unit = {}) {
         val ctx = context.applicationContext
         PiperEngine.forget(key) {
             try { voiceDir(ctx, key).deleteRecursively() }
             catch (ex: Throwable) {}
             changed(ctx)
+            onDone(!voiceDir(ctx, key).exists())
         }
     }
 

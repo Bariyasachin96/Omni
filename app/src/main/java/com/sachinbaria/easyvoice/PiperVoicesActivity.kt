@@ -102,9 +102,17 @@ class PiperVoicesActivity : EvActivity() {
 
     // Off the phone, said once (a Toast, which a screen reader reads): the
     // button turning back into Download says nothing on its own.
+    // THE TOAST SAYS WHAT HAPPENED, NOT WHAT WAS ASKED FOR (2026-12-24). The delete is
+    // queued behind the engine letting the voice go, and it can fail: the folder may not
+    // come off the phone. "Deleted" was said before either was known.
     private fun deleteVoice(voice: PiperVoices.Voice) {
-        InAppVoices.delete(this, voice.key)
-        Toast.makeText(this, getString(R.string.voice_deleted, InAppVoices.fullLabel(this, voice)), Toast.LENGTH_SHORT).show()
+        val label = InAppVoices.fullLabel(this, voice)
+        InAppVoices.delete(this, voice.key) { gone ->
+            runOnUiThread {
+                Toast.makeText(this, getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label),
+                    Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun togglePreview(voice: PiperVoices.Voice, speaker: Long) {

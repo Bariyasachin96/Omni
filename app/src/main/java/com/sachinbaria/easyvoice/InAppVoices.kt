@@ -114,7 +114,7 @@ object InAppVoices {
     } catch (_: Throwable) { 0L }
 
     // Off the phone, and out of memory.
-    @JvmStatic fun delete(ctx: Context, key: String) = PiperVoices.delete(ctx, key)
+    @JvmStatic fun delete(ctx: Context, key: String, onDone: (Boolean) -> Unit = {}) = PiperVoices.delete(ctx, key, onDone)
 
     // The languages of the language list that speak with the voice now (so its
     // row can say so before it is deleted). The entries are copied under the
