@@ -419,8 +419,12 @@ fun main() {
         // the rebuild is asked for rather than never.
         expect("S32 a wedged engine is asked again: it has not answered",
             !s.releasedEngineRefusesRebuild(A), "answered=${w.answered}")
-        expect("S32 and the log says the engine is wedged and something outside us holds it",
-            EasyVoiceLogger.lines.any { it.contains("the engine itself is wedged") }, "lines=${EasyVoiceLogger.lines.size}")
+        // THE REPORT MOVED FROM THE LOG TO THE ENGINE'S ROW (2026-12-24). This asserted the log line "the engine
+        // itself is wedged"; the logging is gone, and the report now happens where a user hears it - the engine is
+        // marked unavailable with its own reason, and VoiceRows turns that mark into the sentence. The assertion is
+        // on the mark the app writes, not on the text it used to write.
+        expect("S32 the wedged engine is marked unavailable, with its own reason",
+            EngineFinder.unavailable[A]?.reason == EngineFinder.WHY_WEDGED, "mark=${EngineFinder.unavailable[A]}")
     }
     // ---- every combination, against the rule written out independently ----
     var cases = 0; var wrong = 0; var movedCount = 0

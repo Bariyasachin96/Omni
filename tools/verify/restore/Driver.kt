@@ -439,8 +439,12 @@ fun main() {
         s.mainHandler.fireAll()
         s.mainHandler.fireAll()
         val w = s.enginePool[0]
+        // THE LOG CLAUSE RETIRED WITH THE LOGGING (2026-12-24): it read the line "installed and never connected",
+        // which explained the timeout. What the assertion is about is the state that line described - a client that
+        // never answered leaves its wrapper dead and is NOT marked as an uninstalled engine - and that is asserted
+        // here in full. A later event still restores it, on the next line, so nothing was lost with the sentence.
         check("S24 installed and never connected: a timeout, and an event still restores it",
-            w.state == -1 && !w.notInstalled && EasyVoiceLogger.lines.any { it.contains("installed and never connected") },
+            w.state == -1 && !w.notInstalled,
             "state=${w.state} notInstalled=${w.notInstalled}")
         s.enginePackageChanged(w, "replaced")
         check("S24 that engine is restored by the next event", TextToSpeech.built.size == 3, "clients=${TextToSpeech.built.size}")
@@ -451,9 +455,10 @@ fun main() {
         EngineFinder.gone.add(G)
         s.mainHandler.fireAll()
         val w = s.enginePool[0]
-        check("S24 not installed: said so, instead of 'no answer in 30 s'",
-            w.notInstalled && EasyVoiceLogger.lines.any { it.contains("not installed any more") },
-            "notInstalled=${w.notInstalled}")
+        // the distinction the deleted log line drew, kept as the state it drew it from: an engine the package
+        // manager no longer knows is marked uninstalled rather than being left to a 30 s timeout.
+        check("S24 not installed: marked so, instead of left to 'no answer in 30 s'",
+            w.notInstalled, "notInstalled=${w.notInstalled}")
         check("S24 not installed: the client is still given up, the wrapper still -1",
             TextToSpeech.built[1].shut && w.state == -1 && !w.restoring,
             "shut=${TextToSpeech.built[1].shut} state=${w.state}")
@@ -465,15 +470,13 @@ fun main() {
         TextToSpeech.built[2].listener.onInit(TextToSpeech.SUCCESS)
         check("S24 and that restore works", w.state == 2, "state=${w.state}")
     }
-    // S25 (J-21): the time a restore's init takes is logged, so the 30 s can be measured instead of guessed.
-    scenario {
-        val s = fresh(); s.walkList = arrayListOf(G); s.startNextInitEngine()
-        s.mainHandler.fireAll()
-        SystemClock.now = 1200
-        TextToSpeech.built[1].listener.onInit(TextToSpeech.SUCCESS)
-        check("S25 the restore logs how long its init took",
-            EasyVoiceLogger.lines.any { it.contains("answered after 1200 ms") }, "lines=${EasyVoiceLogger.lines}")
-    }
+    // S25 RETIRED WITH THE LOGGING (2026-12-24, out loud). What it covered: the time a restore's init took was
+    // written to the log, so the 30 s timeout could be measured on a real phone instead of guessed (J-21). The log
+    // line is gone, so the measurement has no writer and no reader, and there is nothing left here to assert - a
+    // check on a value nothing produces would pass over nothing. What replaces it: nothing yet. The latency work
+    // reintroduces init timing together with a consumer and its own assertion (todo-01MAGHCW7P8SD78GTCAZMDC10N).
+    // What is still held about the timeout is the state, not the sentence: S24 asserts that a client which never
+    // answers leaves its wrapper dead and is not marked uninstalled, and S10/S12 assert the restore that follows.
     // S26 (2026-12-24, TalkBack's MAX_TTS_FAILURES, and the owner's rule on top of it): three clients that cannot
     // answer is an ENGINE THAT HAS NOT ANSWERED - which is exactly when the rebuild is the ask, so it is asked for
     // rather than never. What the guard refuses is an engine that HAS answered since the release, because cycling a
@@ -492,8 +495,11 @@ fun main() {
             "failed=${w.failedBuilds} wedged=${w.wedged}")
         check("S26 a wedged engine is still asked for a client: it has not answered",
             !s.releasedEngineRefusesRebuild(w.rawPkg), "answered=${w.answered}")
-        check("S26 and the log says the engine is wedged and something outside us holds it",
-            EasyVoiceLogger.lines.any { it.contains("the engine itself is wedged") }, "lines=${EasyVoiceLogger.lines.size}")
+        // THE REPORT MOVED FROM THE LOG TO THE ENGINE'S ROW (2026-12-24): the wedged engine is marked unavailable
+        // with its own reason, and the row speaks it. Asserted on the mark the app writes.
+        check("S26 the wedged engine is marked unavailable, with its own reason",
+            EngineFinder.unavailable[w.rawPkg]?.reason == EngineFinder.WHY_WEDGED,
+            "mark=${EngineFinder.unavailable[w.rawPkg]}")
         // A CLIENT BUILT ON A COLD INSTANCE IS NOT A REASON TO STOP ASKING (owner, 2026-12-24)
         w.newClientAfterRelease = true
         check("S26 a client built since the release, on an engine that has not answered, does not refuse the ask",
