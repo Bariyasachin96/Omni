@@ -110,7 +110,14 @@ for h in $LIST; do
       # itself the finding rather than a guess from its text.
       why=$(printf '%s\n' "$out" | grep -m1 '^HARNESS VERDICT:' || true)
       if [ -z "$why" ]; then
-        why="(the harness printed no HARNESS VERDICT line, so its own reason is not recorded)"
+        # A HARNESS THAT DIES STILL SAYS WHY (2026-12-24). "It printed no verdict" is a finding, but on its own it
+        # is the END of the finding, and the crash text that would explain it sits in the job log, which nobody can
+        # read without a token. So quote the harness's own last words and its exit status, and label them as its
+        # last line rather than as its verdict: the distinction above stays visible, and a reader gets the reason.
+        # piper's first nightly red read "printed no HARNESS VERDICT line" while the cause was in the output the
+        # whole time - the same shape as a check that fails without naming what it checked.
+        last=$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1 | tr -d '\r')
+        why="(no HARNESS VERDICT line; exit $code; its last line: ${last:-(nothing)})"
       fi
       # DID NOT RUN IS NOT DID NOT PASS (2026-12-24), DECIDED BY MECHANISM RATHER THAN BY WORDS. This first
       # classified by grepping the output for "did not compile" and friends, which is the same defect as every
