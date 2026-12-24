@@ -37,3 +37,8 @@ oldnew	emojiOnly	144	ci-health	the 2026-10-06 emoji table; at 0 when the pinned 
 # later + ends later, 4 callback-count only, 4 different chunks heard.
 inappplayer	differ	110	ci-health	the five kinds are read one at a time; the 84 that change which chunks are heard are the first, because a chunk heard by one arm and not the other is the largest question in the set
 inappplayer	kinds	5	ci-health	at 0 when every kind is answered; a NEW kind raises this even when the total stays at 110
+# The `cases` figure the verdict also carries: the number of scenarios each harness ran. It is a baseline like any other,
+# and the mechanism refused both harnesses on run 51645313109 because it was missing - which is the design working: a figure
+# with no row is a red, so an omission in this file cannot quietly excuse a harness that stopped running its scenarios.
+oldnew	cases	104640	ci-health	its own corpus; a fall here means the corpus shrank, which is a change to what the harness measures
+inappplayer	cases	40000	ci-health	its own default; a fall here means it stopped running the scenarios it claims
