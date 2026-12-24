@@ -38,20 +38,20 @@ import androidx.core.content.getSystemService
 //     or the PLAY_AUDIO op (AudioPlaybackConfiguration.isActive). That state comes
 //     from the app's play() (AudioTrack.startImpl -> PlayerBase.baseStart); no one
 //     checks that a sample ever flows.
-//   * Threads.cpp (PlaybackThread::prepareTracks_l): a started stream track that is
-//     given no data is retried kMaxTrackRetries (50) mixer cycles, then removed from
-//     the mixer ("BUFFER TIMEOUT ... due to underrun") with AudioSystem::stopOutput,
-//     and the output goes to standby. The app's player stays STARTED.
-// So from Android 14 an empty player of ours is started and never given a single
-// sample -- not even silence (owner, 2026-11-24: "lagatar awaaz bahane na pade").
-// Nothing plays, the audio hardware sleeps, and Android keeps counting this app as
-// playing, so the request holds with no 6-second lapse. It is started BEFORE the
-// request, so the request counts the moment it arrives: no wait of ours anywhere.
-// Never write to it and never set its volume: a sample would be sound, and volume 0
-// (MUTED_BY_CLIENT_VOLUME) would stop Android counting it.
+//   * Nothing of ours has to be playing for a request to be taken. An idle app's
+//     request is honoured at once and re-checked six seconds later; while the
+//     screen reader speaks this app's uid is playing (the speech is ours), so
+//     isActive() is true and the route holds for as long as it matters. Until
+//     2026-12-23 the app started an empty player and never gave it a sample, only
+//     so that Android's bookkeeping stayed true while the app was silent; the
+//     owner had it removed (2026-11-24: "lagatar awaaz bahane na pade"; removed
+//     2026-12-23), and what it bought was the route surviving a silence longer
+//     than six seconds. Nothing needs that: when the request lapses the device
+//     change it reports leads this file to ask again at the next playback change
+//     -- the screen reader's next sentence (see "ANOTHER APP'S REQUEST HID OURS"
+//     below, where the waiting is done).
 //   * AudioService.getActiveStreamType (android14-release) has no branch for the
-//     accessibility stream, and the empty player leaves the mixer anyway, so the
-//     volume keys stay on media.
+//     accessibility stream, so the volume keys stay on media while we speak.
 //   * During a call the calling app's route is the one used; this request is not.
 // So: while the switch is on and a Bluetooth audio output is connected, the
 // built-in speaker is asked for; otherwise nothing is asked and Android routes as
