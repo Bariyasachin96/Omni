@@ -1,4 +1,5 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -612,7 +613,15 @@ fun MainScreen(
                             title = pageTitles[index],
                             iconRes = pageIcons[index],
                             selected = currentPage == index,
-                            onClick = { currentPage = index }
+                            onClick = {
+                                // Where the app went next: the tab that was
+                                // chosen, what was showing before it, and the
+                                // destination it moved to.
+                                Trace.note(Trace.UI, "tab") {
+                                    "from=" + currentPage + " to=" + index + " title=" + pageTitles[index]
+                                }
+                                currentPage = index
+                            }
                         )
                     }
                 }

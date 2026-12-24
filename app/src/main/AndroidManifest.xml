@@ -75,6 +75,7 @@
          older platform ignores an attribute it does not know, which is the
          intent. -->
     <application
+        android:name=".EasyVoiceApp"
         tools:ignore="DataExtractionRules,UnusedAttribute"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
