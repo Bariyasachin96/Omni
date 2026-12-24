@@ -170,7 +170,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             usable
         } catch (_: Throwable) { false }
     }
-    private val keepAliveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     @Volatile var engineIndex = -1
     // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
     // kotlin.Any does not expose them, so this is the one place the compiler's
