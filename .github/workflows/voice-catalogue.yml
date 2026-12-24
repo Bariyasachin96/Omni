@@ -31,9 +31,20 @@ on:
 permissions:
   contents: read
 
+# A CANCELLED RUN IS AN UNRUN GATE HERE TOO (2026-12-24). This was `cancel-in-progress: true` on a per-ref group,
+# so a push that landed while a catalogue run was in progress killed it - and this gate exists for the one thing a
+# push cannot tell you: a file moved, replaced or deleted on the Hub, which is why it also runs weekly. A run that
+# never finished is a week of not knowing, and it reads in the list as a cancellation that nobody has to explain.
+# The harness compile workflow had the same setting and the same consequence: every run after 2246ae5e was
+# cancelled by the next push, so the gate never reached the end on any of those trees (see harness-compile.yml).
+#
+# So a new push QUEUES behind the run in progress. What it costs: runner minutes, one run's worth per push that
+# touches these paths, up to the 30-minute job timeout above - a catalogue run takes about a minute, so the queue
+# drains quickly. GitHub keeps ONE pending run per group, so if three pushes arrive inside one run the middle one
+# is dropped - visibly, as a cancelled entry in the list, never the running one.
 concurrency:
   group: voice-catalogue-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   catalogue:
