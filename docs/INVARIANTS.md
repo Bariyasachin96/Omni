@@ -3125,3 +3125,38 @@ list.
 updated or removed while Easy Voice is not running, nothing hears it at that moment; the process-start change is owed
 (`changeSeq` starts above `coveredSeq`), so the first scan after the next start covers it. Since API 26 these
 broadcasts cannot be received by a manifest receiver at all, so a process that is not running cannot be woken by one.
+
+## 72. The notification switch never claims ON without a foreground service, and its default has one source
+
+Owner, 2026-12-24, through main: the persistent-notification switch defaults ON where the platform requires a
+foreground service (Android 17 and above) and keeps its current default everywhere else, and the switch must not read
+ON while the foreground service was refused. Both halves are one fact: the switch is the only place the owner can see
+whether his defence against the platform is up, so it may not say ON when it is not.
+
+**The default.** `EasyVoiceTtsService.notificationDefaultOn()` is the one place that answers it: `SDK_INT >= 37`
+(Android 17). `LangStore.loadFlags` reads the stored setting with it (`?: notificationDefaultOn()`) and the field's own
+initial value is it, so a process that has not loaded settings yet cannot disagree with a process that has. Below 37
+nothing changes: OFF, as AutoTTS's is, because nothing below 37 needs it and the switch is the owner's choice. The
+reason the default moves is the platform's own rule, not a preference: from Android 17 an app's playback in the
+background is silenced unless a `mediaPlayback` foreground service is up, which is the finding the Android 17 section
+of CLAUDE.md records.
+
+**The refusal, made visible.** `startForegroundIfPossible` records a refusal twice: `foregroundRefused` on the instance
+(what an utterance checks before retrying) and `noteForegroundRefused(true)`, which publishes
+`foregroundRefusedState` for a screen. A start that succeeds publishes `false`, and so does the clear that a screen's
+own start performs first (`onStartCommand` for a `fromScreen` start, and `screenInFront`). The Advanced screen draws the
+switch as the stored choice AND `notificationsAllowed` AND NOT the published refusal, the same shape the announcements
+switch uses for its own capability, and reads it with `collectAsStateWithLifecycle` rather than on resume, because this
+refusal happens on this process's main thread while that screen is in front. The stored choice is kept: the user's
+answer is not overwritten by a refusal, and turning the switch on again is what asks the platform again.
+
+**What this does not do.** It does not make a refused start succeed, and it does not measure the sound. A refused start
+on a version below 37 is still refused; what changes is that the screen says so instead of saying ON. The audible
+question -- whether the foreground service is what silences the inbuilt voices on Android 17 -- is measured on a device
+with frames presented (`AudioTrack.getTimestamp`) or a capture, never with `onDone`, `AudioTrack.write`'s return or
+`playbackHeadPosition`.
+
+**Gated by:** `tools/check/invariants.sh` #64 (the drawn value, the screen's read of the refusal, the one source of the
+default and the absence of a literal `false`), and `tools/verify/fgswitch/run.sh` (the default at 34/35/36/37/38, a
+refused start recording both facts, a successful start clearing both, a screen's start clearing before it asks, and
+`EV_NEG=nodefault` failing exactly the two SDK 37/38 cases).

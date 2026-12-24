@@ -3451,6 +3451,12 @@ mein ... bata sake."* Read them from the MERGED release manifest
 memory. As of 2026-10-15:
 - `POST_NOTIFICATIONS` (runtime, Android 13+): only for "Show persistent notification" (OFF by default),
   asked when that switch is turned on.
+  **CORRECTED 2026-12-24: it is no longer OFF everywhere.** From Android 17 (API 37) the switch
+  defaults ON (`EasyVoiceTtsService.notificationDefaultOn()`), because from that version the app's
+  own playback is silenced in the background without a `mediaPlayback` foreground service; below 37
+  the default is still OFF, as AutoTTS's is. The permission is still asked when the switch is turned
+  on, and once per installation from the main screen (MainActivity.kt:116), so a default-ON install
+  is asked for it.
 - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (normal): that same switch runs the TTS service as
   a foreground service of type mediaPlayback (speech playback) so Clear all / low memory does not kill it.
   **Play Console: App content > Foreground service permissions** must be filled for mediaPlayback (what it
@@ -4670,7 +4676,8 @@ foreground mein acche se."*
   memory pressure (`mExtraServiceRestartDelayOnMemPressure`). Clear all kills many apps at once, so we
   queue behind them: that is the "minutes". Only FLAG_PERSISTENT (system apps) skip it. **No library or
   dependency changes this** (WorkManager/Alarm are deferred further). The one app-side lever is the
-  foreground service = "Show persistent notification" ON; still OFF by default, owner's call.
+  foreground service = "Show persistent notification" ON; OFF by default below Android 17 and ON by
+  default from it (2026-12-24), owner's call.
   (`excludeFromRecents` would also keep AOSP's Clear all off us, but hides the app from recents.)
 - **Files merged, no behaviour change:** Locales.kt -> IsoCodes.kt; TabViews.kt + ModeSettingsActivity ->
   ModesScreen.kt; EngineSample + LanguagesVoicesViews -> VoiceRows.kt; CheckVoiceData + GetSampleText ->
@@ -5614,6 +5621,10 @@ tenths of a millisecond.** Two things looked like fat and both were refuted at t
   and because the notification switch is OFF by default the `else if (!flag && active)`
   branch really does run every time. **It is exact parity**: AutoTTS's `onSynthesizeText`
   carries the identical two-branch shape at **noexc:1548-1551**, calling its own `a0()`.
+  **CORRECTED 2026-12-24: both halves of that are stale.** `isForegroundActive()` is a field read
+  now (`foregroundStarted`), not a binder call, and from Android 17 the switch defaults ON, so the
+  `else if` branch is not what runs every time. The parity it describes was exact when it was
+  written; the shape has since been changed, for the reason the paragraph above gives.
 - **log strings are built even when logging is off**, because `debug(tag, msg)` takes an
   already-built String and the `if (!loggingEnabled) return` is inside `writeLine`. **Also
   parity** -- AutoTTS builds a `StringBuilder` at each call site the same way, and it emits
@@ -5851,6 +5862,8 @@ alone cannot tell them apart; `AudioHardening` in logcat and `dumpsys audio` nam
 
 The standing answer is otherwise unchanged and it is the one in the foreground-service note above:
 **"Show persistent notification" is OFF by default and it is what starts the foreground service at
+**CORRECTED 2026-12-24: OFF by default only below Android 17.** From API 37 it defaults ON
+(`notificationDefaultOn()`), which is this note's own conclusion applied rather than argued again.
 all** -- and a foreground service is the app's only defence against Doze, the app-standby buckets and
 the cached-app freezer, which is exactly what a battery-optimization exemption turns off.
 **CORRECTED 2026-12-24**: the paragraph here used to say the two silent failures in
@@ -5977,6 +5990,13 @@ did. The next log the owner sends states which of the three happened.
 service at all. Defaulting it ON is very likely the actual fix for this report -- and it puts a
 permanent notification on the owner's phone and needs POST_NOTIFICATIONS, so it is a product
 decision rather than a bug fix. **Do not flip it without being asked.**
+
+**DONE 2026-12-24, at the owner's request (via main), and it is in the build he asked for:** the
+default is ON from Android 17 and unchanged below it, in one place (`notificationDefaultOn()`), and
+the switch no longer reads ON while the foreground start is being refused -- the refusal is published
+as `foregroundRefusedState` and drawn with the choice and the notification permission
+(AdvancedScreen.kt:245-262, 407-418). The sentences above stand as the reasoning that got here; what
+changed is that the decision was taken.
 
 **AND NOTHING HERE WAS GUESSED ABOUT ANDROID 17.** `targetSdk` is 37 and rule 6 forbids
 inventing behaviour: the API-35 foreground-service timeout covers `dataSync` and

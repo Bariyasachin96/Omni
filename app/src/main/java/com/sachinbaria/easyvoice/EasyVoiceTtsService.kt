@@ -24,6 +24,9 @@ import androidx.core.text.getSpans
 import androidx.core.text.toSpannable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 // HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21). It is
 // 30 s because EngineFinder's scan uses 30 s and that is the only number the app
@@ -453,9 +456,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
             ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, buildNotification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             foregroundStarted = true
+            noteForegroundRefused(false)
         } catch (ex: Exception) {
-            // toString(), not message: it carries the class and is never empty.
+            // THE REFUSAL IS RECORDED WHERE A SCREEN CAN SEE IT (2026-12-24). It used to be a log
+            // line, and the logger is gone: the flag is now the only record, and the Advanced
+            // screen's switch reads it (foregroundRefusedState). Nothing is written here, and
+            // toString() of the exception is no longer built for anybody.
             foregroundRefused = true
+            noteForegroundRefused(true)
         }
     }
 
@@ -520,7 +528,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         try {
             val fromScreen = intent != null && intent.action != ACTION_KEEP_STARTED
             if (showNotificationFlag) {
-                if (fromScreen) foregroundRefused = false
+                if (fromScreen) { foregroundRefused = false; noteForegroundRefused(false) }
                 if (!isForegroundActive() && !foregroundRefused) startForegroundIfPossible()
             } else if (isForegroundActive()) {
                 stopForegroundNow()
@@ -6450,6 +6458,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // A screen in front is allowed to start it, so an earlier refusal
                 // is cleared here, as onStartCommand clears it for a screen's start.
                 service.foregroundRefused = false
+                noteForegroundRefused(false)
                 if (!service.isForegroundActive()) service.startForegroundIfPossible()
             }
         }
@@ -6748,7 +6757,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // app can least afford to leave to luck.
         @Volatile @JvmField var chunkCounter = 0
         @Volatile @JvmField var utteranceId = ""
-        @Volatile @JvmField var showNotificationFlag = false
+        // ANDROID 17 AND ABOVE: THE FOREGROUND SERVICE IS THE DEFAULT (2026-12-24, the build the
+        // owner asked for). From API 37 the platform silences an app's own audio playback unless
+        // a foreground service of type mediaPlayback is up while the app is in the background,
+        // so "Show persistent notification" is ON there from the start rather than OFF; below 37
+        // nothing changes, because nothing there needs it and the switch is the owner's choice.
+        // One place answers the question, so the stored default, the field's own initial value
+        // and any later reader cannot disagree.
+        @JvmStatic fun notificationDefaultOn(): Boolean = android.os.Build.VERSION.SDK_INT >= 37
+        @Volatile @JvmField var showNotificationFlag = notificationDefaultOn()
+        // THE REFUSAL, WHERE A SCREEN CAN READ IT (2026-12-24). foregroundRefused is per instance
+        // and decides whether an utterance retries the start; this is the same fact made
+        // observable, so the switch on the Advanced screen can stop claiming ON while the start
+        // is being refused. A StateFlow, not a re-read on resume: the refusal happens on this
+        // process's main thread while that screen is in front, and the screen has to be honest
+        // the moment it latches.
+        private val foregroundRefusedFlow = MutableStateFlow(false)
+        @JvmStatic val foregroundRefusedState: StateFlow<Boolean> = foregroundRefusedFlow.asStateFlow()
+        @JvmStatic fun noteForegroundRefused(refused: Boolean) {
+            if (foregroundRefusedFlow.value != refused) foregroundRefusedFlow.value = refused
+        }
         // Announcements from the developer (Announcements.kt): on unless switched off.
         @Volatile @JvmField var announcementsFlag = true
         @Volatile @JvmField var localeSpansFlag = false

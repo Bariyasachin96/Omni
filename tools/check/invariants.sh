@@ -1679,6 +1679,42 @@ EOF
   && ok "#60 the scan's saved lists are data: no keep/release/restore decision reads them" \
   || bad "#60 a saved list is treated as evidence of a live engine: $fail60"
 
+# THE NOTIFICATION SWITCH TELLS THE TRUTH, AND ITS DEFAULT HAS ONE SOURCE (2026-12-24). It used to be drawn
+# from the stored setting alone, and a refused startForeground() was a log line: with the logging gone, the
+# one screen that could have said the foreground service was not up drew ON while none existed. What is
+# drawn is the stored choice AND the notification permission AND the refusal the service publishes, and the
+# default the setting is read with comes from notificationDefaultOn() -- ON from Android 17 (API 37), OFF
+# below it -- so no second literal can disagree with it.
+fail64=$(python3 - <<'EOF'
+import re
+adv = open("app/src/main/java/com/sachinbaria/easyvoice/AdvancedScreen.kt", encoding="utf-8").read()
+ls  = open("app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt", encoding="utf-8").read()
+svc = open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read()
+fails = []
+m = re.search(r"SettingOption\(\s*stringResource\(R\.string\.persistent_notification\),\s*"
+              r"stringResource\(R\.string\.persistent_notification_description\),\s*([^\n]*?)\s*\)", adv)
+if not m:
+    fails.append("the persistent-notification switch is not in the shape this gate reads")
+else:
+    drawn = m.group(1)
+    for part in ("showNotification", "notificationsAllowed", "foregroundRefused"):
+        if part not in drawn:
+            fails.append("drawn as [" + drawn.strip() + "] without " + part)
+if "EasyVoiceTtsService.foregroundRefusedState.collectAsStateWithLifecycle()" not in adv:
+    fails.append("the screen does not read the published refusal")
+if "notificationDefaultOn()" not in ls:
+    fails.append("LangStore does not ask notificationDefaultOn for the stored default")
+if re.search(r'show_notification"\)\]\s*\?:\s*false', ls):
+    fails.append("the stored default is a literal false again")
+if not re.search(r"fun notificationDefaultOn\(\): Boolean = android\.os\.Build\.VERSION\.SDK_INT >= 37", svc):
+    fails.append("notificationDefaultOn is gone, or no longer 37")
+print("; ".join(fails))
+EOF
+) || fail64="the check itself did not run (python exited non-zero)"
+[ -z "$fail64" ] \
+  && ok "#64 the notification switch is drawn from the choice, the permission and the refusal" \
+  || bad "#64 the notification switch can claim ON without a foreground service: $fail64"
+
 echo
 echo "not checkable by grep -- read docs/INVARIANTS.md #7, #9, #10, #11, #13"
 [ "$fail" = 0 ] && echo "ALL MECHANICAL INVARIANTS HOLD" || echo "SOMETHING IS BROKEN"

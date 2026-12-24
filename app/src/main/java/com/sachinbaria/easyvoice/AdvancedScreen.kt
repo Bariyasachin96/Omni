@@ -19,6 +19,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -260,6 +261,16 @@ fun AdvancedScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationsAllowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
+    // THE FOREGROUND SERVICE CAN BE REFUSED, AND THE SWITCH SAYS SO (2026-12-24).
+    // foregroundStarted is only ever set by a start that succeeded, and a refused
+    // start used to be a log line: with the logging gone, the switch drew ON from the
+    // stored setting while no foreground service existed at all, so the one screen
+    // that could have told the owner his defence was not up said it was. The service
+    // publishes the refusal as a flow (foregroundRefusedState) and this reads it, so
+    // the switch is honest the moment it latches, not at the next resume. Same shape
+    // as the announcements switch above: the stored CHOICE is kept, and what is DRAWN
+    // is the choice and the capability together.
+    val foregroundRefused by EasyVoiceTtsService.foregroundRefusedState.collectAsStateWithLifecycle()
     var disableAdvanced by remember { mutableStateOf(EasyVoiceTtsService.disableAdvancedFlag) }
     var quickCharacter by remember { mutableStateOf(EasyVoiceTtsService.quickCharacterFlag) }
     var punctuationInFlow by remember { mutableStateOf(EasyVoiceTtsService.punctuationInFlowFlag) }
@@ -409,7 +420,7 @@ fun AdvancedScreen(
             SettingOption(
                 stringResource(R.string.persistent_notification),
                 stringResource(R.string.persistent_notification_description),
-                showNotification
+                showNotification && notificationsAllowed && !foregroundRefused
             ) { picked ->
                 showNotification = picked
                 EasyVoiceTtsService.showNotificationFlag = picked

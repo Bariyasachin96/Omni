@@ -1116,7 +1116,8 @@ object LangStore {
         EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
-        EasyVoiceTtsService.showNotificationFlag = (settings[booleanPreferencesKey("show_notification")] ?: false)
+        EasyVoiceTtsService.showNotificationFlag = (settings[booleanPreferencesKey("show_notification")]
+            ?: EasyVoiceTtsService.notificationDefaultOn())
         EasyVoiceTtsService.announcementsFlag = (settings[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] ?: true)
         EasyVoiceTtsService.disableAdvancedFlag = (settings[booleanPreferencesKey("disable_advanced_detection")] ?: false)
         EasyVoiceTtsService.quickCharacterFlag = (settings[booleanPreferencesKey("quick_character_reading")] ?: false)
