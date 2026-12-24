@@ -1,4 +1,6 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace
+import com.sachinbaria.easyvoice.trace.TraceEnv
 import android.app.Notification
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -172,6 +174,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             usable
         } catch (_: Throwable) { false }
     }
+    private val keepAliveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
     @Volatile var engineIndex = -1
     // java.lang.Object on purpose: wait() and notifyAll() are ITS methods and
     // kotlin.Any does not expose them, so this is the one place the compiler's
@@ -325,6 +328,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
     private fun startCallback(callback: SynthesisCallback?) {
+        Trace.firstAudio()
         // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the
         // callback with that piece's own rate.
         if (callbackRate <= 0) return
@@ -479,6 +483,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // loadAllSettings has filled them. See docs/CODE_NOTES.md.
     override fun onCreate() {
         EasyVoiceLogger.init(this)
+        Trace.note(Trace.SVC, "create") { "version=" + BuildConfig.VERSION_NAME + " code=" + BuildConfig.VERSION_CODE + " pid=" + android.os.Process.myPid() }
         try { EngineFinder.attach(this) } catch (_: Throwable) {}
         ScanYield.speechInFlight = { synthesizingNow }
         val settings = try { LangStore.prefs(this) }
@@ -564,6 +569,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // foreground only, never the start: the start is what Android restarts us on.
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
         keptStarted = true
+        Trace.note(Trace.SVC, "start") { "start_id=" + startId + " flags=" + flags + " intent=" + (intent?.action ?: if (intent == null) "null" else "no-action") }
         try {
             val fromScreen = intent != null && intent.action != ACTION_KEEP_STARTED
             if (showNotificationFlag) {
@@ -842,6 +848,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @Volatile var flushedGeneration: Int = -1
         val speakLock = Any()
         fun stop(forGeneration: Int = -1) {
+            Trace.note(Trace.ENG, "stop") { "engine=" + pkg + " generation=" + forGeneration }
             val client = tts ?: return
             // A released wrapper (release) takes no more work: its client is being
             // shut down already, so there is nothing to stop.
@@ -870,6 +877,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } } catch (_: java.util.concurrent.RejectedExecutionException) {}
         }
         fun shutdown() {
+            Trace.note(Trace.ENG, "shutdown") { "engine=" + pkg }
             val client = tts ?: return
             val work = Runnable {
                 try { client.shutdown() }
@@ -1189,6 +1197,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // one engine is a wedged engine (releasedEngineRefusesRebuild). The name is the one the deleted handler had, so
     // the harness that proved its body still proves it; the witness in front of it is what changed.
     private fun onEngineProcessGone(pkg: String) {
+        Trace.warn(Trace.ENG, "client.no_connection") { "engine=" + pkg + " witness=client.getVoices" }
         // GUARDED LIKE THE SERVICE-CONNECTION CALLBACKS IT REPLACED (2026-12-24, invariant #27). It runs on the main
         // looper from a binder callback (the scan) and from speakRefused, and an escape here is an uncaught exception
         // on the main thread, which is the death of this process and a screen reader with no voice.
@@ -1212,7 +1221,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     private fun clientListsNoVoices(wrapper: EngineWrapper): Boolean {
         if (wrapper.voicesSeen) return false
-        val voices = try { wrapper.tts?.voices } catch (_: Exception) { null } ?: return false
+        // BOTH SIDES (2026-12-24): the tracing's read and answer line, and the liveness rule's record of whether the
+        // engine ANSWERED. Taking either alone would be a silent revert of the other - the tracing without
+        // EngineWrapper.answered is the pre-fix app with new log lines, and the liveness rule without the read is
+        // a rule with nothing to read.
+        val voicesRead = try { wrapper.tts?.voices } catch (_: Exception) { null }
+        Trace.answer(Trace.ENG, "voices.read", voicesRead, null, "engine=" + wrapper.pkg + " client=" + System.identityHashCode(wrapper.tts))
+        val voices = voicesRead ?: return false
         if (voices.isNotEmpty()) { wrapper.voicesSeen = true; wrapper.answered = true; return false }
         // IT LISTED NOTHING: the opposite of an answer, and the same rule (EngineWrapper.answered).
         wrapper.answered = false
@@ -1699,10 +1714,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     // looper inside onDone's post, and from speakChunk's bypass branch
                     // on the synthesis thread itself.
                     //
-                    // The list is read one element at a time under its own monitor,
-                    // answering null past the end, so no lock is held across the body
-                    // and the logging inside the sibling loop cannot nest the logger's
-                    // monitor inside this one
+                    // entryAt is the accessor the same pass introduced: it takes the
+                    // list monitor for ONE element and answers null past the end, so
+                    // no lock is held across the body and the logging inside the
+                    // sibling loop cannot nest the logger's monitor inside this one
                     // (INVARIANTS #3).
                     // One lookup under one lock, the locale written once (owner,
                     // 2026-10-01; the language index since 2026-11-19): this was a
@@ -1781,6 +1796,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (setLangResult != null && setLangResult >= TextToSpeech.LANG_AVAILABLE) {
                             languageLoaded(wrapper, locale, exact)
                             wrapper.voicePath = "by language"
+                            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Set voice 1" }
                             // THE ONE MARSHAL THIS COSTS, ONCE PER ENGINE AND LANGUAGE: ask the engine which voice
                             // its own answer chose, and keep the name. getVoice() reads the client's params and
                             // then the engine's list, so it is asked only when no name is recorded yet - never on
@@ -2097,6 +2113,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  ENGINE INIT, RESTORE AND KEEP-ALIVE
     // ==========================================================================
     private fun initAllEngines() {
+        Trace.note(Trace.ENG, "scan.start") { "engines=" + walkList.size + " pool=" + enginePool.size }
         synchronized(this) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "initAllTTS" }
             var index = 0
@@ -2252,6 +2269,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // released. Main looper only.
     private val pendingClients = HashSet<TextToSpeech>()
     private fun startEngineClient(myIndex: Int) {
+        Trace.note(Trace.ENG, "scan.client") { "index=" + myIndex + " of=" + walkList.size }
         if (destroyed) return
         val enginePkg = walkList[myIndex]
         val cell = arrayOfNulls<TextToSpeech>(1)
@@ -2561,6 +2579,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // would answer "TTS is not ready" for the life of the process.
         override fun onInit(status: Int) { onMainThread { handleInit(status) } }
         private fun handleInit(status: Int) {
+            Trace.note(Trace.ENG, "init") { "status=" + status + " thread=" + Thread.currentThread().name }
             // One shot: an onInit that lands after the watchdog gave up on this
             // engine belongs to a step the walk has already left.
             if (!done.compareAndSet(false, true)) {
@@ -2975,6 +2994,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // inline); everything below is main-thread state.
         override fun onInit(status: Int) { onMainThread { handleInit(status) } }
         private fun handleInit(status: Int) {
+            Trace.note(Trace.ENG, "init") { "status=" + status + " thread=" + Thread.currentThread().name }
             // ONE SHOT. A callback that arrives after the watchdog gave this
             // client up must touch nothing -- it releases its own client.
             if (!done.compareAndSet(false, true)) {
@@ -3122,12 +3142,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 try {
                     val loc = parseVoiceNameAsLocale(voiceLoc) ?: return@synchronized TextToSpeech.LANG_NOT_SUPPORTED
                     if (localeIso3(loc) == lang) {
+                        // WHY THIS ENGINE (owner, 2026-12-24): the language, the
+                        // engines that were candidates, the one that won and the
+                        // fact that decided it. This is the question of the whole
+                        // day, answerable from the file: why Google, and why not
+                        // something else. Every value is read here.
+                        Trace.note(Trace.ENG, "engine.chosen") {
+                            "lang=" + lang + " engine=" + enginePkg + " deciding=voice_entry" +
+                                " voice_loc=" + voiceLoc + " candidates=" + candidateEngines() +
+                                " dedicated=" + dedicatedEnginesFlag
+                        }
                         loadVoice(enginePkg, loc, variantOut, dedicatedEnginesFlag)
                         if (lastEnginePkg != enginePkg) lastEnginePkg = enginePkg
                         if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(enginePkg)), mayMoveSetting(lang, enginePkg, FAIL_LOAD), enginePkg + " could not load " + lang)
                     } else {
                         val langOnly = localeOf(lang)
                         val foundPkg = findEngineForLocale(langOnly)
+                        Trace.note(Trace.ENG, "engine.chosen") {
+                            "lang=" + lang + " engine=" + foundPkg + " deciding=stored_voice_list" +
+                                " voice_loc=" + voiceLoc + " candidates=" + candidateEngines() +
+                                " found=" + foundPkg.isNotEmpty()
+                        }
                         loadVoice(foundPkg, langOnly, variantOut, dedicatedEnginesFlag)
                         if (voiceLoadFailed) switchToAlternative(lang, setOf(normPkg(foundPkg)), mayMoveSetting(lang, foundPkg, FAIL_LOAD), foundPkg + " could not load " + lang)
                     }
@@ -3149,12 +3184,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
     override fun onGetDefaultVoiceNameFor(langCode: String?, countryCode: String?, variantName: String?): String {
+        Trace.note(Trace.A11Y, "voice.default_asked") { "lang=" + langCode + " country=" + countryCode + " variant=" + variantName }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetDefaultVoiceNameFor " + langCode + " " + countryCode + " " + variantName }
         if (calledFromOwnClient("onGetDefaultVoiceNameFor")) return ""
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -" + langCode }
         return langCode ?: ""
     }
     override fun onGetVoices(): MutableList<Voice> {
+        Trace.note(Trace.A11Y, "voices.asked") { "thread=" + Thread.currentThread().name }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetVoices" }
         if (calledFromOwnClient("onGetVoices")) return mutableListOf()
         // Built once per language-list version (owner, 2026-10-01): a screen
@@ -3175,6 +3212,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     @Volatile private var serviceVoices: Pair<Long, List<Voice>>? = null
     override fun onIsValidVoiceName(name: String?): Int {
+        Trace.note(Trace.A11Y, "voice.valid") { "name=" + name }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onIsValidVoiceName " + name }
         if (calledFromOwnClient("onIsValidVoiceName")) return TextToSpeech.ERROR
         val result = if (LangStore.isAvailable(name)) TextToSpeech.SUCCESS else TextToSpeech.ERROR
@@ -3515,6 +3553,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // entry re-pointed and persisted, which is what a fresh engine scan already
     // does -- not a substitution made silently on the speaking path, which is
     // what this was and is why it did not hold up.
+    // The engines the stored voice list can name, for the decision line above.
+    // Read from the same parsed list the choice itself walks, and only evaluated
+    // inside a trace lambda, so it costs nothing when logging is off.
+    private fun candidateEngines(): String =
+        try { voiceEntries().mapNotNull { it.parts.firstOrNull() }.distinct().toString() } catch (_: Throwable) { "-" }
+
     private fun findEngineForLocale(locale: java.util.Locale): String {
         val requestedIso3 = localeIso3(locale)
         val requestedCountry = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
@@ -3556,6 +3600,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return TextToSpeech.SUCCESS
     }
     override fun onStop() {
+        // onStop logs, then calls q0(TRUE), which logs and only then clears R.
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onStop calling!!!" }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "stopAllTts " + true }
         // THE RELEASE, AND WHAT IT NEEDS TO KNOW, IN ONE MONITOR ENTRY (owner,
         // 2026-11-04: "stop wala sahi tarike se nahin hai ... jaldi-jaldi swipe").
         //
@@ -4003,6 +4050,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // still built here (the device language's engine first), and the voice list
     // has always been read only when empty.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
+        Trace.note(Trace.STORE, "settings.read") { "given=" + (given != null) + " values=" + (given?.asMap()?.toString() ?: "-") }
         val settings = given ?: LangStore.prefs(this)
         synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(settings) }
         languagesLoaded = true
@@ -4218,6 +4266,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // below rechecks isStopped -- so the normal ending is unaffected.
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
         mayAwaitEngine.set(true)
+        Trace.beginUtterance()
+        Trace.note(Trace.A11Y, "synthesize") {
+            "lang=" + request?.language + " country=" + request?.country + " variant=" + request?.variant +
+                " rate=" + request?.speechRate + " pitch=" + request?.pitch + " len=" + (request?.text?.length ?: -1) +
+                " speaker=" + request?.speaker + " uid=" + request?.callingUid
+        }
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
         synthesizingNow = true
@@ -4236,6 +4290,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
+            Trace.endUtterance()
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }
         }
     }
@@ -6297,6 +6352,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // queue of silence in front of the first word, and the buffer and the write
         // path untouched.
         if (keepAliveFlag && !callbackDirect) {
+            // AutoTTS logs this immediately before k0(callback), and spells it
+            // "Keep-live", not "Keep-alive".
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Keep-live activated" }
             synchronized(syncLock) { if (!isStopped && !isFlushed && callback?.hasFinished() == false) startCallback(callback) }
         }
         // Byte for byte AutoTtsService:2165. It is woken by the utterance listener,
@@ -6382,6 +6440,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // the next thing the user hears.
     override fun onLowMemory() {
         super.onLowMemory()
+        TraceEnv.lowMemory("service")
         releaseLoadedVoice()
     }
 
@@ -6396,6 +6455,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        TraceEnv.trim(level, "service")
         val legacyCritical = Build.VERSION.SDK_INT < 34 && (
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
@@ -6415,6 +6475,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     override fun onDestroy() {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onDestroy" }
+        Trace.note(Trace.SVC, "destroy") { "pool=" + enginePool.size + " clients=" + pendingClients.size }
         // Each step on its own, for the same reason onCreate's steps are: they are
         // independent, and a failure in one must not skip the others. Shutting the
         // engine clients down and releasing the bindings is what stops this

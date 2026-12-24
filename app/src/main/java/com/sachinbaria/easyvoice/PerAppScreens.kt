@@ -1,4 +1,5 @@
 package com.sachinbaria.easyvoice
+import com.sachinbaria.easyvoice.trace.Trace
 
 // ==========================================================================
 //  PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app
@@ -517,7 +518,11 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
             // The Configuration tab's Add language button, opening the same
             // screen for this app.
             ExtendedFloatingActionButton(
-                onClick = { context.startActivity(Intent(context, LanguagesActivity::class.java).putExtra("app_pkg", pkg)) },
+                onClick = {
+                    // Where the app went next: this app's own language list.
+                    Trace.note(Trace.UI, "app.add_language") { "pkg=" + pkg }
+                    context.startActivity(Intent(context, LanguagesActivity::class.java).putExtra("app_pkg", pkg))
+                },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.semantics { contentDescription = addLanguage },
