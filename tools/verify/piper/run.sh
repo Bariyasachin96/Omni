@@ -215,7 +215,21 @@ PIPER1=6aacdbc98eda4b1cb81d960bef7c7fae710b13fd
 [ -s "$CACHE/split_voice_for_streaming-$PIPER1.py" ] ||
   curl -sfL -m 60 -o "$CACHE/split_voice_for_streaming-$PIPER1.py" "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/$PIPER1/src/piper/split_voice_for_streaming.py"
 cp "$CACHE/split_voice_for_streaming-$PIPER1.py" "$SPLITPY"
-"$PY" -c "import onnx" 2>/dev/null || "$(dirname "$PY")/pip" install -q onnx
+# ONNX IS SECTION 3'S, AND ITS ABSENCE IS SAID OUT LOUD (2026-12-24). This used to be
+# `"$(dirname "$PY")/pip" install -q onnx`, which is the pip of a venv only by assumption: a PIPER_PY from
+# elsewhere, or a venv whose pip script points at another environment, installs into the wrong place, and then
+# section 3 dies as a raw ModuleNotFoundError traceback out of ref.py - a failure that names a module instead of
+# naming what did not run. $PY -m pip is the interpreter that will import it. If it still cannot be had, say so
+# and stop: sections 1-2 above have already printed their verdicts, and a stated "streaming did not run" is a
+# red someone can act on, where a traceback is a red that looks like a harness crash.
+if ! "$PY" -c "import onnx" 2>/dev/null; then
+  "$PY" -m pip install -q onnx || true
+  if ! "$PY" -c "import onnx" 2>/dev/null; then
+    echo "STREAMING DID NOT RUN: section 3 needs the onnx module for $PY and it could not be installed." >&2
+    echo "  Sections 1-2 above did run and their verdicts stand; nothing here says the streaming path is right." >&2
+    exit 1
+  fi
+fi
 COLL=https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized/resolve/main
 GU=https://huggingface.co/IhorShevchuk/piper-voice-gu-arjun/resolve/9379c78a2fcb11fbfbaa75044058cef2f827c5d3
 split_one() {  # key, model URL, config URL

@@ -36,18 +36,31 @@ cd "$ROOT" || exit 2
 # the unit, 63 harnesses, 891 s of work in total). Everything not named here runs in the NIGHTLY set, and a
 # harness joins the push list only when someone has measured it and written the number down.
 #
-#   push     every harness measured under 60 s (63) plus persist (40 s, measured earlier) - about 15 minutes
-#   nightly  the slow and the unmeasured: fgquery 76 s, piper 96 s, voicenow 77 s, and the ones with no measured
-#            runtime yet (playerstress, segmenter, smartnumber, ttslatency), because an unmeasured harness on the
-#            push list is how a 20-minute job becomes an hour nobody watches
+#   push     every harness measured under 60 s (63) plus persist (40 s, measured earlier), playerstress (16 s),
+#            segmenter (13 s) and smartnumber (1 s) - about 16 minutes. Those three were "unmeasured" this morning;
+#            they were measured on 2026-12-24 and the rule applied to them the moment there was a number.
+#   nightly  the three that are genuinely slow, measured on 2026-12-24: fgquery 92 s, voicenow 100 s, piper more
+#            than 140 s and not yet measured to the end (see the timeout note below).
 #   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
+#   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
+#            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
+#            neither. In NIGHTLY_SET it made the nightly exit 2 every night and mail a red that measured nothing,
+#            and a red a person cannot act on is how the mail stops being read. It belongs to a DEVICE JOB - a
+#            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
+#            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew ortreduced persist phoneroute piperfiles playtrace readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily sender settingsread sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
-NIGHTLY_SET="fgquery piper voicenow playerstress segmenter smartnumber ttslatency"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew ortreduced persist playerstress phoneroute piperfiles playtrace readers rebuild registernatives runjoin runlang scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+NIGHTLY_SET="fgquery piper voicenow"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
 esac
+# THE TIMEOUT IS UNTESTED FOR ONE HARNESS AND THAT IS SAID HERE RATHER THAN ASSUMED (2026-12-24). fgquery (92 s)
+# and voicenow (100 s) are well inside it. piper's own runtime is NOT known: sections 1-2 take it past 140 s here,
+# and section 3 (the streaming split, seven voices, one of them a 63 MB model) could not be finished on the box
+# this was measured on - it was killed for memory at 2 GB, which a runner does not have. So 1200 s is a figure
+# nobody has read off a completed run of piper; when a nightly first runs it to the end, replace this sentence
+# with the number.
 TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
