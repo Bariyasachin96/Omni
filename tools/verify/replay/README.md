@@ -43,10 +43,14 @@ recorded from a different CLD2 than the tree it is being replayed in.
 Measured on 2026-12-23, CLD2 `b56fa78`:
 
 ```
-corpus   1,752 cases, 10,972 CLD2 answers, 59,568 function records, 170 languages
+corpus   1,776 cases, 11,182 CLD2 answers, 60,384 function records, 170 languages
 replay   PASSED -- 11 windows, 0 misses
-stub     PASSED -- 10,972 answers served, field for field, 0 misses
+stub     PASSED -- 11,182 answers served, field for field, 0 misses
 gate     PASSED -- 11 of 11 windows fail when their function is broken
+
+The corpus grew on 2026-12-24: eight texts, twelve cases, for the four
+sentence-end characters it could not see (see the portreplay README). Recorded
+twice, byte-identical, and replayed green on the same CLD2.
 ```
 
 ## What it does not prove yet

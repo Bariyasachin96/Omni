@@ -77,6 +77,39 @@ BILINGUAL = [
 ]
 
 
+# THE SENTENCE-END CHARACTERS THE CORPUS COULD NOT SEE (2026-12-24).
+# tools/verify/portreplay prints which of the core's thirteen sentence-end
+# characters the case texts contain, and on the recorded corpus it named three
+# that appear in NO case at all -- U+061B (Arabic semicolon), U+061F (Arabic
+# question mark), U+FF01 (fullwidth exclamation) -- plus U+0965 (double danda),
+# which appears in two texts but never between two runs, so the window's gate
+# mutation that drops it stayed green. A window whose corpus cannot see a
+# character does not test that character. Each text below puts one of them
+# exactly where sentenceEndBetween looks: at the end of one run, with another
+# run after it, so the pair is a real pair and the answer is "yes".
+SENTENCE_ENDS = [
+ "नमस्ते॥ Hello दुनिया",
+ "पहला वाक्य॥ Second sentence दूसरा वाक्य",
+ "مرحبا؛ Hello عالم",
+ "یہ درست ہے؛ The answer is correct ہاں",
+ "کیا حال ہے؟ Hello there",
+ "آپ کیسے ہیں؟ How are you ٹھیک",
+ "こんにちは！Hello 世界",
+ "テスト！ Another line テスト",
+ # AND IN A MIDDLE CHUNK, WHICH IS THE ONLY PLACE THE WALK CAN SEE THEM. A
+ # neutral character stays inside the run it follows, so a mark at the END of a
+ # chunk is inside that chunk's last run and the tail scan starts after it --
+ # the first four texts above put their mark there and the window's mutation
+ # that drops U+0965 stayed green, correctly. A mark in a chunk BETWEEN the two
+ # being asked about is scanned whole, so that is where these put it: three
+ # chunks, the mark in the middle one.
+ "The meeting is at 4. बैठक चार बजे है॥ See you.",
+ "Missed call. المكالمة فائتة؛ Call back.",
+ "Missed call. المكالمة فائتة؟ Call back.",
+ "Hello. 世界！ テスト. Goodbye",
+]
+
+
 def main(argv):
     if len(argv) != 2:
         sys.stderr.write(__doc__)
@@ -103,6 +136,10 @@ def main(argv):
             seen.add(t)
             texts.append(t)
     for t in BILINGUAL:
+        if t not in seen:
+            seen.add(t)
+            texts.append(t)
+    for t in SENTENCE_ENDS:
         if t not in seen:
             seen.add(t)
             texts.append(t)

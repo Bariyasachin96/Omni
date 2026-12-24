@@ -26,12 +26,13 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-portreplay-gate
 rm -rf "$WORK"; mkdir -p "$WORK"
-CHUNKS="$WORK/chunks.tsv"
+CHUNKS=${EV_CHUNKS:-$WORK/chunks.tsv}
 
 want=${1:-}
 bad=0
 ran=0
 
+mkdir -p "$(dirname "$CHUNKS")"
 if [ ! -f "$CHUNKS" ]; then
   echo "chunks  the core's chunk lists, once"
   bash "$HERE/native-chunks.sh" "$CHUNKS" || { echo "FAILED: the core's chunk lists did not build"; exit 1; }
@@ -40,6 +41,7 @@ fi
 # name | the text to change | what it becomes | why a port would do this
 MUTATIONS=$(cat <<'LIST'
 danda	0x964, 0x965,	0x965,	the danda dropped -- one of the thirteen sentence-end characters, and one the corpus reads in 44 cases
+doubleDanda	0x964, 0x965,	0x964,	the double danda dropped -- the character this corpus could not see until 2026-12-24, when the window's coverage line named it
 anygap	if (isSentenceEnd(cp)) return true	return true	the test dropped, so any gap between two runs counts as a sentence end
 tail	for (t in ta + 1 until tb) if (scan(texts[t].text, 0, texts[t].text.length)) return true	for (t in ta + 1 until tb - 1) if (scan(texts[t].text, 0, texts[t].text.length)) return true	the walk skips the last text between, an off-by-one in the cross-text case
 LIST
