@@ -5660,7 +5660,7 @@ that keeps the verifier from ever having to resolve the class on an older device
 | `Configuration.screenWidthDp` now includes system bars | **no read of it anywhere** -- the View-era `applyResponsiveWidth` went with the Compose migration; sizing is `currentWindowAdaptiveInfoV2()`. |
 | `elegantTextHeight` defaults true; TextView width/line-height changes | TextView only. The app has **no View at all** (INVARIANTS #26). |
 | dataSync / mediaProcessing 6-hour FGS timeout | our type is `mediaPlayback`, which is not timed out. |
-| BOOT_COMPLETED receivers barred from starting mediaPlayback FGS | **the app declares no BroadcastReceiver.** |
+| BOOT_COMPLETED receivers barred from starting mediaPlayback FGS | **nothing starts us at boot.** CORRECTED 2026-12-24: the reason first written here -- "the app declares no BroadcastReceiver" -- is false, because `AppUpdatedReceiver` listens for `MY_PACKAGE_REPLACED` (AndroidManifest.xml:123-127). The verdict stands: there is no `BOOT_COMPLETED` receiver, and the Android 17 page names a boot-time foreground-service start as the case that is suppressed. |
 | PendingIntent background-activity blocking, task-finish, arbitrary launches | **no PendingIntent anywhere**, and the notification sets no contentIntent. |
 | TLS 1.0/1.1, DND, String.format validation, Random.ints, Arrays.asList | no network, no DND, no `String.format`, no `Random`, no `Arrays.asList` on this path. |
 | Locale `iw`/`ji`/`in` no longer auto-converted | `IsoCodes` carries the three deprecated pairs EXPLICITLY (`iw`->heb, `id`->ind, `yi`->yid) rather than relying on the platform's conversion, so the behaviour is ours on every version. That was AutoTTS parity; it turns out to be version-proofing as well. |
@@ -5735,27 +5735,93 @@ and otherwise gets `AUDIOFOCUS_REQUEST_FAILED`. Android 17 HARDENS the same rule
 whatever it targets. So this has been in force on the owner's phone **since Android 15**, which
 is the difference between "a change that is coming" and "a change that is already happening".
 
+**CORRECTED AGAIN 2026-12-24: the entry that touches us is AUDIO PLAYBACK, not the focus request.**
+The title is kept because the focus rule is real and does start at Android 15; the part of this
+section that decides whether Easy Voice speaks on Android 17 is the playback half, and it is wrong
+below in three sentences that are now corrected in place.
+
 ### BACKGROUND AUDIO HARDENING (applies to ALL apps)
 > *"Audio framework enforces restrictions on background audio interactions (playback, audio
 > focus, volume APIs); calls fail silently or return `AUDIOFOCUS_REQUEST_FAILED` when app is
 > not in valid lifecycle."*
 
-`requestAudioFocus()` runs from **`onCreate`**, which fires when the system BINDS the engine --
-in the background by definition -- so on Android 17 a denial here is **expected rather than
-exceptional**.
+**THREE SENTENCES HERE WERE WRONG, CORRECTED 2026-12-24 AGAINST 7859457c.** They are kept in their
+own words, because each one is a shape of reasoning that will come back: a claim about where the
+audio is produced, a claim about what a service TYPE buys, and a claim about what a log would show.
+Check each against the line named beside it.
 
-**AND IT IS HARMLESS, which is worth stating because it looks alarming in a log.** Easy Voice
-never produces a sample: it hands text to another engine and THAT engine holds the focus for
-the audio it plays. The request is AutoTTS's `l0()` carried over, not something the speech
-depends on. The targeting page adds that an app needs *"a foreground service with while-in-use
-capabilities"* to interact with audio in the background -- `mediaPlayback` IS such a type, and
-it is the service the notification switch starts, which is the same lever as everywhere else in
-this file.
+**1. "`requestAudioFocus()` runs from `onCreate`, which fires when the system BINDS the engine ...
+so on Android 17 a denial here is expected rather than exceptional."** -- it does not run at all, and
+the method it was written about says so in its own comment: "No audio focus is requested here any
+more". There is no `requestAudioFocus` in EasyVoiceTtsService.kt, InAppPlayer.kt or PiperEngine.kt.
+Focus is requested only by the two screens that play a Test sentence of their own --
+VoiceSetupActivity.kt:40-49 and PiperVoicesActivity.kt:63-72 -- and both are visible activities, which
+Android 15's rule and Android 17's hardening both allow. So the focus half of this change does not
+touch the service in this tree, and the denial the note was explaining cannot happen, because nothing
+asks for focus.
 
-**What changed in the code is the LOG ONLY**: the raw result code sits beside the boolean now,
-because GRANTED is 1, **FAILED is 0 and DELAYED is 2** and a boolean cannot tell the last two
-apart -- which is the exact distinction between "Android 17 refused it" and "the system
-deferred it".
+**2. "Easy Voice never produces a sample: it hands text to another engine and THAT engine holds the
+focus for the audio it plays."** -- true for ANOTHER APP'S engine, false for the inbuilt voices, and
+this is the sentence the whole section rested on. A language set up on Piper or eSpeak is not handed
+anywhere: InAppPlayer renders the PCM itself on Easy Voice's own `AudioTrack` (InAppPlayer.kt:18-24;
+`trackFor` 452-500; `write` 592-630), in Easy Voice's own process, and that process is a background
+one while a screen reader speaks. The platform's own table calls that "audio playback", and it is
+ours.
+
+**3. "`mediaPlayback` IS such a type."** -- the page does not say a type confers while-in-use. It
+says WIU is granted by HOW THE FOREGROUND SERVICE WAS STARTED: *"A foreground service is granted WIU
+capabilities if it is started in response to a user-initiated operation or while the app is visible
+to the user."* The type is a separate requirement, and it was never the problem: it is declared at
+AndroidManifest.xml:100 (`android:foregroundServiceType="mediaPlayback"`), with the two permissions at
+38-39, and passed at EasyVoiceTtsService.kt:450-459 (`ServiceCompat.startForeground(...,
+ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)`). **The type is necessary and NOT sufficient.**
+That distinction is the whole of the Android 17 finding, and this section lost it.
+
+**WHAT THE PAGE ACTUALLY SAYS, so this is not re-derived a third time**
+(developer.android.com/about/versions/17/changes/bg-audio, published 2026-12-16):
+- every app on Android 17 that interacts with audio in the background must have a visible activity,
+  or a running foreground service that is not of type `SHORT_SERVICE` -- whatever it targets;
+- an app targeting 37 adds: while in the background, that foreground service must have WIU capability;
+- the failure is silent -- playback is silenced with no exception and no failure message, and
+  `AudioTrack.write()` is in the impacted list; focus returns `AUDIOFOCUS_REQUEST_FAILED`, and volume
+  and ringer calls are ignored;
+- the platform names the two cases in logcat: an `AudioHardening` entry with `level: full` means a
+  foreground service is running WITHOUT WIU, and `level: partial` means no foreground service at all;
+- the only waiver is the exact-alarm permission plus audio on `USAGE_ALARM` streams, which does not
+  apply to accessibility audio (InAppPlayer.kt:452-500 builds the track from the utterance's own
+  attributes).
+
+**WHERE THE CODE STANDS (2026-12-24, read at 7859457c).** The visible moment the page asks for exists
+and the app already uses it in BOTH switch states: `EvActivity.onResume` -> `screenInFront`
+(EasyVoiceTtsService.kt:6442-6455) with the switch ON, and `EngineFinder.mainScreen.onResume` ->
+`startFromVisibleMoment` (EngineFinder.kt:595) with it OFF. What differs is the foreground service:
+- **switch ON**: the start reaches `onStartCommand` as a screen's (522-524, which also clears a latched
+  refusal) and raises `startForeground` while the app is visible -- a WIU start. This path is correct.
+- **switch OFF, the default** (EasyVoiceTtsService.kt:6749; LangStore.kt:1101 reads the stored flag with
+  `?: false`): the visible-moment start happens and NO foreground service is started, so on Android 17
+  the inbuilt voices are silenced -- `level: partial`.
+- **after a kill or a reboot with the switch ON**: `onCreate`'s `startForeground` (482) is a background
+  start and is refused (the AOSP reasoning is at 6292-6306), so the same silence holds until a screen
+  resumes.
+The gap is therefore neither the type nor an API we failed to adopt: it is that the capability the
+platform offers at the app's own visible moments becomes a foreground service in one switch state and
+not the other, and the default is the other one.
+
+**THE LOG NO LONGER CARRIES ANY OF IT (corrected 2026-12-24).** This section used to say the log was
+what changed. The logger has been removed: the refusal in `startForegroundIfPossible` is a silent catch
+(EasyVoiceTtsService.kt:456-459 sets `foregroundRefused` and writes nothing -- the comment at 457 still
+describes a message it no longer builds), the only `android.util.Log` calls left in the service are 828
+and 836, and the Advanced screen's switch reads the stored flag alone (AdvancedScreen.kt:245, 407-418),
+so it shows ON even when the start was refused. Nothing of ours reports a foreground start, a refusal or
+a focus result any more; the evidence is the platform's -- `adb dumpsys audio` and the `AudioHardening`
+entry in logcat.
+**And a measurement has to be of SOUND, not of success.** `onDone` and `AudioTrack.write`'s return both
+stay normal while the output is silenced -- that IS the finding -- and `playbackHeadPosition`, which
+this app already reads to decide when a chunk has played (InAppPlayer.kt:575, 606), counts frames the
+track CONSUMED and can advance while nothing is heard. Frames presented to the device
+(`AudioTrack.getTimestamp`) or an actual capture, or the measurement proves nothing. `adb shell cmd
+audio set-enable-hardening throw` is a way to confirm the fault is the one we think it is: it forces
+full enforcement, so it is never evidence of what a normal Android 17 device does.
 
 ### EVERY OTHER ENTRY, AND WHY IT DOES NOT APPLY -- do NOT re-audit these
 | change | verdict |
@@ -5774,19 +5840,24 @@ deferred it".
 | Accessibility: complex IME physical-keyboard typing (CJKV) | **additive API for accessibility SERVICES and IMEs.** Easy Voice is a TTS ENGINE; it is not affected, and there is nothing to adopt. |
 
 ### WHAT THIS DOES *NOT* SETTLE, STATED PLAINLY
-The owner's report is that speech stops until battery optimization is turned off, and **Android
-17 did not turn out to be the explanation.** Background audio hardening is real and is on the
-page, but it hits a focus request this app does not need.
+The owner's report is that speech stops until battery optimization is turned off. **CORRECTED
+2026-12-24: Android 17 is not ruled out for that any more**, and the sentence that ruled it out --
+"it hits a focus request this app does not need" -- was wrong for the reason above. The change hits
+PLAYBACK, and for the inbuilt voices the playback is this app's own `AudioTrack` in a background
+process. What remains true is that these are two different faults with the same sound: the platform
+rule silences the inbuilt voices on Android 17 whatever the battery setting, and Doze, the app-standby
+buckets and the cached-app freezer silence them on any version once the app is not exempt. A log
+alone cannot tell them apart; `AudioHardening` in logcat and `dumpsys audio` name the first.
 
-So the standing answer is unchanged and it is the one in the foreground-service note above:
-**"Show persistent notification" is OFF by default and it is what starts the foreground service
-at all** -- and a foreground service is the app's only defence against Doze, the app-standby
-buckets and the cached-app freezer, which is exactly what a battery-optimization exemption
-turns off. The two silent failures in `startForegroundIfPossible` are logged now, and the raw
-audio-focus code is logged now. **The next log the owner sends is what decides it** -- read it
-for `foreground service started`, `foreground service refused`, `notification permission is not
-granted`, and the focus code -- rather than guessing at a platform change that the source says
-is not the cause.
+The standing answer is otherwise unchanged and it is the one in the foreground-service note above:
+**"Show persistent notification" is OFF by default and it is what starts the foreground service at
+all** -- and a foreground service is the app's only defence against Doze, the app-standby buckets and
+the cached-app freezer, which is exactly what a battery-optimization exemption turns off.
+**CORRECTED 2026-12-24**: the paragraph here used to say the two silent failures in
+`startForegroundIfPossible` were logged and that the next log would decide it. They are not logged any
+more (EasyVoiceTtsService.kt:456-459), and the switch does not show the refusal
+(AdvancedScreen.kt:245). Until those two are fixed, "it stopped speaking" carries no evidence about
+the foreground service from this app at all -- only the platform's own `AudioHardening` line does.
 
 ## ONE FOCUS STOP PER SETTING, STANDARD BUTTONS, AND AN ENGINE THAT CAN GO AWAY (owner, 2026-09-17)
 
@@ -8105,10 +8176,13 @@ prerequisites are **None**. We declare the type and `FOREGROUND_SERVICE_MEDIA_PL
 pass `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` on API 34+. A TTS engine is **not** in the
 Android 12+ exemption list for starting a foreground service from the background, so
 `startForeground` can throw `ForegroundServiceStartNotAllowedException` — `startForegroundIfPossible`
-already catches and logs it, so it degrades to no notification rather than a crash.
-`isForegroundActive()` doing a `getActiveNotifications()` binder call **per utterance** is
-`AutoTtsService.a0()` called from exactly where AutoTTS calls it, including the `&&`
-short-circuit that still calls it when the setting is off.
+already catches it, so it degrades to no notification rather than a crash. **CORRECTED 2026-12-24:**
+this paragraph said it "catches and logs it", and that it does not: the catch at
+EasyVoiceTtsService.kt:456-459 sets `foregroundRefused` and writes nothing, because the logger has been
+removed. And `isForegroundActive()` no longer makes a `getActiveNotifications()` binder call per
+utterance — it reads the `foregroundStarted` flag (439-446), which was changed for exactly that reason.
+What that costs is in the Android 17 section above: with nothing logged and the Advanced screen's switch
+reading the stored flag alone, a refused foreground start is now invisible everywhere.
 
 **What is left, and it needs a log rather than a guess.** Everything on the hot path measured
 so far is either fast or AutoTTS-faithful, so the audible gap is most likely the target
