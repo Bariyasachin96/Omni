@@ -72,17 +72,19 @@ object VoiceDownloadNotice {
                 .build())
     }
 
-    // From Android 13 a notification needs POST_NOTIFICATIONS; below 13 there is no
-    // permission, and a user who blocked the app's notifications gets none either way.
-    private fun allowed(ctx: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
     // `percent` null draws an indeterminate bar: the system downloader reports bytes
     // only when it is asked (PiperVoices asks it once a second), and a number that is
     // not there yet is drawn as unknown rather than as a confident 0%.
     fun show(ctx: Context, key: String, label: String, percent: Int?, text: String) {
-        if (!allowed(ctx)) return
+        // From Android 13 a notification needs POST_NOTIFICATIONS (asked once when the main
+        // screen first opens); below 13 there is no permission, and a user who blocked Easy
+        // Voice's notifications gets none either way. Written here rather than in a helper
+        // for the same reason Announcements.show writes it here: lint's permission check
+        // reads the call it guards, and warningsAsErrors makes an unseen one a red build.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
         ensureChannel(ctx)
         val id = key.hashCode()
         // THE TAP OPENS EASY VOICE (the owner's complaint was that it opened Downloads).
