@@ -348,4 +348,6 @@
     <string name="downloaded_voice_delete">Delete <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
     <!-- Said after a voice is deleted: "Deleted: Hindi, India, rohan, Medium". -->
     <string name="voice_deleted">Deleted: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
+    <!-- An engine that gave no name of its own: "Unknown engine (com.foo.tts)". Not a name invented from the package. -->
+    <string name="engine_name_unknown">Unknown engine (<xliff:g id="package" example="com.foo.tts">%1$s</xliff:g>)</string>
 </resources>

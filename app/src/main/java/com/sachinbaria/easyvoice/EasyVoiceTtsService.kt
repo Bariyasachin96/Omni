@@ -2321,7 +2321,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             // adds those back), and taking a live engine's client away on the strength of one
                             // omission is how a language goes silent for no reason. The scan says which engines it
                             // kept; the package manager says whether the package is really gone.
-                            if (EngineFinder.isInstalled(this@EasyVoiceTtsService, wrapper.rawPkg)) continue
+                            // KNOWN GONE, not "not installed" (2026-12-24): with UNKNOWN read as
+                            // absent, one unreadable answer would take a live engine's client away.
+                            if (!EngineFinder.isKnownAbsent(this@EasyVoiceTtsService, wrapper.rawPkg)) continue
                             wrapper.notInstalled = true
                             try { wrapper.stop() } catch (_: Throwable) {}
                             try { wrapper.shutdown() } catch (_: Throwable) {}

@@ -89,7 +89,11 @@ object EngineFinder {
         labelCache[pkg]?.let { return it }
         val label = installedEngines(ctx, pkg).firstOrNull()?.label?.takeIf { it.isNotBlank() }
         if (label != null) { labelCache[pkg] = label; return label }
-        return friendlyName(pkg)
+        // NOT A NAME DERIVED FROM THE PACKAGE (J-55, 2026-12-24). friendlyName() turned
+        // "com.foo.tts" into "Foo Tts" and the row drew it as the engine's own name, so a
+        // reader heard a name the engine never called itself. The row now says the name is
+        // unknown and names the package, which is the one fact here.
+        return ctx.getString(R.string.engine_name_unknown, pkg)
     }
     // A PACKAGE THAT CHANGED IS ASKED AGAIN (2026-09-24). Both caches above and
     // below were kept for the life of the process: an engine updated to a new
@@ -410,7 +414,10 @@ object EngineFinder {
     // the package is gone and applying the result drops it -- owes nothing; any
     // other is numbered, and the next scan covers it.
     @JvmStatic fun engineChanged(ctx: Context, pkg: String, why: String) {
-        if (scanRunning && (runningScanWillRead(pkg) || !isInstalled(ctx, pkg))) {
+        // KNOWN GONE, not "not installed": a package manager that could not answer is not
+        // evidence the running scan covers this change, and reading it as covered would
+        // swallow an update silently (2026-12-24).
+        if (scanRunning && (runningScanWillRead(pkg) || isKnownAbsent(ctx, pkg))) {
             return
         }
         changeSeq.incrementAndGet()
@@ -909,7 +916,7 @@ object EngineFinder {
                    val bounds: Map<String, Pair<String, String>> = emptyMap())
     @JvmStatic fun readMemory(app: Context, text: String): Restored? {
         val saved = ScanMemory.decode(text) ?: return null
-        val installed = saved.engines.filter { isInstalled(app, it) }.toHashSet()
+        val installed = saved.engines.filter { !isKnownAbsent(app, it) }.toHashSet()
         val engines = saved.engines.filter { it in installed }
         val groups = saved.groups.filter { it.pkg in installed }
             .map { ScanVoice(it.pkg, it.engineName, it.locale, ArrayList(it.variants)) }
@@ -1111,13 +1118,20 @@ object EngineFinder {
         if (!info.enabled) return EnginePresence.INSTALLED_BUT_DISABLED
         return if (isTtsEngine(ctx, pkg)) EnginePresence.PRESENT_AS_TTS_ENGINE else EnginePresence.INSTALLED_NOT_A_TTS_ENGINE
     }
-    // The six call sites that ask this want one thing only - is the package still on the phone - so they keep
-    // asking exactly that, and it is now the same single implementation rather than a second opinion. An
-    // UNKNOWN answer counts as installed, which is the rule the old body carried.
+    // AN ANSWER THAT COULD NOT BE READ IS NOT AN ANSWER (2026-12-24). UNKNOWN used to
+    // count as installed, so a package manager that threw made every engine look present.
+    //
+    // THE CALLERS ASK THE QUESTION THEY MEAN. Every one of them wants "is this package
+    // KNOWN to be gone", because only a NOT_INSTALLED answer is evidence - the rule that
+    // stopped Google vanishing after one bad read (2026-09-23) - and a change the package
+    // manager could not explain must still be numbered rather than swallowed as covered.
+    // isInstalled stays as the probe the package-visibility harness asserts on.
     @JvmStatic fun isInstalled(ctx: Context, pkg: String): Boolean = when (presenceOf(ctx, pkg)) {
-        EnginePresence.NOT_INSTALLED -> false
+        EnginePresence.NOT_INSTALLED, EnginePresence.UNKNOWN -> false
         else -> true
     }
+    @JvmStatic fun isKnownAbsent(ctx: Context, pkg: String): Boolean =
+        presenceOf(ctx, pkg) == EnginePresence.NOT_INSTALLED
     // THE scan: every engine's voices, read one engine at a time. Only
     // scanIfOwed starts it, and only when none is running.
     private fun runScan(ctx: Context) {
@@ -1204,7 +1218,7 @@ object EngineFinder {
             // Voice setup's rows, which it no longer writes.
             val stored = LangStore.prefs(ctx)
             for (pkg in previousEngines(stored)) {
-                if (pkg in listed || isSelfEngine(pkg) || !isInstalled(ctx, pkg)) continue
+                if (pkg in listed || isSelfEngine(pkg) || isKnownAbsent(ctx, pkg)) continue
                 listed.add(pkg)
                 engines.add(EngineInfo(pkg, engineLabel(ctx, pkg)))
             }
@@ -1278,7 +1292,7 @@ object EngineFinder {
             // was read or not: its voices are not kept from before, and none it
             // answered earlier in this scan survive either. This is what lets a
             // package REMOVED mid-scan be left to this scan instead of a second one.
-            val gone = engines.map { it.pkg }.filter { !isSelfEngine(it) && !isInstalled(ctx, it) }.toHashSet()
+            val gone = engines.map { it.pkg }.filter { !isSelfEngine(it) && isKnownAbsent(ctx, it) }.toHashSet()
             val notRead = engines.indices.filter { !succeeded.contains(it) }
                 .map { engines[it].pkg }.filter { !isSelfEngine(it) && it !in gone }.distinct()
             lastScanUnread = notRead
@@ -1397,7 +1411,7 @@ object EngineFinder {
             val framework = frameworkEngines(ctx).names
             var added = 0
             for (pkg in framework) {
-                if (isSelfEngine(pkg) || seen.containsKey(pkg) || !isInstalled(ctx, pkg)) continue
+                if (isSelfEngine(pkg) || seen.containsKey(pkg) || isKnownAbsent(ctx, pkg)) continue
                 val info = EngineInfo(pkg, engineLabel(ctx, pkg))
                 seen[pkg] = info
                 engines.add(info)
