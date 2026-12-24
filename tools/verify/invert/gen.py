@@ -141,6 +141,9 @@ NEGS = {
 ls = fun("loadSucceeded")
 NEGS["nosucceed"] = [("if (same) { refusedLocale = null; refusedLasting = false; refusedIso3 = null; refusedWhy = null }", "")]
 NEGS["anysucceed"] = [("val same = loc != null && (refused == loc.toString() ||", "val same = loc != null && (true || refused == loc.toString() ||")]
+# THE VOICE LIST READ TWICE IN ONE LOAD (2026-12-24): voicesOf's cache removed, which is what a caller reading
+# .voices beside the helper looks like. S31e must fail.
+NEGS["tworeads"] = [("if (wrapper.loadVoicesRead) return wrapper.loadVoices", "if (false) return wrapper.loadVoices")]
 NEGS["noiso3"] = [("wrapper.refusedIso3 = try { locale.cachedIso3Language() } catch (_: Exception) { null }", "")]
 if NEG:
     for a, b in NEGS[NEG]:

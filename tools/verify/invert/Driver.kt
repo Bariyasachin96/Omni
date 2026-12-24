@@ -19,7 +19,14 @@ class TextToSpeech(val engine: String) {
     }
     var boundTo: String = engine
     // what getVoices() answers: null = no connection (AOSP runAction's errorResult)
-    var voices: MutableSet<Voice>? = mutableSetOf()
+    // EVERY READ IS COUNTED (2026-12-24), so "one read per load" is a number this harness can fail on rather than a
+    // claim. TWO CONSUMERS IN ONE LOAD, not one: a single consumer cannot tell a cached helper from an uncached one,
+    // so a counter with one reader would pass over nothing. The control line below moves the count on purpose.
+    private var voicesValue: MutableSet<Voice>? = mutableSetOf()
+    var voicesReads = 0
+    var voices: MutableSet<Voice>?
+        get() { voicesReads++; return voicesValue }
+        set(v) { voicesValue = v }
     fun isLanguageAvailable(l: Locale): Int = LANG_NOT_SUPPORTED
 }
 object EngineFinder {
@@ -198,6 +205,7 @@ fun Svc.refused(w: Svc.EngineWrapper, result: Int?, keepFlags: Boolean = false) 
     // had cached and reported "lasting" for a language the engine had since gained - a failure about the harness's
     // model, not about the app.
     w.loadVoicesRead = false; w.loadVoices = null
+    w.tts?.voicesReads = 0   // the count is per load too
     if (!keepFlags) { voiceLoadFailed = false; voiceLoadLasting = false }
     setLanguageFailed(w, HIN, result)
 }
@@ -407,6 +415,23 @@ fun main() {
             w.failedBuilds == 0 && w.state == -1 && s.restores.isNotEmpty(),
             "failed=${w.failedBuilds} state=${w.state} restores=${s.restores}")
     }
+    // S31e: ONE READ PER LOAD, in the shape the app actually has. setLanguageFailed is reached once per CHUNK of an
+    // utterance ("ASKED ONCE, NOT ON EVERY CHUNK", 2026-09-23): two chunks of one load must read the engine's voice
+    // list once between them. Control: EV_NEG=tworeads (gen.py) removes voicesOf's cache, under which this line
+    // must fail with reads=2 - a green here is only worth having if it can go red.
+    run {
+        val s = fresh(); s.backupOn = false
+        val w = s.wrap(A, voices = mutableSetOf(v("en", "US")))
+        w.tts!!.voicesReads = 0
+        s.setLanguageFailed(w, HIN, -2)   // chunk 1
+        s.setLanguageFailed(w, HIN, -2)   // chunk 2 of the same load
+        val reads = w.tts!!.voicesReads
+        expect("S31e two chunks of one load read the engine's voice list once", reads == 1, "reads=$reads")
+        // AND THE COUNT SEES A READ, or the line above is a green that measures nothing.
+        w.tts!!.voices
+        expect("S31e control: a further read in the same load is counted", w.tts!!.voicesReads == 2, "reads=${w.tts!!.voicesReads}")
+    }
+
     run {   // S32 (TalkBack's MAX_TTS_FAILURES): three clients that cannot answer is a WEDGED ENGINE
         val s = fresh(); val w = s.wrap(A, voices = mutableSetOf())
         repeat(3) {
