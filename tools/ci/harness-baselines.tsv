@@ -133,3 +133,8 @@ persist	allreads	up	0	ci-health	persistAll's reads of the stored copy on the new
 # red at any number. EV_NEG=latin moves differ alone (186842).
 readers	readings	down	188376	ci-health	answers read from oldnew's own probe output and compared, both readers	a fall means fewer answers were read; the figure tracks oldnew's corpus, so a corpus change moves it
 readers	differ	up	0	ci-health	readings where the two readers answer differently	nothing - a difference is red at any number, and EV_NEG=latin is what keeps this figure honest
+# sortkeys, measured on this tree 2026-12-25 (its own generator: 16000 cases). cases is coverage - a fall means fewer random
+# code sets were sorted - and differ is quality, red at any number. Its negative is the `broken` argument the harness already
+# had: it sorts with the old NFD fold and the Collator, which must disagree.
+sortkeys	cases	down	16000	ci-health	random code sets sorted through the real sort	nothing to zero - this is what it measured; a fall means it stopped walking the sets
+sortkeys	differ	up	0	ci-health	cases where the library's order differs from the reference's	nothing - a difference is red at any number, and the broken argument is what keeps this figure honest
