@@ -849,6 +849,13 @@ fun main(args: Array<String>) {
     if (absent.isNotEmpty()) println("       never in any case text, so this corpus cannot see them: $absent")
     println("%s: %d cases, %d records, %d yes / %d no across the pairs".format(
         if (bad == 0) "PASSED" else "FAILED", cases.size, checked, ones, zeros))
+    // WHAT THE RUN MEASURED, IN FIGURES, AS THE LAST LINE (2026-12-25). This harness exits 0 and said
+    // nothing the gate can quote, so tools/ci/harness-run.sh called it a red on every run - "exited 0
+    // without a HARNESS VERDICT line" - while every one of its checks passed. cases and records are
+    // coverage (a fall means the corpus or the walk shrank); differ and windowdiffer are quality and are
+    // red at any number above zero.
+    println("HARNESS VERDICT: %s portreplay cases=%d records=%d differ=%d windows=%d windowdiffer=%d".format(
+        if (bad == 0) "PASS" else "FAIL", cases.size, checked, failed, winChecked, winFailed))
     exitProcess(if (bad == 0) 0 else 1)
 }
 
