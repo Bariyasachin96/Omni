@@ -188,6 +188,29 @@ class PortWiringTest {
         return done.await(20, TimeUnit.SECONDS)
     }
 
+    // ASK THE DEVICE, AND GIVE IT A MOMENT (2026-12-25). A client for an engine that is NOT this app, asked
+    // about English with a bounded wait: -2 is a cold engine's answer rather than a refusal, and reading it once
+    // was the whole defect above. Returns the last answer it gave, so a skip can say what the device said.
+    private fun engineCanSpeakEnglish(engine: String): Int {
+        val ready = CountDownLatch(1)
+        val probe = TextToSpeech(context, { status ->
+            if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown()
+        }, engine)
+        try {
+            ready.await(10, TimeUnit.SECONDS)
+            val deadline = System.currentTimeMillis() + 20_000
+            var answer = TextToSpeech.LANG_NOT_SUPPORTED
+            while (true) {
+                answer = try { probe.isLanguageAvailable(Locale.ENGLISH) } catch (t: Throwable) { TextToSpeech.ERROR }
+                if (answer >= TextToSpeech.LANG_AVAILABLE) return answer
+                if (System.currentTimeMillis() >= deadline) return answer
+                Thread.sleep(250)
+            }
+        } finally {
+            try { probe.shutdown() } catch (t: Throwable) { android.util.Log.e("PortWiringTest", "the probe client did not shut down", t) }
+        }
+    }
+
     @Test
     fun aStopBetweenUtterancesDoesNotSwallowTheNextOne() {
         EasyVoiceLogger.init(context)
@@ -212,15 +235,26 @@ class PortWiringTest {
             .mapNotNull { it.serviceInfo?.packageName }
             .filter { it != context.packageName }
             .distinct()
-        // Read BEFORE any shutdown: a client that has been shut down does not answer this, and a skip whose
-        // message threw would be a skip with no reason.
-        val englishAnswer = tts.isLanguageAvailable(Locale.ENGLISH)
+        // THE PLATFORM'S ANSWER, NOT OURS (2026-12-25). This read tts.isLanguageAvailable(Locale.ENGLISH), and
+        // tts is a client built for OUR package - so the answer was our own engine's opinion of itself at one
+        // instant, not a statement about the device. On the emulator it came back -2 at adf113e7, which
+        // SKIPPED, and >= 0 at 634d059, which RAN for 47.5 s and failed on the right assertion: same image,
+        // opposite answers. -2 is the COLD answer - "an engine that is up but has not loaded its voices yet"
+        // (EasyVoiceTtsService.kt:1400-1404), with the owner's own episode at :1333 nine of them in 22 seconds
+        // - so the skip fired exactly when the engine was freshest, which is the worst direction a guard can
+        // fail in, and it was the app grading its own exam.
+        // Now the question goes to the OTHER engine, and that engine is given a bounded moment to load its
+        // voices, because -2 before the voices arrive is documented here and is not a statement about the
+        // device either. Still an assume: nothing in this test's assertions depends on it, so the wait cannot
+        // hide an app defect. If that ever stops being true, the wait becomes a lie and has to go.
+        val otherEngine = realEngines.firstOrNull()
+        val englishAnswer: Int = otherEngine?.let { engineCanSpeakEnglish(it) } ?: TextToSpeech.LANG_NOT_SUPPORTED
         if (realEngines.isEmpty() || englishAnswer < TextToSpeech.LANG_AVAILABLE) {
             tts.shutdown()
             org.junit.Assume.assumeTrue(
                 "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: " + realEngines.size +
-                    " engine(s) besides this app, isLanguageAvailable(English) = " +
-                    englishAnswer + ". An utterance dies at language availability " +
+                    " engine(s) besides this app, asked " + otherEngine + " for English after waiting for it to " +
+                    "load its voices, and it answered " + englishAnswer + ". An utterance dies at language availability " +
                     "before any stop can interrupt it, so the state this test builds cannot exist here. The " +
                     "drop fix is proven by speakpipe's differential numbers (88372 -> 88996, probeStarts 0 -> " +
                     "8337, counterdecides restoring the drop) and by the owner's phone, not by this run.",
