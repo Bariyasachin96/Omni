@@ -66,7 +66,12 @@ class EngineCompatTest {
         EasyVoiceTtsService.setIsoMap(arrayOf("en", "hi"), arrayOf("eng", "hin"))
         EasyVoiceTtsService.setLanguageHints(arrayOf("eng", "hin"))
 
-        val records = EasyVoiceTtsService.processDirect("Hello world. यह हिंदी है।")
+        // THE DETECTOR IS THE KOTLIN PORT NOW (2026-12-25). This used to call the JNI
+        // entry point, and that entry point is gone from the app - PortDirect is what the
+        // service reads through, so this is the same read by the path the app actually
+        // takes, on this API level. The setters above and nativeRewarmTables below are
+        // still native, so the library load this test exists to prove is still proven.
+        val records = PortDirect.records("Hello world. यह हिंदी है।")
         assertNotNull("the detector answered nothing at all", records)
         val fields = records
         assertTrue("the detector returned no chunk fields", fields.size > 5)
