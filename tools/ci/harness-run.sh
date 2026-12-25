@@ -27,6 +27,9 @@
 #               the platform's locale data, which is what decides which scenarios can differ at all. So 27 was
 #               another box's number. If prefetch ever joins this list its figure must carry the machine and the
 #               JDK it was measured on, or it will be a red nobody can attribute - which is what this one was.
+#   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
+#            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
+#            the commit that adds it, for the reason the scanblob line below gives.
 #   added 2026-12-25  scanblob, finding 42's own harness, and it is here in the commit that adds it because a
 #            harness no list names is compiled and never run - the same shape as a check that cannot see its
 #            subject. 8 s of work, and the CONDITIONS matter as much as the number: measured by hand on this
@@ -79,7 +82,7 @@ cd "$ROOT" || exit 2
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit awaitlang audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
 NIGHTLY_SET="fgquery piper voicenow ortreduced"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
