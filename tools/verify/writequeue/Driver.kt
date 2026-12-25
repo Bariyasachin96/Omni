@@ -57,5 +57,10 @@ fun main() {
     println(String.format("  main thread per save (1,000 keys, one changed): waited median %.2f ms, queued median %.3f ms", waited[50] / 1e6, queuedT[50] / 1e6))
     println(if (missing == 0) "IN ORDER" else "OUT OF ORDER")
     scope.cancel()
+    // WHAT WAS CHECKED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the word IN ORDER or OUT OF ORDER, with the
+    // counts two lines above it, so a red run's annotation carried a word and no figure. `checks` is coverage - a fall means
+    // fewer queued writes were checked - and `missing` is quality, red at any number. The main-thread cost stays above: it is
+    // information, not a pass mark.
+    println("HARNESS VERDICT: " + (if (missing == 0) "PASS" else "FAIL") + " writequeue checks=$checks missing=$missing")
     if (missing != 0) System.exit(1)
 }

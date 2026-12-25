@@ -157,3 +157,10 @@ voicerows	scans	down	3000	ci-health	scans of the voice index the harness ran, ol
 voicerows	lookups	down	257003	ci-health	voice-row lookups made across those scans	a fall means fewer rows were looked up; the figure tracks the scan count, so a change to the scan default moves it
 voicerows	countries	down	1008	ci-health	country codes put through Test's map	a fall means fewer codes were tried, which is a hole in the map check rather than a smaller job
 voicerows	differ	up	0	ci-health	scans where the ref's walk and the tree's lookups disagree	nothing - a difference is red at any number, and EV_NEG=noinvalidate and nocase are what keep this figure honest
+# writequeue, measured on this tree 2026-12-25 (its own default: 2301 queued writes checked, three runs, the same number
+# each time). checks is coverage - a fall means fewer queued writes were checked - and missing is quality, red at any
+# number. The median-cost line above the verdict is information about the main thread, not a pass mark, and it is not a
+# row here on purpose: a timing figure moves with the machine, and a baseline on it would be a red nobody could attribute.
+# EV_NEG=parallel (writes no longer one at a time) moves missing alone (24).
+writequeue	checks	down	2301	ci-health	queued writes checked for landing in the order they were queued	a fall means fewer writes were checked than it claims
+writequeue	missing	up	0	ci-health	queued writes that had not landed when the write behind them did	nothing - a write out of order is red at any number, and EV_NEG=parallel is what keeps this figure honest
