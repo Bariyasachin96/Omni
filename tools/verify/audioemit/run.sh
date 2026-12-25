@@ -180,6 +180,11 @@ if [ "$numpy_missing" = 1 ]; then
   cannotsee=$((cannotsee + 1)); status=1
   echo "audioemit: cannot see the measurement: numpy is not importable under 'python3 -I', which is how audio.py is run (tools/ci/harness-inputs.sh installs it). Interpreter: $(command -v python3); isolated sys.path: $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
 fi
+# EV_SKIP_CONTROLS=1: THE CONTROLS NEVER RUN, which is what a measurement that did not happen looks like from the
+# verdict's side. The CANNOT SEE guard below is what has to notice (2026-12-25). NOT EV_NEG: this harness already uses
+# EV_NEG for its own mutation names and exits on any value of it (:141-146), so a negative written with EV_NEG never
+# reaches the guard - the first cut of this did exactly that and reported nothing.
+if [ "${EV_SKIP_CONTROLS:-0}" != 1 ]; then
 for neg in declare16000 paramsreset; do
   st=0; run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1 || st=$?
   case "$st" in
@@ -214,11 +219,19 @@ for neg in declare16000 paramsreset; do
       status=1 ;;
   esac
 done
+fi
 # THE VERDICT, ON ONE LINE, AND LAST (2026-12-24). Everything above prints FAIL lines ON A GREEN RUN, because a
 # negative control proves itself by failing: the run's own CI annotation quoted "negative declare16000 failed as
 # it must:" as if it were the failure, and told the reader nothing. So the harness states its own verdict, on one
 # line, in a form a machine can find: tools/ci/harness-run.sh quotes THIS line and nothing else.
 [ -z "$failednames" ] || echo "audioemit: the measurement failed on:$failednames"
+# CANNOT SEE (2026-12-25). A PASS with caught=0 says no control ever caught anything - every control was either
+# not-applicable or never ran - and "negatives-caught=0 failedApis=0 PASS" is what a run that measured nothing looks like
+# from the verdict's side. The guard refuses the verdict instead of reporting an absence as a pass.
+if [ "$status" -eq 0 ] && [ "$caught" -eq 0 ]; then
+  echo "CANNOT SEE: no control caught anything (not-applicable=$notapplicable, cannot-see=$cannotsee), so nothing above measured anything"
+  exit 1
+fi
 if [ "$status" -eq 0 ]; then
   echo "HARNESS VERDICT: PASS audioemit negatives-caught=$caught not-applicable=$notapplicable failedApis=$failedapis"
 else
