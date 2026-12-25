@@ -48,6 +48,31 @@ inappplayer	cases	down	40000	ci-health	scenario runs the harness made: 20000 see
 warmtables	short	up	1	ci-health	advised rounds that came up short of the pages the populate filled	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
 warmtables	refused	up	0	ci-health	rounds where the kernel refused advice 22 while the pages were short	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
 prefetch	differ	up	0	ci-health	differences that are NOT the prefetch change working	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
+# enginefinder, measured on this tree 2026-12-25 (its own generator: 256966 cases). `cases` and `google` are coverage: a fall
+# in either is the harness measuring less, and `google` is the one that matters most, because Google mode's rule is the thing
+# this harness exists for and a corpus that stops ranking another engine above Google's would stop testing it. The four differ
+# figures are quality and are red at any number; EV_NEG=label moves label alone (10348) and leaves istts and builtin at 0.
+enginefinder	cases	down	256966	ci-health	scenario runs over its random engine sets, screens, scans and package changes	its own generator; a fall means it stopped running the scenarios it claims
+enginefinder	differ	up	0	ci-health	records where the new EngineFinder answers differently from the pinned ref's	nothing - a difference is red at any number, and 0 is the baseline that keeps it so
+enginefinder	label	up	0	ci-health	differences that are the engine label, the rule this harness exists for	nothing - red at any number
+enginefinder	istts	up	0	ci-health	differences that are isTtsEngine	nothing - red at any number
+enginefinder	builtin	up	0	ci-health	differences that are the built-in engine the package manager answers	nothing - red at any number
+enginefinder	google	down	130526	ci-health	checks in Google mode where the phone ranked another engine above Google's	the generator's own distribution; a fall means Google mode's rule stopped being exercised
+# fuzzcore, measured on this tree 2026-12-25 (its own default: 20000 texts, seed 20261211). texts and records are coverage -
+# a fall means it fuzzed less than it claims, and `records` is the one that would go quiet if the core stopped answering.
+# broken, utf8 and slow are quality and are red at any number; EV_NEG=utf moves utf8 alone (801867) and leaves the rest at 0.
+fuzzcore	texts	down	20000	ci-health	random texts fuzzed, its own default	its own default; a fall means it fuzzed fewer texts than it claims
+fuzzcore	records	down	802201	ci-health	answers the core gave over those texts, with the detected spans among them	a fall means the core answered less, which is the shape a silent no-op has
+fuzzcore	detected	down	588226	ci-health	records the core detected a span in	a fall means detection stopped happening, and both arms agreeing on nothing would look healthy
+fuzzcore	broken	up	0	ci-health	answers that broke the harness's whole-answer check	nothing - a broken answer is red at any number
+fuzzcore	utf8	up	0	ci-health	strings handed to NewStringUTF that were not Modified UTF-8	nothing - red at any number, and EV_NEG=utf is what keeps this figure honest
+fuzzcore	slow	up	0	ci-health	calls over 250 ms	nothing - a call that slow is red at any number
+# langcodes, measured on this tree 2026-12-25 (its own codes.txt: 283 CLD2 language codes). codes and benign are coverage: a
+# fall means it swept less of CLD2 than it claims, or that fewer codes are refused than the tables say. real is quality and is
+# red at any number; EV_NEG=mirror moves real alone (179) and leaves codes and benign where they are.
+langcodes	codes	down	283	ci-health	CLD2 language codes swept from its own codes.txt	a fall means the sweep lost codes, which is a smaller check wearing the same name
+langcodes	benign	down	103	ci-health	codes c3.e.c cannot map, which our side must also refuse	a fall means fewer codes are refused, which is a change to what the tables say
+langcodes	real	up	0	ci-health	codes where the two routes disagree	nothing - a disagreement is red at any number, and EV_NEG=mirror is what keeps this figure honest
 # allscripts, measured on this tree 2026-12-25 (its own UCD sample list: 62 living scripts, all 62 checked). `scripts` is the
 # number of living scripts the check EXAMINED, so the figure exists to make "0 wrong" mean something: a fall means the sample
 # list or the detector stopped covering a script, which is a hole and not a smaller job - which is why it is the one row here

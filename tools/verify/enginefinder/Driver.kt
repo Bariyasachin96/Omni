@@ -158,9 +158,17 @@ fun main() {
     }
     println("cases $cases  differ $bad  (by shape: label $badLabel, isTtsEngine $badTts, builtIn $badBuiltIn, of which after a package change: $badBuiltInAfterChange; label differences that are c2a3ce85 by design: $labelIntended)")
     println("Google mode's engine: Google's TTS in $google checks; where the old rule named another engine instead: $toGoogle")
-    if (toGoogle == 0) { println("FAILED: no case where the phone ranks another engine above Google's"); kotlin.system.exitProcess(1) }
+    // A HARNESS THAT DID NOT MEASURE IS NOT A HARNESS THAT PASSED (2026-12-25). This said "FAILED", which reads as a defect
+    // in the code under test; what it actually means is that the corpus never put another engine above Google's, so Google
+    // mode's rule went untested. Named as what it is.
+    if (toGoogle == 0) { println("CANNOT SEE: no case where the phone ranks another engine above Google's, so Google mode's rule was never exercised"); kotlin.system.exitProcess(1) }
+    if (cases == 0) { println("CANNOT SEE: no case ran, so two engines that both did nothing would read as identical"); kotlin.system.exitProcess(1) }
     println("package-manager queries: old $oldQ  new $newQ;  loadLabel calls: old $oldLabels  new $newLabels")
-    println(if (bad == 0) "IDENTICAL" else "FAILED")
+    // WHAT WAS COMPARED, IN FIGURES, AS THE LAST LINE (2026-12-25). The harness ended on "IDENTICAL"/"FAILED" - a word with no
+    // count - so a red run's annotation could not be quoted or held to a figure. `cases` and `google` are coverage: they say
+    // how much was measured, and a fall in either is the harness going quiet.
+    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " enginefinder cases=$cases differ=$bad" +
+        " label=$badLabel istts=$badTts builtin=$badBuiltIn google=$toGoogle")
     if (bad != 0) kotlin.system.exitProcess(1)
 }
 
