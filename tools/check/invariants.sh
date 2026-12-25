@@ -745,27 +745,41 @@ for path in sorted(glob.glob("app/src/main/java/com/sachinbaria/easyvoice/*.kt")
         if name in allowed and (allowed[name] is None or allowed[name] in code): continue
         fails.append("%s:%d asks Locale's ISO3 getter itself" % (name, n))
 svc = "\n".join(re.sub(r"//.*", "", l) for l in open("app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt", encoding="utf-8").read().split("\n"))
-if not re.search(r"external fun processDirect\(text: String\): Array<String>", svc):
-    fails.append("processDirect takes more than the text")
+# THE DETECTOR SEAM IS KOTLIN, AND THIS GUARDS THE BEHAVIOUR RATHER THAN THE SHAPE (2026-12-25). It used
+# to assert that `external fun processDirect(text: String)` was still declared - a shape 26b349c5 retired
+# on purpose when the port took the detector over - so a correct change turned this invariant red and the
+# invariant was the thing that was wrong. What it says now: nothing in the app names the native detector,
+# and the seam that replaced it takes the text alone. A re-introduced native path fails here by name.
+if re.search(r"external fun (processDirect|nativeFoldAndDetect|detectWindowOrSpans)\b", svc):
+    fails.append("a native detector external is back in the service")
+port = open("app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt", encoding="utf-8").read()
+if not re.search(r"fun records\(text: String\): Array<String>", port):
+    fails.append("PortDirect.records does not take the text alone")
 for m in re.finditer(r"\bsetReadingSettings\(", svc):
     if svc[max(0, m.start() - 30):m.start()].rstrip().endswith("external fun"): continue
     owner = re.findall(r"\bfun (\w+)\(", svc[:m.start()])
     if not owner or owner[-1] != "tellCoreReading":
         fails.append("setReadingSettings called from " + (owner[-1] if owner else "?"))
-# each processDirect call has a tellCoreReading after the call before it (the
-# branch's own): mix, multilingual and dual each tell the core their settings
+# each records call has a tellCoreReading after the call before it (the branch's
+# own): mix, multilingual and dual each tell the core their settings. THE PATTERN WAS processDirect AND IT
+# MEASURED NOTHING AFTER 26b349c5 (2026-12-25) - no such call exists any more, so the loop ran zero times
+# and the invariant passed by having nothing to look at. It now follows the port's entry point, which is
+# where those three calls went.
 prev = svc.find("fun onSynthesizeTextImpl(")
-for m in re.finditer(r"\bprocessDirect\(", svc):
-    if svc[max(0, m.start() - 30):m.start()].rstrip().endswith("external fun"): continue
-    if prev < 0 or m.start() < prev: fails.append("a processDirect call outside onSynthesizeTextImpl"); continue
+# A LOOP THAT FINDS NOTHING PASSES (2026-12-25): that is how this check went quiet when the call it followed
+# was renamed, so the count is asserted before the loop can be satisfied by an empty match.
+if not re.search(r"PortDirect\.records\(", svc):
+    fails.append("no PortDirect.records call in the service: this check measured nothing")
+for m in re.finditer(r"PortDirect\.records\(", svc):
+    if prev < 0 or m.start() < prev: fails.append("a PortDirect.records call outside onSynthesizeTextImpl"); continue
     if "tellCoreReading(" not in svc[prev:m.start()]:
-        fails.append("a processDirect call with no tellCoreReading of its own before it")
+        fails.append("a PortDirect.records call with no tellCoreReading of its own before it")
     prev = m.start()
 print("; ".join(sorted(set(fails))))
 EOF
 ) || fail33="the check itself did not run (python exited non-zero)"
 [ -z "$fail33" ] \
-  && ok "#33 Locale ISO3 codes come from the cache; the core's reading settings are told only when they change" \
+  && ok "#33 Locale ISO3 codes come from the cache; the detector seam is Kotlin and takes the text alone; the reading settings are told only when they change" \
   || bad "#33 $fail33"
 
 # --- 34. Voice setup's rows are written by Voice setup alone ---------------

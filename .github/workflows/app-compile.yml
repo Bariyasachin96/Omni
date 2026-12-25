@@ -68,6 +68,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
+      # THE TREE'S INVARIANTS RUN WHERE THE WORK HAPPENS (2026-12-25). tools/check/invariants.sh was wired only
+      # into build.yml, which triggers on a push to main or master and on a dispatch - so on the branch every
+      # commit tonight went through, it never ran once, and a red invariant (#33, asserting a shape the port had
+      # correctly retired) sat on the tip unseen while the whole tree was being changed underneath it. A gate
+      # that only runs on the branch where work arrives already finished is decoration. It needs nothing but the
+      # checkout - no SDK, no NDK, no Gradle - so it goes straight after it, and a tree that breaks an invariant
+      # fails in seconds instead of after the ONNX Runtime and the APK. Same command as build.yml's step, so the
+      # two can never disagree about what the gate is.
+      - name: The tree's invariants and the stray-copies gate
+        timeout-minutes: 5
+        run: EV_GRADLE=tools/check/invariants.sh bash tools/ci/gradle-retry.sh
+
       - name: Setup Java 21
         uses: actions/setup-java@v6
         with:
