@@ -30,24 +30,38 @@ fun main(args: Array<String>) {
     val loaded = RecordedCld2.load(args[0])
     println("  corpus: " + loaded + " answers")
     var bad = 0
+    // A REAL CHECK COUNT, SO THE VERDICT CAN MOVE (2026-12-25). Every assertion goes through expect(), which
+    // counts itself: a figure the harness prints has to be one it computed. This line and the verdict below were
+    // lost once already - a later patch replaced this file wholesale and took the print with it - which is exactly
+    // why the gate called this harness red on the tree that shipped: "exited 0 without a HARNESS VERDICT line".
+    var checks = 0
+    fun expect(cond: Boolean, msg: String) {
+        checks++
+        if (!cond) { println("FAIL " + msg); bad++ }
+    }
     val ok = DetectorChecks.run(Recorded(false)) { it }
     println("  honest:  " + ok.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + ok.summary())
-    if (ok.results[0].state != CheckState.PASS) { println("FAIL score check not PASS"); bad++ }
-    if (ok.results[1].state != CheckState.PASS) { println("FAIL window check not PASS"); bad++ }
-    if (ok.results[2].state != CheckState.PASS) { println("FAIL family check not PASS"); bad++ }
-    if (ok.summary() != "3 of 3 proven") { println("FAIL summary [" + ok.summary() + "]"); bad++ }
+    expect(ok.results[0].state == CheckState.PASS, "score check not PASS")
+    expect(ok.results[1].state == CheckState.PASS, "window check not PASS")
+    expect(ok.results[2].state == CheckState.PASS, "family check not PASS")
+    expect(ok.summary() == "3 of 3 proven", "summary [" + ok.summary() + "]")
 
     val wrong = DetectorChecks.run(Recorded(true)) { it }
     println("  lying:   " + wrong.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + wrong.summary())
-    if (wrong.results[0].state != CheckState.FAIL) { println("FAIL a wrong score was not FAIL"); bad++ }
-    if (wrong.summary() != "2 of 3 proven, 1 failed") { println("FAIL lying summary [" + wrong.summary() + "]"); bad++ }
+    expect(wrong.results[0].state == CheckState.FAIL, "a wrong score was not FAIL")
+    expect(wrong.summary() == "2 of 3 proven, 1 failed", "lying summary [" + wrong.summary() + "]")
 
     // A WRONG MAP MUST FAIL THE FAMILY ROW: this mapper says every code is "xx",
     // so the set holds nothing the family can answer and the row must say FAIL.
     val wrongMap = DetectorChecks.run(Recorded(false)) { "xx" }
     println("  wrong map: " + wrongMap.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + wrongMap.summary())
-    if (wrongMap.results[2].state != CheckState.FAIL) { println("FAIL the family row did not fail on a wrong map"); bad++ }
+    expect(wrongMap.results[2].state == CheckState.FAIL, "the family row did not fail on a wrong map")
 
     if (bad == 0) println("ok    selfcheck            PASS, FAIL on a wrong answer, FAIL on a wrong map, and a summary naming every state")
-    else { println("FAIL  selfcheck            " + bad + " assertion(s)"); System.exit(1) }
+    else println("FAIL  selfcheck            " + bad + " assertion(s)")
+    // THE GATE READS THIS LINE AND NOTHING ELSE (2026-12-25): an exit code is not a measurement. corpus= is the
+    // recorded answers loaded, so a corpus that shrank is visible beside the checks.
+    println("HARNESS VERDICT: %s selfcheck checks=%d fails=%d corpus=%d".format(
+        if (bad == 0) "PASS" else "FAIL", checks, bad, loaded))
+    if (bad != 0) System.exit(1)
 }
