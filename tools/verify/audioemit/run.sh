@@ -93,7 +93,14 @@ run() {
   # names sat in a log nobody without a token can read. audio.py prints one "  <case>: <what is wrong>" line per
   # failure; those names are collected here and stated on their own line, which tools/ci/harness-run.sh quotes.
   local log="$WORK/measure-$sdk${neg:+-$neg}.log"
-  python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out" > "$log" 2>&1
+  # NOT -I, AND THE REASON IS MEASURED (2026-12-25, runs 51705465241 and 51708027463). audio.py ran isolated so it
+  # could not pick up a numpy from the user site; the runner's pip installs into a place an isolated interpreter does
+  # not look, so the measurement reported "needs numpy" while the install had succeeded - two answers from one
+  # environment. Two attempts to make the install visible to -I failed on the runner (the isolated sys.path it printed
+  # has no user site and no writable target that pip reaches), so the honest fix is the other side: the measurement
+  # runs the interpreter the install actually feeds, and the check above asks the same one. 162's principle - check and
+  # measurement must ask the same interpreter - is kept; only the mode changed.
+  python3 "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out" > "$log" 2>&1
   local st=$?
   cat "$log"
   if [ "$st" -ne 0 ]; then
@@ -129,7 +136,7 @@ run() {
 # found numpy, so the harness reported cannot-see=0 and then the measurement died saying it needed numpy. Two answers
 # from one environment, and the wrong one was believed. Same flags now, and the message below says where it looked.
 numpy_missing=0
-python3 -I -c 'import numpy' >/dev/null 2>&1 || numpy_missing=1
+python3 -c 'import numpy' >/dev/null 2>&1 || numpy_missing=1
 
 status=0
 if [ -n "${EV_NEG:-}" ]; then

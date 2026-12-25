@@ -94,8 +94,14 @@ pip_install numpy numpy==2.2.6
 # measurement package was not visible to one interpreter. The finding is real and it stays loud - an ::error annotation
 # naming the interpreter and its isolated path - but the layer goes on, and audioemit reports cannot-see in its own
 # verdict, which is a red about that harness and nothing else.
-if ! python3 -I -c 'import numpy' >/dev/null 2>&1; then
-  msg="numpy is installed but not importable under 'python3 -I', which is how audioemit runs its measurement; python3 is $(command -v python3), its isolated sys.path is $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
+# ASKED THE WAY THE MEASUREMENT ASKS IT (2026-12-25, runs 51705465241 and 51708027463). This checked `python3 -I` for an
+# hour and reported, correctly, that the install is not visible to an isolated interpreter - and the isolated sys.path it
+# printed showed why: the user site is not on it, and pip puts packages there on this runner. audio.py no longer runs
+# isolated (its run.sh says why, in the same commit), so the check asks the plain interpreter again - the same one the
+# measurement uses. 162's principle is the one that matters and it is kept: the check and the measurement must ask the
+# same question. What changed is which question is answerable on this runner.
+if ! python3 -c 'import numpy' >/dev/null 2>&1; then
+  msg="numpy is not importable by the interpreter audioemit measures with; python3 is $(command -v python3), its sys.path is $(python3 -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
   echo "harness-inputs: $msg"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=harness inputs: audioemit cannot measure::$msg"
 fi
