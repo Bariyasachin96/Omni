@@ -12,6 +12,13 @@ pluginManagement {
             }
         }
         mavenCentral()
+        // GOOGLE'S MIRROR OF MAVEN CENTRAL, ASKED AFTER IT (2026-12-25). Maven Central rate-limits: run
+        // 51791032378 got sixteen consecutive 429s on this runner and then failed to resolve the Kotlin
+        // compose plugin with "was not found", which reads as a plugin that does not exist and was really the
+        // same rate limiter. tools/ci/ort/build.sh has asked this mirror for exactly this reason since it was
+        // written; the build itself did not. Gradle tries repositories in order, so this costs nothing on a
+        // run where Maven Central answers.
+        maven { url = java.net.URI("https://maven-central.storage-download.googleapis.com/maven2") }
         gradlePluginPortal()
     }
 }
@@ -40,6 +47,8 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // The same mirror for the app's own dependencies, for the same reason (2026-12-25).
+        maven { url = java.net.URI("https://maven-central.storage-download.googleapis.com/maven2") }
     }
 }
 rootProject.name = "EasyVoice"

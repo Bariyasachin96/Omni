@@ -93,11 +93,26 @@ fi
 # transient repository failure" instead of looking like a code failure -- and the classifier, which only knew
 # "Could not find", called it UNCLASSIFIED. A 429 is not a hiccup: it answers to being asked again in
 # minutes, and nothing in the tree can ride that out, so it belongs under INFRASTRUCTURE by name.
-if grep -qE 'still failing after [0-9]+ attempt\(s\) on a transient repository failure|status code 429|Too Many Requests' "$LOG"; then
-  say "INFRASTRUCTURE: DEPENDENCY RESOLUTION GAVE UP. A repository rate-limited this runner (429 Too Many
-  Requests) and the retry ran out of attempts or of its deadline. Nothing the app did is in this red.
-  Re-dispatch; if it repeats on the same job, the fix is the dependency cache in build.yml, not a longer wait."
-  grep -m 5 -E 'status code 429|Too Many Requests|still failing after [0-9]+ attempt' "$LOG" || true
+# NAME WHAT THE LOG ACTUALLY SAYS, NOT WHAT IT USUALLY SAYS (2026-12-25). This rule used to match the retry
+# script's "still failing after N attempt(s) on a transient repository failure" and then assert "a repository
+# rate-limited this runner (429 Too Many Requests)" - a cause it had not verified, because gradle-retry's
+# transient vocabulary is much wider than 429 (Connection reset, Read timed out, a plugin artifact it could not
+# resolve). On run 51791032378 the annotation therefore named a 429 over a log whose own words were a plugin
+# that "was not found". The two cases are separated now, and each quotes the line that decided it.
+if grep -qE 'status code 429|Too Many Requests' "$LOG"; then
+  say "INFRASTRUCTURE: a repository RATE-LIMITED this runner (429 Too Many Requests) and the retry ran out of
+  attempts or of its deadline. Nothing the app did is in this red. Re-dispatch; if it repeats on the same job,
+  the fix is to take that fetch out of the build's critical path, not a longer wait."
+  grep -m 5 -E 'status code 429|Too Many Requests' "$LOG" || true
+  exit 0
+fi
+if grep -qE 'still failing after [0-9]+ attempt\(s\) on a transient repository failure' "$LOG"; then
+  say "INFRASTRUCTURE: DEPENDENCY RESOLUTION GAVE UP after the retry's attempts on a TRANSIENT failure. This
+  log names NO 429, so do not read it as a rate limit: the line below is what the retry script matched, and
+  anything under it that names a plugin or an artifact is Gradle's SUMMARY of the same failure rather than its
+  cause. Nothing the app did is in this red. Re-dispatch; if it repeats, the transient line below is the thing
+  to take out of the critical path."
+  grep -m 5 -E 'Could not (find|resolve|GET|HEAD|download)|could not resolve plugin artifact|was not found in any of the following sources|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway' "$LOG" || true
   exit 0
 fi
 # THE SAME VOCABULARY AS THE SCRIPT THAT RETRIES (2026-12-25). gradle-retry.sh decides "transient" from its own
