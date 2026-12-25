@@ -32,4 +32,5 @@ echo "2/2  the engine (kotlinc)"
     "$ROOT/tools/verify/replay/stub/RecordedCld2.kt" "$APP/CharactersData.kt" \
     "$HERE/Check.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && { echo "compile only: built $WORK/selfcheck.jar"; exit 0; }
 "$JAVA_HOME/bin/java" -cp "$WORK/selfcheck.jar" replay.CheckKt "$ROOT/tools/verify/replay/corpus/replay.corpus"
