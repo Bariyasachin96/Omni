@@ -33,6 +33,13 @@ internal object PortDirect {
 
     private val answered = java.util.Collections.synchronizedSet(HashSet<String>())
 
+    // HOW MANY TIMES EACH ENTRY POINT HAS BEEN CALLED, logged at debug on EVERY call
+    // (2026-12-25). The INFO line below is once per process, so a log whose window opens
+    // after the first call would not contain it at all - the proving build's first log
+    // was read that way, and "the line is missing" and "the line is before the file"
+    // looked the same. The per-call line cannot be missed by a later window.
+    private val calls = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     // processDirect's records, mix and multilingual: the chunks built from the
     // text under the reading settings the setters last published, then the record
     // array. The dual path is the same function with isDual, and writes no extras.
@@ -87,6 +94,10 @@ internal object PortDirect {
             return native()
         }
         return try {
+            val n = calls.merge(what, 1, Int::plus) ?: 1
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                "PORT $what call " + n + " (fallbacks so far: " + fallbacks + ")"
+            }
             val out = port()
             if (answered.add(what)) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "PORT $what answered, the ported detector is in use (fallbacks so far: $fallbacks)")

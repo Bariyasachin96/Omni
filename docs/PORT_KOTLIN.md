@@ -233,3 +233,13 @@ the pair the core gets - so the two sides agree whatever the codes look like. Wh
 the sweep does NOT cover is a region-tagged code ("en-IN"): it would be equally
 wrong on both sides rather than different, so it is not a flip risk, but it is not
 measured either.
+
+**What the removal rests on, as of 2026-12-25 evening.** Three lines in a real
+session's log - "PORT processDirect answered", "PORT detectWindowOrSpans answered",
+"PORT nativeFoldAndDetect answered", each with "(fallbacks so far: 0)" - and no
+"PORT FALLBACK" line anywhere. TWO of the three are in hand (build 1259, Android 16,
+18:07:32-18:10:42: detectWindowOrSpans at 18:08:15.554 and nativeFoldAndDetect at
+18:09:43.477, zero FALLBACK). The third is NOT: that session never entered Dual mode
+("Dual mode" appears zero times), and Mixed mode reaches `records()` only for a span
+with no language, which that text did not have. So the removal is held, and nobody
+should read that log as a pass.
