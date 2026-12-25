@@ -266,4 +266,49 @@ internal object SpanNamer {
         return out
     }
 
+    // THE RECORD ARRAY THE SERVICE READS (tts_engine_core.cpp:1694-1723).
+    //
+    // processDirect answers a flat String array: for each chunk, the number of
+    // fields that follow it, then type, "0" (the retired kind field), the chunk's
+    // language and its text, and then -- for a chunk of type 0, 1 or 2 that is
+    // not empty, when detection is on -- the fold and the span triples that
+    // chunksSpansFlat answers for that same chunk. One element per field, which
+    // is why nothing here is escaped or joined: the old packed string needed
+    // U+001D/U+001E/U+001F escaped inside the text, and an unescaped U+001E once
+    // cost the rest of the utterance.
+    //
+    // `detect` IS A PARAMETER BECAUSE THE C++ READS IT FROM ITS OWN STATE. The
+    // core takes it from the reading settings processDirect snapshots; this
+    // function has no process state to read, so the caller hands it over. It is
+    // required rather than defaulted: with the flag wrong the array is the other
+    // shape -- a record with no fold and no spans -- and a default would let a
+    // caller that forgot it produce that shape silently. The dual path is this
+    // function with detect = false: buildMixChunks(isDual = true) makes the
+    // chunks, and the core writes no extras for them either.
+    fun processDirectRecords(
+        chunks: List<ChunkResult>,
+        singleStops: Boolean,
+        hints: HintState,
+        detector: Detector = Detectors.cld2,
+        detect: Boolean,
+    ): List<String> {
+        val spans = if (detect) chunksSpansFlat(chunks, singleStops, hints, detector) else null
+        val flat = ArrayList<String>()
+        for (i in chunks.indices) {
+            val c = chunks[i]
+            // The same three conditions the core applies before it attaches a
+            // chunk's spans: detection on, a type the caller detects, text to
+            // detect in.
+            val extra = if (spans != null && c.type >= 0 && c.type <= 2 && c.text.isNotEmpty()) spans[i] else null
+            val n = 4 + (extra?.size ?: 0)
+            flat.add(n.toString())
+            flat.add(c.type.toString())
+            flat.add("0")               // the retired kind field
+            flat.add(c.lang)
+            flat.add(c.text)
+            if (extra != null) flat.addAll(extra)
+        }
+        return flat
+    }
+
 }
