@@ -14,12 +14,22 @@
 # THE LIST IS SHORT AND GROWS ONLY WITH A MEASURED RUNTIME, written beside the entry:
 #   persist     40 s   2000 steps (its default), green
 #   voicenow    77 s   200000 cases per group (its default, 400000 cases), green
-#   prefetch    held out, and it is MEASURED, not unknown: 30 s, and red. It reports 27 differing cases in
-#               400000 where the two arms load a different language for the same chunk (en_GB against en_US on
-#               an en_GB voice), and the same 27 at the commit before the app change that made it visible. That
-#               is a product question - whether the prefetch window should settle on the voice's own locale -
-#               so it stays off this list until it is answered. Putting it on now would make this job red every
-#               run for a question no commit can close, which is how a red stops being read.
+#   prefetch    held out, and it is MEASURED, not unknown: 30 s, and red. It reports differing cases in 400000
+#               where the two arms load a different language for the same chunk (en_GB against en_US on an en_GB
+#               voice), and the same count at the commit before the app change that made it visible. That is a
+#               product question - whether the prefetch window should settle on the voice's own locale - so it
+#               stays off this list until it is answered. Putting it on now would make this job red every run for
+#               a question no commit can close, which is how a red stops being read.
+#               THE COUNT IS THE MACHINE'S, NOT THE APP'S (2026-12-25). This note said 27, and chasing that number
+#               found it is 25 here - three runs out of three on the current tree, and 25 again on a tree from
+#               before tonight's changes, so nothing in the app moved it. The differences are the same phenomenon
+#               (seed 4: a chunk whose lang is en_US loaded on a com.b-en_GB-0 voice); what changes the total is
+#               the platform's locale data, which is what decides which scenarios can differ at all. So 27 was
+#               another box's number. If prefetch ever joins this list its figure must carry the machine and the
+#               JDK it was measured on, or it will be a red nobody can attribute - which is what this one was.
+#   added 2026-12-25  awaitlang, 9 s, green: the one re-fetch and one retry in PiperEngine.awaitLanguage, which
+#            espeakunpack could not lift (a suspend function that posts to eSpeak's Handler). It is on this list in
+#            the commit that adds it, for the reason the scanblob line below gives.
 #   added 2026-12-25  scanblob, finding 42's own harness, and it is here in the commit that adds it because a
 #            harness no list names is compiled and never run - the same shape as a check that cannot see its
 #            subject. 8 s of work, and the CONDITIONS matter as much as the number: measured by hand on this
@@ -40,8 +50,10 @@ cd "$ROOT" || exit 2
 # seventy-four harnesses executed their assertions on a push and the other seventy-two were only compiled, which
 # made the harness layer a gate that reported a state it was not in. The list below is the measured one - every
 # harness whose measured runtime is under 60 s, from the matrix taken on 0c382d67 (tools/verify's own run.sh as
-# the unit, 63 harnesses, 891 s of work in total). Everything not named here runs in the NIGHTLY set, and a
-# harness joins the push list only when someone has measured it and written the number down.
+# the unit, 63 harnesses, 891 s of work in total). A harness joins a list only when someone has measured it and
+# written the number down, and EVERY harness is in exactly one of the three lists below or the run fails - the
+# sentence that used to stand here said everything unnamed ran nightly, and eight harnesses proved it false: they
+# were compiled on every push and run by nothing (2026-12-25).
 #
 #   push     every harness measured under 60 s (63) plus persist (40 s, measured earlier), playerstress (16 s),
 #            segmenter (13 s) and smartnumber (1 s) - about 16 minutes. Those three were "unmeasured" this morning;
@@ -64,20 +76,55 @@ cd "$ROOT" || exit 2
 #            with "no compiled EasyVoiceTtsService.class" and reads as a red about the app. It is NOT skipped here:
 #            it belongs where the building happens, and its own script names build.yml as that place. Wiring it into
 #            build.yml is the integrator's file, so it is recorded here and asked for rather than done.
-#   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
+#   prefetch, and its 25 was never a defect (2026-12-25). The harness exited 1 on ANY difference between the two
+#            orders, and the differences it was counting are the prefetch change working: the old order speaks a chunk
+#            in the locale the engine already had (3 of them), and the new order lets a pooled engine go after the
+#            sentence where the old one kept hold of it (22). Both are counted apart now, per difference, and the only
+#            figure left in its verdict is `differ`, which must be 0. Measured 29 s at its own default (200000 seeds,
+#            400000 cases - every case runs in both logging modes, so a case count is twice a seed count).
+#   found 2026-12-25: callbackid, enginepool, fgswitch, keybytes, pipersplitload, restore, stopexec and voicepromote
+#            were in NO list - eight harnesses, compiled on every push by tools/ci/harness-compile.sh and executed by
+#            nothing, with no line anywhere saying so. Measured on a one-core box, green: callbackid 6 s, stopexec
+#            7 s, keybytes 7 s, pipersplitload 8 s, voicepromote 9 s, fgswitch 49 s (push), restore 68 s (nightly,
+#            over the 60 s line). enginepool did not finish in 100 s and is not measured to the end, so it is held
+#            out until it is: a list entry without a number is what this file refuses. MEASURED 2026-12-25 on one core,
+#            alone: 91 s, PASS - so it is a slow harness, not a bigger job, and it belongs in the nightly.
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
 #            neither. In NIGHTLY_SET it made the nightly exit 2 every night and mail a red that measured nothing,
 #            and a red a person cannot act on is how the mail stops being read. It belongs to a DEVICE JOB - a
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
-#   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
-NIGHTLY_SET="fgquery piper voicenow ortreduced"
+#   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
+#            are here for the same reason, each named above with the job that runs it.
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress prefetch readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
+HELD_OUT="registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
 esac
+
+# A HARNESS IN NO LIST IS COMPILED ON EVERY PUSH AND RUN BY NOTHING (2026-12-25). Eight of them were, and nothing
+# said so: tools/ci/harness-compile.sh builds every run.sh it finds, so the layer looked complete while those eight
+# assertions had never executed on a runner. The sets are therefore checked against the tree in BOTH directions,
+# structurally, before a single harness runs - so the harness added tomorrow cannot be orphaned by forgetting a
+# list, and a name left behind by a retired directory is a set error rather than a red about the app.
+setfails=()
+for r in tools/verify/*/run.sh; do
+  h=$(basename "$(dirname "$r")")
+  case " $PUSH_SET $NIGHTLY_SET $HELD_OUT " in
+    *" $h "*) ;;
+    *) setfails+=("tools/verify/$h/run.sh is in no list: not in PUSH_SET, NIGHTLY_SET or HELD_OUT, so no job runs it") ;;
+  esac
+done
+for h in $PUSH_SET $NIGHTLY_SET $HELD_OUT; do
+  [ -f "tools/verify/$h/run.sh" ] || setfails+=("$h is named in a list but tools/verify/$h/run.sh does not exist")
+done
+if [ ${#setfails[@]} -ne 0 ]; then
+  echo "FAIL set   the harness lists and the tree disagree"
+  for f in "${setfails[@]}"; do echo "           $f"; done
+fi
 # THE TIMEOUT IS UNTESTED FOR ONE HARNESS AND THAT IS SAID HERE RATHER THAN ASSUMED (2026-12-24). fgquery (92 s)
 # and voicenow (100 s) are well inside it. piper's own runtime is NOT known: sections 1-2 take it past 140 s here,
 # and section 3 (the streaming split, seven voices, one of them a 63 MB model) could not be finished on the box
@@ -88,6 +135,11 @@ TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
 fails=()
+total_harness_seconds=0
+slow=()
+# THE SET ERRORS ARE REDS OF THIS RUN (2026-12-25): they land in the list the exit status is read from, so a harness
+# in no list cannot be a line in a log above a green summary.
+[ ${#setfails[@]} -eq 0 ] || for f in "${setfails[@]}"; do fails+=("SET: $f"); done
 known=()
 # A KNOWN STATE IS A NUMBER THAT CAN MOVE (2026-12-24, main's call, option (b) over holding harnesses out).
 # Four harnesses on this list are red for states no commit closes: speakpipe reports every difference between the
@@ -168,6 +220,7 @@ for h in $LIST; do
   fi
   ran=$((ran + 1))
   started=$SECONDS
+  timedout=0
   if out=$(timeout "$TIMEOUT" bash "$r" 2>&1); then
     echo "ok           $h in $((SECONDS - started))s: $(printf '%s\n' "$out" | tail -1)"
   else
@@ -177,6 +230,7 @@ for h in $LIST; do
     # is the worst of both: the state is visible and the gate is red anyway. The list of failures is what decides
     # now, and it is appended only where a failure is actually decided.
     if [ "$code" -eq 124 ]; then
+      timedout=1
       fails+=("$h: did not finish inside ${TIMEOUT}s")
       echo "FAIL timeout $h (${TIMEOUT}s)"
     else
@@ -235,6 +289,14 @@ for h in $LIST; do
       printf '%s\n' "$out" | tail -20
     fi
   fi
+  # WHERE THE TIME WENT, RECORDED FOR EVERY HARNESS (2026-12-25). The runner always knew each harness's duration - it
+  # prints it on every line - but the only surface anyone can read is the annotation, and the annotation carried the
+  # summary alone. A 43-minute run against a 16-minute measurement was therefore undiagnosable without a log token.
+  dur=$((SECONDS - started))
+  total_harness_seconds=$((total_harness_seconds + dur))
+  if [ "$dur" -ge 60 ] || [ "$timedout" -eq 1 ]; then
+    slow+=("$h ${dur}s$([ "$timedout" -eq 1 ] && echo ' (TIMEOUT)')")
+  fi
 done
 # A LIST THAT MATCHES NOTHING MUST FAIL: a typo in the list would otherwise read as a green job that ran nothing.
 if [ "$ran" -eq 0 ]; then
@@ -247,6 +309,20 @@ echo "$summary: $LIST"
 # "63 of 64 green" and "one red" from an annotation that lists failures only, and the difference between that and
 # the truth could not be settled without the log, which needs a token nobody here has. A summary line in the
 # annotation is a number anyone can read without asking.
+# THE TOTAL AND THE SLOW ONES, ALWAYS, IN ONE LINE (2026-12-25). The summary above says how long the run took; this
+# says where it went. Both halves are printed even when nothing is over 60 s, because "total 15m40s, none over 60s" is a
+# healthy layer in one line, and a run that only speaks when something is wrong teaches nobody what normal looks like.
+# A harness that hit the per-harness timeout is named as one here rather than only in its own red, because the timeout is
+# what eats twenty minutes of the slot and it currently reads as one more failure among several.
+if [ ${#slow[@]} -eq 0 ]; then
+  timing="total $((total_harness_seconds / 60))m$((total_harness_seconds % 60))s of harness time, none over 60s"
+else
+  timing="total $((total_harness_seconds / 60))m$((total_harness_seconds % 60))s of harness time, slow or timed out: ${slow[*]}"
+fi
+echo "harness time: $timing"
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::notice title=harness run: where the time went::$timing"
+fi
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   echo "::notice title=harness run: $summary::$summary (set=${EV_HARNESS_SET:-push}, timeout=${TIMEOUT}s)"
 fi

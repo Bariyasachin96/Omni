@@ -84,3 +84,10 @@ cache = iso[iso.index("private const val NO_CODE"):] if "private const val NO_CO
 with open(out, "w", encoding="utf-8") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused", "UNCHECKED_CAST")\n')
     f.write(d.replace("//LIFTED//", body) + "\n" + cache)
+    # THE OBJECT THE LIFTED CODE NAMES (2026-12-25, run 51662627143). The cache above is sliced out of IsoCodes.kt, so the
+    # `object IsoCodes` wrapper is not in this file; the lifted EngineFinder calls IsoCodes.foldChinese(...) since that
+    # member moved inside the object, and the file would not compile without it. Carried as the app writes it.
+    m = re.search(r"(?m)^    fun foldChinese\(.*$", iso)
+    if not m:
+        sys.exit("prefetch: IsoCodes.foldChinese is gone from the app - this harness must be told what replaced it")
+    f.write("object IsoCodes {\n" + m.group(0) + "\n}\n")

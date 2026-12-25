@@ -397,7 +397,6 @@ jobs:
             echo "EV_PROFILE=hand-written only (no earlier run left a generated one)" >> "$GITHUB_ENV"
           fi
       - name: Build APK
-        # A NAME FOR THE STEP, because the mapping upload below asks whether it succeeded (2026-12-24).
         id: build_apk
         # tools/ci/gradle-retry.sh, not an inline function: this same retry was
         # written inline first and broke the accessibility job, because the
@@ -727,38 +726,20 @@ jobs:
       # is published unconditionally above), the mapping is kept 15 days (the
       # repository's own maximum), and no upload can turn a good build red --
       # each says what it could not keep and the run goes on.
-      # mapping.txt must never ship publicly - it undoes the obfuscation.
-      # Kept as a repo-private build artifact so only we can retrace a crash.
+      # NO R8 MAPPING UPLOAD (2026-12-25). It is gone, and the reason is that nothing in this repository ever read
+      # it: no retrace job, no Play symbol upload, no documented procedure, and the only reference to the artifact
+      # anywhere was the upload itself. The step was also called "Upload R8 mapping (private)", and the paragraph that
+      # stood here said it was kept as a "repo-private build artifact so only we can retrace a crash" - neither is
+      # true: a workflow artifact is downloadable by anyone with read access to the repository, and on a public repo
+      # that is every GitHub user. A name that promises a control it does not have is the defect, not the exposure.
       #
-      # THIS UPLOAD IS THE ONE THAT MUST NOT BE ALLOWED TO FAIL QUIETLY
-      # (2026-12-24). Every other upload here says what it could not keep and
-      # the run goes on, because a missing APK backup can be rebuilt. A missing
-      # mapping cannot: R8 renamed every class (-repackageclasses ''), so once
-      # the file is gone a crash from that build can never be read again, and a
-      # user reports a crash weeks after installing, not the same day. So a
-      # missing mapping is an error and the run is red -- the opposite of every
-      # other upload's rule, deliberately.
+      # Deleting beats encrypting because there is no reader to serve: encrypting a file nobody reads would add a step
+      # to every future crash investigation for a file with no consumer. If a reader is ever wanted, the honest way
+      # back is to re-add the step and encrypt it then.
       #
-      # 30 DAYS, NOT 7 (2026-12-24). Seven was set against the artifact quota and
-      # is shorter than a user takes to report a crash. 30 mappings at about
-      # 2.4 MB is roughly 72 MB, inside the 500 MB the quota allows now that the
-      # APK backups and the 90-day mappings are gone (the paragraph above). If
-      # the quota ever bites again, the answer is a private place to keep the
-      # mapping that is not the artifact store -- never a shorter retention and
-      # never a silent failure.
-      - name: Upload R8 mapping (private)
-        uses: actions/upload-artifact@v7
-        # ONLY WHERE A MAPPING SHOULD EXIST (2026-12-24). `if: always()` made a build that died before the APK
-        # step report a SECOND red for a file it was never going to make - build 1238 died at the JNI step and
-        # this step then failed with "No files were found with the provided path". The rule it is here for is
-        # unchanged and is not softened: when the APK step DID succeed, R8 has written the mapping, so
-        # if-no-files-found: error still turns a missing one into a red.
-        if: always() && steps.build_apk.outcome == 'success'
-        with:
-          name: r8-mapping-${{ github.run_number }}
-          path: app/build/outputs/mapping/release/mapping.txt
-          retention-days: 30
-          if-no-files-found: error
+      # The decision is the owner's, and it is the one he already made: he said "कर दो" on 2026-12-24 about stopping
+      # the Play bundle because nothing consumes it and anyone can download it, and this was the same object one step
+      # over. It finishes that decision rather than starting a new policy.
 
       # THE ARTIFACT GOES BACK INTO THE BRANCH, ONCE, WHEN IT IS ASKED FOR
       # (2026-12-22). Last on purpose: the source archive above is `git archive

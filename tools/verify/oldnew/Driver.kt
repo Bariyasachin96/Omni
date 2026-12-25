@@ -72,6 +72,8 @@ fun main(args: Array<String>) {
     val old = java.io.File(args[0]).readLines()
     val new = java.io.File(args[1]).readLines()
     if (old.size != new.size) { println("line count ${old.size} vs ${new.size}"); kotlin.system.exitProcess(1) }
+    var minSpokenPerCase = Int.MAX_VALUE
+    var spokenOld = 0
     var text = ""; var cases = 0; var spoken = 0; var bad = 0; var unknowns = 0; var removed = 0; var segmentationOnly = 0; var emojiReclassified = 0
     for (i in old.indices) {
         val o = old[i]; val n = new[i]
@@ -87,7 +89,15 @@ fun main(args: Array<String>) {
             Old.quickCharacterFlag = quick; New.quickCharacterFlag = quick
             val oS = if (kind == "P") oldSpeak(packed, quick) else oldDual(packed)
             val nS = if (kind == "P") newSpeak(arr, quick) else newDual(arr)
+            // BOTH ARMS COUNT (2026-12-25). The guard below is worth having only if it can tell "the port regressed" from
+            // "the old arm stopped answering", and only the old arm's own count can do that: a silent old arm makes every
+            // case a difference, so differ RISES and the figures read as a regression in the port.
+            spokenOld += oS.size
             spoken += nS.size
+            // THE MARGIN, MEASURED RATHER THAN ASSUMED (2026-12-25): the CANNOT SEE guard below fires when the whole run
+            // spoke nothing, so what matters is how far the corpus is from that - the smallest per-case count says whether
+            // the margin is one bad case wide.
+            if (nS.size < minSpokenPerCase) minSpokenPerCase = nS.size
             // The pieces are compared after joining identical neighbours back together: see normalised().
             // THE EMOJI CASES, NAMED (2026-12-24). The 2998 that survive the merge re-anchor are one shape: the two arms
             // agree on the TEXT and disagree on the language assigned to it. The first case in full - a run of coloured
@@ -138,7 +148,15 @@ fun main(args: Array<String>) {
         }
         if (why != null) { bad++; if (bad <= 10) println("DIFF case ${oh[1]} quick=$quick text '$text': $why") }
     }
-    println("\n$cases cases, $spoken spoken chunks, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly; cases where the text is identical and only an emoji run's classification differs (the 2026-10-06 emoji table): $emojiReclassified")
+    println("\n$cases cases, $spoken spoken chunks (the old arm's: $spokenOld), the fewest in any one case: $minSpokenPerCase, $unknowns auto answers that went to the aggregate: $bad differ; cases where only the old arm wrote a log (the logging removal): $removed; cases that differ only in how the same text is cut into pieces (the merge rule): $segmentationOnly; cases where the text is identical and only an emoji run's classification differs (the 2026-10-06 emoji table): $emojiReclassified")
+    // CANNOT SEE (2026-12-25). Every figure this harness reports is a count of DIFFERENCES, so an old arm that answered
+    // nothing makes all of them 0 and the verdict reads "PASS oldnew cases=0 differ=0". That is not a false green, it is
+    // a false IMPROVEMENT: differ falling toward zero is the number the port is judged by, and nobody audits a number
+    // that is going the right way. So the harness refuses to give a verdict at all when nothing was compared.
+    if (cases == 0 || spokenOld == 0 || spoken == 0) {
+        println("CANNOT SEE: $cases cases, the old arm spoke $spokenOld chunks and the new arm $spoken, so nothing above measured anything")
+        kotlin.system.exitProcess(1)
+    }
     // A VERDICT LINE, SO THE NUMBER CAN BE HELD TO ACCOUNT (2026-12-24). This harness exited 1 with its counts inside a
     // sentence, so tools/ci/harness-run.sh could only quote its last line and tools/ci/harness-baselines.tsv had nothing
     // numeric to compare: a red that cannot be baselined is a red nobody can hold to a number. The figures are the ones

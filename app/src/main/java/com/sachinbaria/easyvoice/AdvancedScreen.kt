@@ -424,6 +424,10 @@ fun AdvancedScreen(
             ) { picked ->
                 showNotification = picked
                 EasyVoiceTtsService.showNotificationFlag = picked
+                // THE USER HAS NOW CHOSEN (2026-12-25, bug 3): this marker is what stops the migration in
+                // LangStore.loadFlags from ever overriding a decision made here. Written on every move of the
+                // switch, on or off, because either one is a decision.
+                LangStore.markNotificationChosen(context)
                 // Now, while this screen shows, not at the next utterance.
                 EasyVoiceTtsService.applyForegroundSetting(context)
                 if (picked) requestNotificationPermission()

@@ -10,6 +10,12 @@ the pitch of what came out -- so "the pitch is right" is a number, not a claim.
 
   audio.py fixtures <dir>            the signals, as raw little-endian s16 mono
   audio.py measure <dir> <emit.json> <outdir>
+
+NOT RUN WITH -I, ON PURPOSE (2026-12-25, runs 51705465241 and 51708027463): the runner
+installs numpy into a user site, and an isolated interpreter does not look there, so the
+measurement reported "needs numpy" while the install had succeeded. run.sh therefore calls
+plain python3 and its pre-check asks the same interpreter. Do not add -I back - it was
+tried twice and the isolated sys.path the check printed is why it cannot work here.
                                      the emitted streams against their source
 
 THE FIXTURES ARE THE STANDARD LIBRARY'S, ON PURPOSE. The compile gate builds

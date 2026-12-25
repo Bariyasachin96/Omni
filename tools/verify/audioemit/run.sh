@@ -93,7 +93,14 @@ run() {
   # names sat in a log nobody without a token can read. audio.py prints one "  <case>: <what is wrong>" line per
   # failure; those names are collected here and stated on their own line, which tools/ci/harness-run.sh quotes.
   local log="$WORK/measure-$sdk${neg:+-$neg}.log"
-  python3 -I "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out" > "$log" 2>&1
+  # NOT -I, AND THE REASON IS MEASURED (2026-12-25, runs 51705465241 and 51708027463). audio.py ran isolated so it
+  # could not pick up a numpy from the user site; the runner's pip installs into a place an isolated interpreter does
+  # not look, so the measurement reported "needs numpy" while the install had succeeded - two answers from one
+  # environment. Two attempts to make the install visible to -I failed on the runner (the isolated sys.path it printed
+  # has no user site and no writable target that pip reaches), so the honest fix is the other side: the measurement
+  # runs the interpreter the install actually feeds, and the check above asks the same one. 162's principle - check and
+  # measurement must ask the same interpreter - is kept; only the mode changed.
+  python3 "$HERE/audio.py" measure "$WORK/fixtures" "$WORK/emit${neg:+-$neg}.json" "$WORK/out" > "$log" 2>&1
   local st=$?
   cat "$log"
   if [ "$st" -ne 0 ]; then
@@ -124,6 +131,10 @@ run() {
 # On a runner without it the measurement exits with "needs numpy", which counted as status=1 - a red about the app
 # for a package tools/ci/harness-inputs.sh installs. It is still a red, because nothing was measured, but it is
 # NAMED as cannot-see with the reason instead of looking like a difference in the app's audio.
+# THE CHECK AND THE MEASUREMENT MUST ASK THE SAME INTERPRETER (2026-12-25, run 51664134087). The measurement runs
+# audio.py under `python3 -I` - isolated: no user site-packages, no PYTHONPATH - and this check ran plain python3 and
+# found numpy, so the harness reported cannot-see=0 and then the measurement died saying it needed numpy. Two answers
+# from one environment, and the wrong one was believed. Same flags now, and the message below says where it looked.
 numpy_missing=0
 python3 -c 'import numpy' >/dev/null 2>&1 || numpy_missing=1
 
@@ -167,8 +178,13 @@ PY
 caught=0; notapplicable=0; cannotsee=0
 if [ "$numpy_missing" = 1 ]; then
   cannotsee=$((cannotsee + 1)); status=1
-  echo "audioemit: cannot see the measurement: numpy is not installed (tools/ci/harness-inputs.sh installs it)"
+  echo "audioemit: cannot see the measurement: numpy is not importable under 'python3 -I', which is how audio.py is run (tools/ci/harness-inputs.sh installs it). Interpreter: $(command -v python3); isolated sys.path: $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
 fi
+# EV_SKIP_CONTROLS=1: THE CONTROLS NEVER RUN, which is what a measurement that did not happen looks like from the
+# verdict's side. The CANNOT SEE guard below is what has to notice (2026-12-25). NOT EV_NEG: this harness already uses
+# EV_NEG for its own mutation names and exits on any value of it (:141-146), so a negative written with EV_NEG never
+# reaches the guard - the first cut of this did exactly that and reported nothing.
+if [ "${EV_SKIP_CONTROLS:-0}" != 1 ]; then
 for neg in declare16000 paramsreset; do
   st=0; run 31 "$neg" > "$WORK/neg-$neg.log" 2>&1 || st=$?
   case "$st" in
@@ -203,11 +219,19 @@ for neg in declare16000 paramsreset; do
       status=1 ;;
   esac
 done
+fi
 # THE VERDICT, ON ONE LINE, AND LAST (2026-12-24). Everything above prints FAIL lines ON A GREEN RUN, because a
 # negative control proves itself by failing: the run's own CI annotation quoted "negative declare16000 failed as
 # it must:" as if it were the failure, and told the reader nothing. So the harness states its own verdict, on one
 # line, in a form a machine can find: tools/ci/harness-run.sh quotes THIS line and nothing else.
 [ -z "$failednames" ] || echo "audioemit: the measurement failed on:$failednames"
+# CANNOT SEE (2026-12-25). A PASS with caught=0 says no control ever caught anything - every control was either
+# not-applicable or never ran - and "negatives-caught=0 failedApis=0 PASS" is what a run that measured nothing looks like
+# from the verdict's side. The guard refuses the verdict instead of reporting an absence as a pass.
+if [ "$status" -eq 0 ] && [ "$caught" -eq 0 ]; then
+  echo "CANNOT SEE: no control caught anything (not-applicable=$notapplicable, cannot-see=$cannotsee), so nothing above measured anything"
+  exit 1
+fi
 if [ "$status" -eq 0 ]; then
   echo "HARNESS VERDICT: PASS audioemit negatives-caught=$caught not-applicable=$notapplicable failedApis=$failedapis"
 else

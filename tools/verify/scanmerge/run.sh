@@ -81,6 +81,13 @@ scanvoice = re.search(r"    data class ScanVoice\(.*?\n.*?\)\n", new).group(0)
 with open(work + "/Merge.kt", "w", encoding="utf-8") as f:
     f.write("import java.util.Locale\n" + scanvoice.replace("    data class", "data class") + "\n")
     f.write(cache + "\n")
+    # THE OBJECT THE LIFTED CODE NAMES (2026-12-25, run 51662627143): EngineFinder calls IsoCodes.foldChinese(...) since that
+    # member moved inside the object, and the cache above is a slice with no wrapper in it.
+    m = re.search(r"(?m)^    fun foldChinese\(.*$", iso)
+    if not m:
+        sys.exit("scanmerge: IsoCodes.foldChinese is gone from the app - this harness must be told what replaced it")
+    f.write("object IsoCodes {\n" + m.group(0) + "\n}\n")
+
     f.write(ANDROID_ORDER)
     f.write("object Old {\n" + old_part + "}\n")
     f.write("object New {\n" + new_part + "}\n")

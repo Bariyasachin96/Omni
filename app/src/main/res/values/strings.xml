@@ -112,7 +112,7 @@
     <string name="voice_downloads_channel">Voice downloads</string>
     <string name="voice_downloads_channel_description">Progress while a voice is downloading and being prepared</string>
     <string name="persistent_notification">Show persistent notification</string>
-    <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off.</string>
+    <string name="persistent_notification_description">Keeps <xliff:g id="app_name">Easy Voice</xliff:g> running in the foreground, so it carries on working under battery optimization and when the screen is off. On Android 17 and later it also keeps the built-in voices audible, because the system silences them when no foreground service is running.</string>
     <string name="disable_battery_optimization">Disable battery optimization</string>
     <string name="disable_battery_optimization_description">Turns battery optimization off for <xliff:g id="app_name">Easy Voice</xliff:g>. Set each voice engine to Unrestricted as well.</string>
     <string name="toast_set_unrestricted">Set <xliff:g id="app_name">Easy Voice</xliff:g> and each of your TTS engines to Unrestricted</string>

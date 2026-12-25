@@ -10,6 +10,12 @@
 #
 # So there is one script and both jobs call it. The next input anyone adds goes here, once.
 set -euo pipefail
+# A STEP THAT FAILS MUST SAY WHY IN THE ANNOTATION (2026-12-25, run 51703772971). This step failed on 24ff9704 and its
+# annotation was "Process completed with exit code 1" and nothing else - the reason lives in the job log, which nobody
+# without a token can read. So a failure names the line and the command that failed, and the last lines it printed, in a
+# form the run's annotations carry. set -E so the trap also fires inside a function (pip_install's retry loop).
+set -E
+trap 'rc=$?; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
 
@@ -55,7 +61,12 @@ bash tools/ci/espeak.sh
 pip_install() {
   local what=$1 attempt=1; shift
   while :; do
-    if python3 -m pip install --quiet "$@"; then return 0; fi
+    # --break-system-packages IS NOT A SHORTCUT, IT IS THE POINT (2026-12-25, run 51705465241). Without it pip
+    # installs into the user site (~/.local/lib/pythonX/site-packages), and `python3 -I` - isolated, which is how
+    # audio.py runs - drops the user site by definition. The install then succeeds, the plain `import numpy` in this
+    # script succeeds, and the measurement still says "needs numpy": the exact two-answers-from-one-environment that
+    # cost a night. System site-packages is on the isolated path, so that is where it has to go.
+    if python3 -m pip install --quiet --break-system-packages "$@"; then return 0; fi
     if [ "$attempt" -ge 3 ]; then echo "harness-inputs: could not install $what after $attempt attempts"; return 1; fi
     echo "harness-inputs: installing $what failed (attempt $attempt), retrying"
     attempt=$((attempt + 1)); sleep 5
@@ -74,3 +85,29 @@ pip_install modelfmt -r tools/verify/modelfmt/requirements.txt
 # calibrated against (2.2.6, the box where audioemit passes), and a change to that line is a change to what the harness
 # measures, so it belongs in a commit with a reason.
 pip_install numpy numpy==2.2.6
+# AND THE INTERPRETER THAT USES IT MUST BE ABLE TO SEE IT (2026-12-25, run 51664134087). audio.py is run under `python3 -I`,
+# and a plain `import numpy` in this script proves only that some interpreter can find it: on that run the install succeeded,
+# the check passed, and the measurement then reported "needs numpy". So the question is asked in the same mode the harness
+# uses, and a miss fails HERE with the reason, instead of arriving as a red about the app's audio.
+# ONE HARNESS'S MEASUREMENT PACKAGE MUST NOT TAKE OUT THE OTHER SIXTY-FOUR (2026-12-25, run 51705465241). The check above
+# exited 1, and both jobs died at this step before running anything: 65 harnesses lost their verdict because one
+# measurement package was not visible to one interpreter. The finding is real and it stays loud - an ::error annotation
+# naming the interpreter and its isolated path - but the layer goes on, and audioemit reports cannot-see in its own
+# verdict, which is a red about that harness and nothing else.
+# ASKED THE WAY THE MEASUREMENT ASKS IT (2026-12-25, runs 51705465241 and 51708027463). This checked `python3 -I` for an
+# hour and reported, correctly, that the install is not visible to an isolated interpreter - and the isolated sys.path it
+# printed showed why: the user site is not on it, and pip puts packages there on this runner. audio.py no longer runs
+# isolated (its run.sh says why, in the same commit), so the check asks the plain interpreter again - the same one the
+# measurement uses. 162's principle is the one that matters and it is kept: the check and the measurement must ask the
+# same question. What changed is which question is answerable on this runner.
+# THE IMPORT S OWN WORDS GO IN THE MESSAGE (2026-12-25, 166 from CI health, re-cut onto the plain-interpreter check).
+# "cannot-see" with no reason is the defect this layer keeps meeting: the two causes look identical from outside - an
+# install that landed somewhere else (ModuleNotFoundError) or a numpy with no wheel for this Python (an ABI or wheel
+# complaint naming 3.14). One run should say which, so the interpreter s real path and version and the import s own
+# exception both travel with the failure.
+numpy_err=$(python3 -c 'import numpy' 2>&1 >/dev/null)
+if [ -n "$numpy_err" ]; then
+  msg="numpy is not importable by the interpreter audioemit measures with; python3 is $(command -v python3) ($(python3 -V 2>&1 | sed 's/^Python //')); the import says: $(printf '%s' "$numpy_err" | tail -1)"
+  echo "harness-inputs: $msg"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=harness inputs: audioemit cannot measure::$msg"
+fi

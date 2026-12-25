@@ -2250,12 +2250,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         return null
     }
-    // One line per engine of the pool, for logStateNow: its state, and the
-    // language it refused with the engine's own answers at the time.
-    private fun logEngines() {
-        for (wrapper in enginePool.toList()) {
-        }
-    }
     private fun afterStartupFailure(wrapper: EngineWrapper, why: String) {
         try {
             if (destroyed) return
@@ -3386,12 +3380,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // entry re-pointed and persisted, which is what a fresh engine scan already
     // does -- not a substitution made silently on the speaking path, which is
     // what this was and is why it did not hold up.
-    // The engines the stored voice list can name, for the decision line above.
-    // Read from the same parsed list the choice itself walks, and only evaluated
-    // inside a trace lambda, so it costs nothing when logging is off.
-    private fun candidateEngines(): String =
-        try { voiceEntries().mapNotNull { it.parts.firstOrNull() }.distinct().toString() } catch (_: Throwable) { "-" }
-
     private fun findEngineForLocale(locale: java.util.Locale): String {
         val requestedIso3 = localeIso3(locale)
         val requestedCountry = try { locale.cachedIso3Country() } catch (_: Exception) { "" }
@@ -6422,22 +6410,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // TalkBack leaving Google takes away one binding of two: the service
         // stays, TalkBack's request is only stopped (stopForApp). So the recall
         // goes through the service's own start: onStartCommand does it.
-        // WHAT A LOG STARTS WITH WHEN IT IS SWITCHED ON (owner's log, 2026-11-25).
-        // That log was switched on after the problem began, so it named neither
-        // the build nor what any engine had answered: the one line that said why
-        // Google was refusing Hindi had been written before logging was on.
-        // Called by the Advanced tab's switch; a process that starts with
-        // logging on writes its version in onCreate instead.
-        @JvmStatic fun logStateNow() {
-            try {
-                val service = running?.get()
-                if (service == null || service.destroyed) {
-                    return
-                }
-                service.onMainThread { service.logEngines() }
-            } catch (ex: Throwable) {
-            }
-        }
         // THE START THAT HAPPENS WHILE THE APP IS VISIBLE (owner, 2026-12-23, via main: "for foreground services
         // there are already APIs ... use them"). While-in-use capability is conferred by starting the service
         // while the app is on screen, and today every start is a background one: from onCreate after TalkBack

@@ -38,7 +38,16 @@ iso = iso.replace("Locale.of(language, country, variant)", "jvmLocale(language, 
 n = iso.index("fun localeOf(")
 SHIM = ("import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
         "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n")
-open(out, "w", encoding="utf-8").write(SHIM + chunk +
+# THE OBJECT THE LIFTED CODE NAMES (2026-12-25, run 51662627143). This slices IsoCodes.kt from fun localeOf( to the end,
+# which deliberately drops the `object IsoCodes {` wrapper so the functions are top-level here. That held while nothing
+# referred to the object by name; since foldChinese moved inside it, the lifted TextChunk calls IsoCodes.foldChinese(...)
+# and there was no IsoCodes in this file at all - "Check.kt:38:12: unresolved reference 'IsoCodes'". So the one member the
+# lifted code names is carried in an object of the same name, as the app writes it, and the slice is left alone.
+import re as _re
+_fold = _re.search(r"(?m)^    fun foldChinese\(.*$", iso)
+assert _fold, "IsoCodes.foldChinese is gone from the app - this harness must be told what replaced it"
+ISO_OBJECT = "object IsoCodes {\n" + _fold.group(0) + "\n}\n"
+open(out, "w", encoding="utf-8").write(SHIM + ISO_OBJECT + chunk +
     iso[n:] + "\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true

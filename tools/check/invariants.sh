@@ -1683,7 +1683,20 @@ done
 # and the three ON paths call it
 grep -q 'LangStore.setLanguageOn(iso3)' app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt || f62="$f62 the-home-screen-does-not-call-it;"
 grep -q 'LangStore.setLanguageOn(entry.iso3)' app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt || f62="$f62 the-languages-screen-does-not-call-it;"
+grep -q 'LangStore.setLanguageOn(code)' app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt || f62="$f62 the-languages-row-toggle-does-not-call-it;"
 awk '/fun checkedStatesFor\(/,/^    }$/' $LS62 | grep -q 'setLanguageOn(entry.iso3)' || f62="$f62 the-checked-states-do-not-call-it;"
+# AN ON PATH WRITTEN AS ANYTHING BUT THE LITERAL false IS STILL AN ON PATH (2026-12-25). The check above greps for
+# `entry.disabled = false` and so it passed while LanguagesActivity:321 wrote `entry.disabled = !isChecked` - an ON
+# path that skipped the sentinel clearing, which is the bug the owner reported coming back through a spelling the
+# gate could not see. Only `= true` is unambiguously the OFF path; every other right-hand side is an ON path or an
+# expression this check cannot classify, and both belong behind setLanguageOn.
+for f in app/src/main/java/com/sachinbaria/easyvoice/ModesScreen.kt app/src/main/java/com/sachinbaria/easyvoice/LanguagesActivity.kt; do
+  # `[^t ]` and not `[^t]`: with a plain [^t] the space after the equals satisfies the class and `= true` matches,
+  # which is how the first version of this check reported three OFF paths as ON ones. Comments are stripped first,
+  # the way the rest of this file does it - the sentence explaining the bug names the code it removed.
+  n=$(sed 's://.*::' "$f" | grep -cE 'entry\.disabled *= *[^t ]' || true)
+  [ "$n" -eq 0 ] || f62="$f62 $(basename $f)-writes-disabled-without-setLanguageOn-$n-times;"
+done
 [ -z "$f62" ] \
   && ok "#62 a language is turned back on in one place, and that place clears both carriers" \
   || bad "#62$f62"

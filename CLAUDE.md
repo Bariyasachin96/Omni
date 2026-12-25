@@ -3655,9 +3655,10 @@ karke hi karna hai."*
 - **Engine calls on their own elastic view:** `Dispatchers.IO.limitedParallelism(Int.MAX_VALUE, "EasyVoiceEngineCall")`
   -- not counted against IO's 64 threads (coroutines' documented elasticity; `>= MAX_POOL_SIZE` returns the unlimited
   scheduler, read in Dispatcher.kt), so wedged engines cannot starve DataStore's own IO work.
-- **Why the last process ended:** with logging ON, the service's start logs every `ApplicationExitInfo` (API 30+,
-  `getHistoricalProcessExitReasons`, its own toString: reason, status, importance, memory) since the last one logged
-  (`last_exit_logged` key), off the main thread. For the "suddenly stopped" reports.
+- **Why the last process ended: GONE with the logging layer** (2026-12-24). With logging ON, the service's start
+  used to log every `ApplicationExitInfo` (API 30+, `getHistoricalProcessExitReasons`, its own toString: reason,
+  status, importance, memory) since the last one logged (`last_exit_logged` key), off the main thread. It was a
+  binder call and a settings write on every process start whose only product was log lines.
 - **QUERY_ALL_PACKAGES REMOVED** (Play-restricted; lint error). AOSP `AppsFilterUtils.canQueryViaComponents` matches our
   `<queries>` TTS_SERVICE intent against each app's manifest components (exported, enabled or not), and a package
   update swaps the rules in one `addPackage(isReplace)` -- so every engine stays visible. New on-device
@@ -14187,6 +14188,16 @@ The input is gone and both the release and the backup artifact are unconditional
 copied to **`EasyVoice-<run_number>.apk`** first, so it is distinguishable by name from the
 mapping and does not collide in the Downloads folder. `mapping.txt` stays a private artifact —
 it undoes the obfuscation and must never be attached to a release.
+
+**SUPERSEDED 2026-12-25: `mapping.txt` is no longer published at all.** The sentence above
+described the state from 2026-08-19 to today, and it is kept because it was true then and because
+it records why the mapping was never a release asset. What changed is the step it described: the
+`Upload R8 mapping (private)` step in `build.yml` was deleted, because nothing in this repository
+ever read the file - no retrace job, no Play symbol upload, no documented procedure - and a
+workflow artifact is downloadable by anyone with read access, which on a public repo is every
+GitHub user, so the "(private)" in its name promised a control it did not have. The mapping is
+still produced by R8 (release is minified) and still must never be published; it is simply not
+kept anywhere now. If a reader is ever wanted, re-add the step and encrypt it then.
 
 ## Full Compose accessibility guideline pass (2026-08-19)
 All seven pages under `developer.android.com/develop/ui/compose/accessibility/` were read
