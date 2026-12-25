@@ -67,6 +67,18 @@ class PortWiringTest {
         done.await(20, TimeUnit.SECONDS)
     }
 
+    private fun dumpLogForTheArtifact() {
+        try {
+            val src = EasyVoiceLogger.shareFileOrNull() ?: return
+            val dir = context.getExternalFilesDir(null) ?: return
+            java.io.File(dir, "port-wiring-log.txt").outputStream().use { out ->
+                src.inputStream().use { it.copyTo(out) }
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("PortWiringTest", "the log could not be copied for the artifact", t)
+        }
+    }
+
     @Test
     fun theServiceReachesAllThreePortEntryPoints() {
         EasyVoiceLogger.init(context)
@@ -95,6 +107,13 @@ class PortWiringTest {
             tts.shutdown()
         }
         val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        // THE LOG GOES WHERE THE ARTIFACT CAN REACH IT (2026-12-25). logcat carries INFO lines
+        // only, so on its own it cannot say WHICH read produced a "PORT <what> answered" line -
+        // the per-call lines that carry the mode are debug lines and reach this file alone, and
+        // the file sits in the app's internal storage where adb cannot pull it. Copied to the
+        // app's external files dir, port-wiring.sh pulls it into the artifact. Before the
+        // assertions, so a red run still carries the evidence that says why it is red.
+        dumpLogForTheArtifact()
         assertTrue("the service wrote no log at all, so nothing was measured", log.isNotEmpty())
         val wanted = listOf("processDirect", "detectWindowOrSpans", "nativeFoldAndDetect")
         for (what in wanted) {

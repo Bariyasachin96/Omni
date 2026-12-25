@@ -56,6 +56,22 @@ adb shell am instrument -w -r -e class com.sachinbaria.easyvoice.PortWiringTest 
 instrument_status=$?
 adb logcat -d -v time > "logcat-api$api.txt" || true
 
+# THE APP'S OWN LOG, PULLED (2026-12-25). logcat carries INFO lines only, so on its own it
+# cannot say WHICH read produced a "PORT <what> answered" line - the per-call lines that say
+# it, with the reading mode, are debug lines and go only to EasyVoiceLogger's file. The test
+# copies that file to the app's external files dir; pulled here, printed below and uploaded
+# with the rest, it attributes a PORT line to a read instead of leaving that to their order.
+applog=/sdcard/Android/data/com.sachinbaria.easyvoice/files/port-wiring-log.txt
+adb pull "$applog" "applog-api$api.txt" > "pull-api$api.txt" 2>&1 || true
+if [ -s "applog-api$api.txt" ]; then
+    echo "### the app's own log on API $api: every PORT line and every reading mode"
+    echo '```'
+    grep -E 'PORT | mode' "applog-api$api.txt" | head -40 || true
+    echo '```'
+else
+    echo "the app's own log was not pulled ($(tr -d '\n' < "pull-api$api.txt")): the test found no log to copy, which means the service wrote none"
+fi
+
 echo "instrument status: $instrument_status"
 echo "### PortWiringTest on API $api"
 echo '```'

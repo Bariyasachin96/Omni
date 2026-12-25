@@ -95,8 +95,14 @@ internal object PortDirect {
         }
         return try {
             val n = calls.merge(what, 1, Int::plus) ?: 1
+            // THE MODE IS IN THE LINE (2026-12-25). The per-call line said the entry point and
+            // the count but not which reading mode drove it, so a log with three calls in it
+            // could not say that mixed mode reached records and auto reached the windowed one -
+            // it could only be inferred from the order the test happens to speak in. With the mode
+            // in the line, the app's own log attributes each PORT call to a read.
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                "PORT $what call " + n + " (fallbacks so far: " + fallbacks + ")"
+                "PORT $what call " + n + " in mode " + EasyVoiceTtsService.modeInt +
+                    " (fallbacks so far: " + fallbacks + ")"
             }
             val out = port()
             if (answered.add(what)) EasyVoiceLogger.info(EasyVoiceLogger.TAG,

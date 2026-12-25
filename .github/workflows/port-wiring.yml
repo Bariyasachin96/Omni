@@ -173,6 +173,8 @@ jobs:
           path: |
             instrument-api34.log
             logcat-api34.txt
+            applog-api34.txt
+            pull-api34.txt
             exit-api34.txt
           if-no-files-found: warn
 
