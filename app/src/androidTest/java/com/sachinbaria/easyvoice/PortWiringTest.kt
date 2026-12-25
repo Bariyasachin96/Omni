@@ -194,6 +194,30 @@ class PortWiringTest {
         LangStore.ensureLoaded(context)
         EasyVoiceTtsService.modeInt = 4      // mixed, the shape the failing pass spoke
         val tts = client()
+        // THE ENVIRONMENT'S OWN CONDITION, NOT THE APP'S (2026-12-25, run 51798754796). This test needs a
+        // live utterance to interrupt, and an emulator with no engine has none: utterance 1 dies 26 ms in on
+        // "Language is not supported", so by the time tts.stop() is called there is nothing to stop, the
+        // service's onStop is never invoked, and the state the test builds cannot exist. The app's log says
+        // so ("onStop calling" appears zero times) - but the skip must NOT key on that line's absence, because
+        // that absence is one of the two outcomes this test exists to distinguish: if the stop path were ever
+        // dropped, the test would skip instead of going red, and the gate would go green by skipping exactly
+        // when the thing is broken. So it keys on the device: an engine that is not this app, and the
+        // platform's own answer about English. Neither is anything the app decides.
+        val realEngines = TextToSpeech.getEngines(context).orEmpty().filter { it.name != context.packageName }
+        // Read BEFORE any shutdown: a client that has been shut down does not answer this, and a skip whose
+        // message threw would be a skip with no reason.
+        val englishAnswer = tts.isLanguageAvailable(Locale.ENGLISH)
+        if (realEngines.isEmpty() || englishAnswer < TextToSpeech.LANG_AVAILABLE) {
+            tts.shutdown()
+            org.junit.Assume.assumeTrue(
+                "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: " + realEngines.size +
+                    " engine(s) besides this app, isLanguageAvailable(English) = " +
+                    englishAnswer + ". An utterance dies at language availability " +
+                    "before any stop can interrupt it, so the state this test builds cannot exist here. The " +
+                    "drop fix is proven by speakpipe's differential numbers (88372 -> 88996, probeStarts 0 -> " +
+                    "8337, counterdecides restoring the drop) and by the owner's phone, not by this run.",
+                false)
+        }
         EasyVoiceLogger.setLoggingEnabled(true)
         EasyVoiceLogger.clear()
         speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-1")

@@ -72,6 +72,14 @@ else
     echo "the app's own log was not pulled ($(tr -d '\n' < "pull-api$api.txt")): the test found no log to copy, which means the service wrote none"
 fi
 
+# A SKIP THAT SAYS WHY (2026-12-25). The stop-ordering test assumes a device with a real engine, so on this
+# emulator it is skipped rather than red. A green job must not read as proof of an ordering the device cannot
+# create, so the reason is printed here instead of being left in the instrument log for someone to find.
+if grep -qiE "AssumptionViolated|assumption" "instrument-api$api.log"; then
+    echo "### a test was SKIPPED on this device, and this is its reason:"
+    grep -iE "AssumptionViolated|assumption" "instrument-api$api.log" | head -3
+fi
+
 echo "instrument status: $instrument_status"
 echo "### PortWiringTest on API $api"
 echo '```'
