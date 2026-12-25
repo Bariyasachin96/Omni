@@ -14449,3 +14449,30 @@ still carried over with only the app name swapped. It is now
 
 The 23 short AutoTTS labels and toasts stay as they are — they were written by a person, so this
 pass had nothing to fix in them.
+
+## A MERGE COMMIT STATES THE STATE OF BOTH SIDES IT JOINS (2026-12-25)
+
+On 2026-12-25 `instinct/integration` did not compile for over an hour and nobody noticed. The
+measurement existed the whole time: `.github/workflows/app-compile.yml` runs on a push to ANY branch
+when `app/**`, `sender/**` or `testttsengine/**` change, and it went red on the trunk at `b4634891`
+(run 51734861576). What was missing was not a gate but a reader - every green being looked at was on
+the branch, so the trunk was measured and unread.
+
+So every merge commit carries two lines, written when the merge is made:
+
+```
+trunk  <branch> at <sha>, app compile <conclusion> (run <id>), read <time>
+branch <branch> at <sha>, app compile <conclusion> (run <id>), read <time>
+```
+
+A merge joins two trees. A reader should be able to see whether either side was red when they were
+joined without opening two run lists, and the same rule that made a baseline row carry its MEANING
+applies here: a state recorded without its reading is a state nobody can act on.
+
+This is the same shape as the three other lessons of that night, and they belong together:
+  the harness gate proves the harnesses compile;
+  the app compile proves the app compiles;
+  lint proves the app respects the API floor and the platform's own rules;
+and none of them substitutes for another. A branch that has passed two of the three has not been
+checked, and a run whose conclusion nobody read has not been read.
+
