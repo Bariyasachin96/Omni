@@ -70,11 +70,17 @@ class PortWiringTest {
     @Test
     fun theServiceReachesAllThreePortEntryPoints() {
         EasyVoiceLogger.init(context)
-        EasyVoiceLogger.clear()
-        EasyVoiceLogger.setLoggingEnabled(true)
         LangStore.ensureLoaded(context)
         // AFTER ensureLoaded: it may set modeInt from the stored auto_mode.
         val tts = client()
+        // AFTER THE SERVICE IS UP, not before (2026-12-25, from the first emulator run).
+        // The service's onCreate sets logging from the app's own setting, so enabling it
+        // before the client started was overwritten and the file stayed empty - the run
+        // failed on "the service wrote no log at all" while logcat had the lines. The
+        // file is the channel this test asserts on, so it is opened after the thing that
+        // decides it, and cleared then so the assertion sees only this run.
+        EasyVoiceLogger.setLoggingEnabled(true)
+        EasyVoiceLogger.clear()
         try {
             EasyVoiceTtsService.modeInt = 4      // mixed
             speak(tts, "Hello 12345 world")

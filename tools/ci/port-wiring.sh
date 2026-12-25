@@ -72,6 +72,14 @@ if [ "${EV_NEG:-}" = 1 ]; then
     echo "EV_NEG: requiring "PORT nosuchentrypoint answered", which no log can carry"
     names[2]=nosuchentrypoint
 fi
+# WHAT WAS FOUND, PRINTED (2026-12-25): the job log used to say only that a check
+# passed or failed, so a reader could not see the evidence the gate acted on. These
+# lines are that evidence.
+for what in "${names[@]}"; do
+    found=$(grep -c "PORT $what answered" "logcat-api$api.txt" 2>/dev/null || true)
+    echo "found: \"PORT $what answered\" x${found:-0}"
+done
+echo "found: \"PORT FALLBACK\" x$(grep -c 'PORT FALLBACK' "logcat-api$api.txt" 2>/dev/null || true)"
 for what in "${names[@]}"; do
     if ! grep -q "PORT $what answered" "logcat-api$api.txt"; then
         echo "::error::the device log has no \"PORT $what answered\" line: that entry point was not reached"
