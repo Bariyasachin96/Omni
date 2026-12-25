@@ -312,15 +312,33 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             return
         }
         if (orig < checked.size) checked[orig] = isChecked
-        val hit = synchronized(LangStore.languages) {
-            var langIdx = 0
-            var found = false
-            while (langIdx < LangStore.languages.size) {
-                val entry = LangStore.languages[langIdx]
-                langIdx++
-                if (code.equals(entry.iso3, true)) { entry.disabled = !isChecked; found = true; break }
+        // AN ON TICK GOES THROUGH setLanguageOn, LIKE THE OTHER THREE PATHS (2026-12-25). This row used to write
+        // `entry.disabled = !isChecked` inline, and that is not the same thing as switching a language on: a
+        // language the Voice setup screen disabled carries the DISABLED_ENGINE sentinel, and only setLanguageOn
+        // replaces it with an engine that can speak it. So untick-then-tick here brought the row back ticked and
+        // left the language unable to speak - the Disable row could not be undone from this screen, which is the
+        // bug the owner reported. Select all at :389 has always called setLanguageOn; this is the path that did not.
+        var hit = false
+        if (isChecked) {
+            synchronized(LangStore.languages) {
+                var langIdx = 0
+                while (langIdx < LangStore.languages.size) {
+                    if (code.equals(LangStore.languages[langIdx].iso3, true)) { hit = true; break }
+                    langIdx++
+                }
             }
-            found
+            if (hit) LangStore.setLanguageOn(code)
+        } else {
+            hit = synchronized(LangStore.languages) {
+                var langIdx = 0
+                var found = false
+                while (langIdx < LangStore.languages.size) {
+                    val entry = LangStore.languages[langIdx]
+                    langIdx++
+                    if (code.equals(entry.iso3, true)) { entry.disabled = true; found = true; break }
+                }
+                found
+            }
         }
         if (hit) LangStore.persistDisabled(context, later = true)
     }
