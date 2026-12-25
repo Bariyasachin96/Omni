@@ -209,6 +209,14 @@ for line in open(os.path.join(UCD, "UnicodeData.txt"), encoding="utf-8"):
 JAVA_SPACE = {c for c, v in GC.items() if v in ("Zs", "Zl", "Zp")} - {0xA0, 0x2007, 0x202F}
 JAVA_SPACE |= set(range(0x09, 0x0E)) | set(range(0x1C, 0x20))
 
+# ---- punctuation and the spaces that sit between words: General_Category P* or
+# Zs. The core used the block U+2000-206F for this, which calls unassigned code
+# points, format characters and line separators punctuation, and misses the
+# punctuation of every other script -- the Arabic comma, the Devanagari danda,
+# the CJK stops. What the two call sites need is the characters that can sit
+# inside a number or between punctuation without being a letter or a digit.
+PUNCT_SPACE = {c for c, v in GC.items() if v.startswith("P") or v == "Zs"}
+
 # ---- decimal digits (General_Category Nd, which is Java's Character.isDigit),
 # with each range's value at its low end: every Nd range is a run of 0..9.
 DIGIT_VALUE = {}
@@ -231,6 +239,23 @@ for lo, hi, v in rows("LineBreak.txt"):
     if v in NOSPACE_LB:
         for c in range(lo, hi + 1):
             if GC.get(c, "Cn")[0] in "LM": NOSPACE.add(c)
+
+# ---- every character of a script written without spaces, not just its letters:
+# the digits, the punctuation and the signs too. A script counts as written
+# without spaces when more than half of its letters are (Thai, Lao, Myanmar,
+# Khmer, Tai Tham, Han, the kana, Hangul, Yi, Tangut...). The core named six
+# blocks for this and missed Tai Le, Tai Tham, Tai Viet, New Tai Lue, Bopomofo
+# and every ideograph above U+9FFF; this is the same rule, from the data.
+_letters, _nospace = {}, {}
+for c, v in GC.items():
+    if v[0] != "L": continue
+    sc = SCRIPT.get(c)
+    if sc is None: continue
+    _letters[sc] = _letters.get(sc, 0) + 1
+    if c in NOSPACE: _nospace[sc] = _nospace.get(sc, 0) + 1
+NOSPACE_SCRIPTS = {sc for sc in _letters
+                   if _letters[sc] >= 20 and _nospace.get(sc, 0) * 2 > _letters[sc]}
+NOSPACE_SCRIPT_CHARS = {c for c, sc in SCRIPT.items() if sc in NOSPACE_SCRIPTS}
 
 # ---- lowercase: the simple Lowercase_Mapping of UnicodeData (field 13), as a
 # delta per code point; SpecialCasing's one unconditional lowercase (U+0130 ->
@@ -610,6 +635,7 @@ h.append("// Extended_Pictographic + Emoji_Component, minus # * 0-9 and ZWJ.\n" 
 h.append("// Bidi_Control (PropList).\n" + c_ranges("kUniBidiControl", merge(BIDI)) + "\n")
 h.append("// General_Category L* -- Java's Character.isLetter.\n" + c_ranges("kUniLetter", merge(LETTER)) + "\n")
 h.append("// General_Category M* (Mn, Mc, Me): the marks a word's letters carry.\n" + c_ranges("kUniMark", merge(MARK)) + "\n")
+h.append("// General_Category P* or Zs: punctuation and the spaces between words.\n" + c_ranges("kUniPunctSpace", merge(PUNCT_SPACE)) + "\n")
 h.append("// Script=Latin.\n" + c_ranges("kUniLatin", merge(LATIN)) + "\n")
 h.append("// The span detector's script slot of each code point from U+0080 (see the generator).\n" + c_vranges("kUniSpanSlot", span) + "\n")
 h.append("// The slots a neutral code point's Script_Extensions name, as bits (1 << slot).\n" + c_mranges("kUniScxMask", scxm) + "\n")
@@ -630,6 +656,7 @@ for c in sorted(NUMERIC_DIGIT):
 h.append("// Decimal digits (General_Category Nd); v is the digit value at lo.\n" + c_vranges("kUniDigit", digit_ranges) + "\n")
 h.append("// Currency symbols (General_Category Sc) from U+0080.\n" + c_ranges("kUniCurrency", merge(CURRENCY)) + "\n")
 h.append("// Letters and marks of scripts written without spaces (Line_Break SA ID CJ H2 H3 JL JV JT).\n" + c_ranges("kUniNoSpace", merge(NOSPACE)) + "\n")
+h.append("// Every character of a script written without spaces, letters, digits and signs alike.\n" + c_ranges("kUniNoSpaceScript", merge(NOSPACE_SCRIPT_CHARS)) + "\n")
 lower_ranges = []
 for c in sorted(LOWER_DELTA):
     d = LOWER_DELTA[c]
