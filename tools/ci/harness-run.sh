@@ -169,12 +169,15 @@ known=()
 #      commit it compared against, so a number edited in the same commit as the code it excuses is visible;
 #   3. it only moves DOWN without a justification - an improvement lowers the baseline, so a regression back to the
 #      old number is red, and a baseline that is only ever raised is a red that gets quieter over time;
+#   3b. every row states its own DIRECTION - up for a quality figure (a rise is red), down for a coverage figure (a
+#      fall is red), exact for a number that must not move. There is no default (2026-12-25): a row without one is a
+#      red that says so, because the one-way reading this replaced was itself a default nobody had written down;
 #   4. every line names what would bring the figure to zero and who owns it. If the answer is "nobody" the harness
 #      belongs in the held-out list instead, because then it is not a known state, it is an abandoned one.
 BASELINES=tools/ci/harness-baselines.tsv
-baseline_for() {  # baseline_for <harness> <figure> -> the recorded value, or nothing
+baseline_for() {  # baseline_for <harness> <figure> -> "direction<TAB>value", or nothing
   [ -f "$BASELINES" ] || return 0
-  awk -F'\t' -v h="$1" -v f="$2" '$1 == h && $2 == f { print $3; exit }' "$BASELINES"
+  awk -F'\t' -v h="$1" -v f="$2" '$1 == h && $2 == f { print $3 "\t" $4; exit }' "$BASELINES"
 }
 # known_state <harness> <verdict line>: 0 when EVERY figure the verdict states is at or under its recorded
 # baseline, and 1 otherwise - which includes a figure with no baseline at all, because a new number appearing is
@@ -194,9 +197,19 @@ known_state() {
   for kv in $figs; do
     f=${kv%%=*}; v=${kv#*=}
     case "$v" in ''|*[!0-9]*) MOVED="$f is not a number ($v)"; return 1 ;; esac
-    b=$(baseline_for "$h" "$f")
-    if [ -z "$b" ]; then MOVED="$f has no baseline"; return 1; fi
-    if [ "$v" -gt "$b" ]; then MOVED="$f is $v, above its baseline $b"; return 1; fi
+    row=$(baseline_for "$h" "$f")
+    if [ -z "$row" ]; then MOVED="$f has no baseline"; return 1; fi
+    # A ROW'S DIRECTION DECIDES WHICH WAY IS RED (2026-12-25). This was one-way - above the row was red, at or under was
+    # known - which catches a harness that grew and cannot catch one that stopped measuring: a coverage figure that falls
+    # read as a known state. So every row states its own direction and there is NO DEFAULT; a row without one is a red
+    # with a sentence, because a default is how the one-way reading got in.
+    dir=${row%%$'\t'*}; b=${row##*$'\t'}
+    case "$dir" in
+      up)    [ "$v" -le "$b" ] || { MOVED="$f is $v, above its baseline $b, and this is a quality figure that may only fall"; return 1; } ;;
+      down)  [ "$v" -ge "$b" ] || { MOVED="$f is $v, below its baseline $b, and this is a coverage figure that may not fall"; return 1; } ;;
+      exact) [ "$v" -eq "$b" ] || { MOVED="$f is $v, and its row is exactly $b"; return 1; } ;;
+      *)     MOVED="$f's row states no direction ('$dir'), so nothing about it can be read"; return 1 ;;
+    esac
   done
   return 0
 }

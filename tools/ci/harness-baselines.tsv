@@ -19,32 +19,32 @@
 # MEASURED AT: tools/verify/speakpipe/run.sh's own default (200000 scenarios, old arm 8af0f763), run 51628255596,
 # 2026-12-24. speakpipe's figures scale with the scenario count, so a change to that default invalidates every row
 # below it - re-measure rather than adjust.
-speakpipe	differ	9427	ci-health	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
-speakpipe	wrongNew	0	ci-health	nothing - a wrong answer on the new arm is red at any number, and 0 is the baseline that keeps it so
-speakpipe	newLonger	8899	ci-health	the same P1/P2 work; at 0 when no utterance is longer on the new arm
-speakpipe	startsLater	16059	ci-health	the same P1/P2 work; at 0 when no chunk starts later on the new arm
-speakpipe	startsNew	0	ci-health	nothing - a chunk the new arm starts and the old did not is red at any number
-speakpipe	heldNew	8150	ci-health	P1: the held-utterance case; at 0 when the new arm holds nothing the old did not
-speakpipe	endedEarlyNew	0	ci-health	nothing - an utterance ended early on the new arm is red at any number
-speakpipe	anchorMissed	26651	ci-health	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them
+speakpipe	differ	up	9427	ci-health	differences between the old and the new arm over its own 200000 scenarios, each with an explanation attached or not	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
+speakpipe	wrongNew	up	0	ci-health	answers the new arm gives that the old arm did not	nothing - a wrong answer on the new arm is red at any number, and 0 is the baseline that keeps it so
+speakpipe	newLonger	up	8899	ci-health	utterances that run longer on the new arm than on the old	the same P1/P2 work; at 0 when no utterance is longer on the new arm
+speakpipe	startsLater	up	16059	ci-health	chunks whose first moment is later on the new arm	the same P1/P2 work; at 0 when no chunk starts later on the new arm
+speakpipe	startsNew	up	0	ci-health	chunks the new arm starts and the old never did	nothing - a chunk the new arm starts and the old did not is red at any number
+speakpipe	heldNew	up	8150	ci-health	held-utterance cases where the new arm holds something the old did not	P1: the held-utterance case; at 0 when the new arm holds nothing the old did not
+speakpipe	endedEarlyNew	up	0	ci-health	utterances the new arm ends before the old does	nothing - an utterance ended early on the new arm is red at any number
+speakpipe	anchorMissed	up	26651	ci-health	differences the harness could not attach an explanation to	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them
 # oldnew, measured on run 51632665154 (6245a70b), its own corpus and its pinned old ref.
-oldnew	differ	2854	ci-health	triage of the 2854: the differences nobody has read yet, and mine to read
-oldnew	onlyOldLog	10354	ci-health	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
-oldnew	cutOnly	256	ci-health	the merge rule: the same text cut differently; at 0 when both arms cut the same way
-oldnew	emojiOnly	144	ci-health	the 2026-10-06 emoji table; at 0 when the pinned old ref carries the same table
+oldnew	differ	up	2854	ci-health	texts whose answers differ between the pinned old ref and the tree	triage of the 2854: the differences nobody has read yet, and mine to read
+oldnew	onlyOldLog	up	10354	ci-health	texts that differ only because the pinned old ref still writes the log line	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
+oldnew	cutOnly	up	256	ci-health	texts that differ only in where the text was cut	the merge rule: the same text cut differently; at 0 when both arms cut the same way
+oldnew	emojiOnly	up	144	ci-health	texts that differ only through the 2026-10-06 emoji table	the 2026-10-06 emoji table; at 0 when the pinned old ref carries the same table
 # inappplayer (its directory name; its verdict used to say "inapplayer"), measured on this tree 2026-12-24 (40000 cases, its own default). The 110 are five kinds, printed by the
 # harness above its verdict: 84 callback-count + different-chunks-heard, 10 fewer frames, 8 callback-count + starts
 # later + ends later, 4 callback-count only, 4 different chunks heard.
-inappplayer	differ	110	ci-health	the five kinds are read one at a time; the 84 that change which chunks are heard are the first, because a chunk heard by one arm and not the other is the largest question in the set
-inappplayer	kinds	5	ci-health	at 0 when every kind is answered; a NEW kind raises this even when the total stays at 110
+inappplayer	differ	up	110	ci-health	old-vs-new differences over its 40000 scenarios, in five kinds - fewer frames, starts later, ends later, and the two chunk-set kinds; the 84 that change which chunks are heard are read first	the five kinds are read one at a time; the 84 that change which chunks are heard are the first, because a chunk heard by one arm and not the other is the largest question in the set
+inappplayer	kinds	up	5	ci-health	distinct kinds of difference the run produced; a new kind raises this even when differ stays at 110	at 0 when every kind is answered; a NEW kind raises this even when the total stays at 110
 # The `cases` figure the verdict also carries: the number of scenarios each harness ran. It is a baseline like any other,
 # and the mechanism refused both harnesses on run 51645313109 because it was missing - which is the design working: a figure
 # with no row is a red, so an omission in this file cannot quietly excuse a harness that stopped running its scenarios.
-oldnew	cases	104640	ci-health	its own corpus; a fall here means the corpus shrank, which is a change to what the harness measures
-inappplayer	cases	40000	ci-health	its own default; a fall here means it stopped running the scenarios it claims
+oldnew	cases	down	104640	ci-health	texts the harness compared, one case per text	its own corpus; a fall here means the corpus shrank, which is a change to what the harness measures
+inappplayer	cases	down	40000	ci-health	scenario runs the harness made: 20000 seeds on both SDKs	its own default; a fall here means it stopped running the scenarios it claims
 # warmtables, measured on run 51708027463 (0dbfe48f), the first run that carried the probe: 8 advised rounds, 7 at
 # 1667 of 1667 pages and one at 1411, 15 minor faults against cold 58. The harness names the short round and carries
 # the populate s own per-piece answer beside it, so this row holds a NUMBER and never excuses a refusal.
-warmtables	short	1	ci-health	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
-warmtables	refused	0	ci-health	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
-prefetch	differ	0	ci-health	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
+warmtables	short	up	1	ci-health	advised rounds that came up short of the pages the populate filled	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
+warmtables	refused	up	0	ci-health	rounds where the kernel refused advice 22 while the pages were short	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
+prefetch	differ	up	0	ci-health	differences that are NOT the prefetch change working	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
