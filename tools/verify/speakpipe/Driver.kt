@@ -645,16 +645,37 @@ class XSvc(val run: Run) : Svc {
             ENDCB(callback)
         }
     }
+    private var lastSpeakId: String? = null
+    private var speakSeen = 0
     override fun startUtt(index: Int, spec: UttSpec) {
         run.curUtt = index
         run.genOfUtt[index] = synthesisGeneration + 1
         val cb = SynthesisCallback(); run.callbacks[index] = cb
         val params = Bundle(); params.putParcelable("utteranceId", "u$index")
         val text = if (spec.empty) "" else spec.chunks.joinToString(" ") { it.text }
+        // THE ANCHORED CHUNK'S OWN NUMBER IN ITS UTTERANCE (2026-12-25): the speak path resets the counter at chunk 1 and
+        // builds the id from it without incrementing, so the i-th chunk of an utterance carries chunk = i + 1. -1 + 1 = 0
+        // when the anchor text is not in this utterance, which matches nothing.
+        val anchorChunk = run.sc.utts[0].chunks.indexOfFirst { it.text == run.sc.raceAnchor } + 1
+        // EV_NOSINK=1 leaves the logger alone, which is the configuration the phone ships in: with no sink the stand-in's
+        // debug returns before it evaluates the lambda, so the app runs exactly as it does with the switch off.
+        if (System.getenv("EV_NOSINK") == "1") { utter(SynthesisRequest(text, params), cb, spec); return }
         EasyVoiceLogger.sink = { s ->
             if (s.startsWith("endSynthesis #") || s.startsWith("unlockSynthesis")) run.notes.add("$index:$s")
             // kind 3: the interrupt between the chunk's last check and its commit
-            if (run.sc.raceKind == 3 && index == 0 && (s == "speak 1: " + run.sc.raceAnchor || s == "speak 2: " + run.sc.raceAnchor)) run.raceInterrupt()
+            // THE ID ARRIVES ON ITS OWN LINE ON ONE OF THE TWO PATHS (2026-12-25). The engine path prints its id inside the
+            // speak line ("speak 1: <shape> id=<id> engine=<pkg>"); the in-app Piper path prints the id alone, one line
+            // BEFORE "speak 1: <shape>". So the last bare id seen is the id of the chunk being spoken when the speak line
+            // arrives, and both paths resolve to the same chunk number.
+            val bare = s.trim()
+            if (ID_SHAPE.matches(bare)) lastSpeakId = bare
+            if (run.sc.raceKind == 3 && index == 0) {
+                val spoke = s.startsWith("speak 1: ") || s.startsWith("speak 2: ")
+                val byId = if (spoke) speakChunkOf(s) else null
+                val ordinal = if (spoke) ++speakSeen else speakSeen
+                val oldForm = run.sc.raceAnchor != null && (s == "speak 1: " + run.sc.raceAnchor || s == "speak 2: " + run.sc.raceAnchor)
+                if (oldForm || (byId != null && byId == anchorChunk) || (byId == null && spoke && ordinal == anchorChunk)) run.raceInterrupt()
+            }
             if (traceOn) println("    %.1f [%d] %s ei=%d".format(run.now, index, s.replace("\n", " "), engineIndex))
         }
         pendingTail = null
@@ -1349,4 +1370,55 @@ class PiperSim(val run: Run) {
             startNext()
         }
     }
+}
+
+// A LOG LINE IS AN INPUT TO THIS HARNESS (2026-12-25). Race kind 3 fires its interrupt when the engine starts the anchored
+// chunk, and it recognised that moment by the line being exactly "speak 1: " + the chunk's text. The log restore stopped
+// printing the text - deliberately, for the owner's privacy it prints chars, words and script now - so the equality stopped
+// matching, the race never fired in the new arm, and heldNew went 8150 -> 0 while every other figure moved with it. A harness
+// whose oracle is the text of a log line is invisible for as long as that text is stable, and nothing tells you when it stops.
+//
+// The line now carries the chunk's id:
+//   (if (first) "speak 1" else "speak 2") + ": " + EasyVoiceLogger.shape(chunkText) + " id=" + expectedId + " engine=" + pkg
+// and callbackId(utteranceId, generation, chunk, retry) is "${utteranceId}_${generation}_${chunk}", plus "_r$retry" when
+// retry > 0. So the chunk is the last underscore-separated field, or the one before a trailing "rN".
+//
+// PARSED FROM THE RIGHT ON PURPOSE. utteranceId is the caller's own string and may itself contain underscores (the app's own
+// comment records that it is literally "null" when a caller sets none), so a left-split would give a chunk number that depends
+// on the caller's id - wrongness that would only show up on a device whose screen reader names its utterances differently.
+//
+// BOTH FORMS ARE ACCEPTED, because one run has one arm of each: the old arm is the pinned ref, which still prints the text, and
+// the new arm is the working tree, which does not. Dropping the text form would change what the old arm does.
+private val ID_SHAPE = Regex("^\\S+_\\d+_\\d+(_r\\d+)?$")
+
+// A LOG LINE IS AN INPUT TO THIS HARNESS (2026-12-25). Race kind 3 fires its interrupt when the engine starts the anchored
+// chunk, and it recognised that moment by the line being exactly "speak 1: " + the chunk's text. The log restore stopped
+// printing the text - deliberately, for the owner's privacy it prints chars, words and script now - so the equality stopped
+// matching, the race never fired in the new arm, and heldNew went 8150 -> 0 while every other figure moved with it. A harness
+// whose oracle is the text of a log line is invisible for as long as that text is stable, and nothing tells you when it stops.
+//
+// The id is what the line still carries. callbackId(utteranceId, generation, chunk, retry) is
+// "${utteranceId}_${generation}_${chunk}", plus "_r$retry" when retry > 0, so the chunk is the last underscore-separated
+// field, or the one before a trailing "rN".
+//
+// PARSED FROM THE RIGHT ON PURPOSE. utteranceId is the caller's own string and may itself contain underscores (the app's own
+// comment records that it is literally "null" when a caller sets none), so a left-split would give a chunk number that depends
+// on the caller's id - wrongness that would only show up on a device whose screen reader names its utterances differently.
+//
+// THE TEXT FORM IS STILL ACCEPTED, because one run has one arm of each: the old arm is the pinned ref, which still prints the
+// text, and the new arm is the working tree, which does not. Dropping it would change what the old arm does.
+private fun chunkOfId(id: String?): Int? {
+    if (id == null) return null
+    var parts = id.split('_')
+    val tail = parts.lastOrNull() ?: return null
+    if (parts.size >= 2 && tail.length > 1 && tail[0] == 'r' && tail.substring(1).all { it.isDigit() }) parts = parts.dropLast(1)
+    if (parts.size < 3) return null
+    return parts.last().toIntOrNull()
+}
+
+private fun speakChunkOf(line: String): Int? {
+    if (!line.startsWith("speak 1: ") && !line.startsWith("speak 2: ")) return null
+    val at = line.indexOf(" id=")
+    if (at < 0) return null
+    return chunkOfId(line.substring(at + 4).trim().substringBefore(' '))
 }
