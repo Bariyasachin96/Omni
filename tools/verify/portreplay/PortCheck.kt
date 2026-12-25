@@ -228,8 +228,77 @@ fun main(args: Array<String>) {
     // Then the behaviour: every run in every case whose script is one of those
     // slots must come back with that table's language. The corpus hits all 19
     // and all 30, so the behavioural half covers the whole table as well.
+    // ------------------------------------------------------------------
+    // WINDOW: nameRunAlone, every run of every case.
+    //
+    // The hint state is built from the case's own language list, the runs come
+    // from the port's scanScriptRuns, and each run's language is compared to
+    // the record the core wrote for that same run, in order.
+    //
+    // THE DETECTOR IS THE RECORDED ONE. CLD2 cannot run on a JVM, so the
+    // adapter hands the stub the text the port's own bytes decode to, and the
+    // stub answers from the corpus or counts a MISS. A MISS IS A FAILURE, not a
+    // fallback: this window fails if the stub missed once, because a default
+    // answer here would make a wrong port look green.
+    //
+    // THE STATE QUESTION IS ASKED HERE. A state is built per case from that
+    // case's own hint list, and the corpus carries two different ones, so a
+    // table left over from the previous case would answer with the wrong hint
+    // and the cases would differ. A single state, built once, would not show it.
     var bad = 0
-    var slotBad = 0
+    // THE STUB HAS TO BE LOADED, and a window that forgets it misses every
+    // answer rather than none -- which is what this one did first.
+    val loaded = RecordedCld2.load(args[0])
+    if (loaded == 0) {
+        bad++
+        println("FAIL  %-20s the corpus holds no CLD2 answers".format("nameRunAlone"))
+    }
+    val recordedDet = RecordedDetector()
+    var runChecked = 0
+    var runFailed = 0
+    var runFirst = ""
+    val runFailCases = ArrayList<String>()
+    for (c in cases) {
+        val want = recorded(c, "nameRunAlone") ?: continue
+        var got: String
+        try {
+            val text = unescape(c.text)
+            val codes = if (c.hints.isEmpty()) ArrayList<String>() else ArrayList(c.hints.split(','))
+            val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
+            val one = SpanText(text)
+            com.sachinbaria.easyvoice.Spans.scanScriptRuns(one.text, one.runs)
+            val sb = StringBuilder()
+            for (run in one.runs) {
+                if (sb.isNotEmpty()) sb.append(',')
+                sb.append(run.script).append(':')
+                sb.append(com.sachinbaria.easyvoice.SpanNamer.nameRunAlone(text, run, state, recordedDet))
+            }
+            got = if (sb.isEmpty()) "-" else sb.toString()
+        } catch (t: Throwable) {
+            got = "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
+        }
+        runChecked++
+        if (want != got) {
+            runFailed++
+            if (runFailCases.size < 24) runFailCases.add("${c.n}")
+            if (runFirst.isEmpty())
+                runFirst = "case ${c.n} (${c.hints}):\n    want $want\n    got  $got"
+        }
+    }
+    if (runChecked > 0 && runFailed == 0 && RecordedCld2.misses == 0) {
+        println("ok    %-20s %d records, %d CLD2 answers, 0 misses".format("nameRunAlone", runChecked, recordedDet.answers))
+    } else {
+        bad++
+        if (runChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("nameRunAlone"))
+        else {
+            println("FAIL  %-20s %d of %d records differ, first at %s".format("nameRunAlone", runFailed, runChecked, runFirst))
+            if (runFailed > 1) println("      all ${runFailed} differing cases: ${runFailCases.joinToString(" ")}${if (runFailed > runFailCases.size) " ..." else ""}")
+        }
+        if (RecordedCld2.misses != 0)
+            println("FAIL  %-20s the stub missed %d answers -- a miss is a failure, not a fallback".format("nameRunAlone", RecordedCld2.misses))
+    }
+
+        var slotBad = 0
     val root = System.getProperty("ev.root") ?: ""
     if (root.isEmpty()) {
         slotBad++
@@ -478,4 +547,22 @@ private fun byteToChar(text: CharSequence): IntArray {
         map[b] = i
     }
     return map
+}
+
+// THE RECORDED DETECTOR: CLD2's answers, from the corpus, for the harness.
+//
+// The port hands it bytes; the corpus keys its answers on text. Wtf8.decode is
+// the port's own inverse, so the text the stub sees is the text the port
+// produced, and a byte the two disagree about is a MISS rather than a wrong
+// answer.
+private class RecordedDetector : com.sachinbaria.easyvoice.Detector {
+    var answers = 0
+        private set
+    override val unknown: Int get() = RecordedCld2.UNKNOWN_LANGUAGE
+    override fun code(lang: Int): String = RecordedCld2.languageCode(lang)
+    override fun detect(bytes: ByteArray, hint: Int): com.sachinbaria.easyvoice.Detected? {
+        val a = RecordedCld2.extDetect(com.sachinbaria.easyvoice.Wtf8.decode(bytes), hint) ?: return null
+        answers++
+        return com.sachinbaria.easyvoice.Detected(a.summary, a.language3, a.percent3, a.reliable)
+    }
 }
