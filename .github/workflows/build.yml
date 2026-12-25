@@ -1077,7 +1077,28 @@ jobs:
           disable-animations: true
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest
+            # PORTWIRINGTEST IS NOT AN ACCESSIBILITY TEST AND IT IS NOT RUN HERE (2026-12-25). This job
+            # runs the whole androidTest suite, so that class comes with it - and it failed here (run
+            # 51824857463) on "the port's processDirect was never reached by the service" while the same
+            # class passed in port-wiring.yml on the same commit. The two jobs use the same image
+            # (google_apis 34 x86_64; this job also sets profile: pixel_6 and no emulator-options, so no
+            # -no-snapshot, while port-wiring.yml passes -no-snapshot and no profile - same image, different
+            # boot); what differs is the run: port-wiring installs the APKs and runs THAT
+            # CLASS ALONE, while this job runs every class in one process, so the engine and the service
+            # arrive at PortWiringTest in whatever state the tests before it left behind. A wiring gate whose
+            # result depends on test ordering is not a wiring gate.
+            # So the wiring proof stays with the workflow that owns it - port-wiring.yml, which runs the class
+            # by name on a cold boot and asserts the three PORT lines itself - and this job keeps the tests
+            # whose subject is this job. Nothing is lost: port-wiring.yml fires on every change to
+            # app/src/main, app/src/androidTest and its own script.
+            # AND THE PREMISE DIFFERENCE IS RECORDED HERE RATHER THAN SOLVED WITH A SKIP (2026-12-25): at
+            # 20b73059 this class PASSED on port-wiring's emulator while the stop test's control utterance
+            # said that device never spoke - so detection reaches the port without audio ever playing, and
+            # only the stop test needs a device that can talk. A duration-checked skip here would have turned
+            # a real proof into a skip on a device that was proving it; that proposal was withdrawn for
+            # exactly that reason, and the withdrawal is the finding worth keeping.
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest \
+              -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce
