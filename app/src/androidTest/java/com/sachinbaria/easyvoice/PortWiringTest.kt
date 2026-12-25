@@ -171,6 +171,11 @@ class PortWiringTest {
     // and the next utterance used to be dropped with no onStart, no onDone, no onStop and no error - the whole
     // evening's bug. FORCED, not waited for: the ordering is the test's own, so a green run says that utterance was
     // spoken and a red one says it was swallowed. A test that re-runs until a race appears proves nothing.
+    // How many times the port's records entry point has been called, from the app's own log. The per-call
+    // line carries no "answered" suffix, so it counts reads rather than processes.
+    private fun portCalls(): Int =
+        Regex("PORT processDirect call ").findAll(EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()).count()
+
     private fun speakAndWait(tts: TextToSpeech, text: String, id: String): Boolean {
         val done = CountDownLatch(1)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -188,37 +193,40 @@ class PortWiringTest {
         EasyVoiceLogger.init(context)
         LangStore.ensureLoaded(context)
         EasyVoiceTtsService.modeInt = 4      // mixed, the shape the failing pass spoke
-        val first = client()
+        val tts = client()
         EasyVoiceLogger.setLoggingEnabled(true)
         EasyVoiceLogger.clear()
-        speakAndWait(first, "Hello 12345 world", "port-wiring-gap-1")
-        // THE STOP, and the interval is the measured one: the previous utterance's bookkeeping is behind us and the
-        // next speak is still to come.
-        first.shutdown()
-        Thread.sleep(14)
-        val second = client()
-        val spokenAfter = speakAndWait(second, "Hello 12345 world", "port-wiring-gap-2")
-        second.shutdown()
+        speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-1")
+        val callsBefore = portCalls()
+        // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
+        // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
+        // connection, tens to hundreds of milliseconds, so the stop was delivered and cleared long before the
+        // next utterance existed. stoppedBeforeStart was therefore false for it, the guard's branch was never
+        // entered, and the assertion demanded a line that the interleaving had already ruled out. On one
+        // client the stop reaches the service and the next speak follows it on the same binder, which is the
+        // shape the line's own words describe: a late stop of the utterance before, arriving while this one
+        // is being set up. No sleep, and nothing to race against.
+        tts.stop()
+        val spokenAfter = speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-2")
+        tts.shutdown()
         // Before the assertions, so a red run still carries the evidence that says why it is red.
         dumpLogForTheArtifact()
         val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
         assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
             "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
             spokenAfter)
-        // THIS SCENARIO'S OWN LINE, NOT THE OTHER BRANCH'S (2026-12-25). It asserted "a late stop of the
-        // utterance before: this one is spoken", which is written at EasyVoiceTtsService.kt:6099 on the branch
-        // where the late stop arrives MID-UTTERANCE. This test stops before it speaks, so the service takes the
-        // other branch and writes :4573's line instead - the assertion was looking for a line its own scenario
-        // cannot produce, and the first device run of the fix went red on the wording while the app's log showed
-        // the utterance being spoken 2 ms later. Both halves of :4573's line are required, so no other path's
-        // line can satisfy this: it is the only writer of either string in the app.
         assertTrue("the stop between utterances was not answered by the callback: the log has no " +
-            "\"a stop landed between utterances\" line saying \"the callback decides at the first chunk\"",
-            log.contains("a stop landed between utterances") &&
-                log.contains("the callback decides at the first chunk"))
+            "\"a late stop of the utterance before: this one is spoken\" line",
+            log.contains("a late stop of the utterance before: this one is spoken"))
         assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
             !log.contains("stopped before it began"))
-        assertTrue("the read after the stop never reached the port: the log has no \"PORT processDirect answered\"",
-            log.contains("PORT processDirect answered"))
+        // THE READ AFTER THE STOP, NOT THE READ BEFORE IT (2026-12-25). This asserted "PORT processDirect
+        // answered", which the FIRST utterance writes - it is once per process - so it passed whether or not
+        // the second read ever reached the port. The per-call line is written on every call, so the count has
+        // to grow across the stop; that is the only version of this assertion the first read cannot satisfy.
+        val callsAfter = Regex("PORT processDirect call ").findAll(log).count()
+        assertTrue("the read after the stop never reached the port: " + callsAfter +
+            " \"PORT processDirect call\" line(s) after it and " + callsBefore + " before",
+            callsAfter > callsBefore)
     }
 }
