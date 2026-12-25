@@ -27,7 +27,10 @@ rm -rf "$WORK"; mkdir -p "$WORK/obj" "$(dirname "$REF")"
 echo "1/4  the fake JNI's throw slot (g++)"
 g++ -std=c++17 -O1 -I"$ROOT/tools/pgo" -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
     -o "$WORK/throwcheck" "$HERE/cpp/throwcheck.cpp"
-"$WORK/throwcheck"
+# COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh). The gate builds every run.sh it
+# finds and runs none, so a harness without this line is RUN by the compile job - which is how this one was
+# reported as "no EV_COMPILE_ONLY guard, so the gate would RUN it" on run 51759722611.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] || "$WORK/throwcheck"
 
 # A HARNESS THAT CANNOT FAIL IS NOT A HARNESS (2026-12-25). EV_NEG breaks the slot
 # on purpose -- the class assignment is removed -- and requires the same check to
@@ -55,7 +58,12 @@ fi
 
 echo "3/4  the four setters' state, from the core"
 python3 "$ROOT/tools/verify/latency/sources.py" "$CPP" | grep -v tts_engine_core > "$WORK/sources.txt"
-xargs -P 8 -I{} sh -c "g++ -std=c++17 -O1 -w -c {} -o $WORK/obj/\$(basename {}).o $INC" < "$WORK/sources.txt"
+# -Wno-narrowing IS NOT PART OF -w (2026-12-25). The CLD2 tables the app builds initialise uint8 arrays with
+# negative literals; in C++11 and later a narrowing conversion in a braced initialiser is an ERROR, not a
+# warning, so -w does not reach it and the compile stops at cld_generated_cjk_uni_prop_80.cc:7089 with
+# "narrowing conversion of '-14' from 'int' to 'CLD2::uint8'". cld2tables carries the same flag for the same
+# reason; this harness was the one that did not.
+xargs -P 8 -I{} sh -c "g++ -std=c++17 -O1 -w -Wno-narrowing -c {} -o $WORK/obj/\$(basename {}).o $INC" < "$WORK/sources.txt"
 g++ -std=c++17 -O1 -c "$HERE/cpp/dump.cpp" -o "$WORK/obj/dump.o" $INC
 OBJS=$(ls "$WORK"/obj/*.o | grep -v '/dump.o' | tr '\n' ' ')
 g++ -std=c++17 -O1 -o "$WORK/dump" "$WORK/obj/dump.o" $OBJS
@@ -106,6 +114,9 @@ fi
 "$KOTLINC" -Werror -include-runtime -d "$WORK/dump.jar" \
     "$APPSRC" "$APP/ScriptHints.kt" "$APP/HintTables.kt" "$APP/Detectors.kt" "$APP/Cld2Bridge.kt" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Dump.kt"
+# EVERYTHING IS BUILT AT THIS POINT - throwcheck, the core's objects, dump, and the port's jar - so this is
+# where the gate stops.
+[ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 java -jar "$WORK/dump.jar" > "$WORK/port.txt" 2>&1
 PORTDIFF=$(diff "$WORK/state.txt" "$WORK/port.txt" | grep -c '^[<>]' || true)
 if [ "${EV_NEG:-0}" = 1 ]; then

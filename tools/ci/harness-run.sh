@@ -89,6 +89,10 @@ cd "$ROOT" || exit 2
 #            over the 60 s line). enginepool did not finish in 100 s and is not measured to the end, so it is held
 #            out until it is: a list entry without a number is what this file refuses. MEASURED 2026-12-25 on one core,
 #            alone: 91 s, PASS - so it is a slow harness, not a bigger job, and it belongs in the nightly.
+#   added 2026-12-25  setters, 20 s, green: the four settings setters, C++ half then the Kotlin port against
+#            it (8 cases, 293 lines, 0 differing). It was in NO list for the minutes between its arrival and
+#            this line, and the run said so: "tools/verify/setters/run.sh is in no list ... so no job runs it".
+#            It joins on its own measurement, like every other entry here.
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
 #            neither. In NIGHTLY_SET it made the nightly exit 2 every night and mail a red that measured nothing,
@@ -102,7 +106,7 @@ cd "$ROOT" || exit 2
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
