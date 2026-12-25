@@ -1,0 +1,92 @@
+# THE HARNESSES THAT CARRY NO HARNESS VERDICT LINE, AND WHY EACH ONE IS ALLOWED NOT TO.
+#
+# tools/ci/harness-run.sh reds a push-list harness that exits 0 without printing a HARNESS VERDICT line, because a green
+# that cannot state a figure and a green that measured nothing read the same on an annotation. This file is the exception
+# list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
+# eventually state its own verdict, and the four shapes below say how far away it is.
+#
+# 69 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
+# number here is the checked one. The last three changes removed one each: pipersplitload (patch 181), scanblob (patch
+# 184), and audioemit's verdict before them. THE LIST MAY ONLY SHRINK, and the rate is one per change that touches a
+# harness: a harness that gains a verdict leaves this file in the same commit, and a new harness declares its shape here
+# or carries a verdict from the day it lands. A harness that claims a shape it does not have is a defect, not an
+# exemption.
+#
+# THE SHAPES, in the order they get migrated:
+#   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
+#      because on a passing run there is nothing to read. 22 of them.
+#   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 36.
+#   b  a count line that is not called a verdict; the figure exists and needs naming. 6.
+#   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
+#      a verdict line on top of them would be ceremony. 5.
+#
+# columns: harness<TAB>shape<TAB>the line that decided the shape
+allscripts	c	# EV_NEG=nofixed the core without its fixed-slot languages -> must FAIL
+approute	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
+audiofocus	a	// A violation prints `FAIL <what> <detail>` and the run ends non-zero.
+autottslog	b	// extract.py turns the log into cases: the utterance text, then each
+cld2tables	c	# 3. print the table inventory and the comparison, and FAIL if a result
+coldstart	a	fun check(name: String, ok: Boolean) { if (!ok) { failures++; println("FAIL " + name) } }
+corebytes	c	# handed with the reading settings, which must FAIL.
+devanagari	b	// records: a field count, then type / kind / lang / text -- we want the text
+enginefinder	c	if (toGoogle == 0) { println("FAILED: no case where the phone ranks another engine above G
+enginepool	a	println(if (failures == 0) "PASS" else "FAIL")
+enginetest	a	# EV_NEG=noscript|nosubtag must FAIL
+enginewait	a	println((if (ok) " ok " else " FAIL ") + what)
+espeakunpack	a	if (ok) println(" ok " + what) else { println(" FAIL " + what); failures++ }
+fgquery	a	if (newWrong > 0L) { println("FAIL"); kotlin.system.exitProcess(1) }
+fgswitch	a	else { failures++; println("FAIL " + name + " " + detail) }
+fuzzcore	c	# EV_NEG=utf|records breaks the core's copy on purpose (must FAIL)
+googlepick	a	else { failures++; println(" FAIL $what -> \"$got\", wanted \"$want\"") }
+invert	a	const val FAILED_BUILDS_MAX = 3
+isocache	a	if (bad.get() != 0) { println("FAIL"); kotlin.system.exitProcess(1) }
+keybytes	a	# EV_NEG=bigchunk|norefuse breaks the copy (must FAIL)
+knownengines	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
+knownvoice	a	if (bad != 0) { println("FAIL"); kotlin.system.exitProcess(1) }
+langcodes	c	echo " FAILED: toIso3 not found in $CORE"; exit 1
+langnames	a	println(if (ok) "ALL PASS" else "FAILED")
+langstore	c	# replaced (EV_PREV, default 98d44dd). EV_NEG=noinvalidate|noversion must FAIL.
+langview	c	# EV_NEG=norequired|nolocale|noscan|noflush|nopush|noview must FAIL
+latency	b	return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+localespans	a	if (newBad > 0) { println("FAIL"); kotlin.system.exitProcess(1) }
+modegold	a	echo "FAIL: the decisions changed"
+modekeep	a	else { failures++; println(" FAIL $what -> mode $got, wanted $want") }
+modelfmt	d	no pass/fail line in its sources
+namesearch	a	println(if (ok) "ALL PASS" else "FAILED")
+normalizer	d	no pass/fail line in its sources
+ortreduced	a	|| { echo "ortreduced FAILED: a model did not open, or Det was not refused"; exit 1; }
+persist	c	// THE ANNOUNCEMENTS FLAG'S KEY, NAMED HERE SO A FAILURE CAN NAME IT (2026-12-24): persist
+phoneroute	a	# EV_NEG=<name> breaks the tree's copy; must FAIL:
+piper	a	# EV_NEG=noflag|nonfd|nopad|nocluster|nojoin breaks the lifted code; sections 1-2 must FAI
+piperfiles	a	println(if (ok) "ALL PASS" else "FAILED")
+playerstress	a	# EV_NEG=nocap the player's bound on held sound removed: A must FAIL
+readers	c	# the new reader's latin flag (must FAIL).
+rebuild	a	println(if (bad == 0) "ALL PASS" else "FAILED")
+registernatives	c	# EV_NEG=sig breaks one signature on purpose (must FAIL)
+restore	a	fun check(name: String, ok: Boolean, extra: String = "") { println((if (ok) "ok " else "FA
+runjoin	a	if (bad > 0) { println("FAIL: $bad cases"); kotlin.system.exitProcess(1) }
+runlang	c	println(if (bad == 0) "IDENTICAL" else "FAILED")
+scanmemory	a	println(if (ok) "PASS" else "FAIL")
+scanmerge	a	if (!same(oldRows, newRows)) { println("FAIL"); kotlin.system.exitProcess(1) }
+scansched	a	println("FAILED"); kotlin.system.exitProcess(1)
+scanyield	a	println(if (ok) "PASS" else "FAIL")
+scriptfamily	b	# family that is table 32 on Android and 16 on JDK 19+, and the orders differ --
+segmenter	c	# the run must then FAIL against the reference that has the rule:
+sender	a	# EV_NEG=normal|longexp|noaud|topic|link|padding|redirect breaks FcmSender: must FAIL.
+settingsread	a	fun check(name: String, ok: Boolean) { println((if (ok) " ok " else " FAIL ") + name); if 
+smartnumber	d	no pass/fail line in its sources
+sortkeys	c	// removed) and must FAIL: that fold dropped Indic vowel signs and folded letters
+speechtext	a	print("FAIL %-18s %s" % (cid, message))
+streamsched	a	if (og > 0 && (ng * 10 > og || ngs >= ogs)) { println("FAIL at r $r: $og -> $ng gaps, ${"%
+toiso3	a	[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
+ttslatency	d	no pass/fail line in its sources
+uilists	a	println(if (bad == 0) "ALL PASS" else "FAILED")
+unicode	d	no pass/fail line in its sources
+unicode2	b	# Final_Sigma and U+0130 cases.
+usageaccess	a	println(if (ok) "PASS" else "FAIL")
+voicecatalogue	a	println("FAIL: ${faults.size} of $checks checks")
+voicelist	c	println(if (bad == 0) "IDENTICAL" else "FAILED")
+voicenow	b	// fall-through to setLanguage, the path these scenarios were written for.
+voicepromote	a	if (ok) println("ok " + name) else { failures++; println("FAIL " + name + " " + detail) }
+voicerows	c	# EV_NEG=noinvalidate|nocase must FAIL
+writequeue	c	# EV_NEG=parallel must FAIL
