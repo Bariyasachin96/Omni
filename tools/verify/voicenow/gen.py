@@ -114,6 +114,14 @@ if "class ParsedVoices(" in old_body:
 d = d.replace("//OLD//", old_body).replace("//NEW//", new_body)
 iso = open(os.path.join(os.path.dirname(new_svc), "IsoCodes.kt"), encoding="utf-8").read()
 if "private const val NO_CODE" in iso: d += "\n" + iso[iso.index("private const val NO_CODE"):]
+# THE OBJECT'S OWN MEMBERS, CARRIED AS THE APP WRITES THEM (2026-12-25). The slice above starts at
+# NO_CODE, which is outside object IsoCodes, so the object's members are not in the generated file -
+# that held while nothing here called one. foldChinese is a member now and the lifted service calls
+# IsoCodes.foldChinese(...) qualified, so the object has to travel with a name to qualify. Same fix as
+# chunkiso3, prefetch, voicelist and scanmerge got in 161; voicenow was the fifth lift and the compile
+# gate found it (run 51702180049: Check.kt:1857 unresolved reference 'IsoCodes').
+_f = re.search(r"^[ \t]*fun foldChinese\(.*$", iso, re.M)
+if _f: d += "\nobject IsoCodes {\n" + _f.group(0).strip() + "\n}\n"
 # THE OLD ARM'S buyRestore CALL IS REWRITTEN TO WHAT IT FORWARDED TO (2026-12-24). The app's buyRestore was a
 # wrapper whose body logged and called clientIsDead; it was deleted as the budget's last remains. The old arm is a
 # recording of an earlier version and still contains the call, so the generated text points it at clientIsDead -
