@@ -64,6 +64,10 @@ manufactures differences. `run.sh`'s inline old dump should call the same
 function as `dump.cpp`, or the line it prints should say which two functions it
 compared. That is a real defect in the harness and it is not fixed here.
 
+**What the switch-over commit will say.** That the fold is identical and that the
+85 was a harness artifact -- not, as first instructed, that the fold changes on
+85 points.
+
 ## 2. A generated header without its generator
 
 **What was claimed.** That the port's tables are generated and never typed.
@@ -82,3 +86,23 @@ repository, `git fsck --connectivity-only` is clean, and every object read or
 written was intact. It is a message this environment's git prints during commit
 and repack. The patch-per-commit workflow is still right, for a different
 reason: a branch that exists on one disk is one disk away from gone.
+
+## 4. A commit whose message did not cover its contents
+
+**What happened.** `e4fafa4` is titled "docs: retract the 85-point claim -- it was
+the harness comparing two functions" and carries three files:
+`docs/PORT_SURVEY_CORRECTIONS.md` (this document), `SpanNamer.kt` (+113) and
+`PortCheck.kt` (+63). The last two are the spansFlat port -- `nameSpanTexts`,
+`languageSpansFlat`, `foldAndSpansFlat`, `canonicalLanguage`, `languageSlot`,
+`slotLanguages` -- and its window: 898 records compared, 898 skipped for the
+shared-hint set, 0 differ, both negatives firing. They were already in the
+working tree when the retraction was committed, and `git add -A` took them along.
+
+**Why it is recorded here rather than fixed.** The commit is pushed. Rewriting it
+would make the integrator's build trail unverifiable, and a commit that corrects
+the record is worth more than a rewritten history nobody can check. Read
+`e4fafa4` as the retraction plus the spansFlat port.
+
+**The rule it repeats.** A thing that reports one state while being in another is
+the defect this document is about. Commit a port apart from a document, and do
+not run `git add -A` on a tree you have not just read.
