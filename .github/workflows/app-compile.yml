@@ -32,6 +32,12 @@ on:
       - "*.gradle.kts"
       - "gradle.properties"
       - "tools/ci/**"
+      # THE GATE'S OWN FILES START THE GATE (2026-12-25). tools/check/invariants.sh runs as this workflow's
+      # first step, and its subject is the whole tree - but a commit that changed only tools/check/** started
+      # nothing, so the invariants gate was the one file in the repository that could be edited without the
+      # gate that runs it ever running. That is the same shape as a red nobody reads: the check exists, the
+      # change lands, and nothing says either way.
+      - "tools/check/**"
       - ".github/workflows/app-compile.yml"
   workflow_dispatch:
 
