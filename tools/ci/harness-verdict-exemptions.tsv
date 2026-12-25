@@ -5,9 +5,9 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 68 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
+# 67 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
 # number here is the checked one. The last four changes removed one each: pipersplitload (patch 181), scanblob (patch
-# 184), allscripts (patch 190), and audioemit's verdict before them. THE PER-SHAPE COUNTS BELOW WERE WRONG UNTIL PATCH
+# 184), allscripts (patch 190), registernatives (patch 205), and audioemit's verdict before them. THE PER-SHAPE COUNTS BELOW WERE WRONG UNTIL PATCH
 # 190 - they read 22 c and 36 a, and the file itself holds 16 c and 41 a after allscripts left - so they are now counted
 # from this file, not from memory, and the same rule as the total applies: a shape that is wrong here is a defect. THE LIST MAY ONLY SHRINK, and the rate is one per change that touches a
 # harness: a harness that gains a verdict leaves this file in the same commit, and a new harness declares its shape here
@@ -16,7 +16,7 @@
 #
 # THE SHAPES, in the order they get migrated:
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
-#      because on a passing run there is nothing to read. 16 of them.
+#      because on a passing run there is nothing to read. 15 of them.
 #   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 41.
 #   b  a count line that is not called a verdict; the figure exists and needs naming. 6.
 #   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
@@ -63,7 +63,6 @@ piperfiles	a	println(if (ok) "ALL PASS" else "FAILED")
 playerstress	a	# EV_NEG=nocap the player's bound on held sound removed: A must FAIL
 readers	c	# the new reader's latin flag (must FAIL).
 rebuild	a	println(if (bad == 0) "ALL PASS" else "FAILED")
-registernatives	c	# EV_NEG=sig breaks one signature on purpose (must FAIL)
 restore	a	fun check(name: String, ok: Boolean, extra: String = "") { println((if (ok) "ok " else "FA
 runjoin	a	if (bad > 0) { println("FAIL: $bad cases"); kotlin.system.exitProcess(1) }
 runlang	c	println(if (bad == 0) "IDENTICAL" else "FAILED")

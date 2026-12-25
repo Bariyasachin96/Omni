@@ -21,6 +21,11 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 # keeps a runner without that build from failing a compile gate.
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
+# ONE VERDICT FOR TWO PHASES (2026-12-25). This harness checks the app's natives and then the Piper bridge's, and each phase
+# printed its own IDENTICAL or FAILED and then `exit 1` on its own failure - so on a red the annotation carried the SECOND
+# phase's word, and a first-phase failure scrolled away above it. Every phase now records its own result in a flag and the run
+# ends on one line that names all of them. Nothing here changes what is checked; it changes only where the answer is stated.
+appBad=0; exportedBad=0; appJvm=0; piperBad=0; pexportedBad=0; piperJvm=0
 CLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/EasyVoiceTtsService.class" | head -1)
 [ -n "$CLS" ] || { echo "no compiled EasyVoiceTtsService.class -- run tools/check/gradle-compile.sh"; exit 2; }
 CORE="$ROOT/app/src/main/cpp/tts_engine_core.cpp"
@@ -28,7 +33,7 @@ TMP=$(mktemp)
 cp "$CORE" "$TMP"
 [ "${EV_NEG:-}" = sig ] && sed -i 's|"(Ljava/lang/String;Z)\[Ljava/lang/String;"|"(Ljava/lang/String;I)[Ljava/lang/String;"|' "$TMP"
 javap -s -p "$CLS" 2>/dev/null | grep -v JAVA_TOOL > "$TMP.javap"
-python3 - "$TMP" "$TMP.javap" <<'PY'
+python3 - "$TMP" "$TMP.javap" <<'PY' || appBad=1
 import re, sys
 core = open(sys.argv[1]).read()
 block = core[core.index("static void registerNatives(JNIEnv* env){"):]
@@ -80,9 +85,9 @@ printf '{ global: JNI_OnLoad; local: *; };\n' > "$WORK/only-onload.map"
 g++ -shared -o "$WORK/libeasyvoice.so" $objs -lpthread -Wl,--version-script="$WORK/only-onload.map"
 exported=$(nm -D --defined-only "$WORK/libeasyvoice.so" | awk '{print $3}' | grep -c '^Java_' || true)
 echo "Java_ symbols exported by the test library: $exported (must be 0)"
-[ "$exported" = 0 ] || exit 1
-javac -d "$WORK/cls" "$HERE/jvm/com/sachinbaria/easyvoice/EasyVoiceTtsService.java"
-java -cp "$WORK/cls" com.sachinbaria.easyvoice.EasyVoiceTtsService "$WORK/libeasyvoice.so" 2>&1 | grep -v JAVA_TOOL
+[ "$exported" = 0 ] || exportedBad=1
+javac -d "$WORK/cls" "$HERE/jvm/com/sachinbaria/easyvoice/EasyVoiceTtsService.java" || appJvm=1
+java -cp "$WORK/cls" com.sachinbaria.easyvoice.EasyVoiceTtsService "$WORK/libeasyvoice.so" 2>&1 | grep -v JAVA_TOOL || appJvm=1
 
 # ---- the Piper bridge (2026-12-09) ------------------------------------------
 PCLS=$(find "$ROOT/app/build/intermediates" -path "*compileDebugKotlin/classes/com/sachinbaria/easyvoice/PiperNative.class" | head -1)
@@ -93,7 +98,7 @@ cp "$BRIDGE" "$PTMP"
 [ "${EV_NEG:-}" = piper-sig ] && sed -i 's|{"espeakVoice", "(\[B)I"|{"espeakVoice", "([B)J"|' "$PTMP"
 [ "${EV_NEG:-}" = piper-noregister ] && sed -i 's|        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);|        (void) methods;|' "$PTMP"
 javap -s -p "$PCLS" 2>/dev/null | grep -v JAVA_TOOL > "$PTMP.javap"
-python3 - "$PTMP" "$PTMP.javap" <<'PY'
+python3 - "$PTMP" "$PTMP.javap" <<'PY' || piperBad=1
 import re, sys
 bridge = open(sys.argv[1]).read()
 block = bridge[bridge.index("JNIEXPORT jint JNICALL JNI_OnLoad("):]
@@ -132,6 +137,12 @@ gcc -shared -fPIC -O2 -w -DLIBESPEAK_NG_EXPORT=1 -I"$JH/include" -I"$JH/include/
     -Wl,--version-script="$WORK/only-onload.map"
 pexported=$(nm -D --defined-only "$WORK/piper/libeasyvoicepiper.so" | awk '{print $3}' | grep -c '^Java_' || true)
 echo "Java_ symbols exported by the Piper test library: $pexported (must be 0)"
-[ "$pexported" = 0 ] || exit 1
-javac -d "$WORK/piper/cls" "$HERE/jvm-piper/com/sachinbaria/easyvoice/PiperNative.java"
-java -cp "$WORK/piper/cls" com.sachinbaria.easyvoice.PiperNative "$WORK/piper/libeasyvoicepiper.so" "$WORK/piper/espeak" 2>&1 | grep -v JAVA_TOOL
+[ "$pexported" = 0 ] || pexportedBad=1
+javac -d "$WORK/piper/cls" "$HERE/jvm-piper/com/sachinbaria/easyvoice/PiperNative.java" || piperJvm=1
+java -cp "$WORK/piper/cls" com.sachinbaria.easyvoice.PiperNative "$WORK/piper/libeasyvoicepiper.so" "$WORK/piper/espeak" 2>&1 | grep -v JAVA_TOOL || piperJvm=1
+
+# WHAT WAS CHECKED, IN FIGURES, AS THE LAST LINE (2026-12-25). Each figure is 0 for a phase that passed and 1 for one that did
+# not, so a first-phase failure can no longer hide under the second phase's word. The counts each phase printed stay above it.
+if [ "$appBad$exportedBad$appJvm$piperBad$pexportedBad$piperJvm" = "000000" ]; then rc=0; v=PASS; else rc=1; v=FAIL; fi
+echo "HARNESS VERDICT: $v registernatives appphase=$appBad exported=$exportedBad appjvm=$appJvm piperphase=$piperBad pexported=$pexportedBad piperjvm=$piperJvm"
+exit $rc
