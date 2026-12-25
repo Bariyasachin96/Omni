@@ -122,5 +122,11 @@ done
 # 75 = EX_TEMPFAIL: the attempts that RAN (not ATTEMPTS, if the deadline stopped the loop early) all failed on
 # something transient. A caller that can say more than "Gradle failed" reads this code; a caller that only tests
 # for non-zero sees a failure, which is right -- a run that could not resolve its dependencies did not pass.
-echo "::error::$CMD still failing after $n attempt(s) on a transient repository failure; the last log is above."
+# THE VERDICT GOES INTO THE LOG AS WELL AS THE STEP'S OUTPUT (2026-12-25). why-failed.sh has a rule for
+# exactly this line - "still failing after N attempt(s) on a transient repository failure" - and could not
+# fire, because the line was echoed to the step's stdout and the log it reads is this file. On run 51787611157
+# the annotation therefore said "UNCLASSIFIED. tools/ci/why-failed.sh does not recognise this one" about a
+# failure this script had already classified and named. A verdict that the classifier cannot see is the same
+# defect as a harness whose verdict line nobody quotes.
+printf '%s\n' "::error::$CMD still failing after $n attempt(s) on a transient repository failure; the last log is above." | tee -a "$LOG"
 exit 75

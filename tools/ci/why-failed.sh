@@ -100,7 +100,13 @@ if grep -qE 'still failing after [0-9]+ attempt\(s\) on a transient repository f
   grep -m 5 -E 'status code 429|Too Many Requests|still failing after [0-9]+ attempt' "$LOG" || true
   exit 0
 fi
-if grep -qE 'Could not (find|resolve|GET|HEAD|download)|Connection reset|Read timed out|connect timed out|502 Bad Gateway|503 Service|504 Gateway' "$LOG"; then
+# THE SAME VOCABULARY AS THE SCRIPT THAT RETRIES (2026-12-25). gradle-retry.sh decides "transient" from its own
+# list, which also knows "could not resolve plugin artifact", "was not found in any of the following sources" and
+# "Premature end of Content-Length". A failure matching only one of those is retried four times and exits 75
+# there, and here it matched nothing and read as UNCLASSIFIED - two classifiers, two vocabularies, and the one a
+# person reads is the smaller. Run 51787611157 is the case: the retry script said "still failing after 4
+# attempt(s) on a transient repository failure" and this said it did not recognise the failure.
+if grep -qE 'Could not (find|resolve|GET|HEAD|download)|could not resolve plugin artifact|was not found in any of the following sources|Connection reset|Read timed out|connect timed out|Premature end of Content-Length|502 Bad Gateway|503 Service|504 Gateway' "$LOG"; then
   say "INFRASTRUCTURE: a REPOSITORY failure, not your code.
   Check whether the OTHER job in this same run resolved the same classpath --
   if it did, this is a flake and re-running the failed job is the fix.
