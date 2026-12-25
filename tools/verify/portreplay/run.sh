@@ -77,6 +77,8 @@ echo "1/2  compiling the port's window (kotlinc)"
     "$APP/SharedTables.kt" \
     "$APP/SharedSentences.kt" \
     "$APP/WindowedDetector.kt" \
+    "$APP/Detection.kt" \
+    "$APP/FamilySelection.kt" \
     "$ROOT/tools/verify/replay/stub/RecordedCld2.kt" \
     "$APP/CharactersData.kt" \
     "$HERE/PortCheck.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
