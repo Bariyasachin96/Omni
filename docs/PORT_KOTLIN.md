@@ -186,3 +186,41 @@ allowed only in the direction of that removal.
 The one approximate check left is the family fallback in the C++ core
 (`codePoint >= 2304 && codePoint <= 2431`, with U+0933 carved out for Marathi).
 It stays until that path is ported, and the table is what it should read then.
+
+## The removal commit: what goes with the C++ (2026-12-25)
+
+The flip puts the service on the port. The commit after it deletes the C++ those
+five call sites used to reach - `processDirect`, `detectWindowOrSpans`,
+`nativeFoldAndDetect`, their `registerNatives` entries and the Kotlin declarations
+- and it deletes four harness stubs and one C++ harness with them, in the same
+commit, because a stub or a replay that outlives the code it stood in for measures
+a fiction.
+
+**The four harness stubs.** `oldnew`, `readers`, `invert` and `speakpipe` lift
+functions that now call `PortDirect`, so each carries a stub of it. Measured on
+this tree, not assumed: `readers` reaches the seam 532,228 times through
+`foldAndSpans`, `oldnew` 10,400 times through `windowed` and 64 through
+`foldAndSpans`, and **`invert` and `speakpipe` never reach it at all** - they lift
+`onSynthesizeTextImpl` but exercise the speak path, not the detector. So those two
+are compile-only stubs, and their counters print zero every run to say so. When
+the C++ goes, all four go; `oldnew` and `readers` then answer from the port, which
+is the comparison worth having.
+
+**`tools/verify/replay`.** It is a C++ harness whose subject IS the native path:
+its corpus records what the C++ printed and its gate compares the C++ against that.
+After the deletion it would compile a wrapper around nothing, and repointing it at
+the Kotlin would make a second, worse `portreplay` - the port's own windows already
+compare against the same recorded answers, one window at a time. So `replay` goes
+with the C++ in the removal commit, and its message says so.
+
+**What then covers the call sites, and what does not.** `portreplay` measures the
+port's functions - `processDirect`, `processDirectOff`, `detectWindowed`,
+`chunksSpansFlat`, `spansFlat` - but it does NOT drive
+`onSynthesizeTextImpl`: it calls those functions directly, so the wiring that the
+flip adds is not covered by any harness. That wiring is covered by two other
+things, and they are named here so nobody reads `speakpipe lifts
+onSynthesizeTextImpl` as coverage of it: the app compile proves the shapes, and the
+build before the removal has to show the three "PORT … answered" lines and zero
+"PORT FALLBACK" lines in the log of a real session. If a later change ever makes a
+harness drive the service's detection path end to end, that harness becomes the
+third - and until then this paragraph is the record that the third does not exist.
