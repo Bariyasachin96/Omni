@@ -24,7 +24,7 @@ REF="$HERE/reference/state.txt"
 INC="-I$CPP/cld2_src/public -I$CPP/cld2_src/internal -I$CPP -I$ROOT/tools/pgo -I$JAVA_HOME/include -I$JAVA_HOME/include/linux"
 rm -rf "$WORK"; mkdir -p "$WORK/obj" "$(dirname "$REF")"
 
-echo "1/3  the fake JNI's throw slot (g++)"
+echo "1/4  the fake JNI's throw slot (g++)"
 g++ -std=c++17 -O1 -I"$ROOT/tools/pgo" -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
     -o "$WORK/throwcheck" "$HERE/cpp/throwcheck.cpp"
 "$WORK/throwcheck"
@@ -34,7 +34,7 @@ g++ -std=c++17 -O1 -I"$ROOT/tools/pgo" -I"$JAVA_HOME/include" -I"$JAVA_HOME/incl
 # report exactly three failures. Without it the slot's proof is a claim that it
 # would have failed if it were wrong.
 if [ "${EV_NEG:-0}" = 1 ]; then
-  echo "2/3  EV_NEG: the same check with ThrowNew's class assignment removed"
+  echo "2/4  EV_NEG: the same check with ThrowNew's class assignment removed"
   mkdir -p "$WORK/broken"
   sed 's/thrownClass = lastClassName.empty() ? std::string("java\/lang\/Throwable") : lastClassName;/thrownClass = "";/' \
       "$ROOT/tools/pgo/fakejni.h" > "$WORK/broken/fakejni.h"
@@ -53,7 +53,7 @@ if [ "${EV_NEG:-0}" = 1 ]; then
   echo "ok    throwcheck NEG       four failures when the class is not recorded"
 fi
 
-echo "3/3  the four setters' state, from the core"
+echo "3/4  the four setters' state, from the core"
 python3 "$ROOT/tools/verify/latency/sources.py" "$CPP" | grep -v tts_engine_core > "$WORK/sources.txt"
 xargs -P 8 -I{} sh -c "g++ -std=c++17 -O1 -w -c {} -o $WORK/obj/\$(basename {}).o $INC" < "$WORK/sources.txt"
 g++ -std=c++17 -O1 -c "$HERE/cpp/dump.cpp" -o "$WORK/obj/dump.o" $INC
@@ -80,9 +80,43 @@ else
   fi
 fi
 echo "     $CASES cases, $LINES lines, $DIFFER differing"
-if [ "$DIFFER" = 0 ]; then
-  echo "HARNESS VERDICT: PASS setters cases=$CASES lines=$LINES differ=0"
+
+echo "4/4  the port's state, in the same format (kotlinc)"
+KOTLINC=${KOTLINC:-kotlinc}
+APP="$CPP/../java/com/sachinbaria/easyvoice"
+if [ "${EV_NEG:-0}" = 1 ]; then
+  # THE PORT HALF CAN FAIL TOO. setIsoMap MERGES; the break makes it replace, which
+  # is the guess a port would make from the name. The comparison must catch it.
+  mkdir -p "$WORK/portsrc"
+  sed 's/val next = HashMap(iso2to3)/val next = HashMap<String, String>()/' \
+      "$APP/EngineSettings.kt" > "$WORK/portsrc/EngineSettings.kt"
+  if cmp -s "$APP/EngineSettings.kt" "$WORK/portsrc/EngineSettings.kt"; then
+    echo "FAIL  the port break did not apply"; exit 1
+  fi
+  APPSRC="$WORK/portsrc/EngineSettings.kt"
 else
-  echo "HARNESS VERDICT: FAIL setters cases=$CASES lines=$LINES differ=$DIFFER"
+  APPSRC="$APP/EngineSettings.kt"
+fi
+"$KOTLINC" -Werror -include-runtime -d "$WORK/dump.jar" \
+    "$APPSRC" "$APP/ScriptHints.kt" "$APP/HintTables.kt" "$APP/Detectors.kt" "$APP/Cld2Bridge.kt" \
+    "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Dump.kt"
+java -jar "$WORK/dump.jar" > "$WORK/port.txt" 2>&1
+PORTDIFF=$(diff "$WORK/state.txt" "$WORK/port.txt" | grep -c '^[<>]' || true)
+if [ "${EV_NEG:-0}" = 1 ]; then
+  if [ "$PORTDIFF" = 0 ]; then
+    echo "FAIL  the broken port PASSED -- the comparison cannot fail"; exit 1
+  fi
+  echo "ok    setters NEG          a port that replaces the iso map instead of merging differs in $PORTDIFF line(s)"
+  exit 0
+fi
+if [ "$PORTDIFF" != 0 ]; then
+  echo "     the port differs from the core in $PORTDIFF lines; first:"
+  diff "$WORK/state.txt" "$WORK/port.txt" | head -8 | sed 's/^/       /'
+fi
+echo "     port: $PORTDIFF differing"
+if [ "$DIFFER" = 0 ] && [ "$PORTDIFF" = 0 ]; then
+  echo "HARNESS VERDICT: PASS setters cases=$CASES lines=$LINES differ=0 portdiff=0"
+else
+  echo "HARNESS VERDICT: FAIL setters cases=$CASES lines=$LINES differ=$DIFFER portdiff=$PORTDIFF"
   exit 1
 fi
