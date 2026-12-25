@@ -203,7 +203,15 @@ class PortWiringTest {
         // dropped, the test would skip instead of going red, and the gate would go green by skipping exactly
         // when the thing is broken. So it keys on the device: an engine that is not this app, and the
         // platform's own answer about English. Neither is anything the app decides.
-        val realEngines = TextToSpeech.getEngines(context).orEmpty().filter { it.name != context.packageName }
+        // ENUMERATED THROUGH THE PACKAGE MANAGER, NOT TextToSpeech.getEngines: that method does not resolve
+        // against this app's compile SDK (app compiles, run 51799932914: "Unresolved reference 'getEngines'"),
+        // and the intent query is the documented way to ask the same question on every API level.
+        val realEngines = context.packageManager.queryIntentServices(
+            android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),
+            android.content.pm.PackageManager.MATCH_ALL).orEmpty()
+            .mapNotNull { it.serviceInfo?.packageName }
+            .filter { it != context.packageName }
+            .distinct()
         // Read BEFORE any shutdown: a client that has been shut down does not answer this, and a skip whose
         // message threw would be a skip with no reason.
         val englishAnswer = tts.isLanguageAvailable(Locale.ENGLISH)
