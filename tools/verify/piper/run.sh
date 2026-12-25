@@ -61,7 +61,13 @@ fi
 CONFIGS=${PIPER_CONFIGS:-$CACHE/piper-configs}
 if [ -z "${PIPER_CONFIGS:-}" ]; then
   mkdir -p "$CONFIGS"
-  [ -s "$CACHE/piper-voices.json" ] || curl -sfL -m 120 -o "$CACHE/piper-voices.json" "$BASE/voices.json"
+  # THE SAME RETRIES ITS SIBLINGS HAVE, AND A PARTIAL FILE IS NOT A CACHE (2026-12-25). A bare fetch failed the whole run on
+  # a blip (voicecatalogue, run 51734530333), and a fetch that fails halfway leaves a truncated file that the next run's
+  # [ -s ] trusts. Both are fixed here and below: retry the pinned artifact, and delete what a failed attempt left.
+  [ -s "$CACHE/piper-voices.json" ] || {
+    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 120 -o "$CACHE/piper-voices.json" "$BASE/voices.json" \
+      || { rm -f "$CACHE/piper-voices.json"; echo "could not fetch piper voices.json"; exit 1; }
+  }
   python3 -I - "$CACHE/piper-voices.json" "$CONFIGS" "$BASE" <<'PYEOF'
 import json, os, subprocess, sys
 voices, dest, base = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
@@ -212,8 +218,10 @@ fi
 run_app level
 SPLITPY="$WORK/split_voice_for_streaming.py"
 PIPER1=6aacdbc98eda4b1cb81d960bef7c7fae710b13fd
-[ -s "$CACHE/split_voice_for_streaming-$PIPER1.py" ] ||
-  curl -sfL -m 60 -o "$CACHE/split_voice_for_streaming-$PIPER1.py" "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/$PIPER1/src/piper/split_voice_for_streaming.py"
+[ -s "$CACHE/split_voice_for_streaming-$PIPER1.py" ] || {
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 60 -o "$CACHE/split_voice_for_streaming-$PIPER1.py" "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/$PIPER1/src/piper/split_voice_for_streaming.py" \
+    || { rm -f "$CACHE/split_voice_for_streaming-$PIPER1.py"; echo "could not fetch the piper split script"; exit 1; }
+}
 cp "$CACHE/split_voice_for_streaming-$PIPER1.py" "$SPLITPY"
 # ONNX IS SECTION 3'S, AND ITS ABSENCE IS SAID OUT LOUD (2026-12-24). This used to be
 # `"$(dirname "$PY")/pip" install -q onnx`, which is the pip of a venv only by assumption: a PIPER_PY from
