@@ -13,7 +13,7 @@ import java.io.File
 //   * after every waiting write, every queued write before it is in the file;
 //   * the main thread's cost of a save: waited for vs queued.
 class Context
-object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) { } }
+object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) { }; fun shape(text: CharSequence?): String = "" }
 lateinit var store: DataStore<Preferences>
 val Context.settingsStore: DataStore<Preferences> get() = store
 val Context.applicationContext: Context get() = this

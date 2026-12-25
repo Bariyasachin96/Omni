@@ -9,6 +9,7 @@ fun <T> Any.getSystemService(): T? = null
 // The lifted function logs its own cost (J-24's diagnostic); the harness needs the
 // logger's shape, and nothing else of it.
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     inline fun debug(tag: String, msg: () -> String) { }
     // THE FOREGROUND READ LOGS AT INFO NOW (2026-12-23), because debug never reaches logcat and

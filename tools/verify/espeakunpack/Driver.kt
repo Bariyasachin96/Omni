@@ -22,6 +22,7 @@ private var espeakVoiceSet: String? = null
 // The app's logger, printing instead of writing a file: every logging line the install
 // path has stays where the app has it.
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "PiperEngine"
     fun debug(tag: String, message: () -> String) { println("  app log: " + message()) }
     fun error(tag: String, message: String) { println("  app log: " + message) }

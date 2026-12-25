@@ -6,9 +6,11 @@
     is whatever the platform happens to default to, which is not the same thing
     as a decision.
 
-    WHAT IS EXCLUDED, AND WHY ONLY THIS. The Piper eSpeak data below is the only
-    thing left: the log file this file used to exclude with it went with the
-    logging (owner, 2026-12-24), so filesDir/logs no longer exists to carry.
+    WHAT IS EXCLUDED, AND WHY ONLY THIS. filesDir/logs holds easy_voice.log and
+    its three rotations, the diagnostic file the owner shares when reporting a
+    bug, up to 2 MB each. It describes the phone it was written on, so carrying
+    it to a new phone would move stale evidence and nothing else. Excluded from
+    both paths.
 
     EVERYTHING ELSE IS DELIBERATELY LEFT ALONE. The language list, the per
     language voice, speed, pitch and volume, the mode and the Advanced flags are
@@ -29,9 +31,11 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="logs" />
         <exclude domain="file" path="piper/espeak" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="logs" />
         <exclude domain="file" path="piper/espeak" />
     </device-transfer>
 </data-extraction-rules>

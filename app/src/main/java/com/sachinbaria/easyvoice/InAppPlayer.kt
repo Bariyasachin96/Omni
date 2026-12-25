@@ -186,6 +186,22 @@ class InAppPlayer(threadName: String,
         // which grows exactly as `waiting` does -- a chunk's whole sound, while
         // the play thread is busy in a blocking write.
         queued(pcm.size.toLong())
+        // The producer's side of the trace: when this piece arrived, and the gap
+        // since the one before it. Read on the playing ORDER, not on `playing`:
+        // this is the synthesis thread and only a volatile read is safe here.
+        val tr = trace
+        if (tr != null && item.order == playingOrder) {
+            val now = nowNs()
+            if (tr.t0 == 0L) tr.t0 = now
+            else {
+                val gap = now - tr.lastArrivalNs
+                if (gap > tr.gapMaxNs) tr.gapMaxNs = gap
+                if (gap > bufferNsOf(tr)) tr.gapsOverBuffer++
+            }
+            tr.lastArrivalNs = now
+            tr.pieces++
+            tr.samples += pcm.size
+        }
         playHandler.post { sound(item, rate, pcm) }
     }
 
@@ -308,10 +324,53 @@ class InAppPlayer(threadName: String,
     private var playBase = 0
     private var playFrames = 0
 
+    // WHO IS LATE, IN ONE PLACE (2026-12-23; owner: "buffer ke saath kuch tareeka
+    // hoga, dhang se dekho"). Two buffer sizes were measured on the same boot and
+    // both ran dry identically, so the size is not the variable: the question is
+    // who does not write in time. Three things answer it and they only answer
+    // together, so one record per chunk holds all three:
+    //   - the producer's gaps: when each piece of sound arrived from the synthesis
+    //     thread, and how many gaps were longer than the track's own buffer;
+    //   - the writer's own blocking: how long AudioTrack.write took, because a
+    //     writer stuck inside a write is a writer not feeding the track;
+    //   - the track's own underrun count, sampled at every write, with the moment
+    //     it rose.
+    // A STARVATION WINDOW is where they meet: a write that begins after the track
+    // has already played everything written to it. The track was empty, and the two
+    // numbers that say why are the producer gap before that write (the producer was
+    // late) and the time spent inside the previous write (the writer was). Nothing
+    // here changes what is played or when; it is one log line per chunk.
+    private class Trace(val rate: Int, val capFrames: Int, val underrunsAtStart: Int, val sinceMarkerNs: Long) {
+        var t0 = 0L
+        @Volatile var pieces = 0
+        @Volatile var samples = 0L
+        @Volatile var lastArrivalNs = 0L
+        @Volatile var gapMaxNs = 0L
+        @Volatile var gapsOverBuffer = 0
+        var writeNs = 0L
+        var writeMaxNs = 0L
+        var starvedWindows = 0
+        var starvedNs = 0L
+        var starvedMaxNs = 0L
+        var dispatchMaxNs = 0L
+        var underruns = 0
+        var firstUnderrunAtNs = -1L
+        var lastWriteEndNs = 0L
+    }
+    @Volatile private var trace: Trace? = null
+    // When the last chunk's end marker was reached (the play thread).
+    private var lastMarkerNs = 0L
+    // One clock, so a harness can drive it: tools/verify/inappplayer replaces this
+    // line with its own virtual clock, which is how the trace is proven to count
+    // what it says it counts.
+    private fun nowNs(): Long = System.nanoTime()
+    private fun bufferNsOf(tr: Trace): Long = if (tr.rate > 0) tr.capFrames.toLong() * 1_000_000_000L / tr.rate else 0L
+    private fun msOf(ns: Long): String = (ns / 1_000_000L).toString() + " ms"
     private var marked: Item? = null
 
     private val markerListener = object : AudioTrack.OnPlaybackPositionUpdateListener {
         override fun onMarkerReached(t: AudioTrack?) {
+            lastMarkerNs = nowNs()
             val done = marked ?: return
             marked = null
             if (playing === done) playing = null
@@ -325,6 +384,11 @@ class InAppPlayer(threadName: String,
         if (dead(item)) { queued(-pcm.size.toLong()); forget(item); flushIfDead(); return }
         if (item in broken) { queued(-pcm.size.toLong()); return }
         if (playing === item) {
+            val tr = trace
+            if (tr != null && tr.lastArrivalNs != 0L) {
+                val d = nowNs() - tr.lastArrivalNs
+                if (d > tr.dispatchMaxNs) tr.dispatchMaxNs = d
+            }
             // Written now: no longer held (the track's own buffer holds it).
             write(item, pcm)
             queued(-pcm.size.toLong())
@@ -352,6 +416,7 @@ class InAppPlayer(threadName: String,
         // engine (the service's hand-over), from its start, and must not be
         // heard under it.
         if (playing === item) dropTrackContent()
+        reportTrace("failed")
         forget(item)
         item.listener.onError(item.id, code)
         startNext()
@@ -418,6 +483,11 @@ class InAppPlayer(threadName: String,
         try {
             val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val minFrames = minBytes / 2
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "track " + rate + " Hz: platform minimum " + minBytes + " bytes (" + minFrames + " frames, " +
+                (if (minBytes > 0) minFrames.toLong() * 1000L / rate else -1L) + " ms); asked " +
+                bufferFrames(rate) + " frames (" + BUFFER_FLOOR_MS + " ms floor); the track holds " +
+                made.bufferCapacityInFrames + " frames (" + made.bufferCapacityInFrames.toLong() * 1000L / rate + " ms)")
         } catch (_: Throwable) {}
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try { startThreshold31(made, startThresholdFrames(rate)) } catch (_: Throwable) {}
@@ -490,6 +560,7 @@ class InAppPlayer(threadName: String,
             // A device that refuses the combination keeps the rate it was given
             // (trackFor's setPlaybackRate) and no pitch or speed change, which
             // is the state before this call rather than a wrong pitch.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice rate/pitch/speed: " + ex.toString())
         }
     }
 
@@ -497,6 +568,7 @@ class InAppPlayer(threadName: String,
     // was stopped and flushed). False when it could not, its error already told.
     private fun begin(item: Item, rate: Int): Boolean {
         try {
+            val trackStart = nowNs()
             val t = trackFor(rate, item.attributes)
             synchronized(trackLock) {
                 if (dead(item)) return false
@@ -508,12 +580,15 @@ class InAppPlayer(threadName: String,
             playing = item
             playBase = t.playbackHeadPosition
             playFrames = 0
+            trace = Trace(rate, t.bufferCapacityInFrames, t.underrunCount,
+                if (lastMarkerNs != 0L) nowNs() - lastMarkerNs else -1L)
             item.listener.onStart(item.id)
             return true
         } catch (ex: Throwable) {
             if (dead(item)) return false
             // Not stop(order): the utterance goes on (the chunk is retried on
             // another engine, and a later chunk may be this engine's again).
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
             dropTrackContent()
             broken.add(item)
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
@@ -523,19 +598,51 @@ class InAppPlayer(threadName: String,
 
     private fun write(item: Item, pcm: ShortArray) {
         val t = track ?: return
+        val tr = trace
         try {
             var offset = 0
             val piece = (trackRate / 10).coerceAtLeast(256)
+            // Read BEFORE anything else touches the track: a real track raises this
+            // count from the mixer's own thread at the moment it starves, and the
+            // starvation check below asks the track for its head position.
+            var underrunsSeen = if (tr != null) t.underrunCount else 0
+            // A WRITE THAT BEGINS ON AN EMPTY TRACK IS THE STARVATION ITSELF: the
+            // head has already played everything written to this item, so the track
+            // had nothing while the app was not writing to it. How long it was
+            // empty, and who was late, is the gap since the previous write returned.
+            if (tr != null && playFrames > 0 && t.playbackHeadPosition - playBase >= playFrames) {
+                val now = nowNs()
+                tr.starvedWindows++
+                val d = if (tr.lastWriteEndNs != 0L) now - tr.lastWriteEndNs else 0L
+                tr.starvedNs += d
+                if (d > tr.starvedMaxNs) tr.starvedMaxNs = d
+            }
             while (offset < pcm.size) {
                 if (dead(item)) { flushIfDead(); return }
+                val w0 = nowNs()
                 val n = t.write(pcm, offset, minOf(piece, pcm.size - offset))
+                if (n < 0) EasyVoiceLogger.error(EasyVoiceLogger.TAG, "AudioTrack.write returned " + n + " at " + trackRate + " Hz")
+                if (tr != null) {
+                    val w1 = nowNs()
+                    val d = w1 - w0
+                    tr.writeNs += d
+                    if (d > tr.writeMaxNs) tr.writeMaxNs = d
+                    val u = t.underrunCount
+                    if (u > underrunsSeen) {
+                        tr.underruns += u - underrunsSeen
+                        if (tr.firstUnderrunAtNs < 0 && tr.t0 != 0L) tr.firstUnderrunAtNs = w1 - tr.t0
+                        underrunsSeen = u
+                    }
+                }
                 if (n < 0) throw IllegalStateException("AudioTrack.write = " + n)
                 if (n == 0 && dead(item)) { flushIfDead(); return }
                 offset += n
                 playFrames += n
             }
+            if (tr != null) tr.lastWriteEndNs = nowNs()
         } catch (ex: Throwable) {
             if (dead(item)) return
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback: " + ex.toString())
             dropTrackContent()
             broken.add(item)
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
@@ -547,6 +654,7 @@ class InAppPlayer(threadName: String,
         val t = track
         if (t == null || playFrames == 0) {
             playing = null
+            reportTrace("ended")
             item.listener.onDone(item.id)
             startNext()
             return
@@ -579,9 +687,27 @@ class InAppPlayer(threadName: String,
             t.notificationMarkerPosition = playBase + playFrames
         } catch (ex: Throwable) {
             if (dead(item)) return
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voice playback end: " + ex.toString())
             dropTrackContent()
             item.listener.onError(item.id, TextToSpeech.ERROR_SYNTHESIS)
         }
+        reportTrace("ended")
+    }
+
+    // ONE LINE PER CHUNK, in the log the owner can send: every number above, so a
+    // run can say who was late instead of a buffer size being guessed at.
+    private fun reportTrace(why: String) {
+        val tr = trace ?: return
+        trace = null
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+            "playback " + why + ": " + tr.rate + " Hz, buffer " + msOf(bufferNsOf(tr)) +
+            " (" + tr.capFrames + " frames); pieces " + tr.pieces + ", samples " + tr.samples +
+            "; producer gap max " + msOf(tr.gapMaxNs) + " (" + tr.gapsOverBuffer + " over the buffer)" +
+            "; write blocked " + msOf(tr.writeNs) + ", max " + msOf(tr.writeMaxNs) +
+            "; starved " + tr.starvedWindows + " windows, " + msOf(tr.starvedNs) + ", max " + msOf(tr.starvedMaxNs) +
+            "; dispatch max " + msOf(tr.dispatchMaxNs) +
+            "; underruns +" + tr.underruns + (if (tr.firstUnderrunAtNs >= 0) " first at " + msOf(tr.firstUnderrunAtNs) else "") +
+            (if (tr.sinceMarkerNs >= 0) "; " + msOf(tr.sinceMarkerNs) + " after the last chunk's end" else ""))
     }
 
     // On the play thread: whatever a stopped or taken-back chunk left on the

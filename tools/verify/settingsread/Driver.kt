@@ -25,6 +25,7 @@ import java.io.IOException
 // only carries the store, and the logger.
 class Context(val store: DataStore<Preferences>)
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
     fun error(tag: String, msg: String) { synchronized(errors) { errors.add(msg) } }

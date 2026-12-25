@@ -14,6 +14,7 @@
 import java.util.Locale
 
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     @Volatile var loggingOn = false
     inline fun debug(tag: String, msg: () -> String) { if (loggingOn) msg() }

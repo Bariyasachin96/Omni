@@ -13,6 +13,7 @@ object EasyVoiceTtsService {
 }
 
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     val lines = ArrayList<String>()
     fun error(t: String, m: String) { lines.add(m) }

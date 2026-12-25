@@ -39,13 +39,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -119,10 +119,12 @@ class MainActivity : EvActivity() {
         val permission = android.Manifest.permission.POST_NOTIFICATIONS
         try { notificationPermissionLauncher.launch(permission) } catch (_: Exception) {}
     }
-    // THE RESULT IS NOTHING TO ACT ON ANY MORE: both branches only wrote a log line
-    // (granted, or refused). The launcher stays because the request is still made and
-    // the contract needs a callback; what it did with the answer was the logging.
-    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            EasyVoiceLogger.debug("TTS") { "Notification permission granted" }
+        } else {
+            EasyVoiceLogger.debug("TTS") { "Notification permission denied" }
+        }
     }
     private fun isRequiredLanguage(iso3: String): Boolean =
         LangStore.requiredLangs(modeIntOf(LangStore.readingMode()),

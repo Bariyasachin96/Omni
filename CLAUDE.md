@@ -1,3 +1,36 @@
+# LOGGING IS BACK, AND THE TRACE LAYER IS NOT (REVERSAL, 2026-12-25)
+
+Owner, 2026-12-25 (message 249167813): turn the log switch back on so he can send logs -
+"exactly like the earlier log, the one we did when we did the whole thing" - so he can
+share it, or copy it, or clear it.
+
+WHAT THIS REVERSES: the 2026-12-24 entry below. Its owner quotes are history and stay,
+because they record why the app behaves as it does; the rule they stated does not hold
+any more, and nobody may re-apply "no logging" on the strength of them.
+
+WHAT CAME BACK: `EasyVoiceLogger` and its file, rotation, Share and Clear path, plus a
+new Copy; the Advanced tab's logging switch with its Share/Copy/Clear row and the
+`logging_enabled` preference; the state snapshot the switch writes when it is turned on
+(`logStateNow`); the FileProvider that exists only for Share logs; invariant #14; and
+`tools/verify/logger`, which proves the file's bytes against a reference writer.
+
+WHAT DID NOT COME BACK, and must not be read back in:
+- The `trace` package, `SynthTrace` and `EasyVoiceApp`. The per-screen, per-switch and
+  environment tracing was the 2026-12-24 work, and it is the thing the owner killed. If
+  he ever wants those lines, that is a separate piece and he will ask for it in those
+  words.
+- Every branch that read the logging flag to choose a different program: the language
+  memo (`runLangMemo`), speakpipe's prefetch walk, and the engine's first-sound stamp. A
+  logged run is the same program as a shipped one, and that stays true.
+- The text being spoken. The old log printed it at fourteen call sites; those now print
+  `EasyVoiceLogger.shape(...)` - characters, words, script - instead. He is blind, the
+  text is his messages and his screen read aloud, and this file is one he sends to
+  someone else.
+
+IT IS OFF BY DEFAULT, and that is not a loss: the preference defaults false, the switch
+is one tab away on the Advanced screen, and turning it on writes the build and every
+engine's state, so a log switched on after a problem began still says what it was.
+
 # LOGGING AND TRACING ARE GONE (2026-12-24)
 
 Owner, verbatim: "I don't think we need logging for now. Whatever extra trace and

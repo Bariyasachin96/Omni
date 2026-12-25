@@ -44,6 +44,7 @@ STUBS = '''
     val log = ArrayList<String>()
     class DetectedRun(val lang: String, val latin: Boolean, val text: String)
     object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
         const val TAG = "t"
         var sink: ArrayList<String>? = null
         fun isLoggingEnabled() = true

@@ -15,6 +15,7 @@ class EngineService(val pkg: String, val system: Boolean, val priority: Int)
 const val GOOGLE_NAMESPACE = "com.google."
 object BuildConfig { const val APPLICATION_ID = "com.sachinbaria.easyvoice" }
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     var errors = 0
     fun error(t: String, m: String) { errors++ }

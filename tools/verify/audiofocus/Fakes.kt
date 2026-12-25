@@ -206,6 +206,7 @@ class AudioManager {
 }
 
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
     fun error(tag: String, msg: String) { errors.add(msg) }

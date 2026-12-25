@@ -121,7 +121,9 @@ object Announcements {
             // Kept only if the switch still says the same: a later change of mind
             // has its own call, which records its own result, whichever ends last.
             if (LangStore.announcementsWanted(app) == want) LangStore.setAnnouncementsApplied(app, state)
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcements: " + (if (want) "joined" else "left") + " the topic (" + why + ")" }
         } catch (ex: Exception) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcements: the topic could not be " + (if (want) "joined" else "left") + " (" + why + "), tried again at the next start: " + ex)
         } finally {
             if (applying == want) applying = null
         }
@@ -177,11 +179,13 @@ object Announcements {
     @JvmStatic
     fun show(ctx: Context, data: Map<String, String>, messageId: String?) {
         if (!LangStore.announcementsWanted(ctx)) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement not shown: announcements are switched off" }
             return
         }
         val title = data["title"]?.trim().orEmpty()
         val body = data["body"]?.trim().orEmpty()
         if (title.isEmpty() && body.isEmpty()) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcement not shown: it has no title and no text")
             return
         }
         // From Android 13 a notification needs POST_NOTIFICATIONS (asked once when
@@ -189,6 +193,7 @@ object Announcements {
         // permission, and a user who blocked notifications gets none either way.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Announcement not shown: notifications are not allowed for Easy Voice")
             return
         }
         val manager = NotificationManagerCompat.from(ctx)
@@ -228,5 +233,6 @@ object Announcements {
             .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .build()
         manager.notify(NOTIFICATION_TAG, id, notification)
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Announcement shown: " + shownTitle }
     }
 }

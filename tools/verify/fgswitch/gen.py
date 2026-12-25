@@ -33,6 +33,11 @@ def fun(text, name):
 text = open(svc, encoding="utf-8").read()
 default = fun(text, "notificationDefaultOn")
 start = fun(text, "startForegroundIfPossible")
+# THE LOG LINE THE START WRITES WHEN THE NOTIFICATION IS OFF (2026-12-25): the app
+# asks notificationsShown() before saying so, and a lifted function that calls a
+# member which is not lifted does not compile. So the helper is lifted with it, and
+# the Driver stubs the platform call underneath (NotificationManagerCompat).
+shown = fun(text, "notificationsShown")
 note = fun(text, "noteForegroundRefused")
 
 # EV_NEG=nodefault: the default the app shipped before 2026-12-24, OFF on every
@@ -51,7 +56,7 @@ with open(out, "w", encoding="utf-8") as f:
     f.write("    fun isForegroundActive(): Boolean = foregroundStarted\n")
     f.write("    fun createNotificationChannel() {}\n")
     f.write("    fun buildNotification(): Any = Any()\n")
-    for body in (start, note, default):
+    for body in (start, shown, note, default):
         f.write("\n".join("    " + l for l in body.split("\n")) + "\n")
     f.write("}\n")
     f.write(drv)

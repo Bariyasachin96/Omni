@@ -103,6 +103,7 @@ fun checkLevel() {
 // compile error here rather than a silent mismatch. This is the one fake in the file, and it is a fake
 // because the real thing is Android.
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     inline fun debug(tag: String, msg: () -> String) { }
     fun info(tag: String, msg: String) { }

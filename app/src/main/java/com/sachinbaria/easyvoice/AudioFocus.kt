@@ -211,10 +211,14 @@ class AudioFocus(
         val granted = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) request26(am) else requestLegacy(am)
         } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
             false
         }
         asked = true
         held = granted
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+            "audio focus: " + (if (granted) "granted" else "not granted") + " for the app's own sound"
+        }
         return granted
     }
 
@@ -259,6 +263,7 @@ class AudioFocus(
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) abandon26(am) else abandonLegacy(am)
         } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "audio focus: " + ex.toString())
         }
     }
 

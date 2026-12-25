@@ -14,7 +14,7 @@ STUBS = '''
     var quickCharacterFlag = false
     var fold: Array<String> = arrayOf("")
     class DetectedRun(val lang: String, val latin: Boolean, val text: String)
-    object EasyVoiceLogger { const val TAG = "t"; fun error(tag: String, m: String) {} }
+    object EasyVoiceLogger { const val TAG = "t"; fun error(tag: String, m: String) {}; fun shape(text: CharSequence?): String = "" }
     fun nativeFoldAndDetect(text: String, q: Boolean): Array<String> = fold
 '''
 # isLatinCommonInherited is no longer lifted (2026-12-24): the app's alias is gone and the lifted code names

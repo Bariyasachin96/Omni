@@ -6,6 +6,7 @@
 // Restore state machine, driven through the situations an update produces.
 // The class body below the fakes is lifted verbatim from EasyVoiceTtsService.kt.
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     val lines = ArrayList<String>()
     inline fun debug(tag: String, msg: () -> String) { lines.add(msg()) }

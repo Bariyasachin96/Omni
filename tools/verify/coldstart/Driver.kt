@@ -7,7 +7,7 @@
 @file:Suppress("UNUSED_PARAMETER", "unused")
 object Looper { val main = ThreadLocal.withInitial { false }; fun getMainLooper() = this; val isCurrentThread get() = main.get() }
 object SystemClock { fun uptimeMillis() = System.nanoTime() / 1_000_000 }
-object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {} }
+object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {}; fun shape(text: CharSequence?): String = "" }
 object LangStore { val map = HashMap<String, String>(); fun engineFor(lang: String, mode: Int) = map[lang] ?: "" }
 class FakePrefs { fun toIso3(s: String) = s }
 // the code since 2026-10-08 calls IsoCodes.kt's iso3OfCode; the same identity

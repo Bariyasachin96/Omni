@@ -4,7 +4,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,11 +24,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +42,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ShareCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Material's list row owns the heights, padding and colours.
 //
@@ -232,6 +240,7 @@ fun AdvancedScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val logScope = rememberCoroutineScope()
     // AutoTTS holds this checkbox (c3.k.D0) and re-runs setEnabled(K != 3) when
     // the punctuation mode changes; mirror that instead of deciding once at
     // composition, which left the switch stale after a trip to Mode settings.
@@ -276,6 +285,7 @@ fun AdvancedScreen(
     var punctuationInFlow by remember { mutableStateOf(EasyVoiceTtsService.punctuationInFlowFlag) }
     var smartNumber by remember { mutableStateOf(EasyVoiceTtsService.smartNumberFlag) }
     var groupSize by remember { mutableIntStateOf(EasyVoiceTtsService.smartNumberGroupSize) }
+    var loggingEnabled by remember { mutableStateOf(EasyVoiceLogger.isLoggingEnabled()) }
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             // EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17:
@@ -456,6 +466,85 @@ fun AdvancedScreen(
             OptionGap()
             // Import and Export are gone (owner, 2026-09-17), and on 2026-09-24
             // the unreachable code behind them went too.
+            SettingOption(
+                stringResource(R.string.enable_logging),
+                stringResource(R.string.enable_logging_description),
+                loggingEnabled
+            ) { picked ->
+                loggingEnabled = picked
+                LangStore.persistLogging(context, picked)
+                EasyVoiceLogger.setLoggingEnabled(picked)
+                // The log starts with the build and every engine's state, so a
+                // log switched on after a problem began still says what it was.
+                if (picked) EasyVoiceTtsService.logStateNow()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EvButton(
+                    stringResource(R.string.share_logs),
+                    Modifier.weight(1f),
+                    R.drawable.ic_share,
+                    onClick = { logScope.launch {
+                        // Joining up to four 2 MB files is disk work: off the main
+                        // thread (EasyVoiceLogger.shareFileOrNull).
+                        val logFile = withContext(Dispatchers.IO) { EasyVoiceLogger.shareFileOrNull() }
+                        if (logFile == null) {
+                            Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
+                        } else {
+                            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", logFile)
+                            // ShareCompat.IntentBuilder sets the ClipData and the URI grant.
+                            // createChooserIntent() rather than startChooser(),
+                            // only so the FLAG_ACTIVITY_NEW_TASK this path has
+                            // always carried survives -- startChooser() would
+                            // call startActivity itself with no flags.
+                            val chooser = ShareCompat.IntentBuilder(context)
+                                .setType("text/plain")
+                                .setStream(uri)
+                                .setSubject("Easy Voice Log")
+                                .setChooserTitle("Share Easy Voice Log")
+                                .createChooserIntent()
+                            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(chooser)
+                        }
+                    } }
+                )
+            }
+            // COPY IS SHARE'S TWIN FOR A MESSAGE, NOT A FILE (owner, 2026-12-25: "share it, or copy
+            // it, or clear it"). It puts the same words on the clipboard so he can paste them into a
+            // chat; the last 512 KB of them, with a first line that says so (EasyVoiceLogger.textForCopy).
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EvButton(
+                    stringResource(R.string.copy_logs),
+                    Modifier.weight(1f),
+                    onClick = { logScope.launch {
+                        // Reading and joining up to four 2 MB files is disk work: off the main
+                        // thread, exactly as Share does it.
+                        val text = withContext(Dispatchers.IO) { EasyVoiceLogger.textForCopy() }
+                        if (text == null) {
+                            Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
+                        } else {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            if (clipboard == null) {
+                                Toast.makeText(context, resources.getString(R.string.toast_logs_copy_failed), Toast.LENGTH_SHORT).show()
+                            } else {
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(resources.getString(R.string.copy_logs), text))
+                                Toast.makeText(context, resources.getString(R.string.toast_logs_copied), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } }
+                )
+                // A Toast says it was done (2026-11-21): the button changed
+                // nothing on screen, so a screen reader user heard nothing.
+                EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) {
+                    EasyVoiceLogger.clear()
+                    Toast.makeText(context, resources.getString(R.string.toast_logs_cleared), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 }
