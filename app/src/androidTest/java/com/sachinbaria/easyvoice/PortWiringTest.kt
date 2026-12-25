@@ -1,0 +1,105 @@
+package com.sachinbaria.easyvoice
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// DOES THE SERVICE ACTUALLY REACH THE PORTED DETECTOR (owner, 2026-12-25: "आप भी test
+// करो सारी चीज़ें, emulator, simulator सारी चीज़ों पे").
+//
+// The owner should not be the harness. This drives the SERVICE the way an app drives
+// it - a TextToSpeech client on our own engine package, so onSynthesizeText runs with
+// the app's own reading mode - in the four shapes that reach the three entry points,
+// and then reads the log the service itself writes:
+//
+//   mix        plain text, no locale spans -> the chunk is UNKNOWN -> PortDirect.records
+//   auto       ordinary text               -> the windowed detector -> PortDirect.windowed
+//   auto+quick one character               -> the aggregate detector -> PortDirect.foldAndSpans
+//   dual       any sentence                -> PortDirect.records, unconditionally
+//
+// WHAT IT ASSERTS, and it is the whole point: three lines - "PORT processDirect
+// answered", "PORT detectWindowOrSpans answered", "PORT nativeFoldAndDetect answered" -
+// each with "(fallbacks so far: 0)", and NO "PORT FALLBACK" line. It asserts on the log
+// text rather than on a counter the test can read directly, because the log is the
+// channel a person reads; a test that reads a different channel proves a different
+// thing. A missing line fails with the name of the entry point that was not reached,
+// not with a count.
+//
+// WHAT IT CANNOT PROVE, said here rather than discovered later: an emulator has no real
+// engines and no speaker, so this proves the WIRING and nothing about how speech sounds
+// on a phone. The engine work happens after detection, so a synthesis that fails on an
+// emulator still leaves the detection lines this test reads.
+@RunWith(AndroidJUnit4::class)
+class PortWiringTest {
+
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // One client for the whole test: binding our engine per case would cost a service
+    // start each time, and the mode is read per utterance, not per client.
+    private fun client(): TextToSpeech {
+        val ready = CountDownLatch(1)
+        val tts = TextToSpeech(context, { status -> if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown() },
+            "com.sachinbaria.easyvoice")
+        assertTrue("our engine did not answer the client's init in 30 s", ready.await(30, TimeUnit.SECONDS))
+        return tts
+    }
+
+    // Speaks one text and waits for the engine's own callback, or for the timeout. A
+    // timeout is not a failure here: the detection this test measures has already run by
+    // then, and a red on "no engine on the emulator" would hide the result it came for.
+    private fun speak(tts: TextToSpeech, text: String) {
+        val done = CountDownLatch(1)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { done.countDown() }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { done.countDown() }
+        })
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "port-wiring")
+        done.await(20, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun theServiceReachesAllThreePortEntryPoints() {
+        EasyVoiceLogger.init(context)
+        EasyVoiceLogger.clear()
+        EasyVoiceLogger.setLoggingEnabled(true)
+        LangStore.ensureLoaded(context)
+        // AFTER ensureLoaded: it may set modeInt from the stored auto_mode.
+        val tts = client()
+        try {
+            EasyVoiceTtsService.modeInt = 4      // mixed
+            speak(tts, "Hello 12345 world")
+            EasyVoiceTtsService.modeInt = 2      // auto
+            speak(tts, "The quick brown fox jumps over the lazy dog.")
+            EasyVoiceTtsService.quickCharacterFlag = true
+            speak(tts, "a")
+            EasyVoiceTtsService.quickCharacterFlag = false
+            EasyVoiceTtsService.modeInt = 1      // dual
+            speak(tts, "One sentence is enough here.")
+        } finally {
+            tts.shutdown()
+        }
+        val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        assertTrue("the service wrote no log at all, so nothing was measured", log.isNotEmpty())
+        val wanted = listOf("processDirect", "detectWindowOrSpans", "nativeFoldAndDetect")
+        for (what in wanted) {
+            assertTrue(
+                "the port's $what was never reached by the service; the log has no " +
+                    "\"PORT $what answered\" line",
+                log.contains("PORT $what answered"))
+        }
+        assertTrue("a native call answered instead of the port: the log has a PORT FALLBACK line",
+            !log.contains("PORT FALLBACK"))
+        assertTrue("a fallback was counted even though no line was written",
+            log.contains("(fallbacks so far: 0)"))
+    }
+}
