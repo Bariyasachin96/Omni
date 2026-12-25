@@ -19,14 +19,29 @@
 # MEASURED AT: tools/verify/speakpipe/run.sh's own default (200000 scenarios, old arm 8af0f763), run 51628255596,
 # 2026-12-24. speakpipe's figures scale with the scenario count, so a change to that default invalidates every row
 # below it - re-measure rather than adjust.
-speakpipe	differ	up	9427	ci-health	differences between the old and the new arm over its own 200000 scenarios, each with an explanation attached or not	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
+# SPEAKPIPE MEASURES A PROGRAM WITH A LOGGING SINK INSTALLED, AND THAT IS NOT THE CONFIGURATION THE PHONE SHIPS IN (2026-12-25).
+# Three things a reader of these rows must know, because the numbers are not the player's behaviour on a phone:
+#   (a) these figures are taken with the harness's own sink installed on the logger stand-in, so the app's debug/error lambdas
+#       are evaluated on every line they would otherwise skip;
+#   (b) the app ships with the in-app logging switch OFF, and with no sink the stand-in returns before evaluating the lambda -
+#       so a phone that leaves the switch off runs a different program from the one measured here. Measured, not argued: with
+#       EV_NOSINK=1 the same Driver gives 4165e86a and the restore tree the SAME eight figures (differ=92701 newLonger=6149
+#       startsLater=12527 heldNew=0 anchorMissed=0), while with the sink they differ (9425/8898/16058/8150/26651 against
+#       88372/4613/8324/0/19358);
+#   (c) it cannot be measured any other way today: the race that produces most of these differences fires from a line the app
+#       only emits when a sink is installed. A trigger that does not need a sink is its own piece of work; until it exists this
+#       harness cannot report the shipped configuration at all, and that limit belongs here rather than in someone's memory.
+# A logging switch that changes behaviour is a real finding on its own and it is NOT recorded here: it is named in the commit
+# that re-recorded these rows, and it is owed to the player work.
+#
+speakpipe	differ	up	88372	ci-health	differences between the old and the new arm over its own 200000 scenarios, each with an explanation attached or not	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
 speakpipe	wrongNew	up	0	ci-health	answers the new arm gives that the old arm did not	nothing - a wrong answer on the new arm is red at any number, and 0 is the baseline that keeps it so
-speakpipe	newLonger	up	8899	ci-health	utterances that run longer on the new arm than on the old	the same P1/P2 work; at 0 when no utterance is longer on the new arm
-speakpipe	startsLater	up	16059	ci-health	chunks whose first moment is later on the new arm	the same P1/P2 work; at 0 when no chunk starts later on the new arm
+speakpipe	newLonger	up	4613	ci-health	utterances that run longer on the new arm than on the old	the same P1/P2 work; at 0 when no utterance is longer on the new arm
+speakpipe	startsLater	up	8324	ci-health	chunks whose first moment is later on the new arm	the same P1/P2 work; at 0 when no chunk starts later on the new arm
 speakpipe	startsNew	up	0	ci-health	chunks the new arm starts and the old never did	nothing - a chunk the new arm starts and the old did not is red at any number
-speakpipe	heldNew	up	8150	ci-health	held-utterance cases where the new arm holds something the old did not	P1: the held-utterance case; at 0 when the new arm holds nothing the old did not
+speakpipe	heldNew	up	0	ci-health	held-utterance cases where the new arm holds something the old did not	P1: the held-utterance case. 0 HERE IS A FACT ABOUT THE TRIGGER, NOT AN IMPROVEMENT: with the old text trigger on 4165e86a this figure was 8150, and it reads 0 now because the race fires from a line whose text the restore stopped printing. A rise here is a difference, and it should be read as the race working again before it is read as a regression
 speakpipe	endedEarlyNew	up	0	ci-health	utterances the new arm ends before the old does	nothing - an utterance ended early on the new arm is red at any number
-speakpipe	anchorMissed	up	26651	ci-health	differences the harness could not attach an explanation to	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them
+speakpipe	anchorMissed	up	19358	ci-health	differences the harness could not attach an explanation to	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them. It fell from 26651 with the trigger change for the same reason heldNew did, and for no better one
 # oldnew, measured on run 51632665154 (6245a70b), its own corpus and its pinned old ref.
 oldnew	differ	up	2854	ci-health	texts whose answers differ between the pinned old ref and the tree	triage of the 2854: the differences nobody has read yet, and mine to read
 oldnew	onlyOldLog	up	10354	ci-health	texts that differ only because the pinned old ref still writes the log line	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
