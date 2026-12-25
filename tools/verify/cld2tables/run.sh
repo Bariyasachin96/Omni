@@ -125,7 +125,16 @@ build() {
 variant() {
   local name=$1; shift
   local dir="$WORK/tree-$name"
-  cp -r "$CPP/cld2_src" "$dir"
+  # A SYMLINKED CLONE MUST NOT BECOME THE VARIANT (2026-12-25). `cp -r "$CPP/cld2_src" "$dir"` with a SYMLINKED cld2_src and
+  # a destination that does not exist creates a SYMLINK at $dir, not a copy - so the `rm -f` below deleted five tables out of
+  # the real CLD2 clone, the stubs were written into it, and every later build on that machine compiled a tree missing five
+  # tables. On CI cld2_src is a real directory and none of that happened, which is why it was never seen. Copying the
+  # CONTENTS into a directory that exists is the same thing for a real directory and correct for a symlink, and the check
+  # below refuses to go on if the variant is the clone itself.
+  mkdir -p "$dir"
+  cp -r "$CPP/cld2_src/." "$dir/"
+  [ "$(stat -c %i "$dir")" != "$(stat -c %i "$CPP/cld2_src")" ] \
+    || { echo "the variant tree is the CLD2 clone itself, so the tables below would be deleted out of the clone"; exit 1; }
   local f
   for f in "$@"; do rm -f "$dir/internal/$f"; done
   echo "$dir"
@@ -214,6 +223,11 @@ def rodata(name):
 
 
 base = load("base")
+# A GREEN THAT MEASURED NOTHING (2026-12-25). Every figure the verdict states below counts TEXTS COMPARED, so a corpus that
+# generated nothing would compare nothing and read as "no contradiction". It is refused here instead.
+if not base:
+    print("CANNOT SEE: the corpus produced no texts, so no variant was compared with anything")
+    sys.exit(1)
 # TWO BUILDS OF THE SAME SOURCES, not one file read twice (2026-12-23).
 base2 = load("base2")
 if len(base) != len(base2):
@@ -224,6 +238,13 @@ if base != base2:
 base_rodata = rodata("base")
 rows = []
 for name, expect_change in (("octa", True), ("cjkbi", False), ("cjkcjk", True), ("compact", True)):
+    # BOTH BRANCHES OF THIS CHECK, SHOWN TO FIRE (2026-12-25). The check has two halves - a table documented as load-bearing
+    # that stops changing answers, and a table documented as never hitting that starts - and only the first had ever been
+    # seen to fire. These two switches move one row to the other expectation, so each half can be watched failing through
+    # the comparison it lives in, with no build touched and nothing about the app changed.
+    neg = os.environ.get("EV_NEG", "")
+    if neg == "flip" and name == "octa": expect_change = False
+    if neg == "noflip" and name == "cjkbi": expect_change = True
     other = load(name)
     # A SHORT OUTPUT IS A FAILURE, NOT A SHORTER COMPARISON (2026-12-23): zip()
     # stops at the shorter side, so a variant that answered fewer texts used to
@@ -282,5 +303,11 @@ for name, removed, differing, stat, examples, expect in rows:
     if not expect and differing:
         bad += 1
         print("      ^ CONTRADICTS CMakeLists.txt: this table is documented as never hitting")
+# WHAT THE RUN MEASURED, IN FIGURES, AS THE LAST LINE (2026-12-25). The harness used to end on whatever it printed last -
+# a table row, or a CONTRADICTS line - so a red run's annotation carried a sentence and no count, and a green carried
+# nothing a later run could be held to. `texts` is the number of corpus texts each variant was compared over; the
+# mechanism above reds a figure that RISES, so this row records the count rather than enforcing it.
+print("HARNESS VERDICT: %s cld2tables variants=%d contradicting=%d texts=%d"
+      % ("PASS" if not bad else "FAIL", len(rows), bad, len(base)))
 sys.exit(1 if bad else 0)
 PY
