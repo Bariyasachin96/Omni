@@ -73,6 +73,18 @@ fuzzcore	slow	up	0	ci-health	calls over 250 ms	nothing - a call that slow is red
 langcodes	codes	down	283	ci-health	CLD2 language codes swept from its own codes.txt	a fall means the sweep lost codes, which is a smaller check wearing the same name
 langcodes	benign	down	103	ci-health	codes c3.e.c cannot map, which our side must also refuse	a fall means fewer codes are refused, which is a change to what the tables say
 langcodes	real	up	0	ci-health	codes where the two routes disagree	nothing - a disagreement is red at any number, and EV_NEG=mirror is what keeps this figure honest
+# langstore, measured on this tree 2026-12-25 (its own default: 9200000 cases over 200000 utterances). cases, utterances,
+# idxchecks and apputts are coverage: a fall in any of them is this harness walking less than it claims. differ, idxdiffer,
+# appdiffer and offsends are quality and are red at any number. EV_NEG=noinvalidate moves differ to 6 and idxdiffer to 293577
+# and leaves the coverage figures where they are - and it is what showed that only `differ` used to fail the run.
+langstore	cases	down	9200000	ci-health	cases compared across its walks over the language list	a fall means it walked less of the list than it claims
+langstore	utterances	down	200000	ci-health	utterances replayed through the set builder	a fall means fewer utterances reached the builder
+langstore	differ	up	0	ci-health	cases where the new language store answers differently from the pinned ref	nothing - a difference is red at any number
+langstore	idxchecks	down	6300000	ci-health	language-index lookups against the walks they replaced	a fall means the index stopped being exercised
+langstore	idxdiffer	up	0	ci-health	index lookups that answered differently	nothing - red at any number, and until 2026-12-25 this counter did not fail the run at all
+langstore	apputts	down	200000	ci-health	per-app utterances replayed through the set builder	a fall means the per-app path stopped being walked
+langstore	appdiffer	up	0	ci-health	per-app utterances whose sets or hints were wrong	nothing - red at any number, and until 2026-12-25 this counter did not fail the run either
+langstore	offsends	up	0	ci-health	hints sent on an app-less utterance after an app-less one	nothing - a needless send is red at any number
 # allscripts, measured on this tree 2026-12-25 (its own UCD sample list: 62 living scripts, all 62 checked). `scripts` is the
 # number of living scripts the check EXAMINED, so the figure exists to make "0 wrong" mean something: a fall means the sample
 # list or the detector stopped covering a script, which is a hole and not a smaller job - which is why it is the one row here

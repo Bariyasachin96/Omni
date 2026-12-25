@@ -244,5 +244,15 @@ fun main() {
     println("hints sent " + Svc.hintSends + " times; identical rebuilds " + sameRebuilds + ", of them bumping the version: " + needlessBumps)
     if (needlessBumps != 0) bad++
     println("$cases cases ($utterances utterances, the sets built on $builds of them): " + if (bad == 0) "IDENTICAL" else "$bad DIFFER")
-    kotlin.system.exitProcess(if (bad == 0) 0 else 1)
+    // WHAT WAS COMPARED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the word IDENTICAL or a bare count, so a
+    // red run's annotation could not be quoted or held to a figure. cases, utterances, the index lookups and the per-app
+    // utterances are coverage - a fall in any of them is this harness walking less than it claims - and the three differ
+    // figures are quality, red at any number.
+    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " langstore cases=$cases utterances=$utterances" +
+        " differ=$bad idxchecks=$idxChecks idxdiffer=$idxBad apputts=$appUtterances appdiffer=$appBad offsends=$offSends")
+    // THREE COUNTERS WERE PRINTED AND ONLY ONE OF THEM FAILED THE RUN (2026-12-25). idxBad and appBad are counted and printed
+    // on their own lines, and the exit code only ever looked at bad - so a run with 293577 index differences and bad at 0 would
+    // have exited 0 and read as a pass. EV_NEG=noinvalidate does exactly that: differ=6 but idxdiffer=293577. All three are 0 on
+    // this tree, so requiring all three to be 0 changes nothing today and stops the next difference from going unread.
+    kotlin.system.exitProcess(if (bad == 0 && idxBad == 0 && appBad == 0) 0 else 1)
 }
