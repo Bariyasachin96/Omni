@@ -164,3 +164,12 @@ voicerows	differ	up	0	ci-health	scans where the ref's walk and the tree's lookup
 # EV_NEG=parallel (writes no longer one at a time) moves missing alone (24).
 writequeue	checks	down	2301	ci-health	queued writes checked for landing in the order they were queued	a fall means fewer writes were checked than it claims
 writequeue	missing	up	0	ci-health	queued writes that had not landed when the write behind them did	nothing - a write out of order is red at any number, and EV_NEG=parallel is what keeps this figure honest
+# pipersplitload, measured on this tree 2026-12-25 (its own default: nine checks on the lifted split load). checks is
+# coverage - a fall means fewer of its nine checks ran - and fails is quality, red at any number. EV_NEG=nocloseone
+# (the other session is not closed when one fails) moves fails alone (1) and leaves checks at 9.
+# THESE ROWS COULD NOT EXIST UNTIL 181's FIGURE WAS FIXED (2026-12-25): its FAIL line carried the NAMES of the failed
+# checks in a figure slot ("failed=1+both+sessions+made"), and a name is not a number, so harness-run.sh refused the
+# verdict with "failed is not a number" and this harness could never be a known state. The names live on a
+# HARNESS CASES: line now, and the verdict carries two figures a baseline can compare.
+pipersplitload	checks	down	9	ci-health	checks the lifted two-thread session load ran	a fall means fewer of its nine checks ran, which is a hole rather than a smaller job
+pipersplitload	fails	up	0	ci-health	checks that failed	nothing - a failed check is red at any number, and EV_NEG=nocloseone is what keeps this figure honest

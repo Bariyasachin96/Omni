@@ -94,10 +94,18 @@ fun main() {
         println("HARNESS VERDICT: PASS pipersplitload checks=$checks fails=0")
     } else {
         println("FAIL (" + failures + ")")
-        println("HARNESS VERDICT: FAIL pipersplitload checks=$checks fails=$failures failed=" + failed.joinToString(",") { it.replace(" ", "+") })
+        // THE NAMES GO ON A CASES LINE, NOT IN A FIGURE SLOT (2026-12-25). 181 put them where the number goes
+        // ("failed=1+both+sessions+made"), and a name is not a number: harness-run.sh compares a verdict's figures
+        // against tools/ci/harness-baselines.tsv, refuses a value that is not digits, and so this harness could
+        // never be a known state - red on every run whatever the app did, with the reason reading "failed is not
+        // a number". The runner already carries a place for names: a HARNESS CASES: line, which it appends to the
+        // annotation AFTER the baseline comparison and never parses as a figure. So: a verdict line carries
+        // numbers, a cases line carries names, and a figure slot that holds a name is a figure nothing can compare.
+        // Before the verdict, so the verdict stays the last line of a run.
+        println("HARNESS CASES: pipersplitload " + failed.joinToString(",") { it.replace(" ", "+") })
+        println("HARNESS VERDICT: FAIL pipersplitload checks=$checks fails=$failures")
         kotlin.system.exitProcess(1)
     }
-    if (failures != 0) kotlin.system.exitProcess(1)
 }
 
 // THE LOGGER, with the app's own signatures (2026-12-25): the lifted load writes a line.
