@@ -381,6 +381,9 @@ fun main(args: Array<String>) {
                 override fun detect(bytes: ByteArray, hint: Int) =
                     com.sachinbaria.easyvoice.Detected(
                         es, intArrayOf(es, hi, RecordedCld2.UNKNOWN_LANGUAGE), intArrayOf(90, 5, 0), true)
+                override fun langOf(code: String): Int = if (code == "es") es else if (code == "hi") hi else RecordedCld2.UNKNOWN_LANGUAGE
+                override fun hintedScore(bytes: ByteArray, lang: Int): Double =
+                    throw IllegalStateException("this window never asks for a hinted score")
             }
             val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(listOf("hi", "mr"))
             val text = "Hola mundo"
@@ -624,7 +627,14 @@ fun main(args: Array<String>) {
     // produce. The count is printed: a window that silently covered half the
     // corpus would read as coverage it does not have.
     var spanChecked = 0
-    var spanSkipped = 0
+    var spanShared = 0
+    // THE HINTS ARE REBUILT ONLY WHEN THE LIST CHANGES, exactly as the service
+    // does and as recorder.cpp does (`if (hintSet != lastHints) useHints`).
+    // ScriptContext -- the language a script was last read in -- lives with the
+    // hint state, so a case that shares its list with the case before it also
+    // shares that context, and a case that does not starts afresh.
+    var lastHintSet = ""
+    var lastState: com.sachinbaria.easyvoice.HintState? = null
     var spanFailed = 0
     var spanFirst = ""
     val spanFailCases = ArrayList<String>()
@@ -635,14 +645,18 @@ fun main(args: Array<String>) {
         val wantFoldStops = recorded(c, "foldAndSpansFlat/singleStops") ?: continue
         val codes = if (c.hints.isEmpty()) ArrayList<String>() else ArrayList(c.hints.split(','))
         val shared = (1..6).any { com.sachinbaria.easyvoice.SpanNamer.slotLanguages(it, codes).size >= 2 }
-        if (shared) { spanSkipped++; continue }
+        if (shared) spanShared++
+        if (c.hints != lastHintSet) {
+            lastState = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
+            lastHintSet = c.hints
+        }
+        val state = lastState!!
         var got: String
         var gotBlank: String
         var gotFold: String
         var gotFoldStops: String
         try {
             val text = unescape(c.text)
-            val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
             got = joinTriples(com.sachinbaria.easyvoice.SpanNamer.languageSpansFlat(text, state, false, recordedDet))
             gotBlank = joinTriples(com.sachinbaria.easyvoice.SpanNamer.languageSpansFlat(text, state, true, recordedDet))
             gotFold = joinTriples(com.sachinbaria.easyvoice.SpanNamer.foldAndSpansFlat(text, false, false, false, state, recordedDet))
@@ -665,8 +679,8 @@ fun main(args: Array<String>) {
         }
     }
     if (spanChecked > 0 && spanFailed == 0) {
-        println("ok    %-20s %d records, %d skipped (a shared script needs nameSharedSentences)".format(
-            "spansFlat", spanChecked, spanSkipped))
+        println("ok    %-20s %d records, %d of them through nameSharedSentences".format(
+            "spansFlat", spanChecked, spanShared))
     } else {
         bad++
         if (spanChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("spansFlat"))
@@ -776,5 +790,15 @@ private class RecordedDetector : com.sachinbaria.easyvoice.Detector {
         val a = RecordedCld2.extDetect(com.sachinbaria.easyvoice.Wtf8.decode(bytes), hint) ?: return null
         answers++
         return com.sachinbaria.easyvoice.Detected(a.summary, a.language3, a.percent3, a.reliable)
+    }
+    override fun langOf(code: String): Int = RecordedCld2.languageFromCode(code)
+    // The core asks CLD2 for a sentence's score read as one language, and the
+    // corpus kept that answer with its score3. A sentence the corpus has no
+    // answer for is a MISS, and a MISS is a failure, not a 0.0.
+    override fun hintedScore(bytes: ByteArray, lang: Int): Double {
+        val a = RecordedCld2.extDetect(com.sachinbaria.easyvoice.Wtf8.decode(bytes), lang)
+            ?: throw IllegalStateException("the corpus holds no hinted score for a sentence read as lang $lang")
+        answers++
+        return if (a.summary == lang) a.score3[0] else 0.0
     }
 }

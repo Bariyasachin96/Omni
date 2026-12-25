@@ -49,6 +49,29 @@ Java_com_sachinbaria_easyvoice_Cld2Bridge_detect(JNIEnv* env, jclass, jbyteArray
     return newIntArray(env, out, 8);
 }
 
+// CLD2's own score for these bytes read as `lang`: the text is TOLD it is that
+// language (its language hint) and CLD2 says how well the text fits that
+// language's tables. 0 when even then it names another language. The
+// Hindi/Marathi/Nepali tiebreak asks for it; see cld2HintedScore in the core.
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_sachinbaria_easyvoice_Cld2Bridge_hintedScoreNative(JNIEnv* env, jclass, jbyteArray jBytes, jint jLang) {
+    if (!jBytes) return 0.0;
+    const jsize len = env->GetArrayLength(jBytes);
+    std::vector<char> buf(static_cast<size_t>(len));
+    if (len > 0) env->GetByteArrayRegion(jBytes, 0, len, reinterpret_cast<jbyte*>(buf.data()));
+    if (env->ExceptionCheck()) return 0.0;
+    const CLD2::Language lang = static_cast<CLD2::Language>(jLang);
+    CLD2::CLDHints hints = {nullptr, nullptr, CLD2::UNKNOWN_ENCODING, lang};
+    CLD2::Language lang3[3];
+    int percent3[3];
+    double score3[3];
+    int textBytes = 0;
+    bool reliable = false;
+    const CLD2::Language summary = CLD2::ExtDetectLanguageSummary(
+        buf.data(), len, true, &hints, 0x4000, lang3, percent3, score3, nullptr, &textBytes, &reliable);
+    return summary == lang ? score3[0] : 0.0;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_sachinbaria_easyvoice_Cld2Bridge_languageCode(JNIEnv* env, jclass, jint lang) {
     const char* code = CLD2::LanguageCode(static_cast<CLD2::Language>(lang));

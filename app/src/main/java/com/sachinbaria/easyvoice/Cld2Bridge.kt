@@ -8,6 +8,16 @@ internal object Cld2Bridge {
     external fun languageCode(lang: Int): String
     external fun languageFromCode(code: String): Int
 
+    // CLD2's own score for these bytes read as `lang` (0 when it names another
+    // language even then). One native call, only on the Hindi/Marathi/Nepali
+    // tiebreak -- see bridge/cld2_bridge.cpp.
+    private external fun hintedScoreNative(utf8: ByteArray, lang: Int): Double
+
+    fun hintedScore(utf8: ByteArray, lang: Int): Double {
+        check(ensureLoaded()) { "CLD2 is not loaded, so a sentence cannot be scored" }
+        return hintedScoreNative(utf8, lang)
+    }
+
     @Volatile private var loaded = false
 
     // On a device the library is libeasyvoice.so. The harnesses build the same

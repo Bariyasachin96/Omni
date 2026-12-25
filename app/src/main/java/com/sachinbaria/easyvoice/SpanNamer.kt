@@ -159,10 +159,8 @@ internal object SpanNamer {
     // writes is named run by run; a script two or more write is named sentence
     // by sentence over the whole utterance, which is nameSharedSentences.
     //
-    // THE SHARED BRANCH IS NOT PORTED YET, and it THROWS rather than answering
-    // something plausible: a caller that reaches it gets an exception saying
-    // which slot and which languages, and nothing quietly reads a shared script
-    // as if it had one language.
+    // The shared branch is SharedSentences.name: over every text of the
+    // utterance together, sentence by sentence.
     fun nameSpanTexts(texts: MutableList<SpanText>, hints: HintState, detector: Detector = Detectors.cld2) {
         val slotLangs = Array(7) { emptyList<String>() }
         for (s in 1..6) slotLangs[s] = slotLanguages(s, hints.codes)
@@ -176,12 +174,7 @@ internal object SpanNamer {
                 t.pieces[r].add(Pair(run.start + run.length, nameRunAlone(t.text, run, hints, detector)))
             }
         }
-        for (s in 1..6) {
-            if (slotLangs[s].size < 2) continue
-            throw NotImplementedError(
-                "nameSharedSentences is not ported: slot $s has ${slotLangs[s].size} enabled languages (" +
-                    slotLangs[s].joinToString(",") + "), and a shared script is named sentence by sentence")
-        }
+        for (s in 1..6) if (slotLangs[s].size >= 2) SharedSentences.name(texts, s, slotLangs[s], hints, detector)
     }
 
     // The spans of one text, flattened as the app carries them
