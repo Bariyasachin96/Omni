@@ -135,6 +135,11 @@ def lift(path, cls):
     for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
+    # THE PROBE'S OWN TRACK RATE (2026-12-25): the app reads it from AudioManager, which this model does not have,
+    # and the number cannot change anything it measures -- the fake SynthesisCallback answers start() on STOPPED
+    # alone, as AOSP does -- so the lifted loop is given the field with a constant body instead of the platform read.
+    if "probeTrackRate" in region:
+        members = members + "\n    val probeTrackRate = 16000\n"
     body = prelude + "\n        //REST//\n" + region
     for s, r in [("android.os.Bundle", "Bundle"), ("android.speech.tts.Voice", "Voice"),
                  ("android.util.Log.w", "FakeLog.w"), ("android.media.AudioFormat.ENCODING_PCM_16BIT", "2"),
@@ -254,6 +259,16 @@ elif NEG == "nopromotecommit":
 elif NEG == "nostartheld":
     # a Piper chunk queued ahead is never let play
     nb = nb.replace("try { PiperEngine.startHeld(piper) }", "try { if (System.nanoTime() < 0) PiperEngine.startHeld(piper) }", 1)
+elif NEG == "counterdecides":
+    # THE DROP ITSELF, PUT BACK (2026-12-25): the counter decides without asking the callback, so a late stop of the
+    # utterance before swallows the next one - the state differ's 88372 baseline was measured in. If the fix is the
+    # fix, this negative puts that number back.
+    nb = nb.replace("callback.start(probeTrackRate, 2, 1)", "TextToSpeech.ERROR", 1)
+elif NEG == "probespeaks":
+    # THE OTHER TRADE (2026-12-25): the callback is still asked, and the utterance speaks whatever the answer was, so
+    # a genuinely stopped one is heard and holds the next behind it. raceNewHeard[1] must rise above 0, which is what
+    # proves the "must not speak" half is a check and not a comment.
+    nb = nb.replace("if (probe != TextToSpeech.SUCCESS) {", "if (probe != TextToSpeech.SUCCESS && System.nanoTime() < 0) {", 1)
 elif NEG:
     sys.exit("unknown EV_NEG " + NEG)
 if NEG and (nm, nb) == before: sys.exit("EV_NEG " + NEG + " changed nothing")

@@ -2626,9 +2626,14 @@ latency bilkul bhi nahin chahie"*, and HARD RULE 13 (research first). docs/INVAR
 - **The reported bug:** the reader's next swipe could run our onStop() before onSynthesizeText's first line, and that
   line reset isStopped/isFlushed: the stopped text spoke to its end and the next waited in AOSP's queue behind it.
   Now onStop counts (`stopsSeen`), the end of every onSynthesizeText records it (`stopsAtLastEnd`, in the wrapper's
-  finally), and the reset -- generation bump included, ONE syncLock entry -- notices a stop in between and asks the
-  callback with `start()`: stopped -> ends at once, unheard; fresh (a late stop of the utterance before) -> spoken,
-  one AudioTrack on that rare path only.
+  finally), and the reset -- generation bump included, ONE syncLock entry -- notices a stop in between. Since
+  2026-12-25 it does not DECIDE there, and cannot: no rate of this utterance exists yet, and the guard that read "no
+  rate" as "stopped" dropped the next utterance with no done(), no start() and no error (run 51793930889, a client's
+  shutdown charged to an utterance 14 ms later). The counter is a trigger, never a verdict -- it cannot say whose stop
+  it was. The first chunk asks the callback with `start()`, before any engine has the text: stopped -> ends at once,
+  unheard, with an INFO line; fresh (a late stop of the utterance before) -> spoken. The probe opens a track of its
+  own at the device's own output rate, which carries none of our sound and cannot become a playback rate (the direct
+  sink requires `hasStarted() == false`).
 - **Three more windows, same family:** (1) onStop read speakingPkg BEFORE releasing, outside the monitor; a chunk
   between its last check and `speakingPkg = pkg` played with nothing to stop it -> every speak (speakChunk and
   queueNextAhead) now COMMITS under syncLock (flags + generation, then speakingPkg) and onStop counts, releases and
@@ -2641,7 +2646,7 @@ latency bilkul bhi nahin chahie"*, and HARD RULE 13 (research first). docs/INVAR
   windows), 200,000 scenarios vs 87e2aa8+a2a1d6e (HEAD), **0 differ**: stopped text heard after its interrupt old
   7,782 / 1,905 / 3,287 (18,512 s / 1,431 s / 2,628 s) -> 0; next utterance held behind a stopped one old 8,141
   (20,360 s) -> 0; an utterance ended while its audio played old 356 -> 0; silence between chunks identical. Negatives
-  `EV_NEG=nogap|nocommit|nosecond|nogenguard` all FAIL; the old ones (noflushgen, nodone, start, nopost) still FAIL.
+  `EV_NEG=nogap|nocommit|nosecond|nogenguard|counterdecides|probespeaks` all FAIL; the old ones (noflushgen, nodone, start, nopost) still FAIL.
 - **Latency, measured:** the native core is 0.05 ms for a 165-character label in one call (latency harness), 0.40 ms
   at the 4000-character ceiling -- not the delay. The delays on our side were these lost stops (up to a whole old text
   in front of the new one) and the dead utterance's language load; both gone. What remains is each engine's own

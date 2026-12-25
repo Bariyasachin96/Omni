@@ -574,13 +574,19 @@ fails = []
 reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
 if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
     fails.append("the reset does not ask about a stop that came before it")
-# The rate is the voice's own (owner, 2026-12-23: "remove the 16 kHz line itself"), so the answer
-# is asked for only once a rate is known; at an unknown rate there is nothing to start and the
-# utterance is stopped, which is what this path is for.
-m = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
-if not (m and "callbackRate <= 0" in m.group(1) and "callback?.start(callbackRate," in m.group(1)
-        and "TextToSpeech.ERROR" in m.group(1)):
-    fails.append("a stop before the utterance is not answered by its callback")
+# THE COUNTER IS THE TRIGGER AND THE CALLBACK IS THE ARBITER (2026-12-25). The rate is the voice's own (owner,
+# 2026-12-23: "remove the 16 kHz line itself"), and at the top of an utterance no rate of THAT utterance exists yet,
+# so the top only records that a stop landed between utterances; the question is asked at the first chunk, where a
+# track can be opened for it (probeTrackRate). A count cannot say whose stop it was; start()'s return can.
+gap = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
+if not (gap and "EasyVoiceLogger.info(" in gap.group(1) and "isStopped = true" not in gap.group(1)):
+    fails.append("a stop before the utterance is decided at the top, where no rate of it exists")
+ask = re.search(r"if \(first && stoppedBeforeStart && callback != null\) \{(.*?)\n            \}", code, re.S)
+if not (ask and "callback.start(probeTrackRate," in ask.group(1)
+        and "if (probe != TextToSpeech.SUCCESS) {" in ask.group(1)
+        and "isStopped = true; isFlushed = true" in ask.group(1)
+        and "not spoken" in ask.group(1)):
+    fails.append("a stop before the utterance is not answered by its callback at the first chunk")
 stop = blocks(code, "override fun onStop() {")
 inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
 if not (inner and all(s in inner[0] for s in ("stopsSeen++", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):

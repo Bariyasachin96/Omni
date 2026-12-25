@@ -162,6 +162,10 @@ run "#30 read speakingPkg outside onStop's release" "#30" \
     "perl -0pi -e 's/\n                speakingNow = speakingPkg\n/\n/; s/(override fun onStop\\(\\) \\{)/\\1\n        val speakingNow0 = speakingPkg/' $K/EasyVoiceTtsService.kt"
 run "#30 leave a chunk playing when its stop came first" "#30" \
     "perl -0pi -e 's/if \\(isFlushed\\) \\{ wrapper.stop\\(myGeneration\\); return\\@Runnable \\}/if (isFlushed) { return\\@Runnable }/' $K/EasyVoiceTtsService.kt"
+run "#30 never ask the callback about a stop that came before" "#30" \
+    "perl -0pi -e 's/if \\(first && stoppedBeforeStart && callback != null\\)/if (false)/' $K/EasyVoiceTtsService.kt"
+run "#30 speak a stopped utterance anyway" "#30" \
+    "perl -0pi -e 's/if \\(probe != TextToSpeech.SUCCESS\\) \\{/if (false) {/' $K/EasyVoiceTtsService.kt"
 run "#30 let a late error end the next utterance" "#30" \
     "perl -0pi -e 's/if \\(myGeneration == synthesisGeneration\\) endSynthesis\\(callback, n\\) else finishCallback\\(callback\\)/endSynthesis(callback, n)/' $K/EasyVoiceTtsService.kt"
 run "#31 scan from the main screen again" "#31" \

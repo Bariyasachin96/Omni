@@ -117,6 +117,9 @@ object EasyVoiceLogger {
     var sink: ((String) -> Unit)? = null
     inline fun debug(tag: String, msg: () -> String) { val s = sink ?: return; s(msg()) }
     fun error(tag: String, msg: String) { sink?.invoke(msg) }
+    // THE LEVEL THE SERVICE USES FOR A LINE A PERSON MUST SEE (2026-12-25): logcat carries E/W/I, so an INFO line is
+    // the only kind the drop can leave on a phone and in a CI artifact. The model carries it like any other line.
+    fun info(tag: String, msg: String) { sink?.invoke(msg) }
     // the NEW code takes its one-walk prefetch path only with logging off;
     // main() runs every other seed that way (the OLD code has no such branch)
     @JvmStatic var loggingOn = true

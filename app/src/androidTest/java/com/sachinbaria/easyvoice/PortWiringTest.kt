@@ -165,4 +165,52 @@ class PortWiringTest {
         assertTrue("a native call answered instead of the port: the log has a PORT FALLBACK line",
             !log.contains("PORT FALLBACK"))
     }
+
+    // THE STOP THAT LANDS BETWEEN UTTERANCES (2026-12-25, run 51793930889). A client's shutdown() after a finished
+    // utterance leaves a stop 0.5 ms after the previous utterance's bookkeeping line and 14 ms before the next speak,
+    // and the next utterance used to be dropped with no onStart, no onDone, no onStop and no error - the whole
+    // evening's bug. FORCED, not waited for: the ordering is the test's own, so a green run says that utterance was
+    // spoken and a red one says it was swallowed. A test that re-runs until a race appears proves nothing.
+    private fun speakAndWait(tts: TextToSpeech, text: String, id: String): Boolean {
+        val done = CountDownLatch(1)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { if (utteranceId == id) done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id) done.countDown() }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { if (utteranceId == id) done.countDown() }
+        })
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        return done.await(20, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun aStopBetweenUtterancesDoesNotSwallowTheNextOne() {
+        EasyVoiceLogger.init(context)
+        LangStore.ensureLoaded(context)
+        EasyVoiceTtsService.modeInt = 4      // mixed, the shape the failing pass spoke
+        val first = client()
+        EasyVoiceLogger.setLoggingEnabled(true)
+        EasyVoiceLogger.clear()
+        speakAndWait(first, "Hello 12345 world", "port-wiring-gap-1")
+        // THE STOP, and the interval is the measured one: the previous utterance's bookkeeping is behind us and the
+        // next speak is still to come.
+        first.shutdown()
+        Thread.sleep(14)
+        val second = client()
+        val spokenAfter = speakAndWait(second, "Hello 12345 world", "port-wiring-gap-2")
+        second.shutdown()
+        // Before the assertions, so a red run still carries the evidence that says why it is red.
+        dumpLogForTheArtifact()
+        val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
+            "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
+            spokenAfter)
+        assertTrue("the stop between utterances was not answered by the callback: the log has no " +
+            "\"a late stop of the utterance before: this one is spoken\" line",
+            log.contains("a late stop of the utterance before: this one is spoken"))
+        assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
+            !log.contains("stopped before it began"))
+        assertTrue("the read after the stop never reached the port: the log has no \"PORT processDirect answered\"",
+            log.contains("PORT processDirect answered"))
+    }
 }

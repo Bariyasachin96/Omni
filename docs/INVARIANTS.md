@@ -1204,7 +1204,7 @@ Four windows lost a stop, and each is closed by one rule:
 
 | window | what happened | the rule |
 |---|---|---|
-| the reader's next swipe lands before our first line | that line reset the flags: the stopped utterance spoke to its end, and the next waited in AOSP's queue behind it | `onStop` counts (`stopsSeen`); the reset compares it with the count at the last utterance's end and, if it moved, asks the callback with `start()` |
+| the reader's next swipe lands before our first line | that line reset the flags: the stopped utterance spoke to its end, and the next waited in AOSP's queue behind it | `onStop` counts (`stopsSeen`); the reset compares it with the count at the last utterance's end and, if it moved, the **first chunk** asks the callback with `start()` (the reset cannot: no rate of this utterance exists before a chunk, and a count cannot say whose stop it was) |
 | a late stop of the utterance before | (the other reading of a moved count) its callback was finished, so this one is fresh | `start()` succeeds: spoken normally, one AudioTrack on this rare path |
 | between a chunk's last check and `speakingPkg = pkg` | `onStop` read `null`, stopped nothing; the chunk played on | the **commit**: flags, generation and `speakingPkg` under `syncLock`, the same entry `onStop` releases and reads in |
 | after the commit, the stop thread first on `speakLock` | the stop found nothing; the speak then played | **whoever comes second stops it**: `isFlushed` seen after the speak, the engine is stopped again (stamped, so never a newer utterance) |
@@ -1226,6 +1226,19 @@ Silence between chunks identical (11,873,635 ms over 234,582 boundaries, both).
 STOPPED-versus-ERROR handling and this rule are settled: do not reopen them on a future audit. The
 callback's rate now comes from the voice that produced the sound (`callbackRate` starts at 0 = not
 known, and nothing starts a callback at an unknown rate), which is the only change to the shape here.
+
+**Moved, not reopened (2026-12-25).** That rate rule made the probe dead where it stood: it was asked at the top of
+the utterance, where `callbackRate` is 0 by construction, and the guard read "no rate" as "stopped", so every late
+stop of the utterance before dropped the next one with no `done()`, no `start()` and no error - and at a debug
+level, so the log said nothing (measured, run 51793930889: stops 2/1, a client's `shutdown()` charged to an
+utterance that arrived 14 ms later). The counter is a trigger and never a verdict: it cannot say whose stop it was,
+because both readings move it while `synthesisGeneration` still names the PREVIOUS utterance. The question is asked
+at the first chunk, before any engine has the text, on a track opened for it at the device's own output rate
+(`probeTrackRate`) - that track carries none of our sound and cannot become a playback rate, because the direct
+sink requires `hasStarted() == false`. Proof: speakpipe kind 2 (the utterance is heard again; `differ` and
+`anchorMissed` fall, `startsNew` and `endedEarlyNew` stay 0), `EV_NEG=counterdecides` puts `differ` back to its
+88372 baseline, `EV_NEG=probespeaks` makes `raceNewHeard[1]` rise, and `invariants.sh` #30 with its two new
+selftest negatives keeps the shape.
 
 ## 33. Under "Auto language" a clock time that ENDS a text is read with the Latin text, in every script
 *(behaviour proven by `tools/verify/segmenter/run.sh` against an independent Java version of
