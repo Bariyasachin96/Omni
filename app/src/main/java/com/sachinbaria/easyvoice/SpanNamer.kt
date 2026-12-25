@@ -220,4 +220,50 @@ internal object SpanNamer {
         return flat
     }
 
+    // processDirect's records (mix and multilingual), for each chunk of type 0, 1
+    // or 2 that is not empty: what foldAndSpansFlat(chunk, singleStops, true,
+    // true) answers for it -- the fold slot as "" (the record carries the chunk's
+    // text, which IS the fold: buildMixChunks folded it), then the triples, a
+    // span covering the whole chunk as "" -- and nothing for any other chunk
+    // (tts_engine_core.cpp:3510).
+    //
+    // Unlike foldAndSpansFlat one chunk at a time, the chunks' runs are named
+    // TOGETHER: the chunks are one utterance, so a sentence of a shared script
+    // that an English word or a number cuts into chunks is still one sentence,
+    // named once, and the chunks in between are read for their sentence ends.
+    fun chunksSpansFlat(
+        chunks: List<ChunkResult>,
+        singleStops: Boolean,
+        hints: HintState,
+        detector: Detector = Detectors.cld2,
+    ): List<List<String>> {
+        val out = ArrayList<ArrayList<String>>(chunks.size)
+        for (i in chunks.indices) out.add(ArrayList())
+        val texts = ArrayList<SpanText>(chunks.size)
+        for (c in chunks) texts.add(SpanText(c.text))
+        for (i in chunks.indices) {
+            val c = chunks[i]
+            if (c.type < 0 || c.type > 2 || c.text.isEmpty()) continue
+            out[i].add("")
+            // With singleStops a single unit is answered without spans, the same
+            // rule foldAndSpansFlat applies.
+            var units = 0
+            var at = 0
+            while (at < c.text.length && units < 2) {
+                val cp = Character.codePointAt(c.text, at)
+                units += if (cp >= 0x10000) 2 else 1
+                at += Character.charCount(cp)
+            }
+            if (singleStops && units == 1) continue
+            texts[i].named = true
+            Spans.scanScriptRuns(texts[i].text, texts[i].runs)
+        }
+        nameSpanTexts(texts, hints, detector)
+        for (i in texts.indices) {
+            if (!texts[i].named) continue
+            out[i].addAll(Spans.spanTriples(texts[i], true))
+        }
+        return out
+    }
+
 }

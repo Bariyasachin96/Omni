@@ -635,6 +635,11 @@ fun main(args: Array<String>) {
     // shares that context, and a case that does not starts afresh.
     var lastHintSet = ""
     var lastState: com.sachinbaria.easyvoice.HintState? = null
+    var chunkChecked = 0
+    var chunkMissing = 0
+    var chunkFailed = 0
+    var chunkFirst = ""
+    val chunkFailCases = ArrayList<String>()
     var spanFailed = 0
     var spanFirst = ""
     val spanFailCases = ArrayList<String>()
@@ -665,6 +670,46 @@ fun main(args: Array<String>) {
             val m = "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
             got = m; gotBlank = m; gotFold = m; gotFoldStops = m
         }
+        // chunksSpansFlat: the same walk over the utterance's real chunks, whose
+        // per-chunk answers are joined with U+001E (the fields with U+001F, and
+        // "-" when there is nothing at all). The chunks come from the app's own
+        // segmenter with the arguments processDirect uses -- the same build the
+        // sentenceEndBetween window above already does.
+        var gotChunks = ""
+        var gotChunksStops = ""
+        val wantChunks = recorded(c, "chunksSpansFlat")
+        val wantChunksStops = recorded(c, "chunksSpansFlat/singleStops")
+        if (wantChunks == null || wantChunksStops == null) {
+            chunkMissing++
+        } else {
+            try {
+                val text = unescape(c.text)
+                val built: List<com.sachinbaria.easyvoice.ChunkResult> = if (chunkFile.isNotEmpty())
+                    (nativeChunks[c.n] ?: ArrayList()).map {
+                        com.sachinbaria.easyvoice.ChunkResult("", it.second, it.first)
+                    }
+                else
+                    MixChunker.build(listOf(text), "", "", ReadingModes(), "", 0, "", false)
+                val chunks = ArrayList(built)
+                if (chunks.isEmpty()) chunks.add(com.sachinbaria.easyvoice.ChunkResult("", text, 1))
+                fun joined(v: List<List<String>>): String {
+                    val o = StringBuilder()
+                    for (i in v.indices) {
+                        if (i > 0) o.append('\u001e')
+                        o.append(joinTriples(v[i]))
+                    }
+                    return if (o.isEmpty()) "-" else o.toString()
+                }
+                gotChunks = joined(com.sachinbaria.easyvoice.SpanNamer.chunksSpansFlat(chunks, false, state, recordedDet))
+                gotChunksStops = joined(com.sachinbaria.easyvoice.SpanNamer.chunksSpansFlat(chunks, true, state, recordedDet))
+                chunkChecked++
+            } catch (t: Throwable) {
+                val m = "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
+                gotChunks = m
+                gotChunksStops = m
+                chunkChecked++
+            }
+        }
         spanChecked++
         if (want != got || wantBlank != gotBlank || wantFold != gotFold || wantFoldStops != gotFoldStops) {
             spanFailed++
@@ -677,6 +722,15 @@ fun main(args: Array<String>) {
                     "    stops  want $wantFoldStops\n    stops  got  $gotFoldStops"
             }
         }
+        if (wantChunks != null && (wantChunks != gotChunks || wantChunksStops != gotChunksStops)) {
+            chunkFailed++
+            if (chunkFailCases.size < 24) chunkFailCases.add("${c.n}")
+            if (chunkFirst.isEmpty()) {
+                chunkFirst = "case ${c.n} (${c.hints}):\n" +
+                    "    chunks      want $wantChunks\n    chunks      got  $gotChunks\n" +
+                    "    chunks/stop want $wantChunksStops\n    chunks/stop got  $gotChunksStops"
+            }
+        }
     }
     if (spanChecked > 0 && spanFailed == 0) {
         println("ok    %-20s %d records, %d of them through nameSharedSentences".format(
@@ -687,6 +741,24 @@ fun main(args: Array<String>) {
         else {
             println("FAIL  %-20s %d of %d records differ, first at %s".format("spansFlat", spanFailed, spanChecked, spanFirst))
             if (spanFailed > 1) println("      all ${spanFailed} differing cases: ${spanFailCases.joinToString(" ")}")
+        }
+    }
+
+    // chunksSpansFlat's own verdict, kept apart from spansFlat's: the two run in
+    // the same case and both write ScriptContext, so a fault in one shows in the
+    // other's numbers, and a single counter would hide which.
+    if (chunkMissing > 0) {
+        bad++
+        println("FAIL  %-20s %d cases hold no chunksSpansFlat record".format("corpus", chunkMissing))
+    } else if (chunkChecked > 0 && chunkFailed == 0) {
+        println("ok    %-20s %d records, both shapes, over the utterance's own chunks".format(
+            "chunksSpansFlat", chunkChecked))
+    } else {
+        bad++
+        if (chunkChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("chunksSpansFlat"))
+        else {
+            println("FAIL  %-20s %d of %d records differ, first at %s".format("chunksSpansFlat", chunkFailed, chunkChecked, chunkFirst))
+            if (chunkFailed > 1) println("      all ${chunkFailed} differing cases: ${chunkFailCases.joinToString(" ")}")
         }
     }
 
