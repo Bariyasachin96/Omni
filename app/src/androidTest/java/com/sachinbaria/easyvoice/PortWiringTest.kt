@@ -205,9 +205,17 @@ class PortWiringTest {
         assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
             "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
             spokenAfter)
+        // THIS SCENARIO'S OWN LINE, NOT THE OTHER BRANCH'S (2026-12-25). It asserted "a late stop of the
+        // utterance before: this one is spoken", which is written at EasyVoiceTtsService.kt:6099 on the branch
+        // where the late stop arrives MID-UTTERANCE. This test stops before it speaks, so the service takes the
+        // other branch and writes :4573's line instead - the assertion was looking for a line its own scenario
+        // cannot produce, and the first device run of the fix went red on the wording while the app's log showed
+        // the utterance being spoken 2 ms later. Both halves of :4573's line are required, so no other path's
+        // line can satisfy this: it is the only writer of either string in the app.
         assertTrue("the stop between utterances was not answered by the callback: the log has no " +
-            "\"a late stop of the utterance before: this one is spoken\" line",
-            log.contains("a late stop of the utterance before: this one is spoken"))
+            "\"a stop landed between utterances\" line saying \"the callback decides at the first chunk\"",
+            log.contains("a stop landed between utterances") &&
+                log.contains("the callback decides at the first chunk"))
         assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
             !log.contains("stopped before it began"))
         assertTrue("the read after the stop never reached the port: the log has no \"PORT processDirect answered\"",
