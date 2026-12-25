@@ -49,6 +49,15 @@ adding `kUniPunctSpace` and `kUniNoSpaceScript` and altering nothing.
 keeping: the branch adds two tables to a header the core compiles, and a table
 nobody reads changes nothing. Merging does not change the fold.
 
+**The comparison that settles the port, run from this side on 2026-12-25.** The
+question the 85 was standing in for is whether the port's Kotlin fold agrees
+with the C++ fold the app actually uses. It does: `FancyFold.fold(cp)` against
+`foldCodepoint(cp)` over **all 1,112,064 code points** gives **0 differences**,
+the 85 included. `FancyFold.fold` is `mapOf(cp)` (the 1,062-mapping table) and
+otherwise `UnicodeData.fold` (kUniFold) -- the same two steps `foldCodepoint`
+takes -- so the port and the core fold identically, and wiring it would change
+no character's fold.
+
 **What this episode does say, and it is worth more than the 85.** A harness that
 compares "new" against "old" with two different programs is a harness that
 manufactures differences. `run.sh`'s inline old dump should call the same
