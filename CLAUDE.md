@@ -14189,6 +14189,16 @@ copied to **`EasyVoice-<run_number>.apk`** first, so it is distinguishable by na
 mapping and does not collide in the Downloads folder. `mapping.txt` stays a private artifact —
 it undoes the obfuscation and must never be attached to a release.
 
+**SUPERSEDED 2026-12-25: `mapping.txt` is no longer published at all.** The sentence above
+described the state from 2026-08-19 to today, and it is kept because it was true then and because
+it records why the mapping was never a release asset. What changed is the step it described: the
+`Upload R8 mapping (private)` step in `build.yml` was deleted, because nothing in this repository
+ever read the file - no retrace job, no Play symbol upload, no documented procedure - and a
+workflow artifact is downloadable by anyone with read access, which on a public repo is every
+GitHub user, so the "(private)" in its name promised a control it did not have. The mapping is
+still produced by R8 (release is minified) and still must never be published; it is simply not
+kept anywhere now. If a reader is ever wanted, re-add the step and encrypt it then.
+
 ## Full Compose accessibility guideline pass (2026-08-19)
 All seven pages under `developer.android.com/develop/ui/compose/accessibility/` were read
 (index, api-defaults, semantics, merging-clearing, traversal, scalable-content, inspect-debug,
