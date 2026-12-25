@@ -87,7 +87,8 @@ cd "$ROOT" || exit 2
 #            nothing, with no line anywhere saying so. Measured on a one-core box, green: callbackid 6 s, stopexec
 #            7 s, keybytes 7 s, pipersplitload 8 s, voicepromote 9 s, fgswitch 49 s (push), restore 68 s (nightly,
 #            over the 60 s line). enginepool did not finish in 100 s and is not measured to the end, so it is held
-#            out until it is: a list entry without a number is what this file refuses.
+#            out until it is: a list entry without a number is what this file refuses. MEASURED 2026-12-25 on one core,
+#            alone: 91 s, PASS - so it is a slow harness, not a bigger job, and it belongs in the nightly.
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
 #            neither. In NIGHTLY_SET it made the nightly exit 2 every night and mail a red that measured nothing,
@@ -97,8 +98,8 @@ cd "$ROOT" || exit 2
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
 #            are here for the same reason, each named above with the job that runs it.
 PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress prefetch readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
-NIGHTLY_SET="fgquery piper voicenow ortreduced restore"
-HELD_OUT="enginepool registernatives ttslatency voicecatalogue"
+NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
+HELD_OUT="registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
