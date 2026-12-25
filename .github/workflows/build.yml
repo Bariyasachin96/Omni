@@ -1097,8 +1097,11 @@ jobs:
             # only the stop test needs a device that can talk. A duration-checked skip here would have turned
             # a real proof into a skip on a device that was proving it; that proposal was withdrawn for
             # exactly that reason, and the withdrawal is the finding worth keeping.
-            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest
+            # ONE LINE, NOT A CONTINUATION (2026-12-25, run 51827270660). This action runs the block LINE BY
+            # LINE in a fresh shell - port-wiring.yml says the same thing at its own script - so a trailing
+            # backslash is not a continuation, it is a literal argument: gradle answered "Task '\' not found
+            # in root project 'EasyVoice'" and no test ran at all. The filter and the task go on one line.
+            bash tools/ci/gradle-retry.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.sachinbaria.easyvoice.PortWiringTest
 
       # Uploaded on failure too -- the HTML report names the exact node and the
       # exact check, which is the only way to fix a failure you cannot reproduce
