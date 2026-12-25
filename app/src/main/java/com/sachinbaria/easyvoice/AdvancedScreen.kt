@@ -300,15 +300,34 @@ fun AdvancedScreen(
     var loggingEnabled by remember { mutableStateOf(EasyVoiceLogger.isLoggingEnabled()) }
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            // THE CONTENT IS THE TRAILING LAMBDA, NOT headlineContent (2026-12-25). This Material3
+            // version deprecates the overload that takes headlineContent and supportingContent, and
+            // warningsAsErrors turns a deprecation into a compile error - which is what the first build
+            // of this screen found, exactly the ordinary kind of failure a screen nobody could compile
+            // was expected to have. The label and its description are two Texts in the one content slot,
+            // and the row's NAME is the whole sentence set once by clearAndSetSemantics at the tail of the
+            // modifier chain (the same order the switches above use), so a swipe reads it once and in full
+            // rather than reading two fragments.
             ListItem(
-                headlineContent = { Text("Detector checks") },
-                supportingContent = { Text("Runs the three checks only this phone can prove") },
                 colors = ListItemDefaults.colors(
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.primary
                 ),
-                modifier = Modifier.clickable { showDetectorChecks = true }
-            )
+                modifier = Modifier
+                    .clickable { showDetectorChecks = true }
+                    .clearAndSetSemantics {
+                        contentDescription = "Detector checks. Runs the three checks only this phone can prove"
+                    }
+            ) {
+                Column {
+                    Text("Detector checks", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Runs the three checks only this phone can prove",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             // EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17:
             // "In the Advanced screen, remove all section headers"). There were
             // eight -- About, Text-to-Speech Settings, Advanced Synthesis
