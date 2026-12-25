@@ -63,5 +63,16 @@ fun main(args: Array<String>) {
     val (ot, ob) = measure(::oldRead); val (nt, nb) = measure(::newRead)
     println("$n readings, $bad differ")
     println("per answer: old $ot ns / $ob bytes, new $nt ns / $nb bytes  ($sinkN)")
+    // A GREEN THAT READ NOTHING (2026-12-25). Every figure below counts readings COMPARED, so an answers file with no P or Q
+    // lines would compare nothing and read as agreement. Refused before any verdict is stated.
+    if (n == 0) {
+        println("CANNOT SEE: no reading was compared, so two readers that read nothing would look identical")
+        kotlin.system.exitProcess(1)
+    }
+    // WHAT WAS READ, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the per-answer cost line, so a red run's
+    // annotation carried two timings and no count: the figure that decides the run was two lines above it. `readings` is
+    // coverage - a fall means fewer answers were read - and `differ` is quality, red at any number. The timings stay where
+    // they are, above, because they are information and not a pass mark.
+    println("HARNESS VERDICT: " + (if (bad > 0) "FAIL" else "PASS") + " readers readings=$n differ=$bad")
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
 }

@@ -128,3 +128,8 @@ persist	voicesetup	down	1747	ci-health	cases in which persistVoiceSetup wrote an
 persist	replaced	up	0	ci-health	content-equal lists replaced on a repeat persist	nothing - red at any number
 persist	underlock	up	0	ci-health	new commits made while holding the language-list monitor	nothing - a commit under the lock is red at any number
 persist	allreads	up	0	ci-health	persistAll's reads of the stored copy on the new side	nothing - red at any number
+# readers, measured on this tree 2026-12-25 (oldnew's answers: 188376 readings). `readings` is coverage - a fall means fewer
+# answers were read, and the number depends on oldnew's corpus, so a change to that corpus moves it - and `differ` is quality,
+# red at any number. EV_NEG=latin moves differ alone (186842).
+readers	readings	down	188376	ci-health	answers read from oldnew's own probe output and compared, both readers	a fall means fewer answers were read; the figure tracks oldnew's corpus, so a corpus change moves it
+readers	differ	up	0	ci-health	readings where the two readers answer differently	nothing - a difference is red at any number, and EV_NEG=latin is what keeps this figure honest

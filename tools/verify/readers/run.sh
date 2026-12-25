@@ -21,7 +21,9 @@ OWN=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-readers
 # readers owns, not by the harness next door (tools/check/harness-workdirs.sh checks that by name).
 ANS=$OWN/core-answers/new.txt
 [ -f "$ANS" ] || EV_OLDNEW_WORK="$OWN/core-answers" bash "$ROOT/tools/verify/oldnew/run.sh" >/dev/null 2>&1 || true
-[ -f "$ANS" ] || { echo "no core answers at $ANS"; exit 2; }
+# NOT A FAILURE OF THE READER, AND NAMED AS WHAT IT IS (2026-12-25). This said "no core answers at <path>", which reads as a
+# fault in the harness's own subject; what it means is that oldnew's answers could not be built here, so nothing was read.
+[ -f "$ANS" ] || { echo "CANNOT SEE: no core answers at $ANS - oldnew's build did not produce them, so no reading was compared"; exit 2; }
 mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" > "$WORK/old.kt"
 python3 "$HERE/gen.py" "$WORK/old.kt" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" "$WORK/Check.kt" "$HERE/Driver.kt"
