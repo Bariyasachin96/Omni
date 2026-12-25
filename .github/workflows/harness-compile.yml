@@ -25,10 +25,22 @@ name: harness compile
 on:
   push:
     branches: ['**']
+    # EVERY FILE THE GATE READS MUST START THE GATE (2026-12-25). The list named the build script and left out
+    # the two files that decide what a harness's output MEANS - harness-run.sh (which compares a verdict against
+    # its baselines and decides exempt-or-red) and the baselines and exemptions it reads. So a push that changed
+    # the rule did not start the job that applies it: pruning fourteen stale exemptions from
+    # harness-verdict-exemptions.tsv would have sat unmeasured until some unrelated push happened to run it, and
+    # the integrator had to dispatch this workflow by hand to get it measured at all. A gate whose inputs can
+    # change without it running is a gate that reports the state it was in last time.
     paths:
       - 'app/**'
       - 'tools/verify/**'
       - 'tools/ci/harness-compile.sh'
+      - 'tools/ci/harness-run.sh'
+      - 'tools/ci/harness-inputs.sh'
+      - 'tools/ci/harness-baselines.tsv'
+      - 'tools/ci/harness-verdict-exemptions.tsv'
+      - 'tools/check/brace.sh'
       - 'tools/bootstrap.sh'
       - 'gradle/libs.versions.toml'
       - 'tools/ci/clone-cld2.sh'
