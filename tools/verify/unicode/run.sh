@@ -42,12 +42,18 @@ if git -C "$ROOT" cat-file -e "$REF:app/src/main/cpp/tts_engine_core.cpp" 2>/dev
 #include <algorithm>
 #include "core.inc"
 int main(){ for(int cp=0; cp<0x110000; cp++){ if(cp>=0xD800&&cp<=0xDFFF) continue;
-  printf("%X\t%X\t%d\t%d\t%s\n", cp, normalizeFancyCodepoint(cp), isEmoji(cp)?1:0, isLetterCodepoint(cp)?1:0, familyForCp(cp).primary); } }
+  // THE SAME FUNCTION AS THE NEW SIDE, WHICH IS THE WHOLE POINT OF A BEFORE/AFTER (2026-12-25). This printed
+  // normalizeFancyCodepoint while dump.cpp prints foldCodepoint - the composite, which is normalizeFancyCodepoint
+  // plus the kUniFold lookup. So the old side was asked a smaller question than the new side and every kUniFold
+  // entry came back as a change: "changed from the old tables: fold 85" on a tree compared with itself.
+  printf("%X\t%X\t%d\t%d\t%s\n", cp, foldCodepoint(cp), isEmoji(cp)?1:0, isLetterCodepoint(cp)?1:0, familyForCp(cp).primary); } }
 CPP
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
     "$WORK/dump-old" > "$WORK/old.tsv"; OLD="$WORK/old.tsv"
+  else
+    echo "unicode: THE OLD SIDE DID NOT BUILD - this run has no before/after, only the new tables against the UCD" >&2
   fi
 fi
 "$WORK/dump-new" | python3 "$HERE/reference.py" "$ROOT/tools/unicode/ucd" "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/UnicodeTables.kt" "$OLD"
