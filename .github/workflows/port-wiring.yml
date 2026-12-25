@@ -159,6 +159,23 @@ jobs:
 
       # THE ACTION DOES NOT PASS THE SCRIPT'S STATUS THROUGH, so the job decides on the
       # status the script wrote - and on nothing else.
+      # THE EVIDENCE THE EMULATOR SIDE WROTE, WHATEVER HAPPENED (2026-12-25). port-wiring.sh writes
+      # instrument-api34.log and logcat-api34.txt into the workspace, and nothing uploaded them - so a red
+      # could say "the instrumentation did not finish green" (run 51788122077) while the one file that says
+      # whether the runner was found, the test crashed, or the class filter matched nothing was deleted with
+      # the runner. A gate that writes evidence nobody can read is the same as no evidence, and this is the
+      # cheapest fix in the file: upload on failure as well as success.
+      - name: Upload the instrumentation log and the device log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: port-wiring-logs
+          path: |
+            instrument-api34.log
+            logcat-api34.txt
+            exit-api34.txt
+          if-no-files-found: warn
+
       - name: Fail this job if the wiring was not proven
         if: always()
         run: |
