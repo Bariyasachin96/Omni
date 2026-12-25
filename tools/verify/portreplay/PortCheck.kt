@@ -909,7 +909,12 @@ fun main(args: Array<String>) {
         println("FAIL  %-20s %d cases still excluded for the astral-digit divergence, expected 0".format("detectWindowed", dwKnown))
     }
     if (dwChecked > 0 && dwFailed == 0) {
-        println("ok    %-20s %d cases, every answer the reference printed; %d excluded (window can split a surrogate pair), %d KNOWN divergence (port skips an astral decimal digit, core does not)".format("detectWindowed", dwChecked, dwSkipped, dwKnown))
+        // THE EXPLANATION IS PRINTED ONLY WHILE IT IS TRUE (2026-12-25). This line kept saying "port skips an
+        // astral decimal digit, core does not" after patch 8 fixed it and the count fell to 0, which is a green
+        // line describing a defect that no longer exists - the same shape as a baseline that records a number
+        // without its meaning. A count of zero says nothing after it.
+        val known = if (dwKnown == 0) "" else ", $dwKnown KNOWN divergence (port skips an astral decimal digit, core does not)"
+        println("ok    %-20s %d cases, every answer the reference printed; %d excluded (window can split a surrogate pair)$known".format("detectWindowed", dwChecked, dwSkipped))
     } else {
         bad++
         if (dwChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("detectWindowed"))
