@@ -162,7 +162,16 @@ jobs:
       - name: Fail this job if the wiring was not proven
         if: always()
         run: |
-          status=$(cat exit-api34.txt 2>/dev/null || echo "missing")
+          # A MISSING STATUS FILE IS NOT A VERDICT ON THE WIRING (2026-12-25). The emulator
+          # side writes exit-api34.txt only after it has run; if the job died before that -
+          # the APK build, the ABI check, the boot - there is no file, and reporting "did
+          # not prove the wiring" there is a cascade that reads as a second, independent
+          # red. It says what actually happened instead.
+          if [ ! -f exit-api34.txt ]; then
+            echo "::error::the emulator side never ran, so nothing was proven either way - see the step that failed above"
+            exit 1
+          fi
+          status=$(cat exit-api34.txt)
           echo "instrument exit status: $status"
           if [ "$status" != "0" ]; then
             echo "::error::PortWiringTest did not prove the wiring on API 34 (status $status)"
