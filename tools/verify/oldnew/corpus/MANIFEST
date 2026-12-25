@@ -1,0 +1,16 @@
+# THE OLDNEW CORPUS OF THE TREE CORE, AND WHAT IS IN IT. Regenerate with tools/verify/oldnew/record.sh;
+# do not edit. The .gz is a gzip of this manifest's rows, header first, then the tree core's lines.
+arm	tree-core (the C++ core in this tree at the app commit below; NOT oldnew's ae274b9 reference arm)
+app-commit	c2dbab5cae04efe060d0b99e7f80d19bffbd3d7f
+cld2-commit	b56fa78a2fe44ac2851bae5bf4f4693a0644da7b
+texts	327
+sets	8
+lines	T=2616 P=62784 Q=31392 A=10464
+cases	104640
+raw-bytes	22232718
+gz-bytes	736853
+rows-bytes	22226594
+rows-sha256	03355dcae9ec7d3e72432add68e6feb69bfa4cdb101c5dfca977e01c1637348a
+raw-sha256	28abcb0792ed87e697b96876cb89131a05630fed4414bc80b478a9b3ad995aba
+gz-sha256	2f4f8ef2e9ca05d637fa95f854cf3e136d88b6500b33b46f45b65277800204d8
+recorded-twice	byte-identical
