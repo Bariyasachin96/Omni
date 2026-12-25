@@ -162,9 +162,30 @@ fun main(args: Array<String>) {
     // numeric to compare: a red that cannot be baselined is a red nobody can hold to a number. The figures are the ones
     // the sentence above already carries, under names a machine can read.
     if (bad == 0) {
+    println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
         println("HARNESS VERDICT: PASS oldnew cases=$cases differ=0")
     } else {
+        println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
+        if (PortDirect.portWindowed == 0 || PortDirect.portFold == 0) {
+            println("FAIL seam the port seam was never reached: windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
+        }
         println("HARNESS VERDICT: FAIL oldnew cases=$cases differ=$bad onlyOldLog=$removed cutOnly=$segmentationOnly emojiOnly=$emojiReclassified")
     }
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
+}
+
+// THE PORTED DETECTOR'S SEAM, STUBBED TO THE NATIVE PATH (2026-12-25). The service
+// began calling PortDirect on 2026-12-25, so a harness that lifts those functions
+// has to name it. What this harness measures is not the detector: the port's
+// record array and windowed answer are measured by tools/verify/portreplay
+// (processDirect, processDirectOff, detectWindowed), so the seam answers exactly
+// what the code answered before the flip - the native call the lambda carries.
+object PortDirect {
+    var portRecords = 0
+    var portWindowed = 0
+    var portFold = 0
+    fun records(text: String, native: (String) -> Array<String>): Array<String> { portRecords++; return native(text) }
+    fun windowed(text: String, latinFallback: String, nonLatinFallback: String, disableAdvanced: Boolean,
+                 singleStops: Boolean, native: () -> Array<String>): Array<String> { portWindowed++; return native() }
+    fun foldAndSpans(text: String, singleStops: Boolean, native: () -> Array<String>): Array<String> { portFold++; return native() }
 }

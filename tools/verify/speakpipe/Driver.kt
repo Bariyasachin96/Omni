@@ -1216,6 +1216,7 @@ fun main(args: Array<String>) {
     // VERDICT line, so its own reason is not recorded". The numbers above are the evidence; this is the verdict.
     val red = differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0
+    println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
     println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
             "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed")
@@ -1421,4 +1422,23 @@ private fun speakChunkOf(line: String): Int? {
     val at = line.indexOf(" id=")
     if (at < 0) return null
     return chunkOfId(line.substring(at + 4).trim().substringBefore(' '))
+}
+
+// THE PORTED DETECTOR'S SEAM, STUBBED TO THE NATIVE PATH (2026-12-25). The service
+// began calling PortDirect on 2026-12-25, so a harness that lifts those functions
+// has to name it. What this harness measures is not the detector: the port's
+// record array and windowed answer are measured by tools/verify/portreplay
+// (processDirect, processDirectOff, detectWindowed), so the seam answers exactly
+// what the code answered before the flip - the native call the lambda carries.
+// MEASURED ZERO, AND THAT IS THIS HARNESS'S TRUTH (2026-12-25): it lifts the speak
+// path, not the detector, so none of the three is ever reached - the counters below
+// print 0 and are there so the day that changes it is visible rather than assumed.
+object PortDirect {
+    var portRecords = 0
+    var portWindowed = 0
+    var portFold = 0
+    fun records(text: String, native: (String) -> Array<String>): Array<String> { portRecords++; return native(text) }
+    fun windowed(text: String, latinFallback: String, nonLatinFallback: String, disableAdvanced: Boolean,
+                 singleStops: Boolean, native: () -> Array<String>): Array<String> { portWindowed++; return native() }
+    fun foldAndSpans(text: String, singleStops: Boolean, native: () -> Array<String>): Array<String> { portFold++; return native() }
 }

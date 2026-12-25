@@ -73,6 +73,27 @@ fun main(args: Array<String>) {
     // annotation carried two timings and no count: the figure that decides the run was two lines above it. `readings` is
     // coverage - a fall means fewer answers were read - and `differ` is quality, red at any number. The timings stay where
     // they are, above, because they are information and not a pass mark.
+    println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
+    // THE SEAM IS REQUIRED HERE, NOT JUST COMPILED (2026-12-25): this harness lifts
+    // foldAndDetect, so if the port seam stops being reached the readings it compares
+    // stop coming from the tree and the run has to say so rather than stay green.
+    if (PortDirect.portFold == 0) { println("FAIL seam the port seam was never reached: fold=0"); bad++ }
     println("HARNESS VERDICT: " + (if (bad > 0) "FAIL" else "PASS") + " readers readings=$n differ=$bad")
     kotlin.system.exitProcess(if (bad > 0) 1 else 0)
+}
+
+// THE PORTED DETECTOR'S SEAM, STUBBED TO THE NATIVE PATH (2026-12-25). The service
+// began calling PortDirect on 2026-12-25, so a harness that lifts those functions
+// has to name it. What this harness measures is not the detector: the port's
+// record array and windowed answer are measured by tools/verify/portreplay
+// (processDirect, processDirectOff, detectWindowed), so the seam answers exactly
+// what the code answered before the flip - the native call the lambda carries.
+object PortDirect {
+    var portRecords = 0
+    var portWindowed = 0
+    var portFold = 0
+    fun records(text: String, native: (String) -> Array<String>): Array<String> { portRecords++; return native(text) }
+    fun windowed(text: String, latinFallback: String, nonLatinFallback: String, disableAdvanced: Boolean,
+                 singleStops: Boolean, native: () -> Array<String>): Array<String> { portWindowed++; return native() }
+    fun foldAndSpans(text: String, singleStops: Boolean, native: () -> Array<String>): Array<String> { portFold++; return native() }
 }

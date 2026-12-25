@@ -224,3 +224,12 @@ build before the removal has to show the three "PORT … answered" lines and zer
 "PORT FALLBACK" lines in the log of a real session. If a later change ever makes a
 harness drive the service's detection path end to end, that harness becomes the
 third - and until then this paragraph is the record that the third does not exist.
+
+**The boundary of the eighteen-set sweep.** The family gate's sweep measured
+`Families.resolve` over eighteen NON-empty enabled sets, and those sets are ISO2
+codes. `enabledLangs` and the core's enabled set are the same arrays - tellCoreReading
+calls setReadingSettings and feedPortSettings together, and setDetectSets publishes
+the pair the core gets - so the two sides agree whatever the codes look like. What
+the sweep does NOT cover is a region-tagged code ("en-IN"): it would be equally
+wrong on both sides rather than different, so it is not a flip risk, but it is not
+measured either.

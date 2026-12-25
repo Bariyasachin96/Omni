@@ -3811,7 +3811,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // for it would let the logging setting change what the detector RETURNS - the one
             // thing this restore must not do. False is exactly what the app passed before the
             // restore, so a logged run stays the same program as a shipped one.
-            val out = detectWindowOrSpans(text, latinFallback, nonLatinFallback, disableAdvancedFlag, false, quick)
+            val out = PortDirect.windowed(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick) {
+                detectWindowOrSpans(text, latinFallback, nonLatinFallback, disableAdvancedFlag, false, quick)
+            }
             val head = out[0]
             // THE MARKER AND ITS LINES ARE GONE WITH wantLog (2026-12-25). The core appends its
             // own log text after a \u0001 marker only when wantLog is true, and it is false now,
@@ -4048,7 +4050,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Answering the folded text alone -- the first version -- gave the mix and
     // multilingual loops no span at all, and that chunk was never spoken.
     private fun foldAndDetect(text: String): Array<String> =
-        try { nativeFoldAndDetect(text, quickCharacterFlag) } catch (ex: Throwable) {
+        try { PortDirect.foldAndSpans(text, quickCharacterFlag) { nativeFoldAndDetect(text, quickCharacterFlag) } } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "nativeFoldAndDetect failed: $ex")
             if (text.isEmpty()) arrayOf(text)
             else arrayOf(text, "un", if (UnicodeTables.isLatinCommonInherited(text.codePointAt(0))) "1" else "0", text)
@@ -4740,7 +4742,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val resolved = if (hasEngineForLang(spanLang)) spanLang else autoModeF
                         joiner.separate(TextChunk(spanChunk.text, resolved))
                     } else {
-                        val chunkOutput = processDirect(spanChunk.text)
+                        val chunkOutput = PortDirect.records(spanChunk.text) { processDirect(it) }
                         forEachRecord(chunkOutput) { at, n ->
                             if (n >= 4) {
                                 // AutoTTS branches on the type d0.t RESOLVED, never on what
@@ -4797,7 +4799,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (spanLang.isNotEmpty() && hasEngineForLang(spanLang)) {
                         joiner.separate(TextChunk(spanChunk.text, spanLang))
                     } else {
-                        val chunkOutput = processDirect(spanChunk.text)
+                        val chunkOutput = PortDirect.records(spanChunk.text) { processDirect(it) }
                         forEachRecord(chunkOutput) { at, n ->
                             if (n < 4) return@forEachRecord
                             // Same branch as mixed above, and for the same reason.
@@ -4832,7 +4834,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 run {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Dual mode" }
                     tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false)
-                    val chunkOutput = processDirect(trimmedText)
+                    val chunkOutput = PortDirect.records(trimmedText) { processDirect(it) }
                     forEachRecord(chunkOutput) { at, n ->
                         if (n == 4) {
                             val resolved = normalizeLangCode(chunkOutput[at + 2])
