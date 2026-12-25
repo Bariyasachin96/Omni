@@ -613,6 +613,69 @@ fun main(args: Array<String>) {
         println("FAIL  %-20s %d cases hold no spanTriples or nameSpanTexts record".format("corpus", tMissing))
     }
 
+    // ------------------------------------------------------------------
+    // WINDOWS: languageSpansFlat and foldAndSpansFlat, the whole walk from the
+    // text alone, in both shapes each.
+    //
+    // SKIPPED WHERE nameSharedSentences IS NEEDED. The port does not have that
+    // function yet, and nameSpanTexts throws rather than guessing, so every case
+    // whose enabled set gives some script two or more languages is counted and
+    // skipped here rather than compared against an answer the port cannot
+    // produce. The count is printed: a window that silently covered half the
+    // corpus would read as coverage it does not have.
+    var spanChecked = 0
+    var spanSkipped = 0
+    var spanFailed = 0
+    var spanFirst = ""
+    val spanFailCases = ArrayList<String>()
+    for (c in cases) {
+        val want = recorded(c, "languageSpansFlat") ?: continue
+        val wantBlank = recorded(c, "languageSpansFlat/blank") ?: continue
+        val wantFold = recorded(c, "foldAndSpansFlat") ?: continue
+        val wantFoldStops = recorded(c, "foldAndSpansFlat/singleStops") ?: continue
+        val codes = if (c.hints.isEmpty()) ArrayList<String>() else ArrayList(c.hints.split(','))
+        val shared = (1..6).any { com.sachinbaria.easyvoice.SpanNamer.slotLanguages(it, codes).size >= 2 }
+        if (shared) { spanSkipped++; continue }
+        var got: String
+        var gotBlank: String
+        var gotFold: String
+        var gotFoldStops: String
+        try {
+            val text = unescape(c.text)
+            val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
+            got = joinTriples(com.sachinbaria.easyvoice.SpanNamer.languageSpansFlat(text, state, false, recordedDet))
+            gotBlank = joinTriples(com.sachinbaria.easyvoice.SpanNamer.languageSpansFlat(text, state, true, recordedDet))
+            gotFold = joinTriples(com.sachinbaria.easyvoice.SpanNamer.foldAndSpansFlat(text, false, false, false, state, recordedDet))
+            gotFoldStops = joinTriples(com.sachinbaria.easyvoice.SpanNamer.foldAndSpansFlat(text, true, false, false, state, recordedDet))
+        } catch (t: Throwable) {
+            val m = "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
+            got = m; gotBlank = m; gotFold = m; gotFoldStops = m
+        }
+        spanChecked++
+        if (want != got || wantBlank != gotBlank || wantFold != gotFold || wantFoldStops != gotFoldStops) {
+            spanFailed++
+            if (spanFailCases.size < 24) spanFailCases.add("${c.n}")
+            if (spanFirst.isEmpty()) {
+                spanFirst = "case ${c.n} (${c.hints}):\n" +
+                    "    flat   want $want\n    flat   got  $got\n" +
+                    "    blank  want $wantBlank\n    blank  got  $gotBlank\n" +
+                    "    fold   want $wantFold\n    fold   got  $gotFold\n" +
+                    "    stops  want $wantFoldStops\n    stops  got  $gotFoldStops"
+            }
+        }
+    }
+    if (spanChecked > 0 && spanFailed == 0) {
+        println("ok    %-20s %d records, %d skipped (a shared script needs nameSharedSentences)".format(
+            "spansFlat", spanChecked, spanSkipped))
+    } else {
+        bad++
+        if (spanChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("spansFlat"))
+        else {
+            println("FAIL  %-20s %d of %d records differ, first at %s".format("spansFlat", spanFailed, spanChecked, spanFirst))
+            if (spanFailed > 1) println("      all ${spanFailed} differing cases: ${spanFailCases.joinToString(" ")}")
+        }
+    }
+
     if (checked > 0 && failed == 0) {
         println("ok    %-20s %d records".format(window, checked))
     } else {

@@ -6,49 +6,54 @@ here rather than left standing, with the evidence and the consequence.
 
 ## 1. "The port touches no app code and leaves the C++ path identical"
 
-**What was claimed.** That the port is additive: fifteen new Kotlin files, one
-bridge, generated table lines, and no change to anything the app already runs,
-so `instinct/integration`'s native behaviour is untouched.
-
-**What is actually true.** `app/src/main/cpp/unicode_tables.h` is compiled into
-`tts_engine_core.cpp`, and the version carried by the port branch changes what
-`foldCodepoint` answers for **85 code points**. So on a branch that carries that
-header, the NATIVE fold is not identical to integration's. The claim was true of
-every Kotlin file and false of this one header.
-
-**The evidence**, from `tools/verify/unicode/run.sh`, which dumps the real
-functions over all 1,112,064 code points for the branch's tables and for
-`09cd2d24`'s and compares them field by field:
+**The claim, the first correction, and the retraction of that correction.**
+The survey said the port is additive and leaves the native behaviour identical.
+It was then reported, on the strength of the line
 
     changed from the old tables: fold 85, emoji 0, letter 0, family 0
 
-and the 85, compared code point by code point:
+that `unicode_tables.h` changes what `foldCodepoint` answers for 85 code points
+and that the native fold therefore differs from integration's on those points.
+**That second claim was wrong, and this document's whole purpose is not to leave
+a wrong sentence standing, so it is retracted here.**
 
-| group | count | example |
-| --- | --- | --- |
-| phonetic superscripts and subscripts (U+1D2C-U+1D42, U+1D62-U+1D65, U+209D-U+209F) | 25 | U+1D2C -> `A` |
-| double-struck italic capitals (U+2145-U+2149) | 5 | U+2145 -> `D` |
-| Latin Extended-C (U+2C7C, U+2C7D) | 2 | U+2C7C -> `j` |
-| modifier letters (U+A7F1-U+A7F4) | 4 | U+A7F1 -> `S` |
-| Latin small q with hook (U+107A5) | 1 | U+107A5 -> `q` |
-| outlined Latin letters and digits (U+1CCD6-U+1CCF9) | 36 | U+1CCD6 -> `A` |
-| circled italic C and R (U+1F12B, U+1F12C) | 2 | U+1F12B -> `C` |
-| segmented digits (U+1FBF0-U+1FBF9) | 10 | U+1FBF0 -> `0` |
+**What is actually true.** The 85 is a property of the HARNESS, not of the
+header, and it compares two different functions in the same tree:
 
-**All 85 are ADDITIVE: in every one the old table folded nothing (identity) and
-the new one folds to an ASCII base letter or digit. Not one existing mapping
-changed target.** That is the whole difference: the port's fold table reaches
-characters the old one left alone, all of them Latin letters or digits written
-as a variant shape.
+- `tools/verify/unicode/dump.cpp` (this branch's) prints `foldCodepoint(cp)`.
+- `tools/verify/unicode/run.sh` builds the "old" dump inline, and that one
+  prints `normalizeFancyCodepoint(cp)`.
 
-**The consequence, stated rather than implied.** Text containing one of those 85
-now folds where it did not, so it reaches the segmenter as an ASCII letter and
-can take a different voice than it did before. The Kotlin `FancyFold` was
-generated from the same table, so the port and the table agree with each other;
-what is not true is that the C++ path on a branch carrying this header is
-byte-identical to integration's. The switch-over has to account for those 85
-explicitly, or the header comes off and the Kotlin is regenerated from
-integration's table.
+And `foldCodepoint` is defined as
+
+    static int foldCodepoint(int cp){
+        int folded = normalizeFancyCodepoint(cp);
+        if(folded != cp) return folded;
+        return uniValue(kUniFold, cp, cp);
+    }
+
+so the 85 are exactly the code points where the table `kUniFold` supplies a fold
+the older function does not: 85 code points the current core folds through the
+table and the inner function leaves alone. The line says nothing about
+`unicode_tables.h` and nothing about what merging this branch does.
+
+**The evidence.** `kUniFold` in this branch's header and in `09cd2d24`'s is
+byte-identical: the same 28,320 characters between `kUniFold[] = {` and `};`.
+The two dumps also differ in shape -- the old one prints five columns, the new
+one ten -- which is the visible sign that they are not the same program. The
+integrator's independent block-by-block reading agrees: every shared table is
+identical, and the header on the branch is a strict SUPERSET of integration's,
+adding `kUniPunctSpace` and `kUniNoSpaceScript` and altering nothing.
+
+**So the survey's original sentence stands**, with one qualification worth
+keeping: the branch adds two tables to a header the core compiles, and a table
+nobody reads changes nothing. Merging does not change the fold.
+
+**What this episode does say, and it is worth more than the 85.** A harness that
+compares "new" against "old" with two different programs is a harness that
+manufactures differences. `run.sh`'s inline old dump should call the same
+function as `dump.cpp`, or the line it prints should say which two functions it
+compared. That is a real defect in the harness and it is not fixed here.
 
 ## 2. A generated header without its generator
 

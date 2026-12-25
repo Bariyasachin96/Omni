@@ -114,4 +114,117 @@ internal object SpanNamer {
         }
         return copied ?: buf
     }
+    // THE LANGUAGES OF A SHARED SCRIPT (tts_engine_core.cpp:2787-2810).
+    //
+    // canonicalLanguage folds the codes CLD2 and Android disagree about, so
+    // that "he" and "iw" are one language when a slot is asked which languages
+    // write it. languageSlot is which slot a code writes: 1..6 for a script
+    // several languages share, 7..25 for a script one language is read in.
+    fun canonicalLanguage(c: String): String = when (c) {
+        "he" -> "iw"
+        "tl" -> "fil"
+        "jw" -> "jv"
+        "nb", "nn" -> "no"
+        "in" -> "id"
+        "ji" -> "yi"
+        "zh-Hant" -> "zh"
+        "sr-ME" -> "sr"
+        else -> c
+    }
+
+    fun languageSlot(code: String): Int {
+        val c = canonicalLanguage(code)
+        for (row in SharedTables.LANGS) if (c == row.code) return row.slot
+        val i = FixedSlots.SCRIPT_FIXED_LANG.indexOf(c)
+        if (i >= 0) return FixedSlots.SCRIPT_FIXED_FIRST + i
+        if (c == "yi") return 9   // Yiddish: the Hebrew script
+        return -1
+    }
+
+    // The enabled codes that write `slot`, one per language, in the order they
+    // were enabled -- which is the order the tie-breaks read.
+    fun slotLanguages(slot: Int, enabled: List<String>): List<String> {
+        val out = ArrayList<String>()
+        for (code in enabled) {
+            val c = canonicalLanguage(code)
+            if (languageSlot(c) != slot) continue
+            var seen = false
+            for (x in out) if (canonicalLanguage(x) == c) seen = true
+            if (!seen) out.add(code)
+        }
+        return out
+    }
+
+    // EVERY RUN NAMED (tts_engine_core.cpp:3381). A script one enabled language
+    // writes is named run by run; a script two or more write is named sentence
+    // by sentence over the whole utterance, which is nameSharedSentences.
+    //
+    // THE SHARED BRANCH IS NOT PORTED YET, and it THROWS rather than answering
+    // something plausible: a caller that reaches it gets an exception saying
+    // which slot and which languages, and nothing quietly reads a shared script
+    // as if it had one language.
+    fun nameSpanTexts(texts: MutableList<SpanText>, hints: HintState, detector: Detector = Detectors.cld2) {
+        val slotLangs = Array(7) { emptyList<String>() }
+        for (s in 1..6) slotLangs[s] = slotLanguages(s, hints.codes)
+        for (t in texts) {
+            if (!t.named) continue
+            t.pieces.clear()
+            for (r in t.runs.indices) t.pieces.add(ArrayList())
+            for (r in t.runs.indices) {
+                val run = t.runs[r]
+                if (run.script in 1..6 && slotLangs[run.script].size >= 2) continue
+                t.pieces[r].add(Pair(run.start + run.length, nameRunAlone(t.text, run, hints, detector)))
+            }
+        }
+        for (s in 1..6) {
+            if (slotLangs[s].size < 2) continue
+            throw NotImplementedError(
+                "nameSharedSentences is not ported: slot $s has ${slotLangs[s].size} enabled languages (" +
+                    slotLangs[s].joinToString(",") + "), and a shared script is named sentence by sentence")
+        }
+    }
+
+    // The spans of one text, flattened as the app carries them
+    // (tts_engine_core.cpp:3458).
+    fun languageSpansFlat(
+        text: CharSequence,
+        hints: HintState,
+        blankWhole: Boolean = false,
+        detector: Detector = Detectors.cld2,
+    ): List<String> {
+        val t = SpanText(text)
+        t.named = true
+        Spans.scanScriptRuns(text, t.runs)
+        nameSpanTexts(arrayListOf(t), hints, detector)
+        return Spans.spanTriples(t, blankWhole)
+    }
+
+    // The fold, then the walk, in the two shapes the app asks for
+    // (tts_engine_core.cpp:3477). With `singleStops` and a fold of exactly one
+    // UTF-16 unit the caller answers that case without spans, so they are not
+    // computed. `forRecord` is processDirect's shape: the fold slot is empty
+    // because the record already carries the text, which IS the fold there.
+    fun foldAndSpansFlat(
+        text: String,
+        singleStops: Boolean,
+        alreadyFolded: Boolean,
+        forRecord: Boolean,
+        hints: HintState,
+        detector: Detector = Detectors.cld2,
+    ): List<String> {
+        val fold = !alreadyFolded && FancyFold.needs(text)
+        val folded = if (fold) FancyFold.normalize(text) else text
+        var units = 0
+        var i = 0
+        while (i < folded.length && units < 2) {
+            val cp = Character.codePointAt(folded, i)
+            units += if (cp >= 0x10000) 2 else 1
+            i += Character.charCount(cp)
+        }
+        val flat = ArrayList<String>()
+        if (forRecord) flat.add("") else flat.add(folded)
+        if (!(singleStops && units == 1)) flat.addAll(languageSpansFlat(folded, hints, forRecord, detector))
+        return flat
+    }
+
 }
