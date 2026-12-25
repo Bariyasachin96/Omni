@@ -21,6 +21,23 @@ over all 1,112,064 code points for letter, digit, whitespace, mark and
 Bidi_Control), but it costs about 10.7 MB of APK data to delete 18 KB of tables,
 so it is not a dependency this app takes.
 
+## The switch-over gates: what a device run must show
+
+Three things this box cannot prove, and the switch-over commit names the device
+run as a PRECONDITION, not a follow-up: a wrong binding or a wrong family order
+live on his phone in between, and he is the one who would find it.
+
+1. `Cld2Bridge.hintedScoreNative` -- the JNI name and the `private` that keeps it
+   unmangled. A green window and a successful app compile both cannot see it.
+2. `Cld2Bridge.detectWindowNative` -- the same, for the detector's own CLD2 entry.
+3. The family order. `FamiliesData` carries each family's members in
+   `javaHashSetOrder` order, which the generator derived from the core's model of
+   ANDROID's HashSet. The gate proves the Kotlin reads the table correctly and
+   that the table matches the core's model; whether that model matches Android's
+   HashSet is a claim about the platform, and only the phone can settle it. A
+   family with more than one routable member has to resolve to the same voice on
+   the device as the model says.
+
 ## The script context is state, not an argument
 
 `nameSharedSentences` does not take "the language this script was last read in"
