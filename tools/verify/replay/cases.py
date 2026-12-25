@@ -110,6 +110,31 @@ SENTENCE_ENDS = [
 ]
 
 
+# A TOP ANSWER THE USER DOES NOT HAVE, WITH ONE HE DOES JUST BELOW IT (2026-12-25).
+# nameRunAlone does not stop at CLD2's top answer: when that language is not in
+# the enabled set it asks the three-rank summary and takes the first rank that
+# is, and only then the script's fallback. The recorded corpus had no case where
+# that could happen -- every Latin text it held answered "en", which is enabled
+# in both sets -- so the whole rank walk could be DELETED and the window stayed
+# green. A branch of the logic with no case is a branch nothing proves.
+#
+# Each text below is a Latin-script language that is in neither hint set, with
+# an English phrase inside it so that "en" is a real second or third answer and
+# the walk has something to find.
+RANK_WALK = [
+ "El tren sale a las ocho de la mañana. Please wait at the gate.",
+ "La reunión es mañana a las diez. Thank you very much.",
+ "Le train part à huit heures. Please wait at the gate.",
+ "Der Zug fährt um acht Uhr ab. Please wait at the gate.",
+ "O trem parte às oito da manhã. Please wait at the gate.",
+ "Il treno parte alle otto. Please wait at the gate.",
+ "De trein vertrekt om acht uur. Please wait at the gate.",
+ "Tren saat sekizde kalkıyor. Please wait at the gate.",
+ "El documento está listo para firmar. Thank you.",
+ "Het document is klaar om te ondertekenen. Thank you.",
+]
+
+
 def main(argv):
     if len(argv) != 2:
         sys.stderr.write(__doc__)
@@ -140,6 +165,10 @@ def main(argv):
             seen.add(t)
             texts.append(t)
     for t in SENTENCE_ENDS:
+        if t not in seen:
+            seen.add(t)
+            texts.append(t)
+    for t in RANK_WALK:
         if t not in seen:
             seen.add(t)
             texts.append(t)

@@ -245,8 +245,61 @@ fun main(args: Array<String>) {
     // case's own hint list, and the corpus carries two different ones, so a
     // table left over from the previous case would answer with the wrong hint
     // and the cases would differ. A single state, built once, would not show it.
+    // ------------------------------------------------------------------
+    // WINDOW: the rank walk, which NO CORPUS CASE CAN DISTINGUISH.
+    //
+    // When CLD2's top answer is a language the user does not have, nameRunAlone
+    // asks the three-rank summary and takes the first enabled one, and only then
+    // the script's fallback. On the recorded corpus those two paths agree: every
+    // Latin case answers a language whose slot falls back to "en", which is also
+    // what the walk finds, so deleting the whole loop left the window GREEN. Ten
+    // Spanish, French, German, Portuguese, Italian, Dutch and Turkish texts were
+    // added to the corpus for this and it stayed green, because the fallback and
+    // the walk answer the same language for them.
+    //
+    // So the branch is proven the only way it can be: a detector that answers
+    // what CLD2 cannot be made to answer here. The enabled set is hi,mr, which
+    // has NO Latin language at all, so the script's fallback is UNKNOWN; the
+    // scripted detector's top answer is Spanish (not enabled) and its second is
+    // Hindi (enabled). The walk must return "hi"; without the walk the answer is
+    // the top one, "es". Two different answers, so the branch cannot be deleted
+    // quietly.
     var bad = 0
-    // THE STUB HAS TO BE LOADED, and a window that forgets it misses every
+    run {
+        // The enum numbers come from the port's own generated table, not from
+        // the corpus: "es" need not appear in any recorded answer, and a case
+        // that depended on the corpus holding it would silently not run.
+        val es = com.sachinbaria.easyvoice.HintTables.PAIRS.first { it.first == "es" }.third
+        val hi = com.sachinbaria.easyvoice.HintTables.PAIRS.first { it.first == "hi" }.third
+        if (false) {
+            bad++
+            println("FAIL  %-20s the corpus has no @lang record for es or hi".format("rankWalk"))
+        } else {
+            val scripted = object : com.sachinbaria.easyvoice.Detector {
+                override val unknown: Int get() = RecordedCld2.UNKNOWN_LANGUAGE
+                override fun code(lang: Int): String = when (lang) {
+                    es -> "es"
+                    hi -> "hi"
+                    else -> "un"
+                }
+                override fun detect(bytes: ByteArray, hint: Int) =
+                    com.sachinbaria.easyvoice.Detected(
+                        es, intArrayOf(es, hi, RecordedCld2.UNKNOWN_LANGUAGE), intArrayOf(90, 5, 0), true)
+            }
+            val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(listOf("hi", "mr"))
+            val text = "Hola mundo"
+            val got = com.sachinbaria.easyvoice.SpanNamer.nameRunAlone(
+                text, com.sachinbaria.easyvoice.ScriptRun(0, text.length, 1), state, scripted)
+            if (got == "hi") {
+                println("ok    %-20s top es (not enabled), rank 1 hi -> %s".format("rankWalk", got))
+            } else {
+                bad++
+                println("FAIL  %-20s want hi from rank 1, got %s (the walk did not run, or ran wrong)".format("rankWalk", got))
+            }
+        }
+    }
+
+        // THE STUB HAS TO BE LOADED, and a window that forgets it misses every
     // answer rather than none -- which is what this one did first.
     val loaded = RecordedCld2.load(args[0])
     if (loaded == 0) {
