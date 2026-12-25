@@ -27,11 +27,20 @@ if [ "${EV_COMPILE_ONLY:-0}" = 1 ]; then
   exit 0
 fi
 
+# A VERDICT ON BOTH PATHS (2026-12-25). This ran four stages and exited with whichever one failed, so a
+# red carried a stage's own output and no figure, and the gate called the whole harness "no HARNESS
+# VERDICT line" on every green. The trap is installed BEFORE the first stage so a failure there names
+# itself too; the last line names the count.
+STAGE=1
+on_err() { echo "HARNESS VERDICT: FAIL replay stages=4 failed=stage-$STAGE"; exit 1; }
+trap on_err ERR
 echo "== 1/4 record"
 bash "$HERE/record.sh"
-echo "== 2/4 replay"
+echo "== 2/4 replay"; STAGE=2
 bash "$HERE/check.sh"
-echo "== 3/4 stub"
+echo "== 3/4 stub"; STAGE=3
 bash "$HERE/stub/run.sh"
-echo "== 4/4 gate"
+echo "== 4/4 gate"; STAGE=4
 bash "$HERE/gate.sh"
+trap - ERR
+echo "HARNESS VERDICT: PASS replay stages=4 failed=0"
