@@ -23,12 +23,13 @@ python3 "$HERE/pins.py" "$ROOT" || exit 1
 
 echo "2/2  the engine (kotlinc)"
 "$KOTLINC" -Werror -include-runtime -d "$WORK/selfcheck.jar" \
+    "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeData.kt" "$APP/Spans.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" \
     "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" \
     "$APP/Families.kt" "$APP/FamiliesData.kt" "$APP/Characters.kt" "$APP/FixedSlots.kt" \
     "$APP/HintTables.kt" "$APP/Cld2Bridge.kt" "$APP/ScriptHints.kt" "$APP/Detectors.kt" \
     "$APP/Wtf8.kt" "$APP/SpanNamer.kt" "$APP/SharedTables.kt" "$APP/SharedSentences.kt" \
-    "$APP/WindowedDetector.kt" "$APP/DetectorChecks.kt" \
+    "$APP/WindowedDetector.kt" "$APP/FamilySelection.kt" "$APP/DetectorChecks.kt" \
     "$ROOT/tools/verify/replay/stub/RecordedCld2.kt" "$APP/CharactersData.kt" \
     "$HERE/Check.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true

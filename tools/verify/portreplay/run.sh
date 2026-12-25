@@ -56,6 +56,7 @@ echo "1/2  compiling the port's window (kotlinc)"
 # and the app's own -Werror made it fatal. A harness that silences warnings
 # cannot report the tree it compiled.
 "$KOTLINC" -Werror -include-runtime -d "$WORK/port.jar" \
+    "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeData.kt" \
     "$SPANS" \
     "$APP/MixChunker.kt" \

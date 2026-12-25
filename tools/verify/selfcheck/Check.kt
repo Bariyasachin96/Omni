@@ -27,36 +27,27 @@ private class Recorded(private val cheat: Boolean) : Detector {
 }
 
 fun main(args: Array<String>) {
-    // A REAL CHECK COUNT, SO THE VERDICT CAN MOVE (2026-12-25). Every assertion below goes through
-    // expect(), which counts itself: a figure the harness prints has to be one it computed, not one it
-    // asserted in a string.
-    var checks = 0
-    fun expect(cond: Boolean, msg: String) {
-        checks++
-        if (!cond) { println("FAIL " + msg); bad++ }
-    }
     val loaded = RecordedCld2.load(args[0])
     println("  corpus: " + loaded + " answers")
     var bad = 0
-    val ok = DetectorChecks.run(Recorded(false))
+    val ok = DetectorChecks.run(Recorded(false)) { it }
     println("  honest:  " + ok.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + ok.summary())
-    expect(ok.results[0].state == CheckState.PASS, "score check not PASS")
-    expect(ok.results[1].state == CheckState.PASS, "window check not PASS")
-    expect(ok.results[2].state == CheckState.COULD_NOT_RUN, "family check not COULD NOT RUN")
-    expect(ok.summary() == "2 of 3 proven, 1 could not run", "summary [" + ok.summary() + "]")
+    if (ok.results[0].state != CheckState.PASS) { println("FAIL score check not PASS"); bad++ }
+    if (ok.results[1].state != CheckState.PASS) { println("FAIL window check not PASS"); bad++ }
+    if (ok.results[2].state != CheckState.PASS) { println("FAIL family check not PASS"); bad++ }
+    if (ok.summary() != "3 of 3 proven") { println("FAIL summary [" + ok.summary() + "]"); bad++ }
 
-    val wrong = DetectorChecks.run(Recorded(true))
+    val wrong = DetectorChecks.run(Recorded(true)) { it }
     println("  lying:   " + wrong.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + wrong.summary())
-    expect(wrong.results[0].state == CheckState.FAIL, "a wrong score was not FAIL")
-    expect(wrong.summary() == "1 of 3 proven, 1 failed, 1 could not run", "lying summary [" + wrong.summary() + "]")
+    if (wrong.results[0].state != CheckState.FAIL) { println("FAIL a wrong score was not FAIL"); bad++ }
+    if (wrong.summary() != "2 of 3 proven, 1 failed") { println("FAIL lying summary [" + wrong.summary() + "]"); bad++ }
 
-    if (bad == 0) println("ok    selfcheck            the three states, and a could-not-run that is not a pass")
-    else println("FAIL  selfcheck            " + bad + " assertion(s)")
-    // THE GATE READS THIS LINE AND NOTHING ELSE (2026-12-25): an exit code is not a measurement, and a
-    // harness that exits 0 without a figure reads as a red on every run - which is what happened to the
-    // logger, familyselect, portreplay and this file. corpus= is the recorded answers loaded, so a
-    // corpus that shrank is visible beside the checks.
-    println("HARNESS VERDICT: %s selfcheck checks=%d fails=%d corpus=%d".format(
-        if (bad == 0) "PASS" else "FAIL", checks, bad, loaded))
-    if (bad != 0) System.exit(1)
+    // A WRONG MAP MUST FAIL THE FAMILY ROW: this mapper says every code is "xx",
+    // so the set holds nothing the family can answer and the row must say FAIL.
+    val wrongMap = DetectorChecks.run(Recorded(false)) { "xx" }
+    println("  wrong map: " + wrongMap.results.joinToString("; ") { "${it.name}=${it.state}" } + " | " + wrongMap.summary())
+    if (wrongMap.results[2].state != CheckState.FAIL) { println("FAIL the family row did not fail on a wrong map"); bad++ }
+
+    if (bad == 0) println("ok    selfcheck            PASS, FAIL on a wrong answer, FAIL on a wrong map, and a summary naming every state")
+    else { println("FAIL  selfcheck            " + bad + " assertion(s)"); System.exit(1) }
 }
