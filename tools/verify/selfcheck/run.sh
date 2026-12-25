@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# THE SELF-CHECK'S WINDOW AND ITS PINNED VALUES (2026-12-25).
+#
+#   tools/verify/selfcheck/run.sh
+#
+# Two halves, both needed:
+#   1. THE ENGINE: DetectorChecks run against the recorded detector, so PASS,
+#      FAIL and COULD NOT RUN are all reached and the aggregate never counts a
+#      check that did not run as a pass.
+#   2. THE CONSTANTS: the pinned values in DetectorChecks.kt re-derived from the
+#      records they came from -- the replay corpus and the familyselect reference
+#      -- so a constant cannot drift while the page keeps saying PASS.
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$HERE/../../.." && pwd)
+APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
+WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-selfcheck
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+
+mkdir -p "$WORK"
+echo "1/2  the pinned values, re-derived"
+python3 "$HERE/pins.py" "$ROOT" || exit 1
+
+echo "2/2  the engine (kotlinc)"
+"$KOTLINC" -Werror -include-runtime -d "$WORK/selfcheck.jar" \
+    "$APP/UnicodeData.kt" "$APP/Spans.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" \
+    "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" \
+    "$APP/Families.kt" "$APP/FamiliesData.kt" "$APP/Characters.kt" "$APP/FixedSlots.kt" \
+    "$APP/HintTables.kt" "$APP/Cld2Bridge.kt" "$APP/ScriptHints.kt" "$APP/Detectors.kt" \
+    "$APP/Wtf8.kt" "$APP/SpanNamer.kt" "$APP/SharedTables.kt" "$APP/SharedSentences.kt" \
+    "$APP/WindowedDetector.kt" "$APP/DetectorChecks.kt" \
+    "$ROOT/tools/verify/replay/stub/RecordedCld2.kt" "$APP/CharactersData.kt" \
+    "$HERE/Check.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
+grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
+"$JAVA_HOME/bin/java" -cp "$WORK/selfcheck.jar" replay.CheckKt "$ROOT/tools/verify/replay/corpus/replay.corpus"
