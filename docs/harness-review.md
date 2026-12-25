@@ -217,6 +217,14 @@ zero with no verdict line, speakpipe's oracle breaking silently when a log line 
 that no job ran, registernatives with its reason sitting unread in the log, cld2tables failing on an include
 path it was missing. Read a harness red as a question about the instrument first, and about the app second.
 
+THE PATTERN, WHICH IS WORTH MORE THAN ANY ONE OF THOSE REDS (2026-12-25). Three of the day's harness reds were
+caused by the app changing under a harness that builds or lifts the app's own code: the JNI bridge arriving
+(`tools/verify/latency/sources.py` reads the app's CMakeLists, and a comment in it ended the list early), the
+`mediaPlaying` guard's new constant, and the split-load's threading. None of them were the app. A harness that
+compiles or lifts app sources inherits every app change as a possible false red, and the only defence is that
+its failure names WHICH SIDE it is on: the harness's own recorder, or the app's code. All three name it now, and
+that is the property to keep when a harness is written, not the absence of reds.
+
 Two rules came out of one red, and the first of them is why the second was findable at all.
 
 ### A verdict line carries numbers, a cases line carries names
