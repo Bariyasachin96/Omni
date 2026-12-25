@@ -68,6 +68,9 @@ PY
   grep -v '^# ' "$HERE/extra.txt" | grep -v '^$'; } > "$CORPUS"
 
 "$WORK/probe-old" "$CORPUS" > "$WORK/old.txt"
+# EV_NEG=noold: THE OLD ARM ANSWERS NOTHING, which is what a silent fake looks like from the Driver's side. The harness
+# must then refuse its verdict instead of reporting differ=0.
+[ "${EV_NEG:-}" = noold ] && : > "$WORK/old.txt"
 "$WORK/probe-new" "$CORPUS" > "$WORK/new.txt"
 python3 "$HERE/gen.py" "$WORK/old/EasyVoiceTtsService.kt" \
   "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" "$WORK/Check.kt" "$HERE/Driver.kt"
