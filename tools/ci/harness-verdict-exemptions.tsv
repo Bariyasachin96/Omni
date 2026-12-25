@@ -5,23 +5,24 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 69 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
-# number here is the checked one. The last three changes removed one each: pipersplitload (patch 181), scanblob (patch
-# 184), and audioemit's verdict before them. THE LIST MAY ONLY SHRINK, and the rate is one per change that touches a
+# 68 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
+# number here is the checked one. The last four changes removed one each: pipersplitload (patch 181), scanblob (patch
+# 184), allscripts (patch 190), and audioemit's verdict before them. THE PER-SHAPE COUNTS BELOW WERE WRONG UNTIL PATCH
+# 190 - they read 22 c and 36 a, and the file itself holds 16 c and 41 a after allscripts left - so they are now counted
+# from this file, not from memory, and the same rule as the total applies: a shape that is wrong here is a defect. THE LIST MAY ONLY SHRINK, and the rate is one per change that touches a
 # harness: a harness that gains a verdict leaves this file in the same commit, and a new harness declares its shape here
 # or carries a verdict from the day it lands. A harness that claims a shape it does not have is a defect, not an
 # exemption.
 #
 # THE SHAPES, in the order they get migrated:
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
-#      because on a passing run there is nothing to read. 22 of them.
-#   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 36.
+#      because on a passing run there is nothing to read. 16 of them.
+#   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 41.
 #   b  a count line that is not called a verdict; the figure exists and needs naming. 6.
 #   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
 #      a verdict line on top of them would be ceremony. 5.
 #
 # columns: harness<TAB>shape<TAB>the line that decided the shape
-allscripts	c	# EV_NEG=nofixed the core without its fixed-slot languages -> must FAIL
 approute	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
 audiofocus	a	// A violation prints `FAIL <what> <detail>` and the run ends non-zero.
 autottslog	b	// extract.py turns the log into cases: the utterance text, then each

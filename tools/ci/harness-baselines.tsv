@@ -48,3 +48,14 @@ inappplayer	cases	40000	ci-health	its own default; a fall here means it stopped 
 warmtables	short	1	ci-health	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
 warmtables	refused	0	ci-health	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
 prefetch	differ	0	ci-health	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
+# allscripts, measured on this tree 2026-12-25 (its own UCD sample list: 62 living scripts, all 62 checked). `scripts` is the
+# number of living scripts the check EXAMINED, so the figure exists to make "0 wrong" mean something: a fall means the sample
+# list or the detector stopped covering a script, which is a hole and not a smaller job. The four kind rows are the four rules
+# a script is asked here, and each one fires on its own: EV_NEG=truncate moves auto alone (29), EV_NEG=nofixed and EV_NEG=noiso
+# move mix, auto and ownerset together (30 and 27).
+allscripts	scripts	62	ci-health	its own UCD sample list; a fall means a living script stopped being checked, which is a hole rather than a smaller job
+allscripts	wrong	0	ci-health	nothing - a script that reaches the wrong language is red at any number, and 0 is the baseline that keeps it so
+allscripts	mix	0	ci-health	nothing - the owner's set {hi, en, gu} must resolve every living script; red at any number
+allscripts	auto	0	ci-health	nothing - the auto branch must resolve every living script; red at any number
+allscripts	dual	0	ci-health	nothing - a living script that is not non-Latin in dual is red at any number
+allscripts	ownerset	0	ci-health	nothing - a script that names its own language must say so whatever is enabled; red at any number
