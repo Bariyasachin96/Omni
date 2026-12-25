@@ -78,6 +78,17 @@ jobs:
       - name: Clone the CLD2 Native Library
         run: bash tools/ci/clone-cld2.sh
 
+      # THE eSPEAK NG DATA, WITHOUT WHICH THE APK CANNOT BE BUILT (2026-12-25). app/build.gradle.kts
+      # gives every merge*Assets task a doFirst that checks for espeak/assets/piper/espeak-ng-core.zip.xz
+      # and espeak-languages.txt.xz and fails with "the eSpeak NG tables are missing ...: run
+      # tools/ci/espeak.sh" when they are not there. The first run of this workflow (51787611191) failed
+      # in "Build the debug APK and its test APK, x86_64 only" in a minute and forty seconds, which is
+      # before any Kotlin compiles - that check. Every other job that runs Gradle has this step
+      # (piper-emulators.yml, build.yml, app-compile.yml); this one was written without it.
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
