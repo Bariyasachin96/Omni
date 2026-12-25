@@ -14,12 +14,19 @@
 # THE LIST IS SHORT AND GROWS ONLY WITH A MEASURED RUNTIME, written beside the entry:
 #   persist     40 s   2000 steps (its default), green
 #   voicenow    77 s   200000 cases per group (its default, 400000 cases), green
-#   prefetch    held out, and it is MEASURED, not unknown: 30 s, and red. It reports 27 differing cases in
-#               400000 where the two arms load a different language for the same chunk (en_GB against en_US on
-#               an en_GB voice), and the same 27 at the commit before the app change that made it visible. That
-#               is a product question - whether the prefetch window should settle on the voice's own locale -
-#               so it stays off this list until it is answered. Putting it on now would make this job red every
-#               run for a question no commit can close, which is how a red stops being read.
+#   prefetch    held out, and it is MEASURED, not unknown: 30 s, and red. It reports differing cases in 400000
+#               where the two arms load a different language for the same chunk (en_GB against en_US on an en_GB
+#               voice), and the same count at the commit before the app change that made it visible. That is a
+#               product question - whether the prefetch window should settle on the voice's own locale - so it
+#               stays off this list until it is answered. Putting it on now would make this job red every run for
+#               a question no commit can close, which is how a red stops being read.
+#               THE COUNT IS THE MACHINE'S, NOT THE APP'S (2026-12-25). This note said 27, and chasing that number
+#               found it is 25 here - three runs out of three on the current tree, and 25 again on a tree from
+#               before tonight's changes, so nothing in the app moved it. The differences are the same phenomenon
+#               (seed 4: a chunk whose lang is en_US loaded on a com.b-en_GB-0 voice); what changes the total is
+#               the platform's locale data, which is what decides which scenarios can differ at all. So 27 was
+#               another box's number. If prefetch ever joins this list its figure must carry the machine and the
+#               JDK it was measured on, or it will be a red nobody can attribute - which is what this one was.
 #   added 2026-12-25  scanblob, finding 42's own harness, and it is here in the commit that adds it because a
 #            harness no list names is compiled and never run - the same shape as a check that cannot see its
 #            subject. 8 s of work, and the CONDITIONS matter as much as the number: measured by hand on this
