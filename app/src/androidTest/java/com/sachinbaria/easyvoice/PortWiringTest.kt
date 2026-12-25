@@ -199,16 +199,33 @@ class PortWiringTest {
     // AND IT CANNOT BE TURNED GREEN BY THE DEFECT THIS TEST GUARDS: the drop fix's bug swallows an utterance
     // that follows a stop, and the control utterance follows nothing, so a broken stop path still completes
     // it. "No onDone for the control" is therefore a statement about the device and about nothing else.
-    private fun deviceCanSpeak(tts: TextToSpeech): Boolean {
+    // AND IT HAS TO HAVE TAKEN TIME (2026-12-25, run 51803567996). The first version waited for the control's
+    // own onDone and nothing else - and on this emulator that came back in milliseconds, because OUR SERVICE
+    // completes the callback on its own failure path: "isLanguageAvailable = -2", "Languge is not supported:
+    // eng", and the service finishes the utterance it never spoke. So onDone is evidence that the service
+    // finished, not that audio played, and the control was graded by the app just as surely as the language
+    // probe was before it.
+    // A spoken "Hello" cannot complete in 5 ms; a service failing fast always will. So the control's onDone
+    // must arrive at least 300 ms after the speak. Duration is a statement about audio, and the app cannot
+    // fake it by being broken - which is the one test the first three versions of this control failed.
+    private fun controlSpokenAfterMillis(tts: TextToSpeech): Long {
         val done = CountDownLatch(1)
+        var doneAt = 0L
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { if (utteranceId == "port-wiring-control") done.countDown() }
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == "port-wiring-control") {
+                    doneAt = System.currentTimeMillis()
+                    done.countDown()
+                }
+            }
             override fun onStop(utteranceId: String?, interrupted: Boolean) {}
             @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) {}
         })
+        val spokenAt = System.currentTimeMillis()
         tts.speak("Hello", TextToSpeech.QUEUE_FLUSH, null, "port-wiring-control")
-        return done.await(30, TimeUnit.SECONDS)
+        if (!done.await(30, TimeUnit.SECONDS)) return -1L
+        return doneAt - spokenAt
     }
 
     @Test
@@ -225,14 +242,17 @@ class PortWiringTest {
         // must not key on our own engine's opinion of itself either, which is what shipped first and flipped
         // with engine warmth. One control utterance, no stop near it, its own onDone: that is the device
         // speaking, which is the premise, and nothing about the stop path can affect it.
-        if (!deviceCanSpeak(tts)) {
+        val controlMs = controlSpokenAfterMillis(tts)
+        if (controlMs < 300L) {
             tts.shutdown()
+            val why = if (controlMs < 0L) "never reached onDone in 30 s"
+                      else "reached onDone in " + controlMs + " ms, which is the service finishing an utterance it never spoke"
             org.junit.Assume.assumeTrue(
                 "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
-                    "anywhere near it) never reached its own onDone in 30 s, so this device cannot speak and an " +
-                    "utterance cannot be alive when a stop arrives. The drop fix is proven by invariant #30, by " +
-                    "speakpipe's differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, " +
-                    "not by this run.",
+                    "anywhere near it) " + why + ". A spoken \"Hello\" cannot complete in milliseconds, so no " +
+                    "utterance is alive when a stop arrives and the state this test builds cannot exist here. " +
+                    "The drop fix is proven by invariant #30, by speakpipe's differential numbers (88372 -> " +
+                    "88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
                 false)
         }
         EasyVoiceLogger.setLoggingEnabled(true)
