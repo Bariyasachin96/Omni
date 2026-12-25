@@ -69,12 +69,16 @@ under ICU as under the JDK.
 1. `detectWindowOrSpans`: the windowed detector (`detectWindowed`,
    `detectWindowLang`) still native; `firstValidCodePointU16` and the family
    ladder it reads are ported (`Detection.kt`, `Families.kt`).
-2. The four setters, and their proof shape is not designed yet: they take Java
-   arrays and change process state, so byte-identical output has nothing to
-   compare. What they need is a state dump -- the same values set through both
-   implementations, then the hint tables, iso maps and reading settings compared
-   -- and that needs a record type the corpus does not have. No setter is ported
-   until that exists.
+2. The four setters. CORRECTED 2026-12-25: this said their proof needed a record
+   type the corpus does not have, and that was wrong for two days - it parked the
+   setters behind a blocker that did not exist. The dump can be built with what is
+   already here: `tools/pgo/fakejni.h` is a JNIEnv without a JVM, and
+   `tools/verify/replay/recorder.cpp:65-66`, `tools/verify/allscripts/main.cpp:41-42`
+   and `tools/verify/corebytes/main.cpp:18-19` already drive setDetectSets and
+   setLanguageHints through it on the host. The shape is: set the same values
+   through both implementations, print the hint tables, the iso maps and the
+   reading settings, and diff against a committed reference -
+   `tools/verify/familyselect` is the worked example.
 3. The JNI surface: `setReadingSettings`, `setIsoMap`, `setLanguageHints`,
    `setDetectSets` become Kotlin state; `processDirect`, `nativeFoldAndDetect`,
    `detectWindowOrSpans` disappear; `nativeRewarmTables` stays native.

@@ -13,6 +13,11 @@ to the C++; 24 are still C++ only, 546 lines, and every one of them runs on ever
 utterance today. Nothing is switched over yet: production runs the C++ end to
 end, and the Kotlin runs beside it in the harnesses.
 
+**All 24 of those functions run on every utterance today.** That is the sentence
+that explains why the switch-over has not happened: the Kotlin is proven beside
+the C++, not instead of it, and until one commit moves the call sites, the phone
+runs the C++.
+
 ## How to read the status words
 
 - PORTED AND PROVEN: Kotlin exists, and a harness replays recorded answers
@@ -71,12 +76,17 @@ work does.
 What it does: the service hands the engine the enabled languages, the ISO maps,
 the reading settings and the detect sets at start-up and whenever they change,
 and the detection reads that state. What depends on it: every detection.
-What it takes to port: a state dump that does not exist yet. The four setters
-take Java arrays and change process state, so there is no output to compare
-byte for byte. The shape that works is: set the same values through the C++ and
-through the Kotlin, then compare the hint tables, the iso maps and the reading
-settings directly. That record type is the missing piece, and it is the port's
-next design job, not a code job.
+What it takes to port: a state dump, and NOTHING IS BLOCKING IT (corrected
+2026-12-25, after `docs/PORT_KOTLIN.md` claimed for two days that it needed a
+record type nobody had). The dump can be built with what is already in the tree:
+`tools/pgo/fakejni.h` is a JNIEnv with no JVM, and four harnesses already drive
+these exact setters through it on the host - `tools/verify/replay/recorder.cpp:65-66`
+(setDetectSets, setLanguageHints), `tools/verify/allscripts/main.cpp:41-42`,
+`tools/verify/corebytes/main.cpp:18-19`, and `tools/verify/evdirect.h`
+(setReadingSettings with processDirect). So the shape is: set the same values
+through the C++ and through the Kotlin, print the hint tables, the iso maps and
+the reading settings, and diff them against a committed reference, the way
+`tools/verify/familyselect` already does. Work, not a blocker.
 
 ### C. The windowed pipeline, 136 lines
 
@@ -119,8 +129,9 @@ out.
 
 ## What is left, honestly
 
-- The port work that remains is group C (the windowed driver, about 136 lines)
-  and group B (the setters, about 205 lines, blocked on the state dump).
+- The port work that remains is group C (the windowed driver, 136 lines, next
+  patch) and group B (the setters, 203 lines, whose dump the tree can already
+  build - see B).
 - Group A disappears when the C++ does. Group D stays on purpose.
 - The switch-over itself is one commit after that: `detectWindowOrSpans`,
   `processDirect` and `nativeFoldAndDetect` stop existing, and the service calls
@@ -128,9 +139,10 @@ out.
   than a follow-up, because a wrong binding or a wrong family order would live
   on the phone in between.
 
-So: about 340 lines of our C++ still have to become Kotlin, out of 3,670, and
-the rest of what is native is either plumbing that goes with it, or a boundary
-onto a library that is not ours.
+So: 546 lines of our C++ are still native. About 340 of them are real port work
+(the setters and the windowed driver); the other 200 are JNI plumbing that
+disappears when the C++ does. The rest of what is native is a boundary onto a
+library that is not ours, and it stays.
 
 ## Appendix: every file of ours under app/src/main/cpp
 
