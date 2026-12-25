@@ -61,7 +61,12 @@ bash tools/ci/espeak.sh
 pip_install() {
   local what=$1 attempt=1; shift
   while :; do
-    if python3 -m pip install --quiet "$@"; then return 0; fi
+    # --break-system-packages IS NOT A SHORTCUT, IT IS THE POINT (2026-12-25, run 51705465241). Without it pip
+    # installs into the user site (~/.local/lib/pythonX/site-packages), and `python3 -I` - isolated, which is how
+    # audio.py runs - drops the user site by definition. The install then succeeds, the plain `import numpy` in this
+    # script succeeds, and the measurement still says "needs numpy": the exact two-answers-from-one-environment that
+    # cost a night. System site-packages is on the isolated path, so that is where it has to go.
+    if python3 -m pip install --quiet --break-system-packages "$@"; then return 0; fi
     if [ "$attempt" -ge 3 ]; then echo "harness-inputs: could not install $what after $attempt attempts"; return 1; fi
     echo "harness-inputs: installing $what failed (attempt $attempt), retrying"
     attempt=$((attempt + 1)); sleep 5
