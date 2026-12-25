@@ -234,6 +234,37 @@ void rp_functions(const char* textPtr, size_t len, FILE* out) {
                     s.empty() ? "-" : s.c_str());
         }
     }
+
+    // 12. detectWindowed -- the windowed detector, which nothing recorded until
+    //     2026-12-25: the span walk's eleven functions were all the corpus held,
+    //     so a port of this had no oracle at all. Its answer AND its log line are
+    //     recorded: the log is what the app shows, and a port that answers right
+    //     with the wrong log is a port that changed what the user sees.
+    //
+    //     The fallbacks are "" and disableAdvanced is false -- the neutral shape,
+    //     the same empty fallbacks buildMixChunks is given above. A case whose
+    //     reading settings ask for a fallback voice is NOT covered by this
+    //     record, and the window says so.
+    rpCurrentFunction = "detectWindowed";
+    {
+        std::vector<jchar> units;
+        for (size_t i = 0; i < text.size();) {
+            int used = 0;
+            int32_t cp = utf8ToCodepoint((const unsigned char*)text.data() + i, used);
+            if (used <= 0) { used = 1; cp = 0xFFFD; }
+            if (cp >= 0x10000) {
+                cp -= 0x10000;
+                units.push_back((jchar)(0xD800 + (cp >> 10)));
+                units.push_back((jchar)(0xDC00 + (cp & 0x3FF)));
+            } else units.push_back((jchar)cp);
+            i += (size_t)used;
+        }
+        std::string log;
+        const std::string result = detectWindowed(units.empty() ? nullptr : units.data(),
+                                                  (int)units.size(), "", "", false, &log);
+        fprintf(out, "fn\tdetectWindowed\t%s\n", result.empty() ? "-" : rpEscape(result).c_str());
+        fprintf(out, "fn\tdetectWindowed/log\t%s\n", log.empty() ? "-" : rpEscape(log).c_str());
+    }
 }
 
 // The CLD2 answers this case asked for, deduplicated in first-use order: the
