@@ -212,6 +212,13 @@ object LangStore {
         settings.edit { it.remove(key) }
     }
     private const val SCAN_MEMORY_KEY = "scan_memory"
+    // True once the owner has moved the persistent-notification switch themselves. Its only job is to tell the
+    // migration above apart from a value the old default wrote (2026-12-25, bug 3).
+    const val NOTIFICATION_CHOSEN_KEY = "notification_switch_chosen"
+    // Called by the persistent-notification switch, and only by it: the key is LangStore's business, not a screen's.
+    @JvmStatic
+    fun markNotificationChosen(ctx: Context) =
+        writeLater(ctx) { it[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] = true }
     // The scan's result as ScanMemory writes it; queued like every write, and
     // WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
     // kar do"): the whole scan as JSON -- every voice of every engine, ~49 KB
@@ -1159,8 +1166,23 @@ object LangStore {
         EasyVoiceTtsService.keepAliveFlag = (settings[booleanPreferencesKey("keep_alive_mode")] ?: false)
         EasyVoiceTtsService.phoneSpeakerFlag = (settings[booleanPreferencesKey("speech_on_phone_speaker")] ?: false)
         EasyVoiceTtsService.backupLangs = backupLanguagesIn(settings)
-        EasyVoiceTtsService.showNotificationFlag = (settings[booleanPreferencesKey("show_notification")]
-            ?: EasyVoiceTtsService.notificationDefaultOn())
+        // THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes
+        // show_notification on every persist, so any phone that has ever left a screen holds an explicit false
+        // written by the OLD default - and `?: notificationDefaultOn()` never applies to it. On Android 17 that
+        // phone runs no foreground service and the inbuilt voices stay silenced until someone finds the switch.
+        // The switch now records that the USER chose (NOTIFICATION_CHOSEN_KEY), so a stored false without that
+        // marker is the old default rather than a decision, and the new default applies once. A phone whose owner
+        // actually turned it off carries the marker and keeps their choice.
+        val storedNotification = settings[booleanPreferencesKey("show_notification")]
+        val notificationChosen = settings[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] ?: false
+        val unDecided = storedNotification == false && !notificationChosen
+        EasyVoiceTtsService.showNotificationFlag =
+            if (unDecided) EasyVoiceTtsService.notificationDefaultOn()
+            else (storedNotification ?: EasyVoiceTtsService.notificationDefaultOn())
+        // Written back once, so the migration is a one-time event and not a rule that keeps overriding a value.
+        if (unDecided && EasyVoiceTtsService.showNotificationFlag) {
+            writeLater(ctx) { it[booleanPreferencesKey("show_notification")] = true }
+        }
         EasyVoiceTtsService.announcementsFlag = (settings[booleanPreferencesKey(ANNOUNCEMENTS_KEY)] ?: true)
         EasyVoiceTtsService.disableAdvancedFlag = (settings[booleanPreferencesKey("disable_advanced_detection")] ?: false)
         EasyVoiceTtsService.quickCharacterFlag = (settings[booleanPreferencesKey("quick_character_reading")] ?: false)
