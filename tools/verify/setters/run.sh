@@ -82,7 +82,13 @@ fi
 echo "     $CASES cases, $LINES lines, $DIFFER differing"
 
 echo "4/4  the port's state, in the same format (kotlinc)"
-KOTLINC=${KOTLINC:-kotlinc}
+# THE COMPILER THE OTHER HARNESSES USE, not whatever PATH happens to hold (2026-12-25). This defaulted to
+# bare `kotlinc`, so on a box that has tools/.cache and not a PATH entry the step died with "kotlinc: command
+# not found" AFTER the core's half had passed - a red that named nothing, and the port comparison simply never
+# ran. Every other harness in tools/verify resolves it from the cache; this one now does too, and says so when
+# neither exists instead of failing at the compile line.
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+[ -x "$KOTLINC" ] || { echo "FAIL  no kotlinc at $KOTLINC -- run tools/bootstrap.sh --harness-tools"; exit 1; }
 APP="$CPP/../java/com/sachinbaria/easyvoice"
 if [ "${EV_NEG:-0}" = 1 ]; then
   # THE PORT HALF CAN FAIL TOO. setIsoMap MERGES; the break makes it replace, which
