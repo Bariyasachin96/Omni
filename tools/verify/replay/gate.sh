@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # THE GATE THAT PROVES ITSELF (2026-12-23).
 #
-#   tools/verify/replay/gate.sh              all eleven windows
+#   tools/verify/replay/gate.sh              all twelve windows
 #   tools/verify/replay/gate.sh cld2Pick     one of them
 #
-# A window that cannot fail is not a test. Each of the eleven span functions is
+# A window that cannot fail is not a test. Each of the twelve functions is
 # broken on purpose here -- one targeted edit to a COPY of the core, the kind of
 # edit a port makes by accident: a threshold moved, a filter dropped, a branch
 # inverted -- and the window that owns that function must then fail, by name,
-# while the other ten are not asked.
+# while the others are not asked.
 #
 # The edits are listed below with what each one means, and every one of them is
 # checked to still exist in the core before it is applied: a gate whose mutation
@@ -40,6 +40,7 @@ spanTriples	const int kMaxSpans = 128;	const int kMaxSpans = 1;	the span cap cut
 languageSpansFlat	texts[0].named = true;\n    scanScriptRuns(text, texts[0].runs);\n    nameSpanTexts(texts, hintState);\n    return spanTriples(texts[0], blankWhole);	texts[0].named = false;\n    scanScriptRuns(text, texts[0].runs);\n    nameSpanTexts(texts, hintState);\n    return spanTriples(texts[0], blankWhole);	the text never named at all
 foldAndSpansFlat	if(forRecord) flat.emplace_back(); else flat.push_back(folded);	flat.emplace_back();	the fold slot always empty, as processDirect asks for -- but everywhere
 chunksSpansFlat	if(singleStops && units == 1) continue;	if(false) continue;	the single-unit shortcut dropped, so a one-character chunk is walked
+detectWindowed	if(!reliable) return "UNKNOWN";	if(false) return "UNKNOWN";	the reliability rule dropped, so an unreliable window names a language anyway
 LIST
 )
 

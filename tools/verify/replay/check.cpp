@@ -39,12 +39,18 @@ extern long rpCurrentCase;
 
 namespace {
 
-// The eleven windows, in the order the corpus writes them. A window owns the fn
+// The twelve windows, in the order the corpus writes them. A window owns the fn
 // lines whose name is the window name or starts with it and a '/'.
+//
+// detectWindowed IS HERE BECAUSE ITS RECORDS EXIST (2026-12-25): the span walk's
+// eleven functions were all this checker knew, and the moment the recorder began
+// calling the windowed detector the checker refused the corpus -- "a record named
+// detectWindowed belongs to no window" -- which is the guard doing its job. The
+// port window that reads those records is PortCheck.kt's detectWindowLang.
 const char* const kWindows[] = {
     "cld2Unit", "cld2HintedScore", "cld2Pick", "sentenceEndBetween", "nameRunAlone",
     "nameSharedSentences", "nameSpanTexts", "spanTriples", "languageSpansFlat",
-    "foldAndSpansFlat", "chunksSpansFlat",
+    "foldAndSpansFlat", "chunksSpansFlat", "detectWindowed",
 };
 const int kWindowCount = (int)(sizeof(kWindows) / sizeof(kWindows[0]));
 
