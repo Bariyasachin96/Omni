@@ -264,8 +264,104 @@ fun main(args: Array<String>) {
     // Hindi (enabled). The walk must return "hi"; without the walk the answer is
     // the top one, "es". Two different answers, so the branch cannot be deleted
     // quietly.
+    // ------------------------------------------------------------------
+    // WINDOW: the shared-script tables, EVERY ROW.
+    //
+    // Same shape as fixedSlots: the header is re-parsed at run time and every
+    // row of all three tables is compared -- 87 languages, 358 letter ranges
+    // and the 2 joined-neutral pairs. A drift is named by table and row.
+    //
+    // Then the lookup, because a generated binary search is the thing most
+    // likely to be wrong while every row is right: every range's own endpoints
+    // and the code point just outside each one are looked up both ways, by the
+    // table's binary search and by a linear scan, and the two must agree.
     var bad = 0
     run {
+        try {
+            val header = File(System.getProperty("ev.root") ?: "", "app/src/main/cpp/unicode_tables.h").readText()
+            var tableBad = 0
+            val langBlock = Regex("kUniSharedLangs\\[EV_SHARED_LANG_COUNT\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
+                .find(header)?.groupValues?.get(1) ?: throw IllegalStateException("kUniSharedLangs is gone from unicode_tables.h")
+            val wantLang = Regex("\\{\\s*(\\d+)\\s*,\\s*(-?\\d+)\\s*,\\s*(true|false)\\s*,\\s*(true|false)\\s*,\\s*\"([^\"]*)\"\\s*\\}")
+                .findAll(langBlock).map { m ->
+                    listOf(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4], m.groupValues[5])
+                }.toList()
+            if (wantLang.size != com.sachinbaria.easyvoice.SharedTables.LANGS.size) {
+                tableBad++
+                println("FAIL  sharedTables LANGS: the header has ${wantLang.size} rows, the port ${com.sachinbaria.easyvoice.SharedTables.LANGS.size}")
+            }
+            for (i in wantLang.indices) {
+                val port = com.sachinbaria.easyvoice.SharedTables.LANGS.getOrNull(i) ?: break
+                val w = wantLang[i]
+                val same = port.slot == w[0].toInt() && port.bit == w[1].toInt() &&
+                    port.open == w[2].toBoolean() && port.mlkit == w[3].toBoolean() && port.code == w[4]
+                if (!same) {
+                    tableBad++
+                    println("FAIL  sharedTables LANGS row $i: port ${port.slot},${port.bit},${port.open},${port.mlkit},${port.code} vs header ${w.joinToString(",")}")
+                }
+            }
+            var rangeRows = 0
+            for (slot in 1..6) {
+                val block = Regex("kUniLetterLangs$slot\\[\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
+                    .find(header)?.groupValues?.get(1) ?: throw IllegalStateException("kUniLetterLangs$slot is gone")
+                val want = Regex("\\{\\s*(0x[0-9A-Fa-f]+)\\s*,\\s*(0x[0-9A-Fa-f]+)\\s*,\\s*(0x[0-9A-Fa-f]+)ULL\\s*\\}")
+                    .findAll(block).map { m -> Triple(m.groupValues[1].removePrefix("0x").toInt(16), m.groupValues[2].removePrefix("0x").toInt(16), m.groupValues[3].removePrefix("0x").toULong(16)) }.toList()
+                val port = when (slot) {
+                    1 -> com.sachinbaria.easyvoice.SharedTables.SLOT1
+                    2 -> com.sachinbaria.easyvoice.SharedTables.SLOT2
+                    3 -> com.sachinbaria.easyvoice.SharedTables.SLOT3
+                    4 -> com.sachinbaria.easyvoice.SharedTables.SLOT4
+                    5 -> com.sachinbaria.easyvoice.SharedTables.SLOT5
+                    else -> com.sachinbaria.easyvoice.SharedTables.SLOT6
+                }
+                if (want.size != port.size) {
+                    tableBad++
+                    println("FAIL  sharedTables SLOT$slot: the header has ${want.size} ranges, the port ${port.size}")
+                }
+                for (i in want.indices) {
+                    rangeRows++
+                    val p = port.getOrNull(i) ?: break
+                    if (p.lo != want[i].first || p.hi != want[i].second || p.mask != want[i].third) {
+                        tableBad++
+                        println("FAIL  sharedTables SLOT$slot row $i: port 0x%X..0x%X vs header 0x%X..0x%X".format(
+                            p.lo, p.hi, want[i].first, want[i].second))
+                    }
+                }
+                var probeBad = 0
+                for (r in want) {
+                    for (cp in intArrayOf(r.first, r.second, r.first - 1, r.second + 1)) {
+                        var linear = 0UL
+                        for (q in want) if (cp >= q.first && cp <= q.second) { linear = q.third; break }
+                        val got = com.sachinbaria.easyvoice.SharedTables.letterLangs(slot, cp)
+                        if (got != linear) {
+                            probeBad++
+                            if (probeBad <= 3) println("FAIL  sharedTables SLOT$slot lookup at 0x%X: search %s, linear %s".format(cp, got, linear))
+                        }
+                    }
+                }
+                if (probeBad > 0) tableBad++
+            }
+            val joinBlock = Regex("kUniJoinedNeutral\\[EV_JOINED_NEUTRAL_COUNT\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
+                .find(header)?.groupValues?.get(1) ?: throw IllegalStateException("kUniJoinedNeutral is gone")
+            val wantJoin = Regex("\\{\\s*(0x[0-9A-Fa-f]+)\\s*,\\s*(0x[0-9A-Fa-f]+)\\s*\\}")
+                .findAll(joinBlock).map { m -> m.groupValues[1].removePrefix("0x").toInt(16) to m.groupValues[2].removePrefix("0x").toInt(16) }.toList()
+            if (wantJoin != com.sachinbaria.easyvoice.SharedTables.JOINED_NEUTRAL.toList()) {
+                tableBad++
+                println("FAIL  sharedTables JOINED_NEUTRAL: the header has $wantJoin, the port ${com.sachinbaria.easyvoice.SharedTables.JOINED_NEUTRAL.toList()}")
+            }
+            if (tableBad == 0) {
+                println("ok    %-20s %d languages, %d letter ranges, %d joined pairs, every row and both lookups".format(
+                    "sharedTables", wantLang.size, rangeRows, wantJoin.size))
+            } else {
+                bad++
+            }
+        } catch (t: Throwable) {
+            bad++
+            println("FAIL  %-20s ${t::class.java.simpleName}: ${t.message}".format("sharedTables"))
+        }
+    }
+
+        run {
         // The enum numbers come from the port's own generated table, not from
         // the corpus: "es" need not appear in any recorded answer, and a case
         // that depended on the corpus holding it would silently not run.
