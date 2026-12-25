@@ -84,7 +84,15 @@ permissions:
 # is why the run list is read rather than assumed: a cancelled entry is "not run", and this workflow cannot
 # turn it green.
 concurrency:
-  group: harness-compile-${{ github.ref }}
+  group: harness-compile-${{ github.ref }}-${{ github.sha }}
+  # THE SHA IS PART OF THE GROUP (2026-12-25). On the branch alone, a new push's run enters the group and GitHub
+  # cancels whatever run is PENDING in it - cancel-in-progress: false protects only the one that is running. That is
+  # what happened tonight: while one harness run held the group, the runs for 0a4fd9f1, e1b6cbd3, 26b349c5 and
+  # d423479c were cancelled before they started, and a cancelled run reads in the list as nothing at all, so four
+  # commits looked gated and were never run. With the SHA in the group every commit gets its own run and the gate
+  # either says something or fails; it cannot go missing. Two dispatches on the same commit still share a group,
+  # which is the case that should still supersede.
+
   cancel-in-progress: false
 
 jobs:
