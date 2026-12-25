@@ -110,6 +110,12 @@ Before a patch lands, for every call it adds:
   output, not the scenario header - a header prints whether or not the body ran;
 - a green gate on a different commit is not a gate for this one.
 
+## WHERE A COMMENT BELONGS (owner, 2026-12-25)
+The rule and the two examples that fix its boundary are in `docs/CODE_NOTES.md`'s header - read that before
+writing a comment. In one line: narration, restating and history come out of the code, reasoning, decisions and
+measurements go to that file, and one short warning tied to a specific line stays on that line. This is here
+because the rule lived in a chat message and each of us re-derived it differently on the same day's comments.
+
 ## THE ACCESSIBILITY FRAMEWORK, AUDITED: WHAT IS HAND-WRITTEN AND WHY IT STAYS (owner, 2026-12-23)
 The owner asked for the framework to be re-read against the current platform: *"agar accessibility framework mein kuchh naya
 aaya hai to update karo ... jo hum haath se likh rahe hain jo naya API ab karta hai"* (12:21, 226834576), with minSdk fixed
