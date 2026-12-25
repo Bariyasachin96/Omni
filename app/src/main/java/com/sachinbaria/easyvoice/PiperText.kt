@@ -102,10 +102,22 @@ object PiperText {
     // "dəsəmlo"; the written word is read correctly.
     private val DECIMAL = Regex("""(?<![\p{L}\p{N}.])(\d+)\.(\d+)(?![\p{N}.])""")
 
-    // The Devanagari digits and danda range, and a letter or digit of any script
-    // as java.util.regex sees them (\p{L}, \p{N}): the word-boundary tests are
-    // the regex engine's, not a hand-rolled byte walk.
-    private fun isDevanagari(text: String): Boolean = text.any { it.code in 0x0900..0x097F }
+    // The Devanagari BLOCK, by the platform's own name for it (2026-12-25):
+    // 0x0900..0x097F IS Character.UnicodeBlock.DEVANAGARI, so this is the same
+    // predicate over every code point -- checked exhaustively, 0 of 1,114,112
+    // differ -- and the range no longer has to be written out here.
+    //
+    // NOT Character.UnicodeScript.DEVANAGARI: danda and double danda (U+0964,
+    // U+0965) are script COMMON and sit inside this block, so a script test would
+    // stop every Hindi sentence counting as Devanagari, and Vedic Extensions and
+    // Devanagari Extended sit outside the block and would start counting. The
+    // script enum also gains constants per platform release.
+    //
+    // The digits and danda are inside this block, so they still answer yes. A
+    // letter or digit of any script is java.util.regex's \p{L} and \p{N} where a
+    // word boundary is tested, not a hand-rolled byte walk.
+    private fun isDevanagari(text: String): Boolean =
+        text.any { Character.UnicodeBlock.of(it.code) == Character.UnicodeBlock.DEVANAGARI }
 
     // The voice's own locale, pinned to two things a written numeric date needs:
     // Latin digits (every eSpeak voice reads those, whatever the locale's default
