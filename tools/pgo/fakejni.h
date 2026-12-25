@@ -81,9 +81,24 @@ static void JNICALL DeleteLocalRef(JNIEnv*, jobject) {}
 static jobject JNICALL NewGlobalRef(JNIEnv*, jobject o) { if (o) O(o)->global = true; return o; }
 static void JNICALL DeleteGlobalRef(JNIEnv*, jobject) {}
 static Obj stringClass;
-static jclass JNICALL FindClass(JNIEnv*, const char*) { stringClass.global = true; return (jclass)&stringClass; }
-static jboolean JNICALL ExceptionCheck(JNIEnv*) { return JNI_FALSE; }
-static void JNICALL ExceptionClear(JNIEnv*) {}
+// THE CLASS NAME IS KEPT, because a throw is observed BY NAME (2026-12-25).
+static std::string lastClassName;
+static jclass JNICALL FindClass(JNIEnv*, const char* name) { stringClass.global = true; lastClassName = name ? name : ""; return (jclass)&stringClass; }
+// A THROWN EXCEPTION IS STATE, NOT AN ABORT (2026-12-25). ThrowNew used to be the
+// aborting slot and ExceptionCheck always said false, so a setter's REFUSAL could
+// not be observed: setReadingSettings throws IllegalArgumentException when the
+// arrays are not 7 and 10, and a harness driving it would have died instead of
+// recording the throw. The class and message are kept for the dump, and
+// ExceptionClear resets them the way ART does.
+static std::string thrownClass;
+static std::string thrownMessage;
+static jint JNICALL ThrowNew(JNIEnv*, jclass, const char* msg) {
+    thrownClass = lastClassName.empty() ? std::string("java/lang/Throwable") : lastClassName;
+    thrownMessage = msg ? msg : "";
+    return 0;
+}
+static jboolean JNICALL ExceptionCheck(JNIEnv*) { return thrownClass.empty() ? JNI_FALSE : JNI_TRUE; }
+static void JNICALL ExceptionClear(JNIEnv*) { thrownClass.clear(); thrownMessage.clear(); }
 static void trap() { fprintf(stderr, "fakejni: a JNI function the fake does not implement was called\n"); abort(); }
 
 // The NDK's jni.h and the JDK's name these structs differently (_JNIEnv /
@@ -105,6 +120,7 @@ static JNIEnv* env() {
         fns.NewIntArray = NewIntArray; fns.SetIntArrayRegion = SetIntArrayRegion; fns.GetIntArrayRegion = GetIntArrayRegion;
         fns.DeleteLocalRef = DeleteLocalRef; fns.NewGlobalRef = NewGlobalRef; fns.DeleteGlobalRef = DeleteGlobalRef;
         fns.FindClass = FindClass; fns.ExceptionCheck = ExceptionCheck; fns.ExceptionClear = ExceptionClear;
+        fns.ThrowNew = ThrowNew;
         envObj.functions = &fns;
         ready = true;
     }
