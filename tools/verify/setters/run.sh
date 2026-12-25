@@ -67,27 +67,6 @@ xargs -P 8 -I{} sh -c "g++ -std=c++17 -O1 -w -Wno-narrowing -c {} -o $WORK/obj/\
 g++ -std=c++17 -O1 -c "$HERE/cpp/dump.cpp" -o "$WORK/obj/dump.o" $INC
 OBJS=$(ls "$WORK"/obj/*.o | grep -v '/dump.o' | tr '\n' ' ')
 g++ -std=c++17 -O1 -o "$WORK/dump" "$WORK/obj/dump.o" $OBJS
-"$WORK/dump" > "$WORK/state.txt" 2>&1
-CASES=$(grep -c '^== ' "$WORK/state.txt" || true)
-LINES=$(wc -l < "$WORK/state.txt")
-if [ "${EV_RECORD:-0}" = 1 ]; then
-  cp "$WORK/state.txt" "$REF"
-  echo "     recorded the reference: $CASES cases, $LINES lines"
-  echo "HARNESS VERDICT: PASS setters recorded cases=$CASES lines=$LINES"
-  exit 0
-fi
-DIFFER=0
-if [ ! -f "$REF" ]; then
-  echo "     no committed reference at $REF -- nothing was compared"
-  DIFFER=$LINES
-else
-  DIFFER=$(diff "$REF" "$WORK/state.txt" | grep -c '^[<>]' || true)
-  if [ "$DIFFER" != 0 ]; then
-    echo "     the core's state differs from the committed reference in $DIFFER lines; first:"
-    diff "$REF" "$WORK/state.txt" | head -8 | sed 's/^/       /'
-  fi
-fi
-echo "     $CASES cases, $LINES lines, $DIFFER differing"
 
 echo "4/4  the port's state, in the same format (kotlinc)"
 # THE COMPILER THE OTHER HARNESSES USE, not whatever PATH happens to hold (2026-12-25). This defaulted to
@@ -114,9 +93,34 @@ fi
 "$KOTLINC" -Werror -include-runtime -d "$WORK/dump.jar" \
     "$APPSRC" "$APP/ScriptHints.kt" "$APP/HintTables.kt" "$APP/Detectors.kt" "$APP/Cld2Bridge.kt" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Dump.kt"
-# EVERYTHING IS BUILT AT THIS POINT - throwcheck, the core's objects, dump, and the port's jar - so this is
-# where the gate stops.
+# EVERYTHING IS BUILT AT THIS POINT - throwcheck, the core's objects, the dump binary and the port's jar - so this
+# is where the gate stops. AND THE RUNS COME AFTER IT, WHICH IS THE PART THE FIRST VERSION OF THIS GUARD GOT
+# WRONG (2026-12-25): it sat after the core's dump had already run and been compared, so EV_COMPILE_ONLY=1 built
+# everything and then ran and compared half of it while claiming to have run nothing. A guard's comment is a
+# claim about what the code does; the runs are below it now, and the only thing above it is building.
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
+# THE CORE'S HALF, RUN. Build-then-run is why this sits here rather than beside the C++ compile.
+"$WORK/dump" > "$WORK/state.txt" 2>&1
+CASES=$(grep -c '^== ' "$WORK/state.txt" || true)
+LINES=$(wc -l < "$WORK/state.txt")
+if [ "${EV_RECORD:-0}" = 1 ]; then
+  cp "$WORK/state.txt" "$REF"
+  echo "     recorded the reference: $CASES cases, $LINES lines"
+  echo "HARNESS VERDICT: PASS setters recorded cases=$CASES lines=$LINES"
+  exit 0
+fi
+DIFFER=0
+if [ ! -f "$REF" ]; then
+  echo "     no committed reference at $REF -- nothing was compared"
+  DIFFER=$LINES
+else
+  DIFFER=$(diff "$REF" "$WORK/state.txt" | grep -c '^[<>]' || true)
+  if [ "$DIFFER" != 0 ]; then
+    echo "     the core's state differs from the committed reference in $DIFFER lines; first:"
+    diff "$REF" "$WORK/state.txt" | head -8 | sed 's/^/       /'
+  fi
+fi
+echo "     $CASES cases, $LINES lines, $DIFFER differing"
 java -jar "$WORK/dump.jar" > "$WORK/port.txt" 2>&1
 PORTDIFF=$(diff "$WORK/state.txt" "$WORK/port.txt" | grep -c '^[<>]' || true)
 if [ "${EV_NEG:-0}" = 1 ]; then
