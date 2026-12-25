@@ -71,6 +71,14 @@ PY
 # EV_NEG=noold: THE OLD ARM ANSWERS NOTHING, which is what a silent fake looks like from the Driver's side. The harness
 # must then refuse its verdict instead of reporting differ=0.
 [ "${EV_NEG:-}" = noold ] && : > "$WORK/old.txt"
+# EV_NEG=nooldchunks: THE OLD ARM ANSWERS EVERY CASE WITH NO CHUNKS, AND THE LINE COUNT IS UNCHANGED. The truncating
+# negative above trips Driver.kt's line-count check and exits there, so it proves the line-count check and not the
+# CANNOT SEE guard (2026-12-25, found by the integrator). A negative has to survive every check before the one under
+# test: this one keeps the lines, blanks the old arm's packed field, and leaves the comparison loop and the guard as the
+# only things that can notice.
+if [ "${EV_NEG:-}" = nooldchunks ]; then
+  awk -F'\t' 'BEGIN{OFS="\t"} /^[PQ]\t/ { if (NF>=4) $4=""; print; next } { print }' "$WORK/old.txt" > "$WORK/old.neg" && mv "$WORK/old.neg" "$WORK/old.txt"
+fi
 "$WORK/probe-new" "$CORPUS" > "$WORK/new.txt"
 python3 "$HERE/gen.py" "$WORK/old/EasyVoiceTtsService.kt" \
   "$ROOT/app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" "$WORK/Check.kt" "$HERE/Driver.kt"
