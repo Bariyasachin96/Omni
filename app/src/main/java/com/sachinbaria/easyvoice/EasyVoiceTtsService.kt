@@ -554,6 +554,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // process that made it.
         try { PhoneSpeakerRoute.sync(applicationContext) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "phone speaker route failed: " + ex.toString()) }
         try { pushLanguageSets() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "pushLanguageSets failed: " + ex.toString()) }
+        // THE DETECTOR'S LIBRARY LOADS AT START, NOT ON FIRST USE (2026-12-25).
+        // Cld2Bridge.ensureLoaded() used to run on first use, so dlopen and the
+        // table warm landed on the first utterance; the core loaded at start. The
+        // answer is logged because it is the one line that says, in the log of a
+        // real build, whether the phone's CLD2 is there at all.
+        try {
+            val cld2Loaded = Cld2Bridge.ensureLoaded()
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "CLD2 " + (if (cld2Loaded) "loaded" else "NOT loaded") + " at start")
+        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CLD2 load failed: " + ex.toString()) }
+        // THE THREE CHECKS IN THE LOG, not only behind the dialog (2026-12-25). They
+        // are the only thing that measures the DEVICE's CLD2 against recorded
+        // numbers, so one line here puts that measurement in the log of the build he
+        // runs, before he opens anything. A check that could not run says so.
+        try {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                "detector checks: " + DetectorChecks.run(Detectors.cld2) { iso3OfCode(it) }.summary())
+        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "detector checks failed to run: " + ex.toString()) }
         initDone = true
         try { initAllEngines() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "initAllEngines failed: " + ex.toString()) }
         try { preloadInAppVoices() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "In-app voices preload failed: " + ex.toString()) }
@@ -3838,7 +3855,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (isoMapPushed) return
         try {
             val pairs = IsoCodes.iso2Pairs().toList()
-            setIsoMap(pairs.map { it.first }.toTypedArray(), pairs.map { it.second }.toTypedArray())
+            val iso2Arr = pairs.map { it.first }.toTypedArray()
+            val iso3Arr = pairs.map { it.second }.toTypedArray()
+            setIsoMap(iso2Arr, iso3Arr)
+            feedPortSettings("setIsoMap") { EngineSettings.setIsoMap(iso2Arr, iso3Arr) }
             isoMapPushed = true
         } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "setIsoMap failed, will retry: " + ex.toString())
@@ -4215,6 +4235,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val numberMode: Int, val puncMode: Int, val emojiMode: Int, val punctuationInFlow: Boolean,
         val smartNumber: Boolean, val smartNumberGroupSize: Int, val disableAdvanced: Boolean,
         val detect: Boolean, val singleStops: Boolean, val deviceLocale: java.util.Locale)
+    // THE KOTLIN STATE IS FED IN PARALLEL, AND A FAILURE THERE MUST NOT STOP SPEECH
+    // (2026-12-25). The native path is still the one that answers in this commit, so
+    // anything thrown while feeding the ported setters would turn a working utterance
+    // into a crash and gain nothing.
+    private inline fun feedPortSettings(what: String, block: () -> Unit) {
+        try { block() } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "EngineSettings " + what + " failed: " + ex.toString())
+        }
+    }
+
     private fun tellCoreReading(latin: String, nonLatin: String, mode: String, requestedLang: String,
                                 detect: Boolean, singleStops: Boolean) {
         val key = CoreReadingKey(latin, nonLatin, mode, numberSpecificLang, puncSpecificLang, emojiSpecificLang,
@@ -4225,12 +4255,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // The phone's own language against the non-Latin fallback, as AutoTTS's
         // d0.t sets its neutral type (2 when they match, else 1).
         val neutralType = if (localeIso3(key.deviceLocale) == iso3OfCode(nonLatin)) 2 else 1
-        setReadingSettings(
-            arrayOf(latin, nonLatin, mode, normalizeLangCode(key.numberSpecific), normalizeLangCode(key.puncSpecific),
-                normalizeLangCode(key.emojiSpecific), key.neutralDefault),
-            intArrayOf(key.numberMode, key.puncMode, key.emojiMode, if (key.punctuationInFlow) 1 else 0,
+        // THE SAME VALUES GO TO BOTH (2026-12-25). The Kotlin detector reads
+        // EngineSettings; the native path, still linked and the fallback, reads its
+        // own copy through setReadingSettings. Feeding both from one place is what
+        // makes the next commit a change of READER rather than of behaviour, and
+        // what lets the fallback answer with the settings the ported path was given.
+        val readingCodes = arrayOf(latin, nonLatin, mode, normalizeLangCode(key.numberSpecific), normalizeLangCode(key.puncSpecific),
+                normalizeLangCode(key.emojiSpecific), key.neutralDefault)
+        val readingValues = intArrayOf(key.numberMode, key.puncMode, key.emojiMode, if (key.punctuationInFlow) 1 else 0,
                 if (key.smartNumber) 1 else 0, key.smartNumberGroupSize, neutralType, if (key.disableAdvanced) 1 else 0,
-                if (detect) 1 else 0, if (singleStops) 1 else 0))
+                if (detect) 1 else 0, if (singleStops) 1 else 0)
+        setReadingSettings(readingCodes, readingValues)
+        feedPortSettings("setReadingSettings") { EngineSettings.setReadingSettings(readingCodes, readingValues) }
         coreReading = key
     }
     // AutoTtsService.P(), new in 5.7.7.26 and called from exactly here -- after
@@ -6941,6 +6977,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (!sameHints) {
                 try {
                     setLanguageHints(hints)
+                    feedPortSettings("setLanguageHints") { EngineSettings.setLanguageHints(hints) }
                     synchronized(sentDetectLock) { sentHints = hints }
                 } catch (_: Throwable) { synchronized(sentDetectLock) { sentHints = null } }
             }
@@ -7044,6 +7081,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (ok != sentDetectOk || enabled != sentEnabled) {
                     try {
                         setDetectSets(ok.toTypedArray(), enabled.toTypedArray())
+                        feedPortSettings("setDetectSets") { EngineSettings.setDetectSets(ok.toTypedArray(), enabled.toTypedArray()) }
                         sentDetectOk = ok
                         sentEnabled = enabled
                     } catch (_: Throwable) {
@@ -7056,6 +7094,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (sentHints?.contentEquals(hintArray) != true) {
                     try {
                         setLanguageHints(hintArray)
+                        feedPortSettings("setLanguageHints") { EngineSettings.setLanguageHints(hintArray) }
                         sentHints = hintArray
                     } catch (_: Throwable) { sentHints = null }
                 }
@@ -7098,6 +7137,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 if (!always && okNow == sentDetectOk && enabledNow == sentEnabled) return true
                 try {
                     setDetectSets(okNow.toTypedArray(), enabledNow.toTypedArray())
+                    feedPortSettings("setDetectSets") { EngineSettings.setDetectSets(okNow.toTypedArray(), enabledNow.toTypedArray()) }
                     sentDetectOk = okNow
                     sentEnabled = enabledNow
                     return true
