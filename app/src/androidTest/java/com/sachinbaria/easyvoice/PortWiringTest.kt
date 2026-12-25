@@ -79,6 +79,27 @@ class PortWiringTest {
         }
     }
 
+    // ONE UTTERANCE IS NOT A MEASUREMENT ON AN EMULATOR (2026-12-25, run 51792263643). With no engine
+    // installed an utterance errors immediately, and the next speak's QUEUE_FLUSH can reach the service
+    // before the previous stop has settled: the app's own log for that run says "Interrupted before it
+    // began: not spoken" for the auto-mode read, so detectWindowOrSpans was never called and the gate
+    // went red on a coin flip - the same four speaks that produced all three lines 40 minutes earlier.
+    // A retry asks the same question again; it does not change what is asserted. Three attempts, and
+    // the failure is still the failure.
+    private fun speakUntilLogged(tts: TextToSpeech, text: String, what: String, attempts: Int = 3) {
+        repeat(attempts) { attempt ->
+            speak(tts, text)
+            val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+            if (log.contains("PORT $what answered")) return
+            if (attempt < attempts - 1) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+                    "PortWiringTest: no \"PORT $what answered\" after attempt ${attempt + 1}, speaking it again"
+                }
+                Thread.sleep(500)
+            }
+        }
+    }
+
     @Test
     fun theServiceReachesAllThreePortEntryPoints() {
         EasyVoiceLogger.init(context)
@@ -95,14 +116,14 @@ class PortWiringTest {
         EasyVoiceLogger.clear()
         try {
             EasyVoiceTtsService.modeInt = 4      // mixed
-            speak(tts, "Hello 12345 world")
+            speakUntilLogged(tts, "Hello 12345 world", "processDirect")
             EasyVoiceTtsService.modeInt = 2      // auto
-            speak(tts, "The quick brown fox jumps over the lazy dog.")
+            speakUntilLogged(tts, "The quick brown fox jumps over the lazy dog.", "detectWindowOrSpans")
             EasyVoiceTtsService.quickCharacterFlag = true
-            speak(tts, "a")
+            speakUntilLogged(tts, "a", "nativeFoldAndDetect")
             EasyVoiceTtsService.quickCharacterFlag = false
             EasyVoiceTtsService.modeInt = 1      // dual
-            speak(tts, "One sentence is enough here.")
+            speakUntilLogged(tts, "One sentence is enough here.", "processDirect")
         } finally {
             tts.shutdown()
         }
