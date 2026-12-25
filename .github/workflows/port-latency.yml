@@ -21,6 +21,7 @@ on:
     branches: ['instinct/latency-instrument']
     paths:
       - 'tools/ci/port-latency.sh'
+      - 'tools/ci/latency-patch.py'
   workflow_dispatch:
 
 permissions:
