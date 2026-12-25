@@ -48,6 +48,12 @@ concurrency:
 
 jobs:
   catalogue:
+    # THE LOG THIS STEP'S HARNESS WROTE, FOR why-failed.sh (2026-12-25). A step that runs a harness
+    # directly must tee its output here, or the classifier sees only an exit code and answers
+    # "UNCLASSIFIED" while the harness's own verdict line sits in the job log. That is 212's defect one
+    # layer out: the answer existed and was not carried.
+    env:
+      EV_STEP_LOG: /tmp/ev-step.log
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,4 +70,5 @@ jobs:
       - name: the python package the catalogue harness needs
         run: python3 -m pip install --quiet -r tools/verify/voicecatalogue/requirements.txt
       - name: every entry against the repository, and the app's parser on the asset
-        run: bash tools/verify/voicecatalogue/run.sh
+        # TEE'D FOR THE CLASSIFIER (2026-12-25): why-failed.sh reads EV_STEP_LOG.
+        run: bash tools/verify/voicecatalogue/run.sh 2>&1 | tee "$EV_STEP_LOG"

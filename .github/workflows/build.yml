@@ -52,6 +52,12 @@ concurrency:
 # deliberately untouched.
 jobs:
   build:
+    # THE LOG THIS STEP'S HARNESS WROTE, FOR why-failed.sh (2026-12-25). A step that runs a harness
+    # directly must tee its output here, or the classifier sees only an exit code and answers
+    # "UNCLASSIFIED" while the harness's own verdict line sits in the job log. That is 212's defect one
+    # layer out: the answer existed and was not carried.
+    env:
+      EV_STEP_LOG: /tmp/ev-step.log
     runs-on: ubuntu-latest
     # Does NOT wait for the profile job (owner, 2026-10-14) -- see the profile
     # step below. actions: read lets it fetch the profile an earlier run made.
@@ -99,7 +105,10 @@ jobs:
       # on; this one is the contract itself, in seconds, before anything expensive.
       - name: The smart-number keywords follow the enabled languages
         timeout-minutes: 5
-        run: bash tools/verify/smartnumber/run.sh
+        # THE OUTPUT IS TEE'D FOR THE CLASSIFIER (2026-12-25): why-failed.sh reads EV_STEP_LOG, and a step
+        # that runs a harness directly is the only place its verdict line can be captured. GitHub's bash
+        # already runs with -eo pipefail here, so a failure still fails the step through the pipe.
+        run: bash tools/verify/smartnumber/run.sh 2>&1 | tee "$EV_STEP_LOG"
 
       - name: Setup Java 21
         uses: actions/setup-java@v6
@@ -118,7 +127,8 @@ jobs:
       # it is the only proof of that path: no other workflow runs it.
       - name: The segmenter still matches AutoTTS over 200,000 cases
         timeout-minutes: 15
-        run: bash tools/verify/segmenter/run.sh
+        # TEE'D FOR THE SAME REASON as the smart-number step above.
+        run: bash tools/verify/segmenter/run.sh 2>&1 | tee "$EV_STEP_LOG"
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -360,7 +370,7 @@ jobs:
           # CLD2::LanguageCode"). A red nobody can diagnose costs the same as no red at all, minus the trust,
           # and this is the same defect 212 fixed one layer in: the answer existed and was not carried.
           set -o pipefail
-          log=/tmp/ev-registernatives.log
+          log="$EV_STEP_LOG"
           if bash tools/verify/registernatives/run.sh 2>&1 | tee "$log"; then exit 0; fi
           echo "::error::registernatives failed; its own lines follow, not a guess about them"
           grep -E 'HARNESS VERDICT|FAILED|problems|symbol lookup error|no compiled|compile failed' "$log" \

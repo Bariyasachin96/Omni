@@ -24,6 +24,12 @@ permissions:
 
 jobs:
   measure:
+    # THE LOG THIS STEP'S HARNESS WROTE, FOR why-failed.sh (2026-12-25). A step that runs a harness
+    # directly must tee its output here, or the classifier sees only an exit code and answers
+    # "UNCLASSIFIED" while the harness's own verdict line sits in the job log. That is 212's defect one
+    # layer out: the answer existed and was not carried.
+    env:
+      EV_STEP_LOG: /tmp/ev-step.log
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -227,7 +233,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
-          script: bash tools/verify/playtrace/on-device.sh artifacts
+          # CAPTURED FOR THE SAME REASON as tts-latency.yml's device step.
+          script: bash -o pipefail -c 'bash tools/verify/playtrace/on-device.sh artifacts 2>&1 | tee "$EV_STEP_LOG"'
 
       - name: Say WHY this went red
         if: failure()

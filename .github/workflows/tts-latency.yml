@@ -36,6 +36,12 @@ on:
 
 jobs:
   latency:
+    # THE LOG THIS STEP'S HARNESS WROTE, FOR why-failed.sh (2026-12-25). A step that runs a harness
+    # directly must tee its output here, or the classifier sees only an exit code and answers
+    # "UNCLASSIFIED" while the harness's own verdict line sits in the job log. That is 212's defect one
+    # layer out: the answer existed and was not carried.
+    env:
+      EV_STEP_LOG: /tmp/ev-step.log
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -115,7 +121,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash tools/verify/ttslatency/on-device.sh tools/.cache/tts-latency.json
+          # THE DEVICE SCRIPT'S OWN LINES ARE CAPTURED (2026-12-25). This runs inside the emulator action's
+          # script:, which tees nothing, so a red here arrived as an exit code and nothing else.
+          # bash -o pipefail, because the pipeline's status would otherwise be tee's.
+          script: bash -o pipefail -c 'bash tools/verify/ttslatency/on-device.sh tools/.cache/tts-latency.json 2>&1 | tee "$EV_STEP_LOG"'
 
       - name: Upload the latency report
         if: always()
