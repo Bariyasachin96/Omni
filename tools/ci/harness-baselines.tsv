@@ -48,3 +48,15 @@ inappplayer	cases	down	40000	ci-health	scenario runs the harness made: 20000 see
 warmtables	short	up	1	ci-health	advised rounds that came up short of the pages the populate filled	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
 warmtables	refused	up	0	ci-health	rounds where the kernel refused advice 22 while the pages were short	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
 prefetch	differ	up	0	ci-health	differences that are NOT the prefetch change working	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
+# allscripts, measured on this tree 2026-12-25 (its own UCD sample list: 62 living scripts, all 62 checked). `scripts` is the
+# number of living scripts the check EXAMINED, so the figure exists to make "0 wrong" mean something: a fall means the sample
+# list or the detector stopped covering a script, which is a hole and not a smaller job - which is why it is the one row here
+# with direction=down and the five rules are up. The four kind rows are the four rules a script is asked here, and each one
+# fires on its own: EV_NEG=truncate moves auto alone (29), EV_NEG=nofixed and EV_NEG=noiso move mix, auto and ownerset
+# together (30 and 27).
+allscripts	scripts	down	62	ci-health	living scripts the check EXAMINED, out of its own UCD sample list	its own UCD sample list; a fall means a living script stopped being checked, which is a hole rather than a smaller job
+allscripts	wrong	up	0	ci-health	living scripts that reach the wrong language	nothing - a script that reaches the wrong language is red at any number, and 0 is the baseline that keeps it so
+allscripts	mix	up	0	ci-health	living scripts the owner's set {hi, en, gu} fails to resolve	nothing - the owner's set must resolve every living script; red at any number
+allscripts	auto	up	0	ci-health	living scripts the auto branch fails to resolve	nothing - the auto branch must resolve every living script; red at any number
+allscripts	dual	up	0	ci-health	living scripts that are not non-Latin in dual	nothing - a living script that is not non-Latin in dual is red at any number
+allscripts	ownerset	up	0	ci-health	living scripts that do not name their own language	nothing - a script that names its own language must say so whatever is enabled; red at any number

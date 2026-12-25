@@ -41,8 +41,14 @@ if [ "$NEG" = nofixed ]; then
   python3 - "$core" "$WORK/neg/tts_engine_core.cpp" <<'PY'
 import sys
 s = open(sys.argv[1], encoding="utf-8").read()
-a = "lang = kUniFixedSlotLang[script - EV_FIXED_SLOT_FIRST];"
-assert a in s; open(sys.argv[2], "w", encoding="utf-8").write(s.replace(a, 'lang = "un";'))
+# THE ANCHOR IS THE EXPRESSION, NOT THE ASSIGNMENT (2026-12-25). It was `lang = kUniFixedSlotLang[script - EV_FIXED_SLOT_FIRST];`,
+# and the core now writes `return kUniFixedSlotLang[...];` - so the negative died on its own assert and proved nothing. The
+# expression is what has to be there; whatever is done with its answer is the core's business.
+a = "kUniFixedSlotLang[script - EV_FIXED_SLOT_FIRST]"
+assert a in s, "EV_NEG=nofixed: the fixed-slot answer is not in tts_engine_core.cpp any more, so this negative is dead and must be re-pointed before it can prove anything"
+out = s.replace(a, '"un"')
+assert out != s
+open(sys.argv[2], "w", encoding="utf-8").write(out)
 PY
   cp "$CPP"/*.h "$WORK/neg/"; core="$WORK/neg/tts_engine_core.cpp"
 fi
