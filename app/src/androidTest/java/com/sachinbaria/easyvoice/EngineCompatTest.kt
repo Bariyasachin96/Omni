@@ -66,11 +66,22 @@ class EngineCompatTest {
         EasyVoiceTtsService.setIsoMap(arrayOf("en", "hi"), arrayOf("eng", "hin"))
         EasyVoiceTtsService.setLanguageHints(arrayOf("eng", "hin"))
 
-        // THE DETECTOR IS THE KOTLIN PORT NOW (2026-12-25). This used to call the JNI
-        // entry point, and that entry point is gone from the app - PortDirect is what the
-        // service reads through, so this is the same read by the path the app actually
-        // takes, on this API level. The setters above and nativeRewarmTables below are
-        // still native, so the library load this test exists to prove is still proven.
+        // THE DETECTOR IS KOTLIN NOW, AND THIS IS WHAT THAT COSTS THE TEST (2026-12-25, CI health's
+        // 232 on top of the forward fix). This called EasyVoiceTtsService.processDirect - the native
+        // external - and that external is gone. The assertions are the old ones, unchanged: the answer
+        // is more than five record fields and one of them carries "Hello". What changed is who answers.
+        // The three native setters above stay, because loading the .so and proving the core still takes
+        // 7 codes and 10 values is half of what this test is for; but the port reads EngineSettings, not
+        // the core's globals, so the same settings are published there too - the service publishes to
+        // both on every setter (feedPortSettings, EasyVoiceTtsService.kt:4259), and a test that published
+        // to one would be measuring a default instead of a mixed read, and records() answers emptyArray()
+        // for a mode it does not recognise.
+        EngineSettings.setReadingSettings(
+            arrayOf("en", "hi", "mix", "en", "en", "en", "en"),
+            intArrayOf(0, 0, 0, 1, 1, 3, 1, 0, 1, 0))
+        EngineSettings.setIsoMap(arrayOf("en", "hi"), arrayOf("eng", "hin"))
+        EngineSettings.setLanguageHints(arrayOf("eng", "hin"))
+
         val records = PortDirect.records("Hello world. यह हिंदी है।")
         assertNotNull("the detector answered nothing at all", records)
         val fields = records
