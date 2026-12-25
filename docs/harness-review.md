@@ -217,13 +217,21 @@ zero with no verdict line, speakpipe's oracle breaking silently when a log line 
 that no job ran, registernatives with its reason sitting unread in the log, cld2tables failing on an include
 path it was missing. Read a harness red as a question about the instrument first, and about the app second.
 
-THE PATTERN, WHICH IS WORTH MORE THAN ANY ONE OF THOSE REDS (2026-12-25). Three of the day's harness reds were
-caused by the app changing under a harness that builds or lifts the app's own code: the JNI bridge arriving
-(`tools/verify/latency/sources.py` reads the app's CMakeLists, and a comment in it ended the list early), the
-`mediaPlaying` guard's new constant, and the split-load's threading. None of them were the app. A harness that
-compiles or lifts app sources inherits every app change as a possible false red, and the only defence is that
-its failure names WHICH SIDE it is on: the harness's own recorder, or the app's code. All three name it now, and
-that is the property to keep when a harness is written, not the absence of reds.
+THE PATTERN, WHICH IS WORTH MORE THAN ANY ONE OF THOSE REDS (2026-12-25). A harness that compiles or lifts the
+app's own sources inherits every app change as a possible false red, and the defence is that its failure names
+WHICH SIDE it is on: the harness's own recorder, or the app's code. Today's examples are the JNI bridge arriving
+(`tools/verify/latency/sources.py` reads the app's CMakeLists), the `mediaPlaying` guard's new constant, the
+split-load's threading, and the windowed driver's `Detection.kt`, which selfcheck's source list did not carry.
+The list is an illustration and will grow; the property is the point, and it is what to require when a harness is
+written, not the absence of reds.
+
+AND ITS SHARPER FORM, because two of those were one defect wearing different clothes: A COMMENT THAT CHANGES WHAT
+THE PARSER SEES. The CMake comment beside the bridge ended `sources.py`'s source list at its first ')', so the
+registernatives harness linked a library with no CLD2 in it. The same day, a '#' line placed inside a
+backslash-continued kotlinc file list ended the COMMAND, so every file after it was dropped and the compiler
+blamed a class that had nothing to do with the change. A comment is text to a reader and code to a parser. When a
+note goes inside a list, a command or a block that something else parses, the question is not whether it reads
+well but whether the parser still sees the whole thing.
 
 Two rules came out of one red, and the first of them is why the second was findable at all.
 
