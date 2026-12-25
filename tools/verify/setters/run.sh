@@ -120,6 +120,16 @@ if [ "$PORTDIFF" != 0 ]; then
   diff "$WORK/state.txt" "$WORK/port.txt" | head -8 | sed 's/^/       /'
 fi
 echo "     port: $PORTDIFF differing"
+# BOTH HALVES MUST HAVE HAPPENED BEFORE THIS CAN PASS (2026-12-25). The first run of this harness printed the
+# core's half ("8 cases, 293 lines, 0 differing") and then died with "kotlinc: command not found" on the port
+# half - and read as a pass with a broken tail, when the comparison it exists for never ran. A verdict produced
+# by one half alone is the defect this repository keeps removing, one layer in. Both files must exist, be
+# non-empty, and have the same number of lines as the reference, or there is no verdict to give.
+for f in "$WORK/state.txt" "$WORK/port.txt"; do
+  [ -s "$f" ] || { echo "FAIL  setters: $f is missing or empty -- one half did not run, so there is nothing to compare"; exit 1; }
+done
+[ "$(wc -l < "$WORK/port.txt")" = "$(wc -l < "$WORK/state.txt")" ] \
+  || { echo "FAIL  setters: the port wrote $(wc -l < "$WORK/port.txt") lines against the reference's $(wc -l < "$WORK/state.txt") -- the two halves did not produce the same shape"; exit 1; }
 if [ "$DIFFER" = 0 ] && [ "$PORTDIFF" = 0 ]; then
   echo "HARNESS VERDICT: PASS setters cases=$CASES lines=$LINES differ=0 portdiff=0"
 else
