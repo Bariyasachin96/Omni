@@ -24,6 +24,11 @@ internal interface Detector {
     // is asked to read a sentence as (the Hindi/Marathi/Nepali tiebreak asks).
     fun langOf(code: String): Int
 
+    // CLD2's own reading of one 64-character window of the text, the answer
+    // detectWindowLang asks for (DetectLanguageSummaryV2, a different entry from
+    // the one above, with its own hints -- see WindowedDetector).
+    fun detectWindow(bytes: ByteArray): Detected?
+
     // CLD2's score for these bytes read as `lang`: CLD2 told (its language hint)
     // that the text is that language, how well the text fits that language's
     // tables -- 0 when even then it names another language
@@ -40,6 +45,10 @@ internal object Detectors {
         override fun code(lang: Int): String = Cld2Bridge.code(lang)
         override fun detect(bytes: ByteArray, hint: Int): Detected? {
             val s = Cld2Bridge.summary(bytes, hint) ?: return null
+            return Detected(s.summary, s.lang3, s.percent3, s.reliable)
+        }
+        override fun detectWindow(bytes: ByteArray): Detected? {
+            val s = Cld2Bridge.detectWindowSummary(bytes) ?: return null
             return Detected(s.summary, s.lang3, s.percent3, s.reliable)
         }
         override fun langOf(code: String): Int = Cld2Bridge.langOf(code)

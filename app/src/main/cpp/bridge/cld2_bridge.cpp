@@ -49,6 +49,39 @@ Java_com_sachinbaria_easyvoice_Cld2Bridge_detect(JNIEnv* env, jclass, jbyteArray
     return newIntArray(env, out, 8);
 }
 
+// CLD2's own reading of one 64-character window (detectWindowLang): a DIFFERENT
+// entry from detect above -- DetectLanguageSummaryV2, an empty tld hint rather
+// than a null one, encoding 0 (ISO_8859_1, not UNKNOWN_ENCODING), is_plain_text
+// false, plus_one UNKNOWN. The port reads it through this, and the replay
+// corpus's shape-2 answers are the same call.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_sachinbaria_easyvoice_Cld2Bridge_detectWindowNative(JNIEnv* env, jobject, jbyteArray jBytes) {
+    if (!jBytes) return nullptr;
+    const jsize len = env->GetArrayLength(jBytes);
+    std::vector<char> buf(static_cast<size_t>(len));
+    if (len > 0) env->GetByteArrayRegion(jBytes, 0, len, reinterpret_cast<jbyte*>(buf.data()));
+    if (env->ExceptionCheck()) return nullptr;
+    CLD2::CLDHints hints = {nullptr, "", 0, CLD2::UNKNOWN_LANGUAGE};
+    CLD2::Language lang3[3];
+    int percent3[3];
+    double score3[3];
+    int textBytes = 0;
+    bool reliable = false;
+    CLD2::DetectLanguageSummaryV2(buf.data(), len, false, &hints, true, 0x4000,
+                                  CLD2::UNKNOWN_LANGUAGE, lang3, percent3, score3, nullptr,
+                                  &textBytes, &reliable);
+    int out[8];
+    out[0] = static_cast<int>(lang3[0]);
+    out[1] = static_cast<int>(lang3[0]);
+    out[2] = static_cast<int>(lang3[1]);
+    out[3] = static_cast<int>(lang3[2]);
+    out[4] = percent3[0];
+    out[5] = percent3[1];
+    out[6] = percent3[2];
+    out[7] = (reliable ? 1 : 0) | (textBytes << 1);
+    return newIntArray(env, out, 8);
+}
+
 // CLD2's own score for these bytes read as `lang`: the text is TOLD it is that
 // language (its language hint) and CLD2 says how well the text fits that
 // language's tables. 0 when even then it names another language. The

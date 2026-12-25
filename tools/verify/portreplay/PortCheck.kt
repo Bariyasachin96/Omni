@@ -384,6 +384,8 @@ fun main(args: Array<String>) {
                 override fun langOf(code: String): Int = if (code == "es") es else if (code == "hi") hi else RecordedCld2.UNKNOWN_LANGUAGE
                 override fun hintedScore(bytes: ByteArray, lang: Int): Double =
                     throw IllegalStateException("this window never asks for a hinted score")
+                override fun detectWindow(bytes: ByteArray): com.sachinbaria.easyvoice.Detected? =
+                    throw IllegalStateException("this window never asks for a window")
             }
             val state = com.sachinbaria.easyvoice.ScriptHints.rebuild(listOf("hi", "mr"))
             val text = "Hola mundo"
@@ -762,6 +764,62 @@ fun main(args: Array<String>) {
         }
     }
 
+    // ------------------------------------------------------------------
+    // detectWindowLang: the detector's own CLD2 entry, one answer per window.
+    //
+    // THE ORACLE IS THE REFERENCE'S LOG. detectWindowed writes a line per window
+    // -- rawOut='<answer>|<the window's text>' -- and the recorder keeps that log
+    // with the case, so every window the reference asked about is in the corpus
+    // with the answer the reference gave for it. The port is asked the same
+    // window and must answer the same language, or UNKNOWN where the reference
+    // printed none.
+    var winChecked = 0
+    var winFailed = 0
+    var winFirst = ""
+    var winMissing = 0
+    for (c in cases) {
+        val rawLog = recorded(c, "detectWindowed/log") ?: continue
+        if (rawLog == "-") { winMissing++; continue }
+        for (line in unescape(rawLog).split('\n')) {
+            val at = line.indexOf("rawOut='")
+            if (at < 0) continue
+            // The window text can hold an apostrophe, so the line is cut at the
+            // arrow that follows the closing quote, not at the first quote.
+            val body = line.substring(at + 8)
+            val end = body.indexOf("' \u2192 result=")
+            if (end < 0) continue
+            val entry = body.substring(0, end)
+            val answer = entry.substringBefore('|')
+            val windowText = entry.substringAfter('|', "")
+            // The corpus is read as UTF-8, so the log's window text is already
+            // the text: no byte round-trip, which would truncate every character
+            // above U+00FF.
+            val text = windowText
+            val got = try {
+                com.sachinbaria.easyvoice.WindowedDetector.detectWindowLang(
+                    com.sachinbaria.easyvoice.Wtf8.encode(text, 0, text.length), recordedDet)
+            } catch (t: Throwable) {
+                "THREW " + (t::class.java.simpleName) + ": " + (t.message ?: "")
+            }
+            val want = if (answer.isEmpty()) "UNKNOWN" else answer
+            winChecked++
+            if (want != got) {
+                winFailed++
+                if (winFirst.isEmpty()) winFirst = "case ${c.n} (${c.hints}) window=[$windowText]: want $want, got $got"
+            }
+        }
+    }
+    if (winMissing > 0) {
+        bad++
+        println("FAIL  %-20s %d cases hold no detector log".format("corpus", winMissing))
+    } else if (winChecked > 0 && winFailed == 0) {
+        println("ok    %-20s %d windows, every answer the reference printed".format("detectWindowLang", winChecked))
+    } else {
+        bad++
+        if (winChecked == 0) println("FAIL  %-20s no windows at all -- this window asserted nothing".format("detectWindowLang"))
+        else println("FAIL  %-20s %d of %d windows differ, first: %s".format("detectWindowLang", winFailed, winChecked, winFirst))
+    }
+
     if (checked > 0 && failed == 0) {
         println("ok    %-20s %d records".format(window, checked))
     } else {
@@ -864,6 +922,13 @@ private class RecordedDetector : com.sachinbaria.easyvoice.Detector {
         return com.sachinbaria.easyvoice.Detected(a.summary, a.language3, a.percent3, a.reliable)
     }
     override fun langOf(code: String): Int = RecordedCld2.languageFromCode(code)
+    // The detector's entry: DetectLanguageSummaryV2, recorded as shape 2. A
+    // window the corpus has no answer for is a MISS, and a MISS is a failure.
+    override fun detectWindow(bytes: ByteArray): com.sachinbaria.easyvoice.Detected? {
+        val a = RecordedCld2.detectWindow(com.sachinbaria.easyvoice.Wtf8.decode(bytes)) ?: return null
+        answers++
+        return com.sachinbaria.easyvoice.Detected(a.summary, a.language3, a.percent3, a.reliable)
+    }
     // The core asks CLD2 for a sentence's score read as one language, and the
     // corpus kept that answer with its score3. A sentence the corpus has no
     // answer for is a MISS, and a MISS is a failure, not a 0.0.

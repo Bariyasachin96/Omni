@@ -8,6 +8,17 @@ internal object Cld2Bridge {
     external fun languageCode(lang: Int): String
     external fun languageFromCode(code: String): Int
 
+    // CLD2's own reading of one window: DetectLanguageSummaryV2 with the hints
+    // detectWindowLang uses. Same 8-int layout as detect. `private` for the same
+    // reason as hintedScoreNative below -- it keeps the JVM name unmangled.
+    private external fun detectWindowNative(utf8: ByteArray): IntArray?
+
+    fun detectWindowSummary(utf8: ByteArray): Summary? {
+        if (!ensureLoaded()) return null
+        val r = detectWindowNative(utf8) ?: return null
+        return Summary(r[0], intArrayOf(r[1], r[2], r[3]), intArrayOf(r[4], r[5], r[6]), (r[7] and 1) != 0, r[7] ushr 1)
+    }
+
     // CLD2's own score for these bytes read as `lang` (0 when it names another
     // language even then). One native call, only on the Hindi/Marathi/Nepali
     // tiebreak -- see bridge/cld2_bridge.cpp.
