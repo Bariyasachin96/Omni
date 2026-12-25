@@ -26,7 +26,13 @@ fun main() {
         LangStore.calls.clear(); val c = runs.map { n.lang(it, lat, non, null) }
         cases++; if (a != c || LangStore.calls != oldCalls) { bad++; if (bad < 5) println("DIFF no-memo (logging on)") }
     }
-    println("cases $cases  differ $bad")
-    println(if (bad == 0) "IDENTICAL" else "FAILED")
+    // WHAT WAS COMPARED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the word IDENTICAL or FAILED, so a red
+    // run's annotation carried a word and no count. `cases` is coverage - a fall means fewer cases were walked - and `differ`
+    // is quality, red at any number. A run that compared nothing is refused rather than read as agreement.
+    if (cases == 0) {
+        println("CANNOT SEE: no case was compared, so two sides that did nothing would read as identical")
+        kotlin.system.exitProcess(1)
+    }
+    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " runlang cases=$cases differ=$bad")
     if (bad != 0) kotlin.system.exitProcess(1)
 }

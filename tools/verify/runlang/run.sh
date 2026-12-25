@@ -12,7 +12,26 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-runlang
 . "$HERE/../libjar.sh"; COLL=$(lib_collection)  # iso3OfCode's LruCache
 rm -rf "$WORK"; mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/EasyVoiceTtsService.kt" > "$WORK/Old.kt"
-python3 "$HERE/gen.py" "$WORK/Old.kt" "${EV_NEW:-$SRC/EasyVoiceTtsService.kt}" "$SRC/IsoCodes.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
+NEW=${EV_NEW:-$SRC/EasyVoiceTtsService.kt}
+# EV_NEG=nomemo (2026-12-25): the new code's no-memo path returns the raw detected code instead of resolving it, so the
+# no-memo answer disagrees with the old code and with the memoised answer. The driver compares all three, so this must FAIL
+# through those comparisons. THE FIRST ATTEMPT AT THIS NEGATIVE WAS DEAD - it swapped the memo's two maps, which changes the
+# code and changes no answer on this corpus, and the run came back PASS. That is why a negative is run rather than reasoned
+# about. The anchor is asserted, so a rewrite of detectedLangOf kills it loudly instead of leaving it proving nothing.
+if [ "${EV_NEG:-}" = nomemo ]; then
+  mkdir -p "$WORK/neg"
+  python3 - "$NEW" "$WORK/neg/EasyVoiceTtsService.kt" <<'PYNEG'
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+a = "if (memo == null) return iso3OfCode(languageForDetectedRun(lang, latin, latinFallback, nonLatinFallback))"
+assert a in s, "EV_NEG=nomemo: the no-memo path is not written that way in detectedLangOf any more, so this negative is dead"
+out = s.replace(a, "if (memo == null) return lang")
+assert out != s
+open(sys.argv[2], "w", encoding="utf-8").write(out)
+PYNEG
+  NEW="$WORK/neg/EasyVoiceTtsService.kt"
+elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
+python3 "$HERE/gen.py" "$WORK/Old.kt" "$NEW" "$SRC/IsoCodes.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).

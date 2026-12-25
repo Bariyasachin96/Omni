@@ -13,6 +13,12 @@ libjar() {
   # FETCHED BESIDE ITSELF AND RENAMED, SO TWO HARNESSES BUILDING AT ONCE CANNOT HALF-WRITE ONE JAR
   # (2026-12-23, CI health: tools/ci/harness-compile.sh now builds several harnesses in parallel). The
   # old form also reused a partial file, because it tested only that the file was non-empty.
+  # THE DIRECTORY FIRST (2026-12-25). This fetched into tools/.cache without making it, so on a box where that directory does
+  # not exist yet - a fresh clone, or any machine that caches the toolchain elsewhere and links it in later - the curl fails and
+  # the harness says "libjar: could not fetch <artifact> <version>", naming the network when the problem is a missing
+  # directory. Found on langview's ICU4J fetch, which had the same defect on its own line; this one is shared by every harness
+  # that needs a library jar, so it is fixed here once.
+  mkdir -p "$root/tools/.cache"
   if [ ! -s "$f" ]; then
     local tmp="$f.tmp.$$"
     curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$tmp" "$repo/$gpath/$art/$v/$art-$v.jar" || { rm -f "$tmp"; echo "libjar: could not fetch $art $v" >&2; return 1; }

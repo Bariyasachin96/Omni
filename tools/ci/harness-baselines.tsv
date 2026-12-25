@@ -138,3 +138,7 @@ readers	differ	up	0	ci-health	readings where the two readers answer differently	
 # had: it sorts with the old NFD fold and the Collator, which must disagree.
 sortkeys	cases	down	16000	ci-health	random code sets sorted through the real sort	nothing to zero - this is what it measured; a fall means it stopped walking the sets
 sortkeys	differ	up	0	ci-health	cases where the library's order differs from the reference's	nothing - a difference is red at any number, and the broken argument is what keeps this figure honest
+# runlang, measured on this tree 2026-12-25 (its own generator: 100000 cases). cases is coverage - a fall means fewer random
+# runs were resolved - and differ is quality, red at any number. EV_NEG=nomemo moves differ alone (50000).
+runlang	cases	down	100000	ci-health	random detected-run lists resolved through the real language path	a fall means it resolved fewer runs than it claims
+runlang	differ	up	0	ci-health	cases where the new answer differs from the old code, or the memoised path from the no-memo one	nothing - a difference is red at any number, and EV_NEG=nomemo is what keeps this figure honest
