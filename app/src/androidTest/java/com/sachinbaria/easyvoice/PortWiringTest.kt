@@ -188,27 +188,27 @@ class PortWiringTest {
         return done.await(20, TimeUnit.SECONDS)
     }
 
-    // ASK THE DEVICE, AND GIVE IT A MOMENT (2026-12-25). A client for an engine that is NOT this app, asked
-    // about English with a bounded wait: -2 is a cold engine's answer rather than a refusal, and reading it once
-    // was the whole defect above. Returns the last answer it gave, so a skip can say what the device said.
-    private fun engineCanSpeakEnglish(engine: String): Int {
-        val ready = CountDownLatch(1)
-        val probe = TextToSpeech(context, { status ->
-            if (status == TextToSpeech.SUCCESS) ready.countDown() else ready.countDown()
-        }, engine)
-        try {
-            ready.await(10, TimeUnit.SECONDS)
-            val deadline = System.currentTimeMillis() + 20_000
-            var answer = TextToSpeech.LANG_NOT_SUPPORTED
-            while (true) {
-                answer = try { probe.isLanguageAvailable(Locale.ENGLISH) } catch (t: Throwable) { TextToSpeech.ERROR }
-                if (answer >= TextToSpeech.LANG_AVAILABLE) return answer
-                if (System.currentTimeMillis() >= deadline) return answer
-                Thread.sleep(250)
-            }
-        } finally {
-            try { probe.shutdown() } catch (t: Throwable) { android.util.Log.e("PortWiringTest", "the probe client did not shut down", t) }
-        }
+    // THE PREMISE, ESTABLISHED BY TRYING RATHER THAN BY ASKING (2026-12-25). This test needs an utterance that
+    // is ALIVE when a stop arrives. Every way of ASKING the device whether it can speak has now failed us:
+    // our own engine's isLanguageAvailable is the app grading its own exam and answers -2 both for a dead
+    // client and for one whose voices have not loaded (EasyVoiceTtsService.kt:1400-1404); asking ANOTHER
+    // engine flips with that engine's warmth, which is why 239's version skipped at one sha and ran at the
+    // next on the same image. So this speaks one short control utterance with NO STOP ANYWHERE NEAR IT and
+    // waits for its own onDone. That is not a question, it is the thing itself: if the control completes, the
+    // device can speak and the engine is warm by definition.
+    // AND IT CANNOT BE TURNED GREEN BY THE DEFECT THIS TEST GUARDS: the drop fix's bug swallows an utterance
+    // that follows a stop, and the control utterance follows nothing, so a broken stop path still completes
+    // it. "No onDone for the control" is therefore a statement about the device and about nothing else.
+    private fun deviceCanSpeak(tts: TextToSpeech): Boolean {
+        val done = CountDownLatch(1)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { if (utteranceId == "port-wiring-control") done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {}
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) {}
+        })
+        tts.speak("Hello", TextToSpeech.QUEUE_FLUSH, null, "port-wiring-control")
+        return done.await(30, TimeUnit.SECONDS)
     }
 
     @Test
@@ -217,47 +217,22 @@ class PortWiringTest {
         LangStore.ensureLoaded(context)
         EasyVoiceTtsService.modeInt = 4      // mixed, the shape the failing pass spoke
         val tts = client()
-        // THE ENVIRONMENT'S OWN CONDITION, NOT THE APP'S (2026-12-25, run 51798754796). This test needs a
-        // live utterance to interrupt, and an emulator with no engine has none: utterance 1 dies 26 ms in on
-        // "Language is not supported", so by the time tts.stop() is called there is nothing to stop, the
-        // service's onStop is never invoked, and the state the test builds cannot exist. The app's log says
-        // so ("onStop calling" appears zero times) - but the skip must NOT key on that line's absence, because
-        // that absence is one of the two outcomes this test exists to distinguish: if the stop path were ever
-        // dropped, the test would skip instead of going red, and the gate would go green by skipping exactly
-        // when the thing is broken. So it keys on the device: an engine that is not this app, and the
-        // platform's own answer about English. Neither is anything the app decides.
-        // ENUMERATED THROUGH THE PACKAGE MANAGER, NOT TextToSpeech.getEngines: that method does not resolve
-        // against this app's compile SDK (app compiles, run 51799932914: "Unresolved reference 'getEngines'"),
-        // and the intent query is the documented way to ask the same question on every API level.
-        val realEngines = context.packageManager.queryIntentServices(
-            android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE),
-            android.content.pm.PackageManager.MATCH_ALL).orEmpty()
-            .mapNotNull { it.serviceInfo?.packageName }
-            .filter { it != context.packageName }
-            .distinct()
-        // THE PLATFORM'S ANSWER, NOT OURS (2026-12-25). This read tts.isLanguageAvailable(Locale.ENGLISH), and
-        // tts is a client built for OUR package - so the answer was our own engine's opinion of itself at one
-        // instant, not a statement about the device. On the emulator it came back -2 at adf113e7, which
-        // SKIPPED, and >= 0 at 634d059, which RAN for 47.5 s and failed on the right assertion: same image,
-        // opposite answers. -2 is the COLD answer - "an engine that is up but has not loaded its voices yet"
-        // (EasyVoiceTtsService.kt:1400-1404), with the owner's own episode at :1333 nine of them in 22 seconds
-        // - so the skip fired exactly when the engine was freshest, which is the worst direction a guard can
-        // fail in, and it was the app grading its own exam.
-        // Now the question goes to the OTHER engine, and that engine is given a bounded moment to load its
-        // voices, because -2 before the voices arrive is documented here and is not a statement about the
-        // device either. Still an assume: nothing in this test's assertions depends on it, so the wait cannot
-        // hide an app defect. If that ever stops being true, the wait becomes a lie and has to go.
-        val otherEngine = realEngines.firstOrNull()
-        val englishAnswer: Int = otherEngine?.let { engineCanSpeakEnglish(it) } ?: TextToSpeech.LANG_NOT_SUPPORTED
-        if (realEngines.isEmpty() || englishAnswer < TextToSpeech.LANG_AVAILABLE) {
+        // THE ENVIRONMENT'S OWN CONDITION, AND NOW THE THING ITSELF RATHER THAN A QUESTION ABOUT IT
+        // (2026-12-25, run 51802674127). This test needs a live utterance to interrupt; on an image where our
+        // engine cannot speak, utterance 1 dies 2 ms in on "isLanguageAvailable = -2" (the app's own log, four
+        // lines, "onStop calling" zero times), so there is never anything for tts.stop() to interrupt. The skip
+        // must not key on that absence - it is one of the two outcomes this test exists to distinguish - and it
+        // must not key on our own engine's opinion of itself either, which is what shipped first and flipped
+        // with engine warmth. One control utterance, no stop near it, its own onDone: that is the device
+        // speaking, which is the premise, and nothing about the stop path can affect it.
+        if (!deviceCanSpeak(tts)) {
             tts.shutdown()
             org.junit.Assume.assumeTrue(
-                "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: " + realEngines.size +
-                    " engine(s) besides this app, asked " + otherEngine + " for English after waiting for it to " +
-                    "load its voices, and it answered " + englishAnswer + ". An utterance dies at language availability " +
-                    "before any stop can interrupt it, so the state this test builds cannot exist here. The " +
-                    "drop fix is proven by speakpipe's differential numbers (88372 -> 88996, probeStarts 0 -> " +
-                    "8337, counterdecides restoring the drop) and by the owner's phone, not by this run.",
+                "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
+                    "anywhere near it) never reached its own onDone in 30 s, so this device cannot speak and an " +
+                    "utterance cannot be alive when a stop arrives. The drop fix is proven by invariant #30, by " +
+                    "speakpipe's differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, " +
+                    "not by this run.",
                 false)
         }
         EasyVoiceLogger.setLoggingEnabled(true)
