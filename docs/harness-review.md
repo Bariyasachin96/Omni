@@ -252,3 +252,9 @@ one was another harness's Check.kt.
 So: any harness that lifts code which runs on more than one thread must check what its OWN
 recorders do under that. Atomics, or a thread-safe collection, or a structure only the test
 thread touches - and the last of those has to be true of every path, not the obvious one.
+
+And the sweep for it has to grep the right file. pipersplitload's own Driver names no thread
+at all: the two threads are in the LIFTED text, so a grep of the harness files finds nothing
+and reports clean - which is what a sweep of the wrong file always does. The file to read is
+the generated one, or the app region the lift takes. A sweep that greps the wrong file is a
+sweep that reports clean.
