@@ -50,6 +50,19 @@ for so in "$work"/lib/*/libeasyvoice.so; do
   else echo "ok   $abi exports only Java_* and JNI_OnLoad"; fi
   printf '%s\n' "$syms" | grep -qx 'JNI_OnLoad' || { echo "FAIL $abi lost JNI_OnLoad"; fail=1; }
   [ "$(printf '%s\n' "$syms" | grep -c '^Java_')" -ge 6 ] || { echo "FAIL $abi exports fewer than 6 Java_ entry points"; fail=1; }
+  # THE NAMES THE KOTLIN SIDE CALLS, ASSERTED PRESENT (2026-12-25). The floor above
+  # counts, and a count can see a symbol that is EXTRA but never one that is
+  # MISSING - which is how build 1253 shipped on both ABIs with no Cld2Bridge
+  # functions in any library at all, because app/src/main/cpp/CMakeLists.txt never
+  # listed bridge/cld2_bridge.cpp. The Kotlin detector calls exactly these five, so
+  # they are named here rather than counted. Measured on the 1253 APK before the
+  # fix: both ABIs failed all five. A file that is listed but stripped, or listed
+  # and hidden by exports.map, fails here too - which is the case no check over the
+  # source list can see.
+  for want in detect detectWindowNative hintedScoreNative languageCode languageFromCode; do
+    printf '%s\n' "$syms" | grep -qx "Java_com_sachinbaria_easyvoice_Cld2Bridge_$want" \
+      || { echo "FAIL $abi libeasyvoice.so does not export Java_com_sachinbaria_easyvoice_Cld2Bridge_$want, which the Kotlin detector calls"; fail=1; }
+  done
 done
 [ "$n" -gt 0 ] || { echo "FAIL no libeasyvoice.so in $apk"; exit 1; }
 # AN EXCLUDED LIBRARY MUST STAY UNUSED (2026-11-06). app/build.gradle.kts leaves

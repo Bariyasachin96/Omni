@@ -11,7 +11,7 @@ not hand-written logic — behind a marshalling shim.
 | The segmenter (`buildMixChunks`, `processDirect`'s work) | `MixChunker.kt`, `Segmenter.kt`, `SegmenterRules.kt` | `tools/verify/segmenter/run_kotlin.sh` | 202,176 cases, identical to the AutoTTS reference; the 270 pound-sign cases are the documented departure |
 | The fold (`normalizeFancyCodepoint`) | `FancyFold.kt` | `tools/verify/normalizer/kotlin/Fold.kt` diffed against the Java sweep | 1,062 mappings, identical |
 | The Unicode data the segmenter reads | `UnicodeData.kt`, `SmartNumberKeywords.kt` | generated from `unicode_tables.h` by `tools/unicode/emit_kotlin.py` / `emit_fold.py` | same UCD 18.0.0 data, 18 KB of tables |
-| CLD2 from Kotlin | `Cld2Bridge.kt` + `app/src/main/cpp/bridge/cld2_bridge.cpp` | `tools/verify/cld2bridge.sh`, `tools/verify/bridge/Smoke.kt` | detects hi/en/ar with reliability and top-three |
+| CLD2 from Kotlin | `Cld2Bridge.kt` + `app/src/main/cpp/bridge/cld2_bridge.cpp` | linked into the `easyvoice` target from 2026-12-25; the five `Cld2Bridge_*` names asserted present per ABI in the built APK by `tools/check/native-exports.sh` | the boundary exists in both ABIs and is checked in every build; the values it returns on a phone are what the detector-checks screen reports |
 | The span walk (`nameSpanTexts`, `nameRunAlone`, `nameSharedSentences`, `spanTriples`, `languageSpansFlat`, `foldAndSpansFlat`, `sentenceEndBetween`) | `Spans.kt`, `SpanNamer.kt`, `SharedSentences.kt`, `FixedSlots.kt`, `SharedTables.kt`, `HintTables.kt`, `ScriptHints.kt`, `Detectors.kt`, `Wtf8.kt` | `tools/verify/portreplay/run.sh` | 1,796 recorded cases in four shapes each, 0 differ; 898 of them through `nameSharedSentences`; two negatives fire (guest rule 6, close-score 2) |
 
 `Character` is deliberately NOT the runtime source for the classification:
@@ -28,7 +28,10 @@ run as a PRECONDITION, not a follow-up: a wrong binding or a wrong family order
 live on his phone in between, and he is the one who would find it.
 
 1. `Cld2Bridge.hintedScoreNative` -- the JNI name and the `private` that keeps it
-   unmangled. A green window and a successful app compile both cannot see it.
+   unmangled. A green window and a successful app compile both cannot see it; from
+   2026-12-25 the symbol's PRESENCE is asserted in the built APK by
+   `tools/check/native-exports.sh`, and what it RETURNS on a phone is still only the
+   detector-checks screen's to say.
 2. `Cld2Bridge.detectWindowNative` -- the same, for the detector's own CLD2 entry.
 3. The family order. `FamiliesData` carries each family's members in
    `javaHashSetOrder` order, which the generator derived from the core's model of
@@ -83,7 +86,7 @@ under ICU as under the JDK.
     tools/bootstrap.sh --harness-tools          # kotlinc into tools/.cache
     tools/ci/clone-cld2.sh                      # CLD2 into app/src/main/cpp
     tools/verify/segmenter/run_kotlin.sh        # the segmenter, against AutoTTS
-    tools/verify/cld2bridge.sh                  # the host CLD2 shim
+    tools/check/native-exports.sh <app.apk>     # the JNI names, per ABI, in the built APK
 
 ## The audit of the differences (2026-12-23)
 

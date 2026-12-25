@@ -55,6 +55,21 @@ project("easyvoice_native")
 set(CLD2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/cld2_src/internal)
 add_library(easyvoice SHARED
     tts_engine_core.cpp
+    # THE PORT'S NATIVE HALF, AND IT WAS NOT IN THIS LIST UNTIL 2026-12-25 (owner,
+    # 249935725: "I am not talking about removing CLD2. What WE wrote in C++ - that
+    # is what has to go to Kotlin"). CLD2 is the library and it stays; our
+    # hand-written core becomes Kotlin; this file is the JNI boundary between the
+    # two, five functions and no logic, because Kotlin cannot call C++ without JNI.
+    #
+    # It was written, documented, given a gate in docs/PORT_KOTLIN.md that did not
+    # exist, and never listed here - so every Cld2Bridge call on a phone threw
+    # UnsatisfiedLinkError, and the only thing that ever found it was the
+    # detector-checks screen on the owner's phone. A source file no target lists is
+    # not compiled, and nothing in this repository could see that: no harness builds
+    # it, the app compile resolves Kotlin to a declaration and needs no
+    # implementation behind it, and native-exports.sh only counted symbols. The
+    # named assertion added to that check on the same date is what closes it.
+    bridge/cld2_bridge.cpp
     ${CLD2_DIR}/cldutil.cc
     ${CLD2_DIR}/cldutil_shared.cc
     ${CLD2_DIR}/compact_lang_det.cc
