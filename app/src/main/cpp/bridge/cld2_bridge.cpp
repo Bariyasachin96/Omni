@@ -54,7 +54,12 @@ Java_com_sachinbaria_easyvoice_Cld2Bridge_detect(JNIEnv* env, jclass, jbyteArray
 // language's tables. 0 when even then it names another language. The
 // Hindi/Marathi/Nepali tiebreak asks for it; see cld2HintedScore in the core.
 extern "C" JNIEXPORT jdouble JNICALL
-Java_com_sachinbaria_easyvoice_Cld2Bridge_hintedScoreNative(JNIEnv* env, jclass, jbyteArray jBytes, jint jLang) {
+// The second parameter is jobject, not jclass: hintedScoreNative is an instance
+// method of the Kotlin object, so the JVM passes the instance. (detect,
+// languageCode and languageFromCode above say jclass and work, because nothing
+// reads the parameter -- but a declaration that lies about what it holds is one
+// someone will later write code against.)
+Java_com_sachinbaria_easyvoice_Cld2Bridge_hintedScoreNative(JNIEnv* env, jobject, jbyteArray jBytes, jint jLang) {
     if (!jBytes) return 0.0;
     const jsize len = env->GetArrayLength(jBytes);
     std::vector<char> buf(static_cast<size_t>(len));

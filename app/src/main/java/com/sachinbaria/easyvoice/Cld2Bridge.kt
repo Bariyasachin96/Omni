@@ -11,6 +11,12 @@ internal object Cld2Bridge {
     // CLD2's own score for these bytes read as `lang` (0 when it names another
     // language even then). One native call, only on the Hindi/Marathi/Nepali
     // tiebreak -- see bridge/cld2_bridge.cpp.
+    //
+    // `private` IS LOAD-BEARING, NOT STYLE. The JVM name the C++ defines is
+    // Java_com_sachinbaria_easyvoice_Cld2Bridge_hintedScoreNative, and a private
+    // member keeps that name unmangled. Make it internal (or public) and Kotlin
+    // is free to mangle it: the binding then breaks at the first call on the
+    // phone, not at compile and not in any harness.
     private external fun hintedScoreNative(utf8: ByteArray, lang: Int): Double
 
     fun hintedScore(utf8: ByteArray, lang: Int): Double {
