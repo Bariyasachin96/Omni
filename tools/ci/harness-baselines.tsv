@@ -33,8 +33,16 @@
 #       harness cannot report the shipped configuration at all, and that limit belongs here rather than in someone's memory.
 # A logging switch that changes behaviour is a real finding on its own and it is NOT recorded here: it is named in the commit
 # that re-recorded these rows, and it is owed to the player work.
+# THE differ ROW WAS RAISED ONCE, AND HERE IS THE RULE IT DOES NOT BREAK (2026-12-25). Rule 3 says a number only moves
+# down without a justification. The justification here is that the FIGURE'S MEANING changed rather than the harness getting
+# worse: the new arm now speaks chunks the reference arm threw away, so it is further from the reference on purpose. The
+# check is still right and the direction flag is untouched - what changed is what a rise means for this one row. If a future
+# change raises differ WITHOUT moving P2 (or without a named bucket that says which intended divergence it is), that is a
+# regression and this row must not excuse it: read the buckets first, the total second.
+# The figure quoted as 88372 in (b) above is the PRE-FIX measurement; it is left as it was written so the comparison it
+# records stays readable.
 #
-speakpipe	differ	up	88372	ci-health	differences between the old and the new arm over its own 200000 scenarios, each with an explanation attached or not	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0
+speakpipe	differ	up	88996	ci-health	differences between the old and the new arm over its own 200000 scenarios, each with an explanation attached or not	P1 (the next utterance held behind a stopped one) and P2's pinned set: when both are answered this is 0. RAISED 88372 -> 88996 ON 2026-12-25, AND THE DIRECTION CHECK NOW DESCRIBES AN INTENDED DIVERGENCE FROM THE C++ REFERENCE: the reference arm drops chunks the port speaks, so the port differs from it in more cases by design. The evidence is the named buckets, not this total: P2 "chunk the old arm never reached" went 86 -> 4243, chunks heard to the end 250138 -> 258038, and the stop check's allowed callbacks 0 -> 8337, while P1, P3, P4, P5, wrongNew, startsNew, heldNew, endedEarlyNew and anchorMissed (19358) did not move at all. differ counts a CASE once, so a case that already differed can pick up a P2 reason without becoming a second case - which is why the total rose 624 while P2 rose 4157. Re-measured on two trees at this row's own 200000 scenarios and reproduced run 51797512606 exactly (88372 pre-fix, 88996 with the fix).
 speakpipe	wrongNew	up	0	ci-health	answers the new arm gives that the old arm did not	nothing - a wrong answer on the new arm is red at any number, and 0 is the baseline that keeps it so
 speakpipe	newLonger	up	4613	ci-health	utterances that run longer on the new arm than on the old	the same P1/P2 work; at 0 when no utterance is longer on the new arm
 speakpipe	startsLater	up	8324	ci-health	chunks whose first moment is later on the new arm	the same P1/P2 work; at 0 when no chunk starts later on the new arm
