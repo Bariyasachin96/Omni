@@ -15,7 +15,16 @@ internal object MixChunker {
             val cost = Character.charCount(cp)
             if (units + cost > want) break
             units += cost
-            start -= cp
+            // THE STEP IS THE CODE POINT'S OWN LENGTH, NOT ITS VALUE (2026-12-25).
+            // `start -= cp` is the same number only while the text is ASCII: the
+            // core's lastUtf16Units steps back to the code point's first byte
+            // (tts_engine_core.cpp:929), and a supplementary character made this
+            // subtract 119810 from a 50-unit string. It threw
+            // StringIndexOutOfBoundsException on the two corpus cases whose
+            // smart-number context holds U+1D400-block letters -- reachable only
+            // with smartNumber on, which is why nothing had hit it before the
+            // processDirect window, and why the window was written first.
+            start -= cost
         }
         return text.substring(start)
     }
