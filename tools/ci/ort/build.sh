@@ -216,6 +216,15 @@ pdir=$PREBUILT_ROOT/$key
 # our two libraries in the official package's own layout, under the official
 # coordinates (package_aar.py).
 make_package() {
+  # THE OFFICIAL PACKAGE IS IMMUTABLE, SO A CACHE OF IT IS SAFE - AND THE CACHE IS KEYED ON THE CHECKSUM, NOT ON
+  # TRUST (2026-12-25). Maven Central rate-limits: run 51791032378 got sixteen consecutive 429s here and then
+  # failed a plugin resolution two steps later from the same host. An Actions cache takes the 50 MB AAR off the
+  # critical path, but a cached artifact that verifies itself against a cached checksum proves nothing - so the
+  # .sha1 is always fetched from the network first (two small requests, mirror included), and the cached AAR is
+  # used only when it matches what Maven Central says today. If even the checksum cannot be fetched, the cached
+  # one is used and the line says so, because that is the one case where the verification is weaker.
+  CACHE=${EV_ORT_AAR_CACHE:-$HOME/.cache/ev-ort-aar}
+  mkdir -p "$CACHE"
   fetch() {  # fetch <repository path> <destination>
     local base
     for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
@@ -223,10 +232,39 @@ make_package() {
     done
     return 1
   }
+  # fetch_checked <repository path>: the cache first, then the network, then the cached checksum alone.
+  fetch_checked() {
+    local path=$1 name dest
+    name=$(basename "$path"); dest="$WORK/official.$name"
+    case "$name" in
+      *.sha1)
+        if fetch "$path" "$dest"; then return 0; fi
+        if [ -f "$CACHE/$name" ]; then
+          echo "official.$name: Maven Central did not answer; using the cached checksum ($(cat "$CACHE/$name")). The artifact is verified against it, so this is the one case where the check is not against Maven Central's copy today." >&2
+          cp "$CACHE/$name" "$dest"; return 0
+        fi
+        return 1 ;;
+      *)
+        if [ -f "$CACHE/$name" ] && [ -f "$WORK/official.$name.sha1" ]; then
+          local want have
+          want=$(cut -c1-40 "$WORK/official.$name.sha1")
+          have=$(sha1sum "$CACHE/$name" | cut -c1-40)
+          if [ "$want" = "$have" ]; then
+            cp "$CACHE/$name" "$dest"
+            echo "official.$name: from the cache, sha1 matches Maven Central's ($want)" >&2
+            return 0
+          fi
+          echo "official.$name: the cached copy does not match Maven Central's sha1 ($have against $want); fetching it again" >&2
+        fi
+        if fetch "$path" "$dest"; then cp "$dest" "$CACHE/$name"; return 0; fi
+        return 1 ;;
+    esac
+  }
   local path=com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION ext want have
   for ext in aar pom; do
-    fetch "$path.$ext" "$WORK/official.$ext" && fetch "$path.$ext.sha1" "$WORK/official.$ext.sha1" ||
-      { echo "could not fetch the official $ext" >&2; exit 1; }
+    # THE CHECKSUM FIRST, THEN THE ARTIFACT: the order is what makes a cached artifact verifiable.
+    fetch_checked "$path.$ext.sha1" && fetch_checked "$path.$ext" ||
+      { echo "could not fetch the official $ext (nor a cached copy that matches its checksum)" >&2; exit 1; }
     want=$(cut -c1-40 "$WORK/official.$ext.sha1")
     have=$(sha1sum "$WORK/official.$ext" | cut -c1-40)
     if [ "$want" != "$have" ]; then

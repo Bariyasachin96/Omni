@@ -86,6 +86,21 @@ jobs:
         id: ort
         run: echo "key=$(bash tools/ci/ort/key.sh)" >> "$GITHUB_OUTPUT"
 
+      # THE OFFICIAL ONNX RUNTIME PACKAGE, KEPT BETWEEN RUNS (2026-12-25). build.sh fetches it from Maven
+      # Central on every run, and Maven Central rate-limits: run 51791032378 took sixteen consecutive 429s here
+      # and then failed a plugin resolution from the same host two steps later. The cache takes the 50 MB AAR off
+      # the critical path without a byte in the repository, and it is safe because build.sh still fetches the
+      # .sha1 from Maven Central every run and refuses a cached copy that does not match it - the cache holds an
+      # immutable artifact, and the verification is what keeps it honest. restore-keys lets a catalog change
+      # restore the previous copy, which the same check then confirms or rejects.
+      - name: Restore the official ONNX Runtime package
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ev-ort-aar
+          key: ort-aar-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ort-aar-${{ runner.os }}-
+
       - name: The smaller ONNX Runtime, the prebuilt for this key or a source build
         id: ort-build
         continue-on-error: true
