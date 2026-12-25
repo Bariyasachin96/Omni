@@ -211,6 +211,12 @@ compile is the last word, not the first check.
 
 ## A red nobody can diagnose costs what no red costs, minus the trust (2026-12-25)
 
+CANNOT SEE, or no verdict line at all, means the harness measured NOTHING - and that is a fault in the
+harness, never a finding about the app. Every red chased on 2026-12-25 was that sentence: selfcheck exiting
+zero with no verdict line, speakpipe's oracle breaking silently when a log line changed, the logger harness
+that no job ran, registernatives with its reason sitting unread in the log, cld2tables failing on an include
+path it was missing. Read a harness red as a question about the instrument first, and about the app second.
+
 Two rules came out of one red, and the first of them is why the second was findable at all.
 
 ### A verdict line carries numbers, a cases line carries names
