@@ -13,14 +13,26 @@ package com.sachinbaria.easyvoice
 // the family is ever asked.
 internal object Detection {
 
+    // THE TESTS ARE APPLIED TO THE UTF-16 UNIT, NOT TO THE CODE POINT (2026-12-25).
+    // The core walks jchars: it tests each unit and only combines a surrogate pair
+    // AFTER the three tests have passed on the high half (tts_engine_core.cpp:1757).
+    // A surrogate is not whitespace, not a digit and not Latin punctuation, so an
+    // ASTRAL character is never skipped, whatever it is -- U+1D7CF, a mathematical
+    // bold digit, is returned by the core and was being skipped here. The corpus
+    // found it: two cases whose window starts in that block answered UNKNOWN in the
+    // core and "en" in the port.
     fun firstValidCodePoint(units: CharSequence, start: Int, end: Int): Int {
         var i = start
         while (i < end) {
-            val cp = Character.codePointAt(units, i)
-            if (!Segmenter.isJavaWhitespace(cp) && !Segmenter.isDecimalDigit(cp) && !isLatinPunctuation(cp)) {
-                return cp
+            val unit = units[i].code
+            if (!Segmenter.isJavaWhitespace(unit) && !Segmenter.isDecimalDigit(unit) && !isLatinPunctuation(unit)) {
+                if (unit in 0xD800..0xDBFF && i + 1 < end) {
+                    val low = units[i + 1].code
+                    if (low in 0xDC00..0xDFFF) return 0x10000 + ((unit - 0xD800) shl 10) + (low - 0xDC00)
+                }
+                return unit
             }
-            i += Character.charCount(cp)
+            i++
         }
         return -1
     }

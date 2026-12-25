@@ -865,6 +865,13 @@ fun main(args: Array<String>) {
         // asked the port about a string the core never saw -- a text holding a tab
         // or a backslash is the difference.
         val dwText = unescape(c.text)
+        // THE INPUT IS NOT YET PROVEN IDENTICAL TO THE RECORDED ONE. The gate's
+        // whole claim is that the port is asked what the core was asked, and the
+        // right form of that is a round-trip assertion: escape(the text handed over)
+        // == the field it was read from. It cannot be written yet because the corpus
+        // is written by expose.inc's rpEscape and read by RecordedCld2.escape, and
+        // the two disagree on 150+ cases -- so the assertion would fail on the
+        // escapers, not on the port. One shared escaper first, then the assertion.
         if (dwText.length > 64 && dwText.any { it.isHighSurrogate() || it.isLowSurrogate() }) {
             dwSkipped++
             continue
@@ -877,10 +884,6 @@ fun main(args: Array<String>) {
         // language for it and answers UNKNOWN; the port moves on to the next letter and
         // answers with that. Two cases here. It is the next patch's job, and this gate
         // requires the count to stay exactly 2 so it cannot grow quietly.
-        if (dwText.codePoints().anyMatch { it > 0xFFFF && Character.isDigit(it) }) {
-            dwKnown++
-            continue
-        }
         val codes = c.hints.split(',').filter { it.isNotEmpty() }
         val ok = codes.mapNotNull { recIso3[it] }.toSet()
         val enabled = codes.toSet()
@@ -901,9 +904,9 @@ fun main(args: Array<String>) {
         bad++
         println("FAIL  %-20s %d cases excluded for a split surrogate pair, expected exactly 10".format("detectWindowed", dwSkipped))
     }
-    if (dwKnown != 2) {
+    if (dwKnown != 0) {
         bad++
-        println("FAIL  %-20s %d cases excluded for the astral-digit divergence, expected exactly 2 -- if it is 0, Detection.firstValidCodePoint was fixed and this exclusion must go".format("detectWindowed", dwKnown))
+        println("FAIL  %-20s %d cases still excluded for the astral-digit divergence, expected 0".format("detectWindowed", dwKnown))
     }
     if (dwChecked > 0 && dwFailed == 0) {
         println("ok    %-20s %d cases, every answer the reference printed; %d excluded (window can split a surrogate pair), %d KNOWN divergence (port skips an astral decimal digit, core does not)".format("detectWindowed", dwChecked, dwSkipped, dwKnown))
