@@ -43,11 +43,29 @@ bash tools/bootstrap.sh --harness-tools
 # The two literal-URL jars, which do not go through tools/verify/libjar.sh:
 CACHE=$ROOT/tools/.cache
 mkdir -p "$CACHE"
+# WHAT IS IN THE CACHE HAS TO OPEN (2026-12-25). A cached jar can come back truncated - a half-restored cache, a
+# fetch killed at the wrong moment - and `-s` cannot tell a truncated jar from a whole one: prefetch would skip the
+# request and the corruption would surface later as a compile error in a harness, which reads as the app being broken.
+# A jar is a zip, so the check is that it opens and its entries are intact. python3 is on every runner this runs on.
+jar_ok() {
+  python3 - "$1" <<'PY'
+import sys, zipfile
+try:
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        sys.exit(0 if z.namelist() and z.testzip() is None else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
 prefetch() {  # prefetch <url> <file name in tools/.cache>
   local url=$1 name=$2 tmp="$CACHE/$2.tmp.$$"
-  [ -s "$CACHE/$name" ] && return 0
+  if [ -s "$CACHE/$name" ]; then
+    if jar_ok "$CACHE/$name"; then return 0; fi
+    echo "harness-inputs: $name is in the cache and does not open as a jar; fetching it again" >&2
+    rm -f "$CACHE/$name"
+  fi
   curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$tmp" "$url" \
-    && [ -s "$tmp" ] && mv -f "$tmp" "$CACHE/$name" && return 0
+    && [ -s "$tmp" ] && jar_ok "$tmp" && mv -f "$tmp" "$CACHE/$name" && return 0
   rm -f "$tmp"
   echo "could not fetch $name from $url" >&2
   return 1

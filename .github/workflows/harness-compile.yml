@@ -98,6 +98,24 @@ jobs:
       # ONE PLACE FOR THE HARNESSES' INPUTS (2026-12-24): the tools, the CLD2 sources the native core compiles,
       # eSpeak NG's data and modelfmt's python requirement. Both jobs call it, because two copies of a setup step
       # drift and drift between the two jobs is how one of them knows something the other does not.
+      # THE JARS AND THE TOOLS COME BACK FROM A CACHE, NOT FROM repo1.maven.org EVERY TIME (2026-12-25). On run
+      # 51722102014 the compile job died six seconds in because prefetch() could not fetch icu4j-79.1.jar, while the
+      # run job of the same run had it and never made a request. A cold cache makes the whole gate depend on one host
+      # being reachable in one second, and that is a fragility rather than an incident. The key is the jar list itself
+      # (libs.versions.toml declares the versions, libjar.sh names the artifacts), so a version bump misses the cache
+      # and refetches, and a hit is exactly the set this tree asks for. NOT a mirror and NOT a longer backoff: a second
+      # host would be a silent second path, and the hard failure stays exactly as it is - a missing jar still turns the
+      # step red with the jar and the URL named.
+      #
+      # A CACHE CAN BE HALF-POPULATED, WHICH IS WORSE THAN EMPTY (2026-12-25). If tools/.cache comes back with a
+      # truncated jar, prefetch() would see a file and skip the fetch, and a corrupt jar fails later and somewhere else.
+      # So prefetch() now opens what it finds as a zip and refetches when it will not open; the check is in the script,
+      # not in the cache key, because a key cannot see a partial restore.
+      - name: the harnesses' inputs are cached
+        uses: actions/cache@v4
+        with:
+          path: tools/.cache
+          key: harness-inputs-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'tools/verify/libjar.sh') }}
       - name: the harnesses' inputs
         run: bash tools/ci/harness-inputs.sh
       - name: build every harness, run none
@@ -137,6 +155,24 @@ jobs:
           # 17, the floor the harnesses promise, exactly as the compile job runs it.
           distribution: temurin
           java-version: '17'
+      # THE JARS AND THE TOOLS COME BACK FROM A CACHE, NOT FROM repo1.maven.org EVERY TIME (2026-12-25). On run
+      # 51722102014 the compile job died six seconds in because prefetch() could not fetch icu4j-79.1.jar, while the
+      # run job of the same run had it and never made a request. A cold cache makes the whole gate depend on one host
+      # being reachable in one second, and that is a fragility rather than an incident. The key is the jar list itself
+      # (libs.versions.toml declares the versions, libjar.sh names the artifacts), so a version bump misses the cache
+      # and refetches, and a hit is exactly the set this tree asks for. NOT a mirror and NOT a longer backoff: a second
+      # host would be a silent second path, and the hard failure stays exactly as it is - a missing jar still turns the
+      # step red with the jar and the URL named.
+      #
+      # A CACHE CAN BE HALF-POPULATED, WHICH IS WORSE THAN EMPTY (2026-12-25). If tools/.cache comes back with a
+      # truncated jar, prefetch() would see a file and skip the fetch, and a corrupt jar fails later and somewhere else.
+      # So prefetch() now opens what it finds as a zip and refetches when it will not open; the check is in the script,
+      # not in the cache key, because a key cannot see a partial restore.
+      - name: the harnesses' inputs are cached
+        uses: actions/cache@v4
+        with:
+          path: tools/.cache
+          key: harness-inputs-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'tools/verify/libjar.sh') }}
       - name: the harnesses' inputs
         run: bash tools/ci/harness-inputs.sh
       - name: run the harnesses on the list
