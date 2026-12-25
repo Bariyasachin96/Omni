@@ -21,6 +21,23 @@ over all 1,112,064 code points for letter, digit, whitespace, mark and
 Bidi_Control), but it costs about 10.7 MB of APK data to delete 18 KB of tables,
 so it is not a dependency this app takes.
 
+## The script context is state, not an argument
+
+`nameSharedSentences` does not take "the language this script was last read in"
+as a parameter. It reads and writes process state, keyed by the hint state
+(`ScriptContext` in `SharedSentences.kt`, `scriptContext()` in the core): a new
+language list starts it afresh, and otherwise it survives every utterance.
+
+That is the engine's behaviour and not a harness artifact. A screen reader reads
+a page and then, label by label, its parts, and a label CLD2 cannot place
+("ब्लूटूथ", written alike in Hindi and Marathi) is read in the language the page
+was. Two things follow for anyone touching this. The hint state has to be built
+once and reused while the language list does not change -- the service does that,
+and the replay window had to be taught it, because rebuilding per case measures
+something the app never does. And a wrong answer for one text can move the next
+text's answer, so a window that keeps one counter for two walks in the same case
+can report one walk's fault as the other's.
+
 `BreakIterator` stays out of the segmenter: ICU's sentence rules do not know the
 danda, the Urdu full stop or our abbreviation rule, and a sentence boundary
 decides the voice a shared script gets. `Normalizer` cannot replace the fold:
@@ -29,12 +46,15 @@ under ICU as under the JDK.
 
 ## Not yet ported
 
-1. `chunksSpansFlat` (tts_engine_core.cpp:3510, 29 lines): the span walk's last
-   caller shape, which needs the chunk list `processDirect` builds. The rest of
-   `nativeFoldAndDetect`'s walk is ported and gated.
-2. `detectWindowOrSpans`: the windowed detector (`detectWindowed`,
+1. `detectWindowOrSpans`: the windowed detector (`detectWindowed`,
    `detectWindowLang`) still native; `firstValidCodePointU16` and the family
    ladder it reads are ported (`Detection.kt`, `Families.kt`).
+2. The four setters, and their proof shape is not designed yet: they take Java
+   arrays and change process state, so byte-identical output has nothing to
+   compare. What they need is a state dump -- the same values set through both
+   implementations, then the hint tables, iso maps and reading settings compared
+   -- and that needs a record type the corpus does not have. No setter is ported
+   until that exists.
 3. The JNI surface: `setReadingSettings`, `setIsoMap`, `setLanguageHints`,
    `setDetectSets` become Kotlin state; `processDirect`, `nativeFoldAndDetect`,
    `detectWindowOrSpans` disappear; `nativeRewarmTables` stays native.

@@ -68,10 +68,17 @@ breaking each on purpose and watching it go red):
 - **CLD2 answers it needs:** none of its own; it folds, scans runs, names them.
 - **Window:** end-to-end over text, once the naming functions are gated.
 
-### `chunksSpansFlat` (3490, ~60 lines)
+### `chunksSpansFlat` (3490, ~60 lines) - PORTED
 - **Inputs:** the chunk list, singleStops. **Output:** triples per chunk.
-- **CLD2 answers it needs:** none; it calls `foldAndSpansFlat` per chunk.
-- **Window:** the processDirect-shaped case: a chunk list in, triples out.
+- **CLD2 answers it needs:** none of its own. This line said "it calls
+  `foldAndSpansFlat` per chunk" and that was wrong too: it names the chunks' runs
+  TOGETHER (`nameSpanTexts` over every named chunk), so a sentence of a shared
+  script that an English word or a number cuts into chunks is one sentence, named
+  once. Naming them one at a time is a negative that fires.
+- **Ported as:** `SpanNamer.chunksSpansFlat` (2026-12-25, `990078e`).
+- **Window:** the spansFlat window's second half, 1,796 records in both shapes
+  over the utterance's own chunks from the app's segmenter, 0 differ. Negatives:
+  chunks named one at a time, 6 records differ; singleStops ignored, 26 differ.
 
 ### `detectWindowed` (2412, 163 lines)
 - **Inputs:** UTF-16 text, latin and non-latin fallbacks, disableAdvanced.
