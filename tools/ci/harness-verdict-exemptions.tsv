@@ -1,3 +1,7 @@
+# THE TRIGGER IS PROVEN BY A CHANGE TO THIS FILE ALONE (2026-12-25). harness-compile.yml's push paths gained
+# this file in 223, and 223 could not show that about itself: its own push also changed the workflow file,
+# which was already in the list. This comment is the push that touches only a newly added path, so the run it
+# starts - or does not - is the answer.
 # A MIGRATION QUEUE, AND IT WAS NOT BEING MIGRATED (2026-12-25). Fourteen harnesses in this file state their
 # own verdict line now - 190 and 191-212 gave each of them one - and their entries stayed, which turns the
 # exemption from a debt into a blindfold: harness-run.sh answers "ok ... (no verdict line; exempt, shape c)"
