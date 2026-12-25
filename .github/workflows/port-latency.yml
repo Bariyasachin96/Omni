@@ -1,0 +1,145 @@
+name: port latency
+
+# WHERE THE 340 ms BETWEEN "CLD2 loaded at start" AND THE FIRST PORT LINE GOES
+# (2026-12-25). A MEASUREMENT JOB, NOT A GATE. It exists on this scratch branch
+# only: it patches the service with phase marks on the runner (the app source in
+# this branch is byte-identical to 29a907a6), builds the same x86_64 APKs
+# port-wiring.yml builds, runs PortLatencyTest on the same API 34 emulator, and
+# uploads the logcat the marks are read from.
+#
+# WHY IT IS A SEPARATE WORKFLOW AND NOT AN EDIT TO port-wiring.yml: the owner has
+# just released the C++ core removal on landing/fixedSlots, and a measurement is
+# not a second change in that sequence. Nothing here touches that branch, the
+# gate, or the app: it triggers only on a push to this branch that changes
+# tools/ci/port-latency.sh, which is the last file committed to it.
+#
+# WHAT IT CANNOT SAY: an emulator has no voice data for any engine and an
+# x86_64 CPU that is not the owner's phone. The numbers are for finding WHERE
+# the wait is, not for stating what it is on a phone.
+on:
+  push:
+    branches: ['instinct/latency-instrument']
+    paths:
+      - 'tools/ci/port-latency.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: port-latency-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install NDK, CMake and build-tools
+        run: bash tools/ci/install-sdk.sh
+
+      - name: Clone the CLD2 Native Library
+        run: bash tools/ci/clone-cld2.sh
+
+      - name: Fetch eSpeak NG and build its data
+        timeout-minutes: 15
+        run: bash tools/ci/espeak.sh
+
+      # THE MARKS, INSERTED INTO THE RUNNER'S CHECKOUT AND NOWHERE ELSE. The
+      # script verifies every anchor appears exactly once and stops the job
+      # before the build if one does not, so a mark cannot silently move.
+      - name: Insert the phase marks into the service
+        run: python3 tools/ci/latency-patch.py
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the debug APK and its test APK, x86_64 only
+        run: |
+          cat > "$RUNNER_TEMP/x86_64.gradle" <<'EOF'
+          allprojects { project ->
+              project.afterEvaluate {
+                  if (project.path != ':app') return
+                  def android = project.extensions.findByName('android')
+                  if (android == null) return
+                  android.defaultConfig.ndk.abiFilters.clear()
+                  android.defaultConfig.ndk.abiFilters.add('x86_64')
+                  println "EV: abiFilters for :app are now " + android.defaultConfig.ndk.abiFilters
+              }
+          }
+          EOF
+          bash tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest --init-script "$RUNNER_TEMP/x86_64.gradle"
+
+      - name: Say which ABIs the APK carries
+        run: |
+          apk=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          echo "apk: $apk"
+          unzip -l "$apk" | grep 'lib/' | awk '{print $4}' | cut -d/ -f2 | sort -u
+          if ! unzip -l "$apk" | grep -q 'lib/x86_64/libeasyvoice.so'; then
+            echo "::error::the APK carries no x86_64 libeasyvoice.so, so the emulator cannot load CLD2 and this run would measure nothing"
+            exit 1
+          fi
+
+      - name: Stage the two APKs
+        run: |
+          mkdir -p out
+          cp "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" out/app.apk
+          cp "$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)" out/test.apk
+          ls -l out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot the emulator and run PortLatencyTest
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          script: |
+            bash tools/ci/port-latency.sh 34 out/app.apk out/test.apk
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: port-latency-logs
+          path: |
+            instrument-api34.log
+            logcat-api34.txt
+            events-api34.txt
+            exit-api34.txt
+          if-no-files-found: warn
+
+      - name: Fail this job if the measurement did not run
+        if: always()
+        run: |
+          if [ ! -f exit-api34.txt ]; then
+            echo "::error::the emulator side never ran, so nothing was measured - see the step that failed above"
+            exit 1
+          fi
+          status=$(cat exit-api34.txt)
+          echo "instrument exit status: $status"
+          if [ "$status" != "0" ]; then
+            echo "::error::PortLatencyTest did not finish (status $status)"
+            exit 1
+          fi
