@@ -62,7 +62,17 @@ if ! grep -qE '^OK \([0-9]+ tests?\)' "instrument-api$api.log"; then
     status=1
 fi
 
-for what in processDirect detectWindowOrSpans nativeFoldAndDetect; do
+# THE NEGATIVE (2026-12-25, CI health's note): EV_NEG=1 swaps one entry-point name for
+# one that can never appear, so the grep below has to fail on a REAL logcat and write a
+# REAL ::error:: line. Without it this script's failure path is asserted rather than
+# exercised, which is the one thing this repo does not accept of a harness. One
+# emulator run, dispatch with ev_neg=true.
+names=(processDirect detectWindowOrSpans nativeFoldAndDetect)
+if [ "${EV_NEG:-}" = 1 ]; then
+    echo "EV_NEG: requiring "PORT nosuchentrypoint answered", which no log can carry"
+    names[2]=nosuchentrypoint
+fi
+for what in "${names[@]}"; do
     if ! grep -q "PORT $what answered" "logcat-api$api.txt"; then
         echo "::error::the device log has no \"PORT $what answered\" line: that entry point was not reached"
         status=1

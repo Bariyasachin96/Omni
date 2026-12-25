@@ -19,7 +19,30 @@ name: port wiring
 on:
   push:
     branches: ['landing/fixedSlots']
+    # THE FILES THIS GATE READS, AND NOTHING ELSE (2026-12-25, CI health's note). With
+    # no filter every push to this branch built two APKs and booted an emulator -
+    # including pushes that touched only docs or a harness - and because nothing cancels
+    # a running gate, a burst of five small commits cost five emulator runs. This is
+    # 223's rule in the other direction: a file the gate reads must start it, and a file
+    # it cannot read must not.
+    paths:
+      - 'app/src/main/**'
+      - 'app/src/androidTest/**'
+      - 'app/build.gradle.kts'
+      - 'gradle/**'
+      - 'gradle/libs.versions.toml'
+      - 'tools/ci/port-wiring.sh'
+      - 'tools/ci/install-sdk.sh'
+      - 'tools/ci/clone-cld2.sh'
+      - 'tools/ci/gradle-retry.sh'
+      - '.github/workflows/port-wiring.yml'
   workflow_dispatch:
+    inputs:
+      ev_neg:
+        description: 'run the negative: require an entry point that cannot appear, so the failure path is exercised'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -121,7 +144,7 @@ jobs:
           # line in a fresh shell, so a status captured on one line is empty on the next
           # - that is how a run once reported green jobs over failed test runs.
           script: |
-            bash tools/ci/port-wiring.sh 34 out/app.apk out/test.apk
+            EV_NEG=${{ inputs.ev_neg && '1' || '0' }} bash tools/ci/port-wiring.sh 34 out/app.apk out/test.apk
 
       # THE ACTION DOES NOT PASS THE SCRIPT'S STATUS THROUGH, so the job decides on the
       # status the script wrote - and on nothing else.
@@ -134,7 +157,3 @@ jobs:
             echo "::error::PortWiringTest did not prove the wiring on API 34 (status $status)"
             exit 1
           fi
-
-      - name: Say WHY this went red
-        if: failure()
-        run: bash tools/ci/why-failed.sh || true
