@@ -352,7 +352,20 @@ jobs:
       # after the compile that produces the classes, after the CLD2 clone it builds against, before anything is signed.
       - name: Every JNI entry point RegisterNatives binds is declared in the compiled class
         timeout-minutes: 10
-        run: bash tools/verify/registernatives/run.sh
+        run: |
+          # THE HARNESS'S OWN LINES GO INTO THE ANNOTATION (2026-12-25). This harness has stated a verdict
+          # since patch 205, and this step threw it away: on run 51751553838 the annotation read
+          # "UNCLASSIFIED. tools/ci/why-failed.sh does not recognise this one" while the job log held the
+          # answer in the harness's own words ("java: symbol lookup error: ... undefined symbol:
+          # CLD2::LanguageCode"). A red nobody can diagnose costs the same as no red at all, minus the trust,
+          # and this is the same defect 212 fixed one layer in: the answer existed and was not carried.
+          set -o pipefail
+          log=/tmp/ev-registernatives.log
+          if bash tools/verify/registernatives/run.sh 2>&1 | tee "$log"; then exit 0; fi
+          echo "::error::registernatives failed; its own lines follow, not a guess about them"
+          grep -E 'HARNESS VERDICT|FAILED|problems|symbol lookup error|no compiled|compile failed' "$log" \
+            | tail -6 | sed 's/^/::error::/' || true
+          exit 1
 
       # THE OWNER'S RELEASE KEY (2026-10-14: "aage se ... sabhi file ko naya wala
       # keyStore se"): alias sachin, CN=Sachin Baria, certificate SHA-256
