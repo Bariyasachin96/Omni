@@ -36,11 +36,44 @@ cp "$HERE/cpp/select.cpp" "$WORK/"
 
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && { echo "compile only: built $WORK/select"; exit 0; }
 
-echo "2/2  dumping the reference"
-: > "$OUT"
+echo "2/2  dumping, then COMPARING with the committed reference"
+# A HARNESS THAT OVERWRITES ITS OWN REFERENCE CAN NEVER FAIL (2026-12-25). This wrote straight into
+# reference/selection.txt, so every run re-made the file it was supposed to be measured against and the
+# only things left to print were a count and a hash - a green that could not have been red. It now dumps
+# into $WORK and diffs against the committed file, and EV_RECORD=1 is the one explicit way to re-record.
+DUMP="$WORK/selection.txt"
+: > "$DUMP"
 for s in "${SETS[@]}"; do
-  printf '#set\t%s\n' "$s" >> "$OUT"
-  "$WORK/select" "$s" >> "$OUT"
+  printf '#set\t%s\n' "$s" >> "$DUMP"
+  "$WORK/select" "$s" >> "$DUMP"
 done
-echo "     $(grep -c '^#' "$OUT") sets, $(grep -vc '^#' "$OUT") family lines"
-echo "     sha256 $(sha256sum "$OUT" | cut -d' ' -f1)"
+SETS_N=$(grep -c '^#' "$DUMP" || true)
+FAMILIES=$(grep -vc '^#' "$DUMP" || true)
+if [ "${EV_RECORD:-0}" = 1 ]; then
+  cp "$DUMP" "$OUT"
+  echo "     recorded the reference: $SETS_N sets, $FAMILIES family lines"
+  echo "HARNESS VERDICT: PASS familyselect recorded sets=$SETS_N families=$FAMILIES"
+  exit 0
+fi
+DIFFER=0
+if [ ! -f "$OUT" ]; then
+  echo "     no committed reference at $OUT -- nothing was compared"
+  DIFFER=$FAMILIES
+else
+  DIFFER=$(diff "$OUT" "$DUMP" | grep -c '^[<>]' || true)
+  if [ "$DIFFER" != 0 ]; then
+    echo "     the dump differs from the committed reference in $DIFFER lines; first:"
+    diff "$OUT" "$DUMP" | head -6 | sed 's/^/       /'
+  fi
+fi
+echo "     $SETS_N sets, $FAMILIES family lines, $DIFFER differing lines"
+echo "     sha256 $(sha256sum "$DUMP" | cut -d' ' -f1)"
+# WHAT THE RUN MEASURED, AS THE LAST LINE. sets and families are coverage - a fall means fewer sets or
+# fewer families were exercised - and differ is quality: a family whose selection changed is red at any
+# number above zero, because the selection IS what this harness exists to hold still.
+if [ "$DIFFER" = 0 ]; then
+  echo "HARNESS VERDICT: PASS familyselect sets=$SETS_N families=$FAMILIES differ=0"
+else
+  echo "HARNESS VERDICT: FAIL familyselect sets=$SETS_N families=$FAMILIES differ=$DIFFER"
+  exit 1
+fi
