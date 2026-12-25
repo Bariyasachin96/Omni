@@ -10,6 +10,9 @@
 # Rules that need judgement rather than a grep (#7 merged Compose nodes, #10 the
 # ripple, #11 not deleting an announcement, #13 the copied quirks) are listed at
 # the end as a reminder, not checked.
+# THIS FILE'S OWN EDITS START THE GATE THAT RUNS IT (2026-12-25): app-compile.yml lists tools/check/** in its
+# push paths. Before that, the script that guards the tree was the one file in the repository that could be
+# edited without the gate that runs it ever running - no red, no green, no run.
 set -u
 # A CHECK MUST NOT FAIL BECAUSE OF THE PIPE, NOT THE PATTERN (2026-12-24). The comment below says every check counts
 # matches rather than testing an exit code; most of them do not - they still read `printf ... | grep -q X`, and
