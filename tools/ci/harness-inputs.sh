@@ -15,7 +15,16 @@ set -euo pipefail
 # without a token can read. So a failure names the line and the command that failed, and the last lines it printed, in a
 # form the run's annotations carry. set -E so the trap also fires inside a function (pip_install's retry loop).
 set -E
-trap 'rc=$?; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
+ERRTRAP_RAN=
+trap 'rc=$?; ERRTRAP_RAN=1; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
+# AN EXIT TRAP BESIDE THE ERR TRAP (2026-12-25). The ERR trap fires when a command returns non-zero. It does NOT fire on
+# an explicit `exit N`, and it is suppressed inside `if`, `||` and `&&` - and this script does both, so the two cases it
+# covers are the two least likely here and the two it cannot see are the most likely. That is not theory: on run
+# 51722102014 the compile job died in this step in 16 seconds and its only annotation was "Process completed with exit
+# code 1", with no "harness inputs" line at all, on a tree where the trap above was present and identical to
+# integration's. So this one fires on EVERY way out and names the last command, which is what makes the next occurrence
+# answerable. $LINENO is not reliable in an EXIT trap, so it reports the command rather than a line.
+trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -z "${ERRTRAP_RAN:-}" ]; then echo "::error title=harness inputs::the harnesses inputs step ended with exit $rc and no failing command (last command: ${BASH_COMMAND:-unknown})"; fi' EXIT
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
 
