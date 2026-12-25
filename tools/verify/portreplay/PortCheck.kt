@@ -922,7 +922,8 @@ fun main(args: Array<String>) {
     }
 
     // ------------------------------------------------------------------
-    // WINDOW: processDirect, the record array the service reads.
+    // WINDOWS: processDirect, the record array the service reads, in BOTH of
+    // its shapes.
     //
     // WHAT IT ADDS OVER chunksSpansFlat, which is why it is a window of its own:
     // chunksSpansFlat answers the fold and the span triples for the chunks it is
@@ -933,130 +934,141 @@ fun main(args: Array<String>) {
     // wrong (a count that does not match what follows it, the kind field dropped,
     // the extras attached to the wrong chunk) is green on every other window.
     //
+    // TWO SHAPES, RECORDED SEPARATELY AND JUDGED SEPARATELY. processDirect is the
+    // array with detection ON -- the app's own configuration. processDirectOff is
+    // the same array with detection OFF, which is also the shape dual mode
+    // produces: the same chunks, and no fold and no spans. "Right by construction"
+    // is what an ungated branch is always called, so the second shape has a
+    // recorded reference like the first.
+    //
     // THE SETTINGS ARE THE WINDOW'S OWN, read out of expose.inc's
     // setReadingSettings call rather than assumed: mode "mix", latinFallback
     // "en-IN", nonLatinFallback "hi-IN", neutralDefault "neutral", neutralType 1,
     // numberMode 1, punctuationMode 1, emojiMode 1, punctuationInFlow 1,
-    // smartNumber 1 with group size 3, disableAdvancedDetection 0, detect 1,
-    // singleStops 0. smartNumber IS NOT COSMETIC HERE: with it on, buildMixChunks
-    // reads the hint list's keywords, which is why the port is handed the case's
-    // own hint list and not an empty string.
+    // smartNumber 1 with group size 3, disableAdvancedDetection 0, singleStops 0,
+    // and detect 1 for the first window and 0 for the second. smartNumber IS NOT
+    // COSMETIC HERE: with it on, buildMixChunks reads the hint list's keywords,
+    // which is why the port is handed the case's own hint list and not "".
     //
-    // THE COUNT IS COMPARED FIRST, AND THAT IS THE POINT OF THIS SECTION. A port
-    // that returns an empty list, or a record short of its own fields, must fail
-    // on the count and not read as "every field that exists agrees". So the
-    // recorded count is compared to the port's list size before a single field is
-    // looked at, and a case whose size matches but whose record's own field 0 is
-    // wrong is caught by field 0 like any other.
+    // THE COUNT IS COMPARED FIRST, AND THAT IS THE POINT OF THESE SECTIONS. A port
+    // that returns an empty list, or a record short of its own fields, must fail on
+    // the count and not read as "every field that exists agrees". So the recorded
+    // count is compared to the port's list size before a single field is looked at,
+    // and a case whose size matches but whose record's own field 0 is wrong is
+    // caught by field 0 like any other.
     //
-    // EV_PD_BREAK=empty|short|field makes the gate fail on purpose -- empty returns
+    // EV_PD_BREAK=empty|short|field makes the gates fail on purpose -- empty returns
     // no fields at all, short drops the last one, field corrupts one in the middle
-    // -- so "this gate can fail" is shown rather than asserted.
-    var pdChecked = 0
-    var pdFailed = 0
-    var pdMissing = 0
-    var pdFields = 0
-    var pdRecords = 0
-    var pdFirst = ""
-    val pdFailCases = ArrayList<String>()
-    var pdLastHints = "\u0000never"
-    var pdState: com.sachinbaria.easyvoice.HintState? = null
-    val pdBreak = System.getenv("EV_PD_BREAK") ?: ""
-    for (c in cases) {
-        val countLine = recorded(c, "processDirect/count")
-        val wantCount = countLine?.toIntOrNull()
-        if (wantCount == null) { pdMissing++; continue }
-        val codes = if (c.hints.isEmpty()) ArrayList<String>() else ArrayList(c.hints.split(','))
-        // THE HINTS ARE REBUILT ONLY WHEN THE LIST CHANGES, exactly as the
-        // recorder does (`if (hintSet != lastHints) useHints`): ScriptContext --
-        // the language a script was last read in -- lives with the hint state, so
-        // a case that shares its list with the case before it shares that state.
-        if (c.hints != pdLastHints) {
-            pdState = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
-            pdLastHints = c.hints
-        }
-        val state = pdState!!
-        var got: List<String>? = null
-        var threw = ""
-        try {
-            val text = unescape(c.text)
-            val chunks = com.sachinbaria.easyvoice.MixChunker.build(
-                listOf(text), "en-IN", "hi-IN",
-                com.sachinbaria.easyvoice.ReadingModes(1, "num", 1, "punct", 1, "emoji", true, true, 3),
-                "neutral", 1, state.list, false)
-            got = com.sachinbaria.easyvoice.SpanNamer.processDirectRecords(
-                chunks, false, state, recordedDet, detect = true)
-        } catch (t: Throwable) {
-            threw = "THREW " + t::class.java.simpleName + ": " + (t.message ?: "")
-        }
-        pdChecked++
-        var want = got
-        if (want != null) {
-            want = when (pdBreak) {
-                "empty" -> ArrayList()
-                "short" -> if (want.isEmpty()) want else ArrayList(want.subList(0, want.size - 1))
-                "field" -> {
-                    val copy = ArrayList(want)
-                    if (copy.size > 2) copy[2] = if (copy[2] == "0") "1" else "0"
-                    copy
+    // -- so "these gates can fail" is shown rather than asserted.
+    fun processDirectWindow(name: String, detect: Boolean) {
+        var checkedN = 0
+        var failedN = 0
+        var missingN = 0
+        var fieldsN = 0
+        var recordsN = 0
+        var firstN = ""
+        val failCasesN = ArrayList<String>()
+        var lastHints = "\u0000never"
+        var stateN: com.sachinbaria.easyvoice.HintState? = null
+        val brk = System.getenv("EV_PD_BREAK") ?: ""
+        for (c in cases) {
+            val countLine = recorded(c, "$name/count")
+            val wantCount = countLine?.toIntOrNull()
+            if (wantCount == null) { missingN++; continue }
+            val codes = if (c.hints.isEmpty()) ArrayList<String>() else ArrayList(c.hints.split(','))
+            // THE HINTS ARE REBUILT ONLY WHEN THE LIST CHANGES, exactly as the
+            // recorder does (`if (hintSet != lastHints) useHints`): ScriptContext --
+            // the language a script was last read in -- lives with the hint state,
+            // so a case that shares its list with the case before it shares it.
+            if (c.hints != lastHints) {
+                stateN = com.sachinbaria.easyvoice.ScriptHints.rebuild(codes)
+                lastHints = c.hints
+            }
+            val state = stateN!!
+            var got: List<String>? = null
+            var threw = ""
+            try {
+                val text = unescape(c.text)
+                val chunks = com.sachinbaria.easyvoice.MixChunker.build(
+                    listOf(text), "en-IN", "hi-IN",
+                    com.sachinbaria.easyvoice.ReadingModes(1, "num", 1, "punct", 1, "emoji", true, true, 3),
+                    "neutral", 1, state.list, false)
+                got = com.sachinbaria.easyvoice.SpanNamer.processDirectRecords(
+                    chunks, false, state, recordedDet, detect = detect)
+            } catch (t: Throwable) {
+                threw = "THREW " + t::class.java.simpleName + ": " + (t.message ?: "")
+            }
+            checkedN++
+            var want = got
+            if (want != null) {
+                want = when (brk) {
+                    "empty" -> ArrayList()
+                    "short" -> if (want.isEmpty()) want else ArrayList(want.subList(0, want.size - 1))
+                    "field" -> {
+                        val copy = ArrayList(want)
+                        if (copy.size > 2) copy[2] = if (copy[2] == "0") "1" else "0"
+                        copy
+                    }
+                    else -> want
                 }
-                else -> want
+            }
+            // THE SIZE FIRST. An empty list, or a record one field short, is caught
+            // here and not by a field-by-field walk that would have nothing to walk.
+            if (want == null || want.size != wantCount) {
+                failedN++
+                if (failCasesN.size < 24) failCasesN.add("${c.n}")
+                if (firstN.isEmpty()) firstN = if (want == null)
+                    "case ${c.n} (${c.hints}): the record holds $wantCount fields, the port $threw"
+                else
+                    "case ${c.n} (${c.hints}): the record holds $wantCount fields, the port ${want.size}"
+                continue
+            }
+            var firstBad = -1
+            var badWant = ""
+            var badGot = ""
+            for (i in 0 until wantCount) {
+                val rec = recorded(c, "$name/$i")
+                if (rec == null) { firstBad = i; badWant = "(no record for field $i)"; break }
+                fieldsN++
+                val mine = rpEscape(want[i])
+                if (mine != rec) { firstBad = i; badWant = rec; badGot = mine; break }
+            }
+            if (firstBad >= 0) {
+                failedN++
+                if (failCasesN.size < 24) failCasesN.add("${c.n}")
+                if (firstN.isEmpty())
+                    firstN = "case ${c.n} (${c.hints}) field $firstBad:\n    want $badWant\n    got  $badGot"
+                continue
+            }
+            // The records this case's array holds, walked by their own counts: the
+            // figure printed with the verdict is the shape the corpus recorded, not
+            // a count of chunks.
+            var at = 0
+            while (at < want.size) {
+                val n = want[at].toIntOrNull() ?: break
+                if (n < 4 || at + 1 + n > want.size) break
+                recordsN++
+                at += 1 + n
             }
         }
-        // THE SIZE FIRST. An empty list, or a record one field short, is caught
-        // here and not by a field-by-field walk that would have nothing to walk.
-        if (want == null || want.size != wantCount) {
-            pdFailed++
-            if (pdFailCases.size < 24) pdFailCases.add("${c.n}")
-            if (pdFirst.isEmpty()) pdFirst = if (want == null)
-                "case ${c.n} (${c.hints}): the record holds $wantCount fields, the port $threw"
-            else
-                "case ${c.n} (${c.hints}): the record holds $wantCount fields, the port ${want.size}"
-            continue
+        if (missingN > 0) {
+            bad++
+            println("FAIL  %-20s %d cases hold no $name record".format("corpus", missingN))
         }
-        var firstBad = -1
-        var badWant = ""
-        var badGot = ""
-        for (i in 0 until wantCount) {
-            val rec = recorded(c, "processDirect/$i")
-            if (rec == null) { firstBad = i; badWant = "(no record for field $i)"; break }
-            pdFields++
-            val mine = rpEscape(want[i])
-            if (mine != rec) { firstBad = i; badWant = rec; badGot = mine; break }
-        }
-        if (firstBad >= 0) {
-            pdFailed++
-            if (pdFailCases.size < 24) pdFailCases.add("${c.n}")
-            if (pdFirst.isEmpty())
-                pdFirst = "case ${c.n} (${c.hints}) field $firstBad:\n    want $badWant\n    got  $badGot"
-            continue
-        }
-        // The records this case's array holds, walked by their own counts: the
-        // figure printed with the verdict is the shape the corpus recorded, not
-        // a count of chunks.
-        var at = 0
-        while (at < want.size) {
-            val n = want[at].toIntOrNull() ?: break
-            if (n < 4 || at + 1 + n > want.size) break
-            pdRecords++
-            at += 1 + n
+        if (checkedN > 0 && failedN == 0) {
+            println("ok    %-20s %d cases, %d fields, %d records, every field the reference wrote".format(
+                name, checkedN, fieldsN, recordsN))
+        } else {
+            bad++
+            if (checkedN == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format(name))
+            else {
+                println("FAIL  %-20s %d of %d cases differ, first: %s".format(name, failedN, checkedN, firstN))
+                if (failedN > 1) println("      all ${failedN} differing cases: ${failCasesN.joinToString(" ")}${if (failedN > failCasesN.size) " ..." else ""}")
+            }
         }
     }
-    if (pdMissing > 0) {
-        bad++
-        println("FAIL  %-20s %d cases hold no processDirect record".format("corpus", pdMissing))
-    }
-    if (pdChecked > 0 && pdFailed == 0) {
-        println("ok    %-20s %d cases, %d fields, %d records, every field the reference wrote".format(
-            "processDirect", pdChecked, pdFields, pdRecords))
-    } else {
-        bad++
-        if (pdChecked == 0) println("FAIL  %-20s no records at all -- this window asserted nothing".format("processDirect"))
-        else {
-            println("FAIL  %-20s %d of %d cases differ, first: %s".format("processDirect", pdFailed, pdChecked, pdFirst))
-            if (pdFailed > 1) println("      all ${pdFailed} differing cases: ${pdFailCases.joinToString(" ")}${if (pdFailed > pdFailCases.size) " ..." else ""}")
-        }
-    }
+    processDirectWindow("processDirect", true)
+    processDirectWindow("processDirectOff", false)
 
     if (checked > 0 && failed == 0) {
         println("ok    %-20s %d records".format(window, checked))

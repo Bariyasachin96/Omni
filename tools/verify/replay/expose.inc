@@ -312,6 +312,57 @@ void rp_functions(const char* textPtr, size_t len, FILE* out) {
         }
         rpEnv->DeleteLocalRef(jText);
     }
+
+    // 14. processDirect with DETECTION OFF -- the other shape of the same array
+    // (2026-12-25).
+    //
+    // WHY IT IS A SECOND WINDOW AND NOT A FLAG ON THE FIRST. The window above is
+    // recorded with the app's detection ON, which is the configuration the service
+    // runs; a record of any other setting has to say which setting it holds, or
+    // the next reader takes one for the other. This block sets detect=0 and
+    // changes nothing else, so the only difference between the two arrays is the
+    // one being measured: the same chunks, and no fold and no spans attached.
+    //
+    // IT ALSO COVERS THE DUAL PATH. dual mode builds the chunks with isDual=true
+    // and writes no extras for them either, so an array with no extras is one
+    // shape whichever setting produced it.
+    //
+    // IT ASKS CLD2 NOTHING: the core skips chunksSpansFlat entirely when detection
+    // is off, so this window cannot move another window's answers and writes no
+    // ScriptContext.
+    rpCurrentFunction = "processDirectOff";
+    {
+        jclass strClass = rpEnv->FindClass("java/lang/String");
+        jobjectArray jCodes = rpEnv->NewObjectArray(7, strClass, nullptr);
+        const char* codes[7] = {"en-IN", "hi-IN", "mix", "num", "punct", "emoji", "neutral"};
+        for (int i = 0; i < 7; i++) rpEnv->SetObjectArrayElement(jCodes, i, rpEnv->NewStringUTF(codes[i]));
+        // THE SAME TEN VALUES AS THE WINDOW ABOVE WITH ONE CHANGED: values[8] is
+        // detect, and it is 0 here. Everything else -- mode mix, both fallbacks,
+        // the three specific languages, the neutral default and type, smartNumber
+        // on with group size 3, advanced detection on, quick stops off -- is
+        // identical, so the chunk list is the same list.
+        jint vals[10] = {1, 1, 1, 1, 1, 3, 1, 0, 0, 0};
+        jintArray jVals = rpEnv->NewIntArray(10);
+        rpEnv->SetIntArrayRegion(jVals, 0, 10, vals);
+        Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(rpEnv, nullptr, jCodes, jVals);
+
+        jstring jText = rpEnv->NewStringUTF(text.c_str());
+        jobjectArray records = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(rpEnv, nullptr, jText);
+        const jsize count = records ? rpEnv->GetArrayLength(records) : 0;
+        fprintf(out, "fn\tprocessDirectOff/count\t%d\n", (int)count);
+        for (jsize i = 0; i < count; i++) {
+            jstring one = (jstring)rpEnv->GetObjectArrayElement(records, i);
+            std::string field;
+            if (one) {
+                const jsize len = rpEnv->GetStringUTFLength(one);
+                std::vector<char> buf((size_t)len + 1, 0);
+                rpEnv->GetStringUTFRegion(one, 0, rpEnv->GetStringLength(one), buf.data());
+                field.assign(buf.data(), (size_t)len);
+            }
+            fprintf(out, "fn\tprocessDirectOff/%d\t%s\n", (int)i, rpEscape(field).c_str());
+        }
+        rpEnv->DeleteLocalRef(jText);
+    }
 }
 
 // The CLD2 answers this case asked for, deduplicated in first-use order: the

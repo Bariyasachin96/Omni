@@ -53,6 +53,7 @@ const char* const kWindows[] = {
     "cld2Unit", "cld2HintedScore", "cld2Pick", "sentenceEndBetween", "nameRunAlone",
     "nameSharedSentences", "nameSpanTexts", "spanTriples", "languageSpansFlat",
     "foldAndSpansFlat", "chunksSpansFlat", "detectWindowed", "processDirect",
+    "processDirectOff",
 };
 const int kWindowCount = (int)(sizeof(kWindows) / sizeof(kWindows[0]));
 
