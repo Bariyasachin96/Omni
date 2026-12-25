@@ -289,9 +289,18 @@ fun main() {
     println("after a visit: $histories histories, the later change undone: old $oldUndone, new $newUndone")
     println("persistAll's reads of the stored copy (new): $allReads")
     if (newUndone != 0 || allReads != 0) bad++
-    println("cases $cases  differ $bad  rows persistAll must not write seen $rowsSeen  content-equal lists replaced on a repeat persist: $replacedSame")
+    // THE LABEL SAID ONE THING AND THE FIGURE MEANT ANOTHER (2026-12-25). This line read "rows persistAll must not write seen
+    // $rowsSeen", which reads as 1747 violations of the rule that persistAll must not write voice setup rows - and it is not
+    // that at all: rowsSeen counts the cases in which persistVoiceSetup wrote any rows, so it is coverage, and the violation
+    // check is the one above that compares the two sets. A figure whose own line names the wrong cause is the same defect as
+    // a fetch that blames the network for a missing directory.
+    println("cases $cases  differ $bad  cases where the voice setup wrote rows $rowsSeen  content-equal lists replaced on a repeat persist: $replacedSame")
     if (replacedSame != 0) bad++
     println("commits: old $oldCommits ($oldUnder under the list lock)  new $newCommits ($newUnder under the list lock)")
-    println(if (bad == 0 && newUnder == 0) "IDENTICAL, never under the lock" else "FAILED")
+    // WHAT WAS COMPARED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on "IDENTICAL, never under the lock" or the
+    // word FAILED, so a red run's annotation carried a word and no figure. `cases` and `voicesetup` are coverage - a fall in
+    // either is this harness walking less than it claims - and the four differ figures are quality, red at any number.
+    println("HARNESS VERDICT: " + (if (bad == 0 && newUnder == 0) "PASS" else "FAIL") + " persist cases=$cases differ=$bad" +
+        " voicesetup=$rowsSeen replaced=$replacedSame underlock=$newUnder allreads=$allReads")
     if (bad != 0 || newUnder != 0) kotlin.system.exitProcess(1)
 }

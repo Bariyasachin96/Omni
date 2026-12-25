@@ -16,7 +16,24 @@ KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-persist
 rm -rf "$WORK"; mkdir -p "$WORK"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt" > "$WORK/OldLangStore.kt"
-python3 "$HERE/gen.py" "$WORK/OldLangStore.kt" "${EV_NEW_LS:-$SRC/LangStore.kt}" "$HERE/Driver.kt" "$WORK/Check.kt"
+NEWLS=${EV_NEW_LS:-$SRC/LangStore.kt}
+# EV_NEG=speaker (2026-12-25): the new code writes the phone-speaker row with the flag inverted, so the stored value disagrees
+# with the flag the other flags are written from. It must FAIL, and the anchor is asserted so a rename kills the negative
+# loudly instead of leaving it proving nothing.
+if [ "${EV_NEG:-}" = speaker ]; then
+  mkdir -p "$WORK/neg"
+  python3 - "$NEWLS" "$WORK/neg/LangStore.kt" <<'PYNEG'
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+a = 'editor[booleanPreferencesKey("speech_on_phone_speaker")] = EasyVoiceTtsService.phoneSpeakerFlag'
+assert a in s, "EV_NEG=speaker: the phone-speaker row is not written that way in LangStore.kt any more, so this negative is dead"
+out = s.replace(a, 'editor[booleanPreferencesKey("speech_on_phone_speaker")] = !EasyVoiceTtsService.phoneSpeakerFlag')
+assert out != s
+open(sys.argv[2], "w", encoding="utf-8").write(out)
+PYNEG
+  NEWLS="$WORK/neg/LangStore.kt"
+elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
+python3 "$HERE/gen.py" "$WORK/OldLangStore.kt" "$NEWLS" "$HERE/Driver.kt" "$WORK/Check.kt"
 # The new side runs the REAL Jetpack DataStore (2026-10-07): its JVM jars, at the
 # version the version catalog (gradle/libs.versions.toml) declares, cached
 # beside the other tools.
