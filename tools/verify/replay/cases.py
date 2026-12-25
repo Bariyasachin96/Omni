@@ -189,6 +189,22 @@ def main(argv):
             # produced identical answers.
             sys.stdout.write("%s\t%s\n" % (",".join(codes), t))
 
+    # THE EMPTY LANGUAGE LIST (2026-12-25). The detector branches on whether the
+    # enabled set is empty: empty, it asks the script family of the window's first
+    # letter against okIso3 (familyLangForCp); not empty, against the enabled set
+    # (familyLangForCpFiltered). Every case above carries three or seven codes, so
+    # the filtered branch was the only one ever recorded. The app CAN push an
+    # empty set -- pushLanguageSets sends whatever refillEnabledIso2() returned and
+    # nothing refuses an empty array -- so the other branch is reachable code with
+    # no measurement, which is the one thing this corpus exists to prevent.
+    #
+    # THIS IS A CONSTRUCTED STATE, NOT AN OBSERVED ONE: nothing here shows the app
+    # in it, and whether a synthesis can happen while the list is empty is exactly
+    # what these cases answer. One text per script, so the family lookup is asked
+    # about every script rather than one.
+    for script, sample in scripts[:10]:
+        sys.stdout.write("\t%s\n" % sample)
+
     sys.stderr.write("cases: %d texts x %d hint sets = %d cases "
                      "(%d app texts, %d script samples; %s)\n"
                      % (len(texts), len(HINT_SETS), len(texts) * len(HINT_SETS),

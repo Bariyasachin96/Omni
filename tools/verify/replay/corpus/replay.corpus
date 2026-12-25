@@ -49,8 +49,8 @@
 @cld2-source	internal/utf8statetable.cc	ad76ed837c0b2766ff082ffad109f605678fd00a58b0aefe4089ad1b6e03a26c
 @cld2-source	public/compact_lang_det.h	5f6d2faffd8e1c3af462b2dcb3501f7088f8613565c5000689c987fe2e86ab68
 @cld2-source	public/encodings.h	5131d5b5d2d730ebe88d41a3e1250deb7bdc3c2e35b2fffe21371aa77eac7724
-@app-commit	c7c3011ce0b265c02665cd29af5c9af92f765e93
-@recorder	7213bb82656027667caad5d82d5ed3dd4505f88272c9fd748e3c1505b4fb4db7
+@app-commit	95dbf961a21ac3a858742362e7265a5e77a530c5
+@recorder	f368d45d04a93d75c194a8a5c0171c90d5150b1c7da27bb53c96a5e19eca6858
 @lang	0	en
 @lang	1	da
 @lang	2	nl
@@ -221,8 +221,8 @@
 @lang	611	xx-Shrd
 @lang	612	xx-Sora
 @lang	613	xx-Takr
-@cases	1796
-@calls	23589
+@cases	1806
+@calls	23664
 case	0	hi,en,gu	Good morning 🌞 have a nice day 😊
 fn	cld2Unit/1	en|en,un,un|96,0,0|1
 fn	cld2Unit/2	en|en,un,un|96,0,0|1
@@ -79845,3 +79845,343 @@ call	1	64	𑨀𑨋𑨌𑨍 𑨎𑨏𑨐𑨑 𑨒𑨓𑨔𑨕 𑨖𑨗𑨘𑨙 �
 call	1	50	𑨀𑨋𑨌𑨍 𑨎𑨏𑨐𑨑 𑨒𑨓𑨔𑨕 𑨖𑨗𑨘𑨙 𑨚𑨛𑨜𑨝 𑨞𑨟𑨠𑨡	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
 call	1	54	𑨀𑨋𑨌𑨍 𑨎𑨏𑨐𑨑 𑨒𑨓𑨔𑨕 𑨖𑨗𑨘𑨙 𑨚𑨛𑨜𑨝 𑨞𑨟𑨠𑨡	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
 call	2	26	𑨀𑨋𑨌𑨍 𑨎𑨏𑨐𑨑 𑨒𑨓𑨔𑨕 𑨖𑨗𑨘𑨙 𑨚𑨛𑨜𑨝 𑨞𑨟𑨠𑨡	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+case	1796		𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗
+fn	cld2Unit/1	un|un,un,un|0,0,0|0
+fn	cld2Unit/2	un|un,un,un|0,0,0|0
+fn	cld2Unit/3	un|un,un,un|0,0,0|0
+fn	cld2Unit/4	un|un,un,un|0,0,0|0
+fn	cld2Unit/5	un|un,un,un|0,0,0|0
+fn	cld2Unit/6	un|un,un,un|0,0,0|0
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	34:ff
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	101:101:ff
+fn	spanTriples	ff0𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗
+fn	spanTriples/blank	ff0
+fn	languageSpansFlat	ff0𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗
+fn	languageSpansFlat/blank	ff0
+fn	foldAndSpansFlat	𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗ff0𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗
+fn	foldAndSpansFlat/singleStops	𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗ff0𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	ff0
+fn	chunksSpansFlat/singleStops	ff0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=53 latFall= nonLatFall= isDisableAdv=false snip='𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌���'\n[CLD2] cld2DetectWindow rawOut='UNKNOWN|𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗' → result=UNKNOWN\n[SCRIPT] a.e cp=U+1e900 → null\n
+call	1	26	𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+call	2	26	𞤀𞤁𞤂𞤃 𞤄𞤅𞤆𞤇 𞤈𞤉𞤊𞤋 𞤌𞤍𞤎𞤏 𞤐𞤑𞤒𞤓 𞤔𞤕𞤖𞤗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+case	1797		𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗
+fn	cld2Unit/1	un|un,un,un|0,0,0|0
+fn	cld2Unit/2	un|un,un,un|0,0,0|0
+fn	cld2Unit/3	un|un,un,un|0,0,0|0
+fn	cld2Unit/4	un|un,un,un|0,0,0|0
+fn	cld2Unit/5	un|un,un,un|0,0,0|0
+fn	cld2Unit/6	un|un,un,un|0,0,0|0
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	33:un
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	101:101:un
+fn	spanTriples	un0𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗
+fn	spanTriples/blank	un0
+fn	languageSpansFlat	un0𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗
+fn	languageSpansFlat/blank	un0
+fn	foldAndSpansFlat	𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗un0𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗
+fn	foldAndSpansFlat/singleStops	𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗un0𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	un0
+fn	chunksSpansFlat/singleStops	un0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=53 latFall= nonLatFall= isDisableAdv=false snip='𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌���'\n[CLD2] cld2DetectWindow rawOut='UNKNOWN|𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗' → result=UNKNOWN\n[SCRIPT] a.e cp=U+11700 → null\n
+call	1	26	𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+call	2	26	𑜀𑜁𑜂𑜃 𑜄𑜅𑜆𑜇 𑜈𑜉𑜊𑜋 𑜌𑜍𑜎𑜏 𑜐𑜑𑜒𑜓 𑜔𑜕𑜖𑜗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+case	1798		𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗
+fn	cld2Unit/1	un|un,un,un|0,0,0|0
+fn	cld2Unit/2	un|un,un,un|0,0,0|0
+fn	cld2Unit/3	un|un,un,un|0,0,0|0
+fn	cld2Unit/4	un|un,un,un|0,0,0|0
+fn	cld2Unit/5	un|un,un,un|0,0,0|0
+fn	cld2Unit/6	un|un,un,un|0,0,0|0
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	33:un
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	101:101:un
+fn	spanTriples	un0𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗
+fn	spanTriples/blank	un0
+fn	languageSpansFlat	un0𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗
+fn	languageSpansFlat/blank	un0
+fn	foldAndSpansFlat	𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗un0𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗
+fn	foldAndSpansFlat/singleStops	𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗un0𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	un0
+fn	chunksSpansFlat/singleStops	un0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=53 latFall= nonLatFall= isDisableAdv=false snip='𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌���'\n[CLD2] cld2DetectWindow rawOut='UNKNOWN|𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗' → result=UNKNOWN\n[SCRIPT] a.e cp=U+14400 → null\n
+call	1	26	𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+call	2	26	𔐀𔐁𔐂𔐃 𔐄𔐅𔐆𔐇 𔐈𔐉𔐊𔐋 𔐌𔐍𔐎𔐏 𔐐𔐑𔐒𔐓 𔐔𔐕𔐖𔐗	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+case	1799		ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط
+fn	cld2Unit/1	ar|ar,un,un|98,0,0|1
+fn	cld2Unit/2	ar|ar,un,un|98,0,0|1
+fn	cld2Unit/3	ar|ar,un,un|98,0,0|1
+fn	cld2Unit/4	ar|ar,un,un|98,0,0|1
+fn	cld2Unit/5	ar|ar,un,un|98,0,0|1
+fn	cld2Unit/6	ar|ar,un,un|98,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	3:ar
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	53:53:ar
+fn	spanTriples	ar0ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط
+fn	spanTriples/blank	ar0
+fn	languageSpansFlat	ar0ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط
+fn	languageSpansFlat/blank	ar0
+fn	foldAndSpansFlat	ؠءآأ ؤإئا بةتث جحخد ذرزس شصضطar0ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط
+fn	foldAndSpansFlat/singleStops	ؠءآأ ؤإئا بةتث جحخد ذرزس شصضطar0ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	ar0
+fn	chunksSpansFlat/singleStops	ar0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=29 latFall= nonLatFall= isDisableAdv=false snip='ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط'\n[CLD2] cld2DetectWindow rawOut='ar|ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط' → result=ar\n[SCRIPT] a.e cp=U+620 → null\n[SCRIPT] a.e cp=U+620 → null\n
+call	1	26	ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط	ar	ar,un,un	98,0,0	18.000000000,0.000000000,0.000000000	55	1
+call	2	26	ؠءآأ ؤإئا بةتث جحخد ذرزس شصضط	ar	ar,un,un	98,0,0	18.000000000,0.000000000,0.000000000	55	1
+case	1800		ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ
+fn	cld2Unit/1	hy|hy,un,un|100,0,0|1
+fn	cld2Unit/2	hy|hy,un,un|100,0,0|1
+fn	cld2Unit/3	hy|hy,un,un|100,0,0|1
+fn	cld2Unit/4	hy|hy,un,un|100,0,0|1
+fn	cld2Unit/5	hy|hy,un,un|100,0,0|1
+fn	cld2Unit/6	hy|hy,un,un|100,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	8:hy
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	53:53:hy
+fn	spanTriples	hy0ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ
+fn	spanTriples/blank	hy0
+fn	languageSpansFlat	hy0ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ
+fn	languageSpansFlat/blank	hy0
+fn	foldAndSpansFlat	ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈhy0ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ
+fn	foldAndSpansFlat/singleStops	ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈhy0ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	hy0
+fn	chunksSpansFlat/singleStops	hy0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=29 latFall= nonLatFall= isDisableAdv=false snip='ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ'\n[CLD2] cld2DetectWindow rawOut='hy|ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ' → result=hy\n[SCRIPT] a.e cp=U+531 → null\n[SCRIPT] a.e cp=U+531 → null\n
+call	1	26	ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ	hy	hy,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	55	1
+call	2	26	ԱԲԳԴ ԵԶԷԸ ԹԺԻԼ ԽԾԿՀ ՁՂՃՄ ՅՆՇՈ	hy	hy,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	55	1
+case	1801		𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗
+fn	cld2Unit/1	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Unit/2	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Unit/3	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Unit/4	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Unit/5	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Unit/6	xx-Avst|xx-Avst,un,un|100,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	33:xx-Avst
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	101:101:xx-Avst
+fn	spanTriples	xx-Avst0𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗
+fn	spanTriples/blank	xx-Avst0
+fn	languageSpansFlat	xx-Avst0𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗
+fn	languageSpansFlat/blank	xx-Avst0
+fn	foldAndSpansFlat	𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗xx-Avst0𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗
+fn	foldAndSpansFlat/singleStops	𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗xx-Avst0𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	xx-Avst0
+fn	chunksSpansFlat/singleStops	xx-Avst0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=53 latFall= nonLatFall= isDisableAdv=false snip='𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌���'\n[CLD2] cld2DetectWindow rawOut='xx-Avst|𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗' → result=xx-Avst\n[SCRIPT] a.e cp=U+10b00 → null\n[SCRIPT] a.e cp=U+10b00 → null\n
+call	1	26	𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗	xx-Avst	xx-Avst,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	103	1
+call	2	26	𐬀𐬁𐬂𐬃 𐬄𐬅𐬆𐬇 𐬈𐬉𐬊𐬋 𐬌𐬍𐬎𐬏 𐬐𐬑𐬒𐬓 𐬔𐬕𐬖𐬗	xx-Avst	xx-Avst,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	103	1
+case	1802		ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ
+fn	cld2Unit/1	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Unit/2	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Unit/3	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Unit/4	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Unit/5	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Unit/6	xx-Bali|xx-Bali,un,un|100,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	35:ban
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	77:77:ban
+fn	spanTriples	ban0ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ
+fn	spanTriples/blank	ban0
+fn	languageSpansFlat	ban0ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ
+fn	languageSpansFlat/blank	ban0
+fn	foldAndSpansFlat	ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜban0ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ
+fn	foldAndSpansFlat/singleStops	ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜban0ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	ban0
+fn	chunksSpansFlat/singleStops	ban0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=29 latFall= nonLatFall= isDisableAdv=false snip='ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ'\n[CLD2] cld2DetectWindow rawOut='xx-Bali|ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ' → result=xx-Bali\n[SCRIPT] a.e cp=U+1b05 → null\n[SCRIPT] a.e cp=U+1b05 → null\n
+call	1	26	ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ	xx-Bali	xx-Bali,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
+call	2	26	ᬅᬆᬇᬈ ᬉᬊᬋᬌ ᬍᬎᬏᬐ ᬑᬒᬓᬔ ᬕᬖᬗᬘ ᬙᬚᬛᬜ	xx-Bali	xx-Bali,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
+case	1803		ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ
+fn	cld2Unit/1	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Unit/2	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Unit/3	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Unit/4	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Unit/5	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Unit/6	xx-Bamu|xx-Bamu,un,un|100,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	36:bax
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	77:77:bax
+fn	spanTriples	bax0ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ
+fn	spanTriples/blank	bax0
+fn	languageSpansFlat	bax0ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ
+fn	languageSpansFlat/blank	bax0
+fn	foldAndSpansFlat	ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷbax0ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ
+fn	foldAndSpansFlat/singleStops	ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷbax0ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	bax0
+fn	chunksSpansFlat/singleStops	bax0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=29 latFall= nonLatFall= isDisableAdv=false snip='ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ'\n[CLD2] cld2DetectWindow rawOut='xx-Bamu|ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ' → result=xx-Bamu\n[SCRIPT] a.e cp=U+a6a0 → null\n[SCRIPT] a.e cp=U+a6a0 → null\n
+call	1	26	ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ	xx-Bamu	xx-Bamu,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
+call	2	26	ꚠꚡꚢꚣ ꚤꚥꚦꚧ ꚨꚩꚪꚫ ꚬꚭꚮꚯ ꚰꚱꚲꚳ ꚴꚵꚶꚷ	xx-Bamu	xx-Bamu,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
+case	1804		𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧
+fn	cld2Unit/1	un|un,un,un|0,0,0|0
+fn	cld2Unit/2	un|un,un,un|0,0,0|0
+fn	cld2Unit/3	un|un,un,un|0,0,0|0
+fn	cld2Unit/4	un|un,un,un|0,0,0|0
+fn	cld2Unit/5	un|un,un,un|0,0,0|0
+fn	cld2Unit/6	un|un,un,un|0,0,0|0
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	33:un
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	101:101:un
+fn	spanTriples	un0𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧
+fn	spanTriples/blank	un0
+fn	languageSpansFlat	un0𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧
+fn	languageSpansFlat/blank	un0
+fn	foldAndSpansFlat	𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧un0𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧
+fn	foldAndSpansFlat/singleStops	𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧un0𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	un0
+fn	chunksSpansFlat/singleStops	un0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=53 latFall= nonLatFall= isDisableAdv=false snip='𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜���'\n[CLD2] cld2DetectWindow rawOut='UNKNOWN|𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧' → result=UNKNOWN\n[SCRIPT] a.e cp=U+16ad0 → null\n
+call	1	26	𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+call	2	26	𖫐𖫑𖫒𖫓 𖫔𖫕𖫖𖫗 𖫘𖫙𖫚𖫛 𖫜𖫝𖫞𖫟 𖫠𖫡𖫢𖫣 𖫤𖫥𖫦𖫧	un	un,un,un	0,0,0	0.000000000,0.000000000,0.000000000	0	0
+case	1805		ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ
+fn	cld2Unit/1	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Unit/2	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Unit/3	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Unit/4	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Unit/5	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Unit/6	xx-Batk|xx-Batk,un,un|100,0,0|1
+fn	cld2Pick/1	-
+fn	cld2Pick/2	-
+fn	cld2Pick/3	-
+fn	cld2Pick/4	-
+fn	cld2Pick/5	-
+fn	cld2Pick/6	-
+fn	nameRunAlone	37:bbc
+fn	nameSharedSentences/1	-
+fn	nameSharedSentences/2	-
+fn	nameSharedSentences/3	-
+fn	nameSharedSentences/4	-
+fn	nameSharedSentences/5	-
+fn	nameSharedSentences/6	-
+fn	nameSpanTexts	77:77:bbc
+fn	spanTriples	bbc0ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ
+fn	spanTriples/blank	bbc0
+fn	languageSpansFlat	bbc0ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ
+fn	languageSpansFlat/blank	bbc0
+fn	foldAndSpansFlat	ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗbbc0ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ
+fn	foldAndSpansFlat/singleStops	ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗbbc0ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ
+fn	sentenceEndBetween	-
+fn	chunksSpansFlat	bbc0
+fn	chunksSpansFlat/singleStops	bbc0
+fn	detectWindowed	UNKNOWN
+fn	detectWindowed/log	[CLD2] cld2DetectWindow windowLen=29 latFall= nonLatFall= isDisableAdv=false snip='ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ'\n[CLD2] cld2DetectWindow rawOut='xx-Batk|ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ' → result=xx-Batk\n[SCRIPT] a.e cp=U+1bc0 → null\n[SCRIPT] a.e cp=U+1bc0 → null\n
+call	1	26	ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ	xx-Batk	xx-Batk,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
+call	2	26	ᯀᯁᯂᯃ ᯄᯅᯆᯇ ᯈᯉᯊᯋ ᯌᯍᯎᯏ ᯐᯑᯒᯓ ᯔᯕᯖᯗ	xx-Batk	xx-Batk,un,un	100,0,0	1024.000000000,0.000000000,0.000000000	79	1
