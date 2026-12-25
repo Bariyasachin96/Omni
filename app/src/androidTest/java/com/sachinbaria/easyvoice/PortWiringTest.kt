@@ -27,7 +27,10 @@ import java.util.concurrent.TimeUnit
 //
 // WHAT IT ASSERTS, and it is the whole point: three lines - "PORT processDirect
 // answered", "PORT detectWindowOrSpans answered", "PORT nativeFoldAndDetect answered" -
-// each with "(fallbacks so far: 0)", and NO "PORT FALLBACK" line. It asserts on the log
+// each with "(fallbacks so far: 0)", and NO "PORT FALLBACK" line. Before those, each of
+// the four reads is spoken until its OWN call line is in the log (the dual read's is
+// attributed by mode, since processDirect is also the mixed read's entry point); a read
+// whose line never appears fails on the three lines below, with the entry point named. It asserts on the log
 // text rather than on a counter the test can read directly, because the log is the
 // channel a person reads; a test that reads a different channel proves a different
 // thing. A missing line fails with the name of the entry point that was not reached,
@@ -55,15 +58,21 @@ class PortWiringTest {
     // Speaks one text and waits for the engine's own callback, or for the timeout. A
     // timeout is not a failure here: the detection this test measures has already run by
     // then, and a red on "no engine on the emulator" would hide the result it came for.
-    private fun speak(tts: TextToSpeech, text: String) {
+    // THE ID IS THE CALLBACK'S ONLY NAME FOR AN UTTERANCE (2026-12-25). Every speak used the same id,
+    // "port-wiring", and this listener ignored the id it was handed - so a stop from an utterance the
+    // emulator had already killed counted as this one finishing, the wait returned early, and the retry
+    // that followed could QUEUE_FLUSH the utterance that was about to produce the line. That is the same
+    // interruption this test was made to survive, reached from the test's side instead of the service's.
+    // Each speak now has its own id and callbacks for any other id are ignored.
+    private fun speak(tts: TextToSpeech, text: String, id: String = "port-wiring") {
         val done = CountDownLatch(1)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { done.countDown() }
-            override fun onStop(utteranceId: String?, interrupted: Boolean) { done.countDown() }
-            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { done.countDown() }
+            override fun onDone(utteranceId: String?) { if (utteranceId == id) done.countDown() }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id) done.countDown() }
+            @Deprecated("the platform's own signature") override fun onError(utteranceId: String?) { if (utteranceId == id) done.countDown() }
         })
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "port-wiring")
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
         done.await(20, TimeUnit.SECONDS)
     }
 
@@ -86,14 +95,18 @@ class PortWiringTest {
     // went red on a coin flip - the same four speaks that produced all three lines 40 minutes earlier.
     // A retry asks the same question again; it does not change what is asserted. Three attempts, and
     // the failure is still the failure.
-    private fun speakUntilLogged(tts: TextToSpeech, text: String, what: String, attempts: Int = 3) {
+    // The marker is what THIS read has to produce, not a line any read may have produced. It used to be
+    // "PORT <what> answered", which the first read writes - so the dual read at the end, whose whole job is
+    // to prove processDirect is reached in mode 1, found its marker already in the log, returned after one
+    // speak and measured nothing. A check that can be satisfied by another read's line is not a check.
+    private fun speakUntilLogged(tts: TextToSpeech, text: String, marker: String, what: String, attempts: Int = 3) {
         repeat(attempts) { attempt ->
-            speak(tts, text)
+            speak(tts, text, "port-wiring-$what-$attempt")
             val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
-            if (log.contains("PORT $what answered")) return
+            if (Regex(marker).containsMatchIn(log)) return
             if (attempt < attempts - 1) {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                    "PortWiringTest: no \"PORT $what answered\" after attempt ${attempt + 1}, speaking it again"
+                    "PortWiringTest: no \"$marker\" after attempt ${attempt + 1}, speaking it again"
                 }
                 Thread.sleep(500)
             }
@@ -116,14 +129,16 @@ class PortWiringTest {
         EasyVoiceLogger.clear()
         try {
             EasyVoiceTtsService.modeInt = 4      // mixed
-            speakUntilLogged(tts, "Hello 12345 world", "processDirect")
+            speakUntilLogged(tts, "Hello 12345 world", "PORT processDirect call", "processDirect")
             EasyVoiceTtsService.modeInt = 2      // auto
-            speakUntilLogged(tts, "The quick brown fox jumps over the lazy dog.", "detectWindowOrSpans")
+            speakUntilLogged(tts, "The quick brown fox jumps over the lazy dog.", "PORT detectWindowOrSpans call", "detectWindowOrSpans")
             EasyVoiceTtsService.quickCharacterFlag = true
-            speakUntilLogged(tts, "a", "nativeFoldAndDetect")
+            speakUntilLogged(tts, "a", "PORT nativeFoldAndDetect call", "nativeFoldAndDetect")
             EasyVoiceTtsService.quickCharacterFlag = false
+            // The dual read is the fourth shape and the only one whose line can be attributed to it by
+            // mode: modeInt 1 is set here and nowhere else, so "in mode 1" is this read's own evidence.
             EasyVoiceTtsService.modeInt = 1      // dual
-            speakUntilLogged(tts, "One sentence is enough here.", "processDirect")
+            speakUntilLogged(tts, "One sentence is enough here.", "PORT processDirect call \\d+ in mode 1\\b", "processDirectDual")
         } finally {
             tts.shutdown()
         }
