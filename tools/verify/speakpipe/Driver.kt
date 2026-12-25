@@ -112,6 +112,7 @@ object EngineFinder {
     fun markUnavailable(pkg: String, why: Unavailable) { unavailable[pkg] = why }
 }
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     var sink: ((String) -> Unit)? = null
     inline fun debug(tag: String, msg: () -> String) { val s = sink ?: return; s(msg()) }

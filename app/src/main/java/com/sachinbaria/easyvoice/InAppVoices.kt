@@ -34,10 +34,10 @@ object InAppVoices {
     // taken back into Piper's own folder (PiperVoices.adoptSherpaVoices), so a
     // voice downloaded with that build is not downloaded again.
     @JvmStatic fun deleteRemovedFiles(ctx: Context) {
-        try { PiperVoices.adoptSherpaVoices(ctx) } catch (ex: Throwable) {  }
+        try { PiperVoices.adoptSherpaVoices(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voices from sherpa-onnx: " + ex.toString()) }
         // Then Piper's folders no voice will ever be read from (a download the
         // process died in): after the take-back, which writes its voice.json last.
-        try { PiperVoices.deleteUnfinished(ctx) } catch (ex: Throwable) {  }
+        try { PiperVoices.deleteUnfinished(ctx) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper unfinished folders: " + ex.toString()) }
         for (dir in listOf("supertonic", "mms", "ninada", "sherpa")) {
             try { java.io.File(ctx.filesDir, dir).let { if (it.exists()) it.deleteRecursively() } } catch (_: Throwable) {}
         }

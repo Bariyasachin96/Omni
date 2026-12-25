@@ -175,3 +175,17 @@ integrator ran the negative on the real tree instead of believing the extraction
 The same shape is rule 7's `str.replace` that does not fail when its pattern is gone, and rule 9's check that cannot
 tell a right answer from a wrong one. What is different here is the direction of the silence: rules 7 and 9 fail
 loudly in the wrong place, and this one says nothing at all, which is indistinguishable from success.
+
+## A structural check proves structure, and only a compile proves a compile (2026-12-25)
+
+Written after a tree was handed over as "invariants hold, ktcheck green" and did not compile.
+ktcheck, ktimports, xmlcheck and tools/check/invariants.sh are all text over source: they prove
+braces close, imports exist, resources resolve and stated rules hold. None of them resolves a name
+to a declaration, so a file can pass every one of them while calling a function that is not there.
+That is exactly what happened when the logging layer came back and three helpers it uses
+(`askedAt`, `deviceName`, `mediaPlaying`) stayed deleted: ktcheck green, tree unbuildable.
+
+Only a compiler proves a compile, and the compiler that names the FILE is tools/ci/harness-compile.sh:
+each harness lifts real app files and builds them, so an unresolved name is reported against the
+file that lost its declaration rather than as a class name in a CI log a cycle later. The app
+compile is the last word, not the first check.

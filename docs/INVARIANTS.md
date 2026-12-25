@@ -654,16 +654,7 @@ showed 1135 errors before and 1135 after, with no new error text.
 
 ---
 
-## 14. RETIRED: the log tag rule (logging removed 2026-12-24)
-
-**What it was.** Every `EasyVoiceLogger` call passed `EasyVoiceLogger.TAG`, or `"TTS"`
-at AutoTTS's own sites; any other literal was a mistake.
-
-**Why it is gone.** The owner removed the logging (2026-12-24: "remove all this
-logging"), so there is no log call left for the rule to hold over. `invariants.sh`
-retired the check in the same commit rather than leaving it to pass on an empty
-list: a check that is green because its subject was deleted is not coverage.
-If logging returns (Firebase, at the owner's word), this rule returns with it.
+## 14. A log tag is `EasyVoiceLogger.TAG`, or `"TTS"` at AutoTTS's own sites
 
 **Rule.** Every `EasyVoiceLogger` call passes `EasyVoiceLogger.TAG`, except the
 two that pass the literal `"TTS"`.

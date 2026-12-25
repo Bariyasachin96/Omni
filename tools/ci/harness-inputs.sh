@@ -15,7 +15,16 @@ set -euo pipefail
 # without a token can read. So a failure names the line and the command that failed, and the last lines it printed, in a
 # form the run's annotations carry. set -E so the trap also fires inside a function (pip_install's retry loop).
 set -E
-trap 'rc=$?; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
+ERRTRAP_RAN=
+trap 'rc=$?; ERRTRAP_RAN=1; echo "::error title=harness inputs::the harnesses inputs step failed at line $LINENO (exit $rc): $(sed -n "${LINENO}p" "$0" | sed "s/^[[:space:]]*//" | cut -c1-180)"' ERR
+# AN EXIT TRAP BESIDE THE ERR TRAP (2026-12-25). The ERR trap fires when a command returns non-zero. It does NOT fire on
+# an explicit `exit N`, and it is suppressed inside `if`, `||` and `&&` - and this script does both, so the two cases it
+# covers are the two least likely here and the two it cannot see are the most likely. That is not theory: on run
+# 51722102014 the compile job died in this step in 16 seconds and its only annotation was "Process completed with exit
+# code 1", with no "harness inputs" line at all, on a tree where the trap above was present and identical to
+# integration's. So this one fires on EVERY way out and names the last command, which is what makes the next occurrence
+# answerable. $LINENO is not reliable in an EXIT trap, so it reports the command rather than a line.
+trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -z "${ERRTRAP_RAN:-}" ]; then echo "::error title=harness inputs::the harnesses inputs step ended with exit $rc and no failing command (last command: ${BASH_COMMAND:-unknown})"; fi' EXIT
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
 
@@ -34,11 +43,29 @@ bash tools/bootstrap.sh --harness-tools
 # The two literal-URL jars, which do not go through tools/verify/libjar.sh:
 CACHE=$ROOT/tools/.cache
 mkdir -p "$CACHE"
+# WHAT IS IN THE CACHE HAS TO OPEN (2026-12-25). A cached jar can come back truncated - a half-restored cache, a
+# fetch killed at the wrong moment - and `-s` cannot tell a truncated jar from a whole one: prefetch would skip the
+# request and the corruption would surface later as a compile error in a harness, which reads as the app being broken.
+# A jar is a zip, so the check is that it opens and its entries are intact. python3 is on every runner this runs on.
+jar_ok() {
+  python3 - "$1" <<'PY'
+import sys, zipfile
+try:
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        sys.exit(0 if z.namelist() and z.testzip() is None else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
 prefetch() {  # prefetch <url> <file name in tools/.cache>
   local url=$1 name=$2 tmp="$CACHE/$2.tmp.$$"
-  [ -s "$CACHE/$name" ] && return 0
+  if [ -s "$CACHE/$name" ]; then
+    if jar_ok "$CACHE/$name"; then return 0; fi
+    echo "harness-inputs: $name is in the cache and does not open as a jar; fetching it again" >&2
+    rm -f "$CACHE/$name"
+  fi
   curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$tmp" "$url" \
-    && [ -s "$tmp" ] && mv -f "$tmp" "$CACHE/$name" && return 0
+    && [ -s "$tmp" ] && jar_ok "$tmp" && mv -f "$tmp" "$CACHE/$name" && return 0
   rm -f "$tmp"
   echo "could not fetch $name from $url" >&2
   return 1

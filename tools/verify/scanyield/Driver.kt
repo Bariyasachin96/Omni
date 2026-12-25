@@ -1,5 +1,5 @@
 // See run.sh. Appended to the REAL ScanYield.kt (package line stripped).
-object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {} }
+object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {}; fun shape(text: CharSequence?): String = "" }
 
 class Ev(val t: Long, val seq: Long, val run: () -> Unit)
 class Clock {

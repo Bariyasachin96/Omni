@@ -28,6 +28,7 @@ class CheckVoiceData : ComponentActivity() {
         val available = try {
             LangStore.availableLanguagesOrStored(this)
         } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "CheckVoiceData failed: " + ex.toString())
             ArrayList<String>()
         }
         data.putStringArrayListExtra(TextToSpeech.Engine.EXTRA_AVAILABLE_VOICES, available)

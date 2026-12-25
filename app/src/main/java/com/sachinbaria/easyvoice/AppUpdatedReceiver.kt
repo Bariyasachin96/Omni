@@ -21,6 +21,7 @@ class AppUpdatedReceiver : BroadcastReceiver() {
         // undo. INVARIANTS #56: the log file is set whichever component starts
         // the process, so this line lands.
         try { EasyVoiceTtsService.afterAppUpdated(context) } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "after the update: " + ex.toString())
         }
     }
 }

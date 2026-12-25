@@ -342,6 +342,7 @@ object PiperVoices {
                 if (voices.isEmpty()) throw IOException("the voice list is empty")
                 catalogFlow.value = voices
             } catch (ex: Exception) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice list: " + ex.toString())
                 catalogFailedFlow.value = true
             }
         }
@@ -426,6 +427,7 @@ object PiperVoices {
                 if (downloadsFlow.value.containsKey(key) || jobs.containsKey(key) || finished(ctx, key)) return@synchronized
                 val bytes = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
                 dir.deleteRecursively()
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper: an unfinished voice folder " + key + " deleted (" + bytes + " bytes)")
             }
         }
     }
@@ -833,7 +835,8 @@ object PiperVoices {
         val ctx = context.applicationContext
         PiperEngine.forget(key) {
             try { voiceDir(ctx, key).deleteRecursively() }
-            catch (ex: Throwable) {}
+            catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " delete: " + ex.toString()) }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice deleted: " + key }
             changed(ctx)
             onDone(!voiceDir(ctx, key).exists())
         }
@@ -1598,6 +1601,7 @@ object PiperVoices {
                 if (markerFile(ctx, voice.key).isFile) continue
                 if (model.length() > modelInfo.size) java.io.RandomAccessFile(model, "rw").use { it.setLength(modelInfo.size) }
                 if (!matches(config, configInfo) || !matches(model, modelInfo)) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + voice.key + " from sherpa-onnx does not check: not taken")
                     continue
                 }
                 val target = voiceDir(ctx, voice.key)
@@ -1608,7 +1612,9 @@ object PiperVoices {
                 tmp.writeText(entry.toString())
                 if (!tmp.renameTo(markerFile(ctx, voice.key))) { target.deleteRecursively(); continue }
                 adopted++
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice " + voice.key + " taken back from sherpa-onnx's folder" }
             } catch (ex: Exception) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice from sherpa-onnx " + dir.name + ": " + ex.toString())
             }
         }
         if (adopted > 0) changed(ctx)

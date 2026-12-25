@@ -10,13 +10,13 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +49,7 @@ class VoiceSetupActivity : EvActivity() {
         AudioFocus.Sentence(
             say = { text ->
                 try { testTts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "EasyVoice_Test") }
-                catch (ex: Exception) {}
+                catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test again: " + ex.toString()) }
             },
             stop = { try { testTts?.stop() } catch (_: Exception) { } },
             inFront = { inFront }
@@ -110,7 +110,7 @@ class VoiceSetupActivity : EvActivity() {
         // service reads the same request: readerAsksAccessibility sees these, so
         // the "force" switch no longer has to stand in for them.
         try { testTts?.setAudioAttributes(AppSpeech.accessibility) }
-        catch (ex: Exception) {}
+        catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client attributes: " + ex.toString()) }
         // WHEN THE SENTENCE IS OVER THE AUDIO GOES BACK, and it is given back on
         // every ending -- done, error, or this screen leaving -- because a request
         // that outlives its sound keeps the next app's music ducked.
@@ -125,7 +125,7 @@ class VoiceSetupActivity : EvActivity() {
                 // audio is given back by whoever stopped it.
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { sentence.finished() }
             })
-        } catch (ex: Exception) {}
+        } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "test client listener: " + ex.toString()) }
         sampleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val key = pendingSampleKey; pendingSampleKey = null
             val retry = pendingSampleRetry; pendingSampleRetry = null
@@ -142,6 +142,7 @@ class VoiceSetupActivity : EvActivity() {
             val offered = if (result.resultCode != android.speech.tts.TextToSpeech.LANG_AVAILABLE) null
                 else try { result.data?.getStringExtra(android.speech.tts.TextToSpeech.Engine.EXTRA_SAMPLE_TEXT) } catch (_: Throwable) { null }
             val text = offered?.takeIf { locale == null || EngineSample.fitsLanguage(it, locale) }
+            if (offered != null && text == null) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Sample from " + key + " is not in " + locale + "'s script -- using the built-in one" }
             // "" is written on EVERY answered launch, including a null one, so a
             // declining engine is asked once and never again. Only a launch that
             // never happened leaves the key absent.

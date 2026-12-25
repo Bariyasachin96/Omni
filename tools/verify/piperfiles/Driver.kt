@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 class Context(val filesDir: File)
 class V(val key: String, val downloadSize: Long)
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     fun error(tag: String, msg: String) {}
     inline fun debug(tag: String, msg: () -> String) {}

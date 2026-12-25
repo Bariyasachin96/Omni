@@ -1,6 +1,6 @@
 // See run.sh. The block marked LIFTED is EasyVoiceTtsService's own, verbatim
 // but for the platform names (AppOpsManager, Process, ...), which are faked here.
-object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {} }
+object EasyVoiceLogger { const val TAG = "t"; fun error(t: String, m: String) {}; fun shape(text: CharSequence?): String = "" }
 fun interface OnOpChangedListener { fun onOpChanged(op: String, packageName: String) }
 object ManifestPermission { const val PACKAGE_USAGE_STATS = "android.permission.PACKAGE_USAGE_STATS" }
 object PackageManager { const val PERMISSION_GRANTED = 0; const val PERMISSION_DENIED = -1 }

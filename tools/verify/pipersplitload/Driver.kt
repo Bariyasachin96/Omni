@@ -30,7 +30,13 @@ fun loadSplit(key: String, config: Config, split: Any?, encoderFile: String, dec
 }
 
 var failures = 0
-fun check(name: String, ok: Boolean) { if (!ok) { failures++; println("FAIL " + name) } }
+var checks = 0
+// THE FAILED CHECKS ARE NAMED, NOT JUST COUNTED (2026-12-25). This harness printed "FAIL (1)" as its last line and
+// nothing else, so when it went red on the runner the annotation said "no HARNESS VERDICT line; its last line: FAIL (1)"
+// and nobody could tell which of its nine checks had failed - the runner quotes one line and this file gave it the wrong
+// one. The verdict now carries the names.
+val failed = ArrayList<String>()
+fun check(name: String, ok: Boolean) { checks++; if (!ok) { failures++; failed.add(name); println("FAIL " + name) } }
 
 fun main() {
     // 1. BOTH SUCCEED: both sessions made, neither closed, the pair returned.
@@ -83,6 +89,23 @@ fun main() {
         val leaked = Factory.made.filter { !it.closed && owned.none { o -> o === it } }
         check("4 no session is left open and unowned after an interrupt", leaked.isEmpty())
     }
-    println(if (failures == 0) "PASS" else "FAIL (" + failures + ")")
+    if (failures == 0) {
+        println("PASS")
+        println("HARNESS VERDICT: PASS pipersplitload checks=$checks fails=0")
+    } else {
+        println("FAIL (" + failures + ")")
+        println("HARNESS VERDICT: FAIL pipersplitload checks=$checks fails=$failures failed=" + failed.joinToString(",") { it.replace(" ", "+") })
+        kotlin.system.exitProcess(1)
+    }
     if (failures != 0) kotlin.system.exitProcess(1)
+}
+
+// THE LOGGER, with the app's own signatures (2026-12-25): the lifted load writes a line.
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    fun debug(tag: String, msg: () -> String) {}
+    fun info(tag: String, msg: String) {}
+    fun error(tag: String, msg: String) {}
+    fun errorWithStack(tag: String, msg: String, e: Throwable) {}
+    fun shape(text: CharSequence?): String = ""
 }

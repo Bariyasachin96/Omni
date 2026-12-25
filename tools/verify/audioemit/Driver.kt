@@ -95,6 +95,7 @@ abstract class UtteranceProgressListener {
     open fun onAudioAvailable(id: String?, audio: ByteArray?) {}
 }
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
     fun debug(tag: String, msg: () -> String) {}

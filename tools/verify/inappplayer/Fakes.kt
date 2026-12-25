@@ -117,6 +117,7 @@ abstract class UtteranceProgressListener {
     open fun onAudioAvailable(id: String?, audio: ByteArray?) {}
 }
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     val errors = ArrayList<String>()
     // A STUB WITH NOTHING BEHIND IT (2026-12-24): the player's per-chunk trace went with the

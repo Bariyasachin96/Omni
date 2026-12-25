@@ -24,6 +24,7 @@
 import java.util.concurrent.atomic.AtomicLong
 
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "EasyVoice"
     inline fun debug(tag: String, msg: () -> String) {}
     fun error(tag: String, msg: String) {}

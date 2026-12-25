@@ -9,6 +9,7 @@ object Lists {
 }
 object EngineFinder { var builtInEngine = "com.google.android.tts" }
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     var on = false
     val lines = ArrayList<String>()

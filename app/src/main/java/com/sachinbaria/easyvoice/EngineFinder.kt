@@ -175,6 +175,7 @@ object EngineFinder {
             }
             answered = true
         } catch (ex: Exception) {
+            EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "Error in service discovery", ex)
         }
         // SET BOTH WAYS (2026-12-23): the first version only ever set it to true, so one throw in a process made
         // every later decline line claim the query had thrown. A diagnostic that goes stale is how this
@@ -221,7 +222,25 @@ object EngineFinder {
         unavailableVersionState.intValue = unavailableVersionState.intValue + 1
     }
     fun markUnavailable(pkg: String, why: Unavailable) {
-        if (unavailableEngines.put(pkg, why) != why) bumpUnavailableVersion()
+        if (unavailableEngines.put(pkg, why) != why) {
+            bumpUnavailableVersion()
+            // THE NAME AS WELL AS THE PACKAGE (owner via main, 2026-12-23): a person reading logcat sees
+            // "Speech Services by Google", not only com.google.android.tts. engineLabel reads the engine's
+            // label out of its APK through PackageManager and never starts or binds its process, so this is
+            // safe on the path where we have just decided not to bind it again.
+            val name = appContext?.let { engineLabel(it, pkg) } ?: friendlyName(pkg)
+            val said = if (why.reason == WHY_SYSTEM)
+                "is installed and the framework does not list it as a voice engine -- its service has no" +
+                    " android.intent.category.DEFAULT on its TTS intent filter, which is the category AOSP's" +
+                    " TtsEngines requires, so TextToSpeech cannot see it and asking for it falls through to" +
+                    " the default engine with no error"
+            else
+                "is installed and the platform will not connect to it -- it bound us to " + why.boundTo +
+                    " instead"
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan: " + name + " (" + pkg + ") " + said + ", so this engine's voices are marked unusable" +
+                    " in the voice list")
+        }
     }
     // WHAT THE FRAMEWORK ITSELF CAN SEE (owner via main, 2026-12-23). AOSP's TtsEngines.getEngineInfo - the
     // call behind TextToSpeech's isEngineInstalled - asks with MATCH_DEFAULT_ONLY, so a service whose TTS
@@ -239,6 +258,8 @@ object EngineFinder {
             }
             out
         } catch (ex: Exception) {
+            EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG,
+                "Scan: could not ask the framework which engines it can see", ex)
             null
         }
     }
@@ -260,6 +281,7 @@ object EngineFinder {
             tts = android.speech.tts.TextToSpeech(ctx.applicationContext, { }, BuildConfig.APPLICATION_ID)
             FrameworkEngines(tts.defaultEngine, tts.engines?.mapNotNull { it.name } ?: emptyList())
         } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: the framework's engines could not be asked: " + ex)
             FrameworkEngines(null, emptyList())
         } finally {
             try { tts?.shutdown() } catch (_: Throwable) { }
@@ -401,11 +423,14 @@ object EngineFinder {
         watchAppScreens()
         if (!scanOwed()) return
         if (scanRunning) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan (" + why + "): one is running -- asked again when it ends" }
             return
         }
         if (EasyVoiceTtsService.startupWalkPending()) {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan (" + why + "): the service is still starting its engines -- asked again when it is done" }
             return
         }
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan: " + why)
         runScan(ctx.applicationContext)
     }
 
@@ -459,6 +484,7 @@ object EngineFinder {
                 EasyVoiceTtsService.enginePackageEvent(intent)
                 if (isEngine) engineChanged(ctx, changed, "package " + changed + ": " + intent.action?.substringAfterLast('_')?.lowercase())
             } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "package receiver: " + ex.toString())
             }
         }
     }
@@ -484,6 +510,7 @@ object EngineFinder {
                     ContextCompat.RECEIVER_NOT_EXPORTED)
                 packagesWatched = true
             } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching packages failed: " + ex.toString())
             }
         }
     }
@@ -505,6 +532,7 @@ object EngineFinder {
     private fun applyOrHold(apply: () -> Unit) {
         if (mayApplyNow()) apply()
         else {
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan read the engines; its result is applied when the main screen is in front or the app closes" }
             heldApply = apply
         }
     }
@@ -520,12 +548,13 @@ object EngineFinder {
         // `adb logcat` nor the engine-scenarios harness could see that a scan had finished and saved; the
         // harness was left comparing the saved file with what it held before, which calls a correct scan
         // "not written" whenever its answer is the same as the last one. One line per scan is the cost.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Scan finished: " + languages + " languages")
         scanIfOwed(ctx, "a change arrived during the last scan")
     }
     private fun applyHeld() {
         val apply = heldApply
         heldApply = null
-        if (apply != null) try { apply() } catch (_: Throwable) {}
+        if (apply != null) try { apply() } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the scan: " + ex.toString()) }
         if (inAppOwed) applyInAppVoices()
     }
     // THE DOWNLOADED PIPER VOICES JOIN THE VOICE ROWS (owner,
@@ -553,7 +582,9 @@ object EngineFinder {
             LangStore.ensureList(ctx, EasyVoiceTtsService.modeInt)
             LangStore.persistAll(ctx)
             scanFlow.update { it.copy(applied = it.applied + 1) }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "In-app voices applied to the voice rows" }
         } catch (ex: Throwable) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "applying the in-app voices: " + ex.toString())
         }
     }
     private val appScreens = object : DefaultLifecycleObserver {
@@ -565,7 +596,7 @@ object EngineFinder {
         try {
             ProcessLifecycleOwner.get().lifecycle.addObserver(appScreens)
             appScreensWatched = true
-        } catch (_: Throwable) {}
+        } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "watching the app's screens failed: " + ex.toString()) }
     }
     // An engine's voice data screen and the system's TTS settings are where
     // voices are installed, so coming back from either is a change the next scan
@@ -700,6 +731,7 @@ object EngineFinder {
             // line is the only trace of a query that failed, and without it a
             // phone whose package manager refused looked exactly like a phone
             // with no Google engine.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "built-in engine: the package manager could not be asked: " + ex.toString())
         }
     }
 
@@ -769,6 +801,10 @@ object EngineFinder {
     private fun saidCannotTell() {
         if (cannotTellSaid) return
         cannotTellSaid = true
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+            "Scan: the platform offers no public way to say which engine a client is bound to (the private field" +
+                " that answered this was removed on the owner's instruction, 2026-12-24), so a silent fallback to" +
+                " another engine CANNOT be detected by the scan. Said once per process.")
     }
     // The SERVICE's answer: the engine it is on, or the one it asked for when the platform will not say.
     // Refusing to speak is worse than speaking on a client whose engine we cannot name, and the service has a
@@ -792,6 +828,11 @@ object EngineFinder {
                 // an engine the platform lists and that is signed with THIS APP'S KEY is dropped here as
                 // ourselves, by design. Silent for our own application id, which the platform lists on
                 // every phone that has this app installed and which is not news.
+                if (engine.pkg != BuildConfig.APPLICATION_ID) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: " + engine.pkg + " is a TTS engine the platform lists and it is signed with" +
+                            " this app's key, so it is US -- dropped as ourselves, not as a broken engine")
+                }
                 continue
             }
             val info = EngineInfo(engine.pkg, engine.label)
@@ -862,6 +903,7 @@ object EngineFinder {
             val memory = ScanMemory.encode(saved)
             if (memory == lastSavedMemory) null else { lastSavedMemory = memory; memory }
         }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "recorded " + pkg + "'s own default voice for " + locale + ": " + name }
     }
     // A named voice by its name, from a map (owner, 2026-11-20: "jo bhi item mili
     // hai sabhi fix kar do"): every switch to a named voice compared the name
@@ -949,6 +991,7 @@ object EngineFinder {
             unavailableEngines[pkg] = Unavailable(why.second, why.first.ifEmpty { null })
         }
         scanFlow.update { ScanState(applied = maxOf(it.applied, 1), progress = it.progress) }
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Scan from memory: " + restored.engines.size + " engines, " + restored.groups.size + " voice rows" }
     }
     @JvmStatic fun applyMemoryLater(restored: Restored) { globalTimeoutHandler.post { applyMemory(restored) } }
     // What the file holds now, so an unchanged result is not written again.
@@ -1041,18 +1084,22 @@ object EngineFinder {
                     if (removed) {
                         cleared.add(key)
                         changed = true
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, InAppVoices.removedName(parts[0]) + " is removed -- " + key + " is not set up any more")
                     }
                     continue
                 }
                 editor[stringPreferencesKey(key)] = replacement.pkg + "#" + replacement.locale.toString()
                 editor[stringPreferencesKey(key + "_variant")] = "*Default"
                 changed = true
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, parts[0] + " is not installed any more -- " + key +
+                    " is now set up on " + replacement.pkg + " " + replacement.locale)
             }
             if (changed) LangStore.write(ctx) {
                 it += editor
                 for (key in cleared) { it.remove(stringPreferencesKey(key)); it.remove(stringPreferencesKey(key + "_variant")) }
             }
         } catch (ex: Exception) {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "repointUninstalled: " + ex.toString())
         }
     }
     // The engines the last saved scan found, from every place they are kept, in
@@ -1093,6 +1140,10 @@ object EngineFinder {
     private fun saidInstalledUnknown(pkg: String) {
         if (installedUnknownSaid) return
         installedUnknownSaid = true
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+            "Scan: the package manager could not be asked whether " + pkg + " is installed, so it is treated as" +
+                " installed -- nothing is dropped and no empty engine list is written from an unasked question." +
+                " Said once per process.")
     }
     // ONE ANSWER TO "WHAT IS THIS PACKAGE, AS FAR AS THE SYSTEM IS CONCERNED" (owner, 2026-12-23, via main:
     // "for this too PackageManager is used, right? Use PackageManager properly for everything"). Package-level
@@ -1282,6 +1333,17 @@ object EngineFinder {
                 if (declined == null && named != null) {
                     listed.add(named)
                     engines.add(EngineInfo(named, engineLabel(ctx, named)))
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: this scan found NO engine and the framework's default engine is " + named +
+                            " -- listing it rather than persisting an empty list")
+                } else {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan: this scan found NO engine and the floor declined: " + declined +
+                            ". tts_default_synth=[" + (rawSetting ?: "unreadable") + "]" +
+                            " getDefaultEngine=[" + (defaultEngine ?: "none") + "]" +
+                            " getEngines=" + framework.names.size + " " + framework.names +
+                            " our own query threw=" + queryThrewLastTime +
+                            " -- persisting the empty list, with this line as the reason")
                 }
             }
             // A FAILED ENGINE IS STILL INSTALLED -- it came out of this scan's
@@ -1332,6 +1394,8 @@ object EngineFinder {
                     if (keptVoices.any { it.pkg == failedPkg && it.locale.toString() == loc.toString() }) continue
                     keptVoices.add(ScanVoice(failedPkg, label, loc, arrayListOf("*Default")))
                 }
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan could not read " + failedPkg + "; keeping it with " +
+                    keptVoices.count { it.pkg == failedPkg } + " voices from before")
             }
             for (kept in keptVoices) {
                 val code = iso3Of(kept.locale)
@@ -1400,6 +1464,9 @@ object EngineFinder {
             // WHAT IT CUT SHORT, before it finalises (J-23): the budget is derived
             // now, so a fire here means the walk really did not finish, and the
             // engine it was on is the one whose voices this scan will not have.
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan watchdog: the walk was cut with " + (if (walkingPkg.isEmpty()) "no engine in hand" else walkingPkg + " still unread") +
+                    " (" + engines.size + " engines, budget " + ScanYield.budgetFor(engines.size) + " ms)")
             finalizeScan()
         }
         myTimeout[0] = globalTimeout
@@ -1426,6 +1493,10 @@ object EngineFinder {
                 engines.add(info)
                 added++
             }
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "Scan: our own engine query returned nothing; TextToSpeech.getEngines() lists " +
+                    framework.size + " " + framework + " and " + added +
+                    " of them can be listed here (our query threw=" + queryThrewLastTime + ")")
         }
         scanPending.clear()
         for (info in engines) if (!isSelfEngine(info.pkg)) scanPending.add(info.pkg)
@@ -1527,6 +1598,9 @@ object EngineFinder {
                 // A SILENT ENGINE IS THE ONE CASE THAT IS NOT AN ANSWER (J-22): it
                 // keeps the bound, and the bound now says so in the log instead of
                 // dropping the engine with no trace.
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                    "Scan of " + pkg + ": no answer in " + (android.os.SystemClock.uptimeMillis() - armedAt) +
+                        " ms (the bound was " + boundMs + " ms) -- this scan leaves it unread")
                 release()
                 failed.add(myIndex)
                 scanNextEngine()
@@ -1551,8 +1625,10 @@ object EngineFinder {
             // already answered on -- see applyRead.
             fun retryOrFail(why: String): Boolean {
                 if (!retried.add(myIndex)) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + " failed again (" + why + ")")
                     failed.add(myIndex); return false
                 }
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + " failed (" + why + "), retrying once")
                 release()
                 walk.step { if (!finalized) startEngine("(retry)") }
                 return true
@@ -1592,7 +1668,7 @@ object EngineFinder {
                         added++
                         mergeVoice(voiceEntries, rowByKey, expectedPkg, engines[myIndex].name, loc, code, scannedVoiceName)
                     }
-                } catch (_: Exception) {}
+                } catch (ex: Exception) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: "") }
                 if (added == 0) {
                     // A COLD ENGINE IS NOT A BROKEN ONE (owner via main, 2026-12-24). This used to ask again on the
                     // same client eight times, 250 ms apart, then fail the engine for this scan. His 1222 log shows
@@ -1618,7 +1694,18 @@ object EngineFinder {
                         val heldElsewhere = try { EasyVoiceTtsService.liveClientFor(pkg) } catch (_: Throwable) { null }
                         val lastBinding = heldElsewhere == null || heldElsewhere === cell[0]
                         if (lastBinding) {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
+                                    " not failed, its saved voices kept, and the utterance that needs it asks next," +
+                                    " when the engine is warm (no retry, no wait). Its client is the only binding left" +
+                                    " to the engine, so it is left OPEN: shutting the last binding is what lets the" +
+                                    " process die")
                         } else {
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                                "Scan of " + pkg + ": cold -- it listed 0 voices, so this scan leaves it unanswered:" +
+                                    " not failed, its saved voices kept, and the utterance that needs it asks next," +
+                                    " when the engine is warm (no retry, no wait). Another binding to the engine" +
+                                    " survives, so this scan's temporary client is shut")
                             release()
                         }
                         scanNextEngine()
@@ -1673,11 +1760,20 @@ object EngineFinder {
                     // the retry cost two binds and up to 60 s to arrive back here. A transient read failure
                     // is still retried above; this is not that.
                     takeOver()
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan of " + expectedPkg + " failed: the platform bound this client to " + actualEngine +
+                            " instead. That is a silent fallback, not a slow engine, so it is not retried --" +
+                            " the same constructor would do the same thing again")
                     markUnavailable(expectedPkg, Unavailable(WHY_BOUND, actualEngine))
                     failed.add(myIndex)
                     release()
                     scanNextEngine()
                     return
+                }
+                if (actualEngine == null) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                        "Scan of " + expectedPkg + ": which engine this client is actually on could not be" +
+                            " read, so a fallback cannot be ruled out here. Reading it anyway.")
                 }
                 // NOT WHILE ANOTHER ENGINE IS SPEAKING (2026-12-24, his 1215 log): a background read of an engine that
                 // is not the one holding the utterance is exactly the touch that put Google in the state it is in.
@@ -1685,6 +1781,8 @@ object EngineFinder {
                 // every change, and by the end of the walk), so nothing is lost but the overlap.
                 val speaking = EasyVoiceTtsService.speakingNowForScan
                 if (speaking != null && speaking != pkg) {
+                    EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Scan of " + pkg + ": left unread, " + speaking +
+                        " is speaking right now -- an engine is not read while another one holds the utterance")
                     takeOver()
                     release()
                     scanNextEngine()
@@ -1697,7 +1795,7 @@ object EngineFinder {
                         var threw: String? = null
                         val voices = try { client.voices } catch (ex: Exception) {
                             threw = ex.toString()
-                            null
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                         }
                         mainHandler.post { applyRead(voices, threw = threw) }
                     }
@@ -1730,7 +1828,7 @@ object EngineFinder {
                         var threw: String? = null
                         val voices = try { live.voices } catch (ex: Exception) {
                             threw = ex.toString()
-                            null
+                            EasyVoiceLogger.error(EasyVoiceLogger.TAG, ex.message ?: ""); null
                         }
                         mainHandler.post {
                             // A ready client of the service that answers nothing is
@@ -1760,6 +1858,7 @@ object EngineFinder {
             try {
                 cell[0] = TextToSpeech(ctx.applicationContext, listener, pkg)
             } catch (ex: Exception) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Error when initialize " + pkg + "\n" + ex.message)
                 if (takeOver()) {
                     if (!retryOrFail("constructor threw")) scanNextEngine()
                 }

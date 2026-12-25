@@ -11,7 +11,27 @@ object Fake {
     var sdk = 37
     var refuse = false
     var started = 0
-    fun reset() { refuse = false; started = 0 }
+    // Whether the app's notifications are allowed. notificationsShown() asks this
+    // before writing the "its notification is not shown" line.
+    var notificationsOn = true
+    fun reset() { refuse = false; started = 0; notificationsOn = true }
+}
+// THE LOGGER, with the app's own signatures (2026-12-25). The lifted functions write
+// lines; what they say is not this proof's subject, but that they compile is: a
+// signature the app changes has to break here rather than pass silently.
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    fun debug(tag: String, msg: () -> String) {}
+    fun info(tag: String, msg: String) {}
+    fun error(tag: String, msg: String) {}
+    fun errorWithStack(tag: String, msg: String, e: Throwable) {}
+    fun shape(text: CharSequence?): String = ""
+}
+// Top level, not under androidx: the app's own line names it unqualified and its import
+// is not part of what gen.py lifts.
+object NotificationManagerCompat {
+    fun from(ctx: Any): NotificationManagerCompat = this
+    fun areNotificationsEnabled(): Boolean = Fake.notificationsOn
 }
 object android { object os { object Build { object VERSION { val SDK_INT: Int get() = Fake.sdk } } } }
 object ServiceInfo { const val FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK = 2 }

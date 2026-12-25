@@ -118,6 +118,15 @@
     <string name="toast_set_unrestricted">Set <xliff:g id="app_name">Easy Voice</xliff:g> and each of your TTS engines to Unrestricted</string>
     <string name="toast_battery_settings_failed">Failed to open battery settings</string>
     <string name="toast_battery_already_off">Battery optimization is already off for <xliff:g id="app_name">Easy Voice</xliff:g></string>
+    <string name="enable_logging">Enable logging</string>
+    <string name="enable_logging_description">Writes a log file that you can send along when you report a problem.</string>
+    <string name="share_logs">Share logs</string>
+    <string name="toast_no_log">No log file to share</string>
+    <string name="clear_logs">Clear logs</string>
+    <string name="copy_logs">Copy logs</string>
+    <string name="toast_logs_copied">Logs copied</string>
+    <string name="toast_logs_copy_failed">Could not copy the logs</string>
+    <string name="toast_logs_cleared">Logs cleared</string>
 
     <!-- Languages screen -->
     <string name="languages_header">Languages</string>

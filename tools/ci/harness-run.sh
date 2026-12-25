@@ -97,7 +97,7 @@ cd "$ROOT" || exit 2
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
 #            are here for the same reason, each named above with the job that runs it.
-PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
@@ -121,6 +121,22 @@ done
 for h in $PUSH_SET $NIGHTLY_SET $HELD_OUT; do
   [ -f "tools/verify/$h/run.sh" ] || setfails+=("$h is named in a list but tools/verify/$h/run.sh does not exist")
 done
+# THE VERDICT EXEMPTIONS ARE READ HERE, ONCE (2026-12-25). A push-list harness that exits 0 without a HARNESS VERDICT line
+# is a red named "no verdict" - a green that cannot state a figure and a green that measured nothing read the same on an
+# annotation. The exception list is a migration queue (tools/ci/harness-verdict-exemptions.tsv): every entry is a harness
+# that should eventually state its own verdict, and an entry naming a harness that no longer exists is a red too, because
+# a list nobody prunes is a list that only looks like it has a direction.
+EXEMPT_FILE=tools/ci/harness-verdict-exemptions.tsv
+exempt_shape() {  # exempt_shape <harness> -> the shape letter, or nothing
+  [ -f "$EXEMPT_FILE" ] || return 0
+  awk -F'\t' -v h="$1" '$1 == h { print $2; exit }' "$EXEMPT_FILE"
+}
+if [ -f "$EXEMPT_FILE" ]; then
+  while IFS=$'\t' read -r h shape rest; do
+    case "$h" in ''|'#'*) continue ;; esac
+    [ -f "tools/verify/$h/run.sh" ] || setfails+=("$h is exempt from the verdict line but tools/verify/$h/run.sh does not exist")
+  done < "$EXEMPT_FILE"
+fi
 if [ ${#setfails[@]} -ne 0 ]; then
   echo "FAIL set   the harness lists and the tree disagree"
   for f in "${setfails[@]}"; do echo "           $f"; done
@@ -222,7 +238,19 @@ for h in $LIST; do
   started=$SECONDS
   timedout=0
   if out=$(timeout "$TIMEOUT" bash "$r" 2>&1); then
+    # NO VERDICT LINE IS A RED, NOT A GREEN (2026-12-25). The exit code says the harness was happy; the verdict line is
+    # what makes the number quotable and baselinable, and a harness that cannot state one reports the same thing whether
+    # it measured or not. The exemption file above is the migration queue for the ones that cannot yet.
+    if ! printf '%s\n' "$out" | grep -q '^HARNESS VERDICT:'; then
+      if shape=$(exempt_shape "$h") && [ -n "$shape" ]; then
+        echo "ok           $h in $((SECONDS - started))s: (no verdict line; exempt, shape $shape)"
+      else
+        fails+=("$h: exited 0 without a HARNESS VERDICT line, so nothing it measured can be quoted or held to a figure")
+        echo "FAIL verdict $h after $((SECONDS - started))s: no HARNESS VERDICT line and no exemption"
+      fi
+    else
     echo "ok           $h in $((SECONDS - started))s: $(printf '%s\n' "$out" | tail -1)"
+    fi
   else
     code=$?
     # NOT `fail=1` HERE (2026-12-24). The flag used to be set the moment the harness exited non-zero, BEFORE its own
@@ -303,7 +331,12 @@ if [ "$ran" -eq 0 ]; then
   echo "nothing ran: the list matched no harness, which is a failure and not a pass" >&2
   exit 1
 fi
-summary="$((ran - ${#fails[@]} - ${#known[@]})) of $ran harnesses ran green, ${#known[@]} at their recorded baseline, ${#fails[@]} red, in $((SECONDS - started_all))s"
+# THE LIST ERRORS ARE NOT HARNESS REDS (2026-12-25). They are pushed into the same list the exit status reads, so the
+# count above subtracted them from the harnesses too and printed "-1 of 1 harnesses ran green" when the only failure was
+# a stale list entry. Counted apart, and named apart in the summary.
+harnessfails=$(( ${#fails[@]} - ${#setfails[@]} ))
+summary="$((ran - harnessfails - ${#known[@]})) of $ran harnesses ran green, ${#known[@]} at their recorded baseline, $harnessfails red, in $((SECONDS - started_all))s"
+[ "${#setfails[@]}" -eq 0 ] || summary="$summary, ${#setfails[@]} list error(s)"
 echo "$summary: $LIST"
 # THE COUNT GOES INTO THE ANNOTATION, ON EVERY RUN, PASS OR FAIL (2026-12-24). Two runs of this job were read as
 # "63 of 64 green" and "one red" from an annotation that lists failures only, and the difference between that and

@@ -140,3 +140,13 @@ fun main(args: Array<String>) {
     println(if (failures == 0) "PASS" else "FAIL")
     if (failures != 0) kotlin.system.exitProcess(1)
 }
+
+// THE LOGGER, with the app's own signatures (2026-12-25): the lifted lookups write lines.
+object EasyVoiceLogger {
+    const val TAG = "EasyVoice"
+    fun debug(tag: String, msg: () -> String) {}
+    fun info(tag: String, msg: String) {}
+    fun error(tag: String, msg: String) {}
+    fun errorWithStack(tag: String, msg: String, e: Throwable) {}
+    fun shape(text: CharSequence?): String = ""
+}

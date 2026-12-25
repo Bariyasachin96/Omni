@@ -43,10 +43,17 @@ fun main() {
     runBlocking {
         settings.edit { p ->
             p[stringPreferencesKey("speed_eng")] = "100"
-            p[key] = blobText
+            // EV_NEG=nooldblob: THE FIXTURE IS WRITTEN WITHOUT THE SCAN, which is what a silent fixture looks like from
+            // the checks' side - every "the settings file no longer holds it" is then true of a file that never held it.
+            // The precondition guard below is what has to notice (2026-12-25).
+            if (System.getenv("EV_NEG") != "nooldblob") p[key] = blobText
         }
     }
     val oldSize = settingsFile.length()
+    // THE FIXTURE'S OWN PRECONDITION, CHECKED BEFORE ANYTHING IS MEASURED (2026-12-25): the old file has to contain the
+    // scan before the migration can be said to have moved it. If this write ever goes quiet, every check below passes
+    // for the wrong reason - "the settings file no longer holds it" is trivially true of a file that never held it.
+    val oldHadBlob = String(settingsFile.readBytes(), Charsets.ISO_8859_1).contains("com.engine.")
 
     // 1. THE MIGRATION, through the app's own body.
     runBlocking { migrateScan(settings, scan, key) }
@@ -75,8 +82,25 @@ fun main() {
     println("the settings file CONTAINS the scan:             " + blobInSettings)
     println("one setting still round-trips:                   " + (speed == "120"))
 
-    val ok = migrated == blobText && leftBehind == null && written == second && !blobInSettings && speed == "120"
-    println(if (ok) "PASS" else "FAIL")
+    // THE CHECKS AS NAMES, SO THE VERDICT CAN SAY WHICH ONE FAILED (2026-12-25). This harness printed "PASS"/"FAIL" and
+    // nothing else, so the runner had no figure to quote and a red could only be read from a log nobody has.
+    val checks = linkedMapOf(
+        "the migration carried the scan across" to (migrated == blobText),
+        "the settings file no longer holds it" to (leftBehind == null),
+        "a scan saved now reaches the scan file" to (written == second),
+        "the settings file does not contain the scan" to (!blobInSettings),
+        "one setting still round-trips" to (speed == "120"))
+    val failedNames = checks.filterValues { !it }.keys
     scope.cancel()
-    if (!ok) kotlin.system.exitProcess(1)
+    if (!oldHadBlob || oldSize == 0L) {
+        println("CANNOT SEE: the old settings file did not hold the scan ($oldSize bytes, blob present: $oldHadBlob), so a migration that moved nothing would read as a pass")
+        kotlin.system.exitProcess(1)
+    }
+    println(if (failedNames.isEmpty()) "PASS" else "FAIL")
+    if (failedNames.isEmpty()) {
+        println("HARNESS VERDICT: PASS scanblob checks=${checks.size} fails=0")
+    } else {
+        println("HARNESS VERDICT: FAIL scanblob checks=${checks.size} fails=${failedNames.size} failed=" + failedNames.joinToString(",") { it.replace(" ", "+") })
+        kotlin.system.exitProcess(1)
+    }
 }

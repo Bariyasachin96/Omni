@@ -20,6 +20,7 @@
 import java.util.Locale
 
 object EasyVoiceLogger {
+    fun shape(text: CharSequence?): String = ""
     const val TAG = "t"
     var on = false
     val loggingOn: Boolean get() = on
