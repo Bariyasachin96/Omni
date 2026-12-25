@@ -188,6 +188,10 @@ int main(int argc, char** argv) {
     printf("fuzz: %ld texts, %ld records (%ld detected spans); broken answers %ld, strings not Modified UTF-8 %ld, calls over 250 ms %ld (slowest %.1f ms, %s)\n",
            iterations, records, spans, bad, utfBad, slow, worstMs, worstWhat.c_str());
     bool ok = bad == 0 && utfBad == 0 && slow == 0 && records > 0;
-    printf(ok ? "ALL PASS\n" : "FAILED\n");
+    // WHAT WAS FUZZED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the word ALL PASS or FAILED, so a red
+    // run's annotation carried a word and no figure, and a green could not be told from a run that fuzzed nothing - which
+    // is why records > 0 is already part of ok, and why `records` is a figure here rather than a sentence.
+    printf("HARNESS VERDICT: %s fuzzcore texts=%ld records=%ld detected=%ld broken=%ld utf8=%ld slow=%ld\n",
+           ok ? "PASS" : "FAIL", iterations, records, spans, bad, utfBad, slow);
     return ok ? 0 : 1;
 }

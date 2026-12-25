@@ -43,6 +43,17 @@ g++ -fsanitize=address,undefined "$WORK/o"/*.o -o "$WORK/fuzz"
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
 
-ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "$WORK/fuzz" "${1:-20000}" "${2:-20261211}" 2> "$WORK/fuzz.log" || {
-  grep -E "ERROR|SUMMARY|runtime error|#[0-5] |BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -20; echo "FAILED"; exit 1; }
-grep -E "BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -5 || true
+# THE VERDICT LINE HAS TO BE THE LAST THING ON A RED TOO (2026-12-25). The fuzzer prints its own verdict; this used to append
+# a bare "FAILED" after it, which became the last line and threw the figures away. So its stdout is captured: on a pass it is
+# printed as it stands, on a red the report is printed and the fuzzer's own verdict line goes last. If the fuzzer died before
+# reaching its verdict (a sanitizer abort), there is no figure to state, so the report is the last thing said and a line above
+# it says why.
+if ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "$WORK/fuzz" "${1:-20000}" "${2:-20261211}" > "$WORK/out.txt" 2> "$WORK/fuzz.log"; then
+  cat "$WORK/out.txt"
+  grep -E "BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -5 || true
+else
+  grep -q '^HARNESS VERDICT:' "$WORK/out.txt" || echo "fuzzcore stopped before its own verdict: the report below is the last thing it said"
+  grep -E "ERROR|SUMMARY|runtime error|#[0-5] |BROKEN|NOT MODIFIED" "$WORK/fuzz.log" | head -20
+  grep '^HARNESS VERDICT:' "$WORK/out.txt" | tail -1 || true
+  exit 1
+fi
