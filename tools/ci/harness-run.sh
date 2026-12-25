@@ -50,8 +50,10 @@ cd "$ROOT" || exit 2
 # seventy-four harnesses executed their assertions on a push and the other seventy-two were only compiled, which
 # made the harness layer a gate that reported a state it was not in. The list below is the measured one - every
 # harness whose measured runtime is under 60 s, from the matrix taken on 0c382d67 (tools/verify's own run.sh as
-# the unit, 63 harnesses, 891 s of work in total). Everything not named here runs in the NIGHTLY set, and a
-# harness joins the push list only when someone has measured it and written the number down.
+# the unit, 63 harnesses, 891 s of work in total). A harness joins a list only when someone has measured it and
+# written the number down, and EVERY harness is in exactly one of the three lists below or the run fails - the
+# sentence that used to stand here said everything unnamed ran nightly, and eight harnesses proved it false: they
+# were compiled on every push and run by nothing (2026-12-25).
 #
 #   push     every harness measured under 60 s (63) plus persist (40 s, measured earlier), playerstress (16 s),
 #            segmenter (13 s) and smartnumber (1 s) - about 16 minutes. Those three were "unmeasured" this morning;
@@ -74,20 +76,52 @@ cd "$ROOT" || exit 2
 #            with "no compiled EasyVoiceTtsService.class" and reads as a red about the app. It is NOT skipped here:
 #            it belongs where the building happens, and its own script names build.yml as that place. Wiring it into
 #            build.yml is the integrator's file, so it is recorded here and asked for rather than done.
-#   held out prefetch, with its reason written above: 27 known differences on a product question, not a gap
+#   held out prefetch: its count was 27 and is 25, and 25 is the machine's own locale data, not the app's and not
+#            noise (measured three times on this tree and three times on 3308c265 - patch 168). It still EXITS 1 on
+#            that number, so adding it to a set would be a red that measures nothing about the app; it joins the push
+#            set in the commit that turns 25 into a baseline row with its reason.
+#   found 2026-12-25: callbackid, enginepool, fgswitch, keybytes, pipersplitload, restore, stopexec and voicepromote
+#            were in NO list - eight harnesses, compiled on every push by tools/ci/harness-compile.sh and executed by
+#            nothing, with no line anywhere saying so. Measured on a one-core box, green: callbackid 6 s, stopexec
+#            7 s, keybytes 7 s, pipersplitload 8 s, voicepromote 9 s, fgswitch 49 s (push), restore 68 s (nightly,
+#            over the 60 s line). enginepool did not finish in 100 s and is not measured to the end, so it is held
+#            out until it is: a list entry without a number is what this file refuses.
 #   NOT RUN ttslatency, and it is out of both lists on purpose: it needs a real device or an emulator (its run.sh
 #            exits 2 with "no device: connect a phone (adb devices) or boot an emulator"), and a runner has
 #            neither. In NIGHTLY_SET it made the nightly exit 2 every night and mail a red that measured nothing,
 #            and a red a person cannot act on is how the mail stops being read. It belongs to a DEVICE JOB - a
 #            workflow with an emulator action or a self-hosted phone - and it is named here so it is not silently
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
-#   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); it is not in either list
-PUSH_SET="allscripts approute audioemit awaitlang audiofocus autottslog chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fuzzcore googleinit googlepick inappplayer invert isocache knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist playerstress phoneroute piperfiles readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicerows warmtables writequeue"
-NIGHTLY_SET="fgquery piper voicenow ortreduced"
+#   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
+#            are here for the same reason, each named above with the job that runs it.
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+NIGHTLY_SET="fgquery piper voicenow ortreduced restore"
+HELD_OUT="enginepool prefetch registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
 esac
+
+# A HARNESS IN NO LIST IS COMPILED ON EVERY PUSH AND RUN BY NOTHING (2026-12-25). Eight of them were, and nothing
+# said so: tools/ci/harness-compile.sh builds every run.sh it finds, so the layer looked complete while those eight
+# assertions had never executed on a runner. The sets are therefore checked against the tree in BOTH directions,
+# structurally, before a single harness runs - so the harness added tomorrow cannot be orphaned by forgetting a
+# list, and a name left behind by a retired directory is a set error rather than a red about the app.
+setfails=()
+for r in tools/verify/*/run.sh; do
+  h=$(basename "$(dirname "$r")")
+  case " $PUSH_SET $NIGHTLY_SET $HELD_OUT " in
+    *" $h "*) ;;
+    *) setfails+=("tools/verify/$h/run.sh is in no list: not in PUSH_SET, NIGHTLY_SET or HELD_OUT, so no job runs it") ;;
+  esac
+done
+for h in $PUSH_SET $NIGHTLY_SET $HELD_OUT; do
+  [ -f "tools/verify/$h/run.sh" ] || setfails+=("$h is named in a list but tools/verify/$h/run.sh does not exist")
+done
+if [ ${#setfails[@]} -ne 0 ]; then
+  echo "FAIL set   the harness lists and the tree disagree"
+  for f in "${setfails[@]}"; do echo "           $f"; done
+fi
 # THE TIMEOUT IS UNTESTED FOR ONE HARNESS AND THAT IS SAID HERE RATHER THAN ASSUMED (2026-12-24). fgquery (92 s)
 # and voicenow (100 s) are well inside it. piper's own runtime is NOT known: sections 1-2 take it past 140 s here,
 # and section 3 (the streaming split, seven voices, one of them a 63 MB model) could not be finished on the box
@@ -98,6 +132,9 @@ TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
 fails=()
+# THE SET ERRORS ARE REDS OF THIS RUN (2026-12-25): they land in the list the exit status is read from, so a harness
+# in no list cannot be a line in a log above a green summary.
+[ ${#setfails[@]} -eq 0 ] || for f in "${setfails[@]}"; do fails+=("SET: $f"); done
 known=()
 # A KNOWN STATE IS A NUMBER THAT CAN MOVE (2026-12-24, main's call, option (b) over holding harnesses out).
 # Four harnesses on this list are red for states no commit closes: speakpipe reports every difference between the
