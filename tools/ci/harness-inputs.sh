@@ -89,8 +89,13 @@ pip_install numpy numpy==2.2.6
 # and a plain `import numpy` in this script proves only that some interpreter can find it: on that run the install succeeded,
 # the check passed, and the measurement then reported "needs numpy". So the question is asked in the same mode the harness
 # uses, and a miss fails HERE with the reason, instead of arriving as a red about the app's audio.
-python3 -I -c 'import numpy' >/dev/null 2>&1 || {
-  echo "harness-inputs: numpy is installed but not importable under 'python3 -I', which is how audioemit runs its measurement."
-  echo "harness-inputs: python3 is $(command -v python3); its isolated sys.path is $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
-  exit 1
-}
+# ONE HARNESS'S MEASUREMENT PACKAGE MUST NOT TAKE OUT THE OTHER SIXTY-FOUR (2026-12-25, run 51705465241). The check above
+# exited 1, and both jobs died at this step before running anything: 65 harnesses lost their verdict because one
+# measurement package was not visible to one interpreter. The finding is real and it stays loud - an ::error annotation
+# naming the interpreter and its isolated path - but the layer goes on, and audioemit reports cannot-see in its own
+# verdict, which is a red about that harness and nothing else.
+if ! python3 -I -c 'import numpy' >/dev/null 2>&1; then
+  msg="numpy is installed but not importable under 'python3 -I', which is how audioemit runs its measurement; python3 is $(command -v python3), its isolated sys.path is $(python3 -I -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
+  echo "harness-inputs: $msg"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=harness inputs: audioemit cannot measure::$msg"
+fi
