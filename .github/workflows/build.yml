@@ -471,6 +471,11 @@ jobs:
           fi
           if [ -z "${R8_MAPPING_PASSPHRASE:-}" ]; then
             echo "::warning::R8_MAPPING_PASSPHRASE is not set, so this build's mapping is NOT kept and a crash from it cannot be retraced. Add the repository secret and rebuild."
+            {
+              echo "### No R8 mapping kept for this build"
+              echo ""
+              echo "R8_MAPPING_PASSPHRASE is not set, so mapping.txt was NOT kept: a crash from this build cannot be retraced. Add the repository secret and rebuild."
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
             exit 0
           fi
           out="$RUNNER_TEMP/r8-mapping"
@@ -490,6 +495,11 @@ jobs:
           } > "$out/README.txt"
           ls -l "$out"
           echo "kept=$out" >> "$GITHUB_OUTPUT"
+          {
+            echo "### R8 mapping kept"
+            echo ""
+            echo "Artifact r8-mapping-$GITHUB_RUN_NUMBER-$GITHUB_SHA, encrypted. Decrypt instructions are in the artifact's README.txt."
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
         env:
           R8_MAPPING_PASSPHRASE: ${{ secrets.R8_MAPPING_PASSPHRASE }}
 
