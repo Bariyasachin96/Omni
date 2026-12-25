@@ -22,6 +22,12 @@ echo "1/2  the pinned values, re-derived"
 python3 "$HERE/pins.py" "$ROOT" || exit 1
 
 echo "2/2  the engine (kotlinc)"
+# Detection.kt IS REQUIRED BY WindowedDetector SINCE THE WINDOWED DRIVER LANDED (2026-12-25): detectWindowed asks
+# Detection.firstValidCodePoint for the window's first letter. portreplay's list grew the same file in the patch
+# that added the driver; this one compiles the same WindowedDetector.kt and did not, so it stopped at
+# "unresolved reference 'Detection'". NOTHING MAY BE COMMENTED INSIDE THE LIST BELOW: a '#' line inside a
+# backslash-continued command ENDS the command, which is how the first attempt at this fix silently dropped every
+# file after it and reported CharactersData as unresolved instead.
 "$KOTLINC" -Werror -include-runtime -d "$WORK/selfcheck.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
     "$APP/UnicodeData.kt" "$APP/Spans.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" \
@@ -29,7 +35,7 @@ echo "2/2  the engine (kotlinc)"
     "$APP/Families.kt" "$APP/FamiliesData.kt" "$APP/Characters.kt" "$APP/FixedSlots.kt" \
     "$APP/HintTables.kt" "$APP/Cld2Bridge.kt" "$APP/ScriptHints.kt" "$APP/Detectors.kt" \
     "$APP/Wtf8.kt" "$APP/SpanNamer.kt" "$APP/SharedTables.kt" "$APP/SharedSentences.kt" \
-    "$APP/WindowedDetector.kt" "$APP/FamilySelection.kt" "$APP/DetectorChecks.kt" \
+    "$APP/Detection.kt" "$APP/WindowedDetector.kt" "$APP/FamilySelection.kt" "$APP/DetectorChecks.kt" \
     "$ROOT/tools/verify/replay/stub/RecordedCld2.kt" "$APP/CharactersData.kt" \
     "$HERE/Check.kt" > "$WORK/kotlinc.log" 2>&1 || { cat "$WORK/kotlinc.log"; exit 1; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
