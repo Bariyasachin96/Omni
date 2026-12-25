@@ -4235,16 +4235,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val numberMode: Int, val puncMode: Int, val emojiMode: Int, val punctuationInFlow: Boolean,
         val smartNumber: Boolean, val smartNumberGroupSize: Int, val disableAdvanced: Boolean,
         val detect: Boolean, val singleStops: Boolean, val deviceLocale: java.util.Locale)
-    // THE KOTLIN STATE IS FED IN PARALLEL, AND A FAILURE THERE MUST NOT STOP SPEECH
-    // (2026-12-25). The native path is still the one that answers in this commit, so
-    // anything thrown while feeding the ported setters would turn a working utterance
-    // into a crash and gain nothing.
-    private inline fun feedPortSettings(what: String, block: () -> Unit) {
-        try { block() } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "EngineSettings " + what + " failed: " + ex.toString())
-        }
-    }
-
     private fun tellCoreReading(latin: String, nonLatin: String, mode: String, requestedLang: String,
                                 detect: Boolean, singleStops: Boolean) {
         val key = CoreReadingKey(latin, nonLatin, mode, numberSpecificLang, puncSpecificLang, emojiSpecificLang,
@@ -7436,5 +7426,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // (LangStore: "arrives OFF ... do not restore it to true"); this field was the one place that disagreed.
         @Volatile @JvmField var disableAdvancedFlag = false
         @Volatile @JvmField var quickCharacterFlag = false
+    }
+}
+
+// THE KOTLIN STATE IS FED IN PARALLEL, AND A FAILURE THERE MUST NOT STOP SPEECH (2026-12-25). The native path is
+// still the one that answers in this commit, so anything thrown while feeding the ported setters would turn a
+// working utterance into a crash and gain nothing.
+//
+// AT FILE SCOPE ON PURPOSE. It was first written inside the class, and three of the five call sites live in the
+// companion object, which cannot see an instance method: the app compile said so in as many words -
+// "Unresolved reference 'feedPortSettings'" three times, at the three companion call sites, while the two in the
+// class resolved. A helper both halves of one file call belongs to neither of them.
+private inline fun feedPortSettings(what: String, block: () -> Unit) {
+    try { block() } catch (ex: Throwable) {
+        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "EngineSettings " + what + " failed: " + ex.toString())
     }
 }
