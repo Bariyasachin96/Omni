@@ -39,5 +39,11 @@ fun main() {
         if (a != b) fail("country '" + s + "': '" + a + "' vs '" + b + "'")
     }
     println("voicerows: " + cases + " scans, " + lookups + " row lookups, " + countries + " country codes -- " + (if (bad == 0) "IDENTICAL" else "$bad DIFFER"))
+    // WHAT WAS WALKED, IN FIGURES, AS THE LAST LINE (2026-12-25). The line above already carries the counts, but it ends on a
+    // WORD, so a red run's annotation carried "N DIFFER" and the figures were one line up where nothing quotes them. scans,
+    // lookups and countries are coverage - a fall in any of them is this harness walking less than it claims - and differ is
+    // quality, red at any number.
+    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " voicerows scans=$cases lookups=$lookups" +
+        " countries=$countries differ=$bad")
     if (bad != 0) System.exit(1)
 }

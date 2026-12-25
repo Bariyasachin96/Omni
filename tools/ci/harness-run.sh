@@ -188,7 +188,7 @@ baseline_for() {  # baseline_for <harness> <figure> -> "direction<TAB>value", or
 # baseline, and 1 otherwise - which includes a figure with no baseline at all, because a new number appearing is
 # not a known state even when it is small. Sets MOVED to say which figure decided it.
 known_state() {
-  local h=$1 line=$2 rest name figs kv f v b
+  local h=$1 line=$2 rest name figs kv f v b dir row
   MOVED=""
   [ -f "$BASELINES" ] || { MOVED="no $BASELINES"; return 1; }
   case "$line" in

@@ -147,3 +147,13 @@ runlang	differ	up	0	ci-health	cases where the new answer differs from the old co
 # entry for a package and locale instead of the first: that is the rule this harness exists for.
 voicelist	cases	down	14484980	ci-health	voice lists walked and their first-of-package-locale answered	a fall means fewer lists were walked than it claims
 voicelist	differ	up	0	ci-health	cases where the first of a package and locale differs from the pinned ref	nothing - a difference is red at any number, and EV_NEG=lastwins is what keeps this figure honest
+# voicerows, measured on this tree 2026-12-25 (its own default ref ec3b874: 3000 scans). Three coverage figures and one
+# quality figure, and the split is the point: scans, lookups and countries are WHAT THE HARNESS WALKED (3000 scans of the
+# index, 257003 row lookups across them, 1008 country codes tried), so a fall in any of them is this harness measuring
+# less than it claims; differ is quality and red at any number. Its negatives are gen.py's existing EV_NEG=noinvalidate
+# (the index kept across a new scan: differ 249810) and EV_NEG=nocase (a lower-case code no longer found: differ 501) -
+# both move differ alone and leave the three coverage figures exactly where they are, which is how the rows were checked.
+voicerows	scans	down	3000	ci-health	scans of the voice index the harness ran, old arm against new	a fall means it walked fewer indexes than it claims
+voicerows	lookups	down	257003	ci-health	voice-row lookups made across those scans	a fall means fewer rows were looked up; the figure tracks the scan count, so a change to the scan default moves it
+voicerows	countries	down	1008	ci-health	country codes put through Test's map	a fall means fewer codes were tried, which is a hole in the map check rather than a smaller job
+voicerows	differ	up	0	ci-health	scans where the ref's walk and the tree's lookups disagree	nothing - a difference is red at any number, and EV_NEG=noinvalidate and nocase are what keep this figure honest
