@@ -59,10 +59,17 @@ for so in "$work"/lib/*/libeasyvoice.so; do
   # fix: both ABIs failed all five. A file that is listed but stripped, or listed
   # and hidden by exports.map, fails here too - which is the case no check over the
   # source list can see.
+  missing=""
   for want in detect detectWindowNative hintedScoreNative languageCode languageFromCode; do
     printf '%s\n' "$syms" | grep -qx "Java_com_sachinbaria_easyvoice_Cld2Bridge_$want" \
-      || { echo "FAIL $abi libeasyvoice.so does not export Java_com_sachinbaria_easyvoice_Cld2Bridge_$want, which the Kotlin detector calls"; fail=1; }
+      || { echo "FAIL $abi libeasyvoice.so does not export Java_com_sachinbaria_easyvoice_Cld2Bridge_$want, which the Kotlin detector calls"; fail=1; missing="$missing $want"; }
   done
+  # AND IT SAYS SO WHEN THEY ARE THERE (2026-12-25). The first version of this
+  # assertion printed only failures, so a green step could not be told apart from
+  # an assertion that never ran - the same defect as a harness with no verdict
+  # line, one layer out. Build 1256 is the first to carry all five; it must read
+  # as a statement, not as silence.
+  [ -n "$missing" ] || echo "ok   $abi libeasyvoice.so exports the five Cld2Bridge names the Kotlin detector calls (detect, detectWindowNative, hintedScoreNative, languageCode, languageFromCode)"
 done
 [ "$n" -gt 0 ] || { echo "FAIL no libeasyvoice.so in $apk"; exit 1; }
 # AN EXCLUDED LIBRARY MUST STAY UNUSED (2026-11-06). app/build.gradle.kts leaves
