@@ -10,6 +10,10 @@ REF=${1:-ec3b874}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 # The names come from android.icu's LocaleDisplayNames since 2026-11-20: ICU4J.
 ICU=$ROOT/tools/.cache/icu4j-79.1.jar
+# THE DIRECTORY FIRST (2026-12-25). This fetched into $ROOT/tools/.cache without making it, so on a box where that directory does
+# not exist yet the curl fails and the run says "could not fetch ICU4J" - naming the network when the problem is a missing
+# directory. The retries were already here; the mkdir was not.
+mkdir -p "$(dirname "$ICU")"
 [ -s "$ICU" ] || curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -o "$ICU" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar || { echo "could not fetch ICU4J"; exit 2; }
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-langview
 rm -rf "$WORK"; mkdir -p "$WORK"

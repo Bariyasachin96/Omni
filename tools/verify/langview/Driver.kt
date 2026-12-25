@@ -180,6 +180,11 @@ fun main() {
         }
     }
     println("langview: $visits screen visits; rebuilds: old $oldRebuilds, new $newRebuilds; stale kept lists $stale; visits that did not tell the native sets $pushMiss")
-    println(if (bad == 0 && pushMiss == 0) "SAME SCREENS" else "$bad DIFFER")
+    // WHAT WAS WALKED, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on "SAME SCREENS" or a bare count, so a red
+    // run's annotation could not be quoted or held to a figure. `visits` is coverage - a fall means fewer screens were walked -
+    // and differ, pushmiss and stale are quality, red at any number. The stale count is in the figures because it is printed
+    // above and was never part of the exit code.
+    println("HARNESS VERDICT: " + (if (bad == 0 && pushMiss == 0) "PASS" else "FAIL") + " langview visits=$visits" +
+        " differ=$bad pushmiss=$pushMiss stale=$stale")
     if (bad != 0 || pushMiss != 0) System.exit(1)
 }

@@ -85,6 +85,13 @@ langstore	idxdiffer	up	0	ci-health	index lookups that answered differently	nothi
 langstore	apputts	down	200000	ci-health	per-app utterances replayed through the set builder	a fall means the per-app path stopped being walked
 langstore	appdiffer	up	0	ci-health	per-app utterances whose sets or hints were wrong	nothing - red at any number, and until 2026-12-25 this counter did not fail the run either
 langstore	offsends	up	0	ci-health	hints sent on an app-less utterance after an app-less one	nothing - a needless send is red at any number
+# langview, measured on this tree 2026-12-25 (its own walk: 69044 screen visits). visits is coverage - a fall means fewer
+# screens were walked - and the three differ figures are quality, red at any number. `stale` is in the figures because it was
+# printed above the exit code and never part of it; EV_NEG=nopush moves pushmiss alone (25056) and leaves the rest at 0.
+langview	visits	down	69044	ci-health	screen visits walked through the rebuilt language screen	a fall means fewer screens were walked than it claims
+langview	differ	up	0	ci-health	visits where the new screen answers differently from the pinned ref	nothing - a difference is red at any number
+langview	pushmiss	up	0	ci-health	visits that did not tell the native sets	nothing - a visit that skips the native sets is red at any number, and EV_NEG=nopush is what keeps this figure honest
+langview	stale	up	0	ci-health	stale kept lists found after a rebuild	nothing - red at any number; it was printed above the exit code and never part of it until 2026-12-25
 # allscripts, measured on this tree 2026-12-25 (its own UCD sample list: 62 living scripts, all 62 checked). `scripts` is the
 # number of living scripts the check EXAMINED, so the figure exists to make "0 wrong" mean something: a fall means the sample
 # list or the detector stopped covering a script, which is a hole and not a smaller job - which is why it is the one row here
