@@ -176,6 +176,25 @@ The same shape is rule 7's `str.replace` that does not fail when its pattern is 
 tell a right answer from a wrong one. What is different here is the direction of the silence: rules 7 and 9 fail
 loudly in the wrong place, and this one says nothing at all, which is indistinguishable from success.
 
+## 12. A gate that counts can see a symbol that is extra, and never one that is missing
+
+A count, a floor or a "nothing beyond this set" rule is a one-directional question: it answers "is there too much"
+and stays green on "there is too little". So a gate written that way cannot report the absence it exists to catch,
+and it is green exactly when the thing it guards has gone.
+
+The case, 2026-12-25. `tools/check/native-exports.sh` asserts that a `libeasyvoice.so` exports nothing but `Java_*`
+and `JNI_OnLoad`, and that it exports at least six `Java_` entry points. The shipped arm64 and armeabi-v7a
+libraries export eight, all `EasyVoiceTtsService_*`, and the gate was green - on a library that implements none of
+the five `Cld2Bridge_*` functions the Kotlin bridge calls, because `app/src/main/cpp/CMakeLists.txt` never listed
+`bridge/cld2_bridge.cpp`. Nothing in the repository could see that: no harness builds the file, the app compile
+resolves Kotlin to a declaration and needs no implementation behind it, and the one gate that reads the shipped
+symbols only counts them. The owner's own checks screen found it on his phone, in the JVM's own words: "No
+implementation found for int com.sachinbaria.easyvoice.Cld2Bridge.languageFromCode(java.lang.String)".
+
+So a gate over a set of symbols, files, exports or entry points is asked two questions before it is trusted: can it
+fail on absence, and does it name the members it requires rather than only how many there are. A floor of N is not a
+list of N. Where the required set is known, the gate names it and asserts it present, per ABI, per artifact.
+
 ## A structural check proves structure, and only a compile proves a compile (2026-12-25)
 
 Written after a tree was handed over as "invariants hold, ktcheck green" and did not compile.
