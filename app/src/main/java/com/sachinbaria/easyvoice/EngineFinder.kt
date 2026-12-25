@@ -1084,7 +1084,7 @@ object EngineFinder {
                     if (removed) {
                         cleared.add(key)
                         changed = true
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, InAppVoices.removedName(parts[0]) + " is removed -- " + key + " is not set up any more")
+                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, parts[0] + " is removed -- " + key + " is not set up any more")
                     }
                     continue
                 }

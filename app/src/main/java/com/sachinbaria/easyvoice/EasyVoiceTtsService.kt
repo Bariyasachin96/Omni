@@ -3790,14 +3790,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (text.length == 1 && quick) return detectLanguageAggregate(text)
         try {
             initIsoMaps()
-            val out = detectWindowOrSpans(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick)
+            // wantLog IS FALSE (2026-12-25). It is the native detector's own switch, and asking
+            // for it would let the logging setting change what the detector RETURNS - the one
+            // thing this restore must not do. False is exactly what the app passed before the
+            // restore, so a logged run stays the same program as a shipped one.
+            val out = detectWindowOrSpans(text, latinFallback, nonLatinFallback, disableAdvancedFlag, false, quick)
             val head = out[0]
+            // THE MARKER AND ITS LINES ARE GONE WITH wantLog (2026-12-25). The core appends its
+            // own log text after a \u0001 marker only when wantLog is true, and it is false now,
+            // so a line that printed those would never print. What is kept is the strip: the
+            // answer is the text before a marker if one is ever there.
             val markerIdx = head.indexOf('\u0001')
-            var lang = head
-            if (markerIdx >= 0) {
-                if (markerIdx + 1 < head.length) for (line in head.substring(markerIdx + 1).split('\n')) if (line.isNotEmpty()) EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { line }
-                lang = head.substring(0, markerIdx)
-            }
+            val lang = if (markerIdx >= 0) head.substring(0, markerIdx) else head
             if (!lang.equals("unknown", ignoreCase = true)) return lang
             if (out.size >= 2) return aggregateOf(out.asList(), 1, quick)
         } catch (_: Throwable) {  }
