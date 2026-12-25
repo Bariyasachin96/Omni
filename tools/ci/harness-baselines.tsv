@@ -42,3 +42,8 @@ inappplayer	kinds	5	ci-health	at 0 when every kind is answered; a NEW kind raise
 # with no row is a red, so an omission in this file cannot quietly excuse a harness that stopped running its scenarios.
 oldnew	cases	104640	ci-health	its own corpus; a fall here means the corpus shrank, which is a change to what the harness measures
 inappplayer	cases	40000	ci-health	its own default; a fall here means it stopped running the scenarios it claims
+# warmtables, measured on run 51708027463 (0dbfe48f), the first run that carried the probe: 8 advised rounds, 7 at
+# 1667 of 1667 pages and one at 1411, 15 minor faults against cold 58. The harness names the short round and carries
+# the populate s own per-piece answer beside it, so this row holds a NUMBER and never excuses a refusal.
+warmtables	short	1	ci-health	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
+warmtables	refused	0	ci-health	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so

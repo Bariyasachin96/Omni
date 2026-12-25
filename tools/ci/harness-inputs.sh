@@ -100,8 +100,14 @@ pip_install numpy numpy==2.2.6
 # isolated (its run.sh says why, in the same commit), so the check asks the plain interpreter again - the same one the
 # measurement uses. 162's principle is the one that matters and it is kept: the check and the measurement must ask the
 # same question. What changed is which question is answerable on this runner.
-if ! python3 -c 'import numpy' >/dev/null 2>&1; then
-  msg="numpy is not importable by the interpreter audioemit measures with; python3 is $(command -v python3), its sys.path is $(python3 -c 'import sys; print(" ".join(sys.path))' 2>/dev/null)"
+# THE IMPORT S OWN WORDS GO IN THE MESSAGE (2026-12-25, 166 from CI health, re-cut onto the plain-interpreter check).
+# "cannot-see" with no reason is the defect this layer keeps meeting: the two causes look identical from outside - an
+# install that landed somewhere else (ModuleNotFoundError) or a numpy with no wheel for this Python (an ABI or wheel
+# complaint naming 3.14). One run should say which, so the interpreter s real path and version and the import s own
+# exception both travel with the failure.
+numpy_err=$(python3 -c 'import numpy' 2>&1 >/dev/null)
+if [ -n "$numpy_err" ]; then
+  msg="numpy is not importable by the interpreter audioemit measures with; python3 is $(command -v python3) ($(python3 -V 2>&1 | sed 's/^Python //')); the import says: $(printf '%s' "$numpy_err" | tail -1)"
   echo "harness-inputs: $msg"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=harness inputs: audioemit cannot measure::$msg"
 fi

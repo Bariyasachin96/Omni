@@ -66,7 +66,9 @@ awk '$1 == "cold" || $1 == "advised" { printf "  %-8s resident before %5d / %d p
   $1 == "probe" && !shown { shown = 1; printf "  probe: %s (errno %s)\n", ($2 == 1 ? "the kernel knows MADV_POPULATE_READ, step 2 runs" : ($2 == 2 ? "the kernel answered EINVAL: step 2 is skipped and step 1 stands" : "NOT ASKED")), $3 }' "$WORK/rounds.txt"
 awk '
   $1 == "cold"    { cn++; cr += $3; cm += $5; cf += $6; t = $4 }
-  $1 == "advised" { an++; ar += $3; am += $5; af += $6 }
+  $1 == "advised" { an++; ar += $3; am += $5; af += $6; ares[an] = $3; afa[an] = $6; if ($3 < $4) short++ }
+  $1 == "probe"   { p = $2; pe = $3 }
+  $1 == "populate" { pb = $2; prf = $3; pfa = $4; perr = $5 }
   END {
     printf "average: cold %.2f ms, %d minor faults (%d pages resident at the first read); advised %.2f ms, %d minor faults (%d) of %d pages\n", cm/cn, cf/cn, cr/cn, am/an, af/an, ar/an, t
     # THE PRECONDITION COMES FIRST (2026-12-24): if the cold rounds did not start evicted, the two arms were
@@ -75,9 +77,35 @@ awk '
     # pages of the shared object (1661 of 1661 resident after POSIX_FADV_DONTNEED), so it reports the
     # environment instead. No apostrophes in here: the awk program is single-quoted, and one ends it.
     if (!(cr/cn < t*0.5)) { print "SKIP: the harness could not evict the pages of the shared object (" cr/cn " of " t " resident at the first read); this says nothing about the advice"; exit 2 }
-    if (!(ar/an >= t*0.9)) { print "FAIL: the tables were not read in by the advice"; exit 1 }
-    if (!(af/an * 4 <= cf/cn)) { print "FAIL: the page tables were not filled (MADV_POPULATE_READ)"; exit 1 }
+    if (!(ar/an >= t*0.9)) {
+      print "FAIL: the tables were not read in by the advice"
+      print "HARNESS VERDICT: FAIL warmtables short=" short + 0 " refused=" (p == 2 ? 1 : 0)
+      exit 1
+    }
+    # A SHORT ROUND IS NAMED, NOT AVERAGED AWAY (2026-12-25). A page the populate FILLED that was not resident
+    # by the time mincore looked is an environment fact - a pressured runner can evict it again - while a page the
+    # populate REFUSED is a defect. The two used to arrive as one average and one threshold, so the run that
+    # failed (51708027463: one advised round at 1411 of 1667 pages, 15 minor faults against cold 58) said only
+    # that the page tables were not filled. Each short round is named with its own numbers, and the verdict
+    # carries the count so a baseline can hold it - but a short round on a kernel that REFUSED the advice is a
+    # refusal and can never be baselined.
+    # The line carries everything needed to tell the three causes apart: the round, the pages short, the faults,
+    # and the populate s own answer per piece (bytes it says it populated, pieces refused, pieces failed, errno).
+    # mincore is read AFTER the populate returns, so "populated and still short" is a fact about this kernel and
+    # not about the advice - it is eviction, or a kernel that answered success without doing the work.
+    for (i = 1; i <= an; i++) if (ares[i] < t) printf "HARNESS CASES: warmtables advised round %d: %d of %d pages resident at the first read, %d minor faults; populate bytes=%s refused=%s failed=%s errno=%s; probe=%s\n", i, ares[i], t, afa[i], pb, prf, pfa, perr, p
+    if (!(af/an * 4 <= cf/cn)) {
+      if (p == 2) {
+        print "FAIL: the kernel refused advice 22 and the pages are short - a refusal, not a threshold"
+        print "HARNESS VERDICT: FAIL warmtables short=" short + 0 " refused=1"
+        exit 1
+      }
+      print "FAIL: the page tables were not filled as far as the faults show (the short rounds are named above)"
+      print "HARNESS VERDICT: FAIL warmtables short=" short + 0 " refused=0"
+      exit 1
+    }
     print "PASS: the tables are read in, and mapped, before the first detection"
+    print "HARNESS VERDICT: PASS warmtables short=" short + 0 " refused=0"
   }' "$WORK/rounds.txt"
 for i in 1 2 3; do "$WORK/driver" "$WORK/libeasyvoice.so" rewarm; done > "$WORK/rewarm.txt"
 awk '$1 == "rewarm" { printf "  rewarm: after eviction %d of %d pages resident, after an utterance start %d\n", $2, $4, $3 }

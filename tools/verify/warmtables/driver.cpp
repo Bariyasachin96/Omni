@@ -138,6 +138,13 @@ int main(int argc, char** argv) {
         Counters c;
         counters(h, &c);
         printf("probe %llu %lld %s\n", (unsigned long long)c.probe, (long long)c.probeErrno, probeName(c.probe));
+        // WHAT THE POPULATE ITSELF RETURNED, PER PIECE (2026-12-25). The round's resident count is read by mincore
+        // AFTER this returns, so a short round has three possible causes and the harness must be able to tell them
+        // apart: the advice was refused (populateRefused), a piece failed for another errno (populateFailed), or
+        // the kernel said yes and the pages were not resident by the time mincore looked (populateBytes moved and
+        // the round is still short - eviction, or a container kernel answering success without doing the work).
+        printf("populate %llu %llu %llu %lld\n", (unsigned long long)c.populateBytes,
+               (unsigned long long)c.populateRefused, (unsigned long long)c.populateFailed, (long long)c.populateErrno);
     }
     if (strcmp(argv[2], "rewarm") == 0) {
         typedef void (*Rewarm)(void*, void*);
