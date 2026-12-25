@@ -208,3 +208,47 @@ Only a compiler proves a compile, and the compiler that names the FILE is tools/
 each harness lifts real app files and builds them, so an unresolved name is reported against the
 file that lost its declaration rather than as a class name in a CI log a cycle later. The app
 compile is the last word, not the first check.
+
+## A red nobody can diagnose costs what no red costs, minus the trust (2026-12-25)
+
+Two rules came out of one red, and the first of them is why the second was findable at all.
+
+### A verdict line carries numbers, a cases line carries names
+
+pipersplitload went red on 2026-12-25 and its annotation read `FAIL (1)` - one line, no
+name in it. 181 had already tried to fix exactly that, by putting the names of the failed
+checks into the verdict: `failed=1+both+sessions+made`. A name is not a number, and
+harness-run.sh compares a verdict's figures against tools/ci/harness-baselines.tsv and
+refuses a value that is not digits. So the figure could never be compared, the harness could
+never be a known state, and it was red on every run whatever the app did, with the reason
+reading "failed is not a number".
+
+The fix for "the red does not say what failed" had produced "the red can never be green".
+The names belong on a `HARNESS CASES:` line, which the runner appends to the annotation
+after the baseline comparison and never parses as a figure.
+
+What that bought, the same day: the next red's annotation read `HARNESS VERDICT: FAIL
+pipersplitload checks=9 fails=1 ... | HARNESS CASES: pipersplitload 1+both+sessions+made`.
+It named the check AND carried figures a baseline could compare, and that is the only reason
+the failure was diagnosable at all. A red nobody can diagnose costs what no red costs, minus
+the trust in the ones that do read.
+
+### A harness that shares mutable state across the threads it lifts is measuring its own recorder
+
+That second red was not the app. The lifted split branch creates the encoder and the decoder
+session on two threads of a pool of two, and both arrive at the harness's `Factory.made`
+through `createSession`, which was a plain ArrayList. `ArrayList.add` from two threads loses
+an entry: measured on one box at 291 to 346 losses in 20000 two-thread adds, about 1.5%,
+while CopyOnWriteArrayList lost none of 60000 in the same measurement. The check reads
+`made.size`, so the harness failed roughly one run in seventy.
+
+The tell is in the annotation, and it is worth knowing because it needs no reproduction: only
+`1 both sessions made` failed, and in the same case `1 the pair is returned` passed. Both
+sessions existed and were handed back, so only the count of them was wrong. An assertion pair
+that disagrees with itself like that is about the instrument, not the subject. The other
+confirmation needs no run either: the only file that differed between the green run and the red
+one was another harness's Check.kt.
+
+So: any harness that lifts code which runs on more than one thread must check what its OWN
+recorders do under that. Atomics, or a thread-safe collection, or a structure only the test
+thread touches - and the last of those has to be true of every path, not the obvious one.
