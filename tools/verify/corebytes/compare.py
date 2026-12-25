@@ -53,4 +53,16 @@ for i, (o, n) in enumerate(itertools.zip_longest(oldf, newf, fillvalue=None)):
 print(f"{cases} cases, {recs} records, {chunks_detected} detected records"
       + (f", kind field differed in {kind_diff} records (masked)" if mask else "")
       + f": {bad} differ")
+# A GREEN THAT COMPARED NOTHING (2026-12-25). Every figure below counts what was COMPARED, so an empty probe output on both
+# sides used to read as perfect agreement. That is the one green this harness must never give, so it is refused before any
+# verdict is stated.
+if cases == 0:
+    print("CANNOT SEE: no case was compared, so two empty probe outputs would read as agreement")
+    sys.exit(1)
+# WHAT WAS COMPARED, IN FIGURES, AS THE LAST LINE (2026-12-25). The harness used to end on a count with no name, so a red
+# run's annotation could not be quoted or held to a figure, and a green could not be told from a run that measured nothing.
+# `detected` is the one that matters most: if the core stopped detecting, both arms would agree on nothing and every other
+# figure here would look healthy.
+print("HARNESS VERDICT: %s corebytes cases=%d records=%d detected=%d differ=%d kind=%d"
+      % ("PASS" if not bad else "FAIL", cases, recs, chunks_detected, bad, kind_diff))
 sys.exit(1 if bad else 0)
