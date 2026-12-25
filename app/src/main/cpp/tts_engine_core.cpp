@@ -3645,21 +3645,21 @@ static void registerNatives(JNIEnv* env){
     jclass cls = env->FindClass("com/sachinbaria/easyvoice/EasyVoiceTtsService");
     if (!cls) { env->ExceptionClear(); return; }
     static const JNINativeMethod methods[] = {
+        // THESE THREE ARE NOT BOUND, AND THAT IS THE SEAM (2026-12-25). The app reads through
+        // PortDirect in Kotlin: 26b349c5 took the externals out of the service's companion, so the
+        // class no longer declares processDirect, nativeFoldAndDetect or detectWindowOrSpans.
+        // RegisterNatives binds a name to a method that exists; a row the compiled class cannot
+        // answer binds nothing, and tools/verify/registernatives rightly fails on it. The bodies
+        // stay exported below for the eight harnesses in tools/verify that link them by name -
+        // that is what keeps the C++ core measurable until the removal retires both.
         {const_cast<char*>("setReadingSettings"), const_cast<char*>("([Ljava/lang/String;[I)V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings)},
-        {const_cast<char*>("processDirect"), const_cast<char*>("(Ljava/lang/String;)[Ljava/lang/String;"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect)},
-        {const_cast<char*>("nativeFoldAndDetect"), const_cast<char*>("(Ljava/lang/String;Z)[Ljava/lang/String;"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect)},
         {const_cast<char*>("setIsoMap"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap)},
         {const_cast<char*>("setLanguageHints"), const_cast<char*>("([Ljava/lang/String;)V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints)},
         {const_cast<char*>("setDetectSets"), const_cast<char*>("([Ljava/lang/String;[Ljava/lang/String;)V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets)},
-        {const_cast<char*>("detectWindowOrSpans"),
-         const_cast<char*>("(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZ)[Ljava/lang/String;"),
-         reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_detectWindowOrSpans)},
         {const_cast<char*>("nativeRewarmTables"), const_cast<char*>("()V"),
          reinterpret_cast<void*>(Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeRewarmTables)},
     };
