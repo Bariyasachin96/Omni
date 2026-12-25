@@ -47,3 +47,4 @@ inappplayer	cases	40000	ci-health	its own default; a fall here means it stopped 
 # the populate s own per-piece answer beside it, so this row holds a NUMBER and never excuses a refusal.
 warmtables	short	1	ci-health	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
 warmtables	refused	0	ci-health	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
+prefetch	differ	0	ci-health	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25

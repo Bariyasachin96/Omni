@@ -76,10 +76,12 @@ cd "$ROOT" || exit 2
 #            with "no compiled EasyVoiceTtsService.class" and reads as a red about the app. It is NOT skipped here:
 #            it belongs where the building happens, and its own script names build.yml as that place. Wiring it into
 #            build.yml is the integrator's file, so it is recorded here and asked for rather than done.
-#   held out prefetch: its count was 27 and is 25, and 25 is the machine's own locale data, not the app's and not
-#            noise (measured three times on this tree and three times on 3308c265 - patch 168). It still EXITS 1 on
-#            that number, so adding it to a set would be a red that measures nothing about the app; it joins the push
-#            set in the commit that turns 25 into a baseline row with its reason.
+#   prefetch, and its 25 was never a defect (2026-12-25). The harness exited 1 on ANY difference between the two
+#            orders, and the differences it was counting are the prefetch change working: the old order speaks a chunk
+#            in the locale the engine already had (3 of them), and the new order lets a pooled engine go after the
+#            sentence where the old one kept hold of it (22). Both are counted apart now, per difference, and the only
+#            figure left in its verdict is `differ`, which must be 0. Measured 29 s at its own default (200000 seeds,
+#            400000 cases - every case runs in both logging modes, so a case count is twice a seed count).
 #   found 2026-12-25: callbackid, enginepool, fgswitch, keybytes, pipersplitload, restore, stopexec and voicepromote
 #            were in NO list - eight harnesses, compiled on every push by tools/ci/harness-compile.sh and executed by
 #            nothing, with no line anywhere saying so. Measured on a one-core box, green: callbackid 6 s, stopexec
@@ -94,9 +96,9 @@ cd "$ROOT" || exit 2
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
 #            are here for the same reason, each named above with the job that runs it.
-PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress prefetch readers rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="fgquery piper voicenow ortreduced restore"
-HELD_OUT="enginepool prefetch registernatives ttslatency voicecatalogue"
+HELD_OUT="enginepool registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;

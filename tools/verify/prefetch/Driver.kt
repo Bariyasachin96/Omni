@@ -340,11 +340,52 @@ fun run(sc: Scenario, newOrder: Boolean): Outcome {
     return Outcome(out, moved)
 }
 
+// "chunk 3 on com.b_x.tts lang=hi_IN voice=com.b-hi_IN-0" -> (3, com.b-hi_IN-0, hi_IN)
+fun chunkOf(line: String): Triple<Int, String, String>? {
+    if (!line.startsWith("chunk ")) return null
+    val parts = line.split(" ")
+    val idx = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    val voice = parts.firstOrNull { it.startsWith("voice=") }?.removePrefix("voice=") ?: return null
+    val lang = parts.firstOrNull { it.startsWith("lang=") }?.removePrefix("lang=") ?: return null
+    return Triple(idx, voice, lang)
+}
+
+// THE EVENT VOCABULARY OF THE FAKE ENGINE, IN ONE PLACE (2026-12-25). The classification below must not be a substring
+// filter: a wording change would make it stop matching and every difference would silently fall back to red with no
+// explanation. So an event line is PARSED here into what it is - a kind and the engine it names - and a line this
+// parser does not know comes back null, which the classifier treats as "not a release", i.e. red. Adding a wording to
+// the fake engine therefore lands in this function, once.
+data class EngineEvent(val kind: String, val engine: String?)
+
+fun eventOf(line: String): EngineEvent? {
+    val t = line.trim().split(" ").filter { it.isNotEmpty() }
+    return when {
+        // let go of <engine> after the sentence
+        t.size == 6 && t[0] == "let" && t[1] == "go" && t[2] == "of" && t[4] == "after" && t[5] == "the" -> null
+        t.size == 7 && t[0] == "let" && t[1] == "go" && t[2] == "of" && t[4] == "after" -> EngineEvent("release", t[3])
+        // recover <engine>
+        t.size == 2 && t[0] == "recover" -> EngineEvent("recover", t[1])
+        else -> null
+    }
+}
+
+// the locale a voice name encodes: com.b-en_GB-0 -> en_GB. Null when the name does not carry one, which makes the
+// classification say "not the stale-locale shape" rather than guess. NOT `localeOf`: the lifted app code has its own
+// localeOf returning a Locale, and the first cut of this collided with it and broke the compile.
+fun voiceLocale(voice: String): String? {
+    val p = voice.split("-")
+    return if (p.size >= 2) p[p.size - 2] else null
+}
+
 fun main() {
     // The order of loads is the same in both arms; only WHEN they happen
     // differs. So the per-load lines are compared as a sequence, and so are the
     // chunk lines. Interleaving between the two kinds is what moved.
     var differ = 0; var cases = 0; var lost = 0; var moved = 0
+    // `differ` is now only the differences that are NOT the prefetch change working; see the classification below.
+    var staleLocaleOld = 0
+    var releasedNew = 0
+    val shapes = ArrayList<String>()
     // WHICH ARM LOST THE CHUNK (2026-12-24): "a lost chunk" counted both arms together, so a chunk the OLD order
     // lost read the same as one the NEW order lost. The two are the whole question, so they are counted apart.
     var lostOldOnly = 0; var lostNewOnly = 0; var lostBoth = 0; var deferredReached = 0
@@ -357,8 +398,12 @@ fun main() {
             val a = run(sc, false); val b = run(sc, true)
             cases++
             moved += b.moved
+            // THE COMPARISON'S OWN INPUT, WITH ONE LINE INJECTED ON DEMAND (2026-12-25): EV_NEG=extra makes the NEW
+            // arm answer one line the OLD arm did not, so the "everything else" half of the classification below can be
+            // shown to fire. A negative that cannot reach the branch it excuses proves nothing about it.
+            val bl = if (System.getenv("EV_NEG") == "extra" && seed == 0 && logging) b.lines + "engine-fault" else b.lines
             val ka = a.lines.filter { !it.startsWith("load") } to a.lines.filter { it.startsWith("load") }
-            val kb = b.lines.filter { !it.startsWith("load") } to b.lines.filter { it.startsWith("load") }
+            val kb = bl.filter { !it.startsWith("load") } to bl.filter { it.startsWith("load") }
             if (b.lines.any { it.endsWith(" LOST") }) lost++
             // HOW OFTEN THE RECOVER-DEFERRAL IS REACHED AT ALL (2026-12-24): a fix whose half is never exercised reads
             // as coverage. This count is the evidence, and it is 0 for the scenarios below -- they fail a load between
@@ -369,8 +414,35 @@ fun main() {
                 if (lo && ln) lostBoth++ else if (lo) lostOldOnly++ else if (ln) lostNewOnly++
             }
             if (ka != kb) {
-                differ++
-                if (firstDiff == null) firstDiff = "seed " + seed + "\nOLD\n" + a.lines.joinToString("\n") + "\nNEW\n" + b.lines.joinToString("\n")
+                // WHAT KIND OF DIFFERENCE IT IS (2026-12-25). The two arms are the same lifted code with the load in a
+                // different place, so a chunk that differs ONLY in the language it was spoken in is the change working:
+                // the old order spoke it in the locale the engine already had, the new order has the voice's own locale
+                // loaded first. That was counted as a defect and made this harness exit 1 on its own improvement - 25
+                // cases out of 400000, and the count never moved when the code did (patch 168), which is what gave it
+                // away. So the stale-locale cases are counted apart, and only everything else is a red.
+                val stale = ka != kb && ka.second == kb.second && ka.first.size == kb.first.size &&
+                    ka.first.indices.all { i ->
+                        val o = ka.first[i]; val n = kb.first[i]
+                        if (o == n) true else {
+                            val oc = chunkOf(o); val nc = chunkOf(n)
+                            oc != null && nc != null && oc.first == nc.first && oc.second == nc.second &&
+                                oc.third != nc.third && nc.third == voiceLocale(nc.second) && oc.third != voiceLocale(oc.second)
+                        }
+                    }
+                // THE SECOND SHAPE OF THE SAME CHANGE (2026-12-25): the new order lets a pooled engine go once the
+                // sentence has finished, where the old order kept hold of it. Seed 4227 is the measured case - the load
+                // sequences are equal line for line and the non-load sequences differ by exactly one added
+                // "let go of ... after the sentence". So a difference that is ONLY those added lines is the change
+                // working too, and it is counted apart rather than as a defect.
+                val releasedOnly = ka.second == kb.second && ka.first != kb.first &&
+                    ka.first == kb.first.filter { eventOf(it)?.kind != "release" } &&
+                    kb.first.count { eventOf(it)?.kind == "release" } > ka.first.count { eventOf(it)?.kind == "release" }
+                // WHICH SHAPE IT WAS, PER DIFFERENCE, SO A RUN SAYS IT RATHER THAN A PERSON (2026-12-25). The count is a
+                // tally; these lines are the evidence behind it, one per difference, and there are 25 at the full case count.
+                val shape = if (stale) "stale-locale" else if (releasedOnly) "release" else "other"
+                shapes.add("diff seed " + seed + " logging=" + logging + " shape=" + shape)
+                if (stale) staleLocaleOld++ else if (releasedOnly) releasedNew++ else differ++
+                if (!stale && !releasedOnly && firstDiff == null) firstDiff = "seed " + seed + "\nOLD\n" + a.lines.joinToString("\n") + "\nNEW\n" + b.lines.joinToString("\n")
                 // ONE NAMED SEED, ON DEMAND (2026-12-24): the harness printed only its first difference, so a seed
                 // someone reports by number could not be looked at without guessing. EV_SEED=4227 shows both arms.
                 if (System.getenv("EV_SEED")?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.contains(seed) == true) {
@@ -379,13 +451,20 @@ fun main() {
             }
         }
     }
-    println("cases " + cases + ", differ " + differ + ", scenarios with a lost chunk " + lost +
+    println("cases " + cases + ", differ " + differ + ", the old order spoke in a stale locale " + staleLocaleOld +
+            ", the new order let an engine go after the sentence " + releasedNew +
+            " (both are the prefetch change working, not defects), scenarios with a lost chunk " + lost +
             " (only the old order lost one: " + lostOldOnly + ", only the new order: " + lostNewOnly + ", both: " + lostBoth + ")" +
             ", binder calls moved into playing time " + moved + ", cases that reached the recover-deferral " + deferredReached)
     if (firstDiff != null) {
         println("showing ONE difference (the first of " + differ + "); set EV_SEED=<seed[,seed]> to print a named one")
         println(firstDiff)
     }
+    for (sh in shapes) println(sh)
+    // THE VERDICT THE RUNNER CAN HOLD (2026-12-25): one figure, and it is the one that must be zero. The stale-locale
+    // count is evidence and stays in the sentence above; it is not a baseline row, because a figure that only moves when
+    // the product decision moves cannot be held to a number (harness-run.sh's rule 4).
+    println("HARNESS VERDICT: " + (if (differ == 0) "PASS" else "FAIL") + " prefetch differ=" + differ)
     if (differ != 0) System.exit(1)
 }
 
