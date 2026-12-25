@@ -135,6 +135,8 @@ TIMEOUT=${EV_RUN_TIMEOUT:-1200}
 fail=0
 ran=0
 fails=()
+total_harness_seconds=0
+slow=()
 # THE SET ERRORS ARE REDS OF THIS RUN (2026-12-25): they land in the list the exit status is read from, so a harness
 # in no list cannot be a line in a log above a green summary.
 [ ${#setfails[@]} -eq 0 ] || for f in "${setfails[@]}"; do fails+=("SET: $f"); done
@@ -218,6 +220,7 @@ for h in $LIST; do
   fi
   ran=$((ran + 1))
   started=$SECONDS
+  timedout=0
   if out=$(timeout "$TIMEOUT" bash "$r" 2>&1); then
     echo "ok           $h in $((SECONDS - started))s: $(printf '%s\n' "$out" | tail -1)"
   else
@@ -227,6 +230,7 @@ for h in $LIST; do
     # is the worst of both: the state is visible and the gate is red anyway. The list of failures is what decides
     # now, and it is appended only where a failure is actually decided.
     if [ "$code" -eq 124 ]; then
+      timedout=1
       fails+=("$h: did not finish inside ${TIMEOUT}s")
       echo "FAIL timeout $h (${TIMEOUT}s)"
     else
@@ -285,6 +289,14 @@ for h in $LIST; do
       printf '%s\n' "$out" | tail -20
     fi
   fi
+  # WHERE THE TIME WENT, RECORDED FOR EVERY HARNESS (2026-12-25). The runner always knew each harness's duration - it
+  # prints it on every line - but the only surface anyone can read is the annotation, and the annotation carried the
+  # summary alone. A 43-minute run against a 16-minute measurement was therefore undiagnosable without a log token.
+  dur=$((SECONDS - started))
+  total_harness_seconds=$((total_harness_seconds + dur))
+  if [ "$dur" -ge 60 ] || [ "$timedout" -eq 1 ]; then
+    slow+=("$h ${dur}s$([ "$timedout" -eq 1 ] && echo ' (TIMEOUT)')")
+  fi
 done
 # A LIST THAT MATCHES NOTHING MUST FAIL: a typo in the list would otherwise read as a green job that ran nothing.
 if [ "$ran" -eq 0 ]; then
@@ -297,6 +309,20 @@ echo "$summary: $LIST"
 # "63 of 64 green" and "one red" from an annotation that lists failures only, and the difference between that and
 # the truth could not be settled without the log, which needs a token nobody here has. A summary line in the
 # annotation is a number anyone can read without asking.
+# THE TOTAL AND THE SLOW ONES, ALWAYS, IN ONE LINE (2026-12-25). The summary above says how long the run took; this
+# says where it went. Both halves are printed even when nothing is over 60 s, because "total 15m40s, none over 60s" is a
+# healthy layer in one line, and a run that only speaks when something is wrong teaches nobody what normal looks like.
+# A harness that hit the per-harness timeout is named as one here rather than only in its own red, because the timeout is
+# what eats twenty minutes of the slot and it currently reads as one more failure among several.
+if [ ${#slow[@]} -eq 0 ]; then
+  timing="total $((total_harness_seconds / 60))m$((total_harness_seconds % 60))s of harness time, none over 60s"
+else
+  timing="total $((total_harness_seconds / 60))m$((total_harness_seconds % 60))s of harness time, slow or timed out: ${slow[*]}"
+fi
+echo "harness time: $timing"
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::notice title=harness run: where the time went::$timing"
+fi
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   echo "::notice title=harness run: $summary::$summary (set=${EV_HARNESS_SET:-push}, timeout=${TIMEOUT}s)"
 fi
