@@ -184,11 +184,20 @@ jobs:
           # the APK build, the ABI check, the boot - there is no file, and reporting "did
           # not prove the wiring" there is a cascade that reads as a second, independent
           # red. It says what actually happened instead.
+          # THREE STATES, NOT TWO (2026-12-25). port-wiring.sh writes "started" as its first action and the
+          # status as its last, so absence means the emulator side never started (an earlier step failed),
+          # "started" means it began and did not finish (adb dropped, the action's timeout killed it), and a
+          # number is the verdict. Reporting the middle case as "never ran, nothing was proven" would turn a
+          # real red into a shrug, which is this step's own failure mode pointed the other way.
           if [ ! -f exit-api34.txt ]; then
             echo "::error::the emulator side never ran, so nothing was proven either way - see the step that failed above"
             exit 1
           fi
           status=$(cat exit-api34.txt)
+          if [ "$status" = "started" ]; then
+            echo "::error::the emulator side STARTED and did not finish, so there is no verdict on the wiring either way - read instrument-api34.log and logcat-api34.txt from the port-wiring-logs artifact"
+            exit 1
+          fi
           echo "instrument exit status: $status"
           if [ "$status" != "0" ]; then
             echo "::error::PortWiringTest did not prove the wiring on API 34 (status $status)"

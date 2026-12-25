@@ -23,6 +23,15 @@ app_apk=${2:?}
 test_apk=${3:?}
 runner=com.sachinbaria.easyvoice.test/androidx.test.runner.AndroidJUnitRunner
 
+# THREE STATES, NOT TWO (2026-12-25). This file is the workflow's only way to tell what happened, and it used
+# to carry two states: absent, or a number. But absent covers two different things - the emulator side never
+# started (an earlier step failed), and the emulator side started and died (adb dropped, the action's timeout
+# killed the script, the shell was killed). The second is a real red and the workflow reported it as "never
+# ran, nothing was proven either way", which is this step's own failure mode pointed the other way. So the
+# first thing written here is "started"; the last thing overwrites it with the status. Absent = never started,
+# "started" = began and did not finish, a number = the verdict.
+echo "started" > "exit-api$api.txt"
+
 echo "device: $(adb get-state 2>&1), boot completed: $(adb shell getprop sys.boot_completed 2>&1 | tr -d '\r')"
 
 # Play Protect's verification adds a minute to every install and can refuse a debug
@@ -80,12 +89,36 @@ for what in "${names[@]}"; do
     echo "found: \"PORT $what answered\" x${found:-0}"
 done
 echo "found: \"PORT FALLBACK\" x$(grep -c 'PORT FALLBACK' "logcat-api$api.txt" 2>/dev/null || true)"
+missing=0
 for what in "${names[@]}"; do
     if ! grep -q "PORT $what answered" "logcat-api$api.txt"; then
-        echo "::error::the device log has no \"PORT $what answered\" line: that entry point was not reached"
+        missing=$((missing + 1))
+        if [ "${EV_NEG:-}" = 1 ]; then
+            # THE NEGATIVE'S RED IS THE PROOF, AND IT HAS TO SAY SO (2026-12-25). Without this clause the
+            # annotation from a negative run reads exactly like a real failure, and annotations are read
+            # without the log above them.
+            echo "::error::THIS RUN IS THE NEGATIVE: the device log has no \"PORT $what answered\" line, which is what this run requires. This red is the proof that the check works, not a finding."
+        else
+            echo "::error::the device log has no \"PORT $what answered\" line: that entry point was not reached"
+        fi
         status=1
     fi
 done
+# A NEGATIVE THAT MERELY WENT RED IS NOT PROOF (2026-12-25). Going red for an unrelated reason - the
+# instrumentation failing, the emulator flaking - would be cited as "the negative works" while the check it
+# was meant to exercise never ran. So a negative run must have finished its instrumentation green AND failed
+# exactly one entry-point check: anything else is the negative not reaching the thing it tests, said plainly.
+if [ "${EV_NEG:-}" = 1 ]; then
+    if ! grep -qE '^OK \([0-9]+ tests?\)' "instrument-api$api.log"; then
+        echo "::error::the negative did not reach the check it was meant to exercise: the instrumentation did not finish green on API $api, so a missing PORT line proves nothing about the grep"
+        status=1
+    elif [ "$missing" -ne 1 ]; then
+        echo "::error::the negative did not reach the check it was meant to exercise: $missing entry-point checks failed, and exactly one (the swapped name) is what this run requires"
+        status=1
+    else
+        echo "negative: instrumentation green, exactly one entry-point check failed as required - the check works"
+    fi
+fi
 if grep -q 'PORT FALLBACK' "logcat-api$api.txt"; then
     echo "::error::the device log carries a PORT FALLBACK line: a native call answered instead of the port"
     grep 'PORT FALLBACK' "logcat-api$api.txt" | head -5
