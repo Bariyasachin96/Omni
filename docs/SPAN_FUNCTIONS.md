@@ -29,15 +29,24 @@ breaking each on purpose and watching it go red):
   a run whose answer is UNKNOWN, a run whose answer is a language the hints did
   not name, and the three-way branch on `lang3` when the top answer is not usable.
 
-### `nameSharedSentences` (3118, 243 lines)
+### `nameSharedSentences` (3118, 243 lines) - PORTED
 - **Inputs:** the named texts, an index, the languages of the sentence, the hint
   state. **Output:** rewrites the pieces of the shared text.
-- **CLD2 answers it needs:** `LanguageCode()` and the enum values `HINDI`,
-  `MARATHI`, `NEPALI` - i.e. it decides between three languages of one script. No
-  detector call of its own.
-- **Window:** cases where a shared Devanagari sentence must choose between Hindi,
-  Marathi and Nepali, including one where the enabled set leaves exactly one, and
-  one where it leaves none.
+- **CLD2 answers it needs:** `LanguageCode()`, the enum values `HINDI`,
+  `MARATHI`, `NEPALI`, the whole-sentence answer (`cld2Unit`) and the hinted
+  score (`cld2HintedScore`). THIS LINE SAID "no detector call of its own" and it
+  was wrong: the function asks CLD2 for every sentence, and asks it again for the
+  Hindi/Marathi/Nepali tiebreak, which is why the port needed one new native call
+  (`Cld2Bridge.hintedScoreNative`).
+- **Ported as:** `SharedSentences.kt` (2026-12-25, `3bd5d2b`).
+- **Window:** `tools/verify/portreplay/run.sh`, the spansFlat window: all 1,796
+  recorded cases, four shapes each, 0 differ, 898 of them through this function.
+  Two negatives fired before the commit: the guest rule removed, 6 records
+  differ; the close-score tiebreak removed, 2 records differ.
+- **A fact about the window, not the port:** `recorder.cpp` rebuilds the hints
+  only when the case's language list changes, so consecutive cases with the same
+  list share one hint state -- and the per-script context lives with it. The
+  window has to rebuild on the same rule or it disagrees on 5 of the 1,796.
 
 ### `nameSpanTexts` (3361, 19 lines)
 - **Inputs:** the texts and the hint state. **Output:** fills each text's pieces.

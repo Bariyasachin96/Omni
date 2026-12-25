@@ -12,6 +12,7 @@ not hand-written logic — behind a marshalling shim.
 | The fold (`normalizeFancyCodepoint`) | `FancyFold.kt` | `tools/verify/normalizer/kotlin/Fold.kt` diffed against the Java sweep | 1,062 mappings, identical |
 | The Unicode data the segmenter reads | `UnicodeData.kt`, `SmartNumberKeywords.kt` | generated from `unicode_tables.h` by `tools/unicode/emit_kotlin.py` / `emit_fold.py` | same UCD 18.0.0 data, 18 KB of tables |
 | CLD2 from Kotlin | `Cld2Bridge.kt` + `app/src/main/cpp/bridge/cld2_bridge.cpp` | `tools/verify/cld2bridge.sh`, `tools/verify/bridge/Smoke.kt` | detects hi/en/ar with reliability and top-three |
+| The span walk (`nameSpanTexts`, `nameRunAlone`, `nameSharedSentences`, `spanTriples`, `languageSpansFlat`, `foldAndSpansFlat`, `sentenceEndBetween`) | `Spans.kt`, `SpanNamer.kt`, `SharedSentences.kt`, `FixedSlots.kt`, `SharedTables.kt`, `HintTables.kt`, `ScriptHints.kt`, `Detectors.kt`, `Wtf8.kt` | `tools/verify/portreplay/run.sh` | 1,796 recorded cases in four shapes each, 0 differ; 898 of them through `nameSharedSentences`; two negatives fire (guest rule 6, close-score 2) |
 
 `Character` is deliberately NOT the runtime source for the classification:
 Android's Unicode data is older than UCD 18 and varies by release, and the
@@ -28,12 +29,12 @@ under ICU as under the JDK.
 
 ## Not yet ported
 
-1. `nativeFoldAndDetect`'s span walk: `scanScriptRuns`, `nameSpanTexts`,
-   `nameRunAlone`, `nameSharedSentences`, `spanTriples`, `foldAndSpansFlat`,
-   `chunksSpansFlat`, plus `kUniSpanSlot` / `kUniScxMask` / `kUniLetterLangs` /
-   `kUniSharedLangs` in Kotlin. CLD2 comes from `Cld2Bridge`.
-2. `detectWindowOrSpans` (`detectWindowed`, `firstValidCodePointU16`,
-   `scriptLangForCpFiltered` / `familyForCp`).
+1. `chunksSpansFlat` (tts_engine_core.cpp:3510, 29 lines): the span walk's last
+   caller shape, which needs the chunk list `processDirect` builds. The rest of
+   `nativeFoldAndDetect`'s walk is ported and gated.
+2. `detectWindowOrSpans`: the windowed detector (`detectWindowed`,
+   `detectWindowLang`) still native; `firstValidCodePointU16` and the family
+   ladder it reads are ported (`Detection.kt`, `Families.kt`).
 3. The JNI surface: `setReadingSettings`, `setIsoMap`, `setLanguageHints`,
    `setDetectSets` become Kotlin state; `processDirect`, `nativeFoldAndDetect`,
    `detectWindowOrSpans` disappear; `nativeRewarmTables` stays native.
