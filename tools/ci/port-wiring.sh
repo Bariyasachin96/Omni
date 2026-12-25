@@ -78,6 +78,12 @@ fi
 if grep -qiE "AssumptionViolated|assumption" "instrument-api$api.log"; then
     echo "### a test was SKIPPED on this device, and this is its reason:"
     grep -iE "AssumptionViolated|assumption" "instrument-api$api.log" | head -3
+    # AND IT GOES INTO THE ANNOTATION (2026-12-25). The block above is stdout, which nobody reads from the
+    # API: the run at adf113e7 was green with ZERO annotations, so from the commit a skipped ordering test and
+    # a proven one look identical - the absence-reads-as-a-pass shape this gate has already been fixed for
+    # twice tonight. The reason goes where the run's own record carries it, so "the stop ordering was not
+    # exercised here" is something a person can see without a token.
+    echo "::notice::a PortWiringTest test was SKIPPED on API $api, so what it proves was NOT exercised on this device: $(grep -iE 'AssumptionViolated|assumption' "instrument-api$api.log" | head -1 | tr -s ' \t' ' ' | cut -c1-280)"
 fi
 
 echo "instrument status: $instrument_status"
