@@ -83,7 +83,13 @@ echo '```'
 status=$instrument_status
 
 if ! grep -qE '^OK \([0-9]+ tests?\)' "instrument-api$api.log"; then
-    echo "::error::the instrumentation did not finish green on API $api (status $instrument_status)"
+    # THE REASON, NOT ONLY THE FACT (2026-12-25). Run 51792263643 said "the instrumentation did not finish
+    # green on API 34 (status 0)" and nothing else - status 0 because am instrument exits 0 whether the tests
+    # passed, failed or never ran, so the status is not the reason and the reason was in the file. The last
+    # lines of the instrument log are the failure text ("FAILURES!!!", the assertion, a crash), so they go
+    # into the annotation. A red that names its own reason is the whole point of this gate.
+    echo "::error::the instrumentation did not finish green on API $api (status $instrument_status). Its last lines:"
+    tail -15 "instrument-api$api.log" 2>/dev/null | sed 's/^/::error::  /' || true
     status=1
 fi
 
