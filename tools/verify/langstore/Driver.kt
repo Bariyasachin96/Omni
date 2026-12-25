@@ -1,5 +1,29 @@
 
 // ---- hand-written driver; everything above is lifted verbatim ----
+
+// THE PORT FEED, STUBBED AND COUNTED (2026-12-25). The service's language-set pushes began feeding the ported
+// setters as well on 2026-12-25 (patch 13): each push now calls
+// `feedPortSettings("...") { EngineSettings.setX(...) }` beside the native call. This harness lifts those
+// functions verbatim, so both names have to exist here or it stops compiling -- which is what happened on the
+// first harness compile after patch 13 landed (run 51762525383: "unresolved reference 'feedPortSettings'" and
+// "'EngineSettings'", four call sites).
+//
+// WHAT IS STUBBED, AND WHY THAT IS THE HONEST SPLIT: this harness's subject is what the detector's sets ARE after
+// every kind of edit (coreOk / coreEnabled / coreHints, filled by Svc's own stubs below). EngineSettings' own
+// semantics -- the 7-codes-and-10-values check, the hint folding and the 64 cap, the iso map's merge -- are
+// measured by tools/verify/setters against the C++ reference, and the port's record array by
+// tools/verify/portreplay. Stubbing the port feed here keeps one harness to one subject instead of testing it
+// twice and badly.
+//
+// IT IS COUNTED, NOT SILENT. A lifted function that stopped reaching the port feed would leave this stub at zero
+// calls and still pass -- the "green that measured nothing" shape. portFeeds is printed in the verdict, and zero
+// fails the run.
+var portFeeds = 0
+fun feedPortSettings(what: String, block: () -> Unit) { portFeeds++; block() }
+object EngineSettings {
+    fun setLanguageHints(langs: Array<String>?) {}
+    fun setDetectSets(ok: Array<String>?, enabled: Array<String>?) {}
+}
 object Lists {
     val languages = ArrayList<LangEntry>()
     val listVersion = java.util.concurrent.atomic.AtomicLong()
@@ -248,11 +272,15 @@ fun main() {
     // red run's annotation could not be quoted or held to a figure. cases, utterances, the index lookups and the per-app
     // utterances are coverage - a fall in any of them is this harness walking less than it claims - and the three differ
     // figures are quality, red at any number.
-    println("HARNESS VERDICT: " + (if (bad == 0) "PASS" else "FAIL") + " langstore cases=$cases utterances=$utterances" +
-        " differ=$bad idxchecks=$idxChecks idxdiffer=$idxBad apputts=$appUtterances appdiffer=$appBad offsends=$offSends")
+    println("HARNESS VERDICT: " + (if (bad == 0 && portFeeds > 0) "PASS" else "FAIL") + " langstore cases=$cases utterances=$utterances" +
+        " differ=$bad idxchecks=$idxChecks idxdiffer=$idxBad apputts=$appUtterances appdiffer=$appBad offsends=$offSends" +
+        " portfeeds=$portFeeds")
     // THREE COUNTERS WERE PRINTED AND ONLY ONE OF THEM FAILED THE RUN (2026-12-25). idxBad and appBad are counted and printed
     // on their own lines, and the exit code only ever looked at bad - so a run with 293577 index differences and bad at 0 would
     // have exited 0 and read as a pass. EV_NEG=noinvalidate does exactly that: differ=6 but idxdiffer=293577. All three are 0 on
     // this tree, so requiring all three to be 0 changes nothing today and stops the next difference from going unread.
-    kotlin.system.exitProcess(if (bad == 0 && idxBad == 0 && appBad == 0) 0 else 1)
+    // THE PORT FEED IS COVERAGE AND ZERO FAILS (2026-12-25): the count above proves the lifted functions still
+    // reach EngineSettings, so the stub cannot hide a service that stopped feeding the port.
+    if (portFeeds == 0) println("DIFF the port feed was never called: no lifted function reached EngineSettings")
+    kotlin.system.exitProcess(if (bad == 0 && idxBad == 0 && appBad == 0 && portFeeds > 0) 0 else 1)
 }
