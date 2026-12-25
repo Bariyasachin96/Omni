@@ -14,7 +14,13 @@ class Loaded(val key: String, val config: Config, val single: OrtSession?, val e
 object Factory {
     @Volatile var encoder: (() -> OrtSession)? = null
     @Volatile var decoder: (() -> OrtSession)? = null
-    val made = ArrayList<OrtSession>()
+    // TWO THREADS APPEND HERE (2026-12-25). The lifted block starts both loads on
+    // its own pool, so two createSession calls add at once; a plain ArrayList can
+    // lose one, and then "1 both sessions made" fails while "1 the pair is
+    // returned" passes over the same two objects. Measured: 2 red runs in 140.
+    // Copy-on-write, not synchronizedList: check 4 iterates this list while the
+    // thread it interrupted may still append.
+    val made = java.util.concurrent.CopyOnWriteArrayList<OrtSession>()
     fun reset(e: () -> OrtSession, d: () -> OrtSession) { encoder = e; decoder = d; made.clear() }
 }
 
