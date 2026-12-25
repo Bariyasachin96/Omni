@@ -416,6 +416,60 @@ jobs:
           KEY_ALIAS: sachin
           KEY_PASSWORD: sachin96
 
+      # THE R8 MAPPING IS KEPT AGAIN, ENCRYPTED (2026-12-25). The step that kept it was deleted the
+      # same morning because nothing in this repository read it, and the reader turned up within the
+      # hour: EasyVoiceLogger.errorWithStack writes Log.getStackTraceString(throwable) - real frames,
+      # class, method, file and line - at three sites (EasyVoiceTtsService.kt onSynthesizeText, and
+      # EngineFinder.kt twice), and the owner has no computer and no adb, so a log he shares is the
+      # only channel that says what his phone actually did. Release is minified with
+      # -keepattributes SourceFile,LineNumberTable (app/build.gradle.kts:270-273,
+      # proguard-rules.pro:14-15), so those frames arrive as a.b.c(SourceFile:12) and nothing but this
+      # file turns them back into method names.
+      #
+      # ENCRYPTED, because the reason it was removed still holds: a workflow artifact is downloadable
+      # by anyone with read access to the repository, and on a public repo that is every GitHub user.
+      # The passphrase is the R8_MAPPING_PASSPHRASE repository secret and appears nowhere else - not in
+      # this file, not in the artifact, not in a log line. `-pass env:` names the variable, never the
+      # value.
+      #
+      # GZIPPED FIRST, because mapping.txt is about 3 MB of text and about 0.4 MB compressed, which is
+      # what keeps a 90-day window inside the artifact quota that run 968 already broke once.
+      #
+      # THIS DOES NOT REACH BACKWARDS: every build up to and including 1250 shipped with no mapping
+      # kept anywhere, so a crash from one of those cannot be retraced. From this build onward it can.
+      - name: Keep the R8 mapping, encrypted
+        id: r8_mapping
+        run: |
+          set -euo pipefail
+          map=app/build/outputs/mapping/release/mapping.txt
+          if [ ! -f "$map" ]; then
+            echo "::error::no $map -- R8 wrote no mapping, so nothing from this build can ever be retraced"
+            exit 1
+          fi
+          if [ -z "${R8_MAPPING_PASSPHRASE:-}" ]; then
+            echo "::warning::R8_MAPPING_PASSPHRASE is not set, so this build's mapping is NOT kept and a crash from it cannot be retraced. Add the repository secret and rebuild."
+            exit 0
+          fi
+          out="$RUNNER_TEMP/r8-mapping"
+          mkdir -p "$out"
+          gzip -9 -c "$map" > "$out/mapping.txt.gz"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "$out/mapping.txt.gz" -out "$out/mapping.txt.gz.enc" \
+            -pass env:R8_MAPPING_PASSPHRASE
+          rm -f "$out/mapping.txt.gz"
+          {
+            echo "build        $GITHUB_RUN_NUMBER  (this run's number, which is the versionCode of its APKs)"
+            echo "commit       $GITHUB_SHA"
+            echo "file         mapping.txt from app/build/outputs/mapping/release/, gzipped then AES-256-CBC"
+            echo "decrypt      openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in mapping.txt.gz.enc -out mapping.txt.gz -pass env:R8_MAPPING_PASSPHRASE && gunzip -f mapping.txt.gz"
+            echo "passphrase   the R8_MAPPING_PASSPHRASE repository secret; it is deliberately not in this artifact"
+            echo "why          stack frames in an in-app log are obfuscated, and this file is the only way to read them"
+          } > "$out/README.txt"
+          ls -l "$out"
+          echo "kept=$out" >> "$GITHUB_OUTPUT"
+        env:
+          R8_MAPPING_PASSPHRASE: ${{ secrets.R8_MAPPING_PASSPHRASE }}
+
       # THE ANDROID APP BUNDLE, the format Google Play takes (2026-10-13: the
       # owner is preparing the Play listing, and Play accepts new apps only as
       # bundles). Its OWN Gradle run, without -PevAbiSplit: AGP cannot shrink
@@ -709,6 +763,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # THE MAPPING IS UPLOADED HERE, NOT WHERE IT IS MADE, so that a full artifact quota can never
+      # stop an APK from being published above. It is encrypted, so what a downloader gets is noise;
+      # the name carries the build number and the commit, which is what a crash report is matched by.
+      # continue-on-error follows this file's own rule for uploads (quota, run 968): a build that
+      # could not keep a file still produced its APKs, and the annotation says so rather than the run
+      # going red over storage.
+      - name: Upload the R8 mapping (encrypted)
+        # Only when the step above actually made one: with no passphrase secret it keeps nothing and says
+        # so, and a second red annotation from this step would bury that one message under a "no files"
+        # error about the same absence.
+        if: steps.r8_mapping.outputs.kept != ''
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: r8-mapping-${{ github.run_number }}-${{ github.sha }}
+          path: ${{ steps.r8_mapping.outputs.kept }}
+          retention-days: 90
+          if-no-files-found: error
+
       # ONE LINE SAYING WHICH KIND OF FAILURE THIS WAS, before anyone reads a
       # thousand log lines. Every failure this pipeline has had since run 795 was
       # infrastructure rather than a real defect, and all of them looked the same
@@ -726,20 +799,19 @@ jobs:
       # is published unconditionally above), the mapping is kept 15 days (the
       # repository's own maximum), and no upload can turn a good build red --
       # each says what it could not keep and the run goes on.
-      # NO R8 MAPPING UPLOAD (2026-12-25). It is gone, and the reason is that nothing in this repository ever read
-      # it: no retrace job, no Play symbol upload, no documented procedure, and the only reference to the artifact
-      # anywhere was the upload itself. The step was also called "Upload R8 mapping (private)", and the paragraph that
-      # stood here said it was kept as a "repo-private build artifact so only we can retrace a crash" - neither is
-      # true: a workflow artifact is downloadable by anyone with read access to the repository, and on a public repo
-      # that is every GitHub user. A name that promises a control it does not have is the defect, not the exposure.
+      # THE R8 MAPPING STEP WAS DELETED THIS MORNING AND IS BACK BY THE AFTERNOON (2026-12-25), and both
+      # halves matter. It went because nothing in this repository ever read it: no retrace job, no Play symbol
+      # upload, no documented procedure, and the only reference to the artifact anywhere was the upload itself.
+      # It was also called "Upload R8 mapping (private)", and the paragraph that stood here promised a
+      # "repo-private build artifact so only we can retrace a crash" - neither was true, because a workflow
+      # artifact is downloadable by anyone with read access, which on a public repo is every GitHub user. A name
+      # that promises a control it does not have is the defect, not the exposure.
       #
-      # Deleting beats encrypting because there is no reader to serve: encrypting a file nobody reads would add a step
-      # to every future crash investigation for a file with no consumer. If a reader is ever wanted, the honest way
-      # back is to re-add the step and encrypt it then.
-      #
-      # The decision is the owner's, and it is the one he already made: he said "कर दो" on 2026-12-24 about stopping
-      # the Play bundle because nothing consumes it and anyone can download it, and this was the same object one step
-      # over. It finishes that decision rather than starting a new policy.
+      # It is back because the reader arrived the same day: the in-app log writes real stack frames at three
+      # sites, and the owner has no computer and no adb, so that log is his only channel. It is back ENCRYPTED,
+      # which is the version that does not undo the paragraph above - what a downloader gets is noise, and the
+      # passphrase is a repository secret. The step that makes it and the step that uploads it sit in two
+      # places deliberately; each says why.
 
       # THE ARTIFACT GOES BACK INTO THE BRANCH, ONCE, WHEN IT IS ASKED FOR
       # (2026-12-22). Last on purpose: the source archive above is `git archive

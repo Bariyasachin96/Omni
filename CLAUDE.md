@@ -14229,8 +14229,34 @@ it records why the mapping was never a release asset. What changed is the step i
 ever read the file - no retrace job, no Play symbol upload, no documented procedure - and a
 workflow artifact is downloadable by anyone with read access, which on a public repo is every
 GitHub user, so the "(private)" in its name promised a control it did not have. The mapping is
-still produced by R8 (release is minified) and still must never be published; it is simply not
-kept anywhere now. If a reader is ever wanted, re-add the step and encrypt it then.
+still produced by R8 (release is minified) and still must never be published.
+
+**AND IT CAME BACK THE SAME DAY, ENCRYPTED (2026-12-25, afternoon).** The reader the paragraph above
+asked for turned up within hours: `EasyVoiceLogger.errorWithStack` writes
+`Log.getStackTraceString(throwable)` — real frames, class, method, file and line — at three sites
+(`EasyVoiceTtsService.kt` `onSynthesizeText`, and `EngineFinder.kt` twice), and the owner has no
+computer and no adb, so a log he shares is the only channel that says what his phone actually did.
+Release is minified with `-keepattributes SourceFile,LineNumberTable` (proguard-rules.pro:14-15), so
+those frames arrive as `a.b.c(SourceFile:12)` and nothing but this file turns them back into method
+names. A crash on a core path would otherwise reach us as three letters and a line number.
+
+What `build.yml` does now, in two steps deliberately far apart: **Keep the R8 mapping, encrypted**
+gzips `app/build/outputs/mapping/release/mapping.txt`, encrypts it with
+`openssl enc -aes-256-cbc -pbkdf2 -iter 200000` using the **`R8_MAPPING_PASSPHRASE` repository
+secret**, writes a README beside it naming the build, the commit and the decrypt command, and
+**Upload the R8 mapping (encrypted)** stores it as `r8-mapping-<run_number>-<sha>` for 90 days. The
+encryption is what makes it safe on a public repo: a workflow artifact is downloadable by anyone with
+read access, so what a downloader gets is noise. The passphrase appears nowhere but the secret —
+`-pass env:` names the variable, never the value, and nothing prints it. gzip first because
+`mapping.txt` is ~3 MB of text and ~0.4 MB compressed, which is what keeps a 90-day window inside the
+artifact quota that run 968 already broke once.
+
+Two conditions worth knowing. Without the secret the making step keeps nothing and says so with a
+warning rather than failing the build — a missing secret is a setup mistake, not a reason to lose an
+APK — and the upload is skipped so the warning is not buried under a second "no files" error. And it
+does not reach backwards: **every build up to and including 1250 shipped with no mapping kept
+anywhere, so a crash from one of those cannot be retraced.** From the build that carries this onward
+it can.
 
 ## Full Compose accessibility guideline pass (2026-08-19)
 All seven pages under `developer.android.com/develop/ui/compose/accessibility/` were read
