@@ -23,7 +23,11 @@ WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-voicecatalogue-parse
 JSON=$ROOT/tools/.cache/json-20250107.jar
 if [ ! -s "$JSON" ]; then
   mkdir -p "$(dirname "$JSON")"
-  curl -sfL -m 300 -o "$JSON" https://repo1.maven.org/maven2/org/json/json/20250107/json-20250107.jar \
+  # THE SAME RETRIES ITS SIBLINGS HAVE (2026-12-25, run 51734530333). This fetched with a bare `curl -sfL -m 300` and exited
+  # on the first failure, and the voice catalogue job died on exactly that: "could not fetch org.json", 25 seconds in. piper
+  # and piperfiles fetch the same host with these flags and survive a blip; this one did not. Nothing about the check is
+  # loosened - the artifact is pinned, and three failed retries still fail the run.
+  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 -o "$JSON" https://repo1.maven.org/maven2/org/json/json/20250107/json-20250107.jar \
     || { rm -f "$JSON"; echo "could not fetch org.json"; exit 1; }
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"
