@@ -2,11 +2,23 @@
 
 The reasoning behind the code, kept out of the code.
 
-The source carries one short line where a specific line must not be undone: the
-trap cases, where a future reader would otherwise delete the line as redundant.
-Everything else that used to sit in a comment in the source lives here, organised
-by area, so someone about to change an area can read that area's reasoning first
-instead of scrolling past it while editing.
+THE RULE, IN THREE SENTENCES, BECAUSE IT WAS BEING APPLIED DIFFERENTLY BY EACH PERSON WHO WROTE A COMMENT
+(owner, 2026-12-25). Narration, restating and history come out of the code: a comment that says what the next
+line already says, or what the code used to do, is the code saying it twice. Reasoning, decisions and
+measurements go here, in the area's section below, organised by area, so someone about to change an area reads
+that area's reasoning first instead of scrolling past it while editing. One exception stays: a warning tied to a
+specific line, short, on that line, because a document nobody opens while editing that line protects nothing.
+
+Two sides of it, so the boundary is visible rather than argued:
+
+- **On the line, the exception.** `flat.add("0")  // the retired kind field` - three words telling the next
+  reader not to delete a field that looks redundant, on the field itself. Delete the comment and someone
+  deletes the line; open this file and they would not have known to look.
+- **Here, the reasoning.** The trap entry below on `start()` in `finishCallback`, with the AOSP internals that
+  make it a trap. The line itself carries two short ones: "Do not start() the callback: done() alone finishes
+  an utterance here", and a pointer to this file - which is the whole pattern. The argument lives here; the
+  warning and the way to the argument live on the line. Some of 2026-12-25's new comments still carry more than
+  their line needs; the pass that trims them follows the port, not the other way round.
 
 Two neighbours, so this file does not repeat them:
 
