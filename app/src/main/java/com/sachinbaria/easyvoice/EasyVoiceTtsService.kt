@@ -324,31 +324,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
-    // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25).
-    // The probe has to call start(), which takes a rate, and it is asked before any sound of this utterance exists:
-    // the rate of the sound is the voice's and is not known until its first piece (callbackRate is 0 until then, and
-    // the owner's rule of 2026-12-23 is that nothing starts a callback at an unknown rate). What the probe opens is a
-    // track that carries NONE of our sound -- the sound of such an utterance plays on the engine's own track, or on
-    // the player's -- so the only honest rate for it is the device's own output rate, read from the platform, never a
-    // bare number standing in for a voice's.
-    // AND requestRate IS NOT THIS, which is the change a careful person would otherwise make (2026-12-25): it is
-    // `(request?.speechRate ?: 100) / 100.0f` - the client's speech-rate PERCENTAGE, a speed multiplier, 1.0 at
-    // normal - so it names no Hz at all. SynthesisRequest has no sample-rate field; the platform's API there is
-    // getSpeechRate() and getPitch(), both percentages. 1.0f passed here is one frame per second, and multiplying it
-    // into range is the bare-number species the owner removed on 2026-12-23 wearing a more convincing disguise. The
-    // sound's rate is the voice's, and this track carries none of the sound.
-    // It cannot become a playback rate later: once the callback has been started, the direct sink is excluded by its
-    // own condition (it requires hasStarted() == false), so every piece of this utterance's sound still goes to the
-    // track that carries it, at the voice's own rate.
-    private val probeTrackRate: Int by lazy {
-        val asked = try {
-            getSystemService<android.media.AudioManager>()
-                ?.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
-        } catch (_: Throwable) { null }
-        // The platform's own ceiling, used only when it will not answer: still in the range start() accepts, and still
-        // not a claim about the sound, which is what the rate above is for.
-        if (asked != null && asked in 4000..48000) asked else 48000
-    }
     private fun startCallback(callback: SynthesisCallback?) {
         // Nothing to start at an unknown rate: the caller writes its first piece and writeToCallback starts the
         // callback with that piece's own rate.
@@ -364,12 +339,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // Somebody else started it: its rate is not ours to change.
             if (cb.hasStarted()) return false
             callbackRate = rate
-            if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) {
-                // A TRACK THAT WILL NOT START IS NOT A SILENCE (2026-12-25): the chunk's listener ends the utterance
-                // with an error, and this line is what says, in logcat and in the log file, why it was not heard.
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "the callback refused to start at " + rate + " Hz: this utterance is not spoken")
-                return false
-            }
+            if (cb.start(rate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) return false
             callbackCarriesAudio = true
         }
         val scaled = gain.coerceIn(0f, 1f)
@@ -4482,17 +4452,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // before (a posted next chunk) could run between the two, find the
         // flags cleared and the generation still its own, and speak.
         // stoppedBeforeStart: an onStop() came after the last utterance ended
-        // and before this line -- see stopsSeen. It is answered in speakChunk,
-        // at the first chunk, where the callback can be asked (2026-12-25).
+        // and before this line -- see stopsSeen. It is answered below, once the
+        // text is known to be worth speaking.
         val myGeneration: Int
         val stoppedBeforeStart: Boolean
-        val stopsWhenThisBegan: Long
-        val stopsAtLastEndWhenThisBegan: Long
         synchronized(syncLock) {
             myGeneration = ++synthesisGeneration
             stoppedBeforeStart = stopsSeen != stopsAtLastEnd
-            stopsWhenThisBegan = stopsSeen
-            stopsAtLastEndWhenThisBegan = stopsAtLastEnd
             isStopped = false; isFlushed = false
             speakingPkg = null
             // This utterance's own: no sound of ours in the callback yet, and the
@@ -4550,28 +4516,26 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //  * a late stop of the utterance BEFORE, which AOSP still held for a
         //    moment after our onSynthesizeText returned: its callback was
         //    finished, so stop() did nothing, and this one is fresh.
-        // THE COUNTER CANNOT ANSWER IT, AND IT USED TO PRETEND TO (2026-12-25).
-        // stopsSeen against stopsAtLastEnd is a bare count with no utterance
-        // identity: both readings move it while synthesisGeneration still names
-        // the PREVIOUS utterance, so even the generation onStop() records
-        // (stoppingGeneration) is this one's minus one either way. It says only
-        // "a stop landed in the gap", which is the ambiguity itself. Measured,
-        // run 51793930889: stops 2/1, the stop a client's shutdown left behind,
-        // charged to the utterance that came 14 ms later.
-        // AND start() CANNOT BE ASKED HERE, because it takes a rate and at this
-        // line no sound of this utterance exists: callbackRate is 0 until the
-        // first piece is written, and since 2026-12-23 ("no bare number is a
-        // rate") nothing starts a callback at an unknown rate. The guard that
-        // used to stand here read that unknown as "stopped", so every late stop
-        // of the utterance before dropped this one with no done(), no start()
-        // and no error -- and at a debug level, so the log said nothing either.
-        // The question is answered in speakChunk, where a track can be opened
-        // for it at a rate that is real (probeTrackRate), and the answer is
-        // start()'s own return there. This line only records that it must be
-        // asked, and says so where a person can read it.
+        // PlaybackSynthesisCallback has no getter for STOPPED; start() is the one
+        // call that answers it without starting anything: once stopped it
+        // returns errorCodeOnStop() before it makes an AudioTrack or queues an
+        // item (read in AOSP main and android-7.0.0_r1). So it is asked here,
+        // only after such a stop. Stopped: this utterance ends at once, unheard,
+        // and the next one is not held behind it. Fresh: start() has started it
+        // (one AudioTrack, on this rare path only) and done() at the end
+        // finishes it, as for every utterance; it is spoken normally.
         if (stoppedBeforeStart) {
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a stop landed between utterances (stops " + stopsWhenThisBegan +
-                ", last balanced at " + stopsAtLastEndWhenThisBegan + "): the callback decides at the first chunk, gen " + myGeneration)
+            // THE ONE CALL THAT ANSWERS "WAS THIS STOPPED" WITHOUT STARTING ANYTHING, made only when a rate is
+            // known: at an unknown rate there is nothing to start, and the utterance is treated as stopped -
+            // which is what this path is for.
+            val started = if (callbackRate <= 0) TextToSpeech.ERROR
+                else callback?.start(callbackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1) ?: TextToSpeech.SUCCESS
+            if (started != TextToSpeech.SUCCESS) {
+                EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Interrupted before it began: not spoken" }
+                synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                return
+            }
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "A late stop of the utterance before: this one is spoken" }
         }
         // The CLD2 tables are re-warmed only for text that will be detected; the
         // empty interrupt above has none (it used to signal the worker too).
@@ -6056,49 +6020,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // queue belongs to the next one, so a late caller must not pop it.
             if (myGeneration != synthesisGeneration) return
             if (isStopped || isFlushed) return
-            // THE STOP THAT LANDED BETWEEN UTTERANCES IS ANSWERED HERE, ONCE (2026-12-25), and this is the first
-            // moment it can be: the utterance has a callback, and a track can be opened for the probe at a rate that
-            // is real (probeTrackRate). start() is the one call that answers it -- PlaybackSynthesisCallback has no
-            // getter for STOPPED, and once stop() has set it start() returns errorCodeOnStop() before it makes an
-            // AudioTrack or queues an item (AOSP main and android-7.0.0_r1).
-            //
-            // Asked BEFORE any engine is handed this text, not at the first piece of sound: on an utterance whose
-            // sound plays on the engine's or the player's own track, our callback never receives a piece, so a probe
-            // deferred to the first piece would never run on exactly the paths where speaking a stopped utterance is
-            // the 2026-11-04 report. Asked outside syncLock, because opening a track can take a moment and onStop()
-            // must never wait on it; a stop arriving during the probe is caught by the commit below, like any stop.
-            //
-            // hasStarted() means the callback was started while fresh -- start() after stop() is refused -- so an
-            // utterance whose callback has already started is this one, and is spoken.
-            if (first && stoppedBeforeStart && callback != null) {
-                if (callback.hasFinished()) {
-                    // A callback that is already finished cannot carry this utterance. Ended, not spoken, for the same
-                    // reason the stopped one is: the reader asked for silence and the utterance is not this one's to
-                    // speak. Said at INFO, like every ending of this kind.
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: the callback was already finished, not spoken, gen " + myGeneration)
-                    synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                    return
-                }
-                if (!callback.hasStarted()) {
-                    val probe = try {
-                        callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
-                    } catch (ex: Throwable) {
-                        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the late-stop probe threw: " + ex.toString())
-                        TextToSpeech.ERROR
-                    }
-                    if (probe != TextToSpeech.SUCCESS) {
-                        // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here, before
-                        // any engine has the text, with the flags set and the parked synthesis thread released so the
-                        // reader's next utterance is not held behind it -- and with a line at INFO, which logcat carries
-                        // and the log file carries, because the reason this took a whole evening to find is that the
-                        // drop left no line a person could see.
-                        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "stopped before it began: not spoken, gen " + myGeneration)
-                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-                        return
-                    }
-                    EasyVoiceLogger.info(EasyVoiceLogger.TAG, "a late stop of the utterance before: this one is spoken, gen " + myGeneration)
-                }
-            }
             // Nothing may still be queued ahead when a chunk is spoken normally;
             // every path that leads here has already taken it back.
             if (!first) cancelAhead(true)
