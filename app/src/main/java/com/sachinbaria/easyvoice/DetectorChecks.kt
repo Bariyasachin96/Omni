@@ -85,11 +85,11 @@ internal object DetectorChecks {
     // in family order that the set holds answers -- and that is "de".
     const val FAMILY_WANT = "de"
 
-    fun run(detector: Detector = Detectors.cld2): CheckReport {
+    fun run(detector: Detector, iso3Of: (String) -> String): CheckReport {
         val out = ArrayList<CheckResult>(3)
         out.add(hintedScore(detector))
         out.add(window(detector))
-        out.add(familyOrder())
+        out.add(familyOrder(iso3Of))
         return CheckReport(out)
     }
 
@@ -129,8 +129,20 @@ internal object DetectorChecks {
     // with the Latin family and the set {de} and compares against FAMILY_WANT.
     // Until then the honest state is COULD NOT RUN with the reason -- which is
     // also the only place in the app where that state is exercised in production.
-    private fun familyOrder(): CheckResult = CheckResult(
-        "Family order", CheckState.COULD_NOT_RUN, want = FAMILY_WANT,
-        why = "the okIso3 family selection is not ported yet",
-    )
+    // THE REAL CALL, with the map the app hands the core: IsoCodes.iso2Pairs is
+    // what initIsoMaps pushes through setIsoMap, so the row reads the same map the
+    // detector reads and cannot pass on a different one. The code point is 'a',
+    // whose family is the Latin one; the set holds only German, whose ISO3 is not
+    // the family's primary, so the answer is the first member in family order --
+    // "de" -- and a wrong order answers "en" or something else.
+    private fun familyOrder(iso3Of: (String) -> String): CheckResult {
+        val name = "Family order"
+        return try {
+            val got = FamilySelection.select('a'.code, setOf(iso3Of("de")), iso3Of)
+            CheckResult(name, if (got == FAMILY_WANT) CheckState.PASS else CheckState.FAIL, got, FAMILY_WANT)
+        } catch (t: Throwable) {
+            CheckResult(name, CheckState.COULD_NOT_RUN, want = FAMILY_WANT,
+                why = (t.message ?: t::class.java.simpleName))
+        }
+    }
 }

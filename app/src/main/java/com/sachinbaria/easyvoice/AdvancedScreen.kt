@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -253,6 +254,17 @@ fun AdvancedScreen(
     var keepAlive by remember { mutableStateOf(EasyVoiceTtsService.keepAliveFlag) }
     var phoneSpeaker by remember { mutableStateOf(EasyVoiceTtsService.phoneSpeakerFlag) }
     var showNotification by remember { mutableStateOf(EasyVoiceTtsService.showNotificationFlag) }
+    // THE DETECTOR CHECKS, opened from a row below (2026-12-25): the two native
+    // bindings and the family order cannot be proven by any harness on a build
+    // machine, so the app asks them itself and shows the answer.
+    var showDetectorChecks by remember { mutableStateOf(false) }
+    // THE SAME MAP THE CORE IS HANDED (initIsoMaps pushes IsoCodes.iso2Pairs
+    // through setIsoMap), built once and passed in: a check that read a
+    // different map could pass while the detector used another.
+    val detectorIso3 = remember { IsoCodes.iso2Pairs().toMap() }
+    if (showDetectorChecks) {
+        DetectorChecksScreen(onDismiss = { showDetectorChecks = false }) { code -> detectorIso3[code] ?: code }
+    }
     var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
     // THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23).
     // On Android 13+ announcements are posted as notifications, so with
@@ -288,6 +300,15 @@ fun AdvancedScreen(
     var loggingEnabled by remember { mutableStateOf(EasyVoiceLogger.isLoggingEnabled()) }
     ResponsiveContent {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            ListItem(
+                headlineContent = { Text("Detector checks") },
+                supportingContent = { Text("Runs the three checks only this phone can prove") },
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.clickable { showDetectorChecks = true }
+            )
             // EVERY SECTION HEADER ON THIS SCREEN IS GONE (owner, 2026-09-17:
             // "In the Advanced screen, remove all section headers"). There were
             // eight -- About, Text-to-Speech Settings, Advanced Synthesis
