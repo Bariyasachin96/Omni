@@ -87,6 +87,20 @@ stub() {  # stub <file> <symbol>...
   } > "$out"
 }
 
+# THE JNI HEADERS, BECAUSE THE APP'S OWN SOURCE LIST NOW CONTAINS A JNI BRIDGE (2026-12-25). This harness
+# builds exactly the sources the app builds, which is the whole point of it - and the app now builds
+# bridge/cld2_bridge.cpp, which includes <jni.h>. Without the JDK's include directories the first source
+# fails with "fatal error: jni.h: No such file or directory", which reads on a runner as a red about CLD2
+# tables (run 51753095767) and is really this harness missing an include path. JAVA_HOME is what setup-java
+# exports; a box without it gets a sentence saying so rather than the compiler's guess.
+JNIINC=""
+if [ -n "${JAVA_HOME:-}" ] && [ -f "$JAVA_HOME/include/jni.h" ]; then
+  JNIINC="-I$JAVA_HOME/include -I$JAVA_HOME/include/linux"
+elif grep -qs 'jni.h' "$ROOT/app/src/main/cpp/bridge/"*.cpp 2>/dev/null; then
+  echo "CANNOT SEE: the app's source list includes a JNI bridge and JAVA_HOME does not hold jni.h (\$JAVA_HOME=${JAVA_HOME:-unset}). This is the harness's include path, not the bridge."
+  exit 2
+fi
+
 # build <name> <cld2 dir>: objects from CMakeLists' own source list, then the
 # probe, then the answers.
 build() {
@@ -107,7 +121,7 @@ build() {
     # -O0: this harness compares answers, and an integer answer does not depend
     # on the optimiser; it keeps the whole run near a minute on one core.
     g++ -c -O0 -std=c++17 -w -Wno-narrowing -ffunction-sections -fdata-sections \
-        -I"$dir/public" -I"$dir/internal" -o "$o" "$g"
+        -I"$dir/public" -I"$dir/internal" $JNIINC -o "$o" "$g"
     objs="$objs $o"
   done
   for o in "$dir"/internal/ev_stub_*.cc; do
