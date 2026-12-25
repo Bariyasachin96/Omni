@@ -37,6 +37,8 @@ extern const char* rpCurrentFunction;   // set by expose.inc before each functio
 extern long rpCurrentCase;
 }
 
+JNIEnv* rpEnv = nullptr;   // the env expose.inc sees
+
 namespace {
 
 // The twelve windows, in the order the corpus writes them. A window owns the fn
@@ -50,7 +52,7 @@ namespace {
 const char* const kWindows[] = {
     "cld2Unit", "cld2HintedScore", "cld2Pick", "sentenceEndBetween", "nameRunAlone",
     "nameSharedSentences", "nameSpanTexts", "spanTriples", "languageSpansFlat",
-    "foldAndSpansFlat", "chunksSpansFlat", "detectWindowed",
+    "foldAndSpansFlat", "chunksSpansFlat", "detectWindowed", "processDirect",
 };
 const int kWindowCount = (int)(sizeof(kWindows) / sizeof(kWindows[0]));
 
@@ -185,6 +187,7 @@ int main(int argc, char** argv) {
     signal(SIGABRT, onCrash);
 
     env = fakejni::env();
+    rpEnv = env;
 
     long checked[kWindowCount] = {0};
     long failed[kWindowCount] = {0};

@@ -265,6 +265,53 @@ void rp_functions(const char* textPtr, size_t len, FILE* out) {
         fprintf(out, "fn\tdetectWindowed\t%s\n", result.empty() ? "-" : rpEscape(result).c_str());
         fprintf(out, "fn\tdetectWindowed/log\t%s\n", log.empty() ? "-" : rpEscape(log).c_str());
     }
+
+    // 13. processDirect -- the record array the service actually reads (2026-12-25).
+    //
+    // WHY IT NEEDS ITS OWN WINDOW. chunksSpansFlat records the fold and the span
+    // triples for the chunks it is HANDED. processDirect builds the chunks itself
+    // from the utterance, decides which of them are detected, and writes the array
+    // the service reads: a count, then type / the retired kind field / language /
+    // text, and then the fold and the triples for a detected chunk. None of that
+    // was ever recorded, so a port of it had no oracle at all -- the same gap
+    // detectWindowed had.
+    //
+    // THE READING SETTINGS ARE SET FIRST, and that is not incidental. processDirect
+    // reads them and the recorder never sets them, so the default is detect=false:
+    // a window recorded without this would capture the segmenter's output only,
+    // never the span walk, and would look like a full record of a configuration the
+    // app never uses. Detection on, quick stops off, advanced detection on.
+    // The env recorder.cpp built and published: this file is part of the CORE
+    // translation unit, which has none of its own.
+    extern JNIEnv* rpEnv;
+    rpCurrentFunction = "processDirect";
+    {
+        jclass strClass = rpEnv->FindClass("java/lang/String");
+        jobjectArray jCodes = rpEnv->NewObjectArray(7, strClass, nullptr);
+        const char* codes[7] = {"en-IN", "hi-IN", "mix", "num", "punct", "emoji", "neutral"};
+        for (int i = 0; i < 7; i++) rpEnv->SetObjectArrayElement(jCodes, i, rpEnv->NewStringUTF(codes[i]));
+        jint vals[10] = {1, 1, 1, 1, 1, 3, 1, 0, 1, 0};
+        jintArray jVals = rpEnv->NewIntArray(10);
+        rpEnv->SetIntArrayRegion(jVals, 0, 10, vals);
+        Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setReadingSettings(rpEnv, nullptr, jCodes, jVals);
+
+        jstring jText = rpEnv->NewStringUTF(text.c_str());
+        jobjectArray records = Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_processDirect(rpEnv, nullptr, jText);
+        const jsize count = records ? rpEnv->GetArrayLength(records) : 0;
+        fprintf(out, "fn\tprocessDirect/count\t%d\n", (int)count);
+        for (jsize i = 0; i < count; i++) {
+            jstring one = (jstring)rpEnv->GetObjectArrayElement(records, i);
+            std::string field;
+            if (one) {
+                const jsize len = rpEnv->GetStringUTFLength(one);
+                std::vector<char> buf((size_t)len + 1, 0);
+                rpEnv->GetStringUTFRegion(one, 0, rpEnv->GetStringLength(one), buf.data());
+                field.assign(buf.data(), (size_t)len);
+            }
+            fprintf(out, "fn\tprocessDirect/%d\t%s\n", (int)i, rpEscape(field).c_str());
+        }
+        rpEnv->DeleteLocalRef(jText);
+    }
 }
 
 // The CLD2 answers this case asked for, deduplicated in first-use order: the

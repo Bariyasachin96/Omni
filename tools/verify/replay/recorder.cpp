@@ -100,12 +100,20 @@ void noteLanguage(int lang) {
 
 }  // namespace
 
+// THE JNIEnv THE CORE TRANSLATION UNIT CAN SEE (2026-12-25). expose.inc is
+// appended to the core copy, so it lives in the core's translation unit and has
+// no env of its own; processDirect takes a jstring, so the processDirect window
+// cannot be recorded without one. recorder.cpp is the only place that builds a
+// fake env, so it publishes it here.
+JNIEnv* rpEnv = nullptr;
+
 int main(int argc, char** argv) {
     if (argc != 3) {
         fprintf(stderr, "usage: recorder <cases.tsv> <header.txt> > corpus\n");
         return 2;
     }
     env = fakejni::env();
+    rpEnv = env;
 
     std::ifstream header(argv[2]);
     if (!header) { fprintf(stderr, "recorder: cannot read %s\n", argv[2]); return 2; }
