@@ -97,6 +97,11 @@ cd "$ROOT" || exit 2
 #            orphaned. A skip that prints green would be worse than either list: it would claim coverage.
 #   elsewhere voicecatalogue has its own workflow (it talks to the Hub for 193 files); registernatives and ttslatency
 #            are here for the same reason, each named above with the job that runs it.
+#   added 2026-12-25  logger, 11 s, green: the restored log switch, 22 checks on behaviour - no file when
+#            off, rotation at the cap, header first in every part, oldest-first Share, Copy's last-part
+#            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
+#            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
+#            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
 PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="registernatives ttslatency voicecatalogue"

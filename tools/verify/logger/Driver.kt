@@ -9,8 +9,9 @@ object FakeClock {
 }
 
 private var bad = 0
-private fun fail(m: String) { println("FAIL: " + m); bad++ }
-private fun ok(m: String) { println("ok   " + m) }
+private var checks = 0
+private fun fail(m: String) { println("FAIL: " + m); bad++; checks++ }
+private fun ok(m: String) { println("ok   " + m); checks++ }
 private fun expect(cond: Boolean, m: String) { if (cond) ok(m) else fail(m) }
 
 private val LINE = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[[DEWI]\] EasyVoice: .*""")
@@ -80,8 +81,12 @@ fun main(args: Array<String>) {
     val rotated = File(a, "logs/easy_voice.log.1")
     expect(current.exists(), "logging on writes easy_voice.log")
     expect(rotated.exists(), "the file rotated into easy_voice.log.1 at the cap")
-    val cur = current.readText().split("\n").filter { it.isNotEmpty() }
-    val rot = rotated.readText().split("\n").filter { it.isNotEmpty() }
+    // A MISSING PART IS A FAILED CHECK, NOT A CRASH (2026-12-25). These reads were unconditional, so
+    // a logger that stopped rotating threw out of main and the run ended with a stack trace and no
+    // verdict - which reads like a broken harness rather than a broken logger. The EV_NEG=bigcap
+    // control found it: with the cap raised nothing rotates and the old code died on the .1 read.
+    val cur = if (current.exists()) current.readText().split("\n").filter { it.isNotEmpty() } else emptyList()
+    val rot = if (rotated.exists()) rotated.readText().split("\n").filter { it.isNotEmpty() } else emptyList()
     expect(cur.size >= 2 && cur[0].startsWith(HEAD), "the current file starts with the header line")
     expect(cur.size >= 2 && cur[1].startsWith(HEAD2), "the header's second line says what the order is")
     expect(rot.size >= 2 && rot[0].startsWith(HEAD), "a rotated part starts with the same header")
@@ -111,7 +116,7 @@ fun main(args: Array<String>) {
     new.EasyVoiceLogger.setLoggingEnabled(true)
     new.EasyVoiceLogger.debug("EasyVoice") { "after clear" }
     new.EasyVoiceLogger.setLoggingEnabled(false)
-    val after = current.readText().split("\n").filter { it.isNotEmpty() }
+    val after = if (current.exists()) current.readText().split("\n").filter { it.isNotEmpty() } else emptyList()
     expect(after.isNotEmpty() && after[0].startsWith(HEAD), "a log written after Clear starts with the header again")
 
     // ---- 6. SHAPE: characters, words, script - and never the words ----
@@ -140,7 +145,14 @@ fun main(args: Array<String>) {
     // ---- THE SAMPLE THE OWNER'S LOG WILL LOOK LIKE ----
     writeSample(sampleDir)
 
-    println(if (bad == 0) "ok   logger" else "FAIL logger: $bad checks")
+    // A VERDICT LINE, BECAUSE THE GATE READS THIS AND NOTHING ELSE (2026-12-25). This harness
+    // printed "ok   logger" and exited 0, and tools/ci/harness-run.sh treats a run that exits 0
+    // without a HARNESS VERDICT line as a RED - rightly: an exit code is not a measurement, and
+    // a number nobody can quote is a number nobody can hold to account. So it was red on every
+    // run while every one of its checks passed, which is the shape of a red that stops being read.
+    // The count is printed with the verdict so the figure can move down as well as up.
+    if (bad == 0) println("HARNESS VERDICT: PASS logger checks=$checks fails=0")
+    else println("HARNESS VERDICT: FAIL logger checks=$checks fails=$bad")
     kotlin.system.exitProcess(if (bad == 0) 0 else 1)
 }
 

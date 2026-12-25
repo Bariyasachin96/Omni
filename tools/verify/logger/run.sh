@@ -30,6 +30,15 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 [ -x "$KOTLINC" ] || { echo "no kotlinc at $KOTLINC (set KOTLINC)"; exit 1; }
 CAP=${EV_LOG_CAP:-4096}
+# A CONTROL THAT BREAKS THE LOGGER, NOT ONE THAT BREAKS THE CHECK (2026-12-25). A harness whose
+# checks can only pass proves nothing, so this one has to be shown still able to fail. EV_NEG=bigcap
+# raises the size cap until nothing can rotate: the rotation, the cap and the "oldest first" join
+# all stop being true of the program, and the run must come back FAIL. It changes the program the
+# checks run against, not the checks themselves.
+if [ "${EV_NEG:-}" = "bigcap" ]; then
+  CAP=100000000
+  echo "EV_NEG=bigcap: cap raised to $CAP so nothing rotates; this run must FAIL"
+fi
 # Android's android.icu.* IS ICU4J repackaged, so the logger's android.icu.text.SimpleDateFormat
 # runs here as com.ibm.icu (2026-11-06).
 ICU_V=79.1; ICU="$ROOT/tools/.cache/icu4j-$ICU_V.jar"
@@ -49,6 +58,9 @@ grep -q "FakeClock.nowMillis" "$WORK/src/New.kt" || { echo "the clock substituti
 cp "$HERE"/Driver.kt "$HERE"/Stubs.kt "$HERE"/Context.kt "$HERE"/Os.kt "$WORK/src/"
 "$KOTLINC" -nowarn -cp "$ICU:$OKIO" "$WORK"/src/*.kt -include-runtime -d "$WORK/logger.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/logger.jar" ] || { echo "did not compile"; exit 1; }
+# COMPILE ONLY: BUILD AND STOP (tools/ci/harness-compile.sh). Every other harness carries this
+# guard, and this one had it added when it joined the push list: a harness that ignores the flag turns a
+# compile gate into a run.
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && { echo "compile only: built $WORK/logger.jar"; exit 0; }
 java -cp "$WORK/logger.jar:$ICU:$OKIO" DriverKt "$WORK/out" "$WORK/sample"
 # The sample the owner's log will look like, left beside the run for a person to read
