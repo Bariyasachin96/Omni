@@ -22,6 +22,16 @@ def sources(cpp_dir):
     # join below cannot glue the tree onto itself.
     cpp_dir = os.path.abspath(cpp_dir)
     text = open(os.path.join(cpp_dir, 'CMakeLists.txt'), encoding='utf-8').read()
+    # CMake comments are dropped FIRST, and that is not tidiness (2026-12-25).
+    # The list below is read by taking the text from add_library( to the first
+    # ')' - and a comment inside the list that contains a ')' ends it early. It
+    # happened: the bridge's entry in the list carries a note quoting the owner
+    # with "(owner," in it, and this function then returned ONE source,
+    # tts_engine_core.cpp, so the registernatives harness linked a library with
+    # no CLD2 in it and died on "undefined symbol: CLD2::LanguageCode". A parser
+    # that a comment can truncate is a parser that reports the tree is smaller
+    # than it is, which is the one thing a source list must never do.
+    text = re.sub(r'(?m)#.*$', '', text)
     body = text[text.index('add_library('):]
     body = body[:body.index(')')]
     variables = {

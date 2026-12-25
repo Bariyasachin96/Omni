@@ -13,6 +13,16 @@
 #include <vector>
 #include "compact_lang_det.h"
 #include "encodings.h"
+// DetectLanguageSummaryV2 IS NOT IN THE PUBLIC HEADER, and this file did not
+// compile until 2026-12-25 because of it: "no member named
+// 'DetectLanguageSummaryV2' in namespace 'CLD2'; did you mean
+// 'DetectLanguageSummary'?", then "too many arguments to function call,
+// expected 7, have 13". It is declared in the internal implementation header,
+// which is the same one the core includes for the same call
+// (tts_engine_core.cpp's include block). The public header alone is enough for
+// ExtDetectLanguageSummary, LanguageCode and GetLanguageFromName; the window
+// call needs this one.
+#include "compact_lang_det_impl.h"
 
 static jintArray newIntArray(JNIEnv* env, const int* values, int n) {
     jintArray arr = env->NewIntArray(n);
