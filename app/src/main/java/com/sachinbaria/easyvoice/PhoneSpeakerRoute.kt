@@ -210,9 +210,18 @@ object PhoneSpeakerRoute {
     // the screen reader talks; Android 16 numbers them by their fixed ids, media 0
     // and accessibility 7, so the screen reader follows media to Bluetooth while
     // media plays. No app chooses another app's output, so no request changes that.
-    private fun mediaPlaying(am: AudioManager): Boolean = am.activePlaybackConfigurations.any {
-        val usage = it.audioAttributes.usage
-        usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
+    // THE FLOOR IS 24 AND THIS API IS 26 (2026-12-25). getActivePlaybackConfigurations and
+    // AudioPlaybackConfiguration#getAudioAttributes both arrived in O, and this file compiles against a
+    // minSdk of 24, so the call is annotated AND guarded: on a 24 or 25 device the answer is "no" rather
+    // than a NoSuchMethodError inside a log line. Lint's NewApi (warningsAsErrors) is what caught it, in
+    // the accessibility job, on the first build this branch ever ran.
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun mediaPlaying(am: AudioManager): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return am.activePlaybackConfigurations.any {
+            val usage = it.audioAttributes.usage
+            usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
+        }
     }
     // Someone talking: a voice-communication player, or a recording for one.
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)

@@ -1,5 +1,7 @@
 package com.sachinbaria.easyvoice
 
+import android.annotation.SuppressLint
+
 // CLD2, called from Kotlin. This is the whole native surface the detector needs:
 // bytes in, numbers out. See app/src/main/cpp/bridge/cld2_bridge.cpp.
 internal object Cld2Bridge {
@@ -44,6 +46,12 @@ internal object Cld2Bridge {
         synchronized(this) {
             if (loaded) return true
             val path = System.getProperty("ev.cld2")
+            // THE PROPERTY PATH IS DELIBERATE AND STAYS (2026-12-25). System.load of an absolute path is
+            // how a harness points the bridge at the library it just built (tools/verify/*/run.sh set
+            // ev.cld2); production never sets it and takes loadLibrary below. Lint's
+            // UnsafeDynamicallyLoadedCode is asking for a reason, and this is it, so it is suppressed with
+            // the reason written down rather than the load being removed.
+            @SuppressLint("UnsafeDynamicallyLoadedCode")
             loaded = try {
                 if (path != null) System.load(path) else System.loadLibrary("easyvoice")
                 true
