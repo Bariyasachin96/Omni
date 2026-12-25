@@ -4,8 +4,10 @@
 # is, and nothing is tried a third time. espeakunpack lifts the two halves but not this function, because it is a
 # suspend function that posts to eSpeak's own Handler - so the rule was measured by nothing until this harness.
 #
-#   run.sh            four cases, ALL PASS
-#   EV_NEG=noretry    the retry removed; the SOURCES_GONE case must then fail
+#   run.sh              six cases, ALL PASS
+#   EV_NEG=noretry      the retry removed; the two SOURCES_GONE cases must then fail
+#   EV_NEG=cancelreason the first fetch's cancel turned into a reason; its case must fail
+#   EV_NEG=cancelagain  the re-fetch's cancel turned into a reason; its case must fail
 #   EV_COMPILE_ONLY=1 build the harness and stop, for the compile gate
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

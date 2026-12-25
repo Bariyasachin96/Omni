@@ -49,7 +49,14 @@ FAKES = '''
     // eSpeak's Handler, replaced by a thread: post() must NOT run the lambda inline, or the retry would look
     // synchronous and this harness would prove a shape the app does not have.
     val synthHandler = ThreadedHandler()
-    private fun fetchLanguages(ctx: Any, espeakVoice: String): Setup? { fetched.incrementAndGet(); return null }
+    // What the fetch does, in order: null answers, a Throwable throws. A cancel is scripted here because it is the
+    // one path where "no retry" and "no answer" look identical from outside - the case has to be able to ask for it.
+    var fetchScript: List<Throwable?> = emptyList()
+    private fun fetchLanguages(ctx: Any, espeakVoice: String): Setup? {
+        val i = fetched.getAndIncrement()
+        fetchScript.getOrNull(i)?.let { throw it }
+        return null
+    }
     private fun ensureLanguage(ctx: Any, espeakVoice: String): Setup? {
         val i = compiled.getAndIncrement()
         return script.getOrNull(i)
@@ -64,6 +71,16 @@ if neg == "noretry":
     if call not in lifted:
         sys.exit("awaitlang: EV_NEG=noretry found no retry decision to remove - the guard moved again")
     lifted = lifted.replace(call, "return answer")
+elif neg in ("cancelreason", "cancelagain"):
+    # THE CANCELLATION CASES' OWN NEGATIVES: turn one of the two rethrows into a reason, and the case that says a
+    # cancel is rethrown must then fail. Which one is named, because the first fetch and the re-fetch are different
+    # lines and a mutation that moved to the wrong one would prove the wrong case.
+    spans = [m for m in re.finditer(r"catch \(ex: CancellationException\) \{.*?throw ex", lifted, re.S)]
+    if len(spans) != 2:
+        sys.exit("awaitlang: EV_NEG=" + neg + " found " + str(len(spans)) + " CancellationException rethrows, want 2")
+    m = spans[0] if neg == "cancelreason" else spans[1]
+    at = m.end() - len("throw ex")
+    lifted = lifted[:at] + "Setup(SetupFailure.CATALOGUE)" + lifted[at + len("throw ex"):]
 elif neg:
     sys.exit("awaitlang: unknown EV_NEG " + neg)
 
