@@ -209,29 +209,47 @@ each harness lifts real app files and builds them, so an unresolved name is repo
 file that lost its declaration rather than as a class name in a CI log a cycle later. The app
 compile is the last word, not the first check.
 
+## A harness that builds or lifts the app inherits every app change (2026-12-25)
+
+A harness that compiles or lifts app sources is red for every change the app makes to them, and almost
+none of those reds are the app. In one day: the JNI bridge arrived and cld2tables stopped on a missing
+jni.h; the same arrival truncated sources.py's source list to one file; the mediaPlaying guard reached for
+a version constant the stand-in did not carry; the split load's two threads landed in a recorder that was
+not thread-safe; Detection.kt arrived and selfcheck's file list did not carry it. Every one of those read
+as a red about the app and every one was the harness.
+
+The defence is not a checklist of app files - a checklist is a list that falls out of date, and this is the
+same lesson as the one below. The defence is that a harness's failure NAMES WHICH SIDE IT IS ON: a compile
+error in a lifted file is the stand-in or the file list, a CANNOT SEE line is the harness, and a figure that
+moved is the one case where the app is the answer. Write the failure so that the side is readable from the
+annotation, because the person reading it has one line.
+
+## A note about a list must never live inside the list (2026-12-25)
+
+Twice in one day a comment changed what a parser saw, in two different languages.
+
+sources.py read the app's `add_library(easyvoice ...)` up to the first `)`, and a note written beside the
+bridge's entry quoted the owner with "(owner," in it - so the list ended inside the quotation and returned
+ONE source out of twenty-six. The harness then linked a library with no CLD2 in it and reported an undefined
+symbol, which read as a bridge defect.
+
+Then the first fix for selfcheck put its explanation INSIDE the kotlinc file list, and a `#` line inside a
+backslash-continued command ENDS the command: every file after it was dropped and the compiler blamed a file
+that had nothing to do with the change.
+
+A note about a list belongs above it or below it, never in it, because the parser cannot tell a note from a
+member. Both of these were found by reading the error rather than the code, which is the only reason they
+were found at all.
+
 ## A red nobody can diagnose costs what no red costs, minus the trust (2026-12-25)
 
 CANNOT SEE, or no verdict line at all, means the harness measured NOTHING - and that is a fault in the
-harness, never a finding about the app. Every red chased on 2026-12-25 was that sentence: selfcheck exiting
-zero with no verdict line, speakpipe's oracle breaking silently when a log line changed, the logger harness
-that no job ran, registernatives with its reason sitting unread in the log, cld2tables failing on an include
-path it was missing. Read a harness red as a question about the instrument first, and about the app second.
-
-THE PATTERN, WHICH IS WORTH MORE THAN ANY ONE OF THOSE REDS (2026-12-25). A harness that compiles or lifts the
-app's own sources inherits every app change as a possible false red, and the defence is that its failure names
-WHICH SIDE it is on: the harness's own recorder, or the app's code. Today's examples are the JNI bridge arriving
-(`tools/verify/latency/sources.py` reads the app's CMakeLists), the `mediaPlaying` guard's new constant, the
-split-load's threading, and the windowed driver's `Detection.kt`, which selfcheck's source list did not carry.
-The list is an illustration and will grow; the property is the point, and it is what to require when a harness is
-written, not the absence of reds.
-
-AND ITS SHARPER FORM, because two of those were one defect wearing different clothes: A COMMENT THAT CHANGES WHAT
-THE PARSER SEES. The CMake comment beside the bridge ended `sources.py`'s source list at its first ')', so the
-registernatives harness linked a library with no CLD2 in it. The same day, a '#' line placed inside a
-backslash-continued kotlinc file list ended the COMMAND, so every file after it was dropped and the compiler
-blamed a class that had nothing to do with the change. A comment is text to a reader and code to a parser. When a
-note goes inside a list, a command or a block that something else parses, the question is not whether it reads
-well but whether the parser still sees the whole thing.
+harness, never a finding about the app. The reds of 2026-12-25 that read like findings about the app were
+this sentence in different clothes: selfcheck exiting zero with no verdict line, speakpipe's oracle breaking
+silently when a log line changed, the logger harness that no job ran, registernatives with its reason
+sitting unread in the log, cld2tables stopping on an include path it was missing. Those are examples and not
+a set - a fourth arrived before this paragraph was a day old - and the rule they are examples of is the one
+that does not go stale: read a harness red as a question about the instrument first, and about the app second.
 
 Two rules came out of one red, and the first of them is why the second was findable at all.
 
