@@ -142,3 +142,8 @@ sortkeys	differ	up	0	ci-health	cases where the library's order differs from the 
 # runs were resolved - and differ is quality, red at any number. EV_NEG=nomemo moves differ alone (50000).
 runlang	cases	down	100000	ci-health	random detected-run lists resolved through the real language path	a fall means it resolved fewer runs than it claims
 runlang	differ	up	0	ci-health	cases where the new answer differs from the old code, or the memoised path from the no-memo one	nothing - a difference is red at any number, and EV_NEG=nomemo is what keeps this figure honest
+# voicelist, measured on this tree 2026-12-25 (its own walk: 14484980 cases). cases is coverage - a fall means fewer lists were
+# walked - and differ is quality, red at any number. Its negative is gen.py's existing EV_NEG=lastwins, which keeps the LAST
+# entry for a package and locale instead of the first: that is the rule this harness exists for.
+voicelist	cases	down	14484980	ci-health	voice lists walked and their first-of-package-locale answered	a fall means fewer lists were walked than it claims
+voicelist	differ	up	0	ci-health	cases where the first of a package and locale differs from the pinned ref	nothing - a difference is red at any number, and EV_NEG=lastwins is what keeps this figure honest
