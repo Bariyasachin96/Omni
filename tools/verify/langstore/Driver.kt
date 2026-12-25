@@ -274,7 +274,7 @@ fun main() {
     // figures are quality, red at any number.
     println("HARNESS VERDICT: " + (if (bad == 0 && portFeeds > 0) "PASS" else "FAIL") + " langstore cases=$cases utterances=$utterances" +
         " differ=$bad idxchecks=$idxChecks idxdiffer=$idxBad apputts=$appUtterances appdiffer=$appBad offsends=$offSends" +
-        " portfeeds=$portFeeds")
+        " portfeeds=$portFeeds calls reached the port feed (the setters are no-ops here; setters measures what they do)")
     // THREE COUNTERS WERE PRINTED AND ONLY ONE OF THEM FAILED THE RUN (2026-12-25). idxBad and appBad are counted and printed
     // on their own lines, and the exit code only ever looked at bad - so a run with 293577 index differences and bad at 0 would
     // have exited 0 and read as a pass. EV_NEG=noinvalidate does exactly that: differ=6 but idxdiffer=293577. All three are 0 on
