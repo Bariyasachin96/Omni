@@ -51,7 +51,11 @@ echo "1/2  compiling the port's window (kotlinc)"
 # THE COMPILE'S OWN STATUS DECIDES. A harness that pipes kotlinc through
 # "| grep -v warning || true" reports a build it never made, which is the class
 # of green tools/ci/harness-compile.sh exists to stop.
-"$KOTLINC" -nowarn -include-runtime -d "$WORK/port.jar" \
+# -Werror, NOT -nowarn. -nowarn hid exactly the warning that broke the app build
+# (51720967115): ULongArray is still experimental, kotlinc only warns about it,
+# and the app's own -Werror made it fatal. A harness that silences warnings
+# cannot report the tree it compiled.
+"$KOTLINC" -Werror -include-runtime -d "$WORK/port.jar" \
     "$APP/UnicodeData.kt" \
     "$SPANS" \
     "$APP/MixChunker.kt" \

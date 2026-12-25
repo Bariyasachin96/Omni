@@ -75,6 +75,11 @@ internal object SharedSentences {
 
     private class Pick(val at: Int, val top: Boolean)
 
+    // ULongArray IS STILL EXPERIMENTAL (unsigned ARRAYS are, though ULong itself
+    // has been stable since Kotlin 1.5), so the two masks below need the opt-in.
+    // The annotation sits on this function and not on the file because these are
+    // the only two declarations that need it.
+    @OptIn(ExperimentalUnsignedTypes::class)
     fun name(
         texts: MutableList<SpanText>,
         s: Int,
