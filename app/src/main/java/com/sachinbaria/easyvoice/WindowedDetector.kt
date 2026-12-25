@@ -16,7 +16,7 @@ package com.sachinbaria.easyvoice
 // in the log line detectWindowed keeps.
 internal object WindowedDetector {
 
-    fun detectWindowLang(utf8: ByteArray, detector: Detector = Detectors.cld2): String {
+    fun detectWindowLang(utf8: ByteArray, detector: Detector): String {
         val bytes = SpanNamer.clean(utf8, utf8.size)
         // NO ANSWER IS A FAILURE, not a default: the core always has CLD2 in
         // process, so a null here means the port asked something the core never

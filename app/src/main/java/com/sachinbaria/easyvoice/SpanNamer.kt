@@ -29,7 +29,7 @@ internal object SpanNamer {
         text: CharSequence,
         run: ScriptRun,
         hints: HintState,
-        detector: Detector = Detectors.cld2,
+        detector: Detector,
     ): String {
         val script = run.script
         if (script == 0) {
@@ -161,7 +161,7 @@ internal object SpanNamer {
     //
     // The shared branch is SharedSentences.name: over every text of the
     // utterance together, sentence by sentence.
-    fun nameSpanTexts(texts: MutableList<SpanText>, hints: HintState, detector: Detector = Detectors.cld2) {
+    fun nameSpanTexts(texts: MutableList<SpanText>, hints: HintState, detector: Detector) {
         val slotLangs = Array(7) { emptyList<String>() }
         for (s in 1..6) slotLangs[s] = slotLanguages(s, hints.codes)
         for (t in texts) {
@@ -183,7 +183,7 @@ internal object SpanNamer {
         text: CharSequence,
         hints: HintState,
         blankWhole: Boolean = false,
-        detector: Detector = Detectors.cld2,
+        detector: Detector,
     ): List<String> {
         val t = SpanText(text)
         t.named = true
@@ -203,7 +203,7 @@ internal object SpanNamer {
         alreadyFolded: Boolean,
         forRecord: Boolean,
         hints: HintState,
-        detector: Detector = Detectors.cld2,
+        detector: Detector,
     ): List<String> {
         val fold = !alreadyFolded && FancyFold.needs(text)
         val folded = if (fold) FancyFold.normalize(text) else text
@@ -235,7 +235,7 @@ internal object SpanNamer {
         chunks: List<ChunkResult>,
         singleStops: Boolean,
         hints: HintState,
-        detector: Detector = Detectors.cld2,
+        detector: Detector,
     ): List<List<String>> {
         val out = ArrayList<ArrayList<String>>(chunks.size)
         for (i in chunks.indices) out.add(ArrayList())
