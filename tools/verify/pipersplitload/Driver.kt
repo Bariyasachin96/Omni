@@ -14,12 +14,15 @@ class Loaded(val key: String, val config: Config, val single: OrtSession?, val e
 object Factory {
     @Volatile var encoder: (() -> OrtSession)? = null
     @Volatile var decoder: (() -> OrtSession)? = null
-    // TWO THREADS APPEND HERE (2026-12-25). The lifted block starts both loads on
-    // its own pool, so two createSession calls add at once; a plain ArrayList can
-    // lose one, and then "1 both sessions made" fails while "1 the pair is
-    // returned" passes over the same two objects. Measured: 2 red runs in 140.
-    // Copy-on-write, not synchronizedList: check 4 iterates this list while the
-    // thread it interrupted may still append.
+    // THREAD-SAFE, BECAUSE THE THING IT RECORDS IS TWO-THREADED (2026-12-25). The lifted split branch creates
+    // the encoder and the decoder session on two threads of a pool of two (PiperEngine's supplyAsync pair), and
+    // both arrive here through createSession. A plain ArrayList.add from two threads loses an entry - measured on
+    // this box at 291 to 346 losses in 20000 two-thread adds, about 1.5% - and check 1 reads made.size, so the
+    // harness failed roughly one run in seventy with "1 both sessions made" while "1 the pair is returned" passed
+    // in the same case. That pair of results is the tell: both sessions existed and were returned, and only the
+    // recorder had lost one. It read on a runner as a red about the app. CopyOnWriteArrayList loses none of
+    // 60000 adds across three runs of the same measurement, and every use here (add, size, filter, clear) is an
+    // operation it carries.
     val made = java.util.concurrent.CopyOnWriteArrayList<OrtSession>()
     fun reset(e: () -> OrtSession, d: () -> OrtSession) { encoder = e; decoder = d; made.clear() }
 }
