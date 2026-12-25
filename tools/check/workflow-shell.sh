@@ -92,5 +92,37 @@ for f in "$WORK"/*.bash.sh "$WORK"/*.dash.sh; do
   fi
 done
 
+# AND THE EMULATOR ACTION DOES NOT GIVE THE SCRIPT ONE SHELL AT ALL (2026-12-25).
+# reactivecircus/android-emulator-runner runs its `script:` input LINE BY LINE, each line in a
+# shell of its own - so a backslash continuation is valid bash, valid to every check above, and
+# arrives there as a literal "\" followed by the next line as a command. The first version of
+# the accessibility filter did exactly that and the job died in 14 seconds with
+#     Task '\' not found in root project 'EasyVoice'
+# which is a red that names Gradle for a fault in a YAML block. So: no continuations and no
+# heredocs in any script an emulator step runs, in ANY workflow - this half reads all of them,
+# because the rule belongs to the action rather than to build.yml.
+python3 - .github/workflows <<'EMUSCAN'
+import sys, glob, yaml
+bad = 0
+for path in sorted(glob.glob(sys.argv[1] + '/*.yml')):
+    doc = yaml.safe_load(open(path)) or {}
+    for jobname, job in (doc.get('jobs') or {}).items():
+        for step in (job.get('steps') or []):
+            if 'android-emulator-runner' not in str(step.get('uses', '')):
+                continue
+            body = str((step.get('with') or {}).get('script', step.get('run', '')))
+            for i, line in enumerate(body.splitlines(), 1):
+                s = line.rstrip()
+                if s.endswith('\\'):
+                    print('  FAIL  %s / %s: line %d ends with a backslash, and this action runs each line in its own shell' % (path, step.get('name', '?'), i))
+                    bad = 1
+                if '<<' in s and '<<<' not in s:
+                    print('  FAIL  %s / %s: line %d has a heredoc, which needs one shell' % (path, step.get('name', '?'), i))
+                    bad = 1
+print('  ok    emulator scripts: no continuations, no heredocs' if not bad else '  a script the emulator action runs needs more than one shell')
+sys.exit(1 if bad else 0)
+EMUSCAN
+[ $? = 0 ] || fail=1
+
 [ "$fail" = 0 ] && echo "EVERY FRAGMENT PARSES IN ITS OWN SHELL" || echo "A WORKFLOW SHELL FRAGMENT DOES NOT PARSE"
 exit $fail
