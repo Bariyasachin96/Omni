@@ -41,6 +41,30 @@ if pushlog | grep -qE '! \[rejected\]|failed to push some refs|remote: error: GH
   exit 0
 fi
 
+# A HARNESS STATED ITS OWN VERDICT (2026-12-25). Every harness in tools/verify ends on a line beginning
+# "HARNESS VERDICT:", and until now this classifier had no rule for it - so a step that runs a harness and
+# fails got "UNCLASSIFIED. tools/ci/why-failed.sh does not recognise this one" as its annotation while the
+# harness's own words sat in the log. That is the defect 212 fixed one layer in (a verdict that could not be
+# read) and the one the integrator fixed a layer out for registernatives (a step that threw its harness's
+# lines away). The rule belongs HERE rather than in each step, because a step is where it will be forgotten:
+# build.yml runs smartnumber and segmenter directly, voice-catalogue.yml runs voicecatalogue, and any step
+# added tomorrow runs a harness too.
+#
+# IT NEEDS THE HARNESS'S OUTPUT TO REACH THIS LOG. A step that runs a harness should tee it, the way the
+# registernatives step now does: `bash tools/verify/<h>/run.sh 2>&1 | tee "$EV_STEP_LOG"`. Reading $LOG
+# alone is not enough - the Gradle log carries no harness lines.
+if pushlog | grep -q '^HARNESS VERDICT:'; then
+  verdict=$(pushlog | grep -m1 '^HARNESS VERDICT:')
+  cases=$(pushlog | grep -m1 '^HARNESS CASES:' || true)
+  say "A HARNESS FAILED, and the line below is its own. Read the figures against
+  tools/ci/harness-baselines.tsv: a figure above its row (or below, for a coverage row) is the red, and the
+  runner names which one moved. A harness that says CANNOT SEE, or that has no verdict line at all, measured
+  NOTHING - that is a fault in the harness, not a finding about the app."
+  printf '%s\n' "$verdict"
+  [ -z "$cases" ] || printf '%s\n' "$cases"
+  exit 0
+fi
+
 if [ ! -s "$LOG" ]; then
   say "GRADLE NEVER RAN. The failure is BEFORE it -- a setup step, the shell that
   runs the emulator action's script, the SDK install, or the emulator itself.
