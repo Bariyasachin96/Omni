@@ -27,10 +27,10 @@ import java.util.concurrent.TimeUnit
 //
 // WHAT IT ASSERTS, and it is the whole point: three lines - "PORT processDirect
 // answered", "PORT detectWindowOrSpans answered", "PORT nativeFoldAndDetect answered" -
-// each with "(fallbacks so far: 0)", and NO "PORT FALLBACK" line. Before those, each of
-// the four reads is spoken until its OWN call line is in the log (the dual read's is
-// attributed by mode, since processDirect is also the mixed read's entry point); a read
-// whose line never appears fails on the three lines below, with the entry point named. It asserts on the log
+// and NO "PORT FALLBACK" line. Before those, each of the four reads is spoken until its
+// OWN call line is in the log (the dual read's is attributed by mode, since processDirect
+// is also the mixed read's entry point); a read whose line never appears fails on the
+// three lines below, with the entry point named. It asserts on the log
 // text rather than on a counter the test can read directly, because the log is the
 // channel a person reads; a test that reads a different channel proves a different
 // thing. A missing line fails with the name of the entry point that was not reached,
@@ -158,9 +158,11 @@ class PortWiringTest {
                     "\"PORT $what answered\" line",
                 log.contains("PORT $what answered"))
         }
+        // THE "(fallbacks so far: N)" ASSERTION IS GONE WITH THE FALLBACK ITSELF (2026-12-25). The app
+        // no longer declares the native entry points, so there is nothing for the port to fall back to
+        // and nothing to count. What stays is the line that would notice a native path put back without
+        // anyone saying so.
         assertTrue("a native call answered instead of the port: the log has a PORT FALLBACK line",
             !log.contains("PORT FALLBACK"))
-        assertTrue("a fallback was counted even though no line was written",
-            log.contains("(fallbacks so far: 0)"))
     }
 }

@@ -243,3 +243,39 @@ session's log - "PORT processDirect answered", "PORT detectWindowOrSpans answere
 ("Dual mode" appears zero times), and Mixed mode reaches `records()` only for a span
 with no language, which that text did not have. So the removal is held, and nobody
 should read that log as a pass.
+
+**Later the same evening: the third line arrived, and the removal split in two.**
+The port-wiring gate (run 51789079625 on 29a907a6, artifact 17850286713) produced all
+three "PORT … answered" lines on an emulator, in the order the test drives them, with
+"PORT FALLBACK" at zero and `OK (1 test)` in the instrumentation log. What it cannot do
+is say WHICH read produced which line, because logcat carries INFO lines only - so the
+per-call line now carries the reading mode, the test copies EasyVoiceLogger's file to the
+app's external files dir before it asserts, and the gate pulls that file into the
+artifact. That is the attribution the paragraph above asks for.
+
+The removal then turned out to be two changes, and the seam went first (2026-12-25):
+the three `@JvmStatic` externals, the five lambdas, PortDirect's `native` parameters and
+its fallback and counter are gone, so the app names no native detector at all. The four
+harness stubs stay and take no lambda: they answer with the probe's recorded answer, which
+is what the lambda used to hand back, and the counters still print so a harness still says
+whether the seam was reached.
+
+**The C++ bodies are still compiled, and the reason is measured.** Eight harnesses link
+those three JNI symbols BY NAME and fail at link the moment the definitions go:
+`allscripts`, `autottslog`, `corebytes`, `devanagari`, `latency`, `oldnew`, `readers`
+(through `oldnew`'s probe output) and `replay` - all eight in `harness-run.sh`'s PUSH_SET,
+with baselines on `oldnew` (104,640 cases, differ 2854) and `readers` (188,376 readings).
+Two of them are DIFFERENTIAL harnesses: they compare the C++ against the Kotlin, and they
+are the only thing that can catch the port drifting from the original. `portreplay` holds
+the same comparison at 1,752 recorded cases, so deleting the C++ tonight would shrink the
+differential proof by two orders of magnitude in the commit that makes the Kotlin the only
+implementation - the same mistake as building a gate after the code it judges, pointed the
+other way.
+
+So the order is: the seam (done), then recording the differential corpus at full width
+while the C++ still exists, then the deletion in the commit that retires the harnesses that
+measure it, written by the owner of `tools/verify`. **The corpus and
+`replay/stub/RecordedCld2.kt` survive whatever happens to `replay`**: `portreplay` reads
+both, so the record has to outlive the harness that recorded it - and the recording must be
+readable by the Kotlin side after the C++ is gone, or it is a dependency with a nicer name
+rather than a record.

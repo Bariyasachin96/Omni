@@ -3811,9 +3811,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // for it would let the logging setting change what the detector RETURNS - the one
             // thing this restore must not do. False is exactly what the app passed before the
             // restore, so a logged run stays the same program as a shipped one.
-            val out = PortDirect.windowed(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick) {
-                detectWindowOrSpans(text, latinFallback, nonLatinFallback, disableAdvancedFlag, false, quick)
-            }
+            val out = PortDirect.windowed(text, latinFallback, nonLatinFallback, disableAdvancedFlag, quick)
             val head = out[0]
             // THE MARKER AND ITS LINES ARE GONE WITH wantLog (2026-12-25). The core appends its
             // own log text after a \u0001 marker only when wantLog is true, and it is false now,
@@ -4050,7 +4048,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // Answering the folded text alone -- the first version -- gave the mix and
     // multilingual loops no span at all, and that chunk was never spoken.
     private fun foldAndDetect(text: String): Array<String> =
-        try { PortDirect.foldAndSpans(text, quickCharacterFlag) { nativeFoldAndDetect(text, quickCharacterFlag) } } catch (ex: Throwable) {
+        try { PortDirect.foldAndSpans(text, quickCharacterFlag) } catch (ex: Throwable) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "nativeFoldAndDetect failed: $ex")
             if (text.isEmpty()) arrayOf(text)
             else arrayOf(text, "un", if (UnicodeTables.isLatinCommonInherited(text.codePointAt(0))) "1" else "0", text)
@@ -4742,7 +4740,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         val resolved = if (hasEngineForLang(spanLang)) spanLang else autoModeF
                         joiner.separate(TextChunk(spanChunk.text, resolved))
                     } else {
-                        val chunkOutput = PortDirect.records(spanChunk.text) { processDirect(it) }
+                        val chunkOutput = PortDirect.records(spanChunk.text)
                         forEachRecord(chunkOutput) { at, n ->
                             if (n >= 4) {
                                 // AutoTTS branches on the type d0.t RESOLVED, never on what
@@ -4799,7 +4797,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (spanLang.isNotEmpty() && hasEngineForLang(spanLang)) {
                         joiner.separate(TextChunk(spanChunk.text, spanLang))
                     } else {
-                        val chunkOutput = PortDirect.records(spanChunk.text) { processDirect(it) }
+                        val chunkOutput = PortDirect.records(spanChunk.text)
                         forEachRecord(chunkOutput) { at, n ->
                             if (n < 4) return@forEachRecord
                             // Same branch as mixed above, and for the same reason.
@@ -4834,7 +4832,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 run {
                     EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Dual mode" }
                     tellCoreReading(latinFallback, nonLatinFallback, "dual", requestedLang, detect = false, singleStops = false)
-                    val chunkOutput = PortDirect.records(trimmedText) { processDirect(it) }
+                    val chunkOutput = PortDirect.records(trimmedText)
                     forEachRecord(chunkOutput) { at, n ->
                         if (n == 4) {
                             val resolved = normalizeLangCode(chunkOutput[at + 2])
@@ -6917,16 +6915,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // smartNumber, smartNumberGroupSize, neutralType,
         // disableAdvancedDetection, detect, singleStops (booleans 0/1).
         @JvmStatic external fun setReadingSettings(codes: Array<String>, values: IntArray)
-        @JvmStatic external fun processDirect(text: String): Array<String>
-        // clsCLD2.b's fold, then the span detector, in one call.
-        @JvmStatic external fun nativeFoldAndDetect(text: String, singleStops: Boolean): Array<String>
+        // processDirect, nativeFoldAndDetect AND detectWindowOrSpans ARE NO LONGER DECLARED
+        // HERE (2026-12-25). The app reads through PortDirect, in Kotlin, and naming the
+        // native entry points was the last thing that made the C++ the app's detector. The
+        // C++ bodies are still compiled, because eight harnesses in tools/verify link those
+        // three symbols by name - that deletion is its own change, with the retirement of
+        // those harnesses in it. Nothing below this line calls them.
         @JvmStatic external fun setIsoMap(iso2: Array<String>, iso3: Array<String>)
         @JvmStatic external fun setLanguageHints(langs: Array<String>)
         @JvmStatic external fun setDetectSets(detectOkIso3: Array<String>, enabledLangs: Array<String>)
-        // clsCLD2.d's windowed detect and, only when it answers unknown, the fold
-        // and spans clsCLD2.f weighs up -- one crossing (owner, 2026-10-01).
-        @JvmStatic external fun detectWindowOrSpans(text: String, latinFallback: String, nonLatinFallback: String,
-            disableAdvancedDetection: Boolean, wantLog: Boolean, singleStops: Boolean): Array<String>
         // An utterance is starting: the core's own worker checks that the
         // detector's tables are still in the page cache and reads back what the
         // kernel dropped (image_warm.h). One mutex and a signal here.

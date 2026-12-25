@@ -12,24 +12,19 @@ package com.sachinbaria.easyvoice
 //   windowed()    detectWindowOrSpans (2418) and the fold it falls back to
 //   foldAndSpans() nativeFoldAndDetect's array (3477)
 //
-// THE NATIVE CALL COMES IN AS A LAMBDA, NOT AS A NAME. Those three are @JvmStatic
-// externals in the service's companion, they are deleted in the commit after this
-// one, and a seam that named them would have to be edited twice for one removal.
-// The caller passes what it would have called; when the externals go, the
-// parameter goes and the fallback with it.
+// THERE IS NO NATIVE PATH BEHIND THIS SEAM ANY MORE (2026-12-25). The three
+// @JvmStatic externals the service used to call - processDirect,
+// detectWindowOrSpans, nativeFoldAndDetect - are gone from its companion, and so
+// are the five lambdas that carried them. The seam stays because it is the one
+// place that names an entry point and the one place that logs which one answered.
 //
-// THE FALLBACK IS THE C++ THAT IS STILL LINKED, AND EVERY USE OF IT IS LOGGED.
-// A fallback that quietly answers is the shape this port has spent the day
-// removing, so each one writes "PORT FALLBACK <what>: <why>" at error and counts
-// itself. The build that precedes the removal has to show the port answering with
-// zero of those lines; see docs/CODE_NOTES.md for what that run must contain.
+// THE C++ BODIES ARE STILL COMPILED, AND THAT IS DELIBERATE, NOT LEFTOVER. Eight
+// harnesses in tools/verify link those three JNI symbols by name (allscripts,
+// autottslog, corebytes, devanagari, latency, oldnew, readers through oldnew's
+// probe, and replay); deleting the bodies retires all eight, so the deletion is
+// its own change with its own decision rather than a line in this one. Nothing in
+// the app calls them: the .so still exports them and no Kotlin names them.
 internal object PortDirect {
-
-    // How many times a native call answered instead of the port, in this process.
-    // Zero is the only acceptable figure before the removal.
-    @Volatile
-    var fallbacks = 0
-        private set
 
     private val answered = java.util.Collections.synchronizedSet(HashSet<String>())
 
@@ -43,8 +38,7 @@ internal object PortDirect {
     // processDirect's records, mix and multilingual: the chunks built from the
     // text under the reading settings the setters last published, then the record
     // array. The dual path is the same function with isDual, and writes no extras.
-    fun records(text: String, native: (String) -> Array<String>): Array<String> =
-        guard("processDirect", { native(text) }) {
+    fun records(text: String): Array<String> = measured("processDirect") {
             val r = EngineSettings.reading
             // THE CORE WRITES NO RECORD FOR ANY OTHER MODE (tts_engine_core.cpp:1713-1722): it
             // answers an empty array unless the mode is "mix" or "dual". Only those two reach
@@ -66,8 +60,8 @@ internal object PortDirect {
     // windowed answer followed by the fold and spans the aggregate weighs up -
     // element 0 is the answer, element 1 the folded text, the triples follow.
     fun windowed(text: String, latinFallback: String, nonLatinFallback: String, disableAdvanced: Boolean,
-                 singleStops: Boolean, native: () -> Array<String>): Array<String> =
-        guard("detectWindowOrSpans", native) {
+                 singleStops: Boolean): Array<String> =
+        measured("detectWindowOrSpans") {
             val lang = WindowedDetector.detectWindowed(text, text.length, latinFallback, nonLatinFallback,
                 disableAdvanced, EngineSettings.detectOkIso3, EngineSettings.enabledLangs, ::iso3OfCode, Detectors.cld2)
             if (lang.isNotEmpty() && !lang.equals("UNKNOWN", ignoreCase = true)) arrayOf(lang)
@@ -81,41 +75,35 @@ internal object PortDirect {
         }
 
     // nativeFoldAndDetect: the folded text, then the span triples.
-    fun foldAndSpans(text: String, singleStops: Boolean, native: () -> Array<String>): Array<String> =
-        guard("nativeFoldAndDetect", native) { foldAndSpansFlat(text, singleStops).toTypedArray() }
+    fun foldAndSpans(text: String, singleStops: Boolean): Array<String> =
+        measured("nativeFoldAndDetect") { foldAndSpansFlat(text, singleStops).toTypedArray() }
 
     private fun foldAndSpansFlat(text: String, singleStops: Boolean): List<String> =
         SpanNamer.foldAndSpansFlat(text, singleStops, alreadyFolded = false, forRecord = false,
             hints = EngineSettings.hints, detector = Detectors.cld2)
 
-    private fun guard(what: String, native: () -> Array<String>, port: () -> Array<String>): Array<String> {
+    // WHAT REPLACED guard() (2026-12-25): the availability check, the per-call line, the
+    // once-per-process line - and no catch. A throw from the port now reaches the caller
+    // exactly as a throw from the native call used to, because there is no second path to
+    // hand it to; a catch that answered something else was the fallback wearing a try.
+    private fun <T> measured(what: String, port: () -> T): T {
         if (!Cld2Bridge.ensureLoaded()) {
-            fallBack(what, "CLD2 is not loaded, so neither path can detect")
-            return native()
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG,
+                "PORT UNAVAILABLE $what: the detector's library did not load, so nothing can answer")
+            throw IllegalStateException("CLD2 is not loaded, so $what cannot answer")
         }
-        return try {
-            val n = calls.merge(what, 1, Int::plus) ?: 1
-            // THE MODE IS IN THE LINE (2026-12-25). The per-call line said the entry point and
-            // the count but not which reading mode drove it, so a log with three calls in it
-            // could not say that mixed mode reached records and auto reached the windowed one -
-            // it could only be inferred from the order the test happens to speak in. With the mode
-            // in the line, the app's own log attributes each PORT call to a read.
-            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
-                "PORT $what call " + n + " in mode " + EasyVoiceTtsService.modeInt +
-                    " (fallbacks so far: " + fallbacks + ")"
-            }
-            val out = port()
-            if (answered.add(what)) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "PORT $what answered, the ported detector is in use (fallbacks so far: $fallbacks)")
-            out
-        } catch (ex: Throwable) {
-            fallBack(what, ex.toString())
-            native()
+        val n = calls.merge(what, 1, Int::plus) ?: 1
+        // THE MODE IS IN THE LINE (2026-12-25). The per-call line said the entry point and
+        // the count but not which reading mode drove it, so a log with three calls in it
+        // could not say that mixed mode reached records and auto reached the windowed one -
+        // it could only be inferred from the order the test happens to speak in. With the mode
+        // in the line, the app's own log attributes each PORT call to a read.
+        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) {
+            "PORT $what call " + n + " in mode " + EasyVoiceTtsService.modeInt
         }
-    }
-
-    private fun fallBack(what: String, why: String) {
-        fallbacks++
-        EasyVoiceLogger.error(EasyVoiceLogger.TAG, "PORT FALLBACK $what: " + why + " (fallbacks so far: " + fallbacks + ")")
+        val out = port()
+        if (answered.add(what)) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+            "PORT $what answered, the ported detector is in use")
+        return out
     }
 }

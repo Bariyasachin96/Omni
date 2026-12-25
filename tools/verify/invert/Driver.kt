@@ -540,21 +540,18 @@ object InAppVoices {
     }
 }
 
-// THE PORTED DETECTOR'S SEAM, STUBBED TO THE NATIVE PATH (2026-12-25). The service
-// began calling PortDirect on 2026-12-25, so a harness that lifts those functions
-// has to name it. What this harness measures is not the detector: the port's
-// record array and windowed answer are measured by tools/verify/portreplay
-// (processDirect, processDirectOff, detectWindowed), so the seam answers exactly
-// what the code answered before the flip - the native call the lambda carries.
-// MEASURED ZERO, AND THAT IS THIS HARNESS'S TRUTH (2026-12-25): it lifts the speak
-// path, not the detector, so none of the three is ever reached - the counters below
-// print 0 and are there so the day that changes it is visible rather than assumed.
+// THE PORTED DETECTOR'S SEAM, WITH NO NATIVE PATH UNDER IT (2026-12-25). The service
+// stopped naming the three externals, so the seam takes no lambda: this stub answers with
+// the same recorded answer the probe produced, which is what the lambda used to hand back.
+// The counters are still printed, so a harness still says whether the seam was reached.
 object PortDirect {
     var portRecords = 0
     var portWindowed = 0
     var portFold = 0
-    fun records(text: String, native: (String) -> Array<String>): Array<String> { portRecords++; return native(text) }
+    var windowAnswer: Array<String> = arrayOf("")
+    var foldAnswer: Array<String> = arrayOf("")
+    fun records(text: String): Array<String> { portRecords++; return arrayOf() }
     fun windowed(text: String, latinFallback: String, nonLatinFallback: String, disableAdvanced: Boolean,
-                 singleStops: Boolean, native: () -> Array<String>): Array<String> { portWindowed++; return native() }
-    fun foldAndSpans(text: String, singleStops: Boolean, native: () -> Array<String>): Array<String> { portFold++; return native() }
+                 singleStops: Boolean): Array<String> { portWindowed++; return windowAnswer }
+    fun foldAndSpans(text: String, singleStops: Boolean): Array<String> { portFold++; return foldAnswer }
 }

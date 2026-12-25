@@ -106,6 +106,9 @@ fi
 # WHAT WAS FOUND, PRINTED (2026-12-25): the job log used to say only that a check
 # passed or failed, so a reader could not see the evidence the gate acted on. These
 # lines are that evidence.
+# THE FALLBACK CHECK IS A REGRESSION GUARD NOW (2026-12-25): the app declares no native
+# entry points, so no fallback line can be written and this count is always zero. It stays
+# because a non-zero count is the one signal that a native path was put back.
 for what in "${names[@]}"; do
     found=$(grep -c "PORT $what answered" "logcat-api$api.txt" 2>/dev/null || true)
     echo "found: \"PORT $what answered\" x${found:-0}"
