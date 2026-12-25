@@ -165,7 +165,11 @@ public class LangCodes {
         System.out.println("codes swept:                    " + codes.size());
         System.out.println("c3.e.c cannot map (n.n FALSE):  " + benign + "  -- ours cannot match either");
         System.out.println("REAL differences:               " + real);
-        if (real != 0) { System.out.println("\nFAILED"); System.exit(1); }
-        System.out.println("\nIDENTICAL over " + codes.size() + " CLD2 language codes");
+        // WHAT WAS SWEPT, IN FIGURES, AS THE LAST LINE (2026-12-25). The run ended on the word IDENTICAL or FAILED, so a red
+        // run's annotation carried a word and no count. `codes` and `benign` are coverage: a fall in either is this harness
+        // sweeping less of CLD2 than it claims. `real` is quality and is red at any number.
+        System.out.println("HARNESS VERDICT: " + (real == 0 ? "PASS" : "FAIL") + " langcodes codes=" + codes.size()
+                + " benign=" + benign + " real=" + real);
+        if (real != 0) System.exit(1);
     }
 }

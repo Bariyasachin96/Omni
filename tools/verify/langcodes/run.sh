@@ -54,7 +54,23 @@ echo "2/3  building (javac)"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 rm -f "$out"/*.class
-if ! javac -d "$out" "$HERE/java/LangCodes.java" 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' ; then :; fi
+SRC="$HERE/java/LangCodes.java"
+# EV_NEG=mirror (2026-12-25): the mirror drops the three-letter pass-through, so every code c3.e.c refuses maps to a real
+# iso3 on our side and the comparison must FAIL - through the REAL-difference path, not through the fingerprint check. The
+# anchor is asserted, so a rewrite of ourKey() kills this negative loudly instead of leaving it proving nothing.
+if [ "${EV_NEG:-}" = mirror ]; then
+  python3 - "$SRC" "$out/LangCodes.java" <<'PYNEG'
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+a = '        if (s.length() == 2) { String f = toIso3Map.get(s); if (f != null && !f.isEmpty()) iso3 = f; }'
+assert a in s, "EV_NEG=mirror: ourKey's two-letter branch is not in LangCodes.java any more, so this negative is dead"
+out = s.replace(a, a + '\n        if (iso3.length() == 3 && !iso3.equals("und")) iso3 = "eng";')
+assert out != s
+open(sys.argv[2], "w", encoding="utf-8").write(out)
+PYNEG
+  SRC="$out/LangCodes.java"
+elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
+if ! javac -d "$out" "$SRC" 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' ; then :; fi
 if [ ! -f "$out/LangCodes.class" ]; then
   echo "     FAILED: javac produced no class file"; exit 1
 fi
