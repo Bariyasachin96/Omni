@@ -550,7 +550,8 @@ printf '%s\n' "$svc" | sed -n '/private fun onEngineProcessGone/,/^    }/p' | ha
 # utterance waited behind the whole old one. tools/verify/speakpipe proves the
 # protocol; this keeps its shape:
 #   * the reset takes the generation and asks about a stop that came before it,
-#     in one syncLock entry; such a stop is answered by the callback (start());
+#     in one syncLock entry; such a stop belongs to the LAST utterance, so this one
+#     is still spoken and the platform refuses it if the client really stopped us;
 #   * onStop counts, sets the flags and reads speakingPkg in ONE syncLock entry;
 #   * every speak first commits under syncLock (flags + generation, then
 #     speakingPkg), and stops its engine again if an interrupt came meanwhile;
@@ -577,19 +578,40 @@ fails = []
 reset = [b for b in blocks(code, "synchronized(syncLock) {") if "++synthesisGeneration" in b]
 if not (reset and "stoppedBeforeStart = stopsSeen != stopsAtLastEnd" in reset[0] and "isStopped = false; isFlushed = false" in reset[0]):
     fails.append("the reset does not ask about a stop that came before it")
-# THE COUNTER IS THE TRIGGER AND THE CALLBACK IS THE ARBITER (2026-12-25). The rate is the voice's own (owner,
-# 2026-12-23: "remove the 16 kHz line itself"), and at the top of an utterance no rate of THAT utterance exists yet,
-# so the top only records that a stop landed between utterances; the question is asked at the first chunk, where a
-# track can be opened for it (probeTrackRate). A count cannot say whose stop it was; start()'s return can.
+# THE COUNTER IS THE TRIGGER, AND THE TOP ONLY RECORDS IT (2026-12-25, rewritten 2026-12-26). At the top of an
+# utterance no rate of THAT utterance exists yet, so the top cannot decide anything about it: it records that a stop
+# landed between utterances and then returns to the ordinary path. It must not set the flags and it must not return
+# from the chunk path - that was the 2026-11-04 report, an utterance after a late stop dropped with no done(), no
+# start() and no error.
 gap = re.search(r"if \(stoppedBeforeStart\) \{(.*?)\n        \}", code, re.S)
-if not (gap and "EasyVoiceLogger.info(" in gap.group(1) and "isStopped = true" not in gap.group(1)):
-    fails.append("a stop before the utterance is decided at the top, where no rate of it exists")
-ask = re.search(r"if \(first && stoppedBeforeStart && callback != null\) \{(.*?)\n            \}", code, re.S)
-if not (ask and "callback.start(probeTrackRate," in ask.group(1)
-        and "if (probe != TextToSpeech.SUCCESS) {" in ask.group(1)
-        and "isStopped = true; isFlushed = true" in ask.group(1)
-        and "not spoken" in ask.group(1)):
-    fails.append("a stop before the utterance is not answered by its callback at the first chunk")
+if not (gap and "EasyVoiceLogger.info(" in gap.group(1)
+        and "isStopped = true" not in gap.group(1)
+        and "return" not in gap.group(1)):
+    fails.append("a stop before the utterance is decided, or dropped, at the top, where no rate of it exists")
+# THE PROBE WAS THE BUG (2026-12-26). This check used to REQUIRE callback.start(probeTrackRate, ...) at the first
+# chunk: start the client's callback at a constant rate to learn whether the client had stopped us. On a callback
+# the client had NOT stopped, that start() succeeded - it marked the callback started by us - and writeToCallback
+# then refused every piece of real sound because "somebody else started it", while finishCallback saw
+# hasStarted() == true and called done(): onStart from the probe, onDone claiming success, and a 44-byte file. That
+# is the four-level cell exactly. So this check now forbids what it used to demand, and requires the three things
+# that make a refusal honest instead.
+#
+# WHAT THIS CHECK CANNOT SEE, AND WHY IT IS STILL WORTH HAVING: it is text, not a run. It cannot tell whether a
+# rate VARIABLE holds the utterance's own rate (only that the rate is not a constant this file knows), it cannot
+# prove the refusal branch is ever REACHED on a device, and it cannot prove error() is called only where no audio
+# was produced - that one needs the finishCallback classification plus the piper run's two cells (did onStart fire;
+# how big is the file). The behaviour is the device run's evidence; this is a tripwire for the mechanism. A future
+# reader who satisfies this text without the behaviour has re-created the 2026-12-26 bug, which is precisely what
+# the old version of this check did to the old code.
+probe = re.search(r"callback\.start\(\s*(probeTrackRate|[0-9]{4,})\s*,", code)
+if probe:
+    fails.append("the client's callback is started at a constant rate (" + probe.group(1) +
+                 "), not at the rate of the utterance's own sound")
+if "callback.error(" not in code:
+    fails.append("the engine cannot report a failure to the client at all: nothing in the file calls callback.error()")
+first_chunk = re.search(r"if \(first[^\n]*stoppedBeforeStart[^\n]*\) \{(.*?)\n            \}", code, re.S)
+if first_chunk and "return" in first_chunk.group(1) and "callback." not in first_chunk.group(1):
+    fails.append("the first chunk returns on a late stop without telling the client's callback anything")
 stop = blocks(code, "override fun onStop() {")
 inner = [b for b in blocks(stop[0], "synchronized(syncLock) {")] if stop else []
 if not (inner and all(s in inner[0] for s in ("stopsSeen++", "isStopped = true; isFlushed = true", "speakingNow = speakingPkg"))):
