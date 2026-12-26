@@ -1420,46 +1420,22 @@ object EngineFinder {
         // together (owner, 2026-09-09, explicitly overriding rule 5 here:
         // "properly sources ke through fix karo ... latency bilkul nahin aani
         // chahie").
-        //
-        // WHAT WAS WRONG. There was ONE shared listener reading the mutable
-        // `index`, and the 30 s timeout advanced the walk WITHOUT shutting the
-        // abandoned client down. So a slow engine's onInit arrived after the walk
-        // had moved on and was attributed to the NEXT engine: it set the shared
-        // `initFired`, masking that engine's own timeout; it read `holder[0]`,
-        // which by then held a different engine's client; it could mark the wrong
-        // index failed; and it called scanNextEngine() a second time, so the walk
-        // skipped an engine. Every abandoned client also stayed bound for the life
-        // of the process.
-        //
-        // THE FIX IS AOSP'S OWN, read from TextToSpeech.java rather than invented:
-        //
-        //   shutdown()  "Special case, we are asked to shutdown connection that
-        //               did finalize its connection" -- while still connecting it
-        //               does mConnectingServiceConnection.disconnect(), which is
-        //               unbindService(). After that onServiceConnected never
-        //               arrives, so dispatchOnInit never runs. Shutting the
-        //               abandoned client down at timeout is what PREVENTS the late
-        //               callback, and it releases the binding at the same time.
-        //
-        //   dispatchOnInit  calls the listener and then sets mInitListener = null,
-        //               so a client fires onInit at most once.
-        //
-        //   every INLINE dispatchOnInit is ERROR (lines 871, 877, 907, 2385,
-        //               2476). The only one that can carry SUCCESS is inside
-        //               SetupConnectionAsyncTask.onPostExecute, which is always
-        //               asynchronous -- so on SUCCESS the constructor has long
-        //               returned and `cell[0]` is set. On the inline ERROR path
-        //               `cell[0]` is still null, and that path needs no client.
-        //
-        // `handled` is the belt to shutdown()'s braces: unbindService stops future
-        // callbacks, but one already queued on the main looper can still land.
-        // Both this flag and the callbacks run on the main thread, so the check is
-        // a plain read -- no lock, no clock, nothing to tune.
-        //
-        // NO LATENCY IS ADDED. Nothing new waits. The 30 s per-engine and 180 s
-        // overall timeouts are AutoTTS's own numbers and are untouched; this only
-        // stops abandoned work from continuing, so it does strictly less than
-        // before.
+        // WHAT WAS WRONG: ONE shared listener read the mutable `index`, and the
+        // 30 s timeout advanced the walk WITHOUT shutting the abandoned client
+        // down - so a slow engine's onInit was attributed to the NEXT engine,
+        // masked its own timeout, marked the wrong index failed, skipped an
+        // engine, and left every abandoned client bound for the process's life.
+        // THE FIX IS AOSP'S OWN (TextToSpeech.java): shutdown() on a connecting
+        // client is unbindService(), after which onServiceConnected never
+        // arrives - so shutting the abandoned client down at timeout PREVENTS the
+        // late callback and releases the binding. dispatchOnInit nulls the
+        // listener (onInit fires at most once), and every inline dispatchOnInit
+        // is ERROR, so `cell[0]` is set by the time SUCCESS can come.
+        // `handled` is the belt to shutdown()'s braces: a callback already queued
+        // on the main looper can still land. Both run on the main thread, so the
+        // check is a plain read - no lock, no clock, nothing to tune.
+        // NO LATENCY IS ADDED: the 30 s and 180 s timeouts are AutoTTS's own and
+        // untouched; this only stops abandoned work from continuing.
         startEngine = startEngine@{ suffix ->
             val myIndex = index
             val pkg = engines[myIndex].pkg
