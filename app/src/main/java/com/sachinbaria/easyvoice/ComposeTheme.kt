@@ -68,50 +68,17 @@ private val EvBlack = Color(0xFF000000)       // PaletteTokens.Neutral0
 private val EvDarkPurple = Color(0xFF6750A4)  // PaletteTokens.Primary40
 private val EvWhite = Color(0xFFFFFFFF)       // PaletteTokens.Primary100
 
-// THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): "jab ham system se light
-// mode karte hain to app light mode mein nahin jaati hai, to uska sab kuchh
-// sahi tarike se complete kar do."
-//
-// THE PITCH-BLACK REQUEST IS NOT REVERSED -- IT IS NOW THE DARK HALF. Dark mode
-// is byte for byte the scheme below and always was; what was missing is that
-// there was no light half at all, so a phone switched to light stayed black.
-// The two schemes are THE SAME SIX OVERRIDES over Material's own light and dark
-// baselines, which is what keeps this one decision rather than two palettes:
-//
-//     background / surface        Neutral0  #000000   <->  Neutral100 #FFFFFF
-//     primaryContainer            Primary40 #6750A4   <->  Primary40  #6750A4
-//     onPrimaryContainer          Primary100 #FFFFFF  <->  Primary100 #FFFFFF
-//     secondaryContainer          Primary40           <->  Primary40
-//     onSecondaryContainer        Primary100          <->  Primary100
-//
-// THE BUTTON DELIBERATELY DOES NOT FLIP. "dark purple background with white
-// text" was asked for as the button, not as a dark-mode button, and #6750A4 +
-// #FFFFFF is Material's own LIGHT baseline primary/onPrimary pair -- so keeping
-// it in both schemes is the library's own guaranteed pairing either way, and
-// the app looks like one app. Light's baseline primaryContainer (#EADDFF with
-// #21005D on it) would have made the button pale and the top app bar with it.
-//
-// THE OPTION LABELS NEED NO CALL-SITE CHANGE and that is the point of having
-// pointed them at `colorScheme.primary` rather than at a hex. In dark, primary
-// IS Primary80 #D0BCFF -- the light purple that was asked for, 12.32:1 on
-// black. In light, primary is Primary40 #6750A4 -- 6.68:1 on white. The role
-// carries the intent across both schemes; a literal could not have.
-//
-// MEASURED, both schemes, against 4.5 for text and 3.0 for a UI component:
-//
-//     body onSurface on the page          14.35 dark   16.10 light
-//     option label `primary` on the page  12.32 dark    6.68 light
-//     description onSurfaceVariant        10.91 dark    9.19 light
-//     white on the #6750A4 button          6.44 both
-//     button FILL vs the page              3.26 dark    6.68 light
-//     control outline on the page          5.87 dark    4.61 light
-//
-// AccessibilityChecksTest runs ATF's TextContrastCheck over every screen in
-// BOTH schemes on every CI run, so these are re-measured on the real app rather
-// than trusted from this table.
-//
-// Built once, at class-init: these are ordinary functions, not composables, so
-// there is no reason to rebuild 48 colours on every composition.
+// THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): "jab ham system se light mode karte hain to
+// app light mode mein nahin jaati hai, to uska sab kuchh sahi tarike se complete kar do." The
+// pitch-black request is not reversed - it is now the DARK HALF. The two schemes are the SAME SIX
+// OVERRIDES over Material's own light and dark baselines, which keeps this one decision rather than
+// two palettes; what was missing before is that there was no light half at all.
+// THE BUTTON DELIBERATELY DOES NOT FLIP: #6750A4 + #FFFFFF is Material's own light-baseline
+// primary/onPrimary pair, asked for as the button and not as a dark-mode button.
+// THE OPTION LABELS POINT AT THE ROLE, NOT A HEX, and that is the point: primary IS the light
+// purple in dark and the dark purple in light, so the intent survives both schemes.
+// Both-scheme contrast figures, and the ATF test that re-measures them on every CI run:
+// CODE_NOTES, "the app follows the phone again".
 private val EvDarkColorScheme = darkColorScheme(
     // The request, literally. Both roles, because `background` is what the
     // Surface below paints and `surface` is what Scaffold, ListItem and every

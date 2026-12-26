@@ -1827,3 +1827,29 @@ touched. It is the most load-bearing comment in the UI and it all moves here:
 - DYNAMIC COLOUR IS STILL DELIBERATELY NOT USED. dynamicDarkColorScheme is in 1.4.0 behind @RequiresApi(S) and would
   derive the palette from the user's wallpaper - the opposite of a stated pitch-black theme - and it would also mean
   the accessibility job measured whatever the emulator's wallpaper produced instead of what the app ships.
+
+NINETEENTH SLICE (2026-12-26): the second palette block in `ComposeTheme.kt`, 44 comment lines out, 11 in, no code
+line touched.
+- THE APP FOLLOWS THE PHONE AGAIN (owner, 2026-09-22): "jab ham system se light mode karte hain to app light mode mein
+  nahin jaati hai, to uska sab kuchh sahi tarike se complete kar do."
+- THE PITCH-BLACK REQUEST IS NOT REVERSED - IT IS NOW THE DARK HALF. Dark mode is byte for byte the scheme below and
+  always was; what was missing is that there was no light half at all, so a phone switched to light stayed black. The
+  two schemes are THE SAME SIX OVERRIDES over Material's own light and dark baselines, which is what keeps this one
+  decision rather than two palettes: background/surface Neutral0 #000000 <-> Neutral100 #FFFFFF; primaryContainer
+  Primary40 #6750A4 <-> Primary40; onPrimaryContainer Primary100 #FFFFFF <-> Primary100; secondaryContainer Primary40
+  <-> Primary40; onSecondaryContainer Primary100 <-> Primary100.
+- THE BUTTON DELIBERATELY DOES NOT FLIP. "dark purple background with white text" was asked for as the button, not as
+  a dark-mode button, and #6750A4 + #FFFFFF is Material's own LIGHT baseline primary/onPrimary pair - so keeping it in
+  both schemes is the library's own guaranteed pairing either way, and the app looks like one app. Light's baseline
+  primaryContainer (#EADDFF with #21005D on it) would have made the button pale and the top app bar with it.
+- THE OPTION LABELS NEED NO CALL-SITE CHANGE, and that is the point of pointing them at colorScheme.primary rather
+  than a hex: in dark, primary IS Primary80 #D0BCFF, the light purple that was asked for, 12.32:1 on black; in light,
+  primary is Primary40 #6750A4, 6.68:1 on white. The role carries the intent across both schemes; a literal could not
+  have.
+- MEASURED, both schemes, against 4.5 for text and 3.0 for a UI component: body onSurface on the page 14.35 dark /
+  16.10 light; option label primary on the page 12.32 dark / 6.68 light; description onSurfaceVariant 10.91 dark /
+  9.19 light; white on the #6750A4 button 6.44 both; button FILL vs the page 3.26 dark / 6.68 light; control outline
+  on the page 5.87 dark / 4.61 light. AccessibilityChecksTest runs ATF's TextContrastCheck over every screen in BOTH
+  schemes on every CI run, so these are re-measured on the real app rather than trusted from this table.
+- Built once, at class-init: these are ordinary functions, not composables, so there is no reason to rebuild 48
+  colours on every composition.
