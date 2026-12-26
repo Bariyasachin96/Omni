@@ -155,7 +155,6 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   kept per phone language never start afresh -- FAILS)
     tools/verify/runlang/run.sh          # a detected run's iso3 memoised per utterance == before
     tools/verify/runjoin/run.sh          # neighbouring detected runs of one language -> one speak(); EV_NEG=nolang|noreset|never|joinsep FAIL
-    tools/verify/readers/run.sh [ref]    # processDirect answer readers of <ref> (HEAD) == working tree, + cost per answer
     tools/verify/prefetch/run.sh         # loading the next language (or an app's voice, exact) while the SAME engine speaks == loading it after
     tools/verify/voicenow/run.sh [ref]   # the voice loads of <ref> (HEAD) vs the tree: the same voice on every chunk, never more
                                          #   binder calls; named voices from the scan's memory (EV_NEG=...|nomemory FAIL)
