@@ -113,13 +113,19 @@ run "#26 add a res/layout XML" "#26" \
 run "#26 put a Toast back" "#26" \
     "perl -0pi -e 's/(fun ConfigurationScreen)/fun Leak() { android.widget.Toast.makeText(null, \"x\", 0) }\\n\$1/' $K/ConfigurationScreen.kt"
 run "#27 put a throwing call before the delegate" "#27" \
-    "perl -0pi -e 's/(override fun onSynthesizeText\(request: SynthesisRequest\?, callback: SynthesisCallback\?\) \{\n)/\$1        riskyThingThatThrows()\n/' \$K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/(override fun onSynthesizeText\(request: SynthesisRequest\?, callback: SynthesisCallback\?\) \{\n)/\$1        riskyThingThatThrows()\n/' $K/EasyVoiceTtsService.kt"
 run "#27 unwrap onSynthesizeText's guard" "#27" \
     "perl -0pi -e 's/onSynthesizeTextImpl\\(request, callback\\)/EasyVoiceLogger.debug(EasyVoiceLogger.TAG, \\"x\\")/' $K/EasyVoiceTtsService.kt"
 run "#27 take the finally off onStop's release" "#27" \
     "perl -0pi -e 's/\\} finally \\{((?:\\n *\\/\\/[^\\n]*)*\\n            synchronized\\(syncLock\\) \\{\\n                stopsSeen)/} catch (_: Error) {\\1/' $K/EasyVoiceTtsService.kt"
-run "#27 drop a ServiceConnection guard" "#27" \
-    "perl -0pi -e 's/override fun onNullBinding\\(name: android.content.ComponentName\\?\\) \\{ try \\{/override fun onNullBinding(name: android.content.ComponentName?) { run {/' $K/EasyVoiceTtsService.kt"
+# THE SERVICE CONNECTION IS GONE FROM THE APP, SO THE OLD MUTATION COULD NOT FIRE (2026-12-26). This case used
+# to rewrite an existing `onNullBinding(...) { try {` into `{ run {`, which was a real edit while the service still
+# bound its engines through a ServiceConnection. The handler is fed by the client's own answers now, so the file has
+# no onNullBinding at all and perl matched nothing - the case printed NOT CAUGHT because it never ran, while the rule
+# it guards (#27: no ServiceConnection callback may come back) was still being checked and still passing. The
+# mutation therefore ADDS one of the four callbacks the rule forbids, inside the class, rather than editing one.
+run "#27 bring a ServiceConnection callback back" "#27" \
+    "sed -i '\$i\    override fun onNullBinding(name: android.content.ComponentName?) { }' $K/EasyVoiceTtsService.kt"
 run "#18 contentDescription on a heading" "#18" \
     "perl -0pi -e 's/\\.semantics \\{ heading\\(\\) \\}/.semantics { heading(); contentDescription = title }/' $K/ModesScreen.kt"
 run "#17 persist without loading" "#17" \
@@ -142,16 +148,24 @@ run "#29 remove the init walk timeout" "#29" \
     "perl -0pi -e 's/mainHandler\\.postDelayed\\(\\{/run({/' $K/EasyVoiceTtsService.kt"
 run "#29 drop the speak-time recovery" "#29" \
     "perl -0pi -e 's/; recoverEngineNotReady\\(if \\(pkg\\.isEmpty\\(\\)\\) lastEnginePkg else pkg\\)//g' $K/EasyVoiceTtsService.kt"
+# THE BOUND IS A NAMED CONSTANT NOW, SO THE MUTATION NAMES IT (2026-12-26). This case rewrote
+# `mainHandler.postDelayed(watchdog, 30000L)`, which is `mainHandler.postDelayed(watchdog,
+# RESTORE_INIT_BOUND_MS)` since the 30 s became one named value; perl matched nothing and the case printed
+# NOT CAUGHT without ever running. It targets the same call the check reads - `mainHandler.postDelayed(watchdog` -
+# so a later rename of the constant cannot silence it again without the check going quiet too.
 run "#29 remove the restore bind timeout" "#29" \
-    "perl -0pi -e 's/mainHandler\\.postDelayed\\(watchdog, 30000L\\)/watchdog.hashCode()/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/mainHandler\\.postDelayed\\(watchdog, RESTORE_INIT_BOUND_MS\\)/watchdog.hashCode()/' $K/EasyVoiceTtsService.kt"
 run "#29 bring a restore budget back" "#29" \
-    "perl -0pi -e 's/(private fun rearmRestore\\(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false\\) \\{)/$1\\n        wrapper.restoreSpent = true/' $K/EasyVoiceTtsService.kt"
+    "perl -0pi -e 's/(private fun rearmRestore\\(wrapper: EngineWrapper, why: String, viaSystem: Boolean = false\\) \\{)/\$1\\n        wrapper.restoreSpent = true/' $K/EasyVoiceTtsService.kt"
 run "#29 drop an event that arrives mid-restore" "#29" \
     "perl -0pi -e 's/\\{ wrapper\\.restoreWanted = true; return \\}/{ return }/' $K/EasyVoiceTtsService.kt"
-run "#29 restore from the death callback again" "#29" \
-    "perl -0pi -e 's/onKeepAliveLost\\(pkg\\) \\} catch/onKeepAliveLost(pkg); restoreEngine(pkg, pkg) } catch/' $K/EasyVoiceTtsService.kt"
-run "#29 restore from the death callbacks' shared body" "#29" \
-    "perl -0pi -e 's/        onEngineProcessGone\\(pkg\\)\\n    \\}/        onEngineProcessGone(pkg)\\n        restoreEngine(pkg, pkg)\\n    }/' $K/EasyVoiceTtsService.kt"
+run "#29 restore from the death handler" "#29" \
+    "sed -i 's/^            dead.forgetClientState()$/            dead.forgetClientState(); restoreEngine(normPkg, normPkg)/' $K/EasyVoiceTtsService.kt"
+# THE SAME SHAPE AS THE #39 FOUR (2026-12-26): these two mutated death callbacks that no longer exist. The checks
+# forbid a restore from the death path (invariants.sh #29), so the mutation ADDS the restore where it must not be:
+# once inside onEngineProcessGone, once inside an onServiceDisconnected that only exists to carry it.
+run "#29 restore from a death callback again" "#29" \
+    "sed -i '\$i\    override fun onServiceDisconnected(name: android.content.ComponentName?) { restoreEngine(pkg, pkg) }' $K/EasyVoiceTtsService.kt"
 run "#29 leave a dead process's wrapper selectable" "#29" \
     "perl -0pi -e 's/            if \\(dead\\.state == 2\\) dead\\.state = -1\\n//' $K/EasyVoiceTtsService.kt"
 run "#29 never give a restore back in the listener" "#29" \
@@ -179,7 +193,7 @@ run "#32 find a named voice in the engine's list again" "#32" \
 run "#32 keep a voice list per client again" "#32" \
     "perl -0pi -e 's/(\\n        \\@Volatile var refusedLasting: Boolean = false\\n)/\$1        \\@Volatile var voicesCache: MutableSet<android.speech.tts.Voice>? = null\\n/' $K/EasyVoiceTtsService.kt"
 run "#33 ask Locale's ISO3 getter on the speaking path again" "#33" \
-    "perl -0pi -e 's/val code = loc\\.cachedIso3Language\\(\\)/val code = loc.isO3Language/' $K/EngineFinder.kt"
+    "sed -i 's/IsoCodes.foldChinese(loc.cachedIso3Language())/IsoCodes.foldChinese(loc.isO3Language)/' $K/EngineFinder.kt"
 run "#33 call processDirect without telling the core its settings" "#33" \
     "perl -0pi -e 's/\\n *tellCoreReading\\(latinFallback, nonLatinFallback, \"dual\", requestedLang, detect = false, singleStops = false\\)//' $K/EasyVoiceTtsService.kt"
 run "#33 hand the core its settings from somewhere else" "#33" \
@@ -212,16 +226,21 @@ run "#38 a restore may take an in-app voice into the pool" "#38" \
     "sed -i '/^            if (InAppVoices.isInApp(rawPkg)) return$/d' $K/EasyVoiceTtsService.kt"
 run "#38 Piper is no longer an in-app engine" "#38" \
     "sed -i 's/Boolean = pkg == PiperVoices.ENGINE$/Boolean = pkg == PiperVoices.ENGINE_NAME/' $K/InAppVoices.kt"
-run "#39 the keep-alive connect no longer starts the engine" "#39" \
-    "sed -i '/^        keepEngineStarted(pkg)$/d' $K/EasyVoiceTtsService.kt"
+# THE KEEP-ALIVE IS DELETED, SO THESE FOUR CASES ADD THE FORBIDDEN THING (2026-12-26) instead of editing it. The
+# old mutations deleted keepEngineStarted, engineServicesStarted.remove and the startService line - code that no
+# longer exists - so perl and sed matched nothing and the cases printed NOT CAUGHT without running. The checks
+# themselves are live and are the tripwires for that machinery coming back (invariants.sh #39, "REVERSED ON
+# PURPOSE ... we no longer start it and no longer bind it"), so what had to change is the mutation.
+run "#39 start another app's engine service again" "#39" \
+    "sed -i '\$i\    val evStart = startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(null))' $K/EasyVoiceTtsService.kt"
 run "#39 an accepted speak asks to start the engine again" "#39" \
     "sed -i 's/^                        if (first) reportSynthesisWork(System.nanoTime() - workStart)$/&\\n                        keepEngineStarted(wrapper.rawPkg)/' $K/EasyVoiceTtsService.kt"
-run "#39 a second place asks to start the engine" "#39" \
-    "sed -i 's/^        engineStartRefused.remove(wrapper.rawPkg)$/&\\n        keepEngineStarted(wrapper.rawPkg)/' $K/EasyVoiceTtsService.kt"
-run "#39 an engine's death is not forgotten" "#39" \
-    "sed -i '/^        engineServicesStarted.remove(pkg)$/d' $K/EasyVoiceTtsService.kt"
-run "#39 the engine is bound but never started" "#39" \
-    "sed -i 's/startService(android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setComponent(component))/component.hashCode().let { null as android.content.ComponentName? }/' $K/EasyVoiceTtsService.kt"
+run "#39 bring a ServiceConnection back" "#39" \
+    "sed -i '\$i\    val evConn: ServiceConnection? = null' $K/EasyVoiceTtsService.kt"
+run "#39 refuse a cold engine on its failed builds again" "#39" \
+    "sed -i 's/return wrapper.answered/return wrapper.wedged/' $K/EasyVoiceTtsService.kt"
+run "#39 bind another app's engine again" "#39" \
+    "sed -i '\$i\    val evBind = bindService(intent, conn, 0)' $K/EasyVoiceTtsService.kt"
 run "#40 the tab row scrolls again" "#40" \
     "sed -i 's/^                PrimaryTabRow(selectedTabIndex = currentPage) {$/                PrimaryScrollableTabRow(selectedTabIndex = currentPage, edgePadding = 0.dp) {/' $K/MainActivity.kt"
 run "#40 the tab's name clears before the selectable" "#40" \
@@ -235,15 +254,15 @@ run "#42 an unused engine is left unheld again" "#42" \
 run "#42 the second wave is never started" "#42" \
     "sed -i 's/            for (myIndex in rest) startEngineClient(myIndex)$/            rest.size/' $K/EasyVoiceTtsService.kt"
 run "#42 BIND_ABOVE_CLIENT is used" "#42" \
-    "sed -i 's/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_ABOVE_CLIENT)/' $K/EasyVoiceTtsService.kt"
+    "sed -i '\$i\    val evAbove = android.content.Context.BIND_ABOVE_CLIENT' $K/EasyVoiceTtsService.kt"
 run "#42 the keep-alive gets capabilities again" "#42" \
-    "sed -i 's/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT)/bindService(intent, conn, android.content.Context.BIND_AUTO_CREATE or android.content.Context.BIND_IMPORTANT or android.content.Context.BIND_INCLUDE_CAPABILITIES)/' $K/EasyVoiceTtsService.kt"
+    "sed -i '\$i\    val evCaps = android.content.Context.BIND_INCLUDE_CAPABILITIES' $K/EasyVoiceTtsService.kt"
 run "#42 the Piper bridge binds nothing at load" "#42" \
     "sed -i 's/        if ((\*env)->RegisterNatives(env, cls, \&methods\[i\], 1) != JNI_OK) (\*env)->ExceptionClear(env);/        (void) methods;/' app/src/main/cpp/piper_bridge.c"
 run "#43 a download installs a voice ONNX Runtime refuses" "#43" \
     "sed -i 's/if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {/if (false) {/' $K/PiperVoices.kt"
 run "#43 a Cancel during the open check still installs" "#43" \
-    "sed -i 's/^                ensureActive()$//' $K/PiperVoices.kt"
+    "sed -i '/kotlin.coroutines.coroutineContext.ensureActive()/d' $K/PiperVoices.kt"
 run "#43 a voice on the phone is checked where speech waits" "#43" \
     "sed -i 's/splitThread.post { checkOpens(ctx, key) }/checkOpens(ctx, key)/' $K/PiperEngine.kt"
 run "#43 a missing kernel is no refusal" "#43" \
@@ -277,7 +296,7 @@ run "#45 speakTest speaks without asking whenReady" "#45" \
 run "#45 Voice setup passes no gate" "#45" \
     "sed -i 's/testWhenReady = { enginePkg, retry ->/testWhenReadyX = { enginePkg, retry ->/' $K/VoiceSetupActivity.kt"
 run "#49 a compiled dictionary is not checked against the manifest" "#49" \
-    "sed -i 's/ || made.length() != one.dictSize//' $K/PiperEngine.kt"
+    "sed -i 's/made.length() != one.dictSize/false/' $K/PiperEngine.kt"
 run "#49 the build does not compile eSpeak NG's sources first" "#49" \
     "sed -i \"s/compiled from eSpeak NG's own sources is not/compiled/\" tools/ci/espeak-data.py"
 run "#49 a download is marked installed before its language is set up" "#49" \
@@ -322,8 +341,8 @@ run "#56 the sender follows a redirect with a credential" "#56" \
     "sed -i '/connection.instanceFollowRedirects = false/d' sender/src/main/java/com/sachinbaria/easyvoice/sender/FcmSender.kt"
 run "#57 the load path depends on logging again" "#57" \
     "sed -i 's/^            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown) {$/            if (wrapper.voiceName.isNotEmpty() \&\& !wrapper.currentVoiceKnown \&\& !EasyVoiceLogger.loggingOn) {/' $K/EasyVoiceTtsService.kt"
-run "#57 the first sound is timed with logging off" "#57" \
-    "sed -i 's/^            val firstSound = if (EasyVoiceLogger.loggingOn) java.util.concurrent.atomic.AtomicLong() else null$/            val firstSound: java.util.concurrent.atomic.AtomicLong? = java.util.concurrent.atomic.AtomicLong()/' $K/EasyVoiceTtsService.kt"
+run "#57 the retired first-sound timing comes back" "#57" \
+    "sed -i 's/^    private fun loadVoiceImpl(pkg: String, locale: java.util.Locale, variant: String, dedicated: Boolean, exact: Boolean = false) {$/&\n        val firstSound = java.util.concurrent.atomic.AtomicLong()/' $K/EasyVoiceTtsService.kt"
 run "#57 the routing listener drops the first sound" "#57" \
     "sed -i '/override fun onAudioAvailable(id: String?, audio: ByteArray?) { route(id).onAudioAvailable(id, audio) }/d' $K/EasyVoiceTtsService.kt"
 run "#55 a download starts with no room check" "#55" \
