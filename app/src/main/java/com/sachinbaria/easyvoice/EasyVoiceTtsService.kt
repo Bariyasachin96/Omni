@@ -312,10 +312,46 @@ class EasyVoiceTtsService : TextToSpeechService() {
             .build()
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
-    // Do not start() the callback: done() alone finishes an utterance here.
-    // See docs/CODE_NOTES.md, "The speech service".
+    // AN UTTERANCE THAT PRODUCED NO AUDIO ENDS AS AN ERROR, NOT AS A DONE (2026-12-26).
+    // This was `if (!hasFinished()) done()` and nothing else. done() is the right ending
+    // AFTER audio; BEFORE any audio it is a lie to the client, and for a client that asked
+    // for a FILE it is an exception inside the framework. AOSP's FileSynthesisCallback
+    // writes the WAV header in done() from mSampleRateInHz and mAudioFormat, which only
+    // start() sets -- so both are 0, AudioFormat.getBytesPerSample(0) throws
+    // IllegalArgumentException("Bad audio format 0") BEFORE dispatchOnSuccess, and the
+    // client gets neither onDone nor onError and waits for ever. A bare done() on a
+    // playback callback is quieter and just as wrong: PlaybackSynthesisCallback.done()
+    // logs "done() was called before start() call" and dispatches SUCCESS, so a reader is
+    // told it spoke and heard nothing. AOSP calls that "service bad implementation".
+    // The contract in SynthesisCallback is that done() has to be called if start() and/or
+    // error() was called, and that error() may be called at any stage -- so an utterance
+    // that produced no audio ends with error() and then done(), which the client sees as
+    // onError.
+    // WHERE THIS WAS FOUND: the emulator matrix said "no callback within 120 s" on all
+    // twelve API levels for a week and it was read as an emulator limitation. It was this.
+    // Run 51902738931, API 36: the engine refused the language at 05:33:57.025 and the
+    // catch below logged "Synthesis ended with error: Bad audio format 0" at
+    // 05:33:57.032 -- the throw was AOSP's, on our way out.
+    // THE CHECK IS AT RUNTIME, NOT PER CALL SITE. Seventeen places end an utterance here
+    // (4386, 4813, 4853, 4859, 4896, 4946, 4954, 4981, 5031, 5648, 5654, 5670, 5700,
+    // 6229, 6441, 6453, 6500) and only some of them can know statically whether audio was
+    // written; hasStarted() is that fact itself, so a site that has spoken keeps exactly
+    // the ending it had and a site that has not now says so. One decision in one place,
+    // because seventeen copies is how one of them gets missed.
     private fun finishCallback(callback: SynthesisCallback?) {
-        if (callback?.hasFinished() == false) callback.done()
+        if (callback == null || callback.hasFinished()) return
+        // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to
+        // STOPPED and has already told the client onStop; error() would overwrite that status
+        // (FileSynthesisCallback.error and PlaybackSynthesisCallback.error both assign it) and
+        // the client would get onError for an interrupt it asked for. stopsSeen counts onStop
+        // calls and stopsAtLastEnd is its value when the last onSynthesizeText returned -- the
+        // count this utterance began with -- so a stop arriving during it is stopsSeen being
+        // above that. Both are read under syncLock, as everywhere else in this class.
+        val stopped = synchronized(syncLock) { stopsSeen > stopsAtLastEnd }
+        if (!callback.hasStarted() && !stopped) {
+            try { callback.error(TextToSpeech.ERROR) } catch (_: Throwable) {}
+        }
+        callback.done()
     }
     // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the
     // 16 kHz line itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate
@@ -434,7 +470,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-        if (callback?.hasFinished() == false) callback.done()
+        // finishCallback, not a bare done(): an utterance that ends here without having
+        // started the callback produced no audio, and the client has to be told that
+        // rather than handed a done() it cannot use (see finishCallback's comment).
+        finishCallback(callback)
     }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
@@ -4538,6 +4577,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // synthesis for a client"): a caller that did give an id still gets
             // onDone; no AudioTrack is made. AutoTTS's N starts it: DELIBERATE
             // DEPARTURE.
+            // AND IT STAYS A BARE done(), WHICH IS NOW THE ONE EXCEPTION to the rule in
+            // finishCallback (2026-12-26). Every other ending tells a client that got no
+            // audio by calling error() first; this one must not, because it is not a
+            // failure -- it is the screen reader's own interrupt, speak("", ..., null),
+            // where the client asked for nothing and an onError would be a failure the
+            // reader never had. A client that asked for a FILE does not come through this
+            // branch: synthesizeToFile has no interrupt and its text is not empty.
             if (callback?.hasFinished() == false) callback.done()
             return
         }
