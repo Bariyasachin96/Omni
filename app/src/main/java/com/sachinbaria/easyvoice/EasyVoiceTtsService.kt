@@ -342,7 +342,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS) {
+    private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
         // WHAT THE CLIENT WAS TOLD, AND BY WHICH PATH (2026-12-26, t0). t0 cost a night because its row said "-9" and
         // three different things answer -9. One line per utterance, at INFO - logcat carries INFO, so a red row explains
         // itself without a second run. The callback's own class name is the fact that matters most: AOSP creates
@@ -365,6 +365,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // count this utterance began with -- so a stop arriving during it is stopsSeen being
         // above that. Both are read under syncLock, as everywhere else in this class.
         val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
+        if (!callback.hasStarted() && !stopped && spoken) {
+            // WHO IS LISTENING DECIDES THE ANSWER (2026-12-26, and it was wrong for one hour). A wrapped engine never receives the
+            // wrapped engine's sound: our service calls Google TTS's speak() as an ordinary client, Google plays through its own
+            // AudioTrack in its own process, and it hands its client progress callbacks only - so carriesAudio false and
+            // hasStarted() false are the NORMAL shape of a spoken utterance here, not a failure. Telling the client error() after it
+            // heard the speech is the worst thing this method can do: a screen-reader user hears the sentence and is then told it
+            // failed. Spoken, and the client is a playback client: done() alone is success.
+            // FILE CLIENT OR PLAYBACK CLIENT, FROM THE CALLBACK'S OWN NAME: AOSP has created exactly two SynthesisCallback implementations
+            // since API 21 and the names are stable from 24 to 36 - FileSynthesisCallback for synthesizeToFile, PlaybackSynthesisCallback for
+            // speak. Nothing in the platform API says which one an engine was handed, so the class name is the only discriminator there is,
+            // and assuming playback would tell a file client its empty file succeeded.
+            if (callback.javaClass.simpleName != "FileSynthesisCallback") {
+                try { callback.done() } catch (_: Throwable) {}
+                return
+            }
+            // SPOKEN, AND THE CLIENT ASKED FOR A FILE: the sound went to a device this client did not ask for and its file is empty.
+            // ERROR_OUTPUT (-5) is the platform's own "a failure related to the output", which is exactly this.
+            try { callback.error(TextToSpeech.ERROR_OUTPUT) } catch (_: Throwable) {}
+            try { callback.done() } catch (_: Throwable) {}
+            return
+        }
         if (!callback.hasStarted() && !stopped) {
             // ONE OF THE SEVEN CODES THE CALLBACK ACCEPTS, AND THE MOST USEFUL OF THEM (2026-12-26).
             // SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK,
@@ -517,7 +538,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // finishCallback, not a bare done(): an utterance that ends here without having
         // started the callback produced no audio, and the client has to be told that
         // rather than handed a done() it cannot use (see finishCallback's comment).
-        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
+        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
     }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }

@@ -127,10 +127,10 @@ class PiperSpeakTest {
         results.put("fresh_file", run.errorCode?.let { "file client onError " + it } ?: if (run.done) "file client done" else "file client, no callback")
         note("a fresh install, FILE client (synthesizeToFile): onStart=" + run.started + ", done=" + run.done +
             ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes))
-        assertTrue("a file client on a fresh install should be told " + TextToSpeech.ERROR_SYNTHESIS +
-            " (nothing synthesized for it, no engine fault) and was told " + run.errorCode +
+        assertTrue("a file client on a fresh install should be told " + TextToSpeech.ERROR_OUTPUT +
+            " (the sound went to a device this client did not ask for, so its file is empty) and was told " + run.errorCode +
             " - onStart=" + run.started + ", done=" + run.done + ", file=" + describeFile(run.fileBytes),
-            run.errorCode == TextToSpeech.ERROR_SYNTHESIS)
+            run.errorCode == TextToSpeech.ERROR_OUTPUT)
     }
 
     @Test
