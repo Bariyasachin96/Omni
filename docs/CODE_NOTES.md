@@ -2526,3 +2526,28 @@ FORTY-SECOND SLICE (2026-12-26): the header of `PiperText.kt`, 43 comment lines 
 - PROVEN BY: app/src/androidTest/.../PiperTextTest.kt, which runs on an emulator in CI and holds what each case must
   produce, and tools/verify/speechtext, which phonemises both the raw and the prepared text with the real eSpeak NG
   and asserts the raw run gets the same cases wrong.
+
+FORTY-THIRD SLICE (2026-12-26): the PER-APP VOICE header in `LangStore.kt`, 40 comment lines out, 17 in, no code
+line touched.
+- PER-APP VOICE (owner, 2026-11-10, redesigned the same day: "per app voice iske liye Hamen Ek alag sa hi tab Rakhna
+  chahie ... add application ka button ... chuni Hui app ke andar Jaenge to add language ... TTS select karo ...
+  variant select karo ... slider"). Each chosen app keeps its OWN list of languages, and each of those languages its
+  own voice - the same fields a language's main voice screen sets. While the app is in front, a language set up for
+  it is read with the app's voice; every other language, and every other app, uses the main setup unchanged.
+- The keys, and nowhere else (INVARIANTS #4b): per_app_voice (the switch), per_app_list (the chosen apps,
+  comma-separated, in order), app_<pkg>_langs (the app's languages, iso3, comma-separated), app_<pkg>_<iso3>
+  ("<engine>#<locale>", the app's voice for it), app_<pkg>_<iso3>_variant, _speed, _volume, _pitch, _backup. An app
+  or a language taken off its list keeps its keys, so ticking it again brings its voices back - the way a language's
+  own settings survive being unticked. Delete configuration is what removes them.
+- SECOND PASS, SAME DAY (owner: "add language per click karta hun to vahi language Aati Hai Jo configuration mein add
+  kar rakhi hai ... Puri list aani chahie ... voice setup wali Jo screen Hai vaise hi aani chahie"): an app's Add
+  language is the main Add language screen (every language), its voice screen is the main voice screen, and a
+  language ticked only for an app is recognised while that app is in front (the service adds it to the detector's
+  sets then).
+- THIRD PASS (owner, 2026-11-11: "voice wale screen open karta hun ... Pahle Se Hi sari chijen setup Ho Rakhi Hoti
+  Hai vaise set Nahin honi chahie ... Kyunki Har app mein Ham alag-alag setting Karenge ... default setting honi
+  chahie"): a language ticked for an app starts with NOTHING of the app's own - no voice, the *Default variant, every
+  slider at 100 - exactly as a language that has never been set up does, and keeps its main voice in the app until a
+  voice is picked for it there. The second pass had copied the main setup into it (its voice, variant and sliders),
+  so its voice screen opened with the Configuration tab's values. That copy is gone from the writer, and the one-time
+  undo of what it left on a phone went with it (owner, 2026-12-24: a guard for a build two days old is a pile).
