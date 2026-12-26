@@ -462,12 +462,15 @@ object LangStore {
     // what the reading mode REQUIRES as it fills a fresh list (see `required.contains` below), and writes that
     // flag. That is the owner's design - the mode cannot run without them - and it only fires when the list is
     // rebuilt (a new scan, a mode change), never on a plain restart.
-    // Returns how many languages it enabled (0 = already seeded, or no scan yet).
+    // Returns how many languages it enabled, or -1 when it did NOT DECIDE (already seeded, or no scan yet). The
+    // difference matters to the caller: a decided seed has just built the list this process should serve, and a
+    // caller that then reloads from prefs replaces it with a list whose flags were written asynchronously and may
+    // not be there yet - which is exactly how run 51917971767 lost the language 3 s after the seed turned it on.
     @JvmStatic
     fun seedIfNeverConfigured(ctx: Context, modeInt: Int, settings: Preferences): Int {
-        if (settings[booleanPreferencesKey(SEEDED_KEY)] == true) return 0
+        if (settings[booleanPreferencesKey(SEEDED_KEY)] == true) return -1
         ensureList(ctx, modeInt)
-        if (synchronized(languages) { languages.isEmpty() }) return 0
+        if (synchronized(languages) { languages.isEmpty() }) return -1
         val wanted = HashSet<String>()
         // NOT `for (locale in LocaleList.getDefault())`: LocaleList is not Iterable - the platform gives size() and
         // get() and nothing else - so that loop cannot compile, however right the intent reads. The app-compile

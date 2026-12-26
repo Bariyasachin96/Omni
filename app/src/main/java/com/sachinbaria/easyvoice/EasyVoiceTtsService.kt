@@ -4415,9 +4415,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val enabled = LangStore.seedIfNeverConfigured(applicationContext, modeInt,
                 LangStore.prefs(applicationContext))
             val seeded = synchronized(LangStore.languages) { LangStore.languages.size }
-            // "list N", NOT "seeded N": the size is what the list holds, not what the seed did, and the old wording
-            // read as work done when the seed had enabled nothing (run 51916849636).
-            if (seeded > 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+            // ONLY WHEN THE SEED DECIDED (-1 = already seeded, or no scan yet). "list N", NOT "seeded N": the size
+            // is what the list holds, not what the seed did, and the old wording read as work done when the seed
+            // had enabled nothing (run 51916849636).
+            if (enabled >= 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
                 "no language list on this phone yet: list " + seeded + " from the engine scan, enabled " +
                 enabled + " of them, so a client is served before the app has ever been opened")
             enabled
@@ -4447,9 +4448,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // effect - rebuildFromScan starts them that way - so the test was false exactly where the seed was needed.
         // The seed now decides for itself from a marker it writes and nothing else writes, so a person's own
         // choices are never touched and nothing is resurrected on a later start (see LangStore.seedIfNeverConfigured).
-        // THE SEEDED LIST IS THE LIST TO SERVE: nothing below is needed, and a reload here would read back what
-        // the seed just wrote.
-        if (seedLanguagesOnce() > 0) {
+        // THE SEEDED LIST IS THE LIST TO SERVE, WHETHER OR NOT IT ENABLED ANYTHING (2026-12-26). Run 51917971767:
+        // the seed found eng already on ("code:held/off=[eng:1/0]", enabled 0), returned, and the reload below
+        // replaced the list with the stored one - whose flags had not been written yet - and 3 s later the entry
+        // was off again. -1 means the seed did not decide, and only then is a reload the right thing.
+        if (seedLanguagesOnce() >= 0) {
             pushLanguageSets()
             languagesLoaded = true
             return
