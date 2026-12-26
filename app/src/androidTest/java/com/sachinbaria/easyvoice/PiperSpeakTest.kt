@@ -332,10 +332,84 @@ class PiperSpeakTest {
         assertTrue("no callback at all in 120 s for a client the engine can serve (onStart=" +
             run.started + ", file=" + describeFile(run.fileBytes) + ")",
             run.done || run.errorCode != null)
-        assertTrue("the client's utterance ended with error " + run.errorCode + " although the app " +
-            "offers the language", run.errorCode == null)
-        assertTrue("the client got onDone but no audio was written: " + describeFile(run.fileBytes) +
-            " (onStart=" + run.started + ")", run.fileBytes > 44)
+        // WHAT THE APP OWES THIS CLIENT IS -5, AND THIS IS THE CORRECTION (2026-12-26, main's ruling on run#68).
+        // This test used to assert errorCode == null, which was a hope, not a fact: a file client can only be served
+        // by sound this app makes itself, and on this path it makes none. The evidence, in the tree and in a run:
+        //   - the ONLY code that puts our PCM into a callback is writeToCallback (EasyVoiceTtsService.kt:467), and it
+        //     has exactly ONE caller: the in-app Piper path's direct sink at :6032, gated on an in-app voice, a single
+        //     chunk, pitch 100, nothing queued ahead and a callback that has not started;
+        //   - every other path is a wrapped engine: our service calls the engine's speak() as an ordinary client, the
+        //     engine plays through its own AudioTrack in its own process, and our callback never carries a byte;
+        //   - this test asks for the language the engine scan found, so it is on that wrapped-engine path: run#68 on
+        //     API 36 answered "client=onError -5 | onStart=yes | file=absent".
+        // -5 is ERROR_OUTPUT - the sound went to a device this client did not ask for - which is the honest answer
+        // here and is what t0b asserts on a fresh install. The path where a file client IS served has its own test
+        // now (t4c), so this one does not have to pretend to be it.
+        assertTrue("the client was told " + run.errorCode + " (file=" + describeFile(run.fileBytes) + ", onStart=" +
+            run.started + "): a file client on this path is owed " + TextToSpeech.ERROR_OUTPUT +
+            " (the sound went to a device it did not ask for, so its file is empty)",
+            run.errorCode == TextToSpeech.ERROR_OUTPUT)
+        assertTrue("the app told the client " + TextToSpeech.ERROR_OUTPUT + " and then wrote audio into its file " +
+            "anyway (" + describeFile(run.fileBytes) + "), so one of the two answers is a lie",
+            run.fileBytes <= 44)
+    }
+
+    // THE PATH WHERE A FILE CLIENT IS ACTUALLY SERVED (2026-12-26, after run#68). t4 proves the app owes a file
+    // client -5 on the wrapped-engine path. This is the one path where it does not owe it, and the one that will
+    // break without anyone noticing: the app's own Piper voice, a single chunk, pitch 100, nothing queued - the only
+    // shape in which the direct sink (EasyVoiceTtsService.kt:6032) runs and writeToCallback, the ONLY code in the
+    // tree that puts our PCM into a callback, is reached. It fails on the file the client actually got and on
+    // whether the client was told its stream began, not on a log line.
+    //
+    // IT POINTS eng AT THE APP'S OWN VOICE ITSELF and puts the list back afterwards, the way t5 disables English and
+    // restores it: the entry is what the speaking path reads, so the test does not need a screen.
+    @Test
+    fun t4c_aFileClientIsServedByAnInAppVoice() {
+        awaitTheEngineScan()
+        installVoice()
+        val row = InAppVoices.rows(ctx).firstOrNull { it.pkg == PiperVoices.ENGINE && it.locale.toString().isNotEmpty() }
+        assertTrue("the app's own Piper engine has no voice row after t2 installed one, so this test cannot " +
+            "point eng at it", row != null)
+        val english = synchronized(LangStore.languages) { LangStore.languages.filter { it.iso3 == "eng" } }
+        assertTrue("the app's language list has no eng entry to point at its own voice", english.isNotEmpty())
+        val saved = english.map { Triple(it.enginePkg, it.localeTag, it.variant) }
+        val file = clientFile()
+        if (file.exists()) file.delete()
+        var run = ClientRun()
+        try {
+            for (entry in english) {
+                entry.enginePkg = PiperVoices.ENGINE
+                entry.localeTag = row!!.locale.toString()
+                entry.variant = "*Default"
+            }
+            LangStore.persistLanguages(ctx)
+            note("eng pointed at the app's own voice: engine=" + PiperVoices.ENGINE + ", locale=" +
+                row!!.locale + ", entries=" + english.size)
+            run = askAClient(ctx.packageName, SHORT, 180)
+        } finally {
+            for ((i, entry) in english.withIndex()) {
+                val (pkg, tag, variant) = saved[i]
+                entry.enginePkg = pkg; entry.localeTag = tag; entry.variant = variant
+            }
+            LangStore.persistLanguages(ctx)
+        }
+        results.put("inapp_started", if (run.started) "yes" else "no")
+        results.put("inapp_file", describeFile(run.fileBytes))
+        results.put("inapp_error", run.errorCode?.let { "onError " + it } ?: if (run.done) "none" else "no callback")
+        note("a file client served by the app's own Piper voice: onStart=" + run.started + ", done=" + run.done +
+            ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) + ", " + run.elapsedMs + " ms")
+        assertTrue("a file client the app's own voice spoke for ended with error " + run.errorCode +
+            " (file=" + describeFile(run.fileBytes) + ", onStart=" + run.started + ")", run.errorCode == null)
+        assertTrue("the app's own voice wrote the client's audio but the client was never told its stream began" +
+            " (onStart=" + run.started + ", done=" + run.done + ")", run.started)
+        assertTrue("the client got onDone but no audio was written: " + describeFile(run.fileBytes),
+            run.fileBytes > 44)
+        val wav = readWav(file)
+        assertTrue("the client's file is not a WAV this test can read (" + describeFile(run.fileBytes) + ")",
+            wav != null)
+        assertTrue("the client's file carries no sound (rms " + (wav?.rms ?: -1.0) + ", " +
+            describeFile(run.fileBytes) + "): the sink wrote nothing a person could hear",
+            (wav?.rms ?: 0.0) > 1.0)
     }
 
     // A FINISHED UTTERANCE MUST NOT THEN BE TOLD IT FAILED (owner's gap, 2026-12-26). The suite asked, in
