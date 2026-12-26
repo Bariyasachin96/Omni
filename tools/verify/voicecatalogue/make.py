@@ -197,10 +197,15 @@ def main():
         sys.exit('these voices are in the manifest and this script has no metadata for them: ' + ', '.join(missing))
 
     text = json.dumps(out, indent=1, sort_keys=True, ensure_ascii=False) + '\n'
-    offered = len([k for k in out if k.split('-')[0].split('_')[0] not in ('he', 'ja', 'lt', 'th')
-                   and k not in ('zh_CN-chaowen-medium', 'zh_CN-xiao_ya-medium')])
-    print('%d voices, %d offered (the app cannot speak %d: their own phonemizers)'
-          % (len(out), offered, len(out) - offered))
+    # THE COUNT THIS PRINTS IS THE ENTRY COUNT, AND NOTHING ELSE (2026-12-26). This used to recompute an
+    # "offered" figure from a hardcoded exclusion list - families he/ja/lt/th and two zh voices - written on
+    # 23 Dec and never touched again, so it went on saying "220 offered" after Lithuanian (5293712c) and the
+    # pinyin voices (5b9d7ae8) landed and the app offered 224. A number computed from a second copy of the
+    # rule is a number that will be wrong the day the rule moves, and this one was read as fact by the next
+    # person to run the generator. What the app offers is measured where the app decides it:
+    # tools/verify/voicecatalogue/parse.sh lifts parseEntry/parseCatalog/speakable out of PiperVoices.kt and
+    # prints "228 entries parsed, 224 offered", and docs/INVARIANTS.md records 224.
+    print('%d voices in the catalogue' % len(out))
     print('%d bytes of configs fetched; catalogue %d bytes' % (config_bytes, len(text.encode('utf-8'))))
 
     if args.check:
