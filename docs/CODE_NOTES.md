@@ -911,3 +911,41 @@ that is what this entry is here to stop.
 `NameSearch.kt`, `LangStore.kt:722-759`, `IsoCodes.kt:134`, `PiperVoices.kt:1557`, `DownloadVoicesActivity.kt`,
 `MainActivity.kt:899`). The accents case is why the direction is one-way: `lowercase().contains()` missed
 "francais" for "Français", and `Collator` does not.
+
+### Open: the fresh-install language is enabled by the rebuild and off 36 s later (2026-12-26)
+
+A phone that installs Easy Voice, picks it as the system TTS engine and never opens the app refused every client
+utterance: "Language is not supported: eng". The rule that fixes it now lives in `rebuildFromScan` - a phone that
+has never been given a starting point gets the device's own languages enabled as the list is built, in the same
+line that enables what the reading mode requires, with the flags and the `languages_seeded` mark written in one
+edit. The seed function that used to try to do this afterwards is deleted and must not come back: six runs showed it
+deciding correctly on a list that was not the list clients were answered from.
+
+THE TWO LINES THAT DEFINE WHERE THIS STANDS (run 51923797600, API 36, one pid):
+
+    rebuild: voices 81, mode 3, required [eng], never configured true, device [eng], enabled 1 of 70, flags 70,
+             list 167736012 version 0
+    language eng is not available: list 70, entries for it 1, of them enabled 0, mode 3, list 167736012 version 2
+
+SETTLED, AND NOT TO BE RE-LITIGATED:
+- the rule RUNS and is correct: it enabled eng on the list it built, and wrote all 70 flags;
+- the mark is irrelevant to this failure - it fired on the first pass, so nothing was skipped by it;
+- the list object is the SAME at both ends, so nothing replaces the list behind the caller's back;
+- no `rebuild` line and no `loadLanguages` line sits between them, so neither of those two writers ran again;
+- `available` stays the checkbox list (owner, 2026-12-26: the list is the app's interface, the voice matter is
+  separate) - do NOT answer a client from the scan rows;
+- in mode 3 the list is built only from the built-in engine's voices (`rebuildFromScan`, `modeInt == 3 && !pkg
+  .equals(builtInEngine)`), so it is not answering for another engine's capability there;
+- neither harness covers the rule (it needs a real LocaleList and a real DataStore): t0 on API 36 is its only proof.
+
+OPEN, ONE LINE WIDE: the version moved 0 -> 2 between the two lines - one `replaceAll` attached the built list, and
+one more write went through an ATTACHED entry's setter. Either an entry was replaced inside the same list by another
+`replaceAll`, or an entry's `disabled` was written by a path that is not one of the two screens, `setLanguageOn`, or
+the rebuild. The refusal line now dumps the entry (`entry [eng|disabled=...|engine=...]`), which separates those
+two: a changed engine package means the entry was replaced; an unchanged package with `disabled=true` means the
+setter is the culprit.
+
+IF IT IS THE SETTER: the honest answer is that something outside the screens writes that flag and has not been
+found. The alternative worth preferring to another round of logging is to remove the per-entry `disabled` flag as a
+decider altogether and let the rebuild be the only thing that decides what is on - the owner's own rule ("if
+something is not necessary, remove it") applied one level down.
