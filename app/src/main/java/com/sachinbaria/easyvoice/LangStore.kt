@@ -894,6 +894,13 @@ object LangStore {
         // changed; a flag the user set is read back as it is and never rewritten.
         // THE FLAGS AND THE MARK IN ONE EDIT: one decision, one write, so there is never a moment where the list is
         // right and the record of the decision is missing (or the other way round).
+        // THE DECIDER SAYS WHAT IT DECIDED (2026-12-26). One line, on the one pass that now owns the decision: what
+        // it read (the mark), what it asked for (the device's languages), and what it wrote. Without it the only
+        // evidence at the point of use is a count, and a count cannot say whether the rule ran, was skipped by a
+        // mark, or ran and was overwritten.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "rebuild: voices " + voices.size + ", mode " + modeInt +
+            ", required " + required + ", never configured " + neverConfigured + ", device " + deviceLangs +
+            ", enabled " + out.count { !it.disabled } + " of " + out.size + ", flags " + flagsToWrite.size)
         if (flagsToWrite.isNotEmpty() || neverConfigured) write(ctx) { editor ->
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
             if (neverConfigured) editor[booleanPreferencesKey(SEEDED_KEY)] = true
