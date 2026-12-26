@@ -1948,3 +1948,24 @@ line touched.
 - THE DROPDOWN'S "Expanded"/"Collapsed" WENT TOO. material3's Modifier.expandable states them only for a
   SecondaryEditable anchor; for a PrimaryNotEditable one - ours - it sets the DropdownList role and the click and
   nothing else. The menu that opens is its own window, and a screen reader announces a window as it appears.
+
+TWENTY-FOURTH SLICE (2026-12-26): the SilentText block in `ComposeTheme.kt`, 32 comment lines out, 13 in, no code line
+touched.
+- SilentText: a label that is DRAWN and adds nothing to the semantics tree. Owner, 2026-09-30: "components use karo ...
+  but properly accessible karo Sabhi screen reader ke sath", after fast swiping stopped reading items in full and
+  another reader said "button button".
+- Why a Material Button, Tab, FilterChip, DropdownMenuItem or FAB did that, read in Compose UI 1.12.1: every `Text` -
+  `clearAndSetSemantics { }` included - is a layout node WITH a semantics node. So the merging control has children,
+  and then (a) SemanticsNode.emitFakeNodes hangs the role and our contentDescription on two FAKE child nodes, and (b)
+  the accessibility delegate puts neither the class name nor the contentDescription on the node the reader is focused
+  on (its gate is `replacedChildren.isEmpty()`). TalkBack walks the fakes, and during a fast swipe or an auto-scroll it
+  sometimes read the fake instead of the whole control; a reader that walks them differently said the role twice; one
+  that looks only at the focused node heard nothing.
+- This draws the label with Compose's own TextMeasurer and drawText, so the control has NO semantics children: the
+  component's own role, state and click land on the ONE focused node, together with the name the caller puts on it.
+  Nothing is re-declared by hand - the component still owns all of it. Colour and style resolve exactly as Material's
+  Text does (explicit colour, else the style's, else LocalContentColor), and the text follows the font scale because
+  the style is in sp. Measured with the parent's width, so it wraps like Text; drawn by measuring again at the
+  laid-out width, which is a TextMeasurer cache hit. Baselines are published so Material layouts that align on them
+  still can.
+- USE IT ONLY INSIDE A CONTROL THAT CARRIES THE SAME WORDS AS ITS NAME. Text that nothing else speaks must stay a Text.
