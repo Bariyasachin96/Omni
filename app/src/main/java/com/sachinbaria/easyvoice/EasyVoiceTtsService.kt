@@ -378,6 +378,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
             val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
             val started = callback.hasStarted()
+            // THE BOUNDARY BETWEEN UTTERANCES IS HERE, WHERE THE CLIENT IS TOLD (2026-12-27, port wiring #118). It used
+            // to be recorded only in the finally at the end of onSynthesizeText, which is where the synthesis thread
+            // happens to return - and a stop that arrived between the client's onDone and that finally was absorbed by
+            // the refresh, so the next utterance read stoppedBeforeStart false and the late-stop guard was skipped.
+            // That made PortWiringTest:299 a race against the emulator's speed: it passed on 722f359d (#116) and failed
+            // on the tree whose guard path was byte-identical (#118), because nothing in that window was decided by the
+            // app at all. This is the choke point every answering path goes through, so the boundary is recorded the
+            // moment an answer is about to be dispatched, and a stop counted from here on is unambiguously the gap's.
+            // NOT WHEN THE CLIENT STOPPED US: that branch is a no-op, not an answer, and recording there would move the
+            // boundary for a stop that IS this utterance's.
+            if (!stopped) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             if (stopped) {
                 try { callback.done() } catch (_: Throwable) {}
                 outcome = "no-op the client stopped us"
@@ -4448,7 +4459,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // Every stop counted so far belonged to this utterance (AOSP had it
             // current until now); one counted after this line arrived between
             // utterances, and the next onSynthesizeText asks whose it was.
-            synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
+            // THE FALLBACK, AND ONLY THE FALLBACK (2026-12-27, port wiring #118). finishCallback records the boundary
+            // when it answers; this writes it only for an utterance that never got an answer at all - a null callback,
+            // or a path that died before reaching it - because a boundary that is never written leaves the next
+            // utterance reading a stop from before it as its own, and the guard then misfires in the other direction.
+            // hasFinished() is the utterance's own state, so the two writers can never both claim the same utterance.
+            if (callback?.hasFinished() != true) synchronized(syncLock) { stopsAtLastEnd = stopsSeen }
             mayAwaitEngine.set(false)
             synthesizingNow = false
             if (ScanYield.hasParked()) onMainThread { ScanYield.speechEnded() }

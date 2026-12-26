@@ -146,6 +146,10 @@ def lift(path, cls):
     # writes them at an utterance's end; this one is written only by the lifted reset and read only
     # by the lifted finishCallback, so it is copied here as the app declares it -- its 0L is the
     # app's own initial value, not a stand-in -- and the app stays the one place it is defined.
+    # endedByEngine (2026-12-27) is the utterance's own callback: endSynthesis marks it in the same synchronized
+    # block as the wake, speakChunk reads it with `===` and clears it, and every write of it is inside lifted
+    # code - so it is COPIED as the app declares it, and it is never a reason to drop endSynthesis or speakChunk
+    # from the list above.
     for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
