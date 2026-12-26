@@ -1341,36 +1341,13 @@ object PiperEngine {
     private const val STREAM_IN_TIME_SHARE = 0.8
     private const val STREAM_GAP_SECONDS = 0.1
 
-    // One request's clock (libpiper's stream_* fields): when its first chunk was
-    // ready, how much sound it has made since, the decoder's last speed, and how
-    // much sound one latent frame makes (hop / sample rate).
-    //
-    // A HEAVY DECODER NEVER GOES INTO libpiper's SPIRAL (owner, 2026-12-02: a
-    // voice that "बड़े-बड़े text per chal Nahin Raha ... Atak Atak Ke Chalti Hai",
-    // then "Jo run time per Kam Nahin kar raha hai ... sab Kuchh Sahi kar do").
-    // libpiper sizes a chunk so that making it takes half the sound not yet
-    // played, at least 24 frames -- and every chunk decodes 16 frames of context
-    // on each side, so a 24-frame chunk decodes 56 (2.3x its own). With a
-    // decoder that makes a frame in r of the frame's own time, the buffer of a
-    // 32-frame start is too small for libpiper's rule once r passes 1/3, the
-    // chunks fall to 24, and from r above 24/56 = 0.43 every one of them takes
-    // longer to make than to play: a gap after every quarter second -- the
-    // stutter. (Measured, x86, per second of speech: Piper medium 0.03 s on four
-    // threads, 0.07 on one; a "high" voice's decoder several times that -- and a
-    // phone is slower, so a high voice on a slow phone can cross 0.43.)
-    //
-    // So before each chunk the rest of the piece is played through on paper,
-    // with the decoder's last speed (`outcome`): with libpiper's chunks, and
-    // with chunks that keep up (`keepUp`: the smallest made in at most
-    // STREAM_KEEP_UP of its own playing time, (n + 32) r <= 0.8 n; when that
-    // one is not ready before the sound runs out, one chunk large enough that
-    // the ones after it follow without a gap, r (keepUp + 32) -- one pause
-    // instead of a pause every chunk; a decoder slower than 0.8 of real time
-    // takes the largest chunk, the least context made again). libpiper's chunk
-    // is taken whenever its way leaves no gap, or no more gaps and silence than
-    // the other way. For r <= 0.34 keepUp is at most 24 and the two ways are
-    // the same: a fast voice -- every Piper voice measured on x86 -- streams
-    // exactly as libpiper.
+    // One request's clock (libpiper's stream_* fields): when its first chunk was ready, how much sound it has made
+    // since, the decoder's last speed, and how much sound one latent frame makes (hop / sample rate).
+    // A HEAVY DECODER NEVER GOES INTO libpiper's SPIRAL (owner, 2026-12-02: a voice that "Atak Atak Ke Chalti Hai"):
+    // a 24-frame chunk decodes 56 frames with its context, so once a decoder needs more than 0.43 of a frame's own
+    // time the chunks take longer to make than to play and there is a gap after every quarter second. So the rest of
+    // the piece is played through on paper before each chunk, and a keep-up or one-large-chunk shape is chosen when
+    // libpiper's leaves a gap. The arithmetic, the measurements and the owner's words: CODE_NOTES, "a heavy decoder".
     private class StreamClock {
         var started = false
         var startNanos = 0L

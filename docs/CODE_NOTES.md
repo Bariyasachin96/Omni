@@ -1707,3 +1707,23 @@ ONNX RUNTIME'S OPTIONS FOR A VOICE'S MODEL(S), in full:
   models each have their own: the decoder's first chunk then waited for the encoder's spinning threads (measured,
   x86 4 cores, hi_IN-rohan-medium, a new 1-9 word label each time: first chunk 43 ms spinning, 15 ms not). On a
   phone it also spends battery for nothing.
+
+FOURTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 30 comment lines out, 7 in, no code line touched.
+- ONE REQUEST'S CLOCK (libpiper's stream_* fields): when its first chunk was ready, how much sound it has made since,
+  the decoder's last speed, and how much sound one latent frame makes (hop / sample rate).
+- A HEAVY DECODER NEVER GOES INTO libpiper's SPIRAL (owner, 2026-12-02: a voice that "बड़े-बड़े text per chal Nahin
+  Raha ... Atak Atak Ke Chalti Hai", then "Jo run time per Kam Nahin kar raha hai ... sab Kuchh Sahi kar do"). libpiper
+  sizes a chunk so that making it takes half the sound not yet played, at least 24 frames - and every chunk decodes
+  16 frames of context on each side, so a 24-frame chunk decodes 56 (2.3x its own). With a decoder that makes a frame
+  in r of the frame's own time, the buffer of a 32-frame start is too small for libpiper's rule once r passes 1/3, the
+  chunks fall to 24, and from r above 24/56 = 0.43 every one of them takes longer to make than to play: a gap after
+  every quarter second - the stutter. (Measured, x86, per second of speech: Piper medium 0.03 s on four threads, 0.07
+  on one; a "high" voice's decoder several times that - and a phone is slower, so a high voice on a slow phone can
+  cross 0.43.)
+- So before each chunk the rest of the piece is played through on paper, with the decoder's last speed (`outcome`):
+  with libpiper's chunks, and with chunks that keep up (`keepUp`: the smallest made in at most STREAM_KEEP_UP of its
+  own playing time, (n + 32) r <= 0.8 n; when that one is not ready before the sound runs out, one chunk large enough
+  that the ones after it follow without a gap, r (keepUp + 32) - one pause instead of a pause every chunk; a decoder
+  slower than 0.8 of real time takes the largest chunk, the least context made again). libpiper's chunk is taken
+  whenever its way leaves no gap, or no more gaps and silence than the other way. For r <= 0.34 keepUp is at most 24
+  and the two ways are the same: a fast voice - every Piper voice measured on x86 - streams exactly as libpiper.
