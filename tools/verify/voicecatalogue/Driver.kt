@@ -54,7 +54,13 @@ fun main(args: Array<String>) {
         want("$key's config size is known", config.size > 0) { config.size.toString() }
         want("$key's model is checked by a sha256", sha256ish(model.sha256)) { model.sha256 }
         want("$key's config is checked by a sha256", sha256ish(config.sha256)) { config.sha256 }
-        want("$key's download is both files", voice.downloadSize == model.size + config.size)
+        // THE HEBREW VOICE'S DOWNLOAD IS THREE FILES (2026-12-26): its frontend model, Nakdimon, is fetched with it
+        // (PiperVoices.finishInstall), so the size the screen shows and the space the phone is asked for count it.
+        // Every other voice is its two files, exactly.
+        val nakdimon = if (voice.family == "he") Nakdimon.SIZE else 0L
+        want("$key's download is its files", voice.downloadSize == model.size + config.size + nakdimon) {
+            "${voice.downloadSize} against ${model.size} + ${config.size} + $nakdimon"
+        }
         want("$key comes from our repository", voice.base == base) { voice.base }
         want("$key has a preview that is an address", voice.previewUrl?.startsWith("https://") == true) { voice.previewUrl ?: "none" }
         // An entry that gives a path instead of an address would be resolved
@@ -75,8 +81,11 @@ fun main(args: Array<String>) {
 
     // 2. THE LIST A SCREEN SHOWS: everything speakable, nothing else, in order.
     val voices = PV.parseCatalog(assetText)
-    val unspeakable = listOf("he_IL-saspeech-medium", "ja_JP-hi_fi_captain-medium", "ja_JP-kokoro-medium",
-        "th_TH-tsync2-medium")
+    // THE ONE VOICE THIS APP STILL CANNOT SPEAK, BY NAME (2026-12-26). Hebrew left this list when its frontend
+    // landed (Nakdimon.kt + HebrewRules.kt, phoneme_type "hebrew"); Japanese needs OpenJTalk and its dictionary
+    // and Thai needs TLTK's tone digits, neither of which this tree has. The invariant is the one that matters:
+    // every entry in the asset is either offered or named here, so a voice cannot go missing in silence.
+    val unspeakable = listOf("ja_JP-hi_fi_captain-medium", "ja_JP-kokoro-medium", "th_TH-tsync2-medium")
     want("every voice in the asset is offered or unspeakable", voices.size + unspeakable.size == raw.length()) {
         "${voices.size} offered + ${unspeakable.size} unspeakable, ${raw.length()} in the asset"
     }

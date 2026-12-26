@@ -1091,6 +1091,43 @@ object PiperEngine {
         }
     }
 
+    // THE HEBREW VOICE'S FRONTEND IS A SECOND MODEL, NOT A SECOND VOICE (2026-12-26). Its phonemes come from
+    // Nakdimon (a 21.3 MB ONNX model downloaded with the voice, Nakdimon.kt) and then from HebrewRules.kt, and
+    // neither is eSpeak. ONE SESSION FOR THE PROCESS, opened on first use: the model is a frontend, so nothing
+    // about it changes with which Hebrew voice is loaded, and a Hebrew voice's first word should not pay 21 MB of
+    // model parsing that its second word would not. It is closed when Android trims memory (trim) and when the
+    // last Hebrew voice is deleted (PiperVoices.delete), and reopened on the next word - the same life a voice has.
+    @Volatile private var nakdimonSession: OrtSession? = null
+    private val nakdimonLock = Any()
+
+    private fun nakdimon(ctx: Context): OrtSession? {
+        nakdimonSession?.let { return it }
+        synchronized(nakdimonLock) {
+            nakdimonSession?.let { return it }
+            val model = Nakdimon.file(ctx)
+            if (!model.isFile) {
+                // NOT A CRASH AND NOT A SILENT WORD: the voice's own download fetches this model, so a phone that
+                // has the voice and not this file has had its folder edited, and the line says which file is missing.
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Nakdimon is not on the phone: " + model.absolutePath)
+                return null
+            }
+            val started = android.os.SystemClock.uptimeMillis()
+            val made = createSession(model, 1)
+            nakdimonSession = made
+            EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Nakdimon opened in " + (android.os.SystemClock.uptimeMillis() - started) + " ms" }
+            return made
+        }
+    }
+
+    // Closed with the voice's folder (PiperVoices.delete) and on memory pressure (trim). A word spoken afterwards
+    // opens it again; a model this small is a fraction of a voice's load.
+    @JvmStatic fun forgetNakdimon() {
+        synchronized(nakdimonLock) {
+            try { nakdimonSession?.close() } catch (_: Throwable) {}
+            nakdimonSession = null
+        }
+    }
+
     private fun phonemize(ctx: Context, config: Config, text: String, key: String = ""): List<List<String>> {
         if (config.phonemeType == "text") return listOf(codePoints(Normalizer.normalize(text, Normalizer.Form.NFD)))
         // THE PINYIN VOICES HAVE THEIR OWN FRONTEND (Pinyin.kt, 2026-12-23): their
@@ -1101,6 +1138,15 @@ object PiperEngine {
             // gzipped): polyphones need it, and it is read once.
             val phrases = zhPhrases ?: Pinyin.Phrases.load(ctx.assets.open("piper/zh_phrases.tsv.gz")).also { zhPhrases = it }
             return listOf(Pinyin.tokens(text, phrases))
+        }
+        // THE HEBREW VOICE HAS ITS OWN FRONTEND (Nakdimon + HebrewRules, 2026-12-26): eSpeak's Hebrew voice reads
+        // words wrong (the port's own header records "בוקר" coming out vvkr) and is not the frontend this voice was
+        // trained on. Its phonemes are Piper's, and so is the shape: one list, no vowel clusters (Piper hands
+        // vowel_clusters to its eSpeak phonemizer only), each symbol one codepoint in the voice's id map.
+        if (config.phonemeType == "hebrew") {
+            val session = nakdimon(ctx)
+                ?: throw IllegalStateException("Nakdimon is not on the phone (" + Nakdimon.file(ctx).absolutePath + ")")
+            return HebrewFrontend.sentences(text, session, environment())
         }
         if (!ensureEspeak(ctx)) throw IllegalStateException("eSpeak NG is not ready")
         if (espeakVoiceSet != config.espeakVoice) {
@@ -1881,6 +1927,9 @@ object PiperEngine {
     // Memory is short: the voices are unloaded (the next chunk loads its own).
     @JvmStatic fun trim() {
         synthHandler.post {
+            // THE HEBREW FRONTEND GOES TOO (2026-12-26): 21.3 MB of model that no loaded voice needs until the
+            // next Hebrew word, which is exactly the memory this callback is about. It is reopened on that word.
+            forgetNakdimon()
             // A HELD VOICE STAYS (hold). Memory pressure used to close every voice, so
             // the next utterance after it paid the whole load again - the cold/warm
             // split the owner does not want to exist. The voices nobody is going to

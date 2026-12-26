@@ -12,6 +12,20 @@ import sys
 src = open(sys.argv[1], encoding='utf-8').read()
 lines = src.split('\n')
 
+# THE HEBREW VOICE'S FRONTEND MODEL IS PART OF ITS DOWNLOAD (2026-12-26). Voice.downloadSize counts Nakdimon
+# (Nakdimon.kt) for a Hebrew voice, because the voice cannot speak without it and the screen must not promise a
+# smaller download than it makes. So the lift carries the one constant it reads, taken from the app's own file
+# beside PiperVoices.kt rather than restated here: a copy of 21,312,753 in a harness is a number that goes stale
+# the day the model is republished, and this one is checked against the file it is downloaded from.
+nakdimon_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'Nakdimon.kt')
+try:
+    nakdimon_src = open(nakdimon_path, encoding='utf-8').read()
+except OSError:
+    sys.exit('gen.py: Nakdimon.kt is not beside PiperVoices.kt, and Voice.downloadSize counts its SIZE')
+NAKDIMON_SIZE = [l for l in nakdimon_src.split('\n') if l.strip().startswith('const val SIZE')]
+if len(NAKDIMON_SIZE) != 1:
+    sys.exit('gen.py: Nakdimon.kt has %d `const val SIZE` declarations, expected one' % len(NAKDIMON_SIZE))
+
 
 def code_of(line):
     line = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
@@ -97,6 +111,10 @@ body = re.sub(r'(?m)^(\s*)private (const val|val|fun)', r'\1\2', body)
 open(sys.argv[2], 'w', encoding='utf-8').write('''import java.util.Locale
 import androidx.core.net.toUri
 import org.json.JSONObject
+
+object Nakdimon {
+''' + NAKDIMON_SIZE[0] + '''
+}
 
 object PV {
 ''' + body + '\n}\n')

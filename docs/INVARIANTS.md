@@ -1968,9 +1968,10 @@ record of each file's size and sha256, each config downloaded and hashed) and fa
 wrong hash, a voice dropped, a voice invented, or a file in the repository that no entry names -- then puts nine
 deliberate faults into a copy and requires all nine to be caught. `tools/verify/voicecatalogue/parse.sh` lifts
 `parseEntry`, `parseCatalog`, `speakable` and the preview out of `PiperVoices.kt`, compiles them, and reads the asset
-with the app's own parser: 228 entries parsed, 224 offered, each with two files, a size, a sha256, our base and an
-absolute preview, and each marker reading back as the same voice -- then breaks the catalogue four ways and requires
-each to fail.
+with the app's own parser: 228 entries parsed, 225 offered (224 until 2026-12-26, when Hebrew's frontend landed and
+`he_IL-saspeech-medium` stopped being one of the three voices this app cannot speak), each with two files, a size, a
+sha256, our base and an absolute preview, and each marker reading back as the same voice -- then breaks the catalogue
+four ways and requires each to fail.
 
 **Proof (streaming):** `tools/verify/piper/run.sh` section 3 -- `PiperSplit` on seven voices of every shape (medium
 with If nodes and an old export's names, low, x_low and medium with sid, high, a float16 voice, a single Gujarati

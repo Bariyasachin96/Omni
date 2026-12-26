@@ -69,12 +69,14 @@ object PiperVoices {
 
     // Voices phonemised by a frontend this app does not have. Piper has eSpeak NG ("espeak"), codepoints
     // ("text") and, since piper1-gpl 1.7, one frontend per language eSpeak cannot read: Japanese (OpenJTalk),
-    // Thai (TLTK), pinyin (g2pW) and Hebrew (Nakdimon). We have eSpeak NG, pinyin and Lithuanian's substitution,
-    // so a voice whose config names ja, th or he is not offered; a download reads the config itself, before the
-    // model, for a voice added to the catalogue later. LITHUANIAN IS NOT ONE OF THEM: CODE_NOTES, "phoneme types".
-    private val OTHER_PHONEMIZER_FAMILIES = setOf("he", "ja", "th")
-    // The phoneme types eSpeak NG speaks here: Piper's own two, and Lithuanian's.
-    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian", "pinyin")
+    // Thai (TLTK), pinyin (g2pW) and Hebrew (Nakdimon). We have eSpeak NG, pinyin, Lithuanian's substitution and,
+    // since 2026-12-26, Hebrew (Nakdimon.kt + HebrewRules.kt), so a voice whose config names ja or th is not
+    // offered; a download reads the config itself, before the model, for a voice added to the catalogue later.
+    // LITHUANIAN AND HEBREW ARE NOT IN THIS LIST: CODE_NOTES, "phoneme types".
+    private val OTHER_PHONEMIZER_FAMILIES = setOf("ja", "th")
+    // The phoneme types this app phonemises itself: Piper's own two, Lithuanian's substitution, pinyin's own
+    // frontend and Hebrew's (a model and a rule set, both in this tree's terms).
+    private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian", "pinyin", "hebrew")
 
     // Whether this app can phonemise a voice whose config says this: PiperEngine's guard and a download ask it.
     @JvmStatic fun spokenPhonemeType(type: String): Boolean = type in SPOKEN_PHONEME_TYPES
@@ -93,7 +95,12 @@ object PiperVoices {
         // An absolute https address in the catalogue; a path beside the model in a marker written before
         // 2026-12-23. The scheme test is the platform's - startsWith("http") accepted "httpfoo" and "http://" alike.
         val previewUrl: String? = previewPath?.let { if (it.toUri().scheme == "https") it else url(it) }
-        val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L)
+        // THE HEBREW VOICE'S DOWNLOAD IS THREE FILES, NOT TWO (2026-12-26): its frontend is a second model (Nakdimon,
+        // 21.3 MB) fetched with it, so the size the screen shows, the space the phone is asked for and the progress
+        // bar all count it. The model is not one of the entry's files - it is shared by every Hebrew voice and lives
+        // beside the voices, not inside one - so it is added here rather than in the catalogue.
+        val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L) +
+            (if (family == "he") Nakdimon.SIZE else 0L)
         // A voice with several speakers: each speaker's name and id from its speaker_id_map. Empty for one.
         val speakers: List<Pair<String, Long>> = if (numSpeakers <= 1) emptyList() else {
             val map = entry.optJSONObject("speaker_id_map")
@@ -641,6 +648,14 @@ object PiperVoices {
         PiperEngine.forget(key) {
             try { voiceDir(ctx, key).deleteRecursively() }
             catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper voice " + key + " delete: " + ex.toString()) }
+            // NAKDIMON GOES WITH THE LAST HEBREW VOICE (2026-12-26): 21.3 MB of frontend that no other voice uses, and
+            // leaving it behind after the voice is gone is the same defect as a download that leaves a folder. The
+            // engine lets go of its session FIRST, so the file is not deleted under an open model.
+            if (Nakdimon.installed(ctx) && !hebrewInstalled(ctx)) {
+                PiperEngine.forgetNakdimon()
+                try { Nakdimon.dir(ctx).deleteRecursively() }
+                catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Nakdimon delete: " + ex.toString()) }
+            }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "Piper voice deleted: " + key }
             changed(ctx)
             onDone(!voiceDir(ctx, key).exists())
@@ -1167,6 +1182,12 @@ object PiperVoices {
             dir.deleteRecursively()
             return false
         }
+        // THE HEBREW VOICE'S SECOND MODEL (2026-12-26): Nakdimon, without which its frontend cannot make a phoneme.
+        // Fetched HERE, before the marker, so "Downloaded" is never said of a voice that cannot speak - the same rule
+        // the eSpeak data below follows - and checked by the size and hash pinned in Nakdimon.kt the same way the
+        // voice's own two files are checked. It is shared by every Hebrew voice and lives beside the voices, so a
+        // phone that already has it fetches nothing.
+        if (type == "hebrew" && !Nakdimon.installed(ctx)) fetchNakdimon(ctx, voice)
         // Opening it takes up to a second and asks nothing of the job: a Cancel pressed meanwhile is honoured here,
         // before the voice is marked installed.
         kotlin.coroutines.coroutineContext.ensureActive()
@@ -1174,9 +1195,12 @@ object PiperVoices {
         // language file and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is
         // never said of a voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language,
         // because eSpeak speaks an English word inside another language only while English's dictionary is there.
+        // THE HEBREW VOICE IS NOT ONE OF THEM (2026-12-26): its phonemes never reach eSpeak, so asking for Hebrew's
+        // eSpeak dictionary would be a download that changes nothing - and, if it failed, an install that failed for
+        // a voice that did not need it.
         val espeak = JSONObject(configFile(ctx, voice.key).readText())
             .optJSONObject("espeak")?.optString("voice", "").orEmpty()
-        if (type != "text") {
+        if (type != "text" && type != "hebrew") {
             val why = PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })
             if (why != null) {
                 failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
@@ -1198,6 +1222,58 @@ object PiperVoices {
     }
 
     private class BadFileException(message: String) : IOException(message)
+
+    // NAKDIMON, THE HEBREW VOICE'S FRONTEND MODEL (2026-12-26): one file, its size and sha256 pinned in Nakdimon.kt,
+    // fetched with the voice. The machinery is the voice's own - the same connection helper, the same .part renamed
+    // into place only after the hash checks, the same Cancel (the connection is registered under the voice's key, so
+    // Cancel closes it), the same three failure kinds: a status, a body cut short, a file that does not check. Its
+    // progress is the tail of the voice's own bar, because it is part of that download.
+    private suspend fun fetchNakdimon(ctx: Context, voice: Voice) {
+        val key = voice.key
+        val dest = Nakdimon.file(ctx)
+        val dir = dest.parentFile ?: throw IOException("no folder for " + dest.name)
+        dir.mkdirs()
+        val part = File(dir, dest.name + ".part")
+        val digest = MessageDigest.getInstance("SHA-256")
+        var received = 0L
+        val total = voice.downloadSize
+        val before = (total - Nakdimon.SIZE).coerceAtLeast(0L)
+        val conn = open(Nakdimon.URL)
+        connections[key] = conn
+        try {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            answered(conn, Nakdimon.URL)
+            DigestInputStream(conn.inputStream, digest).use { input ->
+                part.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var lastShown = 0L
+                    while (true) {
+                        kotlin.coroutines.coroutineContext.ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        received += read
+                        if (received - lastShown >= 256 * 1024) {
+                            lastShown = received
+                            downloadsFlow.update { it + (key to Progress(before + received, total)) }
+                        }
+                    }
+                }
+            }
+        } finally { connections.remove(key, conn); conn.disconnect() }
+        val hash = digest.digest().toByteString().hex()
+        if (received < Nakdimon.SIZE) {
+            part.delete()
+            throw ShortBodyException("nakdimon.onnx: the connection ended after " + received + " of " + Nakdimon.SIZE + " bytes")
+        }
+        if (received != Nakdimon.SIZE || !hash.equals(Nakdimon.SHA256, ignoreCase = true)) {
+            part.delete()
+            throw BadFileException("nakdimon.onnx: " + received + " bytes, SHA-256 " + hash)
+        }
+        if (!part.renameTo(dest)) { part.delete(); throw IOException("could not save " + dest.name) }
+        downloadsFlow.update { it + (key to Progress(before + received, total)) }
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "Nakdimon installed: " + received + " bytes, SHA-256 " + hash)
+    }
 
     // One file: fetched into "<name>.part", its size and hash checked against its source's, then renamed into place.
     private suspend fun fetch(voice: Voice, info: FileInfo, dest: File, before: Long) {
@@ -1331,6 +1407,18 @@ object PiperVoices {
 
     // The voices on the phone changed: read them again, and put them in the language list.
     // EngineFinder.inAppVoicesChanged
+    // Whether a voice still on the phone needs Nakdimon: read from each installed voice's own config, which is where
+    // the phoneme type lives (the entry's marker carries the catalogue's shape, not the config's).
+    private fun hebrewInstalled(ctx: Context): Boolean {
+        val dirs = voicesDir(ctx).listFiles() ?: return false
+        for (dir in dirs) {
+            val config = File(dir, dir.name + ".onnx.json")
+            if (!config.isFile) continue
+            try { if (phonemeType(JSONObject(config.readText())) == "hebrew") return true } catch (_: Exception) { }
+        }
+        return false
+    }
+
     private fun changed(ctx: Context) {
         installedFlow.value = readInstalled(ctx)
         EngineFinder.inAppVoicesChanged(ctx)

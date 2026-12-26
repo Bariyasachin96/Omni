@@ -28,7 +28,6 @@ import java.nio.FloatBuffer
 object HebrewFrontend {
     // ----- the model's alphabet (nakdimon-onnx config.json v0.1.0) ----------
 
-    private const val MAX_LEN = 80
     private val NIQOUD = listOf(
         "", "", "\u05B0", "\u05B1", "\u05B2", "\u05B3", "\u05B4", "\u05B5", "\u05B6",
         "\u05B7", "\u05B8", "\u05B9", "\u05BA", "\u05BB", "\u05BC", "\u05B7",
@@ -74,30 +73,24 @@ object HebrewFrontend {
     private fun removeNiqqud(text: String): String =
         text.filter { it < NIQQUD_FIRST || it > NIQQUD_LAST }
 
-    // Rows of MAX_LEN token ids: the model's own split_to_rows, spaces between
-    // words included, a row broken when the next word would overflow.
-    private fun rows(normalized: String): List<IntArray> {
-        val out = ArrayList<IntArray>()
-        var row = ArrayList<Int>()
-        for (word in normalized.split(" ")) {
-            val ids = word.map { TOKEN_INDEX[it.toString()] ?: TOKEN_INDEX["O"]!! }
-            if (row.size + ids.size + 1 > MAX_LEN) {
-                while (row.size < MAX_LEN) row.add(0)
-                out.add(row.toIntArray())
-                row = ArrayList()
-            }
-            row.addAll(ids)
-            row.add(TOKEN_INDEX[" "]!!)
-        }
-        while (row.size < MAX_LEN) row.add(0)
-        out.add(row.toIntArray())
+    // THE WHOLE TEXT AS ONE SEQUENCE, of its own length (2026-12-26). This ONNX
+    // export takes a variable-length batch - Piper's own diacritizer hands it
+    // `[[id for c in letters]]` and nothing else - while upstream Nakdimon pads
+    // every 80-character row, because that is what ITS graph was trained to see.
+    // Padding here was not harmless: the harness caught the same sentence pointed
+    // differently from Piper's ("בישראל" -> bejisʁaˈel against bejisʁeelˈe),
+    // because a padded attention window is a different context for every letter in
+    // it. The ids are the model's alphabet, in its own order.
+    private fun ids(normalized: String): IntArray {
+        val out = IntArray(normalized.length)
+        for (i in normalized.indices) out[i] = TOKEN_INDEX[normalized[i].toString()] ?: TOKEN_INDEX["O"]!!
         return out
     }
 
     // The pointed text, for one row at a time.
     // THE THREE CASTS BELOW CANNOT BE CHECKED AT COMPILE TIME, because ORT's Java API
     // hands back Object and the shape is the model's, not the type system's: each of the
-    // three outputs is a float tensor [1, MAX_LEN, 3] and getValue() returns
+    // three outputs is a float tensor [1, length, 3] and getValue() returns
     // float[][][], which Kotlin spells Array<Array<FloatArray>>. The suppression is the
     // honest way to say that -- the alternative is a build that fails on -Werror for a
     // cast the library makes unavoidable, or a run-time wrapper that adds nothing.
@@ -114,32 +107,28 @@ object HebrewFrontend {
         }
         droppedOther = dropped
         val result = StringBuilder(undotted.length * 2)
-        for (row in rows(normalized)) {
-            val input = FloatArray(row.size) { row[it].toFloat() }
-            val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, MAX_LEN.toLong()))
-            val outputs = session.run(mapOf("input_1" to tensor))
-            try {
-                val niqqud = (outputs[0].value as Array<Array<FloatArray>>)[0]
-                val dagesh = (outputs[1].value as Array<Array<FloatArray>>)[0]
-                val sin = (outputs[2].value as Array<Array<FloatArray>>)[0]
-                var position = 0
-                for (i in row.indices) {
-                    if (row[i] == 0) continue
-                    // The row's characters are walked in step with the row's tokens.
-                    if (position >= undotted.length) break
-                    val c = undotted[position]
-                    position++
-                    result.append(c)
-                    if (c in HEBREW) {
-                        if (c in CAN_DAGESH) result.append(DAGESH[argmax(dagesh[i])])
-                        if (c in CAN_SIN) result.append(SIN[argmax(sin[i])])
-                        if (c in CAN_NIQOUD) result.append(NIQOUD[argmax(niqqud[i])])
-                    }
+        val row = ids(normalized)
+        if (row.isEmpty()) return undotted
+        val input = FloatArray(row.size) { row[it].toFloat() }
+        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, row.size.toLong()))
+        val outputs = session.run(mapOf("input_1" to tensor))
+        try {
+            val niqqud = (outputs[0].value as Array<Array<FloatArray>>)[0]
+            val dagesh = (outputs[1].value as Array<Array<FloatArray>>)[0]
+            val sin = (outputs[2].value as Array<Array<FloatArray>>)[0]
+            // The row's characters are walked in step with the row's tokens, one
+            // classification per input character, as the Python zips them.
+            for ((position, c) in undotted.withIndex()) {
+                result.append(c)
+                if (c in HEBREW) {
+                    if (c in CAN_DAGESH) result.append(DAGESH[argmax(dagesh[position])])
+                    if (c in CAN_SIN) result.append(SIN[argmax(sin[position])])
+                    if (c in CAN_NIQOUD) result.append(NIQOUD[argmax(niqqud[position])])
                 }
-            } finally {
-                outputs.close()
-                tensor.close()
             }
+        } finally {
+            outputs.close()
+            tensor.close()
         }
         return result.toString()
     }
@@ -148,5 +137,58 @@ object HebrewFrontend {
         var best = 0
         for (i in scores.indices) if (scores[i] > scores[best]) best = i
         return best
+    }
+
+    // ----- the whole frontend, for one chunk (2026-12-26) --------------------
+
+    // ONE CHUNK IN, THE VOICE'S PHONEMES OUT, in Piper's own order
+    // (phonemize_hebrew.py): the numbers are spoken first, then Nakdimon points the
+    // text, then HebrewRules makes the IPA, and that IPA is the phoneme stream -
+    // one list, because Piper's Hebrew frontend returns one sentence and the app's
+    // chunker has already cut the text.
+    //
+    // THE NUMBER SPELLING IS NOT PIPER'S (HebrewNumbers.kt), and it is here because
+    // Piper's frontend drops a digit: it reaches the model as the token "5" and
+    // comes back as nothing. A screen reader that reads "יש לי 3 תפוחים" as "יש לי
+    // תפוחים" has lost the number, so the number is spelled as the Hebrew word a
+    // speaker says, and it then goes through Nakdimon like any other word, so the
+    // phonemes stay the voice's own.
+    //
+    // LATIN LETTERS ARE STILL DROPPED, AS PIPER DROPS THEM, and HebrewLatin.kt is
+    // NOT wired here: it spells a letter at a time by its name ("iPhone" ->
+    // איי-פי-איי-או-אן-איי), which is how an acronym is read and not how a word is,
+    // and its own header says otherwise. Reading a Latin word properly is a
+    // transliteration this tree does not have; wiring the letter-by-letter one
+    // would put six Hebrew letter names where one word belongs.
+    fun sentences(text: String, session: OrtSession, env: OrtEnvironment): List<List<String>> {
+        val spelled = HebrewNumbers.spell(text)
+        // PIPER'S OWN TEST for "already pointed" (its _NIQQUD_PATTERN), with one
+        // addition: a spelled number or letter is a NEW word with no points, so a
+        // pointed sentence that gained one is pointed again whole rather than left
+        // with a vowelless word in it. Nakdimon strips what is there first, so
+        // re-pointing costs the original points nothing.
+        val pointed = if (spelled == text && hasNiqqud(text)) spelled else diacritize(spelled, session, env)
+        val ipa = HebrewRules.toIpa(pointed)
+        if (ipa.isEmpty()) return emptyList()
+        return listOf(codePoints(ipa))
+    }
+
+    // A niqqud mark, the rafe, the two shin dots or the qamats qatan: the marks
+    // that say what the vowels are. Cantillation alone does not count, and neither
+    // does a dagesh on its own.
+    private val NIQQUD = Regex("[\u05B0-\u05BC\u05BF\u05C1\u05C2\u05C7]")
+    fun hasNiqqud(text: String): Boolean = NIQQUD.containsMatchIn(text)
+
+    // The IPA as single codepoints, which is what the voice's id map is keyed by
+    // and what Piper's own frontend returns (list(ipa)).
+    private fun codePoints(text: String): List<String> {
+        val out = ArrayList<String>(text.length)
+        var index = 0
+        while (index < text.length) {
+            val cp = text.codePointAt(index)
+            out.add(String(Character.toChars(cp)))
+            index += Character.charCount(cp)
+        }
+        return out
     }
 }

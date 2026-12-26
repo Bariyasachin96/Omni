@@ -2853,10 +2853,20 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
   phonemizers). Piper has eSpeak NG ("espeak") and codepoints ("text"), and, since piper1-gpl 1.7, one frontend per
   language for the languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py), "thai" (TLTK,
   phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and "hebrew" (Nakdimon then Hebrew to IPA,
-  phonemize_hebrew.py). This app has eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize) and, since
-  2026-12-23, pinyin (Pinyin.kt, pinyin4j for the readings). A voice whose config names one of the remaining three -
-  Japanese, Thai, Hebrew - is not offered; a download also reads the config itself, before the model is fetched, for a
-  voice added to the catalogue later.
+  phonemize_hebrew.py). This app has eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize), since
+  2026-12-23 pinyin (Pinyin.kt, pinyin4j for the readings) and, since 2026-12-26, HEBREW (HebrewRules.kt and
+  HebrewFrontend.kt, the latter running Nakdimon - a 21.3 MB ONNX model whose address, size and sha256 are pinned in
+  Nakdimon.kt and which is downloaded with the voice). A voice whose config names one of the remaining two - Japanese
+  or Thai - is not offered; a download also reads the config itself, before the model is fetched, for a voice added to
+  the catalogue later.
+- HEBREW IS THE ONE THAT COST NO NEW NATIVE CODE. Its phonemiser was already in the tree (667 lines, unit-tested
+  against Piper's hebrew_ipa.py) and only the model and the wiring were missing: Piper's repository ships the ONNX
+  export beside the frontend that uses it, so the phone fetches those exact bytes and checks them. The pointing is
+  Piper's own algorithm, one sequence of the text's own length - NOT upstream Nakdimon's 80-character padded rows,
+  which pointed the same sentence differently (tools/verify/hebrew caught "בישראל" as bejisʁaˈel against
+  bejisʁeelˈe). A DIGIT is spelled as the Hebrew word before the model sees it (HebrewNumbers.kt), because Piper's
+  frontend drops it; a Latin word is still dropped, as Piper drops it, because HebrewLatin.kt spells a letter at a
+  time and reading a word needs a transliteration this tree does not have.
 - LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG as its phoneme source - "espeak-ng's
   Lithuanian voice produces good phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s. With that
   one swap (PiperEngine.phonemize, where the phonemes are made) the two Lithuanian voices speak: measured on the host

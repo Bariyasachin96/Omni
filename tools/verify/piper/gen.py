@@ -151,6 +151,44 @@ if any("zhPhrases" in p or "Pinyin.Phrases" in p or "Pinyin.tokens" in p for p i
     sys.exit("gen.py: the lift still calls the pinyin frontend -- update this lift")
 
 
+# THE HEBREW VOICE'S FRONTEND IS NOT LIFTED EITHER (2026-12-26). phonemize grew a fourth frontend for
+# phoneme_type "hebrew" (he_IL-saspeech-medium): Nakdimon, a 21.3 MB ONNX model run through ONNX Runtime, and
+# then HebrewRules. run.sh compares the "espeak" and "text" voices only, and Piper's own Hebrew frontend is a
+# Python module that brings its own copy of that model, so there is nothing here to compare ours against - the
+# comparison is tools/verify/hebrew's, which compiles the real files and runs the real model. The branch is
+# replaced with a throw so a Hebrew voice reaching this harness fails loudly instead of comparing two different
+# frontends, and the check below turns the day this branch moves into a gen.py failure rather than a compile
+# error three steps later.
+def without_hebrew_frontend(piece):
+    needle = '        if (config.phonemeType == "hebrew") {'
+    at = piece.find(needle)
+    if at < 0:
+        sys.exit("gen.py: phonemize has no hebrew branch any more -- update this lift")
+    if "HebrewFrontend.sentences(text, session, environment())" not in piece[at:]:
+        sys.exit("gen.py: the hebrew branch no longer calls HebrewFrontend.sentences -- update this lift")
+    depth, j = 0, piece.index("{", at)
+    while j < len(piece):
+        if piece[j] == "{":
+            depth += 1
+        elif piece[j] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    else:
+        sys.exit("gen.py: unbalanced hebrew branch")
+    return piece[:at] + (
+        '        if (config.phonemeType == "hebrew") throw IllegalStateException(\n'
+        '            "piper harness: the Hebrew frontend (Nakdimon and HebrewRules.kt) is not lifted into this harness; '
+        'it compares the eSpeak and text voices only -- tools/verify/hebrew is where the Hebrew voice is measured")\n'
+    ) + piece[j + 1:]
+
+
+pieces = [without_hebrew_frontend(p) if "private fun phonemize(" in p else p for p in pieces]
+if any("HebrewFrontend" in p or "Nakdimon" in p or "nakdimon(" in p for p in pieces):
+    sys.exit("gen.py: the lift still calls the hebrew frontend -- update this lift")
+
+
 # THE STAND-IN'S SHAPE COMES FROM THE APP'S OWN Request (2026-12-23). It used to be
 # `class Request(val order: Long)`, and the day the producer's change made the lifted code read
 # request.id, the harness stopped compiling for a reason that had nothing to do with what it measures.
@@ -268,4 +306,4 @@ typealias Context = Any
     }
 }
 """)
-print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType, Pinyin.GROUP_END (the pinyin frontend itself is not lifted)")
+print("gen.py: lifted PiperNative, sessionOptions, Config, Loaded, languageFlag, codePoints, mergeClusters, phonemize, ids, MAX_IDS, MAX_SENTENCE_IDS, pieces, splitLong, Tensors, inputsFor, speakerTensor, runStoppable, floatsOf, infer, STREAM_*, StreamClock, Latent, decodeRange, decodeChunk, streamPiece, level, phonemeType, Pinyin.GROUP_END (the pinyin and hebrew frontends themselves are not lifted)")

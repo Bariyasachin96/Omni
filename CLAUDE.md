@@ -49,6 +49,46 @@ would strand a voice whose `.onnx` had been deleted when the app's ORT moved. No
 also the fp32 voice (63 MB); the catalogue now installs fp16 (32.5 MB), whose load the tree measured at 422.5 ms --
 so the number to attack is ~420, and it is still the encoder's open.
 
+# THE HEBREW VOICE SPEAKS, AND IT IS THE ONE OF THE FOUR THAT COULD (2026-12-26)
+
+`he_IL-saspeech-medium` was one of the four voices this app could not speak. It is the only one of the four that
+could be fixed without a new native library, and it is fixed: 224 of 228 offered becomes 225.
+
+**Why this one and not the other three.** Its phonemiser was already in the tree - `HebrewRules.kt`,
+`HebrewNumbers.kt` and `HebrewFrontend.kt`, 667 lines, unit-tested against Piper's `hebrew_ipa.py` - and the only
+things missing were the model and the wiring. Japanese (`ja_JP-hi_fi_captain-medium`, `ja_JP-kokoro-medium`) needs
+OpenJTalk and its dictionary, ~0.7 MB of `.so` per ABI plus a dictionary, and Thai (`th_TH-tsync2-medium`) needs
+TLTK's segmenter and tone digits - both are new native code and new data, neither is in this tree, and neither was
+started. They stay unoffered and named: `tools/verify/voicecatalogue/Driver.kt` lists the three by name, so a voice
+cannot go missing in silence.
+
+**The model, and where it comes from.** Nakdimon restores the niqqud Hebrew is written without; it is a 21.3 MB ONNX
+model, MIT, and Piper's own repository ships the export beside the frontend that uses it
+(`src/piper_tts/hebrew/nakdimon.onnx`). `Nakdimon.kt` pins the commit, the size (21,312,753) and the sha256
+(`9ff491dc...`); `PiperVoices.finishInstall` fetches it as part of the voice's download - before the marker is
+written, so "Downloaded" is never said of a voice that cannot speak - and `PiperEngine` runs it through the ONNX
+Runtime the app already has, one session for the process, closed on memory trim and when the last Hebrew voice is
+deleted.
+
+**The pointing is Piper's, and the harness caught the difference.** `tools/verify/hebrew` compiles the app's four
+files unmodified, runs the real model on the real bytes, and compares the IPA with Piper's own frontend character for
+character on 19 sentences: `HARNESS VERDICT: PASS hebrew texts=21 compared=19 checks=82 fails=0`, every phoneme in the
+voice's id map (an unknown symbol is dropped by `ids()` in silence, so a hole does not show up anywhere else), and the
+two spelled texts speak their numbers. It failed first: this tree padded the model's input to 80 characters, which is
+upstream Nakdimon's row shape and NOT this export's - it takes a sequence of the text's own length - and the padded
+attention window pointed "בישראל" as `bejisʁaˈel` where Piper says `bejisʁeelˈe`. Nine sentences differed that way
+before the padding went. `EV_NEG=ref` alters one expected IPA and the run fails naming that text.
+
+**What is still not Piper's, and why.** A digit is spelled as the Hebrew word before the model sees it
+(`HebrewNumbers.kt`), because Piper's frontend drops it and a screen reader that reads "יש לי 3 תפוחים" as "יש לי
+תפוחים" has lost the number. A Latin word is still dropped, as Piper drops it: `HebrewLatin.kt` spells a letter at a
+time by its name ("iPhone" -> איי-פי-איי-או-אן-איי), which is how an acronym is read and not how a word is, so it is
+NOT wired; reading a Latin word needs a transliteration this tree does not have.
+
+**Not proven here:** the download and the session on a phone. The harness runs the frontend, the ids and the model
+configuration; the fetch, the marker and the session's life are code with no host test, and a device run is the gate
+that is still open.
+
 # THE UNICODE HARNESS MEASURES THE KOTLIN NOW, NOT THE CORE IT WAS ABOUT TO LOSE (2026-12-26)
 
 `tools/verify/unicode` dumped the C++ core's Unicode predicates -- `make_core_inc.py` cut
