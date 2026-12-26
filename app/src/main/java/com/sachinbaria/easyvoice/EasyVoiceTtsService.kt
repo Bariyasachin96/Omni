@@ -338,6 +338,23 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // written; hasStarted() is that fact itself, so a site that has spoken keeps exactly
     // the ending it had and a site that has not now says so. One decision in one place,
     // because seventeen copies is how one of them gets missed.
+    // A TRACE SECTION THAT CANNOT COST AN UTTERANCE (2026-12-26). Trace.beginSection is a
+    // framework call, and INVARIANTS #27 says nothing that can throw may stand between the
+    // platform and this class's guard: a Throwable there is a dead process and a screen
+    // reader with no voice. So the section is entered inside the guard, and the section
+    // that never began is never ended -- an endSection with no begin corrupts the thread's
+    // trace, which is worse than no trace at all. Inline: no call of its own on the path.
+    private inline fun <T> traced(name: String, block: () -> T): T {
+        var began = false
+        try {
+            android.os.Trace.beginSection(name)
+            began = true
+            return block()
+        } finally {
+            if (began) android.os.Trace.endSection()
+        }
+    }
+
     private fun finishCallback(callback: SynthesisCallback?) {
         if (callback == null || callback.hasFinished()) return
         // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to
@@ -4410,9 +4427,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // from. android.os.Trace is API 18 with no dependency and no cost when nobody is
         // tracing. ONE SECTION PER PHASE, never per character and never per chunk: a trace
         // that adds a call on the hot path is a different program from the one that ships.
-        // This section is the utterance; the phases inside it are EV.langload and
-        // EV.segment below.
-        android.os.Trace.beginSection("EV.synthesize")
+        // The sections are EV.synthesize (the utterance, entered below inside the guard),
+        // EV.langload and EV.segment.
         mayAwaitEngine.set(true)
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
@@ -4426,14 +4442,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // are a ThreadLocal write and a field write. Nothing else stands between the platform and the guard.
         try {
             boostSynthesisThread()
-            onSynthesizeTextImpl(request, callback)
+            // INSIDE THE GUARD, because INVARIANTS #27 says nothing that can throw stands
+            // between the platform and this guard: Trace.beginSection is a framework call,
+            // and a Throwable here is a dead process and a screen reader with no voice. The
+            // first version of this put the beginSection before the try and the app's own
+            // invariant checker caught it on the push.
+            traced("EV.synthesize") { onSynthesizeTextImpl(request, callback) }
         } catch (ex: Throwable) {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "onSynthesizeText failed: " + ex.toString(), ex)
             speakingPkg = null
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             try { finishCallback(callback) } catch (_: Throwable) {}
         } finally {
-            android.os.Trace.endSection()
             // Every stop counted so far belonged to this utterance (AOSP had it
             // current until now); one counted after this line arrived between
             // utterances, and the next onSynthesizeText asks whose it was.
@@ -4508,9 +4528,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
-        android.os.Trace.beginSection("EV.langload")
-        reloadLanguagesIfMissing()
-        android.os.Trace.endSection()
+        traced("EV.langload") { reloadLanguagesIfMissing() }
         // The start onCreate asked for, once more if it has not arrived (a
         // volatile read once it has): a screen reader speaking through us means
         // our uid is active, which is when Android allows it.
