@@ -8,43 +8,28 @@ import android.icu.util.ULocale
 import java.util.Locale
 
 // ==========================================================================
-//  THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT
-//  (owner, 2026-12-22: "Hindi aur English theek se bole"; "wherever a library
-//  already does the job, use it instead of hand-written code").
-//
-//  A Piper voice reads eSpeak NG's phonemes and no engine comes after it to
-//  repair anything, so what eSpeak gets wrong here is heard. Three defects
-//  measured on the real path (tools/verify/speechtext prints the IPA):
-//   1. an ABBREVIATION's full stop ended the sentence ("No. 5" -> "no" + stop +
-//      "five"). NO library expands abbreviations for speech, so the table below
-//      is ours and stays ours.
-//   2. a numeric date was read as the word "slash", English words inside a Hindi
-//      sentence - android.icu's DateFormatSymbols in the VOICE's locale gives
-//      its own month names, the platform Calendar checks the date.
-//   3. "₹" was silent and eSpeak's Hindi decimal wrong: the amount is
-//      android.icu's NumberFormat; रुपये and दशमलव are in no library, so here.
-//
-//  KOTLIN, NOT THE NATIVE CORE: ICU4C is not in the NDK's public API, so the
-//  platform's locale data is reachable only from Kotlin.
-//  NOT REWRITTEN, because eSpeak reads it right and the harness keeps a case:
-//  "$500", "12.5" in English, "10:30", "1,00,000", "%", the danda.
-//  PROVEN BY PiperTextTest.kt on an emulator in CI, and by
-//  tools/verify/speechtext, which asserts the RAW text gets those cases wrong.
-//  The measurements and the removed tables: CODE_NOTES, "the text before eSpeak".
+// ==========================================================================
+//  THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se
+//  bole"; "wherever a library already does the job, use it instead of hand-written code").
+//  A Piper voice reads eSpeak NG's phonemes and no engine comes after it to repair anything, so what eSpeak gets
+//  wrong here is heard. Three defects measured on the real path (tools/verify/speechtext prints the IPA): an
+//  abbreviation's full stop ended the sentence ("No. 5"); a numeric date was read as the word "slash" in English
+//  words inside a Hindi sentence; and "₹" was silent with eSpeak's Hindi decimal wrong.
+//  KOTLIN, NOT THE NATIVE CORE: ICU4C is not in the NDK's public API, so the platform's locale data is reachable
+//  only from Kotlin. PROVEN BY PiperTextTest.kt on an emulator in CI and by tools/verify/speechtext, which asserts
+//  the RAW text gets those cases wrong. The measurements and the removed tables: CODE_NOTES, "the text before eSpeak".
 // ==========================================================================
 object PiperText {
-    // One abbreviation and what it is read as. `needs` is how the next word has
-    // to look for the entry to apply, so "no." at the end of a sentence stays a
-    // word and "No. 5" becomes a number.
+    // One abbreviation and what it is read as. `needs` is how the next word has to look for the entry to apply, so
+    // "no." at the end of a sentence stays a word and "No. 5" becomes a number.
     private class Abbrev(val from: String, val to: String, val needs: Int = ANY)
 
     private const val ANY = 0
     private const val CAPITAL = 1
     private const val DIGIT = 2
 
-    // Devanagari first: the owner's language, and the one where a stem is not a
-    // word of its own, so an abbreviation read as a stem is never a near miss.
-    // "कि." alone is the common word "that", which is why the multi-part forms
+    // Devanagari first: the owner's language, and the one where a stem is not a word of its own, so an abbreviation
+    // read as a stem is never a near miss. "कि." alone is the common word "that", which is why the multi-part forms
     // are matched whole ("कि.मी.") rather than stem by stem.
     private val ABBREVIATIONS = listOf(
         Abbrev("कि.मी.", "किलोमीटर"), Abbrev("कि॰मी॰", "किलोमीटर"),
@@ -65,14 +50,11 @@ object PiperText {
         Abbrev("vs.", "versus"), Abbrev("Ltd.", "Limited", CAPITAL), Abbrev("Pvt.", "Private", CAPITAL),
     ).sortedByDescending { it.from.length }        // the longest match wins
 
-    // dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy: the same separator twice, a four-digit
-    // year, and no digit or letter glued to either end ("3/4" is a fraction,
-    // "10-12" a range, "1.2.3" a version, and none of them is a date).
-    // A full stop AFTER the year is the sentence's, not the number's: it ends a
-    // date ("Meeting on 22/12/2026.") unless another digit follows it, which is
-    // what makes "1.2.3.4" one number. The same on both sides. yyyy-mm-dd is the
-    // other order. (Run #1150 caught the first version of this: it refused the
-    // sentence-ending full stop, so an English date was never rewritten.)
+    // dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy: the same separator twice, a four-digit year, and no digit or letter glued
+    // to either end ("3/4" is a fraction, "10-12" a range, "1.2.3" a version). A full stop AFTER the year is the
+    // sentence's, not the number's: it ends a date ("Meeting on 22/12/2026.") unless another digit follows it, which
+    // is what makes "1.2.3.4" one number. yyyy-mm-dd is the other order. (Run #1150 caught the first version: it
+    // refused the sentence-ending full stop, so an English date was never rewritten.)
     private val DATE = Regex("""(?<![\p{L}\p{N}])(?<!\p{N}\.)(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})(?!\p{N})(?!\.\p{N})""")
     private val ISO_DATE = Regex("""(?<![\p{L}\p{N}])(?<!\p{N}\.)(\d{4})-(\d{2})-(\d{2})(?!\p{N})(?!\.\p{N})""")
 
@@ -84,30 +66,19 @@ object PiperText {
     // "dəsəmlo"; the written word is read correctly.
     private val DECIMAL = Regex("""(?<![\p{L}\p{N}.])(\d+)\.(\d+)(?![\p{N}.])""")
 
-    // The Devanagari BLOCK, by the platform's own name for it (2026-12-25):
-    // 0x0900..0x097F IS Character.UnicodeBlock.DEVANAGARI, so this is the same
-    // predicate over every code point -- checked exhaustively, 0 of 1,114,112
-    // differ -- and the range no longer has to be written out here.
-    //
-    // NOT Character.UnicodeScript.DEVANAGARI: danda and double danda (U+0964,
-    // U+0965) are script COMMON and sit inside this block, so a script test would
-    // stop every Hindi sentence counting as Devanagari, and Vedic Extensions and
-    // Devanagari Extended sit outside the block and would start counting. The
-    // script enum also gains constants per platform release.
-    //
-    // The digits and danda are inside this block, so they still answer yes. A
-    // letter or digit of any script is java.util.regex's \p{L} and \p{N} where a
-    // word boundary is tested, not a hand-rolled byte walk.
+    // The Devanagari BLOCK, by the platform's own name for it (2026-12-25): 0x0900..0x097F IS
+    // Character.UnicodeBlock.DEVANAGARI, so this is the same predicate over every code point - checked exhaustively,
+    // 0 of 1,114,112 differ.
+    // NOT Character.UnicodeScript.DEVANAGARI: danda and double danda (U+0964, U+0965) are script COMMON and sit
+    // inside this block, so a script test would stop every Hindi sentence counting as Devanagari, and Vedic
+    // Extensions sit outside it and would start counting. The script enum also gains constants per platform release.
     private fun isDevanagari(text: String): Boolean =
         text.any { Character.UnicodeBlock.of(it.code) == Character.UnicodeBlock.DEVANAGARI }
 
-    // The voice's own locale, pinned to two things a written numeric date needs:
-    // Latin digits (every eSpeak voice reads those, whatever the locale's default
-    // numbering system is) and the Gregorian calendar. "22/12/2026" is a
-    // Gregorian date; a voice whose locale defaults to another calendar (Thai
-    // Buddhist, Japanese imperial, Hijri) must not have it read or named by that
-    // one, so the chronology is asked for explicitly and only the month's WORD
-    // comes from the locale.
+    // The voice's own locale, pinned to two things a written numeric date needs: Latin digits (every eSpeak voice
+    // reads those, whatever the locale's default numbering system is) and the Gregorian calendar - a voice whose
+    // locale defaults to another calendar (Thai Buddhist, Japanese imperial, Hijri) must not have the date read or
+    // named by that one, so the chronology is asked for explicitly and only the month's WORD comes from the locale.
     private fun dateLocale(locale: Locale): ULocale = ULocale.forLocale(locale)
         .setKeywordValue("numbers", "latn")
         .setKeywordValue("calendar", "gregorian")
@@ -115,13 +86,10 @@ object PiperText {
     private fun writeDate(day: Int, month: Int, year: Int, locale: Locale): String? {
         if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1000) return null
         val ulocale = dateLocale(locale)
-        // Is it a real date? A non-lenient GregorianCalendar is the platform's own
-        // answer: it throws for 31 February and for 29 February in a common year,
-        // which is exactly the check this needs. clear() first, so no field of
-        // today's date survives into the comparison.
-        // (Not SimpleDateFormat: lint's SimpleDateFormat rule wants a
-        // java.util.Locale and cannot see a ULocale, and the repo's lint gate is
-        // fatal -- run #1140's accessibility job died on it.)
+        // Is it a real date? A non-lenient GregorianCalendar is the platform's own answer: it throws for 31 February
+        // and for 29 February in a common year, which is exactly the check this needs. clear() first, so no field of
+        // today's date survives into the comparison. (Not SimpleDateFormat: lint's rule wants a java.util.Locale and
+        // cannot see a ULocale, and the repo's lint gate is fatal -- run #1140's accessibility job died on it.)
         val calendar = GregorianCalendar(ulocale).apply { isLenient = false }
         calendar.clear()
         calendar.set(year, month - 1, day)
@@ -162,9 +130,8 @@ object PiperText {
             if (amount == null) {
                 word
             } else {
-                // The amount in the locale's own grouping and digits; a fraction
-                // is spoken with the same word the decimal rule uses, never with
-                // eSpeak's own Hindi word for the point.
+                // The amount in the locale's own grouping and digits; a fraction is spoken with the same word the
+                // decimal rule uses, never eSpeak's own Hindi word for the point.
                 val formatted = number.format(amount)
                 val spoken = if (formatted.contains('.')) {
                     formatted.substringBefore('.') + (if (devanagari) " दशमलव " else " point ") +
@@ -184,9 +151,8 @@ object PiperText {
 
     private fun expandAbbreviations(text: String): String {
         if (text.isEmpty()) return text
-        // Word starts, from the platform's own word iterator: a letter or digit
-        // of any script means "inside a word", so an abbreviation after a danda,
-        // an em dash or a quote is still at the start of one.
+        // Word starts, from the platform's own word iterator: a letter or digit of any script means "inside a word",
+        // so an abbreviation after a danda, an em dash or a quote is still at the start of one.
         val words = BreakIterator.getWordInstance()
         words.setText(text)
         var start = words.first()
