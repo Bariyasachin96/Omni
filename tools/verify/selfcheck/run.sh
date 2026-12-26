@@ -28,8 +28,10 @@ echo "2/2  the engine (kotlinc)"
 # "unresolved reference 'Detection'". NOTHING MAY BE COMMENTED INSIDE THE LIST BELOW: a '#' line inside a
 # backslash-continued command ENDS the command, which is how the first attempt at this fix silently dropped every
 # file after it and reported CharactersData as unresolved instead.
-"$KOTLINC" -Werror -include-runtime -d "$WORK/selfcheck.jar" \
+. "$ROOT/tools/verify/libjar.sh"; ICU=$(lib_icu)
+"$KOTLINC" -Werror -jdk-home "${JH:-$JAVA_HOME}" -classpath "$ICU" -include-runtime -d "$WORK/selfcheck.jar" \
     "$ROOT/tools/verify/androidstub/SuppressLint.kt" \
+    "$ROOT/tools/verify/androidstub/android/icu/lang/UScript.kt" \
     "$APP/UnicodeData.kt" "$APP/Spans.kt" "$APP/MixChunker.kt" "$APP/Segmenter.kt" \
     "$APP/SegmenterRules.kt" "$APP/SmartNumberKeywords.kt" "$APP/FancyFold.kt" \
     "$APP/Families.kt" "$APP/FamiliesData.kt" "$APP/Characters.kt" "$APP/FixedSlots.kt" \

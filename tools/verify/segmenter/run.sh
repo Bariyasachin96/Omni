@@ -66,6 +66,10 @@ for f in UnicodeTables UnicodeData Spans MixChunker Segmenter SegmenterRules Sma
   cp "$APP/$f.kt" "$WORK/src/$f.kt"
 done
 cp "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Ours.kt" "$WORK/src/"
+# THE android.icu STAND-IN, for the app sources that call the platform (2026-12-26).
+# It answers from ICU4J, fetched by lib_icu(), so the harness compiles the same call
+# the phone makes instead of keeping that file out of the list.
+cp "$ROOT/tools/verify/androidstub/android/icu/lang/"*.kt "$WORK/src/"
 # NEGATIVES -- each breaks our clock-time rule in the KOTLIN, and the run must then FAIL against the
 # reference that has the rule. They used to sed the C++ slice; the lines below are the same seven rules
 # in MixChunker.kt, so what each negative proves has not changed either:
@@ -99,7 +103,8 @@ esac
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
 [ -x "$KOTLINC" ] || { echo "no kotlinc at $KOTLINC (tools/bootstrap.sh)"; exit 2; }
-"$KOTLINC" -nowarn -jdk-home "$JH" -include-runtime -d "$WORK/ours.jar" "$WORK/src"/*.kt > "$WORK/kotlinc.log" 2>&1 \
+. "$ROOT/tools/verify/libjar.sh"; ICU=$(lib_icu)
+"$KOTLINC" -nowarn -jdk-home "$JH" -classpath "$ICU" -include-runtime -d "$WORK/ours.jar" "$WORK/src"/*.kt > "$WORK/kotlinc.log" 2>&1 \
   || { cat "$WORK/kotlinc.log"; exit 1; }
 grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
 # THE C++ SIDE IS GONE WITH THE CORE (2026-12-26): kotlin/Ours.kt reads the same TSV and prints the

@@ -35,3 +35,22 @@ lib_okio() { libjar okio https://repo1.maven.org/maven2 com/squareup/okio okio-j
 # app's inference code on it (tools/verify/piper).
 lib_ort() { libjar onnxruntime https://repo1.maven.org/maven2 com/microsoft/onnxruntime onnxruntime; }
 lib_xz() { libjar xz https://repo1.maven.org/maven2 org/tukaani xz; }
+
+# ICU4J, THE JAR BEHIND THE android.icu STAND-IN (2026-12-26). The harnesses compile
+# app code that calls android.icu; tools/verify/androidstub/android/icu/ answers from
+# this jar, so every harness that compiles such a file needs it on the classpath.
+# ONE PLACE FOR THE VERSION: it is the release tools/ci/harness-inputs.sh prefetches
+# and namesearch already measures against, so the stand-in and the gate cannot drift
+# to two jars without this line changing.
+lib_icu() {
+  local root f
+  root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  f="$root/tools/.cache/icu4j-79.1.jar"
+  mkdir -p "$root/tools/.cache"
+  if [ ! -s "$f" ]; then
+    curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 300 \
+      -o "$f.tmp.$$" https://repo1.maven.org/maven2/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar \
+      && mv -f "$f.tmp.$$" "$f" || { rm -f "$f.tmp.$$"; echo "lib_icu: could not fetch ICU4J 79.1" >&2; return 1; }
+  fi
+  echo "$f"
+}
