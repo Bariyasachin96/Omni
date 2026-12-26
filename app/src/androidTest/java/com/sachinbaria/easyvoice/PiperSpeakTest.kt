@@ -368,8 +368,11 @@ class PiperSpeakTest {
         awaitTheEngineScan()
         installVoice()
         val row = InAppVoices.rows(ctx).firstOrNull { it.pkg == PiperVoices.ENGINE && it.locale.toString().isNotEmpty() }
-        assertTrue("the app's own Piper engine has no voice row after t2 installed one, so this test cannot " +
-            "point eng at it", row != null)
+        if (row == null) {
+            assertTrue("the app's own Piper engine has no voice row after t2 installed one, so this test cannot " +
+                "point eng at it", false)
+            return
+        }
         val english = synchronized(LangStore.languages) { LangStore.languages.filter { it.iso3 == "eng" } }
         assertTrue("the app's language list has no eng entry to point at its own voice", english.isNotEmpty())
         val saved = english.map { Triple(it.enginePkg, it.localeTag, it.variant) }
@@ -379,12 +382,12 @@ class PiperSpeakTest {
         try {
             for (entry in english) {
                 entry.enginePkg = PiperVoices.ENGINE
-                entry.localeTag = row!!.locale.toString()
+                entry.localeTag = row.locale.toString()
                 entry.variant = "*Default"
             }
             LangStore.persistLanguages(ctx)
             note("eng pointed at the app's own voice: engine=" + PiperVoices.ENGINE + ", locale=" +
-                row!!.locale + ", entries=" + english.size)
+                row.locale + ", entries=" + english.size)
             run = askAClient(ctx.packageName, SHORT, 180)
         } finally {
             for ((i, entry) in english.withIndex()) {
@@ -558,13 +561,18 @@ class PiperSpeakTest {
     fun t7_whatAFileClientWouldCost() {
         awaitTheEngineScan()
         val other = anotherEngine()
-        assertNotNull("no TTS engine other than this app is installed on this image, so the price of a file cannot " +
-            "be measured here", other)
+        // THE NULL CHECK IS A RETURN, NOT assertNotNull (2026-12-27, App compiles #436): a second non-null assertion
+        // on a val the compiler has already narrowed is a warning, and -Werror makes it a failed build.
+        if (other == null) {
+            assertTrue("no TTS engine other than this app is installed on this image, so the price of a file " +
+                "cannot be measured here", false)
+            return
+        }
         note("the engine the app wraps for a client's speech: " + other)
         for ((label, text) in listOf("short" to SHORT, "long" to LONG)) {
             val ours = askAPlaybackClient(ctx.packageName, text, 300)
-            val speak = engineAsk(other!!, text, 300, toFile = false)
-            val file = engineAsk(other!!, text, 300, toFile = true)
+            val speak = engineAsk(other, text, 300, toFile = false)
+            val file = engineAsk(other, text, 300, toFile = true)
             results.put("cost_" + label + "_ours", "onStart " + ours.startMs + " ms, done " + ours.elapsedMs + " ms, err " + ours.errorCode)
             results.put("cost_" + label + "_speak", "onStart " + speak.startMs + " ms, done " + speak.elapsedMs + " ms, err " + speak.errorCode)
             results.put("cost_" + label + "_file", "onStart " + file.startMs + " ms, done " + file.elapsedMs + " ms, " + describeFile(file.fileBytes) + ", err " + file.errorCode)
@@ -576,6 +584,103 @@ class PiperSpeakTest {
             assertTrue("the engine the app wraps could not synthesize a file for " + label + " (error " +
                 file.errorCode + ", " + describeFile(file.fileBytes) + "), so option C has no price to quote",
                 file.errorCode == null && file.fileBytes > 44)
+        }
+    }
+
+    // ARE THE ENGINE'S BYTES USABLE BEFORE IT SAYS DONE (2026-12-27, main's ask). t7 says how long the engine takes
+    // to hand back a whole file. This asks the question that decides option C: while the engine is still writing, is
+    // what is already on disk real audio at a rate we can forward at? AOSP's FileSynthesisCallback writes the fmt
+    // chunk - format, channels, rate, bits - when the synthesis starts and only patches the two sizes when it ends,
+    // so if the file grows while it runs, the sound from the data offset is streamable and the sizes are not needed.
+    //
+    // IT IS A REAL RISK, NOT A FORMALITY: an engine is free to buffer the whole utterance and write once, in which
+    // case the file stays empty until done() and the hypothesis is dead. This test says which happened, in numbers,
+    // rather than leaving the next person to assume the good case.
+    @Test
+    fun t8_areTheEnginesBytesUsableBeforeItSaysDone() {
+        awaitTheEngineScan()
+        val other = anotherEngine()
+        if (other == null) {
+            assertTrue("no TTS engine other than this app is installed on this image, so there is nothing to read",
+                false)
+            return
+        }
+        val file = File(ctx.cacheDir, "engine-tail.wav")
+        if (file.exists()) file.delete()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, other)
+        val run = ClientRun()
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        var firstAt = -1L
+        var midAt = -1L
+        var doneAt = -1L
+        var first: Peek? = null
+        var mid: Peek? = null
+        try {
+            assertTrue("the engine " + other + " could not be initialised: " + status,
+                ready.await(60, TimeUnit.SECONDS) && status == TextToSpeech.SUCCESS)
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { run.started = true; run.startMs = System.currentTimeMillis() - run.callAt }
+                override fun onDone(utteranceId: String?) { run.done = true; doneAt = System.currentTimeMillis() - run.callAt; ended.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
+                override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
+            })
+            run.callAt = System.currentTimeMillis()
+            val queued = tts.synthesizeToFile(LONG, android.os.Bundle(), file, "tail-long")
+            assertTrue("synthesizeToFile was refused at once: " + queued, queued == TextToSpeech.SUCCESS)
+            // Read the file WHILE the engine writes it, the way a forwarder would have to.
+            val watch = Thread {
+                while (!stop.get()) {
+                    val p = peek(file)
+                    if (p != null && p.bytes > 44) {
+                        if (first == null) { first = p; firstAt = System.currentTimeMillis() - run.callAt }
+                        else if (mid == null && p.bytes > 44 + 40_000) { mid = p; midAt = System.currentTimeMillis() - run.callAt }
+                    }
+                    try { Thread.sleep(10) } catch (_: InterruptedException) { return@Thread }
+                }
+            }
+            watch.isDaemon = true
+            watch.start()
+            ended.await(300, TimeUnit.SECONDS)
+            stop.set(true)
+            watch.join(2000)
+            val whole = peek(file)
+            results.put("tail_started", if (run.started) "yes" else "no")
+            results.put("tail_first_ms", firstAt.toString())
+            results.put("tail_mid_ms", midAt.toString())
+            results.put("tail_done_ms", doneAt.toString())
+            results.put("tail_final_bytes", describeFile(whole?.bytes ?: -1L))
+            note("tail long, " + other + ": onStart=" + run.started + ", error=" + run.errorCode +
+                ", first bytes at " + firstAt + " ms (" + describeFile(first?.bytes ?: -1L) + ")" +
+                ", mid sample at " + midAt + " ms (" + describeFile(mid?.bytes ?: -1L) +
+                ", rms " + (mid?.rms ?: -1.0) + ", " + (mid?.rate ?: 0) + " Hz, " + (mid?.channels ?: 0) +
+                " ch, " + (mid?.bits ?: 0) + " bit)" +
+                ", done at " + doneAt + " ms (" + describeFile(whole?.bytes ?: -1L) + ")")
+            assertTrue("the engine reported no error and no done, so nothing here can be read", run.done && run.errorCode == null)
+            assertNotNull("the file stayed at or under its header until the engine said done: this engine buffers " +
+                "the whole utterance and writes once, so its bytes are NOT streamable and option C would wait for " +
+                "the whole file", first)
+            assertTrue("the file did not grow between the first byte and the end (" + describeFile(first?.bytes ?: -1L) +
+                " then " + describeFile(whole?.bytes ?: -1L) + ")", (whole?.bytes ?: 0L) > (first?.bytes ?: 0L))
+            val m = mid
+            if (m == null) {
+                assertTrue("no sample could be read while the engine was still writing (the file did not pass " +
+                    describeFile(40_044L) + " before done)", false)
+                return
+            }
+            assertTrue("the header read before done names no usable format (" + m.rate + " Hz, " + m.channels +
+                " ch, " + m.bits + " bit)", m.rate in 8_000..48_000 && m.channels in 1..2 && m.bits == 16)
+            assertTrue("the bytes on disk before done are silence (rms " + m.rms + " over " +
+                describeFile(m.bytes) + "): streamable, but there is nothing to forward yet", m.rms > 1.0)
+        } finally {
+            stop.set(true)
+            try { tts.shutdown() } catch (_: Throwable) {}
+            try { file.delete() } catch (_: Throwable) {}
         }
     }
 
@@ -762,6 +867,49 @@ class PiperSpeakTest {
             try { tts.shutdown() } catch (_: Throwable) {}
             try { file.delete() } catch (_: Throwable) {}
         }
+    }
+
+    // WHAT IS ON DISK RIGHT NOW (2026-12-27, t8): the canonical WAV header's own fields, read from the first 44
+    // bytes, and the rms of the samples that follow it. The two size fields are deliberately NOT read - AOSP patches
+    // them at done(), which is the whole question - and nothing here trusts the file to be complete.
+    private class Peek(val bytes: Long, val rate: Int, val channels: Int, val bits: Int, val rms: Double)
+
+    private fun peek(file: File): Peek? {
+        if (!file.isFile) return null
+        val len = file.length()
+        if (len <= 44) return null
+        val cap = minOf(len, 44L + 2_000_000L).toInt()
+        val buf = ByteArray(cap)
+        var read = 0
+        try {
+            java.io.FileInputStream(file).use { input ->
+                while (read < cap) {
+                    val n = input.read(buf, read, cap - read)
+                    if (n <= 0) break
+                    read += n
+                }
+            }
+        } catch (_: Throwable) { return null }
+        if (read <= 44) return null
+        fun le16(at: Int) = (buf[at].toInt() and 0xFF) or ((buf[at + 1].toInt() and 0xFF) shl 8)
+        fun le32(at: Int) = le16(at) or (le16(at + 2) shl 16)
+        if (String(buf, 0, 4, Charsets.US_ASCII) != "RIFF") return null
+        if (String(buf, 8, 4, Charsets.US_ASCII) != "WAVE") return null
+        if (String(buf, 12, 4, Charsets.US_ASCII) != "fmt ") return null
+        val channels = le16(22)
+        val rate = le32(24)
+        val bits = le16(34)
+        var sum = 0.0
+        var count = 0
+        var at = 44
+        while (at + 1 < read) {
+            val v = le16(at).let { if (it >= 0x8000) it - 0x10000 else it }
+            sum += v.toDouble() * v
+            count++
+            at += 2
+        }
+        val rms = if (count == 0) 0.0 else Math.sqrt(sum / count)
+        return Peek(len, rate, channels, bits, rms)
     }
 
     @org.junit.After
