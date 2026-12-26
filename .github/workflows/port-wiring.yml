@@ -213,3 +213,14 @@ jobs:
             echo "::error::PortWiringTest did not prove the wiring on API 34 (status $status)"
             exit 1
           fi
+
+      # SAY WHY THIS WENT RED, IN AN ANNOTATION (2026-12-26). Run 51905231170 failed in four minutes and published
+      # "Process completed with exit code 1", "gradlew failed for a real reason -- not retrying" and "the emulator
+      # side never ran, so nothing was proven either way" - and not one of them named the compiler line that caused
+      # it. That line was in /tmp/ev-gradle.log, and that log needs admin rights to download, so the red arrived
+      # nameless and had to be reproduced by hand to be understood. The same failure in the App compiles workflow
+      # DID name RowKeyTest.kt:36, because that workflow has this step and this one did not. why-failed.sh writes
+      # the first compiler lines into an ::error and never fails the run: the step above already did that.
+      - name: Say WHY this went red
+        if: failure()
+        run: bash tools/ci/why-failed.sh
