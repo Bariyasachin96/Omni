@@ -94,11 +94,27 @@ skipped=0
 # person had to open the browser to learn WHICH harness broke. GitHub surfaces a
 # ::error line as an annotation, and annotations are readable from the commit
 # itself, so the failures are collected here and reported once at the end.
+# A `grep -v` IN A PIPELINE HANDS BACK grep's EXIT STATUS, NOT THE COMMAND'S (2026-12-26). The harnesses trim kotlinc
+# noise with `"$KOTLINC" ... | grep -v '^warning'` (tools/verify/chunkiso3/run.sh, and others): a failing kotlinc
+# would exit 0 through that pipe. It is not a hole there, because the gates are the jar on disk and the HARNESS
+# VERDICT line, not the pipe's status - but the shape is the same one that bit the latency agent, so it is written
+# down where the next person reading this file will meet it.
 fails=()
-first_error() {  # the line that says why, not the harness's own noise
+first_error() {  # the lines that say why, not the harness's own noise
   local line frame
-  line=$(printf '%s\n' "$1" | grep -m1 -E '[A-Za-z_.]*(Error|Exception):|error:|did not compile|cannot find|No such file' ||
-    printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1)
+  # EVERY ERROR, NOT THE FIRST (2026-12-26, run 51889000435). This read with grep -m1, so a harness with two errors
+  # reported one and the header still counted "1 red" for it: a gate that prints one error when there are two is the
+  # same defect as a gate that does not run - it reports a colour and hides a cause. Capped at 3 so the annotation
+  # stays readable; the cap is printed when it bites, so a truncated message never reads as a complete one.
+  line=$(printf '%s\n' "$1" | grep -E '[A-Za-z_.]*(Error|Exception):|error:|did not compile|cannot find|No such file' || true)
+  n_err=$(printf '%s\n' "$line" | grep -c . || true)
+  [ "$n_err" -gt 0 ] || line=$(printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1)
+  if [ "${n_err:-0}" -gt 3 ]; then
+    line=$(printf '%s\n' "$line" | head -3 | awk 'NR>1{printf " | "} {printf "%s", $0}')
+    line="$line | (+$((n_err - 3)) more error lines)"
+  else
+    line=$(printf '%s\n' "$line" | awk 'NR>1{printf " | "} {printf "%s", $0}')
+  fi
   # A LIFT THAT LOST ITS ANCHOR SAYS WHERE (2026-12-23). A Python harness dies with
   # "ValueError: substring not found" and nothing else, which names neither the file
   # nor the line. The last traceback frame does, so it rides along.
