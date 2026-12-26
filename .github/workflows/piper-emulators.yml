@@ -39,6 +39,14 @@ on:
   push:
     branches: ["main"]
   workflow_dispatch:
+    # ONE LEVEL ON DEMAND (2026-12-26). A change to the client path is proven on one API
+    # level first and on all twelve after; before this input existed every proof cost
+    # twelve emulators. Blank is the whole matrix, which is what a push runs.
+    inputs:
+      api:
+        description: 'One API level only (24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36). Blank runs all twelve.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -199,6 +207,8 @@ jobs:
   speak:
     name: API ${{ matrix.api }} -- Piper speaks
     needs: build
+    # The one-level dispatch: format() makes both sides strings, so 36 and "36" match.
+    if: ${{ github.event.inputs.api == '' || github.event.inputs.api == null || format(github.event.inputs.api) == format(matrix.api) }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -417,6 +427,8 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      ONLY_API: ${{ github.event.inputs.api }}
     steps:
       - name: Collect every API level's result
         uses: actions/download-artifact@v8
@@ -435,8 +447,10 @@ jobs:
           import glob, json, os
 
           # Every API level this workflow promises to check. A level whose job never
-          # wrote a verdict is a gap in the answer, so it fails the run too.
-          EXPECTED = 12
+          # wrote a verdict is a gap in the answer, so it fails the run too -- unless
+          # the dispatch asked for one level, and then that one is the whole promise.
+          only = os.environ.get("ONLY_API", "").strip()
+          EXPECTED = 1 if only else 12
           rows = []
           for path in sorted(glob.glob("results/api-*-verdict.json")):
               try:
@@ -445,8 +459,16 @@ jobs:
                   rows.append({"api": "?", "verdict": "unreadable", "result_error": str(exc)})
           rows.sort(key=lambda r: (r.get("api") if isinstance(r.get("api"), int) else 999))
 
+          # THE CLIENT COLUMNS ARE THE POINT OF THIS TABLE (2026-12-26). "no callback
+          # within 120 s" sat in the service column on all twelve levels for a week and
+          # read as an emulator limitation; it was our own done()-without-start(). The
+          # four cells beside it say which of the three states a level is in: the WAV the
+          # client got, whether the engine ever started the callback, what the file was,
+          # and what a client got when the engine had to refuse. "client refused" empty is
+          # a gap, not a pass.
           header = ["API", "Android", "verdict", "native", "eSpeak", "voice MB",
-                    "warmup ms", "short ms", "long ms", "service WAV", "notes"]
+                    "warmup ms", "short ms", "long ms", "client WAV", "onStart",
+                    "file", "client refused", "platform WAV", "notes"]
           names = {24: "7.0", 25: "7.1", 26: "8.0", 28: "9", 29: "10", 30: "11",
                    31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16"}
           lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
@@ -465,7 +487,9 @@ jobs:
               lines.append("| " + " | ".join([
                   str(api), names.get(api, ""), g("verdict"), g("native_load"),
                   g("espeak"), g("voice_mb"), g("warmup_ms"), g("short_ms"),
-                  g("long_ms"), g("service_wav"), note,
+                  g("long_ms"), g("service_wav"), g("service_started"),
+                  g("service_file"), g("service_refused_error"),
+                  g("service_platform_wav"), note,
               ]) + " |")
 
           passed = [r for r in rows if r.get("verdict") == "pass"]

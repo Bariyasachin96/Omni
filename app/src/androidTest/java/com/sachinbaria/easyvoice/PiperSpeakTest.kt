@@ -46,13 +46,14 @@ import org.junit.runners.MethodSorters
 //     measurably longer: onDone is fired when the sound has PLAYED OUT, so a
 //     duration that scales with the text is the audio actually going through
 //     AudioTrack at real time. A silent engine cannot satisfy that.
-// The fourth test asks our own TTS service for a client's audio and MEASURES it.
-// It asserts nothing about the audio on purpose: whether the app routes a
-// client's utterance to Piper depends on its language configuration, which this
-// test does not set up, and the service's keep-alive path can write a silent WAV.
-// Failing an API level over that would read as "Piper does not speak" when the
-// engine demonstrably did in the third test. Its numbers go in the table as
-// information; the verdict rests on the engine tests above.
+// The last three tests ask our own TTS service for a client's audio, which is the
+// path the app exists for, and they now assert: a client the engine must refuse is
+// told (t4, the gate), a client it can serve gets a WAV with audio in it (t5), and
+// the platform's own engine is asked the same way as a control (t6). Until 2026-12-26
+// this was one test that asserted nothing, and the column it wrote said "no callback
+// within 120 s" on all twelve API levels for a week: the engine ended a refused
+// utterance with done() and no start(), AOSP's FileSynthesisCallback.done() threw
+// inside it, and the client was told nothing at all. See the note over t4.
 //
 // THE NUMBERS LIVE IN A COMPANION OBJECT, NOT AN INSTANCE FIELD. JUnit4 makes a
 // NEW instance of this class for every test method, so an instance field would
@@ -198,58 +199,193 @@ class PiperSpeakTest {
 
     // A TTS CLIENT'S VIEW, WHICH IS A SCREEN READER'S VIEW: the platform asks our
     // engine to synthesize and writes the audio to a file, which is then measured.
-    // Measured and recorded, never asserted -- see the note at the top.
+    //
+    // WHAT THIS COLUMN USED TO PROVE (2026-12-26). It said "no callback within 120 s" on
+    // all twelve API levels and was read as an emulator limitation. It was not. The
+    // engine refused the language, ended the utterance with done() without ever having
+    // started it, and AOSP's FileSynthesisCallback.done() then wrote a WAV header from a
+    // sample rate and an audio format that only start() sets: both were 0,
+    // AudioFormat.getBytesPerSample(0) threw IllegalArgumentException("Bad audio format
+    // 0") out of done(), and neither onDone nor onError was ever dispatched. Run
+    // 51902738931 on API 36 holds both halves in its log -- the engine's refusal at
+    // 05:33:57.025 and "Synthesis ended with error: Bad audio format 0" at 05:33:57.032.
+    //
+    // SO THERE ARE THREE TESTS HERE NOW, AND THEY ARE THE THREE STATES OF THAT COLUMN:
+    //   t4  a client the engine must REFUSE is told, with onError, not silence (the gate);
+    //   t5  a client the engine can serve gets a WAV with audio in it;
+    //   t6  the same request through the platform's own engine, which separates "this
+    //       harness can measure a file synthesis" from "our engine speaks".
+    // Each one records whether onStart fired and what the file was, because a cell that
+    // says "no callback" cannot tell never-started from started-and-produced-nothing.
+    // None of them can run before the app's own engine scan has finished: the engine
+    // answers a language out of the list that scan fills, and a fresh install in an
+    // emulator never opens a screen, so nothing else would run it. In the run above the
+    // client's utterance arrived 0.6 s BEFORE "Scan finished: 70 languages" -- that race
+    // is what made a correct refusal look like an emulator limitation.
+
     @Test
-    fun t4_aTtsClientGetsAudio() {
-        results.put("service_asserted", "no (informational: routing depends on app language config)")
-        val file = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "client-speech.wav")
-        if (file.exists()) file.delete()
-        var status = TextToSpeech.ERROR
-        val ready = CountDownLatch(1)
-        val done = CountDownLatch(1)
-        val error = intArrayOf(0)
-        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, ctx.packageName)
+    fun t4_aRefusedClientIsTold() {
+        awaitTheEngineScan()
+        val english = synchronized(LangStore.languages) {
+            LangStore.languages.filter { it.iso3 == "eng" }
+        }
+        val known = synchronized(LangStore.languages) { LangStore.languages.size }
+        assertTrue("the scan left no English entry in the app's language list, so this test " +
+            "cannot disable it ($known entries)", english.isNotEmpty())
         try {
-            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
-                results.put("service_wav", "engine did not initialise ($status)")
-                note("a TTS client could not initialise the engine: $status")
-                return
-            }
-            tts.setLanguage(Locale.US)
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { done.countDown() }
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { error[0] = -1; done.countDown() }
-                override fun onError(utteranceId: String?, errorCode: Int) { error[0] = errorCode; done.countDown() }
-                override fun onStop(utteranceId: String?, interrupted: Boolean) { done.countDown() }
-            })
-            val started = System.currentTimeMillis()
-            val queued = tts.synthesizeToFile(SHORT, android.os.Bundle(), file, "client-1")
-            if (queued != TextToSpeech.SUCCESS) {
-                results.put("service_wav", "synthesizeToFile refused ($queued)")
-                note("synthesizeToFile refused the request: $queued")
-                return
-            }
-            if (!done.await(120, TimeUnit.SECONDS)) {
-                results.put("service_wav", "no callback within 120 s")
-                note("the engine never called back for a client's utterance")
-                return
-            }
-            val elapsed = System.currentTimeMillis() - started
-            val wav = readWav(file)
-            if (wav == null) {
-                results.put("service_wav", "no audio (error ${error[0]}, ${elapsed} ms)")
-                note("a TTS client got no audio: error ${error[0]}, ${elapsed} ms, " +
-                    "file ${if (file.exists()) "${file.length()} bytes" else "absent"}")
-                return
-            }
+            for (entry in english) entry.disabled = true
+            LangStore.persistLanguages(ctx)
+            val run = askAClient(ctx.packageName, SHORT, 60)
+            results.put("service_refused_started", if (run.started) "yes" else "no")
+            results.put("service_refused_file", describeFile(run.fileBytes))
+            results.put("service_refused_error", run.errorCode?.let { "onError $it" } ?: "no callback in 60 s")
+            note("a client asked for a language the app has disabled: onStart=" + run.started +
+                ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) +
+                ", " + run.elapsedMs + " ms")
+            assertNotNull("the engine refused the language and the client was never told: no " +
+                "onError, no onDone and no onStop in 60 s", run.errorCode)
+            assertTrue("the client got an error code of 0 for an utterance the engine refused",
+                run.errorCode != null && run.errorCode != 0)
+        } finally {
+            for (entry in english) entry.disabled = false
+            LangStore.persistLanguages(ctx)
+        }
+    }
+
+    @Test
+    fun t5_aTtsClientGetsAudio() {
+        awaitTheEngineScan()
+        val run = askAClient(ctx.packageName, SHORT, 120)
+        results.put("service_started", if (run.started) "yes" else "no")
+        results.put("service_file", describeFile(run.fileBytes))
+        results.put("service_wav", when {
+            run.errorCode != null -> "onError " + run.errorCode
+            !run.done -> "no callback in 120 s"
+            else -> "done in " + run.elapsedMs + " ms, " + describeFile(run.fileBytes)
+        })
+        val wav = if (run.fileBytes > 44) readWav(clientFile()) else null
+        if (wav != null) {
             val silent = wav.rms <= 1.0
             results.put("service_wav", "%.2f s, rms %.0f%s".format(wav.seconds, wav.rms, if (silent) " (silent)" else ""))
             note("a TTS client got %.2f s of audio (rms %.0f, %d Hz, %d ch, %d bit) in %d ms"
-                .format(wav.seconds, wav.rms, wav.sampleRate, wav.channels, wav.bits, elapsed))
+                .format(wav.seconds, wav.rms, wav.sampleRate, wav.channels, wav.bits, run.elapsedMs))
+        } else {
+            note("a TTS client got no audio: file " + describeFile(run.fileBytes) +
+                ", error=" + run.errorCode + ", onStart=" + run.started)
+        }
+        assertNotNull("no callback at all in 120 s for a client the engine can serve", run.errorCode ?: if (run.done) null else -1)
+        assertTrue("the client's utterance ended with error " + run.errorCode + " although the app " +
+            "offers the language", run.errorCode == null)
+        assertTrue("the client got onDone but no audio was written: " + describeFile(run.fileBytes) +
+            " (onStart=" + run.started + ")", run.fileBytes > 44)
+    }
+
+    // THE CONTROL. If this one fails too, the harness cannot measure a file synthesis on
+    // this image and t5's result says nothing about our engine either way. Recorded, not
+    // asserted: an image without a second engine, or with one that cannot write a file,
+    // is a fact about the image.
+    @Test
+    fun t6_thePlatformEngineSynthesises() {
+        val other = anotherEngine()
+        assumeTrue("no TTS engine other than this app is installed on this image, so the " +
+            "control has nothing to run", other != null)
+        val run = askAClient(other, SHORT, 120)
+        results.put("service_platform_wav", when {
+            run.errorCode != null -> "onError " + run.errorCode
+            !run.done -> "no callback in 120 s"
+            else -> "done in " + run.elapsedMs + " ms, " + describeFile(run.fileBytes)
+        })
+        note("the platform's own engine (" + other + ") asked the same way: onStart=" + run.started +
+            ", done=" + run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes))
+    }
+
+    // ---- a client's view ----------------------------------------------------
+
+    private class ClientRun {
+        var started = false
+        var done = false
+        var stopped = false
+        var errorCode: Int? = null
+        var fileBytes = -1L
+        var elapsedMs = 0L
+    }
+
+    private fun clientFile(): File =
+        File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "client-speech.wav")
+
+    private fun describeFile(bytes: Long): String = if (bytes < 0) "absent" else "$bytes bytes"
+
+    // THE APP'S OWN SCAN, WHICH A PHONE RUNS AND A FRESH EMULATOR INSTALL NEVER DOES.
+    private fun awaitTheEngineScan() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val deadline = System.currentTimeMillis() + 180_000
+        while (System.currentTimeMillis() < deadline) {
+            var owed = true
+            instrument.runOnMainSync {
+                EngineFinder.scanIfOwed(ctx, "the TTS client test")
+                owed = EngineFinder.scanOwed()
+            }
+            if (!owed) {
+                note("the app's engine scan has finished: " +
+                    synchronized(LangStore.languages) { LangStore.languages.size } + " languages")
+                return
+            }
+            Thread.sleep(500)
+        }
+        note("the app's engine scan did not finish in 180 s")
+    }
+
+    private fun anotherEngine(): String? {
+        val ready = CountDownLatch(1)
+        val probe = TextToSpeech(ctx, { ready.countDown() })
+        try {
+            ready.await(30, TimeUnit.SECONDS)
+            return probe.engines?.map { it.name }?.firstOrNull { it != ctx.packageName }
+        } catch (_: Throwable) {
+            return null
         } finally {
-            tts.shutdown()
+            try { probe.shutdown() } catch (_: Throwable) {}
+        }
+    }
+
+    // ONE CLIENT, ONE REQUEST, AND EVERY FACT THE COLUMN NEEDS: whether onStart fired
+    // (the engine started the callback), which ending arrived, and what the file was.
+    private fun askAClient(engine: String?, text: String, waitSeconds: Long): ClientRun {
+        val run = ClientRun()
+        val file = clientFile()
+        if (file.exists()) file.delete()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, engine)
+        try {
+            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
+                run.errorCode = -1000
+                note("a TTS client could not initialise " + (engine ?: "the default engine") + ": " + status)
+                return run
+            }
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { run.started = true }
+                override fun onDone(utteranceId: String?) { run.done = true; ended.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
+                override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
+            })
+            val startedAt = System.currentTimeMillis()
+            val queued = tts.synthesizeToFile(text, android.os.Bundle(), file, "client-" + (engine ?: "default"))
+            if (queued != TextToSpeech.SUCCESS) {
+                run.errorCode = -1001
+                note("synthesizeToFile was refused at once: " + queued)
+                return run
+            }
+            ended.await(waitSeconds, TimeUnit.SECONDS)
+            run.elapsedMs = System.currentTimeMillis() - startedAt
+            if (run.done) run.fileBytes = if (file.exists()) file.length() else -1L
+            return run
+        } finally {
+            try { tts.shutdown() } catch (_: Throwable) {}
         }
     }
 
