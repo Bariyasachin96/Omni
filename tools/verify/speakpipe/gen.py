@@ -135,6 +135,16 @@ def lift(path, cls):
     for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
+    # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the
+    # functions listed above, plus the class fields copied or injected down here. A field added to
+    # EasyVoiceTtsService that the lifted region reads therefore stops the harness COMPILING - loudly, naming the
+    # field - and that is the good outcome. The bad outcome is the tempting fix: dropping the function that reads
+    # it from the list above, which makes the harness compile again and measure less, with nothing in any log to
+    # say a case was lost. So when this file stops compiling on a symbol it does not know, the question is not
+    # "which function can go" but "what does the app now hold in the class body, and how does the lift carry it":
+    # copy the field as the app declares it (callbackRate and its two neighbours above), or inject it with a
+    # constant ONLY when a comment here says what that constant cannot change and which emulator run proves the
+    # behaviour instead (probeTrackRate below).
     # THE PROBE'S OWN TRACK RATE (2026-12-25): the app reads it from AudioManager, which this model does not have,
     # and the number cannot change anything it measures -- the fake SynthesisCallback answers start() on STOPPED
     # alone, as AOSP does -- so the lifted loop is given the field with a constant body instead of the platform read.
