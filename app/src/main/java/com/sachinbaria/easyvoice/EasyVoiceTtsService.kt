@@ -3090,7 +3090,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // queues another onLoadVoice, and what hands loadVoice its restore.
         if (calledFromOwnClient("onIsLanguageAvailable")) return TextToSpeech.LANG_NOT_SUPPORTED
         val raw = langCode ?: ""
-        val result = if (LangStore.isAvailable(raw)) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
+        // NOT SUPPORTED IS A CLAIM ABOUT A LIST, SO IT NEEDS ONE (2026-12-26). AOSP asks isLanguageAvailable FIRST and
+        // asks loadLanguage only when the answer is >= LANG_AVAILABLE (TextToSpeech.java, setLanguage), so a -2 here
+        // stops the client before loadLanguage's own empty-list answer (:3127, "answer AVAILABLE and let speak fail
+        // with a reason") is ever reached - and the client's speak() then returns its own -1 without our speak path
+        // running at all. That is t0: an engine installed before its screen was opened said "not supported" about a
+        // language it had never looked at. While no list exists in this process AND a scan is owed, the honest answer
+        // is the one loadLanguage already gives, so the client's setLanguage succeeds and the refusal, when there is
+        // one, carries a reason from the speak path. Nothing here waits: this is a binder call on the client's thread.
+        val owed = EngineFinder.scanOwed() && synchronized(LangStore.languages) { LangStore.languages.isEmpty() }
+        val result = if (owed || LangStore.isAvailable(raw)) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " -res: " + result }
         return result
     }
