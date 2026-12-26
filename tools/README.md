@@ -93,10 +93,11 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   a heavy decoder's gaps cut (INVARIANTS #46; EV_NEG=libpiper|nolook|noafter|always)
     tools/pgo/run.sh [--update]          # ~3 min,  native PGO: retrain (NDK clang, x86_64+i686 android),
                                          #          917,754 answers plain vs PGO, timing, both ABIs fit, ASan+UBSan
-    tools/verify/autottslog/run.sh <auto_tts.log>   # replays a REAL AutoTTS log through our core,
-                                         #   chunk by chunk and language by language
-    tools/verify/autottslog/run.sh --stress      # 80 emoji and mixed-script texts (stress.txt):
-                                         #   nothing lost, no emoji cut in two, valid UTF-8
+    tools/verify/autottslog/run.sh       # ~25 s, the KOTLIN port against the core's recorded answers for the
+                                         #   81 emoji and mixed-script texts of stress.txt
+                                         #   (corpus/stress.core.tsv, pinned in corpus/MANIFEST): chunk by chunk
+                                         #   and language by language, no emoji cut in two, valid UTF-8
+    tools/verify/autottslog/run.sh <auto_tts.log>   # the same port against what AutoTTS ITSELF spoke in a real log
     tools/verify/logger/run.sh [ref]     # old vs new EasyVoiceLogger, files byte for byte (ICU4J for android.icu;
                                          #   6 zones incl. two DST changes, with and without rotation; HEAD = java.time)
     tools/verify/langstore/run.sh [ref]  # LangStore answers + detect-set push logic + onGetVoices cache; every lookup through

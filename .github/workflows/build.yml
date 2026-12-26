@@ -179,6 +179,18 @@ jobs:
           bash tools/bootstrap.sh --harness-tools
           bash tools/verify/oldnewreplay/run.sh 2>&1 | tee "$EV_STEP_LOG"
 
+      # AND THE SAME FOR autottslog (2026-12-26): it needs the JDK 21 above and the CLD2 clone above for
+      # the same reasons, so it left the push set too (harness-run.sh records the reason there) and runs
+      # here, right after the reader. It holds the Kotlin port against a recording of the core's answers
+      # for stress.txt, recorded while the core still existed, so this is the other half of the same
+      # proof: the reader covers oldnew's 104,640 cases, this covers AutoTTS's own stress corpus and, when
+      # handed a real AutoTTS log, what AutoTTS itself spoke - a reference our own core could never give.
+      - name: The port still answers what the recorded core answered, on the stress corpus
+        timeout-minutes: 10
+        run: |
+          bash tools/bootstrap.sh --harness-tools
+          bash tools/verify/autottslog/run.sh 2>&1 | tee "$EV_STEP_LOG"
+
       # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
       # the commit Piper's own build pins, and its data compiled here into
       # app/espeak/assets, which the APK carries. Without it the native build

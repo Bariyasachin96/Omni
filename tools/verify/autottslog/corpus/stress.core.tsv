@@ -1,0 +1,238 @@
+# WHAT THE C++ CORE ANSWERED FOR stress.txt, recorded before the core was deleted (2026-12-26).
+# The reference tools/verify/autottslog/run.sh holds the Kotlin port against; regenerate with
+# tools/verify/autottslog/record.sh while the core still exists, and see corpus/MANIFEST for the
+# commit and the hashes. T is a text, C is one chunk of the answer (language, text); \\ \t \n \0.
+T	Good morning 🌞 have a nice day 😊
+C	eng	Good morning 🌞 have a nice day 😊
+T	नमस्ते 🙏 आप कैसे हैं? 😀
+C	hin	नमस्ते 🙏 आप कैसे हैं? 😀
+T	કેમ છો 😃 મજામાં?
+C	guj	કેમ છો 😃 મજામાં?
+T	Meeting at 10:30 बजे 📅 with રાજ
+C	eng	Meeting at 10:30 
+C	hin	बजे 📅 
+C	eng	with 
+C	guj	રાજ
+T	👨‍👩‍👧‍👦 family photo
+C	eng	👨‍👩‍👧‍👦 family photo
+T	👩🏽‍💻 coding all night
+C	eng	👩🏽‍💻 coding all night
+T	🏳️‍🌈 flag and 🏴‍☠️ pirate
+C	eng	🏳️‍🌈 flag and 🏴‍☠️ pirate
+T	🇮🇳🇺🇸🇬🇧 India USA UK
+C	eng	🇮🇳🇺🇸🇬🇧 India USA UK
+T	भारत 🇮🇳 जय हिन्द
+C	hin	भारत 🇮🇳 जय हिन्द
+T	ગુજરાત 🇮🇳 જય જય ગરવી ગુજરાત
+C	guj	ગુજરાત 🇮🇳 જય જય ગરવી ગુજરાત
+T	Press 1️⃣ then #️⃣ then *️⃣
+C	eng	Press 1️⃣ then #️⃣ then *️⃣
+T	👍🏻👍🏼👍🏽👍🏾👍🏿 ok
+C	eng	👍🏻👍🏼👍🏽👍🏾👍🏿 ok
+T	❤️ love ♥️ ☺️ smile
+C	eng	❤️ love ♥️ ☺️ smile
+T	😂😂😂
+C	eng	😂😂😂
+T	🔥
+C	eng	🔥
+T	🙏🏽
+C	eng	🙏🏽
+T	Hello😊नमस्ते😊કેમ😊
+C	eng	Hello😊
+C	hin	नमस्ते😊
+C	guj	કેમ😊
+T	Call 98250 12345 now 📞
+C	eng	Call 98 25 0 12 34 5 now 📞
+T	₹1,250.50 का बिल 💰
+C	hin	₹1,250.50 का बिल 💰
+T	OTP 483920 है, किसी को मत बताना 🔒
+C	eng	OTP 48 39 20 
+C	hin	है, किसी को मत बताना 🔒
+T	25% off 🎉 sirf aaj
+C	eng	25% off 🎉 sirf aaj
+T	2026-09-30
+C	eng	20 26-09-30
+T	3:45 PM ⏰ और 12:05:30 बजे
+C	eng	3:45 PM ⏰ 
+C	hin	और 12:05:30 बजे
+T	𝐇𝐞𝐥𝐥𝐨 𝓦𝓸𝓻𝓵𝓭 ①②③ Ｔｅｓｔ
+C	eng	Hello World 123 Test
+T	‎मार्क‏ test ‪abc‬ end
+C	hin	मार्क 
+C	eng	test abc end
+T	السلام عليكم 🌙 رمضان مبارك
+C	guj	السلام عليكم 🌙 رمضان مبارك
+T	你好 世界 🀄 再见
+C	guj	你好 世界 🀄 再见
+T	Привет мир 🐻 пока
+C	guj	Привет мир 🐻 пока
+T	こんにちは 🍣 さようなら
+C	guj	こんにちは 🍣 さようなら
+T	안녕하세요 🇰🇷 감사합니다
+C	guj	안녕하세요 🇰🇷 감사합니다
+T	สวัสดีครับ 🐘
+C	guj	สวัสดีครับ 🐘
+T	வணக்கம் 🌺 நன்றி
+C	guj	வணக்கம் 🌺 நன்றி
+T	নমস্কার 🐟 ধন্যবাদ
+C	guj	নমস্কার 🐟 ধন্যবাদ
+T	a b c d　e
+C	eng	a b c d
+C	eng	　
+C	eng	e
+T	 123 Hello
+C	eng	 
+C	eng	123 Hello
+T	one\ttwo\tthree 🎵
+C	eng	one two three 🎵
+T	line one\nline two 👋
+C	eng	line one line two 👋
+T	Wait... what?! 😱 — really??
+C	eng	Wait... what?! 😱 — really??
+T	https://example.com/path?x=1 👈 yahan dekho
+C	eng	https://example.com/path?x=1 👈 yahan dekho
+T	mail me at raj@example.com ✉️
+C	eng	mail me at raj@example.com ✉️
+T	© ® ™ ☎ ✈ ☀ ☂
+C	eng	© ® ™ ☎ ✈ ☀ ☂
+T	राम। 🙏 श्याम॥ सीता।
+C	hin	राम। 🙏 श्याम॥ सीता।
+T	∑ ∞ ≈ √2 π
+C	guj	∑ ∞ ≈ √2 π
+T	🏻 alone and ‍ alone
+C	eng	🏻 alone and ‍ alone
+T	Ctrl+C / Ctrl+V 👍
+C	eng	Ctrl+C / Ctrl+V 👍
+T	#हिन्दी #Gujarati #love❤️
+C	hin	#हिन्दी #
+C	eng	Gujarati #love❤️
+T	🤦‍♂️🤷‍♀️🙆🏼‍♂️🧑‍🤝‍🧑
+C	eng	🤦‍♂️🤷‍♀️🙆🏼‍♂️🧑‍🤝‍🧑
+T	👨🏾‍❤️‍💋‍👨🏻 kiss
+C	eng	👨🏾‍❤️‍💋‍👨🏻 kiss
+T	🧑🏿‍🦽 wheelchair 🦯 cane 🦮 guide dog
+C	eng	🧑🏿‍🦽 wheelchair 🦯 cane 🦮 guide dog
+T	😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗☺️😚😙🥲😋😛😜🤪😝🤑🤗🤭🤫🤔
+C	eng	😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗☺️😚😙🥲😋😛😜🤪😝🤑🤗🤭🤫🤔
+T	Battery 15% 🔋 charge karo
+C	eng	Battery 15% 🔋 charge karo
+T	Train 12951 at platform 3 🚆 11:40 पर
+C	eng	Train 12951 at platform 3 🚆 11:40 
+C	hin	पर
+T	मेरा नंबर 9876543210 है 📱
+C	hin	मेरा नंबर 98 76 54 32 10 है 📱
+T	મારો નંબર ૯૮૭૬૫૪૩૨૧૦ છે
+C	guj	મારો નંબર ૯૮૭૬૫૪૩૨૧૦ છે
+T	٠١٢٣٤٥٦٧٨٩ عربي
+C	guj	٠١٢٣٤٥٦٧٨٩ عربي
+T	１２３ full width
+C	eng	123 full width
+T	Price: $19.99 🤑 or €17,50
+C	eng	Price: $19.99 🤑 or €17,50
+T	😊 starts with emoji
+C	eng	😊 starts with emoji
+T	ends with emoji 😊
+C	eng	ends with emoji 😊
+T	Hindi में English mixed है 😄 and ગુજરાતી પણ
+C	eng	Hindi 
+C	hin	में 
+C	eng	English mixed 
+C	hin	है 😄 
+C	eng	and 
+C	guj	ગુજરાતી પણ
+T	नमस्ते👋🏾दोस्त
+C	hin	नमस्ते👋🏾दोस्त
+T	ok👌🏻👌🏻
+C	eng	ok👌🏻👌🏻
+T	🎂 Happy Birthday रमेश भाई 🎉🎁🎈
+C	eng	🎂 Happy Birthday 
+C	hin	रमेश भाई 🎉🎁🎈
+T	 odd separators  here
+C	eng	odd separators  here
+T	Loading..... ⏳⏳⏳
+C	eng	Loading..... ⏳⏳⏳
+T	🔴🟠🟡🟢🔵🟣⚫⚪🟤
+C	eng	🔴🟠🟡🟢🔵🟣⚫⚪🟤
+T	🫠🫡🫥🫶🏽 new emoji
+C	eng	🫠🫡🫥🫶🏽 new emoji
+T	Mr. Sharma, Dr. Patel & Co. 🏥
+C	eng	Mr. Sharma, Dr. Patel & Co. 🏥
+T	A1B2C3 😎 code
+C	eng	A1B2C3 😎 code
+T	जय श्री कृष्ण 🙏🙏🙏
+C	hin	जय श्री कृष्ण 🙏🙏🙏
+T	WhatsApp पर मिलते हैं 💬 ok bye 👋
+C	eng	WhatsApp 
+C	hin	पर मिलते हैं 💬 
+C	eng	ok bye 👋
+T	🇮🇳
+C	eng	🇮🇳
+T	🇮🇳🇮🇳🇮🇳
+C	eng	🇮🇳🇮🇳🇮🇳
+T	🇮 half flag
+C	eng	🇮 half flag
+T	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, English words और ગુજરાતી શબ્દો 🇮🇳 मिले हुए हैं। 
+C	hin	यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं। यह एक लंबा अनुच्छेद है 😊 जिसमें हिंदी, 
+C	eng	English words 
+C	hin	और 
+C	guj	ગુજરાતી શબ્દો 🇮🇳 
+C	hin	मिले हुए हैं।
+T	Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧.
+C	eng	Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧. Emoji 👨‍👩‍👧‍👦 in a long English paragraph with numbers 12345 and flags 🇬🇧.
+T	😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊
+C	eng	😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊😊
+T	👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦
+C	eng	👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦
+T	🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳
+C	eng	🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳🇮🇳
+T	plain\0after nul, and the rest must be read
+C	eng	plain\0after nul, and the rest must be read
+T	नमस्ते\0दुनिया 😀\0 Hello 𝐁𝐨𝐥𝐝\0end
+C	hin	नमस्ते
+C	eng	\0
+C	hin	दुनिया 😀
+C	eng	\0 Hello Bold\0end

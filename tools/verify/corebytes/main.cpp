@@ -85,7 +85,7 @@ static std::u16string unesc(const std::string& s){
     return u;
 }
 
-// ART behaviour for the three modified-UTF-8 calls (see autottslog/main.cpp):
+// ART behaviour for the three modified-UTF-8 calls (see autottslog/record.cpp):
 // a supplementary character is real 4-byte UTF-8, U+0000 is C0 80.
 static std::string toArt(const jchar* c, jsize n){
     std::string o;

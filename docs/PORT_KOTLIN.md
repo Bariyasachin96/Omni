@@ -260,12 +260,16 @@ harness stubs stay and take no lambda: they answer with the probe's recorded ans
 is what the lambda used to hand back, and the counters still print so a harness still says
 whether the seam was reached.
 
-**The C++ bodies are still compiled, and the reason is measured.** Seven harnesses link
+**The C++ bodies are still compiled, and the reason is measured.** Six harnesses link
 those three JNI symbols BY NAME and fail at link the moment the definitions go:
-`autottslog`, `corebytes`, `devanagari`, `latency`, `oldnew`, `readers` (through
-`oldnew`'s probe output) and `replay` - all seven in `harness-run.sh`'s PUSH_SET, with
-baselines on `oldnew` (104,640 cases, differ 2854) and `readers` (188,376 readings).
-`allscripts` was the eighth and left on 2026-12-26: it asks `PortDirect` now.
+`corebytes`, `devanagari`, `latency`, `oldnew`, `readers` (through `oldnew`'s probe
+output) and `replay` - all six in `harness-run.sh`'s PUSH_SET, with baselines on `oldnew`
+(104,640 cases, differ 2854) and `readers` (188,376 readings).
+`allscripts` was the eighth and left on 2026-12-26: it asks `PortDirect` now. `autottslog`
+was the other, and left the same day: it holds the Kotlin port against a recording of the
+core's answers for `stress.txt` (`tools/verify/autottslog/corpus/stress.core.tsv`, with the
+commit, the CLD2 pin and the file hashes in the manifest beside it) instead of linking the
+core - the recording step below, taken for one harness.
 Two of them are DIFFERENTIAL harnesses: they compare the C++ against the Kotlin, and they
 are the only thing that can catch the port drifting from the original. `portreplay` holds
 the same comparison at 1,752 recorded cases, so deleting the C++ tonight would shrink the

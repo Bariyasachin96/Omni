@@ -1,0 +1,13 @@
+# THE AUTOTTSLOG REFERENCE, AND WHAT IS IN IT. Regenerate with tools/verify/autottslog/record.sh;
+# do not edit. The .tsv is these rows' subject: T (a text) and C (one chunk) lines, header first.
+arm	tree-core (the C++ core in this tree at the app commit below, the core the Kotlin port was written against)
+app-commit	d341bb5372061141ab951f8dea5a3e06fb5ee113
+core	tts_engine_core.cpp	e2570b480c5db848eb5a95ebd64a2f16a0f392008a094000ff068480dc76d69f
+cld2-commit	b56fa78a2fe44ac2851bae5bf4f4693a0644da7b
+texts	81
+chunks	153
+rows-bytes	23488
+rows-sha256	187c1dc0440a27ee116a219717de75a62bc2e395b12930bb4ba90ccf5fcc1d56
+file-sha256	4b2f37d99085e206490203406f44d85ca02050ead4ef603f3e0e9edc3e50b31e
+recorder	record.sh 019e9e51804a80ea312544403f37c8dbc366f5abfa7e5601855a83b0c6b20fed record.cpp b3b34a4920033b5877f6ba61d677d97d062ae856bd9b7cdd5efd93bba2bc9f49
+recorded-twice	byte-identical

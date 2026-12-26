@@ -17,10 +17,10 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 52 ON 2026-12-26, COUNTED FROM THIS FILE: 41 a, 6 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# 51 ON 2026-12-26, COUNTED FROM THIS FILE: 41 a, 5 b, 1 c, 4 d. The 67 that stood here before was already wrong when
 # it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
-# the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The row that left
-# today is normalizer, which states its own verdict now; the note under the shapes says why. Earlier removals, one per
+# the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The two rows that
+# left today are normalizer and autottslog, each stating its own verdict now; the notes under the shapes say why. Earlier removals, one per
 # change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
 # audioemit's verdict before them. THE LIST MAY ONLY SHRINK, at one per change that touches a harness: a harness that
 # gains a verdict leaves this file in the same commit, and a new harness declares its shape here or carries a verdict
@@ -30,7 +30,9 @@
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
 #      because on a passing run there is nothing to read. 1 of them.
 #   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 41.
-#   b  a count line that is not called a verdict; the figure exists and needs naming. 6.
+#   b  a count line that is not called a verdict; the figure exists and needs naming. 5. autottslog left this shape on
+#      2026-12-26: it states texts, chunks, differ and structural, and it holds the Kotlin port against a recording of
+#      the core rather than linking the core.
 #   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
 #      a verdict line on top of them would be ceremony. 4. normalizer left this shape on 2026-12-26: its rewrite against
 #      AutoTTS's own clsCLD2.a states its own verdict (codepoints, reference, ours, differ), so it is held to a figure
@@ -39,7 +41,6 @@
 # columns: harness<TAB>shape<TAB>the line that decided the shape
 approute	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
 audiofocus	a	// A violation prints `FAIL <what> <detail>` and the run ends non-zero.
-autottslog	b	// extract.py turns the log into cases: the utterance text, then each
 coldstart	a	fun check(name: String, ok: Boolean) { if (!ok) { failures++; println("FAIL " + name) } }
 devanagari	b	// records: a field count, then type / kind / lang / text -- we want the text
 enginepool	a	println(if (failures == 0) "PASS" else "FAIL")
