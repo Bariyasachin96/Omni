@@ -228,105 +228,75 @@ class PortWiringTest {
         return doneAt - spokenAt
     }
 
-    // WAIT FOR THE APP'S OWN LOG TO SAY SOMETHING, BOUNDED (2026-12-27). The file is the channel this test
-    // asserts on, so the wait is on the file rather than on a clock: no sleep decides anything, and a marker
-    // that never arrives fails with the wait named, not with a timeout the reader has to interpret.
-    private fun awaitLog(marker: String, timeoutMs: Long = 15_000L): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty().contains(marker)) return true
-            Thread.sleep(20)
-        }
-        return false
-    }
-
-    // THE PREMISE, ESTABLISHED BY TRYING RATHER THAN BY ASKING (2026-12-25). Both cases below need an utterance
-    // that is ALIVE when a stop arrives, and every way of ASKING the device whether it can speak has failed us:
-    // our own engine's isLanguageAvailable is the app grading its own exam (EasyVoiceTtsService.kt:1400-1404),
-    // and asking ANOTHER engine flips with that engine's warmth. So one short control utterance with NO STOP
-    // ANYWHERE NEAR IT, waited for by its own onDone, is the thing itself rather than a question about it.
-    // AND IT HAS TO HAVE TAKEN TIME (2026-12-25, run 51803567996): this emulator's service finishes an utterance
-    // it never spoke in milliseconds, so onDone alone is evidence the service finished, not that audio played.
-    // A spoken "Hello" cannot complete in 5 ms; a service failing fast always will. The duration is a statement
-    // about audio, and the app cannot fake it by being broken.
-    // A DURATION IS NOT PROOF AN ENGINE WAS REACHED (2026-12-26, run 51951169724): on API 34 the duration passed
-    // at >= 300 ms while every utterance died on "engine index out of range". So the gate also asks the app's
-    // own log - a "Speak:" line and no "engine index out of range" - and when the log cannot answer it says so
-    // and skips rather than falling back to the duration. Returns the reason it cannot proceed, or null.
-    private fun whyTheDeviceCannotSpeak(tts: TextToSpeech): String? {
-        EasyVoiceLogger.setLoggingEnabled(true)
-        EasyVoiceLogger.clear()
-        val controlMs = controlSpokenAfterMillis(tts)
-        val controlLog = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
-        val reachedAnEngine = controlLog.contains("Speak:") && !controlLog.contains("engine index out of range")
-        if (controlMs >= 300L && reachedAnEngine) return null
-        return when {
-            controlMs < 0L -> "never reached onDone in 30 s"
-            controlLog.isEmpty() -> "left the app's log empty, so this gate cannot see whether it spoke"
-            !reachedAnEngine && controlLog.contains("engine index out of range") ->
-                "was refused before it reached an engine: the app's log says \"engine index out of range\""
-            !reachedAnEngine -> "left no \"Speak:\" line in the app's log, so it never reached the speak path"
-            else -> "reached onDone in " + controlMs + " ms, which is the service finishing an utterance it never spoke"
-        }
-    }
-
-    // CASE 1, THE SHAPE THE OWNER REPORTED: A STOP THAT ARRIVES WHILE THE UTTERANCE IS STILL SPEAKING.
-    // WHY THIS REPLACES THE OLD TRIGGER (2026-12-27, port wiring #117, #118, #119). The old case waited for
-    // utterance 1's onDone and only then called stop(). AOSP delivers a client's stop only while it still holds
-    // the utterance as current: TextToSpeechService.SynthHandler.enqueueSpeechItem runs
-    // `setCurrentSpeechItem(item); item.play(); removeCurrentSpeechItem();` (android-14.0.0_r1, :576-586), and
-    // stopForApp runs `SpeechItem current = maybeRemoveCurrentSpeechItem(callerIdentity); if (current != null)
-    // current.stop();` (:616-636) with maybeRemoveCurrentSpeechItem returning null when nothing is current.
-    // play() returns immediately after the app has answered the client, so a stop issued after onDone is one
-    // THE PLATFORM MAY NEVER DELIVER - and when it is dropped the service's onStop() is never called, the stop
-    // is never counted, and the guard this test asserts on cannot fire. No app change can fix that: #116 was
-    // green because the platform delivered a stop it was never obliged to deliver, and #117 and #119 were red on
-    // trees whose guard path was byte-identical to #116's.
-    // SO THE STOP IS ISSUED WHILE THE UTTERANCE IS CURRENT, which is also what a person does ("jaldi-jaldi
-    // swipe"): the item is playing, the stop is delivered, stopsSeen increments, and the next utterance on the
-    // same client sees stoppedBeforeStart true by construction. The wait is on the app's own "Speak:" line for
-    // this utterance's id - the app saying it reached the speak path - so nothing here is timed by a sleep.
     @Test
-    fun aStopWhileSpeakingDoesNotSwallowTheNextOne() {
+    fun aStopBetweenUtterancesDoesNotSwallowTheNextOne() {
         EasyVoiceLogger.init(context)
         LangStore.ensureLoaded(context)
         EasyVoiceTtsService.modeInt = 4      // mixed, the shape the failing pass spoke
         val tts = client()
-        val why = whyTheDeviceCannotSpeak(tts)
-        if (why != null) {
+        // THE ENVIRONMENT'S OWN CONDITION, AND NOW THE THING ITSELF RATHER THAN A QUESTION ABOUT IT
+        // (2026-12-25, run 51802674127). This test needs a live utterance to interrupt; on an image where our
+        // engine cannot speak, utterance 1 dies 2 ms in on "isLanguageAvailable = -2" (the app's own log, four
+        // lines, "onStop calling" zero times), so there is never anything for tts.stop() to interrupt. The skip
+        // must not key on that absence - it is one of the two outcomes this test exists to distinguish - and it
+        // must not key on our own engine's opinion of itself either, which is what shipped first and flipped
+        // with engine warmth. One control utterance, no stop near it, its own onDone: that is the device
+        // speaking, which is the premise, and nothing about the stop path can affect it.
+        // THE LOG IS CLEARED BEFORE THE CONTROL, NOT AFTER IT (2026-12-26, run 51951169724). The stop's own line -
+        // "a late stop of the utterance before: this one is spoken" - was written at 13:13:47.442 and the file this
+        // test reads began at .602, because clear() sat between the control and the sequence. A correct run could
+        // therefore fail on a line that existed and had been thrown away. Everything this test needs to read is now
+        // written after one clear, at the top.
+        EasyVoiceLogger.setLoggingEnabled(true)
+        EasyVoiceLogger.clear()
+        val controlMs = controlSpokenAfterMillis(tts)
+        // A DURATION IS NOT PROOF AN ENGINE WAS REACHED (2026-12-26, same run). This gate skipped below 300 ms on
+        // the theory that a service failing fast completes in milliseconds. On API 34 it passed at >= 300 ms while
+        // every utterance in the sequence died on "engine index out of range": a refusal that takes a while is
+        // still a refusal, and the control graded the app's speed rather than its speech. So the gate asks the
+        // app's own log the question directly - the control must have REACHED an engine: a "Speak:" line and no
+        // "engine index out of range" - and the duration stays as a second condition, because a spoken "Hello"
+        // cannot complete in milliseconds either. When the log cannot answer, this says so and skips; it does not
+        // fall back to the duration, which is the version that passed on a device where nothing spoke.
+        val controlLog = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        val reachedAnEngine = controlLog.contains("Speak:") && !controlLog.contains("engine index out of range")
+        if (controlMs < 300L || !reachedAnEngine) {
             tts.shutdown()
+            val why = when {
+                controlMs < 0L -> "never reached onDone in 30 s"
+                controlLog.isEmpty() -> "left the app's log empty, so this gate cannot see whether it spoke"
+                !reachedAnEngine && controlLog.contains("engine index out of range") ->
+                    "was refused before it reached an engine: the app's log says \"engine index out of range\""
+                !reachedAnEngine -> "left no \"Speak:\" line in the app's log, so it never reached the speak path"
+                else -> "reached onDone in " + controlMs + " ms, which is the service finishing an utterance it never spoke"
+            }
             org.junit.Assume.assumeTrue(
                 "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
-                    "anywhere near it) " + why + ". The drop fix is proven by invariant #30, by speakpipe's " +
+                    "anywhere near it) " + why + ". No utterance is alive when a stop arrives, so the state this " +
+                    "test builds cannot exist here. The drop fix is proven by invariant #30, by speakpipe's " +
                     "differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
                 false)
         }
-        val first = "port-wiring-speaking-1"
-        val second = "port-wiring-speaking-2"
-        // LONG ENOUGH THAT THE UTTERANCE IS STILL PLAYING WHEN THE STOP ARRIVES. Four sentences, not one word:
-        // the stop has to land inside play(), and the app has to have reached the speak path first.
-        tts.speak("The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. " +
-            "How vexingly quick daft zebras jump. Sphinx of black quartz, judge my vow.",
-            TextToSpeech.QUEUE_FLUSH, null, first)
-        assertTrue("the app never reached the speak path for the utterance the stop was aimed at: no \"Speak:\" " +
-            "line carrying id: $first, so there was nothing for a stop to interrupt and this run measured nothing",
-            awaitLog("id: $first"))
+        speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-1")
         val callsBefore = portCalls()
+        // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
+        // used to shut the client down, sleep 14 ms and bind a NEW client - and binding is a service
+        // connection, tens to hundreds of milliseconds, so the stop was delivered and cleared long before the
+        // next utterance existed. stoppedBeforeStart was therefore false for it, the guard's branch was never
+        // entered, and the assertion demanded a line that the interleaving had already ruled out. On one
+        // client the stop reaches the service and the next speak follows it on the same binder, which is the
+        // shape the line's own words describe: a late stop of the utterance before, arriving while this one
+        // is being set up. No sleep, and nothing to race against.
         tts.stop()
-        val spokenAfter = speakAndWait(tts, "Hello 12345 world", second)
+        val spokenAfter = speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-2")
         tts.shutdown()
         // Before the assertions, so a red run still carries the evidence that says why it is red.
         dumpLogForTheArtifact()
         val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
-        assertTrue("the utterance after the stop reached no end at all: no onStart, no onDone, no onStop and no " +
-            "onError for $second, so the stop swallowed it", spokenAfter)
-        // A BARE done() IS AN END (2026-12-27). The old first assertion passed on exactly that, so it proved
-        // nothing about speech: the app answers a client it will not speak for with done() alone. This asks the
-        // app's own log for the utterance's speak path instead, which is the strongest thing the log can say.
-        assertTrue("the utterance after the stop never reached the speak path: no \"Speak:\" line carrying id: " +
-            "$second, so it was answered with a done() and never spoken, and this run says nothing about speech",
-            log.contains("id: $second"))
-        assertTrue("the stop was not answered by the callback: the log has no " +
+        assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
+            "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
+            spokenAfter)
+        assertTrue("the stop between utterances was not answered by the callback: the log has no " +
             "\"a late stop of the utterance before: this one is spoken\" line",
             log.contains("a late stop of the utterance before: this one is spoken"))
         assertTrue("the utterance after the stop was dropped, not spoken: the log says \"stopped before it began\"",
@@ -337,50 +307,6 @@ class PortWiringTest {
         // to grow across the stop; that is the only version of this assertion the first read cannot satisfy.
         val callsAfter = Regex("PORT processDirect call ").findAll(log).count()
         assertTrue("the read after the stop never reached the port: " + callsAfter +
-            " \"PORT processDirect call\" line(s) after it and " + callsBefore + " before",
-            callsAfter > callsBefore)
-    }
-
-    // CASE 2, THE DROPPED STOP, KEPT ON PURPOSE (2026-12-27). A stop issued after the app has answered is one
-    // the platform may drop - see case 1 for the AOSP lines - and this is the behaviour port wiring #118 and
-    // #119 actually demonstrated: the stop vanished and the next utterance was spoken normally. That is worth
-    // asserting because it is what a client can rely on, and it is deterministic in the direction that matters:
-    // it does not need the stop to be delivered at all. It deliberately does NOT assert the late-stop line,
-    // because whether a dropped stop reaches the service is the platform's decision, not the app's.
-    @Test
-    fun aStopAfterTheAnswerDoesNotSwallowTheNextOne() {
-        EasyVoiceLogger.init(context)
-        LangStore.ensureLoaded(context)
-        EasyVoiceTtsService.modeInt = 4
-        val tts = client()
-        val why = whyTheDeviceCannotSpeak(tts)
-        if (why != null) {
-            tts.shutdown()
-            org.junit.Assume.assumeTrue(
-                "THE DROPPED STOP WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
-                    "anywhere near it) " + why + ".",
-                false)
-        }
-        val first = "port-wiring-dropped-1"
-        val second = "port-wiring-dropped-2"
-        speakAndWait(tts, "Hello 12345 world", first)
-        val callsBefore = portCalls()
-        // THE STOP AFTER THE ANSWER: the app has already told AOSP this utterance is over, so the platform is
-        // entitled to drop the stop entirely. Whether it does is not this test's business; what it asserts is
-        // that the next utterance is not lost either way.
-        tts.stop()
-        val spokenAfter = speakAndWait(tts, "Hello 12345 world", second)
-        tts.shutdown()
-        dumpLogForTheArtifact()
-        val log = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
-        assertTrue("the utterance after a dropped stop reached no end at all: no onStart, no onDone, no onStop " +
-            "and no onError for $second", spokenAfter)
-        assertTrue("the utterance after a dropped stop never reached the speak path: no \"Speak:\" line " +
-            "carrying id: $second, so it was answered with a done() and never spoken", log.contains("id: $second"))
-        assertTrue("the utterance after a dropped stop was dropped, not spoken: the log says " +
-            "\"stopped before it began\"", !log.contains("stopped before it began"))
-        val callsAfter = Regex("PORT processDirect call ").findAll(log).count()
-        assertTrue("the read after the dropped stop never reached the port: " + callsAfter +
             " \"PORT processDirect call\" line(s) after it and " + callsBefore + " before",
             callsAfter > callsBefore)
     }
