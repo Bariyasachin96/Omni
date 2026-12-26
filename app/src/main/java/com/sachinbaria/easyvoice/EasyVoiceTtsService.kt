@@ -3350,42 +3350,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
     // INVERT TTS: SPEAK ELSEWHERE AT ONCE, MOVE THE SETTING ONLY WHEN IT WILL
     // NOT COME BACK (owner, 2026-11-12: "backup TTS ki jagah per invert TTS ...
-    // uska koi error Ho Kuchh bag ho to usko fix kar dena"; the switch's name).
+    // uska koi error Ho Kuchh bag ho to usko fix kar dena").
     // It switches the language to another engine while its own is not working,
-    // and back when it works again. The switch did the first half and not the
-    // second: every failure moved the language's setting to the engine that took
-    // over (setUpAlternative), so an engine that was only AWAY lost its
-    // languages for good. That is what an
-    // update does -- AOSP's PackageFreezer kills the engine's process and the
-    // install runs before the package broadcasts are sent -- and a cold start
-    // after a reboot or a kill: the engine is up and lists NO voices until it has
-    // loaded them (setLanguage -2, the 2026-09-23 log), and the startup walk or a
-    // restore holds its client at state 0/1/-1. With the switch on, one Google TTS
-    // update from the Play Store while Hindi was being read left Hindi on another
-    // engine from then on. Now the chunk is still spoken elsewhere at once, and
-    // the setting moves only when the language's OWN engine (the one the setting
-    // names: a stand-in that fails must not cost the language its engine) failed
-    // in a way waiting will not mend:
-    //
-    //   gone for good  the package manager no longer resolves it as a TTS
-    //                  service (uninstalled, turned off)             -> move
-    //   FAIL_AWAY      no client, not ready, re-bound, its process died, no
-    //                  engine could take the language, or "voice data not
-    //                  installed yet" (ERROR_NOT_INSTALLED_YET)       -> stay
-    //   FAIL_LOAD      it answered and refused the language: move only for a
-    //                  lasting refusal (voiceLoadLasting: no data, or voices
-    //                  listed and none installed for it)
-    //   FAIL_SPEAK     it took the chunk and failed it (onError, a refused or
-    //                  throwing speak): move while it is up and answering; one
-    //                  found dead on the way (clientIsDead) is away    -> stay
-    //
-    // Staying costs nothing audible: the next load finds the engine still away
-    // and the same search speaks with the engine that took over, until the
-    // engine is back (its restore, the scan, its package broadcasts) and the
-    // language is read with its own voice again. The startup walk's own
-    // exemption (walkPending) is unchanged; Google mode never moves a setting.
-    // An in-app voice is gone for good when nothing of it is left on the phone
-    // (Piper: no voice).
+    // and back when it works again. The switch used to do the first half only:
+    // every failure moved the setting (setUpAlternative), so an engine that was
+    // merely AWAY - killed by an update's PackageFreezer, or a cold start that
+    // lists no voices until it loads them (setLanguage -2) - lost its languages
+    // for good. Now the chunk is still spoken elsewhere at once, and the setting
+    // moves only when the language's OWN engine (a stand-in failing must not cost
+    // the language its engine) failed in a way waiting will not mend:
+    //   gone for good  the package manager no longer resolves it        -> move
+    //   FAIL_AWAY      no client, not ready, re-bound, dead, nothing
+    //                  could take the language, NOT_INSTALLED_YET       -> stay
+    //   FAIL_LOAD      refused the language: move only for a lasting
+    //                  refusal (voiceLoadLasting)                      -> stay otherwise
+    //   FAIL_SPEAK     took the chunk and failed it: move while it is up
+    //                  and answering, found dead on the way             -> stay
+    // Staying costs nothing audible: the next load finds it away and the same
+    // search speaks with the engine that took over, until it is back (its
+    // restore, the scan, its package broadcasts). The startup walk's walkPending
+    // exemption is unchanged, Google mode never moves a setting, and an in-app
+    // voice is gone for good when nothing of it is left on the phone.
+    // The measurements behind the table: CODE_NOTES, "invert TTS".
     private fun engineGoneForGood(rawPkg: String): Boolean =
         if (InAppVoices.isInApp(rawPkg)) (try { !InAppVoices.hasVoices(this, rawPkg) } catch (_: Throwable) { false })
         else rawPkg.isNotEmpty() && !EngineFinder.isTtsEngine(this, rawPkg, whenUnknown = true)
