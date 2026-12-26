@@ -84,6 +84,11 @@ cd "$ROOT" || exit 2
 #            latency measure the work a read does before the first word. What fuzzcore found (HotSpot's
 #            NewStringUTF misreading 4-byte UTF-8 that ART reads) is kept in CLAUDE.md and pinned by
 #            oldnewreplay's F1 decision and its 115,104 recorded comparisons.
+#   retired 2026-12-26  replay, BUT NOT ITS CORPUS: replay compiled the C++ core, drove it over a corpus and
+#            compared the answers with the recording it had made - so its two sides are the C++ and a recording
+#            of the C++, and the C++ is going. What survives is what two live harnesses read: corpus/replay.corpus
+#            (1,806 recorded cases) and stub/RecordedCld2.kt are portreplay's and selfcheck's reference, and they
+#            stay exactly where they are. The directory keeps those two and nothing else.
 #   retired 2026-12-26  readers: it compared HEAD's processDirect answer readers with the working tree's,
 #            over oldnew's 54,000 real core answers, and it got those answers by RUNNING oldnew. Both sides of
 #            that comparison are the port now - oldnew's C++ is being deleted - so there is nothing left for it
@@ -159,7 +164,7 @@ cd "$ROOT" || exit 2
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog oldnewreplay registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
