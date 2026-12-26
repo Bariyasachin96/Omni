@@ -218,37 +218,16 @@ fun ResponsiveContent(
     }
 }
 
-// Colour and motion -> "Remove animations", the accessibility setting for
-// people with motion sickness, photosensitivity or seizure triggers. The
-// startup spinner is the only animation the app owns, and it is hidden outright
-// when the setting is on.
-//
-// THE VALUE COMES FROM COMPOSE, not from a hand-read of Settings.Global, and
-// that is a real difference rather than tidying. androidx already reads exactly
-// this setting and, unlike a one-shot read, keeps watching it
-// (WindowRecomposer.android.kt):
-//
-//     private fun Context.readAnimationScale() =
-//         Settings.Global.getFloat(contentResolver,
-//             Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-//     ... Settings.Global.getUriFor(ANIMATOR_DURATION_SCALE) + a ContentObserver
-//         -> a StateFlow collected into MotionDurationScaleImpl._scaleFactor
-//
-// and it puts that MotionDurationScale into the Recomposer's own coroutine
-// context (`Recomposer(contextWithClockAndMotionScale)`), which is the context
-// rememberCoroutineScope() hands back. `_scaleFactor` is a mutableFloatStateOf,
-// so reading it HERE subscribes: switch "Remove animations" on while the scan
-// screen is open and the spinner goes at once. The old read could not do that.
-//
-// The try/catch is the documented contract, not caution: MotionDurationScaleImpl
-// throws `error("MotionDurationScale scale factor requested before recomposer
-// loop start")` if it is asked before the recomposer's ON_CREATE launch has run.
-//
-// Compose's own animations already handle a scale of 0 -- InfiniteTransition
-// suspends on `if (durationScale == 0f)` and waits for it to come back -- so the
-// spinner would FREEZE rather than spin without this. Hiding it is deliberately
-// more than the library does: a frozen ring says nothing, and the scan headline
-// and the polite live region below it carry the whole message anyway.
+// Colour and motion -> "Remove animations", the accessibility setting for people with motion
+// sickness, photosensitivity or seizure triggers. The startup spinner is the only animation the
+// app owns, and it is hidden outright when the setting is on.
+// THE VALUE COMES FROM COMPOSE, not a hand-read of Settings.Global, and that is a real difference:
+// androidx already watches this setting, so reading it here SUBSCRIBES and the spinner goes the
+// moment it is switched - a one-shot read could not.
+// The try/catch is the documented contract (the scale throws if asked before the recomposer's
+// ON_CREATE launch), and hiding the spinner is deliberately more than the library does: at a scale
+// of 0 Compose FREEZES it rather than spinning, and a frozen ring says nothing. The androidx lines
+// and the owner's setting: CODE_NOTES, "remove animations".
 @Composable
 fun animationsEnabled(): Boolean {
     val scope = rememberCoroutineScope()

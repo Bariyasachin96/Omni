@@ -1894,3 +1894,25 @@ touched.
   drag.
 - It is called from the component's own onValueChange / onClick, so a finger and a screen reader's double tap feel
   the same tick.
+
+TWENTY-SECOND SLICE (2026-12-26): the "Remove animations" block in `ComposeTheme.kt`, 31 comment lines out, 10 in, no
+code line touched.
+- Colour and motion -> "Remove animations", the accessibility setting for people with motion sickness, photosensitivity
+  or seizure triggers. The startup spinner is the only animation the app owns, and it is hidden outright when the
+  setting is on.
+- THE VALUE COMES FROM COMPOSE, not from a hand-read of Settings.Global, and that is a real difference rather than
+  tidying: androidx already reads exactly this setting and, unlike a one-shot read, keeps watching it
+  (WindowRecomposer.android.kt): `private fun Context.readAnimationScale() =
+  Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)`, plus
+  Settings.Global.getUriFor(ANIMATOR_DURATION_SCALE) and a ContentObserver, into a StateFlow collected into
+  MotionDurationScaleImpl._scaleFactor - and it puts that MotionDurationScale into the Recomposer's own coroutine
+  context (`Recomposer(contextWithClockAndMotionScale)`), which is the context rememberCoroutineScope() hands back.
+  `_scaleFactor` is a mutableFloatStateOf, so reading it HERE subscribes: switch "Remove animations" on while the
+  scan screen is open and the spinner goes at once. The old read could not do that.
+- The try/catch is the documented contract, not caution: MotionDurationScaleImpl throws
+  `error("MotionDurationScale scale factor requested before recomposer loop start")` if it is asked before the
+  recomposer's ON_CREATE launch has run.
+- Compose's own animations already handle a scale of 0 - InfiniteTransition suspends on `if (durationScale == 0f)` and
+  waits for it to come back - so the spinner would FREEZE rather than spin without this. Hiding it is deliberately
+  more than the library does: a frozen ring says nothing, and the scan headline and the polite live region below it
+  carry the whole message anyway.
