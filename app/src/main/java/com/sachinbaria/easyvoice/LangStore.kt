@@ -807,6 +807,11 @@ object LangStore {
         // missing or was just changed, written below (see the end of this function).
         val flagsToWrite = LinkedHashMap<String, Boolean>()
         val settings = prefs(ctx)
+        // THE OWNER SETTLED THE DEFAULT IN HIS OWN WORDS (2026-12-26): on install not all boxes should be ticked -
+        // the person ticks what they want to use - and the DEFAULT-LANGUAGE ones being on is fine. So the device's
+        // languages are the exception he named, everything else starts off, and after that first pass the list is
+        // the person's. It also reads the 2026-11-04 request correctly: not "tick nothing" but "do not open with
+        // everything ticked".
         // ONE DECISION, MADE WHERE THE LIST IS MADE (2026-12-26). A phone that has never been set up used to get a
         // list with EVERY entry cleared - the owner's 2026-11-04 default - and a separate "seed" then tried to
         // rescue it afterwards. It never could: six runs showed the seed deciding correctly and the list it acted on
