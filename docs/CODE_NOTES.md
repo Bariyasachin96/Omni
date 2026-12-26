@@ -2698,3 +2698,25 @@ no code line touched.
   pool is filled up front, so no index moves while inits land. initializingIndex now COUNTS finished inits, which
   keeps its one meaning for its readers (walkPending, recoverEngineNotReady): "the startup walk is still running"
   while it is below walkList.size. All of it runs on the main looper.
+
+FIFTIETH SLICE (2026-12-26): the voice-locale header in `EasyVoiceTtsService.kt`, 36 comment lines out, 16 in, no
+code line touched.
+- THE CURRENT VOICE'S LOCALE WITHOUT A VOICE-SET MARSHAL (owner, 2026-10-06: "performance top notch ... koi jugaad
+  nahin"). After a successful setLanguage the voice name in the client's params is one we were never told, so voiceNow()
+  asks getVoice() - AOSP's getVoices() marshal of the engine's whole voice set - and on a *Default language the only
+  thing used from that answer is its LOCALE. AOSP's setLanguage writes that locale into the same params
+  (KEY_PARAM_LANGUAGE/COUNTRY/VARIANT = the chosen voice's getISO3Language / getISO3Country / getVariant), and
+  getLanguage() reads them back with "No service call". So when the name cannot matter - the request is *Default, which
+  no engine voice is called, so the "Do nothing!" test below cannot fire - the locale comes from there. The name is
+  fetched later, exactly as before, if the variant this engine stores for the locale turns out to be a named voice.
+- AND A NAMED VOICE IN ANOTHER LANGUAGE (owner, 2026-10-15: "jo lambi process ... jo directly ho jata hoga"). The name
+  cannot matter there either: the voice in the params is of the params' language, the one asked for is of the
+  request's, so "Do nothing!" cannot fire and a named request goes to setVoice whatever the current name is. Switching
+  from a *Default language to a named one on the same engine (Hindi on *Default, Gujarati on a named voice, both on
+  Google) no longer marshals Google's whole voice set first. Same language: the name can matter, the old read stays.
+- LOGGING ON TAKES THE SAME PATH (owner, 2026-12-17: "language switching ... voice switching ... usmein bhi thodi deri
+  hai"). It used to keep the old read so the log could print the voice's name: with logging on - the state the owner's
+  delay reports are taken in - every switch of a *Default language on a shared engine read the engine's WHOLE voice set
+  (getVoice is AOSP's getVoices marshal, ~470 voices on Google TTS) before its setLanguage, only to write a log line.
+  The log now prints the locale the client's params hold; what is loaded is decided exactly as with logging off
+  (tools/verify/voicenow compares both modes with the commit before).
