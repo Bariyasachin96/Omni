@@ -898,6 +898,23 @@ fun main(args: Array<String>) {
     var queuedUsed = 0; var oldLeakHarm = 0; var stopWindow = 0; var stopWindowMs = 0.0; var maxLonger = 0.0; var idleN = 0; var idleOld = 0.0; var idleNew = 0.0
     // the windows of the speak path (2026-11-04), per kind 1..4
     val raceN = IntArray(5); val raceOldHeard = IntArray(5); val raceOldMs = DoubleArray(5); val raceNewHeard = IntArray(5)
+    // WHAT heldNew COUNTS, BECAUSE ITS NAME HAS BEEN MISREAD ONCE (2026-12-26). It counts utterances that were
+    // HELD BACK - queued behind an utterance that had not ended yet - not utterances that were never spoken. The
+    // distinction is the whole diagnosis: a change that SPEAKS an utterance the reader had stopped does not lower
+    // this figure, it raises it, because the next utterance now waits behind that sound. So a heldNew red says "the
+    // reader's next sentence waited", which is the 2026-11-04 report in its own words ("pahla wala text bolna jari
+    // rakhta hai fir dusra wala text bolata hi nahin hai jab tak pahla wala text band nahin ho jata"), and NOT
+    // "our code silently dropped something". Both are bad; they are not the same fault and they are not fixed in
+    // the same place.
+    //
+    // WHY heldOld IS NOT IN THE VERDICT LINE, though it is the number that says whether a heldNew red is a
+    // regression or a baseline. harness-run.sh's known_state walks EVERY key on that line and demands a baseline
+    // row with a direction, so a key without a row turns a green harness red. heldOld describes the REFERENCE arm,
+    // the code being replaced: "up" would claim the old arm holding is bad for us and "down" would claim its
+    // coverage may not fall, and both are false statements about a number whose subject is not our code. What a
+    // reader needs is the comparison (old 0 against new 4064 is a regression; old 2000 against new 4064 is the
+    // baseline being the story), which is why the pair is printed in the measurement block above and why a red run
+    // should quote that line beside the verdict rather than adding a ninth figure here.
     var heldOld = 0; var heldOldMs = 0.0; var heldNew = 0; var heldNewMs = 0.0; var probeStarts = 0
     // an utterance (after the first) ended while its own audio still played --
     // a callback of an older utterance set the flags every utterance shares
