@@ -96,17 +96,20 @@ class PiperSpeakTest {
     // possible before the ask.
     @Test
     fun t0_aFreshInstallServesAClient() {
-        val run = askAClient(ctx.packageName, SHORT, 120)
+        // THE PLAYBACK CLIENT, BECAUSE THAT IS WHAT A PERSON HAS (2026-12-26). This asked a FILE client, and a file
+        // client cannot be served on a fresh install at all - the sound goes to the engine's own AudioTrack and the
+        // callback never carries a byte - so t0 was asserting something the app cannot do. fresh_file now belongs to
+        // t0b, the file-client case, so that one row never means two things.
+        val run = askAPlaybackClient(ctx.packageName, SHORT, 120)
         results.put("fresh_started", if (run.started) "yes" else "no")
-        results.put("fresh_file", describeFile(run.fileBytes))
         results.put("fresh_error", run.errorCode?.let { "onError $it" } ?: if (run.done) "none" else "no callback")
         results.put("fresh_languages", synchronized(LangStore.languages) { LangStore.languages.size }.toString())
-        note("a fresh install, no screen ever opened: onStart=" + run.started + ", done=" + run.done +
-            ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) +
-            ", languages in the list when it ran=" + synchronized(LangStore.languages) { LangStore.languages.size })
-        assertTrue("a fresh install answered its first client with error " + run.errorCode +
-            " and no audio: the app has to speak before its UI has ever been opened",
-            run.errorCode == null && run.done && run.fileBytes > 44)
+        note("a fresh install, no screen ever opened, PLAYBACK client: onStart=" + run.started + ", done=" + run.done +
+            ", error=" + run.errorCode + ", languages in the list when it ran=" +
+            synchronized(LangStore.languages) { LangStore.languages.size })
+        assertTrue("a fresh install answered its first client with error " + run.errorCode + " (onStart=" +
+            run.started + ", done=" + run.done + "): the app has to speak before its UI has ever been opened",
+            run.errorCode == null && run.done && run.started)
     }
 
     @Test
@@ -397,6 +400,52 @@ class PiperSpeakTest {
 
     // ONE CLIENT, ONE REQUEST, AND EVERY FACT THE COLUMN NEEDS: whether onStart fired
     // (the engine started the callback), which ending arrived, and what the file was.
+    // A PLAYBACK CLIENT, WHICH IS THE USER PATH (2026-12-26). Every client in this suite until tonight was a FILE
+    // client (synthesizeToFile), and a file client can only be served by a voice this app synthesizes itself - the
+    // direct Piper sink - so on a fresh install, before t3 downloads the voice, it can never be served: the engine
+    // speaks to its own AudioTrack and the client's callback never carries a byte. t0 asserted that impossible thing.
+    // A playback client is what a screen reader is, so that is what t0 asks now.
+    // WHAT THIS PROVES, AND WHAT IT DOES NOT: onStart then onDone with no error proves the engine accepted and finished
+    // the utterance through the playback callback. It does NOT measure sound in the air - recording it would need
+    // RECORD_AUDIO and would fail for reasons that are not the app, which is the "reports one state while being in
+    // another" shape this suite exists to remove. The service's own exit line carries the rest of the proof:
+    // "exit end done 0: ... callback PlaybackSynthesisCallback ... carriesAudio true".
+    private fun askAPlaybackClient(engine: String?, text: String, waitSeconds: Long): ClientRun {
+        val run = ClientRun()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, engine)
+        try {
+            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
+                run.errorCode = -1000
+                note("a playback client could not initialise " + (engine ?: "the default engine") + ": " + status)
+                return run
+            }
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { run.started = true }
+                override fun onDone(utteranceId: String?) { run.done = true; ended.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
+                override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
+            })
+            val startedAt = System.currentTimeMillis()
+            val queued = tts.speak(text, TextToSpeech.QUEUE_FLUSH, android.os.Bundle(), "play-" + (engine ?: "default"))
+            if (queued != TextToSpeech.SUCCESS) {
+                run.errorCode = -1001
+                note("speak was refused at once: " + queued)
+                return run
+            }
+            ended.await(waitSeconds, TimeUnit.SECONDS)
+            run.elapsedMs = System.currentTimeMillis() - startedAt
+            return run
+        } finally {
+            try { tts.shutdown() } catch (_: Throwable) {}
+        }
+    }
+
     private fun askAClient(engine: String?, text: String, waitSeconds: Long): ClientRun {
         val run = ClientRun()
         val file = clientFile()
