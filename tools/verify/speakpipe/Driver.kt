@@ -72,6 +72,15 @@ class SynthesisCallback {
     var errors = 0
     var lastErrorCode = 0
     fun error(errorCode: Int) { errors++; lastErrorCode = errorCode }
+    // AOSP SynthesisCallback.rangeStart(int, int, int) -- where in the text the utterance has reached. RECORDED,
+    // not swallowed: it is the one member on this interface that carries information, and a fake that drops it can
+    // never show a script-position bug, which is most of what this app does (2026-12-26, the fake survey).
+    var rangeStarts = 0
+    var lastRangeStart = -1 to -1
+    fun rangeStart(start: Int, end: Int, frameNumber: Int) { rangeStarts++; lastRangeStart = start to end }
+    // getMaxBufferSize() is the platform's name for this class's maxBufferSize property - Kotlin already emits it
+    // as getMaxBufferSize() on the JVM, so declaring it again here is a platform declaration clash, not a fix.
+    // The survey counted it as missing because it compares names, not JVM signatures.
 }
 abstract class UtteranceProgressListener {
     abstract fun onStart(id: String)
