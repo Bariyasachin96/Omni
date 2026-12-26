@@ -329,46 +329,18 @@ fun LabeledDropdown(
     }
 }
 
-// THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10:
-// "han bilkul kar dijiye AutoTTS slider"). Read out of c3/k.java and confirmed
-// against AbsSeekBar; every line below traces to one of them.
-//
-//   the range      AutoTTS calls setMax(500)/setMax(100)/setMax(200) and NEVER
-//                  calls setMin, so each bar runs 0..max. Ours does too, and
-//                  that zero is load-bearing -- see the increment below.
-//   the floor      10 is NOT part of the range. P1() enforces it inside
-//                  onProgressChanged by calling setProgress(10) on the bar, so
-//                  a drag to 3 snaps back to 10. Our clamp in onValueChange is
-//                  that same snap-back: the value we keep never goes under 10
-//                  and the thumb re-renders where the value really is.
-//   - and +        I1/J1 pitch, K1/L1 speed, M1/N1 volume all move by FIVE,
-//                  floor 10, cap getMax(), then Toast "<n> of <max>".
-//   one swipe      AOSP decides this, not us. AbsSeekBar's
-//                  performAccessibilityActionInternal answers SCROLL_FORWARD
-//                  and SCROLL_BACKWARD with
-//                      int range = getMax() - getMin();
-//                      int increment = Math.max(1, Math.round((float) range / 20));
-//                  (AbsSeekBar.java:1125-1126), and setMax() seeds
-//                  mKeyProgressIncrement the same way so a D-pad matches. With
-//                  a range of 0..500 that is a whole 25; 5 on Volume, 10 on
-//                  Pitch.
-//   the write      straight into the live LangStore entry, no persist here --
-//                  AutoTTS's onStartTrackingTouch and onStopTrackingTouch are
-//                  both empty and the value reaches disk with n.y() later.
-//
-// THIS REPLACED TWO NUMBERS OF OUR OWN, AND THE REASON THEY EXISTED IS WORTH
-// KEEPING. The buttons used to move 1 and a swipe used to move 5, both asked
-// for on 2026-09-02 after the owner heard a swipe "aage piche ho jata hai" --
-// up then down did not return. That was real, and its CAUSE was the range: ours
-// started at the floor, 10..500, so Compose's own increment was (max-min)/20 =
-// 24.5, and an Int cannot keep the half. Starting at 0 makes every increment a
-// whole number, so the defect cannot arise and the hand-written setProgress
-// override that used to work around it is GONE -- Material3's own
-// sliderSemantics answers the action now, and its code carries the comment
-// "This is to keep it consistent with AbsSeekbar.java: return false if no
-// change from current." That is the library doing what the owner asked for.
-//
-// Do not reintroduce a step size of ours here without the owner saying so.
+// THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar
+// dijiye AutoTTS slider"), read out of c3/k.java and AbsSeekBar: the range runs 0..max
+// (AutoTTS never calls setMin), the floor of 10 is a SNAP-BACK enforced inside the change
+// callback and not part of the range, +/- move by five, and one swipe is AOSP's own
+// (getMax() - getMin()) / 20 - a whole 25 on 0..500. The value is written straight into the
+// live LangStore entry.
+// THAT ZERO IS LOAD-BEARING, and the reason is worth keeping: with the range starting at the
+// floor (10..500) the increment was 24.5 and an Int cannot keep the half, which is the
+// "aage piche ho jata hai" the owner heard on 2026-09-02. Starting at 0 makes every increment
+// whole, so the hand-written setProgress override that worked around it is gone.
+// Do not reintroduce a step size of ours here without the owner saying so. The AutoTTS and
+// AOSP line numbers, and every figure: CODE_NOTES, "the slider".
 // Said by the switch AND drawn under it, so there is one string rather than two
 // copies that can drift apart.
 

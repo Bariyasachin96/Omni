@@ -2041,3 +2041,27 @@ touched. It also carried the same paragraph twice, which is its own reason to tr
   swipe nahi ho rahi hai"). It was removed earlier the same day on their instruction that moving between tabs is
   navigation and navigation is TalkBack's job; they have tried it without and want the gesture back. The TabRow's tabs
   remain real role-Tab controls, so this is an ADDITIONAL way to move, not the only one.
+
+TWENTY-EIGHTH SLICE (2026-12-26): the slider block in `VoiceScreen.kt`, 40 comment lines out, 12 in, no code line
+touched.
+- THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar dijiye AutoTTS slider"). Read
+  out of c3/k.java and confirmed against AbsSeekBar; every line traces to one of them.
+  the range: AutoTTS calls setMax(500)/setMax(100)/setMax(200) and NEVER calls setMin, so each bar runs 0..max. Ours
+  does too, and that zero is load-bearing (see below). the floor: 10 is NOT part of the range - P1() enforces it inside
+  onProgressChanged by calling setProgress(10), so a drag to 3 snaps back to 10, and our clamp in onValueChange is that
+  same snap-back. - and +: I1/J1 pitch, K1/L1 speed, M1/N1 volume all move by FIVE, floor 10, cap getMax(), then Toast
+  "<n> of <max>". one swipe: AOSP decides this, not us - AbsSeekBar's performAccessibilityActionInternal answers
+  SCROLL_FORWARD and SCROLL_BACKWARD with `int range = getMax() - getMin(); int increment = Math.max(1,
+  Math.round((float) range / 20));` (AbsSeekBar.java:1125-1126), and setMax() seeds mKeyProgressIncrement the same way
+  so a D-pad matches; with a range of 0..500 that is a whole 25, 5 on Volume, 10 on Pitch. the write: straight into the
+  live LangStore entry, no persist here - AutoTTS's onStartTrackingTouch and onStopTrackingTouch are both empty and the
+  value reaches disk with n.y() later.
+- THIS REPLACED TWO NUMBERS OF OUR OWN, AND THE REASON THEY EXISTED IS WORTH KEEPING. The buttons used to move 1 and a
+  swipe used to move 5, both asked for on 2026-09-02 after the owner heard a swipe "aage piche ho jata hai" - up then
+  down did not return. That was real, and its CAUSE was the range: ours started at the floor, 10..500, so Compose's own
+  increment was (max-min)/20 = 24.5, and an Int cannot keep the half. Starting at 0 makes every increment a whole
+  number, so the defect cannot arise, and the hand-written setProgress override that used to work around it is GONE -
+  Material3's own sliderSemantics answers the action now, and its code carries the comment "This is to keep it
+  consistent with AbsSeekbar.java: return false if no change from current." That is the library doing what the owner
+  asked for.
+- Do not reintroduce a step size of ours here without the owner saying so.
