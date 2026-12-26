@@ -17,19 +17,22 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 51 ON 2026-12-26, COUNTED FROM THIS FILE: 41 a, 5 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# 50 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 5 b, 1 c, 4 d. The 67 that stood here before was already wrong when
 # it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
-# the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The two rows that
-# left today are normalizer and autottslog, each stating its own verdict now; the notes under the shapes say why. Earlier removals, one per
+# the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The three rows that
+# left today are normalizer, autottslog and speechtext, each stating its own verdict now; the notes under the shapes say
+# why. Earlier removals, one per
 # change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
-# audioemit's verdict before them. THE LIST MAY ONLY SHRINK, at one per change that touches a harness: a harness that
+# audioemit's verdict before them. speechtext left in the re-point that made its subject the app's Kotlin chunker: its
+# check.py states cases, checks and fails now, so the harness that gained a verdict gave up its row in the same commit.
+# THE LIST MAY ONLY SHRINK, at one per change that touches a harness: a harness that
 # gains a verdict leaves this file in the same commit, and a new harness declares its shape here or carries a verdict
 # from the day it lands. A harness that claims a shape it does not have is a defect, not an exemption.
 #
 # THE SHAPES, in the order they get migrated:
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
 #      because on a passing run there is nothing to read. 1 of them.
-#   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 41.
+#   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 40.
 #   b  a count line that is not called a verdict; the figure exists and needs naming. 5. autottslog left this shape on
 #      2026-12-26: it states texts, chunks, differ and structural, and it holds the Kotlin port against a recording of
 #      the core rather than linking the core.
@@ -79,7 +82,6 @@ segmenter	c	# the run must then FAIL against the reference that has the rule:
 sender	a	# EV_NEG=normal|longexp|noaud|topic|link|padding|redirect breaks FcmSender: must FAIL.
 settingsread	a	fun check(name: String, ok: Boolean) { println((if (ok) " ok " else " FAIL ") + name); if 
 smartnumber	d	no pass/fail line in its sources
-speechtext	a	print("FAIL %-18s %s" % (cid, message))
 streamsched	a	if (og > 0 && (ng * 10 > og || ngs >= ogs)) { println("FAIL at r $r: $og -> $ng gaps, ${"%
 toiso3	a	[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
 ttslatency	d	no pass/fail line in its sources

@@ -3,9 +3,16 @@
 
     check.py <prepared.txt> <raw.txt>
 
-Both files are what tools/verify/speechtext/main.cpp printed: the app now
-(piper_text.h applied) and the app before 2026-12-22 (--raw, piper_text.h
-skipped), over the same cases.
+Both files are what tools/verify/speechtext/probe.cpp printed: the app now
+(PiperText.prepare applied, cases.tsv's third column) and the app before
+2026-12-22 (the raw column), over the same cases.
+
+THIS TABLE IS THE REFERENCE SIDE, and it is the reason this harness is not the
+Kotlin comparing itself with the Kotlin: our Kotlin chunker decides the chunks,
+real eSpeak NG at the pinned commit turns them into IPA, and what that IPA has to
+contain is written here by hand, from that eSpeak's own answers. The two sides
+are our MixChunker.kt against the IPA eSpeak NG speaks at the commit
+tools/ci/espeak.sh pins.
 
 Two assertions, per case:
 
@@ -19,7 +26,7 @@ The IPA is eSpeak NG's own, at the commit the APK carries, so these are the
 phonemes the voice is trained on: "ɖˈɔkʈəɾ" is "doctor" and "ɖˈɔ |" is the
 abbreviation read as "do" and cut off as a sentence.
 
-Exit 1 on the first case that does not hold.
+Exit 1 when any case does not hold, and the verdict line names how many did.
 """
 import sys
 
@@ -140,30 +147,52 @@ def main():
     raw, _ = parse(sys.argv[2])
     failures = 0
     checked = 0
+    checks = 0
+    named = set()
     for cid in prepared_order:
         if cid not in EXPECT:
             print("NO EXPECTATION for case %s (cases.tsv and check.py have drifted apart)" % cid)
             failures += 1
+            named.add(cid)
             continue
         checked += 1
+        checks += len(breaks(prepared[cid]))
         for ok, message in breaks(prepared[cid]):
             if not ok:
                 print("FAIL %-18s %s" % (cid, message))
                 print("     IPA: %s" % " ".join(c["ipa"] for c in prepared[cid]["chunks"]))
                 failures += 1
+                named.add(cid)
         if EXPECT[cid][1]:
-            if all(ok for ok, _ in breaks(raw[cid])):
+            if cid not in raw:
+                # THE RAW RUN IS THE OTHER HALF OF THE PROOF, so its absence is a
+                # failure of its own and not a pass by default.
+                print("FAIL %-18s the raw run did not produce this case, so the rule's own "
+                      "case cannot be shown to fail without it" % cid)
+                failures += 1
+                named.add(cid)
+            elif all(ok for ok, _ in breaks(raw[cid])):
                 print("FAIL %-18s the raw run already satisfies every expectation, so the rule "
                       "is not doing what this case was written for" % cid)
                 failures += 1
+                named.add(cid)
     missing = [cid for cid in EXPECT if cid not in prepared]
     for cid in missing:
         print("MISSING case %s in cases.tsv (check.py expects it)" % cid)
         failures += 1
+        named.add(cid)
+    # THE VERDICT IS THE LAST LINE AND CARRIES THE NUMBERS (tools/ci/harness-run.sh
+    # quotes it, and compares its figures against tools/ci/harness-baselines.tsv);
+    # the names of what failed go on the line before, because a name is not a
+    # figure and a verdict that says how many failed and not which is a red nobody
+    # can diagnose from an annotation.
     if failures:
         print("\n%d expectation(s) not met over %d cases" % (failures, checked))
+        print("HARNESS CASES: speechtext %s" % ",".join(sorted(named)))
+        print("HARNESS VERDICT: FAIL speechtext cases=%d checks=%d fails=%d" % (checked, checks, failures))
         return 1
     print("all %d cases hold: every expectation met, and every rule's own case fails without it" % checked)
+    print("HARNESS VERDICT: PASS speechtext cases=%d checks=%d fails=0" % (checked, checks))
     return 0
 
 

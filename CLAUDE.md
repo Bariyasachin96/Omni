@@ -1,3 +1,31 @@
+# THE SPEECHTEXT HARNESS NOW TESTS OUR KOTLIN CHUNKER, NOT THE C++ IT WAS PORTED FROM (2026-12-26)
+
+`tools/verify/speechtext` measured what Hindi and English sound like through the Piper path by slicing
+`app/src/main/cpp/tts_engine_core.cpp` with `make_core_inc.py` and calling `buildMixChunks`. That C++ was the
+VEHICLE, not the subject: the thing under test was always our chunker, and the app runs the Kotlin port
+(`MixChunker.kt`). So the harness was re-pointed, and it is no longer one of the things holding the C++ alive.
+
+- **The two sides, in one sentence:** our Kotlin chunker (`app/src/main/java/com/sachinbaria/easyvoice/MixChunker.kt`,
+  compiled by kotlinc and run on a JVM by `Driver.kt`) against the IPA real eSpeak NG speaks at commit
+  `724808c5a83f9ef95fdd0db886ba7ba537ff224a`, the commit the APK carries, pinned in `tools/ci/espeak.sh` and held
+  as the expectations in `check.py`.
+- **It is not the Kotlin compared with itself.** The reference side is eSpeak NG's own phonemes: `probe.cpp` makes
+  the same three calls `piper_bridge.c` makes and `check.py` holds, by hand, what each case must contain. Nothing in
+  the harness generates an expectation from the Kotlin's output.
+- **The pin is asserted, not remembered.** `run.sh` reads `COMMIT=` out of `tools/ci/espeak.sh`, requires the eSpeak
+  NG sources to be at that commit, and requires the APK's own `espeak-ng-data.version` to agree when the app has
+  been built here. A missing source tree or a different commit FAILS the run with the two shas named; it never skips.
+- **The verdict line and its negatives.** The run ends on `HARNESS VERDICT: PASS speechtext cases=27 checks=68 fails=0`
+  (or FAIL with the figures, plus a `HARNESS CASES:` line naming the cases), so `tools/ci/harness-run.sh` can quote
+  and baseline it, and its row left `harness-verdict-exemptions.tsv` in the same commit. `EV_NEG=expect` alters one
+  expected IPA and `EV_NEG=langs` breaks the chunker's own language assignment; both must fail by name, and both do.
+- **The measurement did not move.** Over the 27 cases the Kotlin chunker produces byte-identical chunks to the C++
+  slice in both modes, and the new run prints the same `prepared.txt` and `raw.txt` the old one did, so the re-point
+  changed the subject and not the answer.
+- **What it still does not run:** `PiperText.prepare` itself. Those rules are Kotlin on `android.icu`, which exists on
+  a device and not on a JVM, so `cases.tsv`'s third column carries what they produce and the emulator test
+  `PiperTextTest.kt` asserts the same value. The harness phonemises that text; it does not compute it.
+
 # ALLSCRIPTS ASKS THE KOTLIN, AND THE C++ CORE IS OUT OF IT (2026-12-26)
 
 `tools/verify/allscripts` used to compile `app/src/main/cpp/tts_engine_core.cpp` and drive

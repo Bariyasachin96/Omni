@@ -70,6 +70,14 @@ cd "$ROOT" || exit 2
 #            job: the nightly is the set that may take an hour and is allowed to install what it needs, so it runs
 #            there with the NDK available rather than being dropped. If the nightly's own job does not install the
 #            NDK, that step goes in that workflow, not in this list.
+#   re-pointed 2026-12-26  speechtext, 26 s here, green: its subject is the app's KOTLIN chunker now
+#            (MixChunker.kt compiled by kotlinc and run on a JVM) instead of a slice of tts_engine_core.cpp, so
+#            it is no longer one of the harnesses holding the C++ alive. The 26 s includes eSpeak NG's own build
+#            and the kotlinc pass, which keeps it inside the 60 s line this set is drawn at. Its reference is
+#            eSpeak NG, pinned in tools/ci/espeak.sh and asserted against the checkout at run time: a pin that is
+#            missing, or a source tree at a different commit, FAILS the run rather than measuring nothing. Its
+#            negatives are EV_NEG=expect (an expected IPA altered) and EV_NEG=langs (the chunker's own language
+#            assignment broken), and both must fail by name.
 #   held out autottslog, with its reason (2026-12-26): same floor as oldnewreplay below. It needs a
 #            JDK 19 OR NEWER (the port's IsoCodes.kt calls Locale.of, the API 36 path, which a 17 cannot
 #            compile) and CLD2 cloned into app/src/main/cpp/cld2_src, because it builds the real detector.
