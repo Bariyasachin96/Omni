@@ -7,28 +7,20 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 object VoiceRows {
     private fun voiceKey(row: EngineFinder.ScanVoice?, selectedIso: String): String =
         if (row == null) "Disable#" + localeOf(selectedIso).toString() else row.pkg + "#" + row.locale.toString()
-    // THE ENGINE'S WHOLE NAME (owner, 2026-09-29: the component's way, not a
-    // hand-made one). This used to be abbreviateEngineName's "Speech ...
-    // Google" -- AutoTTS cut the name by hand because its Spinner row was one
-    // line wide. Compose's Text wraps a long label by itself, so the name is
-    // shown and read whole, with no "..." for a screen reader to speak. Rows of
-    // one weight are in the alphabetical order of that whole name (sortedRows).
-    // The null row is "*Disabled" on every voice screen, an app's included
-    // (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi aani chahie
-    // Jaise configuration Mein"). In an app it means no voice of the app's own:
-    // the language keeps its main voice there.
+    // THE ENGINE'S WHOLE NAME (owner, 2026-09-29: the component's way, not a hand-made one). This used to be
+    // abbreviateEngineName's "Speech ... Google", cut by hand because AutoTTS's Spinner row was one line wide;
+    // Compose's Text wraps by itself, so the name is shown and read whole, with no "..." for a screen reader to
+    // speak. Rows of one weight are in the alphabetical order of that whole name (sortedRows).
     fun label(context: Context, row: EngineFinder.ScanVoice?): String {
         if (row == null) return context.getString(R.string.voice_disabled)
         val name = row.engineName
         val base = if (row.locale.country.isNotEmpty()) context.getString(R.string.name_and_detail, name, LangStore.countryName(row.locale.country)) else name
         val shown = if (row.notFound) context.getString(R.string.voice_not_found, base) else base
-        // AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23).
-        // The engine stays listed and stays choosable -- dropping it is what made Google vanish before -- but
-        // its row carries the sentence, and because this is the row's own text a screen reader speaks it when
-        // the row is reached and again when it is chosen. The mark is cleared by the next scan that reads the
-        // engine (EngineFinder.unavailableEngine).
-        // THE REASON PICKS THE SENTENCE (owner via main, 2026-12-23). They are two different situations with
-        // different advice: one is only the engine's own developer's to fix, the other can change on its own.
+        // AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23). The
+        // engine stays listed and choosable - dropping it is what made Google vanish before - but its row carries the
+        // sentence, and because it is the row's own text a screen reader speaks it when the row is reached and again
+        // when it is chosen. THE REASON PICKS THE SENTENCE: one is only the engine's own developer's to fix, the other
+        // can change on its own. The mark is cleared by the next scan that reads the engine.
         val why = EngineFinder.unavailableEngine(row.pkg)
         val tail = when (why?.reason) {
             EngineFinder.WHY_SYSTEM -> context.getString(R.string.voice_engine_not_recognised, name)
@@ -62,15 +54,11 @@ object VoiceRows {
         while (weightIdx < pinned.size) { EngineFinder.voiceWeights[voiceKey(pinned[weightIdx], selectedIso)] = weightIdx; weightIdx++ }
         return pinned
     }
-    // AN APP'S VOICE FOR A LANGUAGE (per-app voice, owner 2026-11-10): the same
-    // rows as the language's own screen -- the same voices, the same Google-mode
-    // filter, the same order -- and the "*Disabled" row, which here means no
-    // voice of the app's own (the language keeps its main voice in the app). An
-    // app has no required languages, so that row is always offered. The app's
-    // chosen voice is pinned first exactly as a language's is (pinConfigured);
-    // with none chosen the "*Disabled" row is. Nothing here touches
-    // currentVoiceRows, currentVoiceChosen or the weights: those describe the
-    // language's MAIN setup, and persistVoiceSetup writes them back as such.
+    // AN APP'S VOICE FOR A LANGUAGE (owner, 2026-11-10): the same rows as the language's own screen - the same voices,
+    // the same Google-mode filter, the same order - and the "*Disabled" row, which here means no voice of the app's
+    // own. An app has no required languages, so that row is always offered. The app's chosen voice is pinned first
+    // exactly as a language's is (pinConfigured). Nothing here touches currentVoiceRows or the weights: those describe
+    // the language's MAIN setup, and persistVoiceSetup writes them back as such.
     fun loadForApp(context: Context, readingMode: String, selectedIso: String, voice: LangStore.AppLangVoice?): List<EngineFinder.ScanVoice?> {
         if (selectedIso.isEmpty()) return emptyList()
         val settings = LangStore.prefs(context)
@@ -100,28 +88,20 @@ object VoiceRows {
         fun voiceOrder(key: String): Int {
             val cached = EngineFinder.voiceWeights[key]
             if (cached != null) return cached
-            // toIntOrNull, and a try, because this reads STORAGE rather than a
-            // literal: `.toInt()` threw NumberFormatException on anything that is
-            // not a number, and reading the key as a string throws
-            // ClassCastException if it was ever stored as a number. Both land inside the Voice
-            // setup screen's composition, so they are a crash on a screen the
-            // owner opens once per language.
-            //
-            // 1000 is what a MISSING key already
-            // answers -- "unranked" -- so a corrupt entry now sorts last instead
-            // of taking the screen down, and valid data behaves exactly as before.
+            // toIntOrNull, and a try, because this reads STORAGE rather than a literal: `.toInt()` threw
+            // NumberFormatException on anything that is not a number, and reading the key as a string throws
+            // ClassCastException if it was ever stored as a number - both inside the Voice setup screen's composition,
+            // so both were a crash on a screen the owner opens once per language. 1000 is what a MISSING key answers
+            // ("unranked"), so a corrupt entry sorts last instead of taking the screen down.
             val storedWeight = try {
                 (settings[stringPreferencesKey(key)] ?: "1000").toIntOrNull() ?: 1000
             } catch (_: Exception) { 1000 }
             EngineFinder.voiceWeights[key] = storedWeight
             return storedWeight
         }
-        // ROWS OF ONE WEIGHT IN THE PHONE LANGUAGE'S ALPHABETICAL ORDER OF THE
-        // ENGINE NAME THEY SHOW (owner, 2026-11-20: "jo Collator jaisi aur bhi
-        // classes ... sab kar do"): java.text.Collator's own keys, as the
-        // language list (LangStore.sortedByName) and the Add app list are sorted.
-        // It compared AutoTTS's abbreviation of the name -- cut for a one-line
-        // Spinner, "Speech ... Google" -- letter by letter, ignoring only case.
+        // ROWS OF ONE WEIGHT IN THE PHONE LANGUAGE'S ALPHABETICAL ORDER OF THE ENGINE NAME THEY SHOW (owner,
+        // 2026-11-20): java.text.Collator's own keys, as the language list (LangStore.sortedByName) and the Add app
+        // list are sorted. It used to compare AutoTTS's abbreviation of the name letter by letter, ignoring only case.
         fun tieBreakLabel(row: EngineFinder.ScanVoice?): String = if (row == null) "*Disabled" else row.engineName
         // Each row's weight and tie-break key are worked out ONCE (owner,
         // 2026-10-01); the comparator used to rebuild both keys and look both
@@ -136,26 +116,17 @@ object VoiceRows {
         }
         return sorted
     }
-    // THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google
-    // ... uska voice sab ko chala jata hai ... aisa kuchh karo ki vah jaaye hi
-    // na").
-    //
-    // The first row IS the selection: the screen shows it as the chosen voice,
-    // and LangStore.persistVoiceSetup writes it back as "<iso3> = <pkg>#<locale>"
-    // on every save of Voice setup -- its onPause, and before EVERY
-    // Previous/Next. The rows were built only from what the last scan could read and
-    // ordered only by the stored weights, so whenever the configured engine was
-    // not read (Google failing a scan, a process restored straight onto this
-    // screen with no scan in it) or its weight was missing, some other row came
-    // first and was written over the configuration. Walking the languages with
-    // Next did that to every one of them in a row -- all of Google's languages
-    // reassigned or disabled without the owner touching anything.
-    //
-    // So the stored configuration decides the first row: the matching row is
-    // moved up, and a configured voice the scan did not return is shown anyway,
-    // marked as not found. Persisting then writes back exactly what was stored.
-    // Only picking a different voice (moveToFront) changes the configuration.
-    // With nothing configured the weight order stands, as before.
+    // THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai ...
+    // aisa kuchh karo ki vah jaaye hi na").
+    // The first row IS the selection: the screen shows it as the chosen voice, and LangStore.persistVoiceSetup writes
+    // it back as "<iso3> = <pkg>#<locale>" on every save - its onPause, and before EVERY Previous/Next. The rows were
+    // built only from what the last scan could read and ordered only by the stored weights, so whenever the configured
+    // engine was not read (Google failing a scan, a process restored straight onto this screen with no scan) or its
+    // weight was missing, some other row came first and was written over the configuration - walking the languages
+    // with Next did that to every one of them in a row.
+    // So the stored configuration decides the first row: the matching row is moved up, and a configured voice the scan
+    // did not return is shown anyway, marked as not found. Persisting then writes back exactly what was stored; only
+    // picking a different voice (moveToFront) changes it. With nothing configured the weight order stands.
     private fun pinConfigured(context: Context, rows: List<EngineFinder.ScanVoice?>, stored: String, selectedIso: String,
                               readingMode: String, savedVariantOf: () -> String): List<EngineFinder.ScanVoice?> {
         val parts = stored.split("#")
@@ -196,13 +167,10 @@ object VoiceRows {
         else { entry.enginePkg = "Disable"; entry.localeTag = localeOf(selectedIso).toString() }
         return reordered
     }
-    // A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11). Picking another voice
-    // used to leave the variant of the one before it in place: the new voice's
-    // variant list then opened on a name that voice does not have (variantsFor
-    // puts the saved variant first, whatever it is), and the engine was asked
-    // for a voice it does not know and fell back to its default. False when the
-    // first row is a voice that does not offer `variant`, so the caller goes
-    // back to *Default; a variant the new voice does offer stays.
+    // A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11). Picking another voice used to leave the variant of the one
+    // before it in place: the new voice's variant list opened on a name that voice does not have, and the engine was
+    // asked for a voice it does not know and fell back to its default. False when the first row is a voice that does
+    // not offer `variant`, so the caller goes back to *Default; a variant the new voice does offer stays.
     fun offersVariant(rows: List<EngineFinder.ScanVoice?>, variant: String): Boolean {
         if (variant.isEmpty() || variant == "*Default") return true
         val picked = rows.firstOrNull() ?: return true
@@ -222,28 +190,16 @@ object VoiceRows {
         val rest = if (savedVariant.isNotEmpty()) base.filter { it != savedVariant } else base.drop(1)
         return listOf(head) + rest.sorted()
     }
-    // THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20:
-    // "auto TTS wala ... test ke liye alag se ... text ... uski koi jarurat hi nahin
-    // hai ... jo engine hai vahan se hi directly ... direct uthao"). The table of
-    // sentences of our own (AutoTTS's c3.f0, SampleTexts.kt) is gone. See
-    // EngineSample for why asking is an activity round trip.
-    //
-    // `sampleProvider` answers three ways, and the middle one is what makes the
-    // window change happen at most once per language:
-    //     a non-empty string -> the engine's own sentence, speak it
-    //     ""                 -> asked already, the engine gave none (or one in
-    //                           another language's script): nothing is spoken,
-    //                           and onNoSample says so
-    //     null               -> it has gone to ASK; do not speak, it will call
-    //                           `retry` when the answer lands
-    // With no provider there is nothing to ask, so nothing is spoken either.
-    //
-    // `retry` is this same call with this same arguments, so the second pass
-    // finds the cache populated and speaks. It cannot loop: the provider always
-    // writes the key before replaying, even when the engine answered nothing.
-    // `variant` is the voice's variant (the language's own, or an app's);
-    // `appPkg`, on an app's screen, rides in the prefix as a fifth field so the
-    // service reads the rate, volume and pitch from that app's voice.
+    // THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20). The table of sentences of our own
+    // (AutoTTS's c3.f0, SampleTexts.kt) is gone; see EngineSample for why asking is an activity round trip.
+    // `sampleProvider` answers three ways, and the middle one is what makes the window change happen at most once per
+    // language: a non-empty string -> the engine's own sentence, speak it; "" -> asked already, the engine gave none
+    // (or one in another language's script), nothing is spoken and onNoSample says so; null -> it has gone to ASK, do
+    // not speak, it will call `retry` when the answer lands. With no provider there is nothing to ask.
+    // `retry` is this same call with the same arguments, so the second pass finds the cache populated and speaks, and
+    // it cannot loop because the provider always writes the key before replaying, even when the engine answered
+    // nothing. `variant` is the voice's variant (the language's own, or an app's); `appPkg`, on an app's screen, rides
+    // in the prefix as a fifth field so the service reads the rate, volume and pitch from that app's voice.
     fun speakTest(
         rows: List<EngineFinder.ScanVoice?>,
         variant: String,
