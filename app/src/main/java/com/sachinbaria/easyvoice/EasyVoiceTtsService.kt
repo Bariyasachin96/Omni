@@ -4415,8 +4415,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val enabled = LangStore.seedIfNeverConfigured(applicationContext, modeInt,
                 LangStore.prefs(applicationContext))
             val seeded = synchronized(LangStore.languages) { LangStore.languages.size }
+            // "list N", NOT "seeded N": the size is what the list holds, not what the seed did, and the old wording
+            // read as work done when the seed had enabled nothing (run 51916849636).
             if (seeded > 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "no language list on this phone yet: seeded " + seeded + " from the engine scan and enabled " +
+                "no language list on this phone yet: list " + seeded + " from the engine scan, enabled " +
                 enabled + " of them, so a client is served before the app has ever been opened")
             enabled
         } catch (ex: Throwable) {
