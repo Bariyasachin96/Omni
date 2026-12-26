@@ -431,6 +431,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
+    // WHICH UTTERANCE THE ENGINE ITSELF ENDED, HELD AS THAT UTTERANCE'S OWN CALLBACK (2026-12-27, t0's race). The tail
+    // of onSynthesizeText answers -3 when nothing spoke, and it is woken by endSynthesis's notify - so without this
+    // mark it can answer a sentence that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered).
+    // THE IDENTITY IS THE CALLBACK INSTANCE AND THE COMPARISON IS `!==` (main, 2026-12-27: "the comparison must be
+    // identity and only identity"). A callback is per utterance by construction, so no utterance can silence another's
+    // tail and no service-wide flag can be set by the wrong one; nothing here may become equals() or a hash, because a
+    // platform override of either would make two different utterances look like one.
+    @Volatile private var endedByEngine: SynthesisCallback? = null
     // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25).
     // The probe has to call start(), which takes a rate, and it is asked before any sound of this utterance exists:
     // the rate of the sound is the voice's and is not known until its first piece (callbackRate is 0 until then, and
@@ -547,27 +555,20 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred teardown: " + ex.toString()) }
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
-        // THE ANSWER GOES OUT BEFORE THE TAIL IS RELEASED (2026-12-27, t0's race, measured on run#72). Two paths can
-        // answer one client: this one, and the tail of onSynthesizeText, which is woken by this very notify and answers
-        // -3 when nothing spoke. Setting isStopped and notifying in one step released the tail BEFORE the line below
-        // had run, so whichever thread reached finishCallback first wrote the client's answer: five fresh starts on
-        // the same tree split 3 done / 2 error -3, and the two were told an error after 60,960 frames had been
-        // delivered. isStopped still goes first, because it is what stops anything else writing into the callback; the
-        // NOTIFY is what moves, to after the finish. The tail is still blocked while the answer is written, so it
-        // finds a finished callback and no-ops - and it still answers every utterance that never reaches here, which
-        // is the case it exists for. No new field: the mark the tail reads is the callback's own hasFinished(), which
-        // is keyed to the utterance by construction (main, 2026-12-27: "key it to the utterance, not to the service").
-        synchronized(syncLock) { isStopped = true }
+        // THE MARK AND THE WAKE ARE ONE STEP (2026-12-27, t0's race). Two paths can answer one client: this one, and
+        // the tail of onSynthesizeText, which this notify releases and which answers -3 when nothing spoke. Run#72
+        // measured the result on five fresh starts of one tree: 2 of 5 clients were told -3 and never told the
+        // utterance finished, 3 of 5 were answered here. So this line now says which utterance the engine ended, and
+        // the tail reads it - the mark goes in the SAME synchronized block as the wake, so there is no window between
+        // them. The notify stays where it was: moving it after the finish was tried first and is wrong, because the
+        // tail's own finally refreshes stopsAtLastEnd (:4450), and putting the client first in that queue made a stop
+        // that lands right after onDone get absorbed into the next utterance's stoppedBeforeStart - port wiring #117
+        // caught it on PortWiringTest:299.
+        synchronized(syncLock) { endedByEngine = callback; isStopped = true; syncLock.notifyAll() }
         // finishCallback, not a bare done(): an utterance that ends here without having
         // started the callback produced no audio, and the client has to be told that
         // rather than handed a done() it cannot use (see finishCallback's comment).
-        try {
-            finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
-        } finally {
-            // A RELEASE THAT CANNOT BE SKIPPED: a throw above must not leave the synthesis thread waiting for a notify
-            // that never comes, which would be a silent utterance - the defect this whole night is about.
-            synchronized(syncLock) { syncLock.notifyAll() }
-        }
+        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
     }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
@@ -4574,6 +4575,8 @@ class EasyVoiceTtsService : TextToSpeechService() {
             callbackDirect = false
             callbackCarriesAudio = false
             callbackRate = 0
+            // No utterance has ended yet, so no tail may be silenced: the last utterance's mark is not this one's.
+            endedByEngine = null
             syncLock.notifyAll()
         }
         val rawCharSeq = request?.charSequenceText ?: ""
@@ -6382,7 +6385,17 @@ class EasyVoiceTtsService : TextToSpeechService() {
         speakingPkg = null
         if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
-        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
+        // ONE FINISHER PER UTTERANCE, AND IT IS endSynthesis WHEN THE ENGINE ENDED THE SENTENCE (2026-12-27). This tail
+        // still answers every utterance that never reaches endSynthesis - stopped, engine gone, nothing spoken -
+        // because a deterministic silence would be worse than the race. What it must not do is overwrite the answer of
+        // a sentence that played. The mark is read AND CLEARED in the same block, so it cannot outlive its utterance
+        // and a stale one cannot silence a later tail even if a callback instance were ever reused.
+        val endedHere = synchronized(syncLock) {
+            val mine = endedByEngine === callback
+            if (mine) endedByEngine = null
+            mine
+        }
+        if (!endedHere) finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
     }
 
     // ==========================================================================
