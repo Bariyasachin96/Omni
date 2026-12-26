@@ -132,9 +132,14 @@ jobs:
       # looks like it should work.
       #
       # THE SECONDS ARE THE SMALL PART. THE REASON TO KEEP IT IS THAT A WARM JOB NEEDS THE NETWORK FOR NOTHING IN
-      # THE DEPENDENCY GRAPH, and on that day four runs died because a cold job did need it (12:56, 14:35 twice,
-      # 15:25 - every one "gradlew still failing after 4 attempt(s) on a transient repository failure", exit 75).
-      # A job that resolves from disk cannot be killed by that host.
+      # THE DEPENDENCY GRAPH, and that afternoon several runs died because a cold job did need it - 12:56 and
+      # 14:35 twice, and again inside this experiment's own first attempt - every one "gradlew still failing
+      # after 4 attempt(s) on a transient repository failure", exit 75. A job that resolves from disk cannot be
+      # killed by that host.
+      #
+      # DO NOT PUT AN EXACT COUNT OF THOSE IN THIS COMMENT. A successful re-run turns the RUN's conclusion green,
+      # so a count taken from the runs list undercounts by exactly the number of times somebody re-ran; the
+      # evidence lives on JOB ATTEMPTS, not on runs. "Several" is what this comment can support.
       #
       # THE TWO WORKFLOWS CAN SHOW DIFFERENT KEYS ON THE SAME COMMIT, AND THAT IS NOT A BROKEN KEY. piper runs
       # "Clone the CLD2 Native Library" BEFORE this step, so its hashFiles sees gradle files app-compile's hash
