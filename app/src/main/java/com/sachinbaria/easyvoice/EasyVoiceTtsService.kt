@@ -312,38 +312,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             .build()
         NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
-    // AN UTTERANCE THAT PRODUCED NO AUDIO ENDS AS AN ERROR, NOT AS A DONE (2026-12-26).
-    // This was `if (!hasFinished()) done()` and nothing else. done() is the right ending
-    // AFTER audio; BEFORE any audio it is a lie to the client, and for a client that asked
-    // for a FILE it is an exception inside the framework. AOSP's FileSynthesisCallback
-    // writes the WAV header in done() from mSampleRateInHz and mAudioFormat, which only
-    // start() sets -- so both are 0, AudioFormat.getBytesPerSample(0) throws
-    // IllegalArgumentException("Bad audio format 0") BEFORE dispatchOnSuccess, and the
-    // client gets neither onDone nor onError and waits for ever. A bare done() on a
-    // playback callback is quieter and just as wrong: PlaybackSynthesisCallback.done()
-    // logs "done() was called before start() call" and dispatches SUCCESS, so a reader is
-    // told it spoke and heard nothing. AOSP calls that "service bad implementation".
-    // The contract in SynthesisCallback is that done() has to be called if start() and/or
-    // error() was called, and that error() may be called at any stage -- so an utterance
-    // that produced no audio ends with error() and then done(), which the client sees as
-    // onError.
-    // WHERE THIS WAS FOUND: the emulator matrix said "no callback within 120 s" on all
-    // twelve API levels for a week and it was read as an emulator limitation. It was this.
-    // Run 51902738931, API 36: the engine refused the language at 05:33:57.025 and the
-    // catch below logged "Synthesis ended with error: Bad audio format 0" at
-    // 05:33:57.032 -- the throw was AOSP's, on our way out.
-    // THE CHECK IS AT RUNTIME, NOT PER CALL SITE. Seventeen places end an utterance here
-    // (4386, 4813, 4853, 4859, 4896, 4946, 4954, 4981, 5031, 5648, 5654, 5670, 5700,
-    // 6229, 6441, 6453, 6500) and only some of them can know statically whether audio was
-    // written; hasStarted() is that fact itself, so a site that has spoken keeps exactly
-    // the ending it had and a site that has not now says so. One decision in one place,
-    // because seventeen copies is how one of them gets missed.
-    // A TRACE SECTION THAT CANNOT COST AN UTTERANCE (2026-12-26). Trace.beginSection is a
-    // framework call, and INVARIANTS #27 says nothing that can throw may stand between the
-    // platform and this class's guard: a Throwable there is a dead process and a screen
-    // reader with no voice. So the section is entered inside the guard, and the section
-    // that never began is never ended -- an endSection with no begin corrupts the thread's
-    // trace, which is worse than no trace at all. Inline: no call of its own on the path.
+    // A callback that never started must be ended with error(), not done(): see CODE_NOTES, "start()/finishCallback".
     private inline fun <T> traced(name: String, block: () -> T): T {
         var began = false
         try {
@@ -3282,25 +3251,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
             val plan = LangStore.loadPlan(langCode ?: "",
                 if (langCode.isNullOrEmpty()) "" else iso3OfCode(langCode.lowercase()), modeInt)
             if (needEngine && plan.rawEngine.isEmpty()) return@synchronized null
-            // NOTHING KNOWN IS NOT "NOT SUPPORTED" (2026-12-26). An empty language list means the engine scan has
-            // not been applied in this process yet - a fresh install whose app has never been opened, which is
-            // every new user. Answering "unsupported" from an empty list is a guess, and it is the guess that
-            // silenced them: run 51909270746 on API 36 has "Languge is not supported: eng" at 06:35:59.869 and
-            // "Scan finished: 70 languages" at 06:36:03.211 - the engine refused a language it was about to have.
-            // HERE, AND NOT AT THE CALL SITES: five places ask this question (the mix and multilingual preflights,
-            // the multilingual first-load, the none-mode request check, and the framework's own
-            // onIsLanguageAvailable through onLoadLanguage), and teaching one of them was the first fix - it left
-            // the multilingual branch still refusing. The answer is the same question wherever it is asked, so it
-            // is answered once. A language nothing can actually speak still fails later, at speak time, with a
-            // reason that is real. Nothing is loaded here either: there is nothing in an empty list to load, and
-            // the rebuild fills it as soon as the scan is applied.
+            // An empty list means no scan has been applied yet: answer AVAILABLE and let speak fail with a reason.
             if (!ownClient && synchronized(LangStore.languages) { LangStore.languages.isEmpty() })
                 return@synchronized TextToSpeech.LANG_AVAILABLE
-            // WHAT THE LIST HOLDS WHEN THE ANSWER IS NO (2026-12-26). Two things can make plan.available false
-            // with a list that is NOT empty, and they are different bugs: no entry whose iso3 is this code (the
-            // scan filled a different form of it), or entries that are all DISABLED (rebuildFromScan starts every
-            // language CLEARED and enables only the ones the mode requires). Run 51910364993 refused "eng" after
-            // the scan had reported ready, so it is one of those two and this line says which.
+            // Say what the list held when the answer is no (2026-12-26).
             if (!ownClient && !plan.available) {
                 val asked = langCode ?: ""
                 val size = synchronized(LangStore.languages) { LangStore.languages.size }
@@ -4243,14 +4197,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // has always been read only when empty.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
         val settings = given ?: LangStore.prefs(this)
-        // THE LANGUAGE LIST NEVER READS THE SNAPSHOT (2026-12-26). `given` is the settings read in onCreate,
-        // BEFORE the engine scan has rebuilt anything - and the rebuild writes its `_disabled` flags through
-        // DataStore after that read. Loading the list from the snapshot therefore rebuilds entries from a photograph
-        // of the disk taken before the rebuild developed it: run 51926955547, "rebuild: ... never configured true,
-        // device [eng], enabled 1 of 70" at 09:24:08, then "entry [eng|disabled=true|engine=]" at 09:24:45 with the
-        // same list and version 2 - the rebuild was right and the engine answered from the older world. The other
-        // reload path (reloadLanguagesIfMissing) has always read fresh; now both do, which is the one-decider rule
-        // applied to the settings too.
+        // The language list never reads the onCreate snapshot: the rebuild writes its flags after that read.
         if (LangStore.languages.isEmpty()) {
             val fresh = LangStore.prefs(applicationContext)
             val required = LangStore.requiredLangs(modeInt, autoLang, dualLang, mixLatinLang, mixNonLatinLang)
@@ -4427,10 +4374,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // hazard: its P() holds only the list monitor and e0() re-enters the same
     // one.
     private fun reloadLanguagesIfMissing() {
-        // A PHONE THAT HAS NEVER BEEN SET UP IS SERVED BY THE REBUILD, NOT BY A SEED (2026-12-26). The list a scan
-        // builds carries the device's own languages from the first pass (LangStore.rebuildFromScan), so by the time
-        // a client speaks there is nothing to rescue: the list that was built is the list it is answered from.
-        // What is left here is only the old job - a list that is missing at the point of use gets loaded.
         val missing = synchronized(LangStore.languages) {
             !languagesLoaded || LangStore.languages.isEmpty()
         }
@@ -4484,14 +4427,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // idempotent -- finishCallback tests hasFinished, and the wait
     // below rechecks isStopped -- so the normal ending is unaffected.
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
-        // PERFETTO SEES THE SYNTHESIS NOW (2026-12-26). Until this, the app timed itself
-        // into its own log and a system trace showed nothing of the engine at all, so the
-        // latency work could only be read afterwards, from a file, on the phone it came
-        // from. android.os.Trace is API 18 with no dependency and no cost when nobody is
-        // tracing. ONE SECTION PER PHASE, never per character and never per chunk: a trace
-        // that adds a call on the hot path is a different program from the one that ships.
-        // The sections are EV.synthesize (the utterance, entered below inside the guard),
-        // EV.langload and EV.segment.
+        // Perfetto sees the synthesis (2026-12-26).
         mayAwaitEngine.set(true)
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
@@ -4658,25 +4594,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // every engine. AutoTTS's q0(FALSE) flushes: DELIBERATE DEPARTURE.
             synchronized(chunkQueue) { chunkQueue.clear() }
             synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
-            // FINISHED WITHOUT BEING STARTED (owner, 2026-10-14: "aur bhi fast").
-            // start() is what makes AOSP build an AudioTrack in this process
-            // (PlaybackSynthesisCallback.start -> SynthesisPlaybackQueueItem.run ->
-            // BlockingAudioTrack.init: createTrack, stop, release in audioserver)
-            // -- for an utterance with no audio. TalkBack's interrupt IS this
-            // utterance (FailoverTextToSpeech.stopAll / stopFromTalkBack:
-            // speak("", ..., null), no utterance id), on every touch and gesture
-            // that cuts speech off. done() alone is AOSP's own path for this
-            // ("done() was called before start() call. Treat it as successful
-            // synthesis for a client"): a caller that did give an id still gets
-            // onDone; no AudioTrack is made. AutoTTS's N starts it: DELIBERATE
-            // DEPARTURE.
-            // AND IT STAYS A BARE done(), WHICH IS NOW THE ONE EXCEPTION to the rule in
-            // finishCallback (2026-12-26). Every other ending tells a client that got no
-            // audio by calling error() first; this one must not, because it is not a
-            // failure -- it is the screen reader's own interrupt, speak("", ..., null),
-            // where the client asked for nothing and an onError would be a failure the
-            // reader never had. A client that asked for a FILE does not come through this
-            // branch: synthesizeToFile has no interrupt and its text is not empty.
+    // FINISHED WITHOUT BEING STARTED (owner, 2026-10-14) - the trap and the AOSP internals: CODE_NOTES.
             if (callback?.hasFinished() == false) callback.done()
             return
         }

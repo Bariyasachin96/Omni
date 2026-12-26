@@ -982,3 +982,41 @@ IF IT IS THE SETTER: the honest answer is that something outside the screens wri
 found. The alternative worth preferring to another round of logging is to remove the per-entry `disabled` flag as a
 decider altogether and let the rebuild be the only thing that decides what is on - the owner's own rule ("if
 something is not necessary, remove it") applied one level down.
+
+### Comments trimmed out of the source, 2026-12-26 (the reasoning, kept)
+
+The rule is in this file's header: narration, restating and history out of the code; reasoning, decisions and
+measurements here; a warning tied to a line stays on that line, short. Ten blocks were moved out of
+`LangStore.kt` and `EasyVoiceTtsService.kt` in the first pass, 137 comment lines out and one pointer line left where
+a reader needs it. What they said, so nothing is lost:
+
+- THE FRESH-INSTALL DEFAULT (LangStore, above the `storedDisabled ?: true` line): the device's languages start on,
+  everything else off. The owner settled it in his own words on 2026-12-26 - "on install not all boxes should be
+  ticked, the person ticks what they want, and the default-language ones being on is fine" - which also reads the
+  2026-11-04 request correctly: not "tick nothing" but "do not open with everything ticked".
+- THE FLAG HISTORY (LangStore, above the flags write): the flags a rebuild decides used to be kept only in memory and
+  what was written was `persistDisabled()`, the flags of the list in memory BEFORE the rebuild. On a fresh install the
+  scan saved `language_0..` with no `_disabled` key, the next process read them all back as ticked, and the next
+  rebuild wrote that "ticked" for every one of them - every language on the phone until the user cleared them. Now
+  the flags this rebuild decided are the ones written, for each language whose stored flag was missing or changed.
+- THE ERROR-BEFORE-DONE TRAP (service, `finishCallback`): AOSP's `FileSynthesisCallback` throws
+  `IllegalArgumentException("Bad audio format 0")` out of `dispatchOnSuccess` when the callback never started, our
+  catch swallowed it, and a client pre-rendering with `synthesizeToFile` hung forever. Every failure path now ends
+  through `finishCallback`, which calls `error()` when the callback never started and `done()` when it did. The
+  empty-text branch keeps a bare `done()` as the one documented exception.
+- NOTHING KNOWN IS NOT "NOT SUPPORTED" (service, `loadLanguage`): an empty language list means the scan has not been
+  applied in this process, which is every new user. Answering "unsupported" from that is a guess and it silenced
+  them (run 51909270746: refusal at 06:35:59, "Scan finished: 70 languages" at 06:36:03). It is answered once, here,
+  because five callers ask the same question.
+- THE SNAPSHOT (service, `loadAllSettings`): the language list must not be loaded from the onCreate settings read,
+  because the rebuild writes its `_disabled` flags after that read.
+- THE SEED IS GONE (service, `reloadLanguagesIfMissing`): a phone that has never been set up is served by the rebuild
+  itself; the separate seed that used to rescue it afterwards was deleted rather than repaired.
+- PERFETTO (service, `traced`): the synthesis path carries `android.os.Trace` sections now.
+- FINISHED WITHOUT BEING STARTED (service, the `stopsSeen` guard): the 2026-10-14 report and the AOSP internals that
+  make a second `done()` after a stop look like a success are in the trap entry above; the line carries the warning.
+
+WHAT IS LEFT FOR THE NEXT PASS, SAID PLAINLY: this was the first slice - the blocks added or rewritten on
+2026-12-26 in the two files that carry the language and synthesis paths. The older narration in those two files and
+in the rest of the app (the screens, EngineFinder, PiperEngine, the native bridge) has not been trimmed, and it is
+where most of the remaining comment volume is.

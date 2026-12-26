@@ -807,19 +807,7 @@ object LangStore {
         // missing or was just changed, written below (see the end of this function).
         val flagsToWrite = LinkedHashMap<String, Boolean>()
         val settings = prefs(ctx)
-        // THE OWNER SETTLED THE DEFAULT IN HIS OWN WORDS (2026-12-26): on install not all boxes should be ticked -
-        // the person ticks what they want to use - and the DEFAULT-LANGUAGE ones being on is fine. So the device's
-        // languages are the exception he named, everything else starts off, and after that first pass the list is
-        // the person's. It also reads the 2026-11-04 request correctly: not "tick nothing" but "do not open with
-        // everything ticked".
-        // ONE DECISION, MADE WHERE THE LIST IS MADE (2026-12-26). A phone that has never been set up used to get a
-        // list with EVERY entry cleared - the owner's 2026-11-04 default - and a separate "seed" then tried to
-        // rescue it afterwards. It never could: six runs showed the seed deciding correctly and the list it acted on
-        // not being the list a client was answered from, because two things were deciding at two moments. So the
-        // decision is here, in the pass that builds the list, and there is no window in which the list is wrong.
-        // "NOBODY HAS EVER DECIDED" CANNOT BE READ OFF THE LIST (rebuildFromScan writes a flag for every language it
-        // builds, so a phone that made no choice looks exactly like one whose owner ticked everything off), so the
-        // mark below records the DECISION. Written in the same edit as the flags it decided.
+        // The device's languages start on, everything else off (owner, 2026-12-26) - see CODE_NOTES.
         val neverConfigured = settings[booleanPreferencesKey(SEEDED_KEY)] != true
         val deviceLangs = HashSet<String>()
         if (neverConfigured) {
@@ -882,27 +870,6 @@ object LangStore {
         }
         val sorted = sortedByName(out) { it.displayName }
         out.clear(); out.addAll(sorted)
-        // A LANGUAGE NOBODY TICKED STAYS UNTICKED AFTER A RESTART (owner,
-        // 2026-11-04: "jab tak ... check na lagaen tab tak ... language
-        // configuration wale screen Mein Nahin aani chahie ... select all Ho Jata
-        // Hai by default"). The flags built here -- a language never ticked starts
-        // cleared, a language the mode needs is ticked -- were kept only in memory,
-        // and what was written instead was persistDisabled(): the flags of the list
-        // in memory BEFORE this rebuild. On a fresh install the scan saved
-        // language_0.. (every scanned language) with no "_disabled" key at all, so
-        // the next process -- the TTS service a screen reader starts, or the app
-        // reopened -- read them all back as ticked (loadLanguages' default), and
-        // the next rebuild's persistDisabled() wrote that "ticked" for every one of
-        // them: every language on the phone in the Configuration list until the
-        // user cleared them in Add language. Now the flags this rebuild decided are
-        // the ones written, for each language whose stored flag was missing or
-        // changed; a flag the user set is read back as it is and never rewritten.
-        // THE FLAGS AND THE MARK IN ONE EDIT: one decision, one write, so there is never a moment where the list is
-        // right and the record of the decision is missing (or the other way round).
-        // THE DECIDER SAYS WHAT IT DECIDED (2026-12-26). One line, on the one pass that now owns the decision: what
-        // it read (the mark), what it asked for (the device's languages), and what it wrote. Without it the only
-        // evidence at the point of use is a count, and a count cannot say whether the rule ran, was skipped by a
-        // mark, or ran and was overwritten.
         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "rebuild: voices " + voices.size + ", mode " + modeInt +
             ", required " + required + ", never configured " + neverConfigured + ", device " + deviceLangs +
             ", enabled " + out.count { !it.disabled } + " of " + out.size + ", flags " + flagsToWrite.size +
@@ -911,9 +878,7 @@ object LangStore {
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
             if (neverConfigured) editor[booleanPreferencesKey(SEEDED_KEY)] = true
         }
-        // WHAT THE STORE ACTUALLY HOLDS, READ BACK (2026-12-26). "flags 70" is a count of intended writes, not a
-        // stored value, and the whole afternoon has been one thing reporting a state while being in another. If a
-        // write cannot be read back, no amount of reasoning about who wrote it will show that.
+        // Read back what was written: a count of intended writes is not a stored value.
         run {
             val probe = required.firstOrNull { it.isNotEmpty() } ?: deviceLangs.firstOrNull() ?: ""
             if (probe.isNotEmpty()) {
