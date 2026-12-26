@@ -32,7 +32,11 @@ assert out != s
 open(sys.argv[2], "w", encoding="utf-8").write(out)
 PYNEG
   NEWLS="$WORK/neg/LangStore.kt"
-elif [ -n "${EV_NEG:-}" ]; then echo "unknown EV_NEG"; exit 1; fi
+# EV_NEG=noguard IS GEN.PY'S, AND THIS GATE MUST LET IT THROUGH (2026-12-26). The negative that strips the
+# languagesKnown guard is applied inside gen.py, not here, so a gate that only knows `speaker` refused it with
+# "unknown EV_NEG" and the control could only be run by calling gen.py by hand - a control that cannot be run
+# the documented way is a control that will not be run. The gate still rejects a name nobody implements.
+elif [ -n "${EV_NEG:-}" ] && [ "${EV_NEG}" != noguard ]; then echo "unknown EV_NEG"; exit 1; fi
 python3 "$HERE/gen.py" "$WORK/OldLangStore.kt" "$NEWLS" "$HERE/Driver.kt" "$WORK/Check.kt"
 # The new side runs the REAL Jetpack DataStore (2026-10-07): its JVM jars, at the
 # version the version catalog (gradle/libs.versions.toml) declares, cached
