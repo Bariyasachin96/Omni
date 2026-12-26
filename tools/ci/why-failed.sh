@@ -247,6 +247,27 @@ PY
   exit 0
 fi
 
+# THE INVARIANTS GATE NAMES ITSELF (2026-12-26, run 51905231186). The compile job runs tools/check/invariants.sh
+# through gradle-retry.sh; when it fails, the annotation read "Process completed with exit code 1" and
+# "UNCLASSIFIED", so the one gate whose whole job is to say WHICH invariant broke delivered it nameless, and the
+# broken invariant had to be reproduced by hand to be named. invariants.sh prints "  FAIL  #N <rule> -- <why>" per
+# failure and ends with "SOMETHING IS BROKEN", so its own lines are the whole answer. An invariant that fires
+# correctly is only half a gate: if the message does not reach the person reading the run, the invariant did its
+# job and the pipeline undid it.
+if grep -qE '^SOMETHING IS BROKEN$' "$LOG" || grep -qE '^  FAIL  #' "$LOG"; then
+  say "REAL: A TREE INVARIANT FAILED (tools/check/invariants.sh). This is a defect in the tree, not the pipeline.
+  The invariant that broke, and the reason it gives, are below. Do not retry it and do not relax the invariant."
+  inv=$(grep -E '^  FAIL  #' "$LOG" | head -5)
+  if [ -n "$inv" ]; then
+    printf '%s\n' "$inv"
+    echo "::error title=tree invariant failed::$(printf '%s' "$inv" | head -1 | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
+  else
+    echo "::error title=tree invariant failed::invariants.sh said SOMETHING IS BROKEN and printed no FAIL line; the last 20 lines are below."
+    tail -20 "$LOG"
+  fi
+  exit 0
+fi
+
 say "UNCLASSIFIED. tools/ci/why-failed.sh does not recognise this one; the last
   40 lines of the Gradle log are below. If it turns out to be a KIND that can
   happen again, add its signature here."
