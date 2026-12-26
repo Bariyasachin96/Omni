@@ -70,6 +70,13 @@ cd "$ROOT" || exit 2
 #            job: the nightly is the set that may take an hour and is allowed to install what it needs, so it runs
 #            there with the NDK available rather than being dropped. If the nightly's own job does not install the
 #            NDK, that step goes in that workflow, not in this list.
+#   retired 2026-12-26  oldnew and corebytes: both compared the C++ core with the Kotlin port by LINKING the
+#            core, and the core's bodies are the next thing to go. Their proof is kept, not dropped: oldnew's
+#            104,640 answers are the corpus oldnewreplay reads (differ 2848, onlyOldLog 10360, cutOnly 256,
+#            emojiOnly 144, all pinned in tools/ci/harness-baselines.tsv under oldnewreplay's own rows), and
+#            corebytes' byte-identity cross product is measured by tools/pgo, which is why the two extra.txt
+#            corpus files moved to tools/verify/corpus rather than going with the directories - pgo and
+#            cld2tables read them and neither is being retired.
 #   retired 2026-12-26  readers: it compared HEAD's processDirect answer readers with the working tree's,
 #            over oldnew's 54,000 real core answers, and it got those answers by RUNNING oldnew. Both sides of
 #            that comparison are the port now - oldnew's C++ is being deleted - so there is nothing left for it
@@ -145,7 +152,7 @@ cd "$ROOT" || exit 2
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog oldnewreplay registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in

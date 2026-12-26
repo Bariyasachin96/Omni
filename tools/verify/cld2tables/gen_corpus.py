@@ -46,8 +46,8 @@ def main(argv):
     # measurement that quietly changes its own corpus is worse than one that
     # fails: 703 means 703, or this stops and names the path.
     counts = []
-    for p in ["tools/verify/autottslog/stress.txt", "tools/verify/oldnew/extra.txt",
-              "tools/verify/corebytes/extra.txt"]:
+    for p in ["tools/verify/autottslog/stress.txt", "tools/verify/corpus/oldnew-extra.txt",
+              "tools/verify/corpus/corebytes-extra.txt"]:
         path = os.path.join(root, p)
         if not os.path.exists(path):
             sys.stderr.write("missing corpus input: %s\n"

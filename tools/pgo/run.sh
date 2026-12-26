@@ -13,7 +13,7 @@
 #   1. instrumented build + `driver train`  ->  the profile
 #   2. the profile must equal the committed one (training is deterministic)
 #   3. plain build vs PGO build, both with the shipped flags: `driver dump`
-#      must be byte-identical (the corebytes cross product)
+#      must be byte-identical (the cross product corebytes used to measure)
 #   4. `driver time`: microseconds per pass, plain vs PGO
 #   5. arm64-v8a and armeabi-v7a compiled with the profile and
 #      -Werror=profile-instr-out-of-date: the profile still fits the source
@@ -59,7 +59,9 @@ link() {   # link <name> <arch> <extra flags...>: the driver against that build
     "$WORK/$name"/*.o -o "$WORK/$name/driver"
 }
 
-# The corpus: what corebytes reads (stress, the segmenter's texts, both extras).
+# The corpus: the stress texts, the segmenter's texts and both extras. The extras lived inside the oldnew
+# and corebytes harnesses until they were retired on 2026-12-26; they are corpus INPUTS, not part of either
+# harness, so they moved to tools/verify/corpus and stayed.
 CORPUS="$WORK/corpus.txt"
 { grep -v '^# ' "$ROOT/tools/verify/autottslog/stress.txt" | grep -v '^$'
   python3 - "$ROOT/tools/verify/segmenter/gen_cases.py" <<'PY'
@@ -70,8 +72,8 @@ exec(src[:src.index("\nout=[]")], g)
 for t in g["TEXTS"]:
     sys.stdout.write(t.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n") + "\n")
 PY
-  grep -v '^# ' "$ROOT/tools/verify/oldnew/extra.txt" | grep -v '^$'
-  grep -v '^# ' "$ROOT/tools/verify/corebytes/extra.txt" | grep -v '^$'; } > "$CORPUS"
+  grep -v '^# ' "$ROOT/tools/verify/corpus/oldnew-extra.txt" | grep -v '^$'
+  grep -v '^# ' "$ROOT/tools/verify/corpus/corebytes-extra.txt" | grep -v '^$'; } > "$CORPUS"
 echo "corpus: $(wc -l < "$CORPUS") texts"
 
 echo "== 1. train, 64-bit AND 32-bit"

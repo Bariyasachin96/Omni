@@ -196,6 +196,11 @@ five call sites used to reach - `processDirect`, `detectWindowOrSpans`,
 commit, because a stub or a replay that outlives the code it stood in for measures
 a fiction.
 
+**Two of the four harness stubs are gone (2026-12-26).** `oldnew` and `readers` were retired
+with the C++ they measured, so of the four described below only `invert` and `speakpipe` still
+exist - and they were the two that never reached the seam. The paragraph is kept because the
+measurement in it is what said so.
+
 **The four harness stubs.** `oldnew`, `readers`, `invert` and `speakpipe` lift
 functions that now call `PortDirect`, so each carries a stub of it. Measured on
 this tree, not assumed: `readers` reaches the seam 532,228 times through
@@ -260,11 +265,12 @@ harness stubs stay and take no lambda: they answer with the probe's recorded ans
 is what the lambda used to hand back, and the counters still print so a harness still says
 whether the seam was reached.
 
-**The C++ bodies are still compiled, and the reason is measured.** Six harnesses link
+**The C++ bodies are still compiled, and the reason is measured.** Three harnesses link
 those three JNI symbols BY NAME and fail at link the moment the definitions go:
-`corebytes`, `devanagari`, `latency`, `oldnew`, `readers` (through `oldnew`'s probe
-output) and `replay` - all six in `harness-run.sh`'s PUSH_SET, with baselines on `oldnew`
-(104,640 cases, differ 2854) and `readers` (188,376 readings).
+`devanagari`, `latency` and `replay` - all three in `harness-run.sh`'s PUSH_SET.
+`corebytes`, `oldnew` and `readers` were the others and were retired on 2026-12-26 with the
+C++ they measured: oldnew's 104,640 answers are now the corpus `oldnewreplay` reads, and
+portreplay holds the reader comparison against a recording that outlives the core.
 `allscripts` was the eighth and left on 2026-12-26: it asks `PortDirect` now. `autottslog`
 was the other, and left the same day: it holds the Kotlin port against a recording of the
 core's answers for `stress.txt` (`tools/verify/autottslog/corpus/stress.core.tsv`, with the
