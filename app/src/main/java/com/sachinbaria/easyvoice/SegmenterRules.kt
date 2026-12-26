@@ -121,43 +121,13 @@ internal object SegmenterRules {
 
     // String.toLowerCase(Locale.ROOT): the simple Lowercase_Mapping, U+0130's
     // one unconditional special mapping, and Final_Sigma.
-    fun lowerCaseRoot(text: String): String {
-        val cps = IntArray(text.codePointCount(0, text.length))
-        var at = 0; var k = 0
-        while (at < text.length) {
-            val cp = text.codePointAt(at)
-            cps[k++] = cp
-            at += Character.charCount(cp)
-        }
-        val out = StringBuilder(text.length + 4)
-        for (i in cps.indices) {
-            val cp = cps[i]
-            if (cp == 0x130) { out.append('i').appendCodePoint(0x307); continue }
-            if (cp == 0x3A3) {
-                var before = false
-                var b = i
-                while (b > 0) {
-                    val c = cps[b - 1]
-                    if (UnicodeData.inRanges(UnicodeData.caseIgnorable, c)) { b--; continue }
-                    before = UnicodeData.inRanges(UnicodeData.cased, c); break
-                }
-                var after = false
-                var f = i + 1
-                while (f < cps.size) {
-                    val c = cps[f]
-                    if (UnicodeData.inRanges(UnicodeData.caseIgnorable, c)) { f++; continue }
-                    after = UnicodeData.inRanges(UnicodeData.cased, c); break
-                }
-                out.appendCodePoint(if (before && !after) 0x3C2 else 0x3C3)
-                continue
-            }
-            var lowered = cp
-            if (cp in 0x41..0x5A) lowered = cp + 0x20
-            else if (cp >= 0x80) lowered = cp + UnicodeData.valueOf(UnicodeData.lowerDelta, cp, 0)
-            out.appendCodePoint(lowered)
-        }
-        return out.toString()
-    }
+    // THE PLATFORM'S OWN FUNCTION (2026-12-26). This was a hand-written copy of
+    // String.toLowerCase(Locale.ROOT): the simple Lowercase_Mapping, U+0130's one
+    // unconditional special mapping and Final_Sigma, with three tables behind it.
+    // The platform answers the same thing - measured identical on every code point
+    // and on 4,000 strings built from sigma, case-ignorables and U+0130 - and the
+    // tables it needed are the only place the copy could drift from it.
+    fun lowerCaseRoot(text: String): String = text.lowercase(java.util.Locale.ROOT)
 
     // Does the keyword start in a script written without spaces, where it can sit
     // inside a word? The six blocks AutoTTS named (Thai, Myanmar, Khmer, CJK,

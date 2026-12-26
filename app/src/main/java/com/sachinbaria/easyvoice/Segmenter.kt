@@ -47,6 +47,8 @@ internal object Segmenter {
     fun digitValue(cp: Int): Int {
         if (cp in 0x30..0x39) return cp - 0x30
         if (cp < 0x80) return -1
+        // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+        if (Character.getType(cp) != Character.UNASSIGNED.toInt()) return Character.digit(cp, 10)
         // kUniDigit: {lo, hi, value-at-lo}; the value runs with the code point.
         val t = UnicodeData.digit
         var a = 0
@@ -63,7 +65,9 @@ internal object Segmenter {
     fun isDecimalDigit(cp: Int): Boolean = digitValue(cp) >= 0
     fun isCurrencySymbol(cp: Int): Boolean =
         (cp in 0x20A0..0x20CF) || UnicodeData.inRanges(UnicodeData.currency, cp)
-    fun isJavaWhitespace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.javaSpace, cp)
+    // THE PLATFORM'S OWN TEST (2026-12-26): the table was generated from it, and
+    // Character.isWhitespace answers the same on every code point of both releases.
+    fun isJavaWhitespace(cp: Int): Boolean = Character.isWhitespace(cp)
     // KEPT OURS (2026-12-26). The platform class is android.icu.lang.UCharacter with
     // UProperty.EXTENDED_PICTOGRAPHIC | EMOJI_COMPONENT, and its answer is not ours:
     // measured against ICU 72.1 over every code point, 660 characters both sides know
@@ -72,7 +76,13 @@ internal object Segmenter {
     // run on those 660. The property constants also came in later ICU releases than the
     // one API 24 shipped.
     fun isEmoji(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.emoji, cp)
-    fun isMark(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.mark, cp)
+    // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+    fun isMark(cp: Int): Boolean {
+        val t = Character.getType(cp)
+        if (t == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.mark, cp)
+        return t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt() ||
+            t == Character.ENCLOSING_MARK.toInt()
+    }
 
     fun isLatinBufferCp(cp: Int): Boolean =
         cp <= 0x024F || (cp in 0x1E00..0x1EFF) || (cp in 0x2000..0x206F) ||
@@ -89,7 +99,15 @@ internal object Segmenter {
     // counted unassigned code points, format characters and the line separator as
     // punctuation, and missed the Arabic comma, the danda and every other script's
     // punctuation. A thin space between digit groups (U+2009) stays in, as it was.
-    fun isPunctOrSpace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.punctSpace, cp)
+    // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+    fun isPunctOrSpace(cp: Int): Boolean {
+        val t = Character.getType(cp)
+        if (t == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.punctSpace, cp)
+        return t == Character.CONNECTOR_PUNCTUATION.toInt() || t == Character.DASH_PUNCTUATION.toInt() ||
+            t == Character.START_PUNCTUATION.toInt() || t == Character.END_PUNCTUATION.toInt() ||
+            t == Character.INITIAL_QUOTE_PUNCTUATION.toInt() || t == Character.FINAL_QUOTE_PUNCTUATION.toInt() ||
+            t == Character.OTHER_PUNCTUATION.toInt() || t == Character.SPACE_SEPARATOR.toInt()
+    }
     fun isPosixSpace(cp: Int): Boolean = cp == 0x20 || (cp in 0x09..0x0D)
     // TWO THINGS THE UCD TEST LOST (2026-12-24, found by tools/verify/portreplay).
     // Replacing the block with General_Category was right for the danda and the
