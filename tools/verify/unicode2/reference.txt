@@ -1,0 +1,37 @@
+# THE REFERENCE, PINNED -- what tools/verify/unicode2 compares our Kotlin against, and where that is
+# recorded. Check.java reads this file (run.sh passes it) and refuses to give a verdict without it.
+#
+# ucd
+#   The Unicode Character Database our Kotlin tables are generated from: UnicodeData.VERSION and
+#   UnicodeTables.VERSION. The dump states its own version in its header row, so a dump that is not
+#   these tables -- regenerated from a different UCD, or half-updated -- fails with
+#   reason=ucd-mismatch instead of being compared against a reference it does not belong to.
+#
+# jdk
+#   The JDK whose Character and Character.UnicodeScript are the reference, and the one this verdict
+#   was measured on: Eclipse Temurin 17.0.21.1+2, the java-version '17' that
+#   .github/workflows/harness-compile.yml installs for both the compile job and the run job. CI
+#   therefore compares against the same reference this pin was established on.
+#
+# jdk_assigned
+#   How many of the 1,112,064 code points that JDK assigns -- its AGE, measured, not remembered.
+#   Check.java enforces it as a floor. A JDK with older Unicode data knows fewer code points, so more
+#   of the sweep falls into "the JDK has not assigned this yet" and the run would be green having
+#   measured less; that is a weakening, not a pass, and it fails with reason=reference-older. A newer
+#   JDK passes: it knows more, so it compares more. Re-record this number from a measured run on the
+#   JDK you are moving to -- do not carry it forward, and do not lower it to make a run go green.
+#
+# reassigned_to_han
+#   U+16FE2 and U+16FE3 were reassigned to Han after this JDK's Unicode version: unicode.org's own
+#   code-point tool reports "Han Script" for both (util.unicode.org/UnicodeJsps/character.jsp?a=16FE2),
+#   while this JDK still reports COMMON, which the harness groups as "no script". They are pinned BY
+#   NAME with that source; any OTHER code point where our table names a script and the JDK names none
+#   is a real disagreement and still fails.
+#
+# Measured 2026-12-26 on the tree at d341bb53 (branch landing/fixedSlots) with
+# tools/verify/unicode2/run.sh, JDK 17.0.21.1+2: 1,112,064 code points, 281,392 assigned by the JDK.
+
+ucd=18.0.0
+jdk=17.0.21.1+2
+jdk_assigned=281392
+reassigned_to_han=16FE2,16FE3

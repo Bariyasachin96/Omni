@@ -17,10 +17,11 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 49 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 4 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# 48 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 3 b, 1 c, 4 d. The 67 that stood here before was already wrong when
 # it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
 # the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The three rows that
-# left today are normalizer, autottslog, speechtext and latency, each stating its own verdict now; the notes under the shapes say
+# left today are normalizer, autottslog, speechtext, latency and unicode2, each stating its own verdict now; the notes under
+# the shapes say
 # why. Earlier removals, one per
 # change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
 # audioemit's verdict before them. speechtext left in the re-point that made its subject the app's Kotlin chunker: its
@@ -33,7 +34,8 @@
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
 #      because on a passing run there is nothing to read. 1 of them.
 #   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 40.
-#   b  a count line that is not called a verdict; the figure exists and needs naming. 4. latency left it on 2026-12-26
+#   b  a count line that is not called a verdict; the figure exists and needs naming. 3. unicode2 left it on 2026-12-26 (it
+#      prints codepoints, ws, digits, currency, lower, strings and script now); latency left it on 2026-12-26
 #      (it prints texts, chunks, fields and differ now); autottslog left this shape on
 #      2026-12-26: it states texts, chunks, differ and structural, and it holds the Kotlin port against a recording of
 #      the core rather than linking the core.
@@ -87,7 +89,6 @@ toiso3	a	[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
 ttslatency	d	no pass/fail line in its sources
 uilists	a	println(if (bad == 0) "ALL PASS" else "FAILED")
 unicode	d	no pass/fail line in its sources
-unicode2	b	# Final_Sigma and U+0130 cases.
 usageaccess	a	println(if (ok) "PASS" else "FAIL")
 voicecatalogue	a	println("FAIL: ${faults.size} of $checks checks")
 voicenow	b	// fall-through to setLanguage, the path these scenarios were written for.
