@@ -3278,10 +3278,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (stale != null && stale()) return@synchronized null
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onLoadLanguage: " + langCode + " " + countryCode + " " + variantName }
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguage " + langCode + " " + countryCode + " " + variantName }
+            val ownClient = calledFromOwnClient("onIsLanguageAvailable")
             val plan = LangStore.loadPlan(langCode ?: "",
                 if (langCode.isNullOrEmpty()) "" else iso3OfCode(langCode.lowercase()), modeInt)
             if (needEngine && plan.rawEngine.isEmpty()) return@synchronized null
-            val result = if (calledFromOwnClient("onIsLanguageAvailable")) TextToSpeech.LANG_NOT_SUPPORTED
+            // NOTHING KNOWN IS NOT "NOT SUPPORTED" (2026-12-26). An empty language list means the engine scan has
+            // not been applied in this process yet - a fresh install whose app has never been opened, which is
+            // every new user. Answering "unsupported" from an empty list is a guess, and it is the guess that
+            // silenced them: run 51909270746 on API 36 has "Languge is not supported: eng" at 06:35:59.869 and
+            // "Scan finished: 70 languages" at 06:36:03.211 - the engine refused a language it was about to have.
+            // HERE, AND NOT AT THE CALL SITES: five places ask this question (the mix and multilingual preflights,
+            // the multilingual first-load, the none-mode request check, and the framework's own
+            // onIsLanguageAvailable through onLoadLanguage), and teaching one of them was the first fix - it left
+            // the multilingual branch still refusing. The answer is the same question wherever it is asked, so it
+            // is answered once. A language nothing can actually speak still fails later, at speak time, with a
+            // reason that is real. Nothing is loaded here either: there is nothing in an empty list to load, and
+            // the seed in reloadLanguagesIfMissing fills it as soon as the scan is applied.
+            if (!ownClient && synchronized(LangStore.languages) { LangStore.languages.isEmpty() })
+                return@synchronized TextToSpeech.LANG_AVAILABLE
+            val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " isLanguageAvailable = " + result }
             // No "is the service set up yet" guard here, and there must not be one:
@@ -4171,14 +4186,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // exactly as c3.d0.t does. The resolved type and language now come straight
     // from the segmenter, which is what AutoTTS reads.
     private fun preflightLanguage(lang: String): Boolean {
-        // NOTHING KNOWN IS NOT "NOT SUPPORTED" (2026-12-26). An empty list means the engine scan has not been
-        // applied in this process yet - a fresh install whose app has never been opened, which is every new
-        // user. Answering "unsupported" from an empty list is a guess, and it is the guess that silenced them
-        // with "Languge is not supported" on the first thing they asked for. The engine pool resolves the
-        // language at speak time regardless, and a language nothing can speak fails there with a reason that
-        // is real. See reloadLanguagesIfMissing for the other half: the list is seeded from the scan as soon as
-        // one is applied.
-        if (synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return true
         // Interrupted while the text was being split (owner, 2026-11-04: "TTS
         // ke pass text jaldi pahunch nahin raha"): this utterance will not speak
         // (speakChunk's commit refuses it), and the reader's next one waits in

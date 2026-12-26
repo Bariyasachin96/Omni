@@ -397,7 +397,12 @@ jobs:
             # instrument's own log, which holds the assertion that failed, is a file a reader has to go and find.
             # Run 51619176775 failed on all twelve levels with that line and no reason in any of them.
             why=$(grep -m1 -E 'AssertionError|FAILURES!!!|Exception|error:' instrument-api$api.log 2>/dev/null | cut -c1-300)
-            echo "::error::no OK line in the instrument output for API $api${why:+ -- $why}"
+            # AND THE ENGINE'S OWN REASON, BESIDE THE ASSERTION (2026-12-26). "error -1" and "error -1 because
+            # the language check refused it" are different jobs, and the line that says which is in the logcat,
+            # not in the instrument output - which is why a red on the fresh-install gate cost a round trip to
+            # name. The last few EasyVoice errors are appended to the annotation itself.
+            engine=$(grep -a " E/EasyVoice" logcat-api$api.txt 2>/dev/null | tail -3 | sed 's/.*EasyVoice([ 0-9]*): //' | tr '\n' '|' | cut -c1-300)
+            echo "::error::no OK line in the instrument output for API $api${why:+ -- $why}${engine:+ -- engine said: $engine}"
             exit 1
           fi
 
