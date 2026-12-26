@@ -2848,3 +2848,90 @@ and the test sentence, 63 comment lines out, 35 in, no code line touched.
   first sentence of each), shipped as the asset piper/test_sentences.tsv - the engine's own sample, as every other
   engine's Test reads its own (EngineSample). "" when there is none. Looked up by family, then by language, with
   Bokmål ("nb") answered by Norwegian's "no".
+
+FIFTY-THIRD SLICE (2026-12-26): the download's start in `PiperVoices.kt` - the state it records, the transport it
+chooses, and what a failure says, 144 comment lines out, 72 in, no code line touched.
+- WHAT THE MAPS CARRY. Progress is bytes received of the total, and whether every byte is here and the voice is being
+  made ready to speak (its open check and, on a phone that never had it, eSpeak NG's data), which the screen says.
+  `system` means the system downloader has it, so this map carries no percentage of its own: the app's notification
+  reads the downloader's row while it runs, and the screen's row says "Downloading" rather than a second number that
+  could disagree with it. failures is the last failure of a voice, as a string resource, until it is tried again.
+- WHICH HALF OF THE SETUP FAILED (2026-12-24). piper_failed_setup is one sentence for six different things - a file that
+  never arrived, one that arrived as the wrong bytes, a compiler that refused, a dictionary that compiled into something
+  else, the build's own manifest, eSpeak NG itself - and the screen is right to say the same thing to a person about
+  all of them. setupFailures is the record for everything that is not a person: a test says which half failed instead
+  of "could not be set up", and nothing is written to a log to get it (PiperEngine.SetupFailure names each code).
+- WHY A DOWNLOAD ENDED, AS A VALUE (2026-12-24, run 51619355590). On API 24 the voice download ended with NEITHER
+  outcome: no failure recorded, never installed, and the test waited out its own twenty minutes with nothing to read -
+  the same silence as build 1238, in a place the failures map does not cover. So the state the download path is
+  actually in is written down as it goes, and the three ways it can end without a voice are told apart:
+  DOWNLOAD_NO_CALLBACK (the downloader never called us at all - what API 24 looked like from the outside),
+  DOWNLOAD_TERMINAL_STATUS (a row ended in a status that was not success) and DOWNLOAD_QUERY_EMPTY (a query that
+  answered no row for our ids). The last two are different defects - the downloader gave up on the download, or it
+  forgot it - and this is the only place that can say which one happened. Nothing here is logged; the test reads it.
+- WHICH TRANSPORT A DOWNLOAD WENT TO (2026-12-24). "No state recorded" says the path never got as far as listening, and
+  that is two different defects: the downloader never took the voice (so the in-place fetch ran, and stalled), or the
+  download was never begun at all. DOWNLOAD_STARTING, DOWNLOAD_CLAIMED, DOWNLOAD_INPLACE and DOWNLOAD_WATCHING say
+  which, and they are written at the points the transport is chosen rather than inside a branch that was reached - a
+  value written inside a branch can only describe branches that were reached, which is the blindness being removed.
+- ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16). "A job that is still active" was the wrong test,
+  because a cancelled download lives on until its read returns - and on a stalled network a second download of the same
+  voice could then finish and be deleted by the first one's finally. A voice's job is now in the map from before it runs
+  until its own finally removes it, and Cancel closes the connection.
+- THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24): it resumes, retries and finishes with our process
+  dead. Its notification is NOT used - the owner's tap opened the phone's Downloads screen listing every voice - so both
+  requests are VISIBILITY_HIDDEN and Easy Voice posts its own. Files land in staging and reach voices/<key>/ only once
+  size and hash are the published ones. THE IN-PLACE FETCH IS NOT DEAD CODE: it serves a phone with no external files
+  directory and a phone that cannot give twice the voice's size. MOBILE DATA IS ASKED, NOT REFUSED.
+- THE CLAIM. A second tap while a download is in flight does nothing, and there is no window between the check and the
+  take because taps arrive on the main thread. A claim left over from an earlier attempt in this process returns here
+  and records DOWNLOAD_CLAIMED rather than nothing at all - one of the two silent returns this field exists to name,
+  the other being the system route's DOWNLOAD_WATCHING. The claim is released wherever the download ends, whichever way
+  it ends, and given back when nothing was enqueued and nothing was started, or the voice could never be tried again in
+  this process.
+- NO NETWORK, SAID AT ONCE (2026-12-24). Without it the first thing the app learns about being offline is the connect
+  timeout, and it then says "Check the internet connection" - after making a blind user wait for an answer the platform
+  could have given before the first byte. It is asked BEFORE the folder exists, so a download that never started leaves
+  nothing behind for the clean-up to find.
+- THE CONFIG FIRST: it is small, and it says whether the voice can be spoken here at all, before 60 MB are fetched for
+  nothing.
+- CANCEL, AND WHY THE SOCKET IS CLOSED. The job is cancelled first, then the connection: a fetch that registers its
+  connection after the cancel read finds the job cancelled when it checks, right after registering; one that registered
+  before is closed. The read's IOException is then the Cancel, not a failed download (if (!isActive) return). Android's
+  HttpURLConnection is OkHttp's, whose disconnect() closes the raw socket (HttpEngine.cancel -> StreamAllocation.cancel
+  -> RealConnection.cancel: "Close the raw socket so we don't end up doing synchronous I/O", read in AOSP
+  external/okhttp), so a read blocked on it fails at once. It is done off the caller's thread - Cancel is a tap on the
+  main thread, and an implementation may wait in disconnect (the desktop JDK's waits for the read) - and the connection
+  closed is the one read here, never a later download's.
+- ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16). A phone without the space downloaded for minutes and
+  failed at the end with "The download failed. Check the internet connection" - the wrong advice, so a blind user tried
+  again and again. Android's own pre-flight check is StorageManager's getAllocatableBytes (API 26: "best used as a
+  pre-flight check, such as deciding if there is enough space to store an entire music album before you allocate
+  space", read in AOSP), which counts the cache the system may clear, and allocateBytes, which clears it ("will cause
+  the system to delete any cached files necessary to satisfy your request"). Below API 26, and when the volume cannot
+  answer, the file system's usable space; no answer at all is no verdict, and the download goes on to meet the disk
+  itself (noSpace).
+- WHAT WENT WRONG, AS THREE DIFFERENT THINGS (2026-12-24). Every failure that was not damage or a full disk said "Check
+  the internet connection" - a 404 from the host, a body the network cut in half, and a phone with no network at all
+  included - so a blind user was told to check a connection that was fine, or to try again on one that was not there.
+  Each carries its own line now (failureKey: damaged, status, partway, storage, network), and the offline one is decided
+  before anything is fetched (online).
+- WHETHER THE PHONE CAN REACH THE INTERNET (2026-12-24). ConnectivityManager answers with the network Android would use,
+  and its capabilities say whether that network is validated: a Wi-Fi with no route, or a captive portal's sign-in page,
+  is not online, and NET_CAPABILITY_VALIDATED is the platform's own answer to "does traffic actually leave this phone".
+  No service and no network object is no verdict, so the download goes on to meet the network itself - the same rule
+  roomFor follows for storage. The answer is pure, so the harness holds every case.
+- A WRITE THAT FAILED FOR WANT OF SPACE: ENOSPC, wherever it is in the causes (Android's FileOutputStream throws an
+  IOException caused by ErrnoException).
+- DELETE ANSWERS THE CALLER (2026-12-24). The voice is unloaded first and its folder is deleted after any split of it in
+  flight (PiperEngine.forget) - a split still writing its halves into the folder being deleted left tens of megabytes
+  behind it - and the delete can fail, because the folder may not come off the phone. It used to answer nothing, so the
+  screen said "Deleted" before either was known.
+- THE METERED ASK. A request over 5 MB is asked about on a metered connection before it is made: setAllowedOverMetered
+  (false) alone holds a request until Wi-Fi, which is not the same as asking, and a yes turns the flag back on for that
+  request. The flag ("metered-asked", beside the other state this class keeps in root()) is set only after the ask, so a
+  yes is not asked about twice and a no sets nothing - the next tap asks again, and nothing was used.
+- BEST-EFFORT WORK. An Exception is swallowed, because the caller re-reads the state this tried to write (a marker, one
+  voice's completion) and a failure costs a retry later, nothing else. A CancellationException is NOT swallowed: it is
+  how a coroutine is told to stop, and swallowing it is a coroutine that keeps working after it was told to stop.
+  runCatching was wrong here for exactly that reason - it catches Throwable - so the net is written out.

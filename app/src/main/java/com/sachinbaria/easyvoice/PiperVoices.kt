@@ -413,45 +413,31 @@ object PiperVoices {
 
     // ----- downloading and deleting -----------------------------------------
 
-    // A download in progress: bytes received of the total, and whether every byte
-    // is here and the voice is being made ready to speak (its open check and, on
-    // a phone that never had it, eSpeak NG's data), which the screen says.
-    // `system`: the system downloader has it, so this map carries no percentage of its
-    // own -- the app's own notification carries the number, read from the downloader's
-    // row while it runs (VoiceDownloadNotice), and the screen's row says "Downloading"
-    // rather than a second number that could disagree with it.
+    // A download in progress: bytes received of the total, and whether every byte is here and the voice is being made
+    // ready to speak (its open check and, on a phone that never had it, eSpeak NG's data). `system`: the system
+    // downloader has it, so this map carries no percentage of its own - the notification reads the downloader's row.
     class Progress(val done: Long, val total: Long, val preparing: Boolean = false, val system: Boolean = false)
     private val downloadsFlow = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val downloads: StateFlow<Map<String, Progress>> = downloadsFlow.asStateFlow()
-    // Why the last download of a voice failed (a string resource), until it is
-    // tried again.
+    // Why the last download of a voice failed (a string resource), until it is tried again.
     private val failuresFlow = MutableStateFlow<Map<String, Int>>(emptyMap())
     val failures: StateFlow<Map<String, Int>> = failuresFlow.asStateFlow()
-    // WHICH HALF OF THE SETUP FAILED, beside the sentence the person is shown
-    // (2026-12-24). piper_failed_setup is one sentence for six different things -- a file
-    // that never arrived, one that arrived as the wrong bytes, a compiler that refused, a
-    // dictionary that compiled into something else, the build's own manifest, eSpeak NG
-    // itself -- and the screen is right to say the same thing to a person about all of
-    // them. This is the record for everything that is not a person: a test says which
-    // half failed instead of "could not be set up", and nothing is written to a log to
-    // get it (PiperEngine.SetupFailure names each code).
+    // WHICH HALF OF THE SETUP FAILED, beside the sentence the person is shown (2026-12-24). piper_failed_setup is one
+    // sentence for six different things - a file that never arrived, wrong bytes, a compiler that refused, a dictionary
+    // that compiled into something else, the build's manifest, eSpeak NG itself - and the screen is right to say the
+    // same thing about all of them. This is the record for everything that is not a person: a test says which half
+    // failed instead of "could not be set up", and nothing is written to a log to get it (PiperEngine.SetupFailure).
     private val setupFailuresFlow = MutableStateFlow<Map<String, String>>(emptyMap())
     val setupFailures: StateFlow<Map<String, String>> = setupFailuresFlow.asStateFlow()
-    // WHY A DOWNLOAD ENDED, AS A VALUE (2026-12-24, run 51619355590). On API 24 the voice download ended with
-    // NEITHER outcome: no failure recorded, never installed, and the test waited out its own twenty minutes with
-    // nothing to read - the same silence as build 1238, in a place the failures map does not cover. So the state
-    // the download path is actually in is written down as it goes, and the three ways it can end without a voice
-    // are told apart: no completion callback at all, a callback whose row carried a terminal status that was not
-    // success, and a query that answered no row for our ids. Those are different defects and this is the only
-    // place that can say which one happened. Nothing here is logged; the test reads it.
+    // WHY A DOWNLOAD ENDED, AS A VALUE (2026-12-24, run 51619355590). On API 24 the download ended with NEITHER
+    // outcome: no failure recorded, never installed, and the test waited out its own twenty minutes - the same
+    // silence as build 1238. So the state the path is actually in is written down as it goes, and the three ways it
+    // can end without a voice are told apart. Nothing here is logged; the test reads it.
     private val downloadStatesFlow = MutableStateFlow<Map<String, String>>(emptyMap())
     val downloadStates: StateFlow<Map<String, String>> = downloadStatesFlow.asStateFlow()
     // The codes, as constants so a reader and a check can both name them exactly.
-    // WHICH TRANSPORT A DOWNLOAD WENT TO (2026-12-24). "No state recorded" says the path never got as far as
-    // listening, and that is two different defects: the downloader never took the voice (so the in-place fetch
-    // ran, and stalled), or the download was never begun at all. These two say which, and they are written at the
-    // points the transport is chosen rather than inside a branch that was reached - a value written inside a
-    // branch can only describe branches that were reached, which is the blindness being removed here.
+    // WHICH TRANSPORT A DOWNLOAD WENT TO (2026-12-24): "no state recorded" is two different defects - the downloader
+    // never took the voice, or the download was never begun - and these say which, written where the transport is chosen.
     const val DOWNLOAD_STARTING = "STARTING"
     const val DOWNLOAD_CLAIMED = "CLAIMED"
     const val DOWNLOAD_INPLACE = "INPLACE"
@@ -460,26 +446,19 @@ object PiperVoices {
     const val DOWNLOAD_TERMINAL_STATUS = "TERMINAL_STATUS"
     const val DOWNLOAD_QUERY_EMPTY = "QUERY_EMPTY"
     private val jobs = ConcurrentHashMap<String, Job>()
-    // The connection a download is reading now, by voice, so Cancel can close it
-    // (cancel): a read blocked on a stalled network ends only with its socket.
+    // The connection a download is reading now, by voice, so Cancel can close it: a read blocked on a stalled network
+    // ends only with its socket.
     private val connections = ConcurrentHashMap<String, HttpURLConnection>()
 
-    // Held while a download registers itself, and while the clean-up decides on
-    // and deletes a folder (deleteUnfinished): one never meets the other halfway.
+    // Held while a download registers itself, and while the clean-up decides on and deletes a folder: one never meets
+    // the other halfway.
     private val filesLock = Any()
 
-    // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16): "a job that is still active" was the
-    // wrong test, because a cancelled download lives on until its read returns - and on a stalled network a second
-    // download of the same voice could then finish and be deleted by the first one's finally. A voice's job is now in
-    // the map from before it runs until its own finally removes it, and Cancel closes the connection.
-    // THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24): it resumes, retries and finishes with our
-    // process dead. Its notification is NOT used - the owner's tap opened the phone's Downloads screen listing every
-    // voice - so both requests are VISIBILITY_HIDDEN and Easy Voice posts its own. Files land in staging and reach
-    // voices/<key>/ only once size and hash are the published ones.
-    // THE IN-PLACE FETCH BELOW IS NOT DEAD CODE: it serves a phone with no external files directory and a phone that
-    // cannot give twice the voice's size.
-    // MOBILE DATA IS ASKED, NOT REFUSED: over the ask threshold on a metered connection the voice waits for the
-    // screen's answer. The stalled-server account and the promotion rules: CODE_NOTES, "one download at a time".
+    // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16): "a job that is still active" was the wrong
+    // test, because a cancelled download lives on until its read returns. THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN
+    // DOWNLOADER (2026-12-24): it resumes, retries and finishes with our process dead, and both requests are hidden -
+    // Easy Voice posts its own notification. THE IN-PLACE FETCH BELOW IS NOT DEAD CODE (a phone with no external files
+    // directory, or not twice the voice's size). MOBILE DATA IS ASKED, NOT REFUSED: CODE_NOTES, "one download at a time".
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
         if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
@@ -489,10 +468,8 @@ object PiperVoices {
         start(ctx, voice)
     }
 
-    // The user said yes to the mobile-data question. The flag is set HERE, after the
-    // ask and only on a yes: a download over mobile data is never started without
-    // having asked, and a yes is not asked about twice. A no sets nothing, so the
-    // next tap asks again (nothing was downloaded, so nothing was used).
+    // The user said yes to the mobile-data question. The flag is set HERE, after the ask and only on a yes: a download
+    // over mobile data is never started without having asked, and a yes is not asked about twice. A no sets nothing.
     @JvmStatic fun downloadAnyway(context: Context) {
         val voice = meteredFlow.value ?: return
         meteredFlow.value = null
@@ -504,33 +481,26 @@ object PiperVoices {
     @JvmStatic fun dismissMetered() { meteredFlow.value = null }
 
     private fun start(ctx: Context, voice: Voice) {
-        // BEFORE ANYTHING IS CHOSEN (2026-12-24): a download that reaches here and writes nothing further never got
-        // as far as picking a transport, which is a different defect from one that picked the in-place fetch and
-        // stalled. DOWNLOAD_WATCHING, written by watchCompletion, is the system downloader's answer.
+        // BEFORE ANYTHING IS CHOSEN (2026-12-24): a download that writes nothing further never got as far as picking a
+        // transport, which is a different defect from one that picked the in-place fetch and stalled.
         downloadStatesFlow.update { it + (voice.key to DOWNLOAD_STARTING) }
-        // The one notification, and the words it uses for this voice (VoiceDownloadNotice):
-        // both ways into a download pass here -- download() and downloadAnyway() -- so this
-        // is where the notice machinery is started and the voice is named.
+        // Both ways into a download pass here - download() and downloadAnyway() - so this is where the notice machinery
+        // is started and the voice is named.
         startNotices(ctx)
         noteLabel(ctx, voice)
-        // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING. Taps arrive on the main thread, so the claim is
-        // taken and released in one order and there is no window between the check and the take.
-        // THE CLAIM REFUSED IT (2026-12-24): a claim left over from an earlier attempt in this process returns here
-        // and does nothing at all, which used to record nothing at all. That is one of the two silent returns this
-        // field exists to name - the other is the system route, whose DOWNLOAD_WATCHING is written inside the watch.
+        // A SECOND TAP WHILE THIS ONE IS IN FLIGHT DOES NOTHING (taps arrive on the main thread, so there is no window
+        // between the check and the take). THE CLAIM REFUSED IT (2026-12-24): record that, rather than returning silently.
         if (claimed.putIfAbsent(voice.key, true) != null) {
             downloadStatesFlow.update { it + (voice.key to DOWNLOAD_CLAIMED) }
             return
         }
-        // Mobile data is allowed when the connection is not metered, or when the
-        // question was answered yes (metered-asked is written only on a yes).
+        // Mobile data is allowed when the connection is not metered, or when the question was answered yes.
         if (enqueue(ctx, voice, !meteredNow(ctx) || meteredAsked(ctx))) return
-        // The fallback needs the space once; a phone that cannot give twice the
-        // voice's size is told so rather than downloading into a full disk.
+        // The fallback needs the space once; a phone that cannot give twice the voice's size is told so rather than
+        // filling its disk.
         if (!roomFor(ctx, voice.downloadSize)) {
             failuresFlow.update { it + (voice.key to R.string.piper_failed_storage_double) }
-            // NOTHING WAS ENQUEUED AND NOTHING WAS STARTED: the claim goes back, or the voice could never be
-            // tried again on this process.
+            // NOTHING WAS ENQUEUED AND NOTHING WAS STARTED: the claim goes back, or the voice could never be tried again.
             claimed.remove(voice.key)
             return
         }
@@ -540,19 +510,14 @@ object PiperVoices {
     private fun downloadInPlace(ctx: Context, voice: Voice) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val dir = voiceDir(ctx, voice.key)
-            // A VOICE THAT DOES NOT ARRIVE MUST LEAVE A LINE (owner, 2026-12-24).
-            // The catalogue offers more voices than the phone can speak, and the
-            // difference has been invisible: the download simply did not finish.
-            // Every value here is read at this call.
+            // A VOICE THAT DOES NOT ARRIVE MUST LEAVE A LINE (owner, 2026-12-24): the catalogue offers more voices than
+            // the phone can speak, and the difference was invisible - the download simply did not finish.
             try {
                 val config = voice.config ?: throw IOException("no config")
                 val model = voice.model ?: throw IOException("no model")
-                // NO NETWORK, SAID AT ONCE (2026-12-24). Without this the first thing the
-                // app learns about being offline is the connect timeout below, and it then
-                // says "Check the internet connection" - after making a blind user wait for
-                // an answer the platform could have given before the first byte. It is
-                // asked BEFORE the folder exists, so a download that never started leaves
-                // nothing behind for the clean-up to find.
+                // NO NETWORK, SAID AT ONCE (2026-12-24): otherwise the first thing the app learns about being offline is
+                // the connect timeout, and it then says "Check the internet connection" after making a blind user wait.
+                // Asked BEFORE the folder exists, so a download that never started leaves nothing behind.
                 if (!online(ctx)) {
                     failuresFlow.update { it + (voice.key to R.string.piper_failed_offline) }
                     return@launch
@@ -564,8 +529,7 @@ object PiperVoices {
                     return@launch
                 }
                 markerFile(ctx, voice.key).delete()
-                // The config first: it is small, and it says whether the voice can
-                // be spoken here at all, before 60 MB are fetched for nothing.
+                // The config first: it is small, and it says whether the voice can be spoken here before 60 MB are fetched.
                 fetch(voice, config, configFile(ctx, voice.key), 0L)
                 val type = phonemeType(JSONObject(configFile(ctx, voice.key).readText()))
                 if (type !in SPOKEN_PHONEME_TYPES) {
@@ -581,8 +545,7 @@ object PiperVoices {
                 throw ex
             } catch (ex: Exception) {
                 dir.deleteRecursively()
-                // Cancel closed the connection under a read (cancel): the read's
-                // IOException is the Cancel, not a failed download.
+                // Cancel closed the connection under a read (cancel): the read's IOException is the Cancel, not a failure.
                 if (!isActive) return@launch
                 failuresFlow.update { it + (voice.key to failureKey(ex)) }
             } finally {
@@ -594,36 +557,22 @@ object PiperVoices {
         if (jobs.putIfAbsent(voice.key, job) != null) { job.cancel(); return }
         failuresFlow.update { it - voice.key }
         setupFailuresFlow.update { it - voice.key }
-        // THIS ROUTE IS THE IN-PLACE FETCH (2026-12-24): the downloader did not take the voice, so the coroutine
-        // below is what fetches it - and if that stalls, this is the value the record holds instead of nothing.
+        // THIS ROUTE IS THE IN-PLACE FETCH (2026-12-24): the downloader did not take the voice, so the coroutine below
+        // fetches it - and if that stalls, this is the value the record holds instead of nothing.
         downloadStatesFlow.update { it + (voice.key to DOWNLOAD_INPLACE) }
-        // From here until the download ends (its finally) the clean-up leaves the
-        // voice's folder alone.
+        // From here until the download ends the clean-up leaves the voice's folder alone.
         synchronized(filesLock) { downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize)) } }
         job.start()
     }
 
-    // The job first, then the connection: a fetch that registers its connection
-    // after this read the map finds the job cancelled when it checks, right after
-    // registering (fetch); one that registered before is closed. Android's
-    // HttpURLConnection is OkHttp's, whose disconnect() closes the raw socket
-    // (HttpEngine.cancel -> StreamAllocation.cancel -> RealConnection.cancel:
-    // "Close the raw socket so we don't end up doing synchronous I/O", read in
-    // AOSP external/okhttp), so the read blocked on it fails at once. It is done
-    // off the caller's thread -- Cancel is a tap on the main thread, and an
-    // implementation may wait in disconnect (the desktop JDK's waits for the read).
-    // The connection is the one read here, never a later download's.
-    // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16). A phone without
-    // the space downloaded for minutes and failed at the end with "The download
-    // failed. Check the internet connection" -- the wrong advice, so a blind user
-    // tried again and again. Android's own pre-flight check is StorageManager's
-    // getAllocatableBytes (API 26: "best used as a pre-flight check, such as
-    // deciding if there is enough space to store an entire music album before you
-    // allocate space", read in AOSP), which counts the cache the system may clear,
-    // and allocateBytes, which clears it ("will cause the system to delete any
-    // cached files necessary to satisfy your request"). Below API 26, and when the
-    // volume cannot answer, the file system's usable space; no answer at all is no
-    // verdict, and the download goes on to meet the disk itself (noSpace).
+    // The job first, then the connection: a fetch that registers after this read finds the job cancelled when it
+    // checks, right after registering; one that registered before is closed. Android's HttpURLConnection is OkHttp's,
+    // whose disconnect() closes the raw socket (HttpEngine.cancel -> StreamAllocation.cancel -> RealConnection.cancel),
+    // so the read fails at once. It is done off the caller's thread: Cancel is a tap on the main thread.
+    // ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16): a phone without the space downloaded for minutes and
+    // failed at the end with "Check the internet connection", the wrong advice. StorageManager's getAllocatableBytes
+    // (API 26, its own documented pre-flight use) counts the cache the system may clear, and allocateBytes clears it;
+    // below 26, the file system's usable space; no answer at all is no verdict, and the download meets the disk itself.
     private fun roomFor(ctx: Context, bytes: Long): Boolean {
         if (bytes <= 0L) return true
         val dir = root(ctx)
@@ -641,19 +590,13 @@ object PiperVoices {
         storage.allocateBytes(uuid, bytes)
         return true
     }
-    // WHAT WENT WRONG, AS THREE DIFFERENT THINGS (2026-12-24). Every failure that was not
-    // damage or a full disk said "Check the internet connection" - a 404 from the host, a
-    // body the network cut in half, and a phone with no network at all included - so a blind
-    // user was told to check a connection that was fine, or to try again on one that was not
-    // there. Each carries its own line now (failureKey), and the offline one is decided
-    // before anything is fetched (online).
+    // WHAT WENT WRONG, AS THREE DIFFERENT THINGS (2026-12-24): a 404, a body the network cut in half and a phone with no
+    // network all said "Check the internet connection", so a blind user was told to check a connection that was fine.
     private class HttpStatusException(code: Int, url: String) : IOException("HTTP " + code + " for " + url)
     private class ShortBodyException(message: String) : IOException(message)
 
-    // What a failed download says, from the exception that ended it: the three messages the
-    // download already had (a damaged file, a full disk, the network), and the three the
-    // platform can now tell apart (no network at all, a status code from the host, a body
-    // the connection cut in half).
+    // What a failed download says, from the exception that ended it: the three messages it already had (a damaged
+    // file, a full disk, the network) and the three the platform can now tell apart (no network, a status, a short body).
     @JvmStatic fun failureKey(ex: Throwable): Int = when {
         ex is BadFileException -> R.string.piper_failed_damaged
         ex is HttpStatusException -> R.string.piper_failed_status
@@ -662,14 +605,9 @@ object PiperVoices {
         else -> R.string.piper_failed_network
     }
 
-    // WHETHER THE PHONE CAN REACH THE INTERNET, asked of the platform (2026-12-24).
-    // ConnectivityManager answers with the network Android would use, and its capabilities
-    // say whether that network is validated - connected to a Wi-Fi with no route, or to a
-    // captive portal's sign-in page, is not online, and NET_CAPABILITY_VALIDATED is the
-    // platform's own answer to "does traffic actually leave this phone". No service and no
-    // network object is no verdict, so the download goes on to meet the network itself
-    // (the same rule roomFor follows for storage). The answer is pure, so the harness holds
-    // every case.
+    // WHETHER THE PHONE CAN REACH THE INTERNET, asked of the platform (2026-12-24). ConnectivityManager answers with
+    // the network Android would use, and NET_CAPABILITY_VALIDATED is its own answer to "does traffic actually leave
+    // this phone" - a Wi-Fi with no route, or a captive portal's sign-in page, is not online. No answer is no verdict.
     @JvmStatic fun online(ctx: Context): Boolean {
         val manager = ctx.getSystemService<ConnectivityManager>() ?: return true
         val network = manager.activeNetwork ?: return false
@@ -679,8 +617,7 @@ object PiperVoices {
     }
     @JvmStatic fun hasInternet(internet: Boolean, validated: Boolean): Boolean = internet && validated
 
-    // A write that failed for want of space: ENOSPC, wherever it is in the causes
-    // (Android's FileOutputStream throws IOException caused by ErrnoException).
+    // A write that failed for want of space: ENOSPC, wherever it is in the causes (FileOutputStream's IOException).
     private fun noSpace(ex: Throwable): Boolean {
         var at: Throwable? = ex
         while (at != null) {
@@ -696,12 +633,9 @@ object PiperVoices {
         scope.launch { conn.disconnect() }
     }
 
-    // The voice is unloaded first, and its folder is deleted after any split of
-    // it in flight (PiperEngine.forget): a split still writing its halves into the
-    // folder being deleted left a folder of tens of megabytes behind it.
-    // THE ANSWER COMES BACK TO THE CALLER (2026-12-24). The delete waits for the engine to
-    // let the voice go and can fail: the folder may not come off the phone. It used to
-    // answer nothing, so the screen said "Deleted" before either was known.
+    // The voice is unloaded first, and its folder is deleted after any split of it in flight (PiperEngine.forget).
+    // THE ANSWER COMES BACK TO THE CALLER (2026-12-24): the delete waits for the engine to let the voice go and can
+    // fail - the folder may not come off the phone - and it used to answer nothing, so the screen said "Deleted" first.
     @JvmStatic fun delete(context: Context, key: String, onDone: (Boolean) -> Unit = {}) {
         val ctx = context.applicationContext
         PiperEngine.forget(key) {
@@ -719,26 +653,20 @@ object PiperVoices {
 
     // ----- the system's DownloadManager (2026-12-24) ------------------------
 
-    // A request over this much is asked about on a metered connection before it is
-    // made. setAllowedOverMetered(false) alone holds a request until Wi-Fi, which is
-    // not the same as asking; a yes turns the flag back on for that request.
+    // A request over this much is asked about on a metered connection before it is made: setAllowedOverMetered(false)
+    // alone holds a request until Wi-Fi, which is not the same as asking; a yes turns the flag back on for that request.
     private const val METERED_ASK_BYTES = 5L * 1024 * 1024
 
     private val meteredFlow = MutableStateFlow<Voice?>(null)
     val meteredWaiting: StateFlow<Voice?> = meteredFlow.asStateFlow()
 
-    // ASKED ONCE, AND THE FLAG IS SET ONLY AFTER THE ASK (metered-asked, beside the
-    // other state this class keeps in root()): a download over mobile data is never
-    // started without having asked, and a yes is not asked about twice. A no sets
-    // nothing, so the next tap asks again -- nothing was downloaded, nothing was used.
+    // ASKED ONCE, AND THE FLAG IS SET ONLY AFTER THE ASK (the file "metered-asked" in root()): a yes is not asked
+    // about twice, and a no sets nothing, so the next tap asks again - nothing was downloaded, nothing was used.
     private fun meteredAsked(ctx: Context): Boolean = File(root(ctx), "metered-asked").isFile
 
-    // BEST-EFFORT WORK: an Exception here is swallowed, because the caller re-reads the
-    // state this tried to write (a marker, one voice's completion) and a failure costs a
-    // retry later, nothing else. A CancellationException is NOT swallowed: it is how a
-    // coroutine is told to stop, and swallowing it is a coroutine that keeps working
-    // after it was told to stop. runCatching was wrong here for exactly that reason --
-    // it catches Throwable -- so the net is written out.
+    // BEST-EFFORT WORK: an Exception here is swallowed, because the caller re-reads the state this tried to write and a
+    // failure costs a retry later. A CancellationException is NOT swallowed - it is how a coroutine is told to stop, and
+    // runCatching was wrong here for exactly that reason (it catches Throwable), so the net is written out.
     private inline fun bestEffort(block: () -> Unit) {
         try {
             block()
