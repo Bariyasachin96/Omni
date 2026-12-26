@@ -3842,3 +3842,184 @@ SIXTY-THIRD SLICE (2026-12-26): VoiceScreen.kt: the language dropdown's menu, it
   declared here. ONLY on the chosen item, and never `false` on the others: `selected = false` makes the delegate say
   "Not selected" on all 136 other languages (the 2026-09-29 complaint). An item with no Selected property says nothing
   about selection at all.
+
+SIXTY-FOURTH SLICE (2026-12-26): VoiceScreen.kt: the slider, its buttons and the app's own screen, 83 comment lines
+out, 48 in, no code line touched.
+- Why the label is spelled out as a contentDescription here, and why the children are silenced, read from the androidx
+  source: a merging node's replacedChildren is never empty, and the delegate assigns contentDescription only when it
+  is - and getInfoText reads the node's OWN config, which a merging container has none of. So a menu item carries NO
+  name of its own; the label lives on the fake child nodes Compose emits, which TalkBack walks and a reader looking
+  only at the focused node does not - the "button, button, button" of another screen reader. contentDescription here
+  makes Compose emit the clobbering fake node, and the Scanner reads it back on device; clearAndSetSemantics stops the
+  double announcement but does NOT remove the child. The delegate's lines: CODE_NOTES, "the menu item's name".
+- THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar dijiye AutoTTS slider"), read
+  out of c3/k.java and AbsSeekBar: the range runs 0..max (AutoTTS never calls setMin), the floor of 10 is a SNAP-BACK
+  enforced inside the change callback and not part of the range, +/- move by five, and one swipe is AOSP's own
+  (getMax() - getMin()) / 20 - a whole 25 on 0..500. The value is written straight into the live LangStore entry. THAT
+  ZERO IS LOAD-BEARING, and the reason is worth keeping: with the range starting at the floor (10..500) the increment
+  was 24.5 and an Int cannot keep the half, which is the "aage piche ho jata hai" the owner heard on 2026-09-02.
+  Starting at 0 makes every increment whole, so the hand-written setProgress override that worked around it is gone.
+  Do not reintroduce a step size of ours here without the owner saying so. The AutoTTS and AOSP line numbers, and
+  every figure: CODE_NOTES, "the slider". Said by the switch AND drawn under it, so there is one string rather than
+  two copies that can drift apart.
+- THE MINUS AND PLUS BUTTONS' NAMES ARE WHOLE STRINGS (owner, 2026-11-20): they were "Decrease " + the slider's name
+  lowered in the phone's language. A translation then had to take a lowered word into its sentence -- German writes
+  its nouns with a capital ("Geschwindigkeit"), and other languages change the word's form or order -- so each button
+  has its own string in strings.xml.
+- The Slider below is already named `label`, so this heading was a second node speaking "Speed" right before "Speed,
+  100 of 500" -- the same duplicate-speakable-text problem as the dropdown label. Same option-label treatment as every
+  other control (owner, 2026-09-17): already bodyMedium, so only the colour moves to `primary`.
+- MATERIAL'S ICON BUTTON, not a text button holding a "-" (owner, 2026-09-29: components, not hand-made ones). The
+  glyph is Material's own "remove" icon, taken verbatim from google/material-design-icons. The name goes on the BUTTON
+  and the icon stays without one, which is the pattern every icon button in this app uses and why: an Icon with no
+  description adds no semantics node, so the button has no children, and the delegate puts both the Button role and
+  the name on the node a screen reader focuses -- for TalkBack and for a reader that looks only at that node. (A text
+  child is what used to keep the role off it.)
+- MATERIAL3 1.5.0's SLIDER TAKES A SliderState (BOM 2026.11.01, 2026-11-20): the value-and-callback overload is
+  deprecated, and allWarningsAsErrors stops the build on it. Read in 1.5.0's Slider.kt: with an onValueChange the
+  state is NOT written by a drag or a screen reader's setProgress (dispatchRawDeltaInternal and sliderSemantics call
+  onValueChange instead), so the value stays the caller's -- the -/+ buttons, Default and the next language all move
+  it -- and the state is told it on every composition. That is the deprecated overload's own body, word for word:
+  `remember(steps, valueRange) { SliderState(value, steps, valueRange) }` then `state.value = value`. sliderSemantics,
+  the swipe increment and our state description are unchanged (read in the same file). 0, not SLIDER_MIN -- AutoTTS
+  never calls setMin, and starting at zero is what makes AOSP's range/20 increment a whole 25 / 5 / 10.
+- `total` and `onNavigate` let the screen walk the same language list the Configuration tab shows, so several
+  languages can be set up one after another without going back each time. testTtsProvider stays last so the existing
+  trailing-lambda call site still reads naturally. THE SAME SCREEN FOR AN APP (owner, 2026-11-10: "voice setup wali Jo
+  screen Hai vaise hi aani chahie Jaise configuration Mein Aati Hai ... Sabhi TTS drop down list mein ... sare option
+  Sab Kuchh"). With `appPkg`, langIndex walks the app's own languages and every control writes that app's voice for
+  the language (LangStore.appVoice, looked up afresh each time, the object the service reads) instead of the
+  language's main one: the same rows -- "*Disabled" and every voice -- the variant, Test, the three sliders, Default,
+  Backup TTS (the app's own), Dedicated engines (one switch for the whole app, as here) and Previous/Next. "*Disabled"
+  in an app means no voice of the app's own: the language keeps its main voice there. Without `appPkg` nothing
+  differs.
+- Once per row list (a pick makes a new one), not on every redraw: a slider step redraws this screen, and each name
+  asks ICU for a country's name. Keyed on the engine-unavailable mark as well as the rows: a mark can arrive from a
+  scan without the row list changing, and a mark that does not appear when the condition does is the silent failure
+  this sentence exists to fix. The counter moves whenever a mark is set or cleared (EngineFinder).
+- Name the heading after the language you opened. It used to read the generic "Voices", so the only thing saying which
+  language these voices belong to was the window title -- announced once on entry and easy to miss while setting up
+  several languages in a row. Same fix, same reason, as the Mode settings heading. In an app it names the app too, so
+  the screen says whose voice is being set.
+
+SIXTY-FIFTH SLICE (2026-12-26): MainActivity.kt: the swipe distance, the tabs, the mode button and the bar, 104
+comment lines out, 53 in, no code line touched.
+- How far a horizontal drag must travel before it counts as a tab swipe. RESTORED 2026-09-17 at the owner's request --
+  "ye swiping wala aapne hataya hai, vah fir se laga do yaar, tab jo hai vah swipe nahi ho rahi hai". It was removed
+  earlier the same day on their instruction that navigation is TalkBack's job; they have tried it without and want the
+  gesture back. Stated in DP and converted with LocalDensity at the point of use, because a draggable reports RAW
+  PIXELS and a raw-pixel constant is a different physical distance on every phone. The old 150f was about 50dp on an
+  xhdpi screen, 100dp on hdpi and 37dp on xxhdpi, so the same flick changed the tab on one device and not on another.
+  48dp is Material's own minimum touch target, comfortably past the ~8dp touch slop `draggable` has already absorbed
+  before it reports anything, so a wobble while scrolling vertically cannot reach it. Voice setup's swipe between
+  languages uses the same distance (owner, 2026-10-29), so one flick means the same on both screens.
+- THIS SCREEN SCANS NOTHING (owner, 2026-11-19: "jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab
+  Hata Dena sirf ek hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"). It started a scan of its own in every
+  onCreate -- a rotation and every return to the app included -- although the process already held one; there is one
+  scan now, in the background, in EngineFinder, and this screen shows what it left in memory (EngineFinder.scanState).
+  Only a process with no finished scan at all shows the scanning page, and that page waits for the same scan. The
+  screen's lifecycle (EngineFinder.mainScreen) tells the scan when its result may be applied and when the user came
+  back from installing voices.
+- Core-ktx's Drawable.toBitmap, not a hand-rolled Bitmap + Canvas. It does two things the hand-rolled version did not:
+  it RESTORES the drawable's original bounds afterwards instead of leaving it resized, and it returns a
+  BitmapDrawable's own bitmap directly when the size already matches -- which is the API 24-25 launcher icon, where
+  our version allocated and redrew for nothing. The explicit width and height keep our own fallback for a drawable
+  that reports no intrinsic size; they are also toBitmap's own defaults, so passing them changes nothing when the icon
+  is well behaved.
+- NotificationManagerCompat answers the question for every Android version with one call: from 33 it is false until
+  POST_NOTIFICATIONS is granted, and below 33 there is no permission to ask for, so it is true unless the user blocked
+  notifications themselves -- no version branch needed. InlinedApi is suppressed because the library already does the
+  version check lint asks for: below 33 the launcher's ContextCompat.checkSelfPermission answers POST_NOTIFICATIONS
+  from areNotificationsEnabled(), and ActivityCompat.requestPermissions REMOVES it from the request ("notification
+  permission doesn't exist before T", androidx.core's own source), so an older phone is never shown a dialog for a
+  permission it does not have.
+- FOUR TABS (owner, 2026-12-09: "Pura Ek tab Hona chahie configuration tab usmein yah Sare tab hone chahie ... Upar ki
+  taraf ... pahla system wala Hoga Uske Bagal Mein app voice wala", and "download voiceis wala uska alag se tab
+  rakhiye"): Modes (named Main Settings until 2026-12-10, owner: "Modes rakhna hai"); Configuration, which holds
+  System voice configuration and App voice configuration as its own two tabs at its top; Download voices (it was an
+  item of the three-dot menu); and Advanced. About and help is in the three-dot menu (2026-12-08), and the donation is
+  part of its page (2026-12-09).
+- Reading the mode is cheap; the language list is NOT (it rebuilds LangStore and commits), so it is built inside the
+  Configuration page instead, which the pager composes only while that tab is showing -- the same moment
+  ConfigurationActivity used to do it in onResume. A `var`, because the Modes tab changes the mode without bumping
+  modeRefresh -- it writes the store directly -- and BOTH floating buttons depend on the answer: the Main Settings one
+  names the mode whose settings it opens, and the Configuration one is hidden for dual. Re-reading the mode on the
+  refresh key alone left each of them one mode behind.
+- The selected mode's settings, in the corner rather than on the selected radio's own row, where the control moved
+  down the list every time the mode changed. The VISIBLE label is the short "Settings" while the ACCESSIBLE name is
+  the whole "<Mode> settings" - the screen it opens uses that same string as its first heading. WCAG 2.5.3 asks the
+  name to CONTAIN the visible label, which it does; the visible label stays short because an extended FAB is one line.
+  A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09: "Agar Google hidan hai Google mod to uska button
+  bhi hidan Hona chahie"), and the test is derived from the same list ModesScreen walks, so a mode unhidden there
+  cannot leave this button behind. What it costs: Google mode's "Select preferred language" is unreachable while
+  google is in force - the owner's standing decision for this mode. The WCAG history, the Add-language FAB mismatch
+  and the 29-character figure: CODE_NOTES, "the mode button".
+- BOTH FABs MOVED BACK TO THE CONTAINER PAIR (owner, 2026-09-17), which is also Material's own default for a FAB. They
+  were pinned to `primary`/`onPrimary` because the BASELINE `primaryContainer` (#4F378B) measured 1.28:1 against the
+  page and the FAB shipped effectively invisible -- the bug the first device test of the Compose migration found. The
+  theme now sets `primaryContainer` to #6750A4, which is 3.26:1 against the black page with a 6.44:1 white label, so
+  the reason for the override is gone and this is the same dark-purple-and-white every other button in the app draws.
+  Stated rather than left to the default, so a future scheme change cannot make it invisible again without this line
+  being read.
+- THE BAR IS ALWAYS COMPOSED NOW, AND DROPPING IT ON A SHORT WINDOW BECAME A REAL REGRESSION THE MOMENT IT GAINED
+  ACTIONS (found in review, 2026-09-17, before it shipped): `if (!compactHeight)` was right while the bar held only a
+  title, and wrong once the overflow menu became the app's ONLY route to About and the system TTS settings - on a
+  landscape phone the bar vanished and took both with it. The guidance still holds for a bar that is only a title, not
+  for one that is a destination; 64dp is what a short window pays to keep two screens reachable. Google's worked
+  example, evIsCompactHeight's 480dp and why the emulator test could not catch it: CODE_NOTES, "the bar is always
+  composed".
+
+SIXTY-SIXTH SLICE (2026-12-26): MainActivity.kt: the tab row, the page and the tab label, 84 comment lines out, 47 in,
+no code line touched.
+- NOT DRAWN DURING THE SCAN (owner, 2026-09-17: "jab language aur voice scan hota hai ... tab to koi tab vagaira kuchh
+  nahin aata to fir More option ka button kyon aata hai"). They are right, and it is the rule the rest of this screen
+  already follows: the tab row is `if (!scanning)` and so are both FABs. The scan screen is deliberately ONE thing --
+  a headline and a polite live region naming the engine being read -- and a control that leads somewhere else does not
+  belong on it. The bar was the only thing left ungated, because it held nothing but a title until the menu was added.
+- EVERY TAB ON SCREEN, every one where it is (owner, 2026-12-03: "screen per 5 tab completely dikhni chahie Kyunki
+  Yahan per screen reader user hai ... Jaise four tab dekh rahi thi vaise 5 tab bhi"): explore by touch finds a tab
+  only where it is drawn, so a scrollable row (the last tab off the screen until scrolled to) was rejected. Four tabs
+  again since 2026-12-08 (About and help is back in the three-dot menu); the row stays fixed. A PRIMARY row, not
+  TabRow (deprecated since material3 1.4.0): these are the app's top-level destinations, the PRIMARY tab row in the M3
+  spec. FIXED: PrimaryTabRow gives every tab an equal share of the window's width on any screen -- a phone, a tablet,
+  a TV -- and each label takes the size that fits its share by Compose's own text auto-size (MainTab below; owner:
+  "compose ka ... Jo automatically size Tay ho sakti hai screen ke hisab se").
+- A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a scroll container, and the Compose delegate
+  makes every scroll container auto-scrollable for TalkBack - so reading past the last row jumped to the next tab and
+  reading back past the first jumped to the previous one. Setting userScrollEnabled = false removes that action and
+  also pageLeft/pageRight and the two-finger swipe with it: one switch, both jobs. A Box publishes no scroll semantics
+  at all, so the page is a boundary; draggable adds none either (unlike scrollable) and still sees the swipe, which
+  TalkBack forwards as ordinary touch. One flick moves exactly one tab. THE SWIPE IS BACK (owner, 2026-09-17: "vah fir
+  se laga do yaar"): it was removed the same day as "navigation is TalkBack's job", tried without, and wanted back.
+  The tabs remain real role-Tab controls, so this is an ADDITIONAL way to move. The delegate's own lines and the
+  auto-scroll role set: CODE_NOTES, "a Box, not a pager".
+- THE FAB'S ICON AND LABEL, through Material's CONTENT overload of ExtendedFloatingActionButton (owner, 2026-09-30:
+  every reader, fast swipes read in full). The icon + text overload wraps its label in its own
+  `Row(Modifier.clearAndSetSemantics {})` (material3 1.4.0, FloatingActionButton.kt), which is a semantics CHILD of
+  the button -- so the button's role and name went to fake child nodes, not to the node a reader focuses. Here the
+  icon has no description and the label is only drawn, so the FAB has no children and is ONE node. 12dp between them
+  is Material's ExtendedFabEndIconPadding, private in that file. Also the per-app screens' floating buttons
+  (PerAppScreens.kt).
+- ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03; four tabs since 2026-12-08): material3's Tab as material3 builds it,
+  with two things from the library changed, both read at the source. The label is a Text with Compose's own auto-size,
+  because material3's text slot pads the label 16dp each side and leaves 40-50dp of a phone's fifth - and a Text
+  inside material3's Tab is a semantics CHILD, so the role lands on a fake node TalkBack walks and other readers do
+  not (INVARIANTS #7). The NAME goes LAST, as a clearing node, the pattern every list row here uses: semantics merge
+  tail to head, so the clear drops the icon and the label and the selectable still writes the role, the state and the
+  click on top. One node, named by the title alone and no ", N of M" - the delegate derives that itself (owner,
+  2026-09-09). The Configuration tab's own two tabs are this tab too, in a SecondaryTabRow with no icon. The owner's
+  words, the library line numbers and the colours: CODE_NOTES, "one tab".
+  ==========================================================================
+- THE TAB LABEL'S SIZE: Compose's own text auto-size, whole words only. TextAutoSize.StepBased (foundation 1.13.1,
+  TextAutoSize.kt) finds the biggest size at which the text stays inside its box and its maxLines. A word wider than
+  the line does not count against it: the line breaker splits the word over two lines (a desperate break) and the text
+  still "fits" -- with a larger font setting a phone's fifth showed "Advanced" as "Advance" / "d". So this is
+  StepBased's own search (halving the range down to one step, then one step up if that still fits), with one more
+  test, from the library's own measurement of the longest word at the size tried:
+  MultiParagraphIntrinsics.minIntrinsicWidth ("the width for text if all soft wrap opportunities were taken") must fit
+  the line. TextAutoSize is the library's interface for exactly this (its KDoc: lay out "text with different font
+  sizes and do certain logic depending on whether or not the text overflows"); StepBased's own test is private and the
+  layout scope is sealed, so its search cannot be handed this test. No width of ours: the tab's width comes from
+  PrimaryTabRow, the sizes from Material's type scale. The floor (6sp) is reached only where the text cannot fit at a
+  larger size -- a large font setting on a narrow phone -- and the label is then ellipsized; the size picked is
+  otherwise always the biggest that fits. ==========================================================================
