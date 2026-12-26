@@ -107,9 +107,23 @@ class PiperSpeakTest {
         note("a fresh install, no screen ever opened, PLAYBACK client: onStart=" + run.started + ", done=" + run.done +
             ", error=" + run.errorCode + ", languages in the list when it ran=" +
             synchronized(LangStore.languages) { LangStore.languages.size })
+        // THE STARTED REQUIREMENT IS OUT, BY THE OWNER'S DECISION (2026-12-27, 03:54: "one option, remove that thing,
+        // it is not necessary"). What this asserts is that a fresh install's first client is ANSWERED - error null and
+        // done - and no longer that it was told the utterance started.
+        // WHY IT COULD NEVER BE HONESTLY STARTED ON THIS PATH. A playback client here is served by a wrapped engine
+        // that plays on its own track, so our callback carries none of that audio and there is no stream of ours to
+        // start. The only two ways to make `started` true are to open a callback with an AudioTrack nothing ever
+        // writes to, or to serve the bytes ourselves: the first is a lie to the client, and the second is a design
+        // decision the owner has declined. So this path reports that the utterance ENDED, and that is the honest
+        // thing it can report.
+        // THE OBSERVATION IS KEPT, BECAUSE IT IS NOT A SIMPLE NEVER: onStart did not fire in any of the five fresh
+        // samples of run #72 (2 x error -3 with no done, 3 x done with no error), and the service's own client cell
+        // read onStart=yes on #73 and onStart=no on #74 and #75 - so a single sample cannot settle it either way.
+        // WHERE THE STARTED QUESTION IS ASKED INSTEAD: t4c, the in-app Piper voice, where the app really does start a
+        // callback and really does serve a file. That assertion stays there and must not be moved here.
         assertTrue("a fresh install answered its first client with error " + run.errorCode + " (onStart=" +
-            run.started + ", done=" + run.done + "): the app has to speak before its UI has ever been opened",
-            run.errorCode == null && run.done && run.started)
+            run.started + ", done=" + run.done + "): the app has to answer before its UI has ever been opened",
+            run.errorCode == null && run.done)
     }
 
     // THE FILE CLIENT ON A FRESH INSTALL, AND THE CODE IT IS OWED (2026-12-26). This is the case t0 used to assert, and
