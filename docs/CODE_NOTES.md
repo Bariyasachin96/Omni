@@ -14,9 +14,9 @@ Two sides of it, so the boundary is visible rather than argued:
 - **On the line, the exception.** `flat.add("0")  // the retired kind field` - three words telling the next
   reader not to delete a field that looks redundant, on the field itself. Delete the comment and someone
   deletes the line; open this file and they would not have known to look.
-- **Here, the reasoning.** The trap entry below on `start()` in `finishCallback`, with the AOSP internals that
-  make it a trap. The line itself carries two short ones: "Do not start() the callback: done() alone finishes
-  an utterance here", and a pointer to this file - which is the whole pattern. The argument lives here; the
+- **Here, the reasoning.** The trap entry below on `finishCallback`, with the AOSP internals that make it a
+  trap. The line itself carries the short version - "an utterance that produced no audio ends as an error, not
+  as a done" - and a pointer to this file, which is the whole pattern. The argument lives here; the
   warning and the way to the argument live on the line. Some of 2026-12-25's new comments still carry more than
   their line needs; the pass that trims them follows the port, not the other way round.
 
@@ -72,6 +72,20 @@ looks wrong and is not, or what must not be undone.
   `onDone`/`onStop` alone. `isSpeaking()` is unchanged either way, because
   `SynthHandler` holds the item for as long as `onSynthesizeText` waits.
   DELIBERATE DEPARTURE: AutoTTS starts the callback in the engine's `onStart`.
+- **AND `error()` BEFORE `done()` WHEN NOTHING WAS SPOKEN (2026-12-26).** The paragraph above is about a
+  PLAYBACK client, and it is still right for the interrupt: the screen reader's `speak("", ..., null)` asked
+  for nothing, so that branch keeps its bare `done()`. A client that asked for a FILE is a different AOSP
+  class with a different ending: `FileSynthesisCallback.done()` writes the WAV header from `mSampleRateInHz`
+  and `mAudioFormat`, which only `start()` sets, so both are 0 and `AudioFormat.getBytesPerSample(0)` throws
+  `IllegalArgumentException("Bad audio format 0")` BEFORE `dispatchOnSuccess`. The client gets neither
+  `onDone` nor `onError` and waits for ever. That is what the emulator matrix's client column had been
+  reporting as "no callback within 120 s" on all twelve API levels for a week; run 51902738931, API 36, has
+  it in one place - the language refusal at 05:33:57.025 and "Synthesis ended with error: Bad audio format 0"
+  at 05:33:57.032. `finishCallback` now calls `error()` first whenever the callback was never started, so
+  the client is told; the guard `stopsSeen > stopsAtLastEnd` keeps that away from an utterance the client
+  already stopped, because both `FileSynthesisCallback.error` and `PlaybackSynthesisCallback.error` overwrite
+  the STOPPED status and the client would get `onError` for an interrupt it asked for. `start()` is still not
+  added, for the reasons above.
 - **Only the keep-alive starts the callback.** Its `audioAvailable()` refuses
   every buffer of silence without `start()`. The format declared is the format
   of the sound that goes into it: `callbackRate` is the rate of the PCM the
@@ -792,3 +806,48 @@ than a completed native call.
   and reallocs its output buffer per call (lines 327-352) and `bytes_to_cstr` mallocs the input. At one call
   per chunk that is not a latency problem, and reusing the buffers is a change to a native path that nothing
   has measured on a phone - so it waits for a device measurement (ttslatency) rather than for a tidy-up.
+
+---
+
+## Keeps: where hand-writing is the answer, and why
+
+The platform audit of 2026-12-26 listed fifteen places where a library, a generator or a framework call was
+rejected on purpose. A keep nobody recorded is a decision that gets reopened in six months by whoever reads the
+hand-written code as debt, so the reasons live here, under the area they belong to, with the evidence that
+settles them. The six below are the ones the audit named; the rest of the list is still owed by it.
+
+**PiperSplit's protobuf slicing is hand-written and stays so.** Piper's own script cuts a voice into an encoder
+and a decoder with Python's `onnx` package; this does the same cut on the phone, on the model file's own bytes,
+walking each protobuf field in place rather than materialising the graph. Anything it does not expect throws and
+the voice then keeps reading whole, and the cut is checked twice: `PiperEngine.splitVoice` against the whole
+model on the device, `tools/verify/piper` against Piper's script (183 voices, 21,567 pieces identical). A
+protobuf or ONNX library here would build a second copy of a 60 MB model in a phone's memory to answer a question
+that can be answered from the bytes already there.
+
+**The player is hand-written on AudioTrack (`InAppPlayer.kt`).** It plays PCM the app already has and it reports
+its own head position, underrun count, starved windows and write times - the numbers the latency work is read
+from. A media library would play the same bytes and measure none of it, and the measurements are the reason the
+player exists.
+
+**The engine pool is hand-written (`EasyVoiceTtsService.kt`, the pool and its keep-alive).** The platform gives an
+app no way to pool `TextToSpeech` clients, and the pool is what keeps a reader speaking when one engine dies,
+refuses, or is replaced mid-sentence: refusal, retry, recovery and the keep-alive are all in there, each with the
+bug that taught it. It is long because that behaviour is long, not because it is unfinished.
+
+**DownloadManager over WorkManager (`PiperVoices.kt`).** A voice is 60 MB from a network that drops. The system
+downloader resumes from the byte it stopped at, retries by itself, and finishes while this process is dead and
+across a reboot; WorkManager would add a scheduler and its own foreground service and still not resume the
+connection. Its notification is not used (owner, 2026-12-24: it opened the phone's Downloads screen and listed
+every voice), so the app posts the one notification itself.
+
+**DataStore over Room or a native store (`LangStore.kt`).** MEASURED, not assumed: MMKV 2.4.3 ships no
+armeabi-v7a, which this app does; MMKV 1.3.17 costs about +160 KB on arm64 and +125 KB on v7a over DataStore's
+whole 106,036-byte share of the release dex, and carrying both stores for the migration costs more again.
+Nothing gets faster either - settings are read once per process into statics and the speaking path never reads
+the store. The owner's decision (2026-12-16: *"DataStore hi rehne do"*) rests on that measurement.
+
+**ICU over java.time (`EasyVoiceLogger.kt`).** `java.time` is API 26 and minSdk is 24, so one timestamp carried
+core-library desugaring: a 175 KB dex of `j$.time`, 72 KB of the APK, for one line. `android.icu.text` is ICU4J
+inside the framework from API 24, with the same pattern letters and the same text - `tools/verify/logger`
+compares the two logger versions file against file. The same reasoning applies anywhere a newer API would pull
+desugaring in behind it: the platform's own copy is the answer when minSdk 24 is the floor.
