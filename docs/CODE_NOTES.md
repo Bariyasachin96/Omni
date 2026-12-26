@@ -1420,3 +1420,40 @@ started at the device's.
 WHAT MUST NOT HAPPEN: a blanket error() in finishCallback. It would convert every "started by the probe, heard on
 the engine's track" utterance into a failure and fail a screen reader over to another engine for no reason.
 NOT CHASED, AS INSTRUCTED: why the language gate refuses on a fresh install (t0). Only the reporting.
+
+THE THREE FACTS ASKED FOR BEFORE SHAPE (b), READ OUT OF THE CODE ON 2026-12-26 (no code change made).
+
+1. WHERE stopsSeen IS INCREMENTED: in the service's own `onStop()` override, line 3652, inside
+   `synchronized(syncLock)`, in the same monitor entry that sets `isStopped = true; isFlushed = true`,
+   captures `speakingPkg` and `synthesisGeneration`, and notifies the parked synthesis thread. AOSP reaches it
+   synchronously on the reader's binder thread through stopForApp -> current.stop() -> stopImpl(), before the next
+   item's runnable is posted.
+2. IS THE PREVIOUS UTTERANCE'S STOP ALREADY CONSUMED WHEN THE NEXT onSynthesizeText STARTS: yes. The wrapper's
+   `finally` block (line 4305) sets `stopsAtLastEnd = stopsSeen` as the previous utterance RETURNS, with the comment
+   that says it: "Every stop counted so far belonged to this utterance (AOSP had it current until now); one counted
+   after this line arrived between utterances, and the next onSynthesizeText asks whose it was."
+3. THEREFORE IS stoppedBeforeStart EVER TRUE FOR A STOP THAT BELONGS TO THE CURRENT UTTERANCE: no, and it cannot be.
+   `stoppedBeforeStart = stopsSeen != stopsAtLastEnd` is evaluated ONCE at line 4407, inside the same monitor entry
+   that bumps `synthesisGeneration` and clears the flags, and `stopsAtLastEnd` there is the value the PREVIOUS
+   utterance left behind. A stop that arrives for the current utterance lands after that line and does not touch the
+   captured val - it is handled by isStopped/isFlushed, which is a different mechanism and is correct. So a true
+   stoppedBeforeStart always names a stop that landed in the gap between two utterances, and the callback that stop
+   belongs to is the one the PREVIOUS item was given.
+
+WHAT THAT MEANS FOR SHAPE (b): the question the probe asks - "was this callback stopped?" - is asked of the callback
+object the client handed to THIS utterance, about a stop that belonged to the last one. Whether that object is the
+same one AOSP stopped is a fact about the CLIENT, not about us: a client that reuses one SynthesisCallback across
+utterances can hand us an object that is already stopped, and one that makes a new one per speak cannot. Our code
+cannot tell which. That is exactly why starting it "to ask" is the wrong instrument: it CONSUMES the fresh callback
+for a question whose answer does not belong to this utterance. The honest shape (b) is therefore: stop asking the
+callback, and if the gap stop did in fact mark this callback stopped, AOSP's own start() will answer it at the first
+piece of sound - `writeToCallback` already handles a refused start with a line and an error, and `startCallback`
+already returns without starting at an unknown rate.
+THE ONE THING THAT KEEPS SHAPE (b) FROM BEING TRIVIAL, stated so the next pass does not trip on it: the 2026-11-04
+report ("speaking a stopped utterance") is the reason the gap stop is looked at at all, and the guard that came
+before the probe read the unknown as "stopped" and DROPPED every utterance after a late stop with no done(), no
+start() and no error. Shape (b) must not restore that drop; it must speak, and let a genuinely stopped callback
+refuse at start() and be reported as a failure by the path that already exists.
+GATE REQUIRED BEFORE IT LANDS, BOTH HALVES (the parent's): t4 on the four levels shows a failure rather than a
+44-byte success, AND t3/t6 still show done with real audio - the sentence the user heard must still be reported as
+heard. The second half needs a device run; no local harness can show a screen reader's callback being stopped.
