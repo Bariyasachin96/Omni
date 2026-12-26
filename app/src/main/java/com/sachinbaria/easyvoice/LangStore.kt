@@ -301,8 +301,12 @@ object LangStore {
     @JvmStatic var currentVoiceChosen: Boolean = false
     @JvmStatic
     fun loadLanguages(settings: Preferences) {
-        EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "loadLanguages" }
-        replaceAll(parseLanguages(settings))
+        val parsed = parseLanguages(settings)
+        // THE OTHER SILENT WRITER: this replaces the whole list with what the file holds, so it can take the list
+        // back to an earlier state without a word (run 51918838233 lost eng to something between two log lines).
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "loadLanguages: " + parsed.size + " stored, enabled " +
+            parsed.count { !it.disabled } + " of them")
+        replaceAll(parsed)
     }
     // The stored list, parsed and nothing else: loadLanguages puts it in memory,
     // CheckVoiceData only reads it (2026-11-21).
@@ -955,6 +959,25 @@ object LangStore {
         // changed; a flag the user set is read back as it is and never rewritten.
         if (flagsToWrite.isNotEmpty()) write(ctx) { editor ->
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
+        }
+        // WHO REBUILT THE LIST, AND WHAT IT DID TO THE PHONE'S OWN LANGUAGE (2026-12-26). Run 51918838233 enabled eng
+        // at the seed, and five seconds later the entry was off with nothing in the log saying who turned it off. A
+        // rebuild replaces every entry from `storedDisabled ?: true`, so it is the only silent writer of "off" there
+        // is; this line names it, with its inputs and the state it left the device's languages in.
+        run {
+            val dev = HashSet<String>()
+            val dl = android.os.LocaleList.getDefault()
+            for (i in 0 until dl.size()) dev.add(EngineFinder.iso3Of(dl[i]).lowercase())
+            val devState = StringBuilder()
+            for (code in dev) {
+                val held = out.count { it.iso3.equals(code, true) }
+                val on = out.count { it.iso3.equals(code, true) && !it.disabled }
+                if (devState.isNotEmpty()) devState.append(' ')
+                devState.append(code).append(':').append(held).append('/').append(on)
+            }
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "rebuild: voices " + voices.size + ", mode " + modeInt +
+                ", required " + required + ", enabled " + out.count { !it.disabled } + " of " + out.size +
+                ", device held/on [" + devState + "]")
         }
         return out
     }
