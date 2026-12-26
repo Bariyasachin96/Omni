@@ -46,16 +46,42 @@ fi
 # --- Nakdimon, the bytes Nakdimon.kt pins: the address AND the hash are read out
 # of the app's own file, so a model that moves stops this harness instead of
 # testing something the phone does not have.
+SIZE=$(sed -n 's/^    const val SIZE = \([0-9_]*\)L.*/\1/p' "$APP/Nakdimon.kt" | tr -d '_')
 NAKDIMON=$CACHE/nakdimon-$(sed -n 's/^    const val SHA256 = "\([0-9a-f]*\)".*/\1/p' "$APP/Nakdimon.kt").onnx
 if [ ! -s "$NAKDIMON" ]; then
   URL=$(sed -n 's/^    const val URL = "\([^"]*\)".*/\1/p' "$APP/Nakdimon.kt")
   COMMIT=$(sed -n 's/^    const val COMMIT = "\([0-9a-f]*\)".*/\1/p' "$APP/Nakdimon.kt")
   [ -n "$URL" ] && [ -n "$COMMIT" ] || { echo "could not read Nakdimon.URL and Nakdimon.COMMIT out of Nakdimon.kt"; exit 1; }
-  curl -sfL --retry 3 --retry-delay 2 --retry-connrefused --connect-timeout 20 -m 600 -o "$NAKDIMON.tmp" "$URL$COMMIT/src/piper_tts/hebrew/nakdimon.onnx" \
-    || { rm -f "$NAKDIMON.tmp"; echo "could not fetch Nakdimon"; exit 1; }
+  # THE FETCH IS THE ONLY THING HARDENED HERE (2026-12-27, harness compile #551). One aborted download of
+  # this 21.3 MB file failed the compile job while the pin itself answered 200 from outside the runner, and
+  # a red compile job next to a green run job reports a failure that is not one. So: five attempts, each
+  # RESUMING the partial file instead of starting the 21 MB again, and a longer delay between them. What
+  # this does NOT change is what a failure means - a model that cannot be had still stops the harness here,
+  # and a model of the wrong size still fails, before it is allowed anywhere near the cache: a short file
+  # left in the cache would be reused by every later run and fail on the size check forever.
+  attempt=0
+  while [ "$attempt" -lt 4 ]; do
+    attempt=$((attempt + 1))
+    # THE LAST ATTEMPT STARTS FROM ZERO: a server that refuses the resume makes -C - fail immediately, and
+    # four refusals in a row would not be four retries, they would be one error four times.
+    [ "$attempt" -eq 4 ] && rm -f "$NAKDIMON.tmp"
+    # BOUNDED, BECAUSE A HARD FAILURE MUST STAY A FAST FAILURE: --retry-all-errors is what makes a partial
+    # transfer retryable at all, and --retry-max-time is what keeps a 404 from spending the budget on it.
+    # Measured here: a bad URL fails in about half a minute, and a good one finishes in under a second.
+    if curl -sfL -C - --retry 2 --retry-delay 2 --retry-max-time 60 --retry-connrefused --retry-all-errors \
+        --connect-timeout 15 -m 240 -o "$NAKDIMON.tmp" "$URL$COMMIT/src/piper_tts/hebrew/nakdimon.onnx"; then
+      break
+    fi
+    have=0
+    [ -f "$NAKDIMON.tmp" ] && have=$(wc -c < "$NAKDIMON.tmp")
+    echo "Nakdimon fetch attempt $attempt did not finish; $have bytes are here and the next attempt resumes from them"
+    sleep $((attempt * 3))
+  done
+  [ -s "$NAKDIMON.tmp" ] || { echo "could not fetch Nakdimon"; exit 1; }
+  GOT=$(wc -c < "$NAKDIMON.tmp")
+  [ "$GOT" = "$SIZE" ] || { rm -f "$NAKDIMON.tmp"; echo "Nakdimon is $GOT bytes, Nakdimon.kt says $SIZE"; exit 1; }
   mv -f "$NAKDIMON.tmp" "$NAKDIMON"
 fi
-SIZE=$(sed -n 's/^    const val SIZE = \([0-9_]*\)L.*/\1/p' "$APP/Nakdimon.kt" | tr -d '_')
 GOT=$(wc -c < "$NAKDIMON")
 [ "$GOT" = "$SIZE" ] || { echo "Nakdimon is $GOT bytes, Nakdimon.kt says $SIZE"; exit 1; }
 
