@@ -422,7 +422,12 @@ class FakeEngine(val run: Run, val raw: String, val latency: Double) {
         }
         if (mode == TextToSpeech.QUEUE_FLUSH) flush()
         if (text.isEmpty()) return TextToSpeech.SUCCESS
-        val spec = run.sc.utts.flatMap { it.chunks }.first { it.text == text }
+        // A CASE THAT BUILDS ITS OWN UttSpec IS NOT IN sc.utts (2026-12-27). The empty-pool cases register their
+        // spec nowhere, so `first { ... }` threw NoSuchElementException inside this fake and the app's own catch
+        // turned it into -3 - the harness's exception, reported as the app's answer. The stand-in is the shape
+        // the case asked for: one chunk, 400 ms of sound.
+        val spec = run.sc.utts.flatMap { it.chunks }.firstOrNull { it.text == text }
+            ?: ChunkSpec(text, "eng", 0, 400.0)
         val item = Item(client, text, id, client.rate, client.pitch, params?.getFloat("volume", 0f) ?: 0f, client.lang)
         run.attempts.add(Triple(run.curUtt, text, client.lang))
         val tok = token
@@ -708,6 +713,9 @@ class XSvc(val run: Run) : Svc {
         if (System.getenv("EV_NOSINK") == "1") { utter(SynthesisRequest(text, params), cb, spec); return }
         EasyVoiceLogger.sink = { s ->
             if (s.startsWith("endSynthesis #") || s.startsWith("unlockSynthesis")) run.notes.add("$index:$s")
+            // THE EMPTY-POOL HOLD'S OWN LINES (2026-12-26). Recorded for the same reason the two above are: a case
+            // that asserts on a line nobody kept cannot fail when the line stops being written, and would read green.
+            if (s.startsWith("engine wait:")) run.notes.add("$index:$s")
             // kind 3: the interrupt between the chunk's last check and its commit
             // THE ID ARRIVES ON ITS OWN LINE ON ONE OF THE TWO PATHS (2026-12-25). The engine path prints its id inside the
             // speak line ("speak 1: <shape> id=<id> engine=<pkg>"); the in-app Piper path prints the id alone, one line
@@ -780,6 +788,112 @@ fun runOne(sc: Scenario, newCode: Boolean): Run {
         if (++run.steps > 200000) { run.failure = "runaway"; break }
     }
     return run
+}
+
+
+// ---- THE EMPTY POOL: THE FIRST UTTERANCE ON A FRESH INSTALL (2026-12-26) ----
+// The app holds the first utterance while NOTHING is attached, bounded, and then answers -4 (ERROR_SERVICE)
+// rather than a silent -3. Both cases are deterministic and run once, beside the sweep, because the sweep's
+// random scenarios always build a pool.
+//   A  nothing ever attaches: the utterance waits the whole bound and ends with exactly one error, -4, and a
+//      completed callback; both lines name the package and the timeout line carries the elapsed time.
+//   B  an engine attaches inside the bound: the utterance goes on, is told no error at all, and the
+//      "attached after N ms" line names the package with a time under the bound.
+// THE BOUND IS MEASURED ON THE WALL CLOCK, ON PURPOSE. The hold's clock is System.nanoTime() in the app and
+// this harness does not virtualise it (gen.py's only use of nanoTime is `System.nanoTime() < 0` as a
+// dead-code guard in negatives), so case A really costs its thirty seconds. The assertion is therefore
+// "the wait lasted at least 30000 ms", never "the virtual clock advanced 30000": a virtual-clock version
+// would pass whether the hold ran or not, which is the exact failure this harness exists to catch. The
+// case's name carries the 30 s so a slow harness is read as deliberate, not as rot.
+fun emptyPoolCases(): Int {
+    var fails = 0
+    fun check(ok: Boolean, what: String) { if (!ok) { fails++; println("EMPTYPOOL FAIL: " + what) } else println("EMPTYPOOL ok: " + what) }
+    for (attachAfter in listOf(-1L, 200L)) {
+        val label = if (attachAfter < 0) "EMPTYPOOL_BOUND_30S" else "EMPTYPOOL_ATTACH_INSIDE"
+        val sc = Scenario(11)
+        val run = Run(sc, label)
+        LangStore.run = run
+        PiperEngine.sim = PiperSim(run)
+        val svc = NewSvc(run)
+        svcRef = svc
+        svc.enginePool.clear()                       // nothing attached: the fresh install
+        val lang = "eng"
+        val pkg = sc.config[lang] ?: sc.engines[0]
+        val norm = pkg.replace("-", "").replace("_", "")
+        val spec = UttSpec(listOf(ChunkSpec("empty-pool", lang, 0, 400.0)), lang, "")
+        val began = System.nanoTime()
+        if (attachAfter < 0) {
+            svc.startUtt(0, spec)                    // blocks for the whole bound, on this thread
+        } else {
+            val worker = Thread { svc.startUtt(0, spec) }
+            worker.isDaemon = true
+            worker.start()
+            val attach = Thread {
+                try { Thread.sleep(attachAfter) } catch (_: InterruptedException) { return@Thread }
+                val w = svc.EngineWrapper(pkg)
+                w.stopExec.sq = svc.stopQ
+                w.tts = TextToSpeech(run.engines[pkg]!!)
+                w.state = 2
+                svc.enginePool.add(w)
+                // engineSettled() is private in the app; the hold polls under syncLock.wait(50) and re-reads
+                // the pool each time, so adding the wrapper is enough and no notify is needed.
+                synchronized(svc.syncLock) { (svc.syncLock as Object).notifyAll() }
+            }
+            attach.isDaemon = true
+            attach.start()
+            attach.join(attachAfter + 5000)
+            // Pump the events the utterance posts until the worker's own onSynthesizeText returns. The worker
+            // posts as it goes, so this polls rather than draining once: an empty queue means "not posted yet",
+            // not "done", and draining once would read the utterance as having spoken nothing.
+            // DRAIN AFTER THE WORKER RETURNS, NOT ONLY WHILE IT RUNS (2026-12-27). The utterance posts its
+            // chunk's play and done events and returns; a pump that stopped with the worker left them in the
+            // queue, so case B passed on "nothing complained" while plays=0 and dones=0 - a green that heard
+            // nothing. The queue is now drained to empty after the worker is done, and case B asserts the play.
+            var steps = 0
+            val deadline = System.currentTimeMillis() + 15000
+            while (System.currentTimeMillis() < deadline && steps < 50000) {
+                val e = run.q.poll()
+                if (e != null) { run.now = e.t; e.run(); steps++ } else {
+                    if (!worker.isAlive) break
+                    Thread.sleep(5)
+                }
+            }
+            var drain = 0
+            while (drain++ < 20000) { val e = run.q.poll() ?: break; run.now = e.t; e.run(); steps++ }
+            if (worker.isAlive) svc.stopNow()        // it did not finish on its own: release it and say so
+            worker.join(5000)
+        }
+        val elapsedMs = (System.nanoTime() - began) / 1_000_000L
+        val cb = run.callbacks[0]
+        val notes = run.notes.joinToString("\n")
+        val heldLine = notes.contains("engine wait: no client for " + norm + " yet, holding the utterance up to 30000 ms")
+        val wentOn = Regex("engine wait: " + Regex.escape(norm) + " attached after (\\d+) ms, the utterance goes on").find(notes)
+        val timedOut = Regex("engine wait: no client for " + Regex.escape(norm) + " after (\\d+) ms").find(notes)
+        val errors = cb?.errors ?: 0
+        val code = cb?.lastErrorCode ?: 0
+        val dones = cb?.dones ?: 0
+        val plays = run.plays.size
+        println("EMPTYPOOL " + label + ": " + pkg + " elapsed=" + elapsedMs + " ms errors=" + errors + " code=" + code +
+            " dones=" + dones + " plays=" + plays + " heldLine=" + heldLine + " wentOn=" + (wentOn != null) + " timeoutLine=" + (timedOut != null))
+        if (attachAfter < 0) {
+            check(cb != null, label + ": the client's callback exists at all")
+            check(errors == 1 && code == TextToSpeech.ERROR_SERVICE, label + ": exactly one error and it is -4 (ERROR_SERVICE), not -3 and not silence (errors=" + errors + " code=" + code + ")")
+            check(dones >= 1, label + ": the callback was completed, so the client was told something (dones=" + dones + ")")
+            check(elapsedMs >= 30000L, label + ": the hold lasted its bound on the wall clock (elapsed=" + elapsedMs + " ms)")
+            check(heldLine, label + ": the line that says it is holding the utterance names " + norm + " and the 30000 ms bound")
+            check(timedOut != null && (timedOut.groupValues[1].toLongOrNull() ?: 0L) >= 30000L, label + ": the timeout line names " + norm + " and an elapsed figure at or over the bound")
+        } else {
+            check(errors == 0, label + ": the utterance was NOT told an error when an engine arrived inside the bound (errors=" + errors + " code=" + code + ")")
+            // THE GREEN THAT HEARD NOTHING IS NOT A GREEN: a chunk has to reach the engine and the client's
+            // utterance has to complete, or this case proves only that nothing complained.
+            check(plays >= 1, label + ": a chunk was actually handed to the engine and played (plays=" + plays + ")")
+            check(dones >= 1, label + ": the client's utterance completed rather than being left open (dones=" + dones + ")")
+            check(wentOn != null && (wentOn.groupValues[1].toLongOrNull() ?: 30001L) < 30000L, label + ": the line says the engine attached after a time under the bound, and names " + norm)
+            check(timedOut == null, label + ": no timeout line, so the hold released rather than expiring")
+            check(elapsedMs < 30000L, label + ": the utterance went on before the bound (elapsed=" + elapsedMs + " ms)")
+        }
+    }
+    return fails
 }
 
 // audio of utterance 1 still playing after the interrupt and its stop
@@ -1286,10 +1400,11 @@ fun main(args: Array<String>) {
     // A VERDICT, ON ONE LINE, LAST (2026-12-24). This harness printed its measurements and then exited non-zero,
     // so a red run's last line was a measurement and tools/ci/harness-run.sh had nothing to quote: "no HARNESS
     // VERDICT line, so its own reason is not recorded". The numbers above are the evidence; this is the verdict.
-    val red = differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
+    val emptyPoolFails = emptyPoolCases()
+    val red = emptyPoolFails > 0 || differ > 0 || wrongNew > 0 || hangNew > hangOld || newLonger > 0 || startsLater > 0 ||
               cutLaterNew > 0 || startsNew > 0 || heldNew > 0 || raceNewHeard.sum() > 0 || endedEarlyNew > 0
     println("seam portSeam records=" + PortDirect.portRecords + " windowed=" + PortDirect.portWindowed + " fold=" + PortDirect.portFold)
-    println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe differ=$differ wrongNew=$wrongNew " +
+    println("HARNESS VERDICT: " + (if (red) "FAIL" else "PASS") + " speakpipe emptyPoolFails=$emptyPoolFails differ=$differ wrongNew=$wrongNew " +
             "newLonger=$newLonger startsLater=$startsLater startsNew=$startsNew heldNew=$heldNew " +
             "endedEarlyNew=$endedEarlyNew anchorMissed=$anchorMissed")
     if (red) kotlin.system.exitProcess(1)
