@@ -15,9 +15,16 @@
 # skip the COMPILE, and the compile on that Android version is one of the things the test exists to prove. A
 # step that makes a test pass by doing the test's own work is the same defect as a gate that measures nothing.
 #
-# WHERE THE BYTES AND THE SUMS COME FROM: the APK's own assets/piper/espeak-languages.txt.xz, read here with
-# unzip and xz. Never a list kept beside this script - two copies drift, every file then fails its hash check,
-# the app fetches anyway and the step quietly buys nothing.
+# WHERE THE BYTES COME FROM: tools/ci/espeak-data/, IN THE TREE (2026-12-26). This step and the app used to fetch
+# the same files from raw.githubusercontent.com, so one bad network took out the mitigation and the thing it
+# mitigates together: run 51915741319 could not stage the data, the app could not fetch it either, and the language
+# check then refused for a reason that said nothing about the app. That was the third run lost to it. A file in the
+# tree cannot fail. The set is the five files English needs - 364 KB - vendored at the commit the build pins.
+#
+# WHERE THE SUMS COME FROM: the APK's own assets/piper/espeak-languages.txt.xz, read here with unzip and xz, and
+# UNCHANGED by the vendoring. That is what keeps this honest: a vendored file that does not match the catalogue the
+# APK carries fails loudly here, so a stale set cannot silently buy nothing. Never a list kept beside this script -
+# two copies drift, every file then fails its hash check, the app fetches anyway and the step quietly buys nothing.
 #
 # THE PROOF IT LEAVES: one line per file saying the bytes on the DEVICE hash to the catalogue's SHA-256, and a
 # final count. piper-speak.sh then asserts the app logged "espeak fetch" zero times, which is the absence of
@@ -26,6 +33,7 @@ set -u
 
 apk=${1:?the app apk}
 voice_url=${2:?the config.json url of the voice}
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # THE PACKAGE COMES OUT OF THE APK THAT WAS INSTALLED, not a constant here: run-as refuses for a package that is
 # not installed, and a debug variant with an applicationIdSuffix would make every line below fail for a reason
 # that says nothing about the app. aapt2 is on the runner (setup-android); the constant is only a fallback.
@@ -45,7 +53,15 @@ echo "catalogue: $(wc -l < "$tmp/cat.txt") lines, eSpeak NG $version"
 
 # 2. WHICH LANGUAGES: the eSpeak voice the test's voice names, plus English, which every language needs
 #    (PiperEngine.SHARED_LANGUAGE: eSpeak switches per clause, and an English clause without en_dict is empty).
-curl -fsSL "$voice_url" -o "$tmp/voice.json" || fail "the config of the voice did not download: $voice_url"
+# NOT A HARD DEPENDENCY (2026-12-26): this only names which eSpeak voice to stage, and a name the app cannot
+# resolve falls back to English (PiperEngine.languagesFor), which is what the empty file below produces. A network
+# that cannot reach one JSON must not turn a language check into a red that says nothing about the app.
+if curl -fsSL --retry 2 --retry-delay 2 --connect-timeout 15 -m 60 "$voice_url" -o "$tmp/voice.json"; then
+  echo "the voice's config came from $voice_url"
+else
+  echo "::warning::the voice's config did not download ($voice_url); staging English, the app's own fallback"
+  : > "$tmp/voice.json"
+fi
 voice=$(python3 - "$tmp/voice.json" <<'PY'
 import json, sys
 try:
@@ -125,8 +141,13 @@ echo "made through run-as: $mkdirs"
 staged=0
 while IFS=$'\t' read -r code path sha size dest; do
   name=$(basename "$path")
-  url="https://raw.githubusercontent.com/espeak-ng/espeak-ng/$version/$path"
-  curl -fsSL "$url" -o "$tmp/$name" || fail "could not download $url"
+  # OUT OF THE TREE, NOT OFF THE NETWORK. The catalogue check below is unchanged and is what proves the file is the
+  # right one: size and SHA-256 must match what the APK itself says, so a stale set fails here in one line.
+  vendored="$root/tools/ci/espeak-data/$path"
+  if [ ! -f "$vendored" ]; then
+    fail "not vendored: tools/ci/espeak-data/$path (eSpeak $version). The catalogue asks for a file this repo does not carry - add it at the pinned commit, do not put the download back"
+  fi
+  cp "$vendored" "$tmp/$name"
   got_sha=$(sha256sum "$tmp/$name" | cut -d' ' -f1)
   got_size=$(wc -c < "$tmp/$name" | tr -d ' ')
   [ "$got_size" = "$size" ] || fail "$path is $got_size bytes, the catalogue says $size"
