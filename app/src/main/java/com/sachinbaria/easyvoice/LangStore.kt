@@ -70,7 +70,22 @@ class LangEntry(
     var enginePkg: String = enginePkg
         set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }
     var disabled: Boolean = false
-        set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }
+        set(value) {
+            // WHO CLEARS AN ATTACHED ENTRY (2026-12-26). The fresh-install refusal comes down to one entry: on API 36
+            // the list holds 70 entries, the store says eng_disabled=false, the rebuild logged "enabled 1 of 70" -
+            // and the entry the client is refused on reads disabled=true ("entries that disagree with the store: 1 of
+            // 70 [eng(entry=true,store=false)]"). The version moves 0 -> 2 after the rebuild, so exactly one write
+            // goes through an attached entry and it is this setter. Naming its caller ends the guessing: four frames,
+            // at INFO, and only on the false -> true transition of an attached entry, so a screen ticking boxes and
+            // the rebuild's own fresh entries never print.
+            if (value && attached && !field) {
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "disabled set on attached " + iso3 + " by " +
+                    Throwable().stackTrace.drop(1).take(4).joinToString(" < ") {
+                        it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber
+                    })
+            }
+            field = value; if (attached) LangStore.listVersion.incrementAndGet()
+        }
     @JvmField val enginePkgs: java.util.LinkedHashSet<String> = java.util.LinkedHashSet()
 }
 object LangStore {
