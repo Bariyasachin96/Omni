@@ -2743,3 +2743,64 @@ CLOSED THEM.
   language, so every utterance ends on "engine index out of range" or "Language is not supported" before anything
   can be measured. That is the parked fresh-install default-language item, and it comes before any further work on
   the stop path.
+
+FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the catalogue's shape and the voice model,
+97 comment lines out, 36 in, no code line touched.
+- THE INBUILT PIPER VOICES (owner, 2026-11-25: "inbuild hi Rakhna Hai ... ek hi app Mein Sab Kuchh"). THE CATALOGUE
+  SHIPS WITH THE APP (2026-12-23): one asset, piper/voices.json, built from the fp16 manifest - every voice we host as
+  a weight-only float16 file, with the size and sha256 of both files a download fetches. Nothing about the list is read
+  from the network. A voice is two files named after its key (the model and its config, unchanged as Piper published
+  it); its recording is the publisher's own, and the catalogue says where. ON THE PHONE it is files/piper/voices/<key>/,
+  with voice.json written LAST so an unfinished download is never used.
+- ENGINE IS NOT A PACKAGE - this app's id plus ".piper", a name and nothing more - and that is the point: no
+  TextToSpeech client may ever be built for it, because AOSP's initTts falls back to the DEFAULT engine, which is Easy
+  Voice itself. It appears only in the voice rows, and the service speaks it itself. It is derived from
+  BuildConfig.APPLICATION_ID (2026-12-23) rather than typed out: typed by hand it would survive an applicationId change
+  and leave every language set up on Piper pointing at a name the code no longer writes. The exact string must not
+  change - it is stored in users' settings as a language's engine - and PiperVoicesTest pins it.
+- THE CATALOGUE IS OURS (owner, 2026-12-23: "the catalogue should not keep the old one, why would we; we keep ours").
+  tools/verify/voicecatalogue/make.py builds it from tools/verify/ttslatency/fp16-manifest.json: every voice we host as
+  a weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the size and sha256 of both files a download
+  fetches. The old rhasspy catalogue, the third party's collection and the four voices that were pinned here in the
+  source are all gone with it. A voice's key (language_COUNTRY-name-quality) is still the name it is known by
+  everywhere else - its folder, its row, its variant.
+- WHAT AN ENTRY OF OURS ADDS to rhasspy's own shape: the folder its files are in (easyvoice_base), and its recording
+  (easyvoice_preview), kept in the entry so a downloaded voice's marker still knows them. A voice's files' base when
+  its entry carries none is LEGACY_SOURCE - rhasspy's - which is what a marker written before 2026-11-25 carries.
+- THE PHONEME TYPES (read in each voice's .onnx.json, 2026-11-25, and re-read 2026-12-23 against Piper's own
+  phonemizers). Piper has eSpeak NG ("espeak") and codepoints ("text"), and, since piper1-gpl 1.7, one frontend per
+  language for the languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py), "thai" (TLTK,
+  phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and "hebrew" (Nakdimon then Hebrew to IPA,
+  phonemize_hebrew.py). This app has eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize) and, since
+  2026-12-23, pinyin (Pinyin.kt, pinyin4j for the readings). A voice whose config names one of the remaining three -
+  Japanese, Thai, Hebrew - is not offered; a download also reads the config itself, before the model is fetched, for a
+  voice added to the catalogue later.
+- LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG as its phoneme source - "espeak-ng's
+  Lithuanian voice produces good phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s. With that
+  one swap (PiperEngine.phonemize, where the phonemes are made) the two Lithuanian voices speak: measured on the host
+  2026-12-23, eSpeak NG at the pinned commit phonemising "Sveiki, kaip šiandien sekasi?" into lt_LT-ingute-medium's own
+  ids and the model reading those ids gives back "Sveiki, kaip šiandien sekasi?" word for word. What is still eSpeak's
+  own is the pitch accent of about half the words; Piper's dictionary for that is a later step.
+- A FILE'S HASH is whatever its source publishes: MD5 (the two catalogs), SHA-256 (a single voice's model) or git's
+  blob SHA-1 (a single voice's small config, which covers a header and then the content).
+- A VOICE OF SEVERAL SPEAKERS carries each speaker's name and id in its speaker_id_map, by id. Empty for a voice of one
+  speaker.
+- THE RECORDING'S SCHEME TEST IS THE PLATFORM'S (2026-12-24). startsWith("http") accepted "httpfoo" and "http://" as
+  addresses alike; toUri().scheme asks what the string actually is, and only https is an address here. Anything else is
+  a path beside the model, which is what a marker written before 2026-12-23 carries.
+- A FILE'S ADDRESS (url). A path can hold letters outside ASCII (Portuguese's "tugão"), and URL sends a path as it is
+  given: each part is percent-encoded. Uri.Builder DOES THE JOINING AND THE ENCODING (2026-12-23): appendPath encodes a
+  segment exactly as Uri.encode did, and it puts the "/" between segments itself - the hand-written split +
+  joinToString + encode was rebuilding what the platform's own builder builds. It also keeps the base's scheme, host
+  and path apart instead of adding two strings, so a base with a trailing slash or a query cannot run a path together
+  with it. toUri(), NOT Uri.parse (2026-12-23): it is the same conversion - androidx's KTX extension calls Uri.parse and
+  returns what it returns - and it is the documented call for a String, which is what lint asks for when
+  app/build.gradle.kts sets warningsAsErrors.
+- LOCALES. "hi_IN" -> hi_IN. Norwegian's voices are Bokmål (their eSpeak voice is "nb"), so they join Bokmål's row, as
+  Norwegian text does (IsoCodes: no -> nob); Filipino's ("tl_PH") join Filipino's row, "fil", as Android's voices and
+  detected Filipino text do (IsoCodes: tl -> fil).
+- THE CATALOGUE AS READ (parseCatalog): one entry per voice, each saying where its files are and which recording is its
+  own. There is no second source to fall back to and no base to impose: an entry of ours carries both.
+- A KEY IS A PLAIN NAME (plainName). A voice's key is its folder on the phone, and Delete removes a voice's folder
+  whole: a key with a path separator, NUL, "." or ".." - or "#", which splits a variant (keyOf) - makes the entry
+  unusable. Every real key passes ("pt_PT-tugão-medium" included).

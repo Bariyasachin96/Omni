@@ -41,86 +41,46 @@ import okio.buffer
 import org.json.JSONObject
 
 // ==========================================================================
-//  THE INBUILT PIPER VOICES: WHICH EXIST, AND WHICH ARE ON THE PHONE (owner, 2026-11-25:
-//  "inbuild hi Rakhna Hai ... ek hi app Mein Sab Kuchh").
-//  THE CATALOGUE SHIPS WITH THE APP (2026-12-23): one asset, piper/voices.json, built from the
-//  fp16 manifest - every voice we host as a weight-only float16 file, with the size and sha256 of
-//  both files a download fetches. Nothing about the list is read from the network.
-//  A voice is two files named after its key (the model and its config, unchanged as Piper
-//  published it); its recording is the publisher's own, and the catalogue says where. ON THE PHONE
-//  it is files/piper/voices/<key>/, with voice.json written LAST so an unfinished download is never
-//  used.
-//  ENGINE IS NOT A PACKAGE - this app's id plus ".piper", a name and nothing more - and that is
-//  the point: no TextToSpeech client may ever be built for it, because AOSP's initTts falls back
-//  to the DEFAULT engine, which is Easy Voice itself. It appears only in the voice rows, and the
-//  service speaks it itself. The rest: CODE_NOTES, "the inbuilt Piper voices".
+//  THE INBUILT PIPER VOICES: which exist, and which are on the phone. The catalogue is one asset,
+//  piper/voices.json, so the list is never read from the network; a voice is two files under
+//  files/piper/voices/<key>/, with voice.json written LAST so an unfinished download is never used.
+//  ENGINE IS NOT A PACKAGE, and no TextToSpeech client may ever be built for it (see ENGINE).
+//  The rest: CODE_NOTES, "the inbuilt Piper voices".
 // ==========================================================================
 object PiperVoices {
-    // DERIVED FROM THE APP'S OWN ID (2026-12-23). It is still not a package: it is
-    // a NAME in the voice rows, and no TextToSpeech client is ever built for it
-    // (see the header). Typed out by hand it would survive an applicationId change
-    // and leave every language set up on Piper pointing at a name the code no
-    // longer writes, so it is built from the one value that defines the app. The
-    // exact string must not change - it is stored in users' settings as a
-    // language's engine - and PiperVoicesTest pins it.
+    // DERIVED FROM THE APP'S OWN ID, and the exact string must not change: it is stored in users' settings as a
+    // language's engine (PiperVoicesTest pins it). A NAME in the voice rows, never a package - a TextToSpeech
+    // client built for it would find nothing and fall back to the default engine, which is Easy Voice itself.
     val ENGINE: String = BuildConfig.APPLICATION_ID + ".piper"
     const val ENGINE_NAME = "Piper"
 
-    // THE CATALOGUE IS OURS, AND IT SHIPS WITH THE APP (2026-12-23). One asset,
-    // piper/voices.json, built by tools/verify/voicecatalogue/make.py from
-    // tools/verify/ttslatency/fp16-manifest.json: every voice we host as a
-    // weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the
-    // size and sha256 of both files a download fetches. Nothing about the list is
-    // read from the network (owner, 2026-12-23: "the catalogue should not keep the
-    // old one, why would we; we keep ours"): the old rhasspy catalogue, the third
-    // party's collection and the four voices that were pinned here in the source
-    // are all gone with it. A voice's key (language_COUNTRY-name-quality) is still
-    // the name it is known by everywhere else -- its folder, its row, its variant.
+    // The catalogue is ours and ships with the app, built by tools/verify/voicecatalogue/make.py from the fp16
+    // manifest: every voice we host as a weight-only float16 file, with the size and sha256 of both files a
+    // download fetches. Nothing about the list is read from the network. A voice's key is still the name it is
+    // known by everywhere - its folder, its row, its variant.
     private const val ASSET = "piper/voices.json"
     // A voice's files' base when its entry carries none: a marker written before
     // 2026-11-25, when every voice came from rhasspy's catalogue.
     private const val LEGACY_SOURCE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 
-    // What an entry of ours adds to rhasspy's own shape: the folder its files are
-    // in, and its recording -- kept in its entry, so a downloaded voice's marker
-    // still knows them.
+    // What an entry of ours adds to rhasspy's own shape: the folder its files are in, and its recording.
     private const val BASE_KEY = "easyvoice_base"
     private const val PREVIEW_KEY = "easyvoice_preview"
 
-    // Voices whose text is turned into phonemes by something other than eSpeak NG
-    // (read in each voice's .onnx.json, 2026-11-25, and re-read 2026-12-23 against
-    // Piper's own phonemizers). Piper has eSpeak NG ("espeak") and codepoints
-    // ("text"), and, since piper1-gpl 1.7, one frontend per language for the
-    // languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py),
-    // "thai" (TLTK, phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and
-    // "hebrew" (Nakdimon then Hebrew to IPA, phonemize_hebrew.py). This app has
-    // eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize) and, since
-    // 2026-12-23, pinyin (Pinyin.kt, pinyin4j for the readings). A voice whose
-    // config names one of the remaining three -- Japanese, Thai, Hebrew -- is not
-    // offered; a download also reads the config itself, before the model is
-    // fetched, for a voice added to the catalogue later.
-    //
-    // LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG
-    // as its phoneme source -- "espeak-ng's Lithuanian voice produces good
-    // phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s.
-    // With that one swap (PiperEngine.phonemize, where the phonemes are made) the
-    // two Lithuanian voices speak: measured on the host 2026-12-23, eSpeak NG at
-    // the pinned commit phonemising "Sveiki, kaip šiandien sekasi?" into
-    // lt_LT-ingute-medium's own ids and the model reading those ids gives back
-    // "Sveiki, kaip šiandien sekasi?" word for word. What is still eSpeak's own is
-    // the pitch accent of about half the words; Piper's dictionary for that is a
-    // later step.
+    // Voices phonemised by a frontend this app does not have. Piper has eSpeak NG ("espeak"), codepoints
+    // ("text") and, since piper1-gpl 1.7, one frontend per language eSpeak cannot read: Japanese (OpenJTalk),
+    // Thai (TLTK), pinyin (g2pW) and Hebrew (Nakdimon). We have eSpeak NG, pinyin and Lithuanian's substitution,
+    // so a voice whose config names ja, th or he is not offered; a download reads the config itself, before the
+    // model, for a voice added to the catalogue later. LITHUANIAN IS NOT ONE OF THEM: CODE_NOTES, "phoneme types".
     private val OTHER_PHONEMIZER_FAMILIES = setOf("he", "ja", "th")
     // The phoneme types eSpeak NG speaks here: Piper's own two, and Lithuanian's.
     private val SPOKEN_PHONEME_TYPES = setOf("espeak", "text", "lithuanian", "pinyin")
 
-    // Whether this app can phonemise a voice whose config says this (PiperEngine's
-    // guard, and the download's, ask the same question).
+    // Whether this app can phonemise a voice whose config says this: PiperEngine's guard and a download ask it.
     @JvmStatic fun spokenPhonemeType(type: String): Boolean = type in SPOKEN_PHONEME_TYPES
 
-    // A file of a voice: its path in its source, its size, and the hash it is
-    // checked by -- MD5 (the two catalogs), SHA-256 (a single voice's model) or
-    // git's blob SHA-1 (a single voice's small config).
+    // A file of a voice: its path in its source, its size, and the hash it is checked by (MD5, SHA-256, or git's
+    // blob SHA-1 for a single voice's small config).
     class FileInfo(val path: String, val size: Long, val md5: String, val sha256: String = "", val gitSha1: String = "")
 
     class Voice(val key: String, val name: String, val quality: String, val code: String, val family: String,
@@ -130,17 +90,11 @@ object PiperVoices {
         val model: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx") }
         val config: FileInfo? = files.firstOrNull { it.path.endsWith(".onnx.json") }
         val locale: Locale = localeOfCode(code, family)
-        // A recording of the voice its publisher publishes: an absolute address
-        // in the catalogue, a path beside the model in a marker written before
-        // 2026-12-23.
-        // THE SCHEME TEST IS THE PLATFORM'S (2026-12-24). startsWith("http") accepted "httpfoo"
-        // and "http://" as addresses alike; toUri().scheme asks what the string actually is, and
-        // only https is an address here. Anything else is a path beside the model, which is what
-        // a marker written before 2026-12-23 carries.
+        // An absolute https address in the catalogue; a path beside the model in a marker written before
+        // 2026-12-23. The scheme test is the platform's - startsWith("http") accepted "httpfoo" and "http://" alike.
         val previewUrl: String? = previewPath?.let { if (it.toUri().scheme == "https") it else url(it) }
         val downloadSize: Long = (model?.size ?: 0L) + (config?.size ?: 0L)
-        // A voice with several speakers: each speaker's name and id, by id (its
-        // speaker_id_map). Empty for a voice of one speaker.
+        // A voice with several speakers: each speaker's name and id from its speaker_id_map. Empty for one.
         val speakers: List<Pair<String, Long>> = if (numSpeakers <= 1) emptyList() else {
             val map = entry.optJSONObject("speaker_id_map")
             val out = ArrayList<Pair<String, Long>>()
@@ -148,30 +102,19 @@ object PiperVoices {
             while (names != null && names.hasNext()) { val name = names.next(); out.add(name to map.optLong(name, -1L)) }
             out.filter { it.second >= 0 }.sortedBy { it.second }
         }
-        // A file's address. A path can hold letters outside ASCII (Portuguese's
-        // "tugão"), and URL sends a path as it is given: each part is
-        // percent-encoded.
-        //
-        // Uri.Builder DOES THE JOINING AND THE ENCODING (2026-12-23): appendPath
-        // encodes a segment exactly as Uri.encode did, and it puts the "/" between
-        // segments itself -- the hand-written split + joinToString + encode was
-        // rebuilding what the platform's own builder builds. It also keeps the
-        // base's scheme, host and path apart instead of adding two strings, so a
-        // base with a trailing slash or a query cannot run a path together with it.
+        // A file's address: each part percent-encoded by Uri.Builder, which does the joining too. It keeps the
+        // base's scheme, host and path apart instead of adding two strings, so a trailing slash or a query
+        // cannot run a path together with it.
         fun url(path: String): String {
-            // toUri(), NOT Uri.parse (2026-12-23): it is the same conversion - androidx's KTX extension
-            // calls Uri.parse and returns what it returns - and it is the documented call for a String,
-            // which is what lint asks for when app/build.gradle.kts sets warningsAsErrors.
+            // toUri(), NOT Uri.parse: the same conversion, and the call lint asks for with warningsAsErrors on.
             val builder = base.toUri().buildUpon()
             for (part in path.split('/')) if (part.isNotEmpty()) builder.appendPath(part)
             return builder.build().toString()
         }
     }
 
-    // "hi_IN" -> hi_IN. Norwegian's voices are Bokmål (their eSpeak voice is "nb"),
-    // so they join Bokmål's row, as Norwegian text does (IsoCodes: no -> nob);
-    // Filipino's ("tl_PH") join Filipino's row, "fil", as Android's voices and
-    // detected Filipino text do (IsoCodes: tl -> fil).
+    // Norwegian's voices are Bokmål ("nb") and Filipino's are "fil", so they join those rows, as Android's voices
+    // and detected text do (IsoCodes: no -> nob, tl -> fil).
     @JvmStatic fun localeOfCode(code: String, family: String): Locale {
         val parts = code.split('_')
         val language = when {
@@ -184,9 +127,8 @@ object PiperVoices {
 
     // ----- the catalog ----------------------------------------------------
 
-    // THE CATALOGUE, as the asset holds it: one entry per voice, each saying
-    // where its files are and which recording is its own. There is no second
-    // source to fall back to and no base to impose: an entry of ours carries both.
+    // The catalogue as the asset holds it: an entry carries its own base and recording, so there is nothing to
+    // fall back to and no base to impose.
     @JvmStatic fun parseCatalog(text: String): List<Voice> {
         val root = JSONObject(text)
         val out = ArrayList<Voice>(root.length())
@@ -204,11 +146,8 @@ object PiperVoices {
     private fun speakable(voice: Voice): Boolean =
         voice.family !in OTHER_PHONEMIZER_FAMILIES && voice.model != null && voice.config != null
 
-    // A KEY IS A PLAIN NAME. A voice's key is its folder on the phone, the lists
-    // come from the network (rhasspy's, and a third party's collection), and
-    // Delete removes a voice's folder whole: a key with a path separator, NUL,
-    // "." or ".." -- or "#", which splits a variant (keyOf) -- makes the entry
-    // unusable. Every real key passes ("pt_PT-tugão-medium" included).
+    // A KEY IS A PLAIN NAME. It is a folder on the phone and Delete removes the folder whole, so a path separator,
+    // NUL, "." or ".." - or "#", which splits a variant (keyOf) - makes the entry unusable.
     private fun plainName(name: String): Boolean =
         name.isNotEmpty() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == '\u0000' }
 
