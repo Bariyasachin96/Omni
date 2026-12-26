@@ -70,6 +70,13 @@ cd "$ROOT" || exit 2
 #            job: the nightly is the set that may take an hour and is allowed to install what it needs, so it runs
 #            there with the NDK available rather than being dropped. If the nightly's own job does not install the
 #            NDK, that step goes in that workflow, not in this list.
+#   held out oldnewreplay, with its reason (2026-12-26): it needs a JDK 19 OR NEWER and this workflow's
+#            jobs are on 17. It compiles the app's own IsoCodes.kt, which calls Locale.of - the API 36
+#            path - and a 17 cannot compile that, so on a clean runner the harness stops with "no JDK 19
+#            or newer found" and reads as a red about the app. It is NOT unrun: build.yml's build job
+#            runs it on the JDK 21 that job already sets up, after the CLD2 clone it needs. That is the
+#            same shape as registernatives below - held out of the job that cannot build it, named here,
+#            and run by the job that can.
 #   held out registernatives, with its reason (2026-12-24): it reads the app's COMPILED classes from
 #            app/build/intermediates and its native libeasyvoice.so, and its own header says what that means - "only a
 #            Gradle build makes them; build.yml's gate does that". This job builds no app, so on a runner it exits 2
@@ -106,9 +113,9 @@ cd "$ROOT" || exit 2
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew oldnewreplay persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus autottslog awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="registernatives ttslatency voicecatalogue"
+HELD_OUT="oldnewreplay registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;
