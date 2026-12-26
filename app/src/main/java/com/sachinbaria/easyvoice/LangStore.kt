@@ -43,11 +43,8 @@ class SettingsPreload : Initializer<Unit> {
     override fun create(context: Context) {
         EasyVoiceLogger.init(context)
         LangStore.preload(context)
-        // A VOICE WHOSE DOWNLOAD FINISHED IS INSTALLED HERE, not by a screen or the
-        // service (2026-12-24): this runs on every process start, whichever component
-        // started it, so a phone where Easy Voice is not the engine -- no bind, no
-        // service, no screen -- still installs it. Cheap when there is nothing staged:
-        // one directory listing. PiperVoices.reconcile does the rest on its own thread.
+        // A VOICE WHOSE DOWNLOAD FINISHED IS INSTALLED HERE, on every process start, whichever component started it:
+        // a phone where Easy Voice is not the engine - no bind, no service, no screen - still installs it.
         PiperVoices.reconcile(context)
     }
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
@@ -62,18 +59,11 @@ class LangEntry(
     @JvmField var localeTag: String,
     @JvmField var variant: String
 ) {
-    // The three fields the detector's language sets are built from. Writing
-    // any of them moves LangStore.listVersion, so the per-utterance push can
-    // tell "nothing changed" without walking the list (owner, 2026-10-01).
-    // A setter rather than a bump at each call site: the list is edited from
-    // the UI, the scan and the loaders, and a site that forgot would leave the
-    // detector on old sets.
-    //
-    // Only while the entry IS in LangStore.languages (`attached`). A rebuild
-    // fills a fresh list -- disabled from prefs, the engine from the stored
-    // voice -- before replaceAll swaps it in, and those writes bumped the
-    // version on every screen resume although replaceAll then found the
-    // content identical; replaceAll alone decides for an entry it brings in.
+    // The three fields the detector's language sets are built from. Writing any of them moves listVersion, so the
+    // per-utterance push can tell "nothing changed" without walking the list (owner, 2026-10-01) - a setter rather
+    // than a bump at each call site, because the list is edited from the UI, the scan and the loaders.
+    // Only while the entry IS in LangStore.languages: a rebuild fills a fresh list before replaceAll swaps it in, and
+    // those writes bumped the version on every screen resume although replaceAll found the content identical.
     @Volatile @JvmField var attached = false
     var iso3: String = iso3
         set(value) { field = value; if (attached) LangStore.listVersion.incrementAndGet() }
@@ -89,25 +79,12 @@ object LangStore {
     const val SETTINGS_NAME = "easy_voice_settings"
     // files/datastore/easy_voice_scan.preferences_pb: the saved scan, and nothing else.
     const val SCAN_NAME = "easy_voice_scan"
-    // THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()). The
-    // first call in a process reads the file; after that DataStore answers from
-    // memory. The app reads its settings once into the statics and the screens
-    // read on open, so this is never per utterance.
-    //
-    // A READ THAT FAILS IS HANDLED EXACTLY THE WAY THE LIBRARY SAYS, and nothing
-    // more. The DataStore guide: "DataStore reads data from a file, IOExceptions
-    // are thrown when an error occurs while reading data. You can handle these by
-    // using the catch() Flow operator ... and emitting emptyPreferences()" -- any
-    // other exception is rethrown. Without it the exception came out of this
-    // call, and the service's onCreate reads here first, so one failed read was
-    // a TTS service that could not start. (The read is not repeated: the guide
-    // does not, and the next process reads the file afresh.)
-    //
-    // AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`). The statics
-    // were loaded from those defaults; persisting them -- every onPause does --
-    // would put defaults over the user's real settings the moment the file can
-    // be read again. So a process that once could not read keeps its hands off
-    // the file; the next process reads it afresh.
+    // THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()), read once per process - the app reads its
+    // settings into the statics and the screens read on open, so this is never per utterance.
+    // A READ THAT FAILS IS HANDLED EXACTLY THE WAY THE LIBRARY SAYS: catch(), emit emptyPreferences(), rethrow
+    // anything else. Without it one failed read was a TTS service that could not start (onCreate reads here first).
+    // AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`): persisting those defaults would put them over
+    // the user's real settings the moment the file can be read again.
     @Volatile private var readFailed = false
     @JvmStatic
     fun prefs(ctx: Context): Preferences = runBlocking {
@@ -120,23 +97,11 @@ object LangStore {
             }
             .first()
     }
-    // READ AHEAD, OFF THE MAIN THREAD (2026-10-08): the guide's own advice for
-    // code that reads DataStore synchronously -- start the read early and
-    // asynchronously, so the blocking read later is answered from memory.
-    // SettingsPreload (an androidx.startup Initializer) calls this as the
-    // process starts, before the TTS service's onCreate or the first screen, so
-    // opening the file and loading DataStore's and protobuf's classes overlap
-    // with the rest of the start instead of waiting on the main thread. A
-    // failure here is ignored: the synchronous read that follows meets it again
-    // and handles it as above.
-    //
-    // THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19: "Ram mein le jaane
-    // layak"): the last scan's result -- engines, voice rows and every engine's
-    // voices -- is read from the same file here, off the main thread
-    // (EngineFinder.readMemory), and applied on the main thread
-    // (EngineFinder.applyMemory), so the screens and the speaking path have it
-    // before anything reads an engine. See ScanMemory, and ensureLoaded for the
-    // screen that opens before the apply has run.
+    // READ AHEAD, OFF THE MAIN THREAD (2026-10-08): the guide's own advice for a synchronous read - start it early
+    // and asynchronously, so the blocking read later is answered from memory. SettingsPreload (an androidx.startup
+    // Initializer) calls this as the process starts, before the service's onCreate or the first screen.
+    // THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19): the last scan's result is read here off the main thread
+    // (EngineFinder.readMemory) and applied on it (EngineFinder.applyMemory), before anything reads an engine.
     private val preloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @JvmStatic
     fun preload(ctx: Context) {
@@ -153,30 +118,22 @@ object LangStore {
         }
         preloaded = read
         preloads.launch { try { read.await()?.let { EngineFinder.applyMemoryLater(it) } } catch (_: Throwable) {} }
-        // THE ANNOUNCEMENTS CHANNEL, BEFORE THE FIRST ANNOUNCEMENT (2026-12-24): on
-        // this same background thread, so a process start pays nothing for it, and
-        // so the channel is in system Settings from the first run rather than from
-        // the developer's first message. See Announcements.ensureChannel.
+        // THE ANNOUNCEMENTS CHANNEL, BEFORE THE FIRST ANNOUNCEMENT (2026-12-24), on this same background thread: it
+        // is in system Settings from the first run, not from the developer's first message.
         preloads.launch { try { Announcements.ensureChannel(app) } catch (_: Throwable) {} }
-        // THE DOWNLOAD CHANNEL, FOR THE SAME REASON (2026-12-24): a voice's progress is
-        // announced on Easy Voice's own channel now, not the downloader's (see
-        // VoiceDownloadNotice), and a channel first created by a notification keeps
-        // whatever importance it was first created with. Made here, on the same
-        // background thread, so it is in the phone's Settings before the first download.
+        // THE DOWNLOAD CHANNEL, FOR THE SAME REASON (2026-12-24): a channel first created by a notification keeps
+        // whatever importance it was first created with.
         preloads.launch { try { VoiceDownloadNotice.ensureChannel(app) } catch (_: Throwable) {} }
     }
     // This process's read of the saved scan, the one a screen waits for when it
     // opens before the read's apply has run (ensureLoaded). Set once per process
     // by the preload; a screen that finds none starts it.
     @Volatile private var preloaded: Deferred<EngineFinder.Restored?>? = null
-    // THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25). A phone that ran an earlier build
-    // has the scan inside the settings file. Read it there, write it to the scan's own file, and
-    // only THEN remove it from the settings file: the removal is the one write that still pays the
-    // whole ~49 KB, and doing it before the copy lands would lose the scan outright. It is a plain
-    // suspend function over two DataStores so tools/verify/scanblob can drive this exact body
-    // against two real files.
-    //   A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's
-    //   default voice until the scan lands. Accepted, and written here so it is not rediscovered.
+    // THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25): read the scan out of the settings file, write it to
+    // the scan's own file, and only THEN remove it from the settings file - the removal is the one write that still
+    // pays the whole ~49 KB, and doing it before the copy lands would lose the scan outright.
+    // A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's default voice until
+    // the scan lands. Accepted, and written here so it is not rediscovered.
     @JvmStatic
     suspend fun migrateScan(settings: DataStore<Preferences>, scan: DataStore<Preferences>,
                             key: Preferences.Key<String>) {
@@ -193,12 +150,9 @@ object LangStore {
     @JvmStatic
     fun markNotificationChosen(ctx: Context) =
         writeLater(ctx) { it[booleanPreferencesKey(NOTIFICATION_CHOSEN_KEY)] = true }
-    // The scan's result as ScanMemory writes it; queued like every write, and
-    // WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo bhi item mili hai sabhi fix
-    // kar do"): the whole scan as JSON -- every voice of every engine, ~49 KB
-    // for 550 voices -- and its comparison with the last text saved were built on
-    // the main thread at every scan. `build` runs on the queue's own thread and
-    // answers the text to save, or null for "nothing changed".
+    // The scan's result as ScanMemory writes it; WRITTEN ON THE QUEUE (owner, 2026-11-20): the whole scan as JSON
+    // (~49 KB for 550 voices) and its comparison with the last text saved were built on the main thread at every
+    // scan. `build` runs on the queue's own thread and answers the text to save, or null for "nothing changed".
     @JvmStatic
     fun saveScanMemory(ctx: Context, build: () -> String?) {
         if (refusedAfterFailedRead(ctx)) return
@@ -209,12 +163,9 @@ object LangStore {
         }
     }
 
-    // EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the
-    // app made them (DataStore's edit {} is atomic per call; the queue orders the
-    // calls). write() waits for its edit to reach the disk -- the screens' onPause
-    // and the scan, where the next thing may be the process going away;
-    // writeLater() does not -- the speaking path and a switch tap. A failed
-    // write is logged, never thrown into the caller.
+    // EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the app made them. write() waits for its
+    // edit to reach the disk (the screens' onPause and the scan, where the next thing may be the process going away);
+    // writeLater() does not (the speaking path and a switch tap). A failed write is logged, never thrown into the caller.
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1) +
         CoroutineExceptionHandler { _, ex -> EasyVoiceLogger.error(EasyVoiceLogger.TAG, "settings write failed: $ex") })
     @JvmStatic
@@ -242,11 +193,9 @@ object LangStore {
             }
         }
     }
-    // A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24). The refusal is
-    // right - a process that could not read the settings file must not overwrite it - but
-    // it was silent to the person: the screen had already moved the switch and the write
-    // was dropped, so the change was heard to take and was gone after a restart. Once per
-    // process, because every later tap is refused for the same reason.
+    // A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24): the refusal is right - a process that could
+    // not read the settings file must not overwrite it - but it was silent, so the change was heard to take and was
+    // gone after a restart. Once per process, because every later tap is refused for the same reason.
     private fun refusedAfterFailedRead(ctx: Context?): Boolean {
         if (!readFailed) return false
         if (ctx != null) warnWriteRefused(ctx)
@@ -279,21 +228,10 @@ object LangStore {
     // CheckVoiceData only reads it (2026-11-21).
     fun parseLanguages(settings: Preferences): ArrayList<LangEntry> {
         val parsed = ArrayList<LangEntry>()
-        // e0() reads language_0 upward and stops at the FIRST empty key. There
-        // is no cap and no tolerance for a gap, and three things that were here
-        // instead are gone, because none of them is AutoTTS's and two were
-        // doing real damage:
-        //
-        //   while (index < 64)   -- a device with more than 64 scanned
-        //     languages lost every one past the 64th. The service reads this
-        //     list, so engineFor, n.n() and the detect sets all missed them,
-        //     and the next persistLanguages wrote the truncated list back.
-        //   emptyRun < 8         -- reading past the terminator to tolerate a
-        //     gap that persistLanguages never leaves. When the list SHRANK the
-        //     stale keys of the longer one were still there, and this read
-        //     them back in.
-        //   two "keep the previous state" early returns -- e0 always clears and
-        //     replaces, even with nothing parsed.
+        // e0() reads language_0 upward and stops at the FIRST empty key: no cap and no tolerance for a gap, and three
+        // things that were here instead are gone because none of them is AutoTTS's and two were doing real damage -
+        // a 64-language cap that lost every language past it, an emptyRun tolerance that read back the stale keys of a
+        // longer list, and two "keep the previous state" returns (e0 always clears and replaces).
         var index = 0
         while (true) {
             val iso = settings[stringPreferencesKey("language_$index")] ?: ""
@@ -317,11 +255,9 @@ object LangStore {
         }
         return parsed
     }
-    // THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10): the list is BUILT outside
-    // the monitor and only the swap is inside it, so `languages` stays the leaf lock
-    // every order recorded in this project depends on; a bare clear()+addAll() tore
-    // the readers' walk with IndexOutOfBoundsException inside a binder call. Why, and
-    // AutoTTS's shape: docs/CODE_NOTES.md, "the lock on the language list".
+    // THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10): built outside the monitor, only the swap inside it, so
+    // `languages` stays the leaf lock every order here depends on. A bare clear()+addAll() tore the readers' walk
+    // with IndexOutOfBoundsException inside a binder call (CODE_NOTES, "the lock on the language list").
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
         listBuiltFrom = null
@@ -336,12 +272,8 @@ object LangStore {
             index = null
             differs
         }
-        // ONLY WHEN WHAT THE VERSION GUARDS ACTUALLY CHANGED (owner, 2026-10-01).
-        // Every screen resume rebuilds the list from the same scan, and bumping
-        // anyway threw away the service's detect sets and its onGetVoices list
-        // for nothing. Everything keyed on the version is derived from iso3,
-        // the engine package(s) and disabled, in list order -- exactly what
-        // sameDerivedContent compares.
+        // ONLY WHEN WHAT THE VERSION GUARDS ACTUALLY CHANGED (owner, 2026-10-01): every screen resume rebuilds from
+        // the same scan, and bumping anyway threw away the service's detect sets and its onGetVoices list for nothing.
         if (changed) listVersion.incrementAndGet()
     }
     private fun sameDerivedContent(old: List<LangEntry>, fresh: List<LangEntry>): Boolean {
@@ -357,12 +289,9 @@ object LangStore {
     // disabled flag is written (LangEntry's setters). Only ever compared for
     // equality, so a lost race between two writers still leaves it changed.
     @JvmField val listVersion = java.util.concurrent.atomic.AtomicLong()
-    // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN
-    // (owner, 2026-11-20). ONE list in memory, filtered by the screens that show
-    // fewer; rebuilt only when an input changes (the scan object, the mode, the
-    // mode's languages, Google mode's engine, the phone's language), after a WAITING
-    // save. The inputs and what the per-screen rebuild cost: CODE_NOTES, "the list
-    // is built from its inputs".
+    // THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN (owner, 2026-11-20): one list in
+    // memory, filtered by the screens that show fewer, rebuilt only when an input changes (CODE_NOTES, "the list is
+    // built from its inputs").
     private data class ListInputs(
         val voices: List<EngineFinder.ScanVoice>,
         val modeInt: Int,
@@ -386,11 +315,8 @@ object LangStore {
             java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY).toLanguageTag(),
             java.util.Locale.getDefault().toLanguageTag()
         )
-        // Nothing to build from yet: no scan has been applied or restored in this
-        // process (a screen brought back straight after the process was ended,
-        // before the saved scan is read). The list loaded from the stored copy
-        // stays, and nothing is written -- a rebuild here would be an empty list
-        // saved over the stored one.
+        // Nothing to build from yet: no scan has been applied or restored in this process. The list loaded from the
+        // stored copy stays, and nothing is written - a rebuild here would save an empty list over the stored one.
         val nothingKnown = inputs.voices.isEmpty() && EngineFinder.scanState.value.applied == 0
         val built = listBuiltFrom
         if (!nothingKnown && (built == null || built.voices !== inputs.voices || built != inputs)) {
@@ -399,22 +325,13 @@ object LangStore {
             listBuiltFrom = inputs
             persistLanguages(ctx, later = true)
         }
-        // Told every time, as every rebuild told it: a language selected or
-        // disabled since (Languages screen, the configuration menu) changes the
-        // detector's hints, and they reach the native core only here (s0(), see
-        // pushLanguageSets). An unchanged set of hints costs no call. The scan's
-        // own rebuild is told here too, which is AutoTTS's shape (it pushes in
-        // the same block as its post-scan rebuild, NewSettingsActivity:483); the
-        // scan therefore no longer pushes a second time after calling this.
+        // Told every time, as every rebuild told it: a language selected or disabled since changes the detector's
+        // hints, and they reach the native core only here (s0(), see pushLanguageSets). An unchanged set costs no call.
         EasyVoiceTtsService.pushLanguageSets()
     }
-    // What the System voice configuration tab and Voice setup show, in list order:
-    // the selected languages (Google mode: those the built-in engine speaks); in
-    // Dual languages mode the two it reads, English and the dual language. The
-    // index a row has here is the `lang_index` Voice setup is opened with. One
-    // definition for the labels, the engines and the entries, where three walks
-    // used to repeat it. Mode 0 ("none") is not reachable from the screens; it
-    // keeps what its enabled-only list gave.
+    // What the System voice configuration tab and Voice setup show, in list order: the selected languages (Google
+    // mode: those the built-in engine speaks); in Dual languages mode the two it reads. The index a row has here is
+    // the `lang_index` Voice setup is opened with - one definition where three walks used to repeat it.
     @JvmStatic
     fun voiceView(modeInt: Int): List<LangEntry> = synchronized(languages) {
         val builtIn = EngineFinder.builtInEngine
@@ -437,21 +354,11 @@ object LangStore {
     }
     @JvmStatic
     fun voiceEntryAt(modeInt: Int, position: Int): LangEntry? = voiceView(modeInt).getOrNull(position)
-    // THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane
-    // layak ... application ko aur fast"). Every lookup -- a language's engine,
-    // locale, variant and sliders, whether a language is available, the voice a
-    // load wants -- walked the whole list under its monitor, several times per
-    // utterance and two or three times per screen-reader language change. Now
-    // each is a map read: the entries of every language code in list order, the
-    // first position of every code, and the entries set up on every engine.
-    // Built under the same monitor the first time a lookup needs it after the
-    // list was replaced (replaceAll drops it) or a code, engine or disabled flag
-    // was written (listVersion moves; the version is read BEFORE building, so a
-    // write during the build only costs one more build). Every other field --
-    // sliders, locale, variant -- is read from the entry itself, as the walks
-    // read it, so an edit is seen at once. Each lookup keeps its own rule (the
-    // first entry of the code, or the first with a usable engine);
-    // tools/verify/langstore checks every one against the walks it replaced.
+    // THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane layak ... application ko aur fast"):
+    // every lookup walked the whole list under its monitor, several times per utterance. Now each is a map read, built
+    // under the same monitor the first time a lookup needs it after the list was replaced or a code, engine or
+    // disabled flag was written (listVersion, read BEFORE building). Every other field is read from the entry itself,
+    // so an edit is seen at once. tools/verify/langstore checks every lookup against the walk it replaced.
     private class Index(@JvmField val version: Long, @JvmField val byIso3: HashMap<String, ArrayList<LangEntry>>, @JvmField val firstAt: HashMap<String, Int>, @JvmField val byEngine: HashMap<String, ArrayList<LangEntry>>)
     // Guarded by `languages`, like the list it describes.
     private var index: Index? = null
