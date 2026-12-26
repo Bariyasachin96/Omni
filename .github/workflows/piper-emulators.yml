@@ -619,6 +619,23 @@ jobs:
                   g("service_platform_wav"), note,
               ]) + " |")
 
+          # THE CELLS, IN THE ANNOTATION BLOCK, ONE LINE PER LEVEL (2026-12-26). The table above goes to the run
+          # summary, which needs a signed-in session to read, so the only public surface was the summary line
+          # "N API level(s) did not speak": a verdict with nothing under it. That is the same defect as a check
+          # that fails without naming what it checked, and it is why the four 44-byte rows and the eight error -1
+          # rows could not be told apart from outside. These notices carry the CELLS and not a verdict - level, what
+          # a client got from our engine, whether onStart fired, what the file was, what a client got from the
+          # platform's own engine, and what a fresh install did - so a reader can disagree with the verdict above.
+          for r in rows:
+              api = r.get("api")
+              def cell(key):
+                  value = r.get(key, "")
+                  return "?" if value is None or value == "" else str(value)
+              print("::notice::API " + str(api) + ": client=" + cell("service_wav") +
+                    " | onStart=" + cell("service_started") + " | file=" + cell("service_file") +
+                    " | refused=" + cell("service_refused_error") + " | platform=" +
+                    cell("service_platform_wav") + " | fresh=" + cell("fresh_error") + " " + cell("fresh_file"))
+
           passed = [r for r in rows if r.get("verdict") == "pass"]
           failed = [r for r in rows if r.get("verdict") != "pass"]
           summary = "\n".join(lines)
