@@ -79,28 +79,16 @@ private fun publish(mode: String, triple: IntArray, sm: Boolean, detect: Boolean
 // decision with a reason, which is why the reason is a field and not a comment.
 private class Departure(val name: String, val expected: Int, val reason: String)
 
-private val DEPARTURES = listOf(
-    Departure("f3-names-what-the-fallback-named", 404,
-        "the windowed detector answers where the recording said UNKNOWN, and the language it names " +
-        "is the one the recording's OWN fallback named first - the phone speaks what it would have " +
-        "spoken, by a different route"),
-    Departure("f3-unknown-to-another-language", 12,
-        "the windowed detector answers where the recording said UNKNOWN and names a DIFFERENT " +
-        "language from the recording's first span (port hi, recording en first). OPEN: counted, not excused"),
-    Departure("f4-recording-answers-arabic-for-a-text-with-none", 6,
-        "the recording answers ar for a text that begins with a BOM and contains no Arabic " +
-        "(BOM+digits+Hello -> en, BOM+emoji+digits+Devanagari -> hi). The port is right: this is the " +
-        "one family where the corpus is WRONG rather than different"),
-    Departure("f4-recording-answers-a-code-the-set-cannot-use", 8,
-        "the recording answers zh-Hant, or ja for kanji and digits; the port answers a plain " +
-        "language from the enabled set, which is the only shape a three-letter engine set can use"),
-    Departure("f4-mixed-script-recording-names-the-latin-part", 70,
-        "mixed Latin and Devanagari/Gujarati text where the recording names the Latin part and the " +
-        "port names the other script. OPEN: counted, not excused"),
-    Departure("f4-sibling-languages-on-a-shared-script", 6,
-        "hi->mr, ur->ar, fa->ar: two languages of one script, where the recording and the port " +
-        "choose differently. OPEN: counted, not excused"),
-)
+// THE LIST IS EMPTY, AND THAT IS THE MEASUREMENT (2026-12-26). The corpus was re-recorded in the
+// state the app is actually in - the iso map published, which the first recording never did - and
+// against it this reader compares 115,104 answers and finds NONE that differ: P 0, Q 0, A-windowed
+// 0, A-fold 0. So there is nothing to excuse, and the six families that stood here were the
+// recording's, not the port's (tools/verify/oldnewreplay/DECISIONS.md tells that story).
+//
+// THE MECHANISM STAYS BECAUSE IT IS THE PART THAT CAN FAIL. A difference today belongs to no family,
+// so it fails BY NAME and the run goes red: naming it is then a decision with a reason and a count,
+// taken deliberately, not a number edited to make a red go away.
+private val DEPARTURES = listOf<Departure>()
 
 fun main(args: Array<String>) {
     // THE DETECTOR IS A HARD REQUIREMENT, CHECKED BEFORE ANY CASE. The port reaches CLD2 through
