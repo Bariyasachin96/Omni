@@ -2001,3 +2001,22 @@ all five are here in full.
 - 5. The one shape that DOES put the role on the focused node for every reader is clearing the node and declaring
   role, state and click again by hand. That was shipped as `evControl` on 2026-09-04 and removed on 2026-09-29,
   because the owner wants those three from the components, not written by us.
+
+TWENTY-SIXTH SLICE (2026-12-26): the EvButton block in `ComposeTheme.kt`, 27 comment lines out, 12 in, no code line
+touched.
+- EvButton: ONE button type, used everywhere there is a button. Owner, 2026-09-04: "jo action button diye gaye hain ...
+  vah sahi tarike se jo bhi screen reader agar main use kar raha hun, vah achhe se read kar rahe hain ... yah jo button
+  wale system hai jahan par bhi buttons hai to us type ke buttons laga dene chahie taki har screen reader achhe se
+  read kare."
+- So there is exactly one of them. Every button in the app goes through this function, which means the accessible name,
+  the role, the disabled state and the icon placement are decided in ONE place and cannot drift apart screen by screen
+  - which is what had happened: eleven call sites each repeating `.semantics { contentDescription = ... }` and each
+  silencing its own label with `clearAndSetSemantics`.
+- It is a Material3 Button or OutlinedButton and nothing else. The Button itself declares the role, the click action
+  and the disabled state; the only thing added here is the NAME on the focused node (INVARIANTS #7), with the label
+  Text silenced so it is not read twice.
+- `outlined = true` is the Material emphasis ladder, not decoration: the spec orders the styles elevated > filled >
+  filled tonal > outlined > text, so a screen with two actions uses filled for the one it wants pressed and outlined
+  for the other. `iconRes` is placed LEADING and through the icon slot, which is where the spec puts it ("They should
+  be placed on the leading side of the button, before the label text"), and it carries no description of its own
+  because the label beside it already names the action.
