@@ -231,6 +231,12 @@ if [ "$repeats" -ne 0 ]; then
       echo 'App/test reset or log clear failed; no fresh sample taken' >> "$sample.reset"
     fi
   done
+  # WHAT ONE SAMPLE IS, AND WHAT IT IS NOT. pm clear starts the app from nothing, but the
+  # emulator and the wrapped engine have been up since the suite began, so a sample is a
+  # fresh app START and not a fresh system BOOT: engine state that outlives the app can
+  # carry across samples. Said in the annotations, where a reader of the run meets the
+  # count, because five samples read as five cold boots would over-read the spread.
+  echo "::notice::API $api: the t0 repeat series is $repeats fresh app starts (package data cleared before each) on one already-booted emulator, not fresh system boots -- the wrapped engine's own state persists across samples"
   python3 - "$out" "$repeats" <<'REPEATS'
 import collections, json, pathlib, re, sys
 out, count = pathlib.Path(sys.argv[1]), int(sys.argv[2])
@@ -264,9 +270,15 @@ print(f"t0 fresh-app repeats: {report['passed']}/{count} passed; " + "; ".join(f
 sys.exit(0 if report["passed"] == count else 1)
 REPEATS
   repeat_status=$?
-  { echo "### API $api: t0 repeat spread"; echo '```'; cat "$out/spread.json"; echo '```'; } >> "$summary"
+  {
+    echo "### API $api: t0 repeat spread"
+    echo "scope: fresh app starts on one already-booted emulator, not fresh system boots -- the wrapped engine's state persists across samples"
+    echo '```'
+    cat "$out/spread.json"
+    echo '```'
+  } >> "$summary"
   if [ "$repeat_status" -ne 0 ]; then
-    echo "::error::t0 repeat series failed or did not measure every sample on API $api; see the repeat spread and sample logs"
+    echo "::error::t0 repeat series failed or did not measure every sample on API $api; each sample is a fresh app start on one already-booted emulator, not a fresh system boot; see the repeat spread and sample logs"
     if [ "$status" -eq 0 ]; then status=1; fi
     echo "$status" > "exit-api$api.txt"
   fi
