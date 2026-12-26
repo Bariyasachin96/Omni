@@ -188,8 +188,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           # cache-disabled STAYS TRUE, for the reason build.yml records: setup-gradle
-          # writes its cache only on the default branch, so a cache here would never
-          # be written and never be found. Do not "fix" this into a cache.
+          # writes its cache only on the default branch, so its cache here would never
+          # be written and never be found. That reason does not apply to the
+          # actions/cache step above, which works on any branch and is where the
+          # dependency store is kept.
           cache-disabled: true
 
       # THE QUESTION THIS JOB EXISTS FOR: does the Kotlin compile. These are the tasks
