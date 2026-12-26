@@ -4365,6 +4365,52 @@ THE TRACE PAIRS AND LINT'S UnclosedTrace, 2026-12-26 - WHAT WAS TRIED AND WHAT S
   extract that body so the section wraps a single call with no return between the pair; if the finally ever stops
   being unconditional, the suppression is a lie and goes with it.
 
+MAIN ACTIVITY SLICE (2026-12-26): MainActivity.kt: the swipe distance, the mode button, the title, the overflow menu
+and the page, 70 comment lines out, 37 in, no code line touched.
+- How far a horizontal drag must travel before it counts as a tab swipe. RESTORED 2026-09-17 at the owner's request --
+  "ye swiping wala aapne hataya hai, vah fir se laga do yaar, tab jo hai vah swipe nahi ho rahi hai". It was removed
+  earlier the same day on their instruction that navigation is TalkBack's job; they have tried it without and want the
+  gesture back. Stated in DP and converted with LocalDensity at the point of use, because a draggable reports RAW
+  PIXELS and a raw-pixel constant is a different physical distance on every phone (the old 150f was about 50dp on an
+  xhdpi screen and 37dp on xxhdpi). 48dp is Material's own minimum touch target, comfortably past the ~8dp touch slop
+  `draggable` has already absorbed. Voice setup's swipe uses the same distance (owner, 2026-10-29), so one flick means
+  the same.
+- The selected mode's settings, in the corner rather than on the selected radio's own row, where the control moved
+  down the list every time the mode changed. The VISIBLE label is the short "Settings" while the ACCESSIBLE name is
+  the whole "<Mode> settings" - WCAG 2.5.3 asks the name to CONTAIN the visible label, which it does, and the visible
+  label stays short because an extended FAB is one line. A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner,
+  2026-09-09), and the test is derived from the same list ModesScreen walks, so a mode unhidden there cannot leave
+  this button behind. What it costs: Google mode's "Select preferred language" is unreachable while google is in force
+  - the owner's standing decision. The WCAG history and the 29-character figure: CODE_NOTES, "the mode button".
+- THE APP'S NAME IS THE ACCENT ON THE PAGE NOW, NOT A FILLED BAR (owner, 2026-09-17: "Style the 'Easy Voice' title
+  with large font, bold weight, and the light purple accent color with no background bar"). headlineSmall is
+  Material's 24sp role -- the bar's own default is titleLarge at 22sp -- with Bold on top of it, and the colour is the
+  scheme's `primary`, PaletteTokens.Primary80 #D0BCFF. Against the pitch-black page that measures 12.32:1, where the
+  filled bar's white-on-#6750A4 was 6.44:1, so this is the more legible of the two as well as the quieter one.
+  `fontWeight` is passed as its own argument rather than through `style.copy(...)`: Text takes it directly and it is
+  one fewer TextStyle allocation per composition.
+- MORE OPTIONS: the two buttons that NAVIGATE (owner, 2026-09-17). "About Easy Voice" and "TTS Settings" used to sit
+  at the top of the Advanced tab, where they were the only two controls that opened another screen instead of changing
+  a setting -- and a blind user had to swipe to the third tab and past its whole column to reach either. In the bar
+  they are two stops from anywhere in the app, on every tab. THE SHAPE IS THE ONE THE CONFIGURATION ROW ALREADY USES,
+  and it is copied rather than reinvented so the two menus behave identically: a Box so the menu anchors to the
+  button, an IconButton named with a plain `semantics {}` block, and each item named the same way (INVARIANTS #7). The
+  click is the item's own. The IconButton's `Icon(contentDescription = null)` adds no semantics modifier at all, so
+  the button has no semantics children, the delegate's `replacedChildren.isEmpty()` gate passes by itself and
+  `android.widget.Button` lands on the focused node on its own. NO `listItem` ON THE TWO ITEMS, for the reason written
+  out at the Configuration menu: nothing here publishes a CollectionInfo, and the delegate writes an item index with
+  no cross-check, so half a declaration hands a reader a position out of a collection whose size it was never told.
+- A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a scroll container, and the Compose delegate
+  makes every scroll container auto-scrollable for TalkBack - so reading past the last row jumped to the next tab and
+  reading back past the first jumped to the previous one. Setting userScrollEnabled = false removes that action and
+  also pageLeft/pageRight and the two-finger swipe. A Box publishes no scroll semantics at all, so the page is a
+  boundary; draggable adds none either (unlike scrollable) and still sees the swipe. THE SWIPE IS BACK (owner,
+  2026-09-17): it was removed the same day as "navigation is TalkBack's job", tried without, and wanted back. The tabs
+  remain real role-Tab controls, so this is an ADDITIONAL way to move. CODE_NOTES, "a Box, not a pager".
+- ==========================================================================
+  ==========================================================================
+- ==========================================================================
+  ==========================================================================
 THE SELFTEST COMMITTED TO THE BRANCH IT WAS TESTING, 2026-12-26 - AND WHAT STOPS IT.
 - Commit **0257b7c2 on landing/fixedSlots is patch 296 under the message "selftest base"**: that message is the
   harness's own base commit, not a mistake in the patch. The patch content in it is correct and complete (one file,

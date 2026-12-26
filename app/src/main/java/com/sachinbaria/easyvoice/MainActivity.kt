@@ -75,14 +75,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
-// How far a horizontal drag must travel before it counts as a tab swipe.
-// RESTORED 2026-09-17 at the owner's request -- "ye swiping wala aapne hataya hai, vah fir se laga do yaar, tab jo
-// hai vah swipe nahi ho rahi hai". It was removed earlier the same day on their instruction that navigation is
-// TalkBack's job; they have tried it without and want the gesture back.
-// Stated in DP and converted with LocalDensity at the point of use, because a draggable reports RAW PIXELS and a
-// raw-pixel constant is a different physical distance on every phone (the old 150f was about 50dp on an xhdpi screen
-// and 37dp on xxhdpi). 48dp is Material's own minimum touch target, comfortably past the ~8dp touch slop `draggable`
-// has already absorbed. Voice setup's swipe uses the same distance (owner, 2026-10-29), so one flick means the same.
+// How far a horizontal drag must travel before it counts as a tab swipe. RESTORED 2026-09-17 at the owner's request,
+// after being removed the same day on their instruction that navigation is TalkBack's job - they tried it without and
+// wanted the gesture back. Stated in DP and converted with LocalDensity at the point of use, because a draggable
+// reports RAW PIXELS and a raw-pixel constant is a different distance on every phone (the old 150f was 50dp on xhdpi,
+// 37dp on xxhdpi). 48dp is Material's own minimum touch target, past the ~8dp touch slop. Voice setup uses the same.
 val SWIPE_THRESHOLD = 48.dp
 class MainActivity : EvActivity() {
     // THIS SCREEN SCANS NOTHING (owner, 2026-11-19: "jitni bhi double double scanning Jagah Jagah per ho rahi na vah
@@ -313,13 +310,11 @@ fun MainScreen(
     Scaffold(
         floatingActionButton = {
             // The selected mode's settings, in the corner rather than on the selected radio's own row, where the control
-            // moved down the list every time the mode changed. The VISIBLE label is the short "Settings" while the
-            // ACCESSIBLE name is the whole "<Mode> settings" - WCAG 2.5.3 asks the name to CONTAIN the visible label,
-            // which it does, and the visible label stays short because an extended FAB is one line.
-            // A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09), and the test is derived from the same
-            // list ModesScreen walks, so a mode unhidden there cannot leave this button behind. What it costs: Google
-            // mode's "Select preferred language" is unreachable while google is in force - the owner's standing
-            // decision. The WCAG history and the 29-character figure: CODE_NOTES, "the mode button".
+            // moved down the list every time the mode changed. The VISIBLE label is the short "Settings" and the
+            // ACCESSIBLE name the whole "<Mode> settings" - WCAG 2.5.3 asks the name to CONTAIN the visible label.
+            // A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09), and the test comes from the same list
+            // ModesScreen walks. What it costs: Google mode's "Select preferred language" is unreachable while google
+            // is in force. The WCAG history and the 29-character figure: CODE_NOTES, "the mode button".
             if (!scanning && currentPage == 0 && readingMode !in HIDDEN_MODES) {
                 val modeTitleRes = modeRowSpecs.firstOrNull { it.first == readingMode }?.second
                 val settingsName =
@@ -371,21 +366,12 @@ fun MainScreen(
             // window pays to keep two screens reachable. Google's worked example and 480dp: CODE_NOTES, "the bar is
             // always composed".
             TopAppBar(
-                // THE APP'S NAME IS THE ACCENT ON THE PAGE NOW, NOT A FILLED BAR
-                // (owner, 2026-09-17: "Style the 'Easy Voice' title with large
-                // font, bold weight, and the light purple accent color with no
-                // background bar").
-                //
-                // headlineSmall is Material's 24sp role -- the bar's own default
-                // is titleLarge at 22sp -- with Bold on top of it, and the colour
-                // is the scheme's `primary`, PaletteTokens.Primary80 #D0BCFF.
-                // Against the pitch-black page that measures 12.32:1, where the
-                // filled bar's white-on-#6750A4 was 6.44:1, so this is the more
-                // legible of the two as well as the quieter one.
-                //
-                // `fontWeight` is passed as its own argument rather than through
-                // `style.copy(...)`: Text takes it directly and it is one fewer
-                // TextStyle allocation per composition.
+                // THE APP'S NAME IS THE ACCENT ON THE PAGE NOW, NOT A FILLED BAR (owner, 2026-09-17). headlineSmall is
+                // Material's 24sp role - the bar's own default is titleLarge at 22sp - with Bold on top, and the colour
+                // is the scheme's `primary`, PaletteTokens.Primary80 #D0BCFF: 12.32:1 against the pitch-black page,
+                // where the filled bar's white-on-#6750A4 was 6.44:1, so this is the more legible of the two as well as
+                // the quieter. `fontWeight` is passed as its own argument rather than through `style.copy(...)`: Text
+                // takes it directly and it is one fewer TextStyle allocation per composition.
                 title = {
                     Text(
                         stringResource(R.string.app_name),
@@ -403,33 +389,18 @@ fun MainScreen(
                         )
                     }
                 },
-                // MORE OPTIONS: the two buttons that NAVIGATE (owner, 2026-09-17).
-                //
-                // "About Easy Voice" and "TTS Settings" used to sit at the top of
-                // the Advanced tab, where they were the only two controls that
-                // opened another screen instead of changing a setting -- and a
-                // blind user had to swipe to the third tab and past its whole
-                // column to reach either. In the bar they are two stops from
-                // anywhere in the app, on every tab.
-                //
-                // THE SHAPE IS THE ONE THE CONFIGURATION ROW ALREADY USES, and it
-                // is copied rather than reinvented so the two menus behave
-                // identically: a Box so the menu anchors to the button, an
-                // IconButton named with a plain `semantics {}` block, and each
-                // item named the same way (INVARIANTS #7). The click is the
-                // item's own.
-                //
-                // The IconButton's `Icon(contentDescription = null)` adds no
-                // semantics modifier at all, so the button has no semantics
-                // children, the delegate's `replacedChildren.isEmpty()` gate
-                // passes by itself and `android.widget.Button` lands on the
-                // focused node on its own.
-                //
-                // NO `listItem` ON THE TWO ITEMS, for the reason written out at
-                // the Configuration menu: nothing here publishes a CollectionInfo,
-                // and the delegate writes an item index with no cross-check, so
-                // half a declaration hands a reader a position out of a collection
-                // whose size it was never told.
+                // MORE OPTIONS: the two buttons that NAVIGATE (owner, 2026-09-17). "About Easy Voice" and "TTS
+                // Settings" used to sit at the top of the Advanced tab, where they were the only two controls that
+                // opened another screen instead of changing a setting, and a blind user had to swipe to the third tab
+                // and past its whole column to reach either. In the bar they are two stops from anywhere in the app.
+                // THE SHAPE IS THE ONE THE CONFIGURATION ROW ALREADY USES, copied rather than reinvented so the two
+                // menus behave identically: a Box so the menu anchors to the button, an IconButton named with a plain
+                // `semantics {}` block, and each item named the same way (INVARIANTS #7). The click is the item's own.
+                // The IconButton's `Icon(contentDescription = null)` adds no semantics modifier, so the button has no
+                // semantics children and `android.widget.Button` lands on the focused node by itself.
+                // NO `listItem` ON THE TWO ITEMS, for the reason written at the Configuration menu: nothing here
+                // publishes a CollectionInfo, and the delegate writes an item index with no cross-check, so half a
+                // declaration hands a reader a position out of a collection whose size it was never told.
                 actions = {
                     // NOT DRAWN DURING THE SCAN (owner, 2026-09-17). They are right, and it is the rule the rest of this
                     // screen already follows: the tab row is `if (!scanning)` and so are both FABs. The scan screen is
@@ -566,12 +537,10 @@ fun MainScreen(
             ) {
                 // A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a scroll container, and the
                 // Compose delegate makes every scroll container auto-scrollable for TalkBack - so reading past the last
-                // row jumped to the next tab and reading back past the first jumped to the previous one. Setting
-                // userScrollEnabled = false removes that action and also pageLeft/pageRight and the two-finger swipe.
-                // A Box publishes no scroll semantics at all, so the page is a boundary; draggable adds none either
-                // (unlike scrollable) and still sees the swipe. THE SWIPE IS BACK (owner, 2026-09-17): it was removed
-                // the same day as "navigation is TalkBack's job", tried without, and wanted back. The tabs remain real
-                // role-Tab controls, so this is an ADDITIONAL way to move. CODE_NOTES, "a Box, not a pager".
+                // row jumped to the next tab and reading back past the first jumped to the previous one. A Box
+                // publishes no scroll semantics, so the page is a boundary; draggable adds none either (unlike
+                // scrollable) and still sees the swipe. THE SWIPE IS BACK (owner, 2026-09-17): tried without, and
+                // wanted back. CODE_NOTES, "a Box, not a pager".
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -658,7 +627,6 @@ fun FabLabel(iconRes: Int, label: String) {
 }
 
 // ==========================================================================
-// ==========================================================================
 //  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03; four tabs since 2026-12-08): material3's Tab as material3 builds
 //  it, with two things from the library changed, both read at the source. The label is a Text with Compose's own
 //  auto-size, because material3's text slot pads the label 16dp each side and leaves 40-50dp of a phone's fifth - and
@@ -699,7 +667,6 @@ private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: ()
     }
 }
 
-// ==========================================================================
 // ==========================================================================
 //  THE TAB LABEL'S SIZE: Compose's own text auto-size, whole words only.
 //  TextAutoSize.StepBased (foundation 1.13.1, TextAutoSize.kt) finds the biggest size at which the text stays inside
