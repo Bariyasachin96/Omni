@@ -1,3 +1,54 @@
+# THE FIRST SOUND WAITS FOR 512 ms OF AUDIO IT DOES NOT NEED, AND NOW IT DOES NOT (2026-12-26)
+
+Piper's first decoder chunk is 32 latent frames -- 8,192 samples, **512 ms of sound at 16 kHz** -- and nothing is
+played until all of it is made. That is a chunk-size decision, not a timing constant, and it is the one part of the
+warm path that was still a constant: phonemes 1-13 ms, encoder 20-63 ms, first chunk 48-139 ms on the emulator.
+
+**Where the 512 ms actually goes, measured on the real voice** (`en_US-amy-low`'s fp16 file, the one the catalogue
+installs; ONNX Runtime 1.23 on a desktop x86_64 JVM, one thread, the app's own session options): the decoder costs
+**about 0.5 ms per frame-unit** -- a frame-unit being one latent frame of the chunk plus the 16-frame context on each
+side it re-decodes -- so 32 frames cost **24.7 ms** of decoding before anything is heard and 8 frames cost **11.5 ms**.
+A label's piece is 33 frames, so its first chunk is the whole piece (16.2 ms); a 153-frame piece costs 24.7 ms.
+
+**A fixed smaller first chunk is not free, and this is the measured price.** The 512 ms is the runway the next chunk is
+made in. `tools/verify/streamsched` with `STREAM_FIRST_CHUNK_FRAMES` set to 8: a gap in 38 of 40 requests at r = 0.2,
+40 of 40 at r = 0.3, against **none** at 32. So the size is not a constant to be tuned; it is the smallest chunk that
+this voice's own measured decoder can pay for.
+
+**What changed.** `StreamClock` remembers the slowest decoder speed a voice has shown (`Loaded.secondsPerFrame`, taken
+from the same `secondsPerFrame` the scheduler already measures on every chunk), and `firstFrames` returns the smallest
+of 8, 16, 24 whose piece, played through on paper at that speed with `outcome()` -- the same account the scheduler
+already keeps -- leaves no more gaps and no more silence than libpiper's 32 would. Until a speed is measured (a
+voice's first request) and for every voice too slow to be free, it is libpiper's 32, unchanged. Nothing else in the
+rule moved: `laterFrames` is the old body verbatim, and the cold pass of the harness proves it (below).
+
+**The numbers, before and after:**
+
+| | before | after |
+| --- | --- | --- |
+| first chunk, 48 frame-units (real model, 1 thread) | 24.7 ms | 11.5 ms with 8 frames |
+| first chunk, a 33-frame label (real model) | 16.2 ms | 11.5 ms |
+| simulation, 6,800 requests | first sound = libpiper's | 0 later, 1,271 earlier, mean 95 ms, most 518 ms |
+| simulation, gaps / silence | 163,463 / 42,268 s | 7,011 / 7,272 s (the scheduler's own change, unchanged by this) |
+| cold pass (no measured speed), 3,400 requests vs the tree before this change | -- | **0 differ**, chunk for chunk, every speed |
+
+**How it was measured, and what it is not.** The decode times are the real encoder/decoder split of the real voice
+(the same cut `PiperSplit` makes, `z` = `/Mul_7_output_0`) run through ONNX Runtime on a desktop JVM with the app's
+session options -- NOT a phone and not the emulator, so they are the shape and the ratio, not the phone's
+milliseconds. The gap and first-sound figures are `tools/verify/streamsched`, whose ref is libpiper's rule. The device
+number is still `tools/verify/ttslatency` on an emulator, which this change needs run to be confirmed on the emulator
+and then on the owner's phone.
+
+**Also measured, and NOT taken: the cold load.** The 641 ms cold load in `tools/verify/ttslatency/baseline.json` is
+92% ONNX Runtime opening the encoder: the split halves are 28.6 MB (encoder, 3,007 nodes) and 4.0 MB (decoder, 113
+nodes), and the encoder's session creation is 70 ms reading the file + ~200 ms parsing and registering kernels +
+~140 ms of graph optimisation. The only lever that removes a share without touching the sound is ORT's pre-serialised
+optimised model (`setOptimizedModelFilePath` + `session.save_model_format=ORT`): 407 -> 318 ms for the encoder (22%),
+at the cost of a device-specific second copy (57 MB against 28.6) and a format coupled to the ORT version, which
+would strand a voice whose `.onnx` had been deleted when the app's ORT moved. Not shipped. The baseline's 641 ms is
+also the fp32 voice (63 MB); the catalogue now installs fp16 (32.5 MB), whose load the tree measured at 422.5 ms --
+so the number to attack is ~420, and it is still the encoder's open.
+
 # THE UNICODE HARNESS MEASURES THE KOTLIN NOW, NOT THE CORE IT WAS ABOUT TO LOSE (2026-12-26)
 
 `tools/verify/unicode` dumped the C++ core's Unicode predicates -- `make_core_inc.py` cut

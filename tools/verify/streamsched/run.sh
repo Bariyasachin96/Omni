@@ -4,14 +4,20 @@
 # a ref (libpiper's rule) and from the working tree, and simulates both on the
 # same requests -- labels, sentences, paragraphs of several pieces -- for
 # decoders from 50x faster than real time to slower than it, steady and with
-# +-15% noise a chunk. Checks: the first sound is where it was; a fast decoder
-# (r <= 0.34) gets exactly libpiper's chunks; wherever libpiper's rule leaves
+# +-15% noise a chunk. Checks: the first sound is never LATER than it was (the
+# first chunk is libpiper's 32 until the voice's decoder has been measured, and
+# then the smallest of 8, 16, 24 that leaves no more gaps or silence); a fast
+# decoder (r <= 0.34) gets exactly libpiper's chunks while cold; wherever
+# libpiper's rule leaves
 # gaps the new one leaves at most a tenth of them and less silence; overall at
 # most half the silence; and with a steady decoder no request has more gaps,
 # or more silence plus 0.1 s a gap (STREAM_GAP_SECONDS), than libpiper's rule.
 # With noise a request can trade several short breaks for one longer pause:
 # counted and printed, not failed. EV_SHOW=1 prints such requests.
 #   run.sh [requests per speed] [ref]   EV_NEG=libpiper|nolook|noafter|always breaks it on purpose (must FAIL)
+#   EV_COLD_ALL=1 asks the COLD pass (no measured speed) to be libpiper's at every speed, which holds only when the
+#   ref is the tree before the first-chunk change: with libpiper's rule as the ref the tree differs from it at slow
+#   decoders by design (keepUpFrames).
 set -euo pipefail
 N=${1:-400}
 REF=${2:-72d606f}

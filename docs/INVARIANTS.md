@@ -2008,7 +2008,12 @@ ones after it follow without a gap, r (keepUp + 32); a decoder slower than 0.8 o
 libpiper's chunk is taken when its way leaves no gap, or no worse a total of silence plus 0.1 s a gap
 (`STREAM_GAP_SECONDS`: one pause is better than several short breaks). For r <= 0.34 the keep-up chunk is at most 24
 and the two ways are the same, so every fast voice -- every Piper voice measured -- streams exactly as libpiper. The
-first chunk is libpiper's 32 frames, so the first sound does not move. `keepUpFrames` works its size out as a Double
+first chunk is libpiper's 32 frames until the voice's own decoder has been measured, and then the smallest of 8, 16
+and 24 whose piece plays through on paper with no more gaps and no more silence than 32's would at that speed
+(`StreamClock.firstFrames`, 2026-12-26): 32 frames is 8,192 samples, 512 ms of sound at 16 kHz, and the first sound
+waits for all of it, while a fast decoder makes 8 frames' worth in half the time. A fixed smaller first chunk is NOT
+free: with 8 frames the simulation leaves a gap in 38 of 40 requests at r = 0.2 and in every one at r = 0.3, so the
+size is chosen from the measurement and never from a constant. `keepUpFrames` works its size out as a Double
 and compares it before it becomes an Int: near r = 0.8 it grows without bound, and an Int of it overflowed (found by
 the simulation: a decoder at 0.8 of real time was given the smallest chunks).
 
@@ -2017,6 +2022,10 @@ rule) and the tree (gen.py checks streamPiece still does the bookkeeping the dri
 same requests -- labels, sentences, paragraphs of two to six pieces -- for decoders from 50x faster than real time to
 slower than it (r 0.02 .. 1.2), steady and with +-15% noise a chunk: 34,000 requests, first sound IDENTICAL; fast
 decoders (11,000 requests) chunk for chunk IDENTICAL; gaps 797,169 -> 34,096 and 205,137 -> 35,039 s of silence;
+THE FIRST CHUNK'S SIZE IS SIMULATED TOO, in two passes of the same request: COLD, with no measured speed, must be
+libpiper's chunk for chunk (0 of 3,400 requests differ when the ref is the tree before this change, every speed), and
+WARM, with the speed the cold pass measured, must never move the first sound later and never leave more gaps (6,800
+requests: 0 later, 1,271 earlier, mean 95 ms, most 518; gaps 163,463 -> 7,011 and 42,268 -> 7,272 s of silence);
 wherever libpiper's rule leaves gaps, at most a tenth of them; with a steady decoder no request worse (more gaps, or
 more silence + 0.1 s a gap); with noise 657 requests trade several short breaks for one pause up to 0.47 s longer
 (counted, not failed). `EV_NEG=libpiper|nolook|noafter|always` all FAIL. With the real models the new chunks and

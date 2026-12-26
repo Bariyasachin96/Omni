@@ -37,7 +37,7 @@ def lift(path, prefix, new):
         if line not in piece:
             sys.exit("gen.py: streamPiece no longer says `" + line + "` (" + path + ") -- the driver must follow it")
     consts = re.findall(r"^    private const val STREAM_\w+ = [^\n]+$", text, re.M)
-    clock = block(text, r"^    private class StreamClock \{")
+    clock = block(text, r"^    private class StreamClock\b")
     out = "\n".join(c.strip() for c in consts) + "\n\n" + clock.strip() + "\n"
     out = out.replace("private ", "").replace("System.nanoTime()", "Sim.now()")
     out = re.sub(r"\bSTREAM_", prefix.upper() + "_STREAM_", out)

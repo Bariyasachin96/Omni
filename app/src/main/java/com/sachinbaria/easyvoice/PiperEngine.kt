@@ -158,6 +158,10 @@ object PiperEngine {
         // The loudest raw sound this voice has made: a streamed chunk is scaled
         // by it (STREAMED SOUND'S LEVEL, below). Starts from the split check's.
         var peak: Float = split?.peak ?: 0f
+        // THE SLOWEST THIS VOICE'S DECODER HAS BEEN MEASURED, seconds a latent frame, across every
+        // request since it was loaded: the first chunk is sized from it (StreamClock.firstFrames).
+        // Zero until one chunk has been decoded, and the first chunk is libpiper's until then.
+        var secondsPerFrame: Double = 0.0
         fun close() {
             for (s in listOf(session, encoder, decoder)) try { s?.close() } catch (_: Throwable) {}
         }
@@ -1323,7 +1327,10 @@ object PiperEngine {
     // time the chunks take longer to make than to play and there is a gap after every quarter second. So the rest of
     // the piece is played through on paper before each chunk, and a keep-up or one-large-chunk shape is chosen when
     // libpiper's leaves a gap. The arithmetic, the measurements and the owner's words: CODE_NOTES, "a heavy decoder".
-    private class StreamClock {
+    private class StreamClock(
+        // This voice's slowest measured decoder, seconds a latent frame (Loaded.secondsPerFrame);
+        // 0 until one chunk of it has been decoded.
+        private val measured: Double = 0.0) {
         var started = false
         var startNanos = 0L
         var audioSeconds = 0.0
@@ -1331,9 +1338,55 @@ object PiperEngine {
         var frameSeconds = 0.0
         // `remaining`: the frames of the piece not made yet.
         fun nextFrames(remaining: Int): Int {
-            if (!started || secondsPerFrame <= 0.0) return STREAM_FIRST_CHUNK_FRAMES
+            if (!started) return firstFrames(remaining)
+            if (secondsPerFrame <= 0.0) return STREAM_FIRST_CHUNK_FRAMES
             val elapsed = (System.nanoTime() - startNanos) / 1e9
-            val buffered = audioSeconds - elapsed
+            return laterFrames(audioSeconds - elapsed, remaining)
+        }
+
+        // THE FIRST CHUNK IS AS SMALL AS THIS VOICE'S OWN DECODER ALLOWS (2026-12-26). libpiper's 32 frames is
+        // 8,192 samples -- 512 ms of sound at 16 kHz -- and the first sound waits for ALL of it, because nothing is
+        // played until the chunk is made. Measured on the real voice (en_US-amy-low's fp16 file, the one the
+        // catalogue installs): a decoder makes a frame-unit in about 0.5 ms, so 32 frames cost 24.7 ms of decoding
+        // before anything is heard and 8 frames cost 11.5 -- and a smaller first chunk costs nothing in sound, only
+        // a second chunk boundary (4.0e-6 of peak) and the context that boundary re-decodes.
+        // WHAT IT COSTS WHEN THE DECODER IS SLOW is not sound but silence: the 512 ms is the runway the next chunk
+        // is made in. With a first chunk of 8 frames the simulation of this class's own rule
+        // (tools/verify/streamsched) leaves a gap in 38 of 40 requests at r = 0.2 and in every one at r = 0.3,
+        // against none at all with libpiper's 32. So the size is not a constant and not a guess: it is the
+        // smallest of the ladder whose piece, played through on paper at this voice's measured speed, has no more
+        // gaps and no more silence than libpiper's 32 would have. Until a speed is measured -- a voice's first
+        // request, and every voice too slow for a smaller chunk to be free -- it is libpiper's 32.
+        fun firstFrames(remaining: Int): Int {
+            val ladder = intArrayOf(8, 16, 24)
+            if (measured <= 0.0 || frameSeconds <= 0.0) return STREAM_FIRST_CHUNK_FRAMES
+            if (remaining <= ladder[0] || remaining <= STREAM_FIRST_CHUNK_FRAMES) return STREAM_FIRST_CHUNK_FRAMES
+            val libpiper = outcomeAfterFirst(remaining, STREAM_FIRST_CHUNK_FRAMES, measured)
+            for (size in ladder) {
+                if (size >= remaining) break
+                val trial = outcomeAfterFirst(remaining, size, measured)
+                if (trial.first <= libpiper.first && trial.second <= libpiper.second) return size
+            }
+            return STREAM_FIRST_CHUNK_FRAMES
+        }
+
+        // The piece played through on paper after a first chunk of `first` frames made at `perFrame` seconds a
+        // frame-unit: its gaps, and its seconds of silence -- the same account `outcome` keeps for a later chunk.
+        private fun outcomeAfterFirst(remaining: Int, first: Int, perFrame: Double): Pair<Int, Double> {
+            val size = minOf(first, remaining)
+            val make = (size + STREAM_CONTEXT_FRAMES + minOf(STREAM_CONTEXT_FRAMES, remaining - size)) * perFrame
+            var sound = size * frameSeconds - make
+            var gaps = 0
+            var silence = 0.0
+            if (sound < 0.0) { gaps = 1; silence = -sound; sound = 0.0 }
+            val left = remaining - size
+            if (left <= 0) return gaps to silence
+            val rest = outcome(sound, left, libpiperFrames(sound), ::libpiperFrames, perFrame)
+            return (gaps + rest.first) to (silence + rest.second)
+        }
+
+        // The chunk after the first: libpiper's, or the one that keeps up.
+        private fun laterFrames(buffered: Double, remaining: Int): Int {
             val libpiper = libpiperFrames(buffered)
             if (frameSeconds <= 0.0) return libpiper
             val viaLibpiper = outcome(buffered, remaining, libpiper, ::libpiperFrames, secondsPerFrame)
@@ -1464,6 +1517,8 @@ object PiperEngine {
             val decodeEnd = System.nanoTime()
             val contextFrames = minOf(z.frames, end + STREAM_CONTEXT_FRAMES) - maxOf(0, pos - STREAM_CONTEXT_FRAMES)
             clock.secondsPerFrame = (decodeEnd - decodeStart) / 1e9 / contextFrames.coerceAtLeast(1)
+            // The slowest this voice has been, kept for the next request's first chunk (firstFrames).
+            if (clock.secondsPerFrame > voice.secondsPerFrame) voice.secondsPerFrame = clock.secondsPerFrame
             if (!clock.started) { clock.started = true; clock.startNanos = decodeEnd }
             clock.audioSeconds += sound.size.toDouble() / config.sampleRate
             val deliverStart = System.nanoTime()
@@ -1718,7 +1773,7 @@ object PiperEngine {
                 return
             }
             val lengthScale = voice.config.lengthScale / request.rate.coerceIn(0.1f, 6f)
-            val clock = StreamClock()
+            val clock = StreamClock(voice.secondsPerFrame)
             val phonemes = phonemize(ctx, voice.config, request.text, voice.key)
             val pieces = pieces(voice.config, phonemes)
             for ((index, piece) in pieces.withIndex()) {
