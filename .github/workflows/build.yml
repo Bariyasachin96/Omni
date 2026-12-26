@@ -160,6 +160,25 @@ jobs:
         timeout-minutes: 12
         run: bash tools/ci/clone-cld2.sh
 
+      # THE PORT STILL ANSWERS WHAT THE C++ CORE ANSWERED (2026-12-26). tools/verify/oldnew/corpus
+      # is what the core answered for oldnew's 104,640 cases, recorded before it was deleted; this
+      # walks the same cases, in the same order, through the Kotlin port and compares every answer.
+      # It is the only differential proof that survives the C++, and it is a GATE, not a report:
+      # every difference must belong to a named family with an exact count
+      # (tools/verify/oldnewreplay/DECISIONS.md), so a family that drifts, or a difference that
+      # belongs to no family, fails by name instead of hiding in a total.
+      #
+      # IT GOES AFTER THE CLONE because it builds libcld2bridge.so from app/src/main/cpp and loads
+      # it through Cld2Bridge - the library the phone uses, not a recording of it. It needs kotlinc,
+      # which this job does not otherwise install, so the step bootstraps the harness tools first.
+      # AND IT NEEDS THE JDK 21 ABOVE, not 17: IsoCodes.kt calls Locale.of, the API 36 path, so
+      # harness-compile.yml's 17 cannot compile it.
+      - name: The port still answers what the recorded core answered
+        timeout-minutes: 10
+        run: |
+          bash tools/bootstrap.sh --harness-tools
+          bash tools/verify/oldnewreplay/run.sh 2>&1 | tee "$EV_STEP_LOG"
+
       # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
       # the commit Piper's own build pins, and its data compiled here into
       # app/espeak/assets, which the APK carries. Without it the native build
