@@ -338,7 +338,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    private fun finishCallback(callback: SynthesisCallback?) {
+    private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
         if (callback == null || callback.hasFinished()) return
         // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to
         // STOPPED and has already told the client onStop; error() would overwrite that status
@@ -349,15 +349,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // above that. Both are read under syncLock, as everywhere else in this class.
         val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
         if (!callback.hasStarted() && !stopped) {
-            // ERROR_SYNTHESIS, NOT TextToSpeech.ERROR (2026-12-26). SynthesisCallback.error(int) accepts exactly seven
-            // codes - ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT,
-            // ERROR_INVALID_REQUEST, ERROR_NOT_INSTALLED_YET - and the generic TextToSpeech.ERROR (-1) is none of
-            // them: lint rejects it on this call, and a client that receives a code outside the contract cannot act on
-            // it. Of the seven this is the honest one for what actually happened: the utterance ended without
-            // producing any audio, which is a synthesis failure. It is NOT ERROR_INVALID_REQUEST (the client's
-            // request was well formed - the engine could not make the sound), not ERROR_SERVICE (this service is alive
-            // and answering), not ERROR_OUTPUT (no output device failed) and not the two network codes.
-            try { callback.error(TextToSpeech.ERROR_SYNTHESIS) } catch (_: Throwable) {}
+            // ONE OF THE SEVEN CODES THE CALLBACK ACCEPTS, AND THE MOST USEFUL OF THEM (2026-12-26).
+            // SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK,
+            // ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and ERROR_NOT_INSTALLED_YET; the generic
+            // TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client cannot act on.
+            // THE DEFAULT IS ERROR_NOT_INSTALLED_YET (-9): a refusal here means the voice that would speak this
+            // language is not available on this engine, which is exactly what the platform documents -9 as (a failure
+            // caused by an unfinished download of the voice data, Engine#KEY_FEATURE_NOT_INSTALLED) - and it is the
+            // only one of the seven whose remedy a client can act on: query the engine's features, offer the install,
+            // or fall back to another engine. ERROR_INVALID_REQUEST would blame the caller for a well-formed request,
+            // ERROR_SYNTHESIS points at nothing, and SERVICE/OUTPUT/NETWORK name failures that did not happen.
+            // THE CALLERS THAT KNOW BETTER PASS THEIR OWN: "no engine / not ready / re-bound" pass ERROR_SERVICE
+            // (releaseWaitWithoutSpeaking), because there the engine itself is the failure.
+            try { callback.error(code) } catch (_: Throwable) {}
         }
         callback.done()
     }
@@ -4924,12 +4928,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // restore leaves behind) parked the whole device until the process was killed.
         // AutoTTS returns from the METHOD there and never enters the wait. CODE_NOTES,
         // "the wait is released by hand".
-        fun releaseWaitWithoutSpeaking(why: String) {
+        fun releaseWaitWithoutSpeaking(why: String, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis: " + why }
             // The flag BEFORE the done(), as endSynthesis does: on the speak thread
             // a done() first could let the keep-alive start the callback after it.
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-            finishCallback(callback)
+            finishCallback(callback, code)
         }
         // The app's voice a chunk is spoken with, or null: the language's main
         // voice, and the whole path exactly as it is without per-app voice.
@@ -5924,13 +5928,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 // (an app may have any language) was "" = no retry at all.
                 val failedPkg = if (chunkAppVoice != null) chunk.forcedEngine ?: "" else LangStore.engineFor(effectiveLang, modeInt)
                 if (retryChunkElsewhere(failedPkg, "no engine could take " + effectiveLang, FAIL_AWAY)) return
-                releaseWaitWithoutSpeaking("engine index out of range")
+                releaseWaitWithoutSpeaking("engine index out of range", TextToSpeech.ERROR_SERVICE)
                 return
             }
             val tts = wrapper.tts ?: run {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "mTTSIndex refers null tts.")
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " has no client", FAIL_AWAY)) return
-                releaseWaitWithoutSpeaking("engine has no TextToSpeech")
+                releaseWaitWithoutSpeaking("engine has no TextToSpeech", TextToSpeech.ERROR_SERVICE)
                 return
             }
             // A client this utterance's own load just found dead (clientIsDead
@@ -5939,7 +5943,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             if (wrapper.state != 2) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, wrapper.rawPkg + " is not ready (state " + wrapper.state + ")")
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not ready", FAIL_AWAY)) return
-                releaseWaitWithoutSpeaking("engine is not ready")
+                releaseWaitWithoutSpeaking("engine is not ready", TextToSpeech.ERROR_SERVICE)
                 return
             }
             // A CLIENT CAN BE RE-BOUND BEHIND OUR BACK, AND THIS IS THE ONLY PLACE
@@ -5981,7 +5985,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     " -- not speaking through it")
                 try { clientIsDead(wrapper, "its client was re-bound to " + boundNow) } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "restore after re-bind: " + ex.toString()) }
                 if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " is not reachable", FAIL_AWAY)) return
-                releaseWaitWithoutSpeaking("engine client re-bound to another engine")
+                releaseWaitWithoutSpeaking("engine client re-bound to another engine", TextToSpeech.ERROR_SERVICE)
                 return
             }
             // "Current engine: " logs the wrapper that is about to speak --
