@@ -56,6 +56,14 @@ OLD = ["engineFor", "localeFor", "variantFor", "speedFor", "volumeFor", "pitchFo
 # speedFor / volumeFor / pitchFor left NEW on 2026-12-25: the tree deleted them as unreachable, so
 # there is nothing to lift. They stay in OLD and PREV, which are other commits' files, and
 # voiceParamsFor (still lifted) is what reads those three values now.
+# A GREEN HERE DOES NOT COVER WHETHER THE SEED WORKS. seedLanguagesOnce is STUBBED at the app's own seam
+# (Svc.seedLanguagesOnce below) because its first act is a DataStore read through a live Context, and lifting it
+# would make this harness test DataStore. What this harness DOES assert is the question: that the seed is ASKED
+# at the client's own entry (onGetVoices) - see the check beside the verdict. Whether the seed then works is t0's
+# question on API 36, where a real Context and DataStore exist. Neither harness is silent about the other's half.
+# STILL NOT LIFTED, and never compiled here: markNotificationChosen, loggingEnabled, persistLogging,
+# lastExitLogged, persistLastExitLogged. If you add a function to the app file below and want this harness to see
+# it, add its name here AND ITS WHOLE CLOSURE - a name alone will not compile.
 NEW = ["isAvailable", "voiceParamsFor", "voiceTargetFor", "replaceAll", "sameDerivedContent", "engineFor", "loadPlan",
        "indexed", "usable", "indexOf", "variantForEngineLocale"]
 # the walks the language index replaced (2026-11-19), from the commit before it
@@ -107,6 +115,16 @@ with open(out, "w", encoding="utf-8") as f:
  var coreHints: Array<String>? = null
  var hintSends = 0
  var serviceVoices: Pair<Long, List<Voice>>? = null
+ // THE SEED IS STUBBED AT THE APP'S OWN SEAM, NOT FAKED AS A PLATFORM TYPE (2026-12-26). seedLanguagesOnce
+ // reads DataStore through a live Context (LangStore.prefs), so lifting it would make this harness test
+ // DataStore; lifting the functions that CALL it, without it, does not compile ("unresolved reference
+ // 'seedLanguagesOnce'", run 51914441433). So the app's own function is replaced here by one that records the
+ // question this harness can answer: WAS THE SEED ASKED, at each entry a client can arrive by. Whether the seed
+ // then WORKS is t0's question on API 36, where a real Context and DataStore exist - neither harness is silent
+ // about the other's half.
+ var seedAsked = 0
+ var seedReturn = 0
+ fun seedLanguagesOnce(): Int { seedAsked++; return seedReturn }
  fun calledFromOwnClient(w: String) = false
  fun availableLanguagesForNow() = OldLS.availableLanguagesFor(null, true)
  var coreOk: Set<String> = emptySet()

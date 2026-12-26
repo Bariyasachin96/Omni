@@ -264,6 +264,15 @@ fun main() {
     println("per-app: $appUtterances utterances, wrong sets/hints $appBad, sends on an app-less utterance after an app-less one $offSends")
     println("per-app: $unchangedApp utterances with the same app languages as the last one; rebuilds skipped ${Svc.appSkips}")
     if (Svc.appSkips == 0) bad++
+    // THE SEED MUST BE ASKED AT THE ENTRY A CLIENT ARRIVES BY (2026-12-26). onGetVoices is the one client entry
+    // this harness lifts, and the seed itself is stubbed at the app's own seam (Svc.seedLanguagesOnce) because its
+    // first act is a DataStore read through a live Context - lifting it would make this harness test DataStore.
+    // So this asserts the QUESTION, not the answer: a client that enumerates before it speaks must have the seed
+    // asked, or it sees an empty list and gives up before synthesis is ever reached. That is the shape of the bug
+    // three guards produced, each skipping the call for a reason that was not about the user. Whether the seed then
+    // WORKS is t0's question on API 36, where a real Context and DataStore exist.
+    println("seed asked " + Svc.seedAsked + " times from the client's own entry (onGetVoices)")
+    if (Svc.seedAsked == 0) bad++
     if (appBad != 0 || offSends != 0) bad++
     println("hints sent " + Svc.hintSends + " times; identical rebuilds " + sameRebuilds + ", of them bumping the version: " + needlessBumps)
     if (needlessBumps != 0) bad++
