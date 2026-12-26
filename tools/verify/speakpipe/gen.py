@@ -146,7 +146,7 @@ def lift(path, cls):
     # writes them at an utterance's end; this one is written only by the lifted reset and read only
     # by the lifted finishCallback, so it is copied here as the app declares it -- its 0L is the
     # app's own initial value, not a stand-in -- and the app stays the one place it is defined.
-    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart"):
+    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart", "endedByEngine"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the
