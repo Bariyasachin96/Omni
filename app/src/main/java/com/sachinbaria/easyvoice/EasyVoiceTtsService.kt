@@ -4413,7 +4413,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // someone disabled lives in a NON-empty list, so this can never resurrect it. The seed goes through
         // ensureList - the same rebuild and the same persist the screens use - so the next start reads what
         // this one chose instead of seeding again, and the Languages screen shows what the engine picked.
-        if (synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) {
+        // NOT GATED ON AN EMPTY LIST (2026-12-26): EngineFinder calls ensureList the moment a scan lands, so by the
+        // time a client speaks the list is already built - every entry CLEARED - and a seed behind "the list is
+        // empty" never ran on the one path it exists for. The seed decides for itself, once per phone.
+        run {
             try {
                 // THE LIST, AND THEN THE DEVICE'S OWN LANGUAGES ENABLED IN IT: a phone that has never saved a
                 // list has made no choice, and a list where every language is cleared refuses every client (see

@@ -438,6 +438,8 @@ object LangStore {
         val defaultLocale: String
     )
     @Volatile private var listBuiltFrom: ListInputs? = null
+    // The mark seedIfNeverConfigured leaves so it runs at most once on a phone.
+    private const val SEEDED_KEY = "languages_seeded"
     // A PHONE THAT HAS NEVER BEEN SET UP SPEAKS ITS OWN LANGUAGE (2026-12-26). THE DEFECT THIS EXISTS FOR:
     // rebuildFromScan starts every language CLEARED (the owner asked for that on the screen, 2026-11-04: the
     // Languages screen used to open with all ~137 boxes ticked), and `available` in loadPlan is
@@ -445,19 +447,28 @@ object LangStore {
     // language, and an engine installed and chosen before its screen was ever opened answers "not supported" to
     // everything - run 51910364993 on API 36, after the scan had found 70 languages. Seeding the list from the
     // scan is not enough on its own: seeding the KNOWN set is not ENABLING a voice.
-    // ONLY WHEN NOTHING HAS EVER BEEN SAVED. `language_0` exists the moment a screen saves a list, and that
-    // includes a list the user deliberately cleared: a person who ticked nothing keeps nothing ticked. A phone
-    // that never saved one has made no choice yet, so its own languages are the choice - the device's, and the
-    // languages the reading mode requires.
-    // Returns how many languages it enabled (0 = there was a saved list, or no scan yet).
+    // ONCE PER PHONE, AND THE MARK IS WRITTEN HERE AND NOWHERE ELSE. "Nothing has ever been saved" cannot be read
+    // off the stored list: rebuildFromScan WRITES a `_disabled = true` flag for every language it builds whose
+    // stored flag is missing, so the first build of a list leaves a phone that has made no choice looking exactly
+    // like a phone whose owner ticked everything off. `language_0` is no better - an internal persist writes it
+    // too, including the empty-list terminator - so a detector built on it is already closed by the time the
+    // engine asks (EngineFinder calls ensureList the moment a scan lands, before any client speaks).
+    // So the seed leaves its own mark: it runs when that mark is absent, writes it, and never runs again. A person
+    // who then turns every language off keeps them off, and nothing is resurrected on a later start.
+    // Returns how many languages it enabled (0 = already seeded, or no scan yet).
     @JvmStatic
     fun seedIfNeverConfigured(ctx: Context, modeInt: Int, settings: Preferences): Int {
-        if (settings[stringPreferencesKey("language_0")] != null) return 0
+        if (settings[booleanPreferencesKey(SEEDED_KEY)] == true) return 0
         ensureList(ctx, modeInt)
         if (synchronized(languages) { languages.isEmpty() }) return 0
         val wanted = HashSet<String>()
-        for (locale in android.os.LocaleList.getDefault()) {
-            val iso = EngineFinder.iso3Of(locale).lowercase()
+        // NOT `for (locale in LocaleList.getDefault())`: LocaleList is not Iterable - the platform gives size() and
+        // get() and nothing else - so that loop cannot compile, however right the intent reads. The app-compile
+        // gate refused it in seconds on 8a7b7904, which is the gate doing its job: the real platform is stricter
+        // than the world the code was written against.
+        val device = android.os.LocaleList.getDefault()
+        for (i in 0 until device.size()) {
+            val iso = EngineFinder.iso3Of(device[i]).lowercase()
             if (iso.isNotEmpty() && iso != "zxx") wanted.add(iso)
         }
         for (code in requiredLangs(modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
@@ -474,6 +485,9 @@ object LangStore {
             setLanguageOn(iso)
             enabled++
         }
+        // THE MARK, BEFORE THE LIST: written even when nothing was enabled (the phone speaks a language the scan
+        // does not list), because the decision has been made either way and a second attempt would only repeat it.
+        write(ctx) { it[booleanPreferencesKey(SEEDED_KEY)] = true }
         if (enabled > 0) persistLanguages(ctx)
         return enabled
     }
