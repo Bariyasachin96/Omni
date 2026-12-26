@@ -41,37 +41,19 @@ import okio.buffer
 import org.json.JSONObject
 
 // ==========================================================================
-//  THE INBUILT PIPER VOICES: WHICH EXIST, AND WHICH ARE ON THE PHONE (owner,
-//  2026-11-25: "inbuild hi Rakhna Hai ... more option ke andar Jo download
-//  Piper voices ... language ... voice ... quality ... preview button aur
-//  download button ... ek hi app Mein Sab Kuchh").
-//
-//  THE CATALOGUE SHIPS WITH THE APP (2026-12-23). It is one asset,
-//  piper/voices.json, built by tools/verify/voicecatalogue/make.py from
-//  tools/verify/ttslatency/fp16-manifest.json: every voice we host as a
-//  weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the
-//  size and sha256 of both files a download fetches. Nothing about the list is
-//  read from the network, and the user downloads the voices they want from that
-//  one repository.
-//
-//  A voice is two files there, named after its key: <key>.fp16.onnx (the model)
-//  and <key>.fp16.onnx.json (its config, the one Piper published it with,
-//  unchanged). Its recording -- what Preview plays -- is still the recording its
-//  publisher publishes, and the catalogue says where: no recording was converted
-//  or uploaded, and one file for a voice of many speakers would preview a
-//  speaker nobody chose.
-//
-//  ON THE PHONE a voice is the folder files/piper/voices/<key>/ with the model,
-//  the config and voice.json (the catalog's entry for it, written LAST, so a
-//  folder without it is a download that did not finish and is never used).
-//
-//  IN THE LANGUAGE LIST a downloaded voice is a voice row of the engine ENGINE
-//  (rows): one row per language and country, its voices as the row's variants,
-//  exactly as an engine's voices are. ENGINE is not a package (it is this app's
-//  own id plus ".piper", a name and nothing more), and that is the point: no TextToSpeech client may ever be built for it -- AOSP's initTts
-//  binds the DEFAULT engine, Easy Voice itself, when the one asked for is not
-//  installed -- so it never enters the engine list, the engine pool or a scan's
-//  engine list, only the voice rows. The service speaks it itself (PiperEngine).
+//  THE INBUILT PIPER VOICES: WHICH EXIST, AND WHICH ARE ON THE PHONE (owner, 2026-11-25:
+//  "inbuild hi Rakhna Hai ... ek hi app Mein Sab Kuchh").
+//  THE CATALOGUE SHIPS WITH THE APP (2026-12-23): one asset, piper/voices.json, built from the
+//  fp16 manifest - every voice we host as a weight-only float16 file, with the size and sha256 of
+//  both files a download fetches. Nothing about the list is read from the network.
+//  A voice is two files named after its key (the model and its config, unchanged as Piper
+//  published it); its recording is the publisher's own, and the catalogue says where. ON THE PHONE
+//  it is files/piper/voices/<key>/, with voice.json written LAST so an unfinished download is never
+//  used.
+//  ENGINE IS NOT A PACKAGE - this app's id plus ".piper", a name and nothing more - and that is
+//  the point: no TextToSpeech client may ever be built for it, because AOSP's initTts falls back
+//  to the DEFAULT engine, which is Easy Voice itself. It appears only in the voice rows, and the
+//  service speaks it itself. The rest: CODE_NOTES, "the inbuilt Piper voices".
 // ==========================================================================
 object PiperVoices {
     // DERIVED FROM THE APP'S OWN ID (2026-12-23). It is still not a package: it is

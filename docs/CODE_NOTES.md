@@ -2327,3 +2327,25 @@ touched.
 - MOBILE DATA IS ASKED, NOT REFUSED. setAllowedOverMetered(false) would fail the download rather than ask, so a
   request over METERED_ASK_BYTES on a metered connection puts the voice in meteredWaiting for the screen to ask about,
   and the request is made only after the answer (downloadAnyway).
+
+THIRTY-SEVENTH SLICE (2026-12-26): the header of `PiperVoices.kt`, 33 comment lines out, 15 in, no code line touched.
+- THE INBUILT PIPER VOICES: WHICH EXIST, AND WHICH ARE ON THE PHONE (owner, 2026-11-25: "inbuild hi Rakhna Hai ...
+  more option ke andar Jo download Piper voices ... language ... voice ... quality ... preview button aur download
+  button ... ek hi app Mein Sab Kuchh").
+- THE CATALOGUE SHIPS WITH THE APP (2026-12-23). It is one asset, piper/voices.json, built by
+  tools/verify/voicecatalogue/make.py from tools/verify/ttslatency/fp16-manifest.json: every voice we host as a
+  weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the size and sha256 of both files a download
+  fetches. Nothing about the list is read from the network, and the user downloads the voices they want from that one
+  repository.
+- A voice is two files there, named after its key: <key>.fp16.onnx (the model) and <key>.fp16.onnx.json (its config,
+  the one Piper published it with, unchanged). Its recording - what Preview plays - is still the recording its
+  publisher publishes, and the catalogue says where: no recording was converted or uploaded, and one file for a voice
+  of many speakers would preview a speaker nobody chose.
+- ON THE PHONE a voice is the folder files/piper/voices/<key>/ with the model, the config and voice.json (the
+  catalog's entry for it, written LAST, so a folder without it is a download that did not finish and is never used).
+- IN THE LANGUAGE LIST a downloaded voice is a voice row of the engine ENGINE (rows): one row per language and
+  country, its voices as the row's variants, exactly as an engine's voices are. ENGINE is not a package (it is this
+  app's own id plus ".piper", a name and nothing more), and that is the point: no TextToSpeech client may ever be
+  built for it - AOSP's initTts binds the DEFAULT engine, Easy Voice itself, when the one asked for is not installed -
+  so it never enters the engine list, the engine pool or a scan's engine list, only the voice rows. The service speaks
+  it itself (PiperEngine).
