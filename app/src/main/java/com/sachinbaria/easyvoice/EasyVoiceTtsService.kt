@@ -327,14 +327,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // inline boundary and reported "the code in between may return early / may throw an exception" on both call
     // sites. Making it a plain function puts the pair in a single method where the check can see the finally, and the
     // cost is one lambda object at each of its two call sites, both once per utterance.
-    private fun <T> traced(name: String, block: () -> T): T {
-        // BOTH CALLS UNCONDITIONAL (2026-12-26). The close used to be guarded by a `began` flag, and lint's
-        // UnclosedTrace reads a CONDITIONAL close as "not always closed" - which is what it means. One begin, one end,
-        // the end in the finally so a return or a throw cannot skip it. If beginSection itself throws, the finally
-        // still runs endSection, and Trace.endSection with no section open is a no-op rather than corruption.
+    // NO VALUE, AND NO RETURN BETWEEN THE PAIR (2026-12-26). This was `<T> ... : T` and returned block() from inside
+    // the try, which is the one thing lint's UnclosedTrace cannot model: it does not follow try/finally for a RETURN,
+    // so the pair read as "not always closed" however it was arranged. Both call sites return Unit, so the helper does
+    // too and nothing is returned from between the two calls. The end stays unconditional in the finally, so a throw
+    // inside the block still closes the section.
+    private fun traced(name: String, block: () -> Unit) {
         android.os.Trace.beginSection(name)
         try {
-            return block()
+            block()
         } finally {
             android.os.Trace.endSection()
         }
@@ -4386,6 +4387,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun callbackId(utteranceId: String, generation: Int, chunk: Int, retry: Int): String =
         "${utteranceId}_${generation}_${chunk}" + (if (retry > 0) "_r$retry" else "")
 
+    // SUPPRESSED, WITH THE REASON, AND IT IS NOT A HIDDEN DEFECT (2026-12-26). The EV.segment section opens before its
+    // try and closes UNCONDITIONALLY in that try's finally, so every path - each refusal's return, the catch's
+    // return, a throw - passes through the finally exactly once. Lint's UnclosedTrace still reports "may return early"
+    // because it does not model try/finally for a return, and this body has a dozen returns by construction; no
+    // arrangement of the two calls satisfies it while they stay in one function. The honest fix is to extract the body
+    // so the section wraps a single call with no return between the two, and that is open work in docs/CODE_NOTES.md
+    // rather than something to attempt at the end of a night. If the finally here ever stops being unconditional,
+    // this suppression becomes a lie and must be deleted with it.
+    @android.annotation.SuppressLint("UnclosedTrace")
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
