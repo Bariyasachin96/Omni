@@ -17,10 +17,10 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 48 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 3 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# 47 ON 2026-12-26, COUNTED FROM THIS FILE: 40 a, 3 b, 1 c, 3 d. The 67 that stood here before was already wrong when
 # it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
 # the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The three rows that
-# left today are normalizer, autottslog, speechtext, latency and unicode2, each stating its own verdict now; the notes under
+# left today are normalizer, autottslog, speechtext, latency, unicode2 and unicode, each stating its own verdict now; the notes under
 # the shapes say
 # why. Earlier removals, one per
 # change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
@@ -88,7 +88,6 @@ streamsched	a	if (og > 0 && (ng * 10 > og || ngs >= ogs)) { println("FAIL at r $
 toiso3	a	[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
 ttslatency	d	no pass/fail line in its sources
 uilists	a	println(if (bad == 0) "ALL PASS" else "FAILED")
-unicode	d	no pass/fail line in its sources
 usageaccess	a	println(if (ok) "PASS" else "FAIL")
 voicecatalogue	a	println("FAIL: ${faults.size} of $checks checks")
 voicenow	b	// fall-through to setLanguage, the path these scenarios were written for.

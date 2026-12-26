@@ -1,0 +1,34 @@
+package com.sachinbaria.easyvoice
+
+// THE KOTLIN'S OWN ANSWERS, one line per code point, for reference.py.
+//
+// Every column is a call into the app's shipped Kotlin, never a copy of it:
+//   fold      FancyFold.fold            (clsCLD2.a's table, then UnicodeData.fold)
+//   emoji     Segmenter.isEmoji
+//   letter    Segmenter.isLetter
+//   slot      Spans.scriptSlot          (the span walk's classifyScript)
+//   latinbuf  Segmenter.isLatinBufferCp (buildMixChunks' buffer split)
+//   bidi      UnicodeData.bidiControl   (the table MixChunker's strip reads)
+//   attach    UnicodeData.attach        (the core's kUniAttach; nothing reads it yet)
+//
+// The first line names the Unicode version UnicodeData was generated from, so the
+// harness can hold it to the UCD it is measured against (reference.py checks it).
+fun main() {
+    val out = StringBuilder(1 shl 20)
+    out.append("#kotlin-unicode\t").append(UnicodeData.VERSION).append('\n')
+    var cp = 0
+    while (cp < 0x110000) {
+        if (cp in 0xD800..0xDFFF) { cp++; continue }
+        out.append(Integer.toHexString(cp)).append('\t')
+        out.append(Integer.toHexString(FancyFold.fold(cp))).append('\t')
+        out.append(if (Segmenter.isEmoji(cp)) '1' else '0').append('\t')
+        out.append(if (Segmenter.isLetter(cp)) '1' else '0').append('\t')
+        out.append(Spans.scriptSlot(cp)).append('\t')
+        out.append(if (Segmenter.isLatinBufferCp(cp)) '1' else '0').append('\t')
+        out.append(if (UnicodeData.inRanges(UnicodeData.bidiControl, cp)) '1' else '0').append('\t')
+        out.append(UnicodeData.valueOf(UnicodeData.attach, cp, -1)).append('\n')
+        if (out.length > (1 shl 20)) { print(out); out.setLength(0) }
+        cp++
+    }
+    print(out)
+}

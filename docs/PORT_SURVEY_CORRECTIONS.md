@@ -24,6 +24,10 @@ header, and it compares two different functions in the same tree:
 - `tools/verify/unicode/run.sh` builds the "old" dump inline, and that one
   prints `normalizeFancyCodepoint(cp)`.
 
+(Both halves of that comparison left the tree on 2026-12-26: `dump.cpp` went with the native
+core, and the inline old dump with it. The harness now dumps the Kotlin's `FancyFold.fold` --
+the same two steps -- against the UCD and `Norm.java`. The correction below is unchanged.)
+
 And `foldCodepoint` is defined as
 
     static int foldCodepoint(int cp){

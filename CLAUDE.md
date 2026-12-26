@@ -1,3 +1,42 @@
+# THE UNICODE HARNESS MEASURES THE KOTLIN NOW, NOT THE CORE IT WAS ABOUT TO LOSE (2026-12-26)
+
+`tools/verify/unicode` dumped the C++ core's Unicode predicates -- `make_core_inc.py` cut
+`core.inc` out of `app/src/main/cpp/tts_engine_core.cpp` and `dump.cpp` asked it, so the
+harness could only answer while that file existed. The core is ported to Kotlin and about
+to be deleted, and this was the last thing holding it alive.
+
+**What the two sides are.** Our `UnicodeData.kt` and the Kotlin that reads it
+(`FancyFold.fold`, `Segmenter.isEmoji`, `Segmenter.isLetter`, `Spans.scriptSlot`,
+`Segmenter.isLatinBufferCp`, `UnicodeData.bidiControl`, `UnicodeData.attach`) against the
+UCD 18.0.0 committed under `tools/unicode/ucd`, pinned by bytes in
+`tools/verify/unicode/reference.sha256`; the fold's FIRST step -- clsCLD2.a, which is not
+UCD data -- against the repo's own transcription of it,
+`tools/verify/normalizer/java/Norm.java`.
+
+**The failure it must not have.** Kotlin compared with Kotlin prints a green that means
+nothing, and is worse than no harness. The right side is `reference.py` reading the UCD
+itself (unchanged in what it reads) plus `Norm.java`; nothing on it is generated from the
+left. The fold needs `Norm.java` for the same reason the old harness needed the old C++
+dump: 128 of the app's 1,062 clsCLD2.a mappings are not Unicode styling forms, and
+without the first step the column reads 132 DIFFER on a correct tree.
+
+**What is gone from the dump, named rather than dropped in silence.** `scxmask` -- a
+64-bit slot mask `emit_kotlin.py` deliberately does not emit, so `UnicodeData.kt` has no
+such table and no Kotlin reads one. `family` -- a.java's block table, not UCD data, and
+the old column compared the tree with itself so it could only ever say 0; `scriptfamily`
+and `familyselect` measure it. The tables' freshness against their generator stays
+`check-all`'s `gen_tables.py --check`.
+
+**Proof.** `tools/verify/unicode/run.sh`: 1,112,064 code points, 8 columns, every one
+IDENTICAL, `HARNESS VERDICT: PASS unicode ucd=18.0.0 codepoints=1112064 checks=8 differ=0`,
+about 20 s (kotlinc is most of it). Negatives, each run and each failing by name: emoji 95
+(tag characters lost), letter 2, slot 2 (the danda as Devanagari), bidi 1 (U+2069), fold 1
+(U+1D2C's target moved), attach 1 (U+00A8), kotlin 1 (U+02E9, the app's own Script table),
+and `EV_NEG=version` (tables saying Unicode 17 against an 18 UCD). A missing reference
+FAILS with `reference=missing` and an unpinned one with `reference=unpinned` -- neither
+skips. harness-verdict-exemptions lost its `unicode` row in the same commit, because the
+harness states its own verdict now.
+
 # THE LATENCY HARNESS TIMES THE KOTLIN NOW, AND STILL MEANS WHAT IT MEANT (2026-12-26)
 
 `tools/verify/latency` measured the work that must finish before the first word can be spoken, by linking
