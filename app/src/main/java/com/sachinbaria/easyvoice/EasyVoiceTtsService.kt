@@ -488,45 +488,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         params != null && androidx.core.os.BundleCompat.getParcelable(params, "audioAttributes", AudioAttributes::class.java)
             ?.usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
     } catch (_: Throwable) { false }
-    // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24). It carried no
-    // contentIntent, so a tap did nothing at all: the one permanent piece of this
-    // app a user can see was the one piece they could not use to reach it. The same
-    // contentIntent was proposed independently by the accessibility audit
-    // (0002-fgs-notification-content-intent); this is the one patch that carries it,
-    // together with the two lines below.
-    //
-    // AND IT IS A DOOR THE APP OTHERWISE DOES NOT HAVE. App Standby puts an app the
-    // user has not interacted with into the "rare" bucket and, after 8 days on
-    // Android 13+, into "restricted" (developer.android.com/topic/performance/
-    // appstandby); in the rare bucket network access is disabled and jobs get 10
-    // minutes in a rolling 24 hours, and in the restricted bucket one job a day
-    // (power-details, "Resource limits based on app standby bucket"). One of the
-    // interactions that promotes an app back to "active" is "the user taps on a
-    // notification that your app sends", and that page says plainly that "if the
-    // users can't interact with app notifications, users are unable to trigger the
-    // app's promotion to the active bucket". A TTS engine is used without ever being
-    // opened, so 8 days of screen reading with the app never in front is this app's
-    // normal life. With no contentIntent the only route back to "active" is opening
-    // the app from the launcher, which is the one thing its users never do.
-    //
-    // The BAL change that the old comment in CLAUDE.md ("BAL restrictions extended
-    // to IntentSender") noted the app was clear of does not touch this one: a
-    // notification's contentIntent is the case BAL allows, because the user tapped
-    // it. FLAG_IMMUTABLE, as Announcements.kt:191 does. CATEGORY_SERVICE and
-    // setShowWhen(false) are what a permanent service notification is: not an
-    // event, so no timestamp. The Intent is fully qualified because that is how this
-    // file names it everywhere else.
-    //
-    // NO setForegroundServiceBehavior HERE, AND THAT IS A DECISION, not an
-    // omission. Android 12+ defers a foreground service's notification for 10 s by
-    // default and the flag exists to opt out, but a mediaPlayback service is
-    // already in the platform's always-immediate mask: AOSP
-    // services/core/java/com/android/server/am/ActiveServices.java, "Foreground
-    // service types that always get immediate notification display ... static final
-    // int FGS_IMMEDIATE_DISPLAY_MASK = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-    // | ..._PHONE_CALL | ..._CONNECTED_DEVICE | ..._MEDIA_PROJECTION". The flag
-    // would be a no-op that reads like a fix, which is the defect class this file
-    // has been bitten by before.
+    // THE NOTIFICATION IS A DOOR, NOT A BADGE (2026-12-24): it carried no contentIntent,
+    // so the one permanent piece of this app a user can see was the one piece they could
+    // not use to reach it - and tapping it is one of the interactions that promotes an
+    // app out of App Standby's rare/restricted buckets, which a TTS engine that is never
+    // opened needs. NO setForegroundServiceBehavior: mediaPlayback is in the platform's
+    // FGS_IMMEDIATE_DISPLAY_MASK, so the flag would be a no-op that reads like a fix.
+    // The BAL reading, the audit's independent proposal and the AOSP mask:
+    // CODE_NOTES, "the notification is a door".
     private fun buildNotification(): Notification {
         val open = android.content.Intent(this, MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -5002,55 +4971,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // voice, and the whole path exactly as it is without per-app voice.
         fun appVoiceOf(chunk: TextChunk): LangStore.AppLangVoice? =
             if (appChunkVoices.isEmpty()) null else appChunkVoices[chunk]
-        // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING
-        // (owner, 2026-09-16: "alag-alag bhashaen read karne ke liye jo TTS change
-        // hote hain to vah time thoda lagata hai ... switching bahut fast honi
-        // chahie").
-        //
-        // WHERE THE TIME WENT, read out of AOSP rather than guessed. The whole
-        // chain after chunk N's audio stops was serial:
-        //     onDone (binder) -> post to the main looper -> onLoadLanguage(N+1)
-        //     -> loadVoice -> setLanguage/setVoice -> speak()
-        // and `TextToSpeech.setLanguage` is FOUR blocking binder round trips:
-        //     service.isLanguageAvailable(...)
-        //     service.getDefaultVoiceNameFor(...)
-        //     service.loadVoice(...)
-        //     getVoice(service, voiceName)   <-- a FULL service.getVoices() marshal
-        // The last one is the engine's entire voice set -- hundreds of Voice
-        // objects for Google TTS -- and it exists only so getLanguage() reports the
-        // right locale afterwards, which nothing in this app reads. It cannot be
-        // removed from inside the framework, so the only lever is WHEN it runs.
-        //
-        // IT IS SAFE TO RUN IT EARLY, and that is AOSP's own contract rather than a
-        // hope. TextToSpeechService.Stub.loadVoice and loadLanguage both enqueue at
-        // **QUEUE_ADD**; only QUEUE_FLUSH calls stopForApp. And isLanguageAvailable
-        // and getDefaultVoiceNameFor are plain binder methods answered off the
-        // binder thread pool, never touching SynthHandler. So nothing on this path
-        // can flush, stop or delay an utterance already playing -- on this engine or
-        // any other.
-        //
-        // IT RUNS ON THE ENGINE THAT IS SPEAKING TOO (owner, 2026-10-01: Hindi and
-        // Gujarati both on one engine paid the four calls after every switch). It
-        // used to stop at a different engine, because loadVoice restored the
-        // engine whenever setLanguage failed and a restore shuts the client down,
-        // which would have cut the chunk it was playing. That is no longer so:
-        // setLanguageFailed / setVoiceFailed KEEP a client that is connected and
-        // bound to its own engine, and only clientIsDead shuts one down -- when
-        // getVoices answers null (no connection) or the client was re-bound, i.e.
-        // the engine is already gone and so is the chunk it was playing. And
-        // speakChunk never speaks through a re-bound client, so "playing and
-        // re-bound" cannot happen. Proof: tools/verify/prefetch/run.sh lifts the
-        // whole loadVoice family and runs it in the old order and this one against
-        // an AOSP-shaped engine: 200,000 scenarios x logging off/on, every chunk
-        // spoken with the same engine, language and voice, none cut, every
-        // wrapper / restore / recover the same. Negative tests: an engine that
-        // applied a load to the playing utterance, and setLanguageFailed shutting
-        // a live client down, are both caught.
-        //
-        // The result is REMEMBERED, not just the fact of loading, so onDone's three
-        // branches keep every check they had -- including LANG_NOT_SUPPORTED and its
-        // release of the parked thread. They ask `loadOrPrefetched`, which answers
-        // from the prefetch only when it was for the same language.
+        // THE NEXT CHUNK'S LANGUAGE IS LOADED WHILE THIS ONE IS STILL SPEAKING (owner,
+        // 2026-09-16): setLanguage is four blocking binder round trips and the last is a
+        // FULL getVoices marshal that nothing here reads. It is safe early because AOSP's
+        // loadVoice/loadLanguage enqueue at QUEUE_ADD and only QUEUE_FLUSH stops. It runs
+        // on the speaking engine too, since a failed setLanguage no longer shuts a live
+        // client down. What the serial chain cost, the AOSP lines, and the prefetch
+        // harness's 200,000 scenarios: CODE_NOTES, "the language is loaded early".
         var prefetchedLang = ""
         var prefetchedResult = 0
         // The chunk whose APP voice the prefetch loaded (prefetchAppVoice), or
@@ -5232,39 +5159,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             return true
         }
         // ==========================================================================
-        //  THE NEXT CHUNK, ALREADY IN THE ENGINE'S QUEUE (owner, 2026-10-01: "court
-        //  mein jo donon chijen ... properli test ... simulator bhi aap banaa sakte
-        //  hain ... complete karke kariye").
-        //
-        //  When the next chunk goes to the SAME engine that is speaking now, it is
-        //  handed to that engine with QUEUE_ADD while this one plays, instead of
-        //  after onDone. AOSP's TextToSpeechService runs a queued item's synthesis
-        //  while the one before it is still playing (its playback queue holds about
-        //  half a second of audio), so the engine's own time to first audio -- and
-        //  our onDone -> post -> speak round trip -- is no longer a gap between the
-        //  chunks. The request is built exactly as speakChunk would build it then:
-        //  the client's rate and pitch live in its mParams, which speak() copies,
-        //  so setting them for the next chunk does not touch the one playing.
-        //
-        //  It is done only when onDone would have spoken it with nothing in
-        //  between: the language it needs is already loaded by the prefetch (with
-        //  an answer that is not "not supported"), that load put engineIndex on the
-        //  engine now speaking, and the client is live and bound to it. Anything
-        //  else is left to onDone, as before.
-        //
-        //  EVERY WAY BACK:
-        //  - onDone of the chunk in front: the queued one becomes the current one
-        //    (promote) -- its listener alone on the client, as speakChunk leaves it.
-        //  - the chunk in front FAILS (onError): the queued one is stopped at once
-        //    and taken back (cancelAhead) before the error is handled, so the error
-        //    path sees exactly the queue it saw before.
-        //  - the engine DIES: the queued one died with it; taken back, then the
-        //    retry as before.
-        //  - the queued one fails before its turn (an engine can report an error
-        //    without starting): held, and handled when the chunk in front is done.
-        //  - an interrupt flushes the engine, which takes both.
-        //  tools/verify/speakpipe/run.sh drives the real code against an
-        //  AOSP-shaped engine and compares it with the code before this.
+        //  THE NEXT CHUNK, ALREADY IN THE ENGINE'S QUEUE (owner, 2026-10-01). Same engine,
+        //  so it goes in with QUEUE_ADD while this one plays and AOSP synthesises it during
+        //  that playback; only when onDone would have spoken it with nothing in between.
+        //  Every way back (promote, cancelAhead on error, engine death, a failure before
+        //  its turn, an interrupt): CODE_NOTES, "the next chunk in the engine's queue".
         // ==========================================================================
         class AheadChunk(val pair: Pair<Int, TextChunk>, val wrapper: EngineWrapper, val lang: String,
                          val savedCounter: Int, val savedPrefetchLang: String, val savedPrefetchResult: Int,
@@ -5400,39 +5299,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
             params.remove("pitch"); params.remove("rate")
             params.remove("language"); params.remove("country")
             params.remove("variant"); params.remove("voiceName"); params.remove(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID)
-            // "Force to use audio accessibility stream" DID NOT WORK whenever
-            // the screen reader supplied its own audio attributes, and that is
-            // most of the time. Traced through AOSP rather than guessed:
-            //
-            //   TextToSpeech.setAudioAttributes() stores the attributes in the
-            //   client's own mParams (TextToSpeech.java:1522), and speak() then
-            //   merges them with the bundle we hand it:
-            //       Bundle bundle = new Bundle(mParams);
-            //       bundle.putAll(params);          // TextToSpeech.getParams()
-            //   mParams is the BASE and our bundle OVERWRITES it. The bundle we
-            //   forward is a copy of the caller's request params, so TalkBack's
-            //   own KEY_PARAM_AUDIO_ATTRIBUTES landed on top of the accessibility
-            //   attributes this switch had just set, and the downstream engine's
-            //   TextToSpeechService.AudioOutputParams.createFromParamsBundle read
-            //   the caller's, never ours. The switch was silently a no-op.
-            //
-            // So forcing the accessibility stream means clearing the caller's
-            // attributes out of the forwarded bundle too -- exactly what the
-            // strip option already does -- and letting mParams through. The two
-            // switches share this line because they need the same removal for
-            // opposite reasons: strip so the engine falls back to
-            // Engine.DEFAULT_STREAM (STREAM_MUSIC) + CONTENT_TYPE_SPEECH, force
-            // so our USAGE_ASSISTANCE_ACCESSIBILITY survives. (Since 2026-10-15
-            // force is off for a request whose own attributes already ask for
-            // the accessibility stream -- TalkBack's do -- see where
-            // isForceAccessibility is read: those are forwarded as they are.)
-            //
-            // The keys: KEY_PARAM_STREAM, KEY_PARAM_UTTERANCE_ID and
-            // KEY_PARAM_VOLUME are public in TextToSpeech.Engine and are used by
-            // name. "pitch", "rate", "language", "country", "variant",
-            // "voiceName" and "audioAttributes" are the SAME class's @hide keys --
-            // not in the SDK (read from API 37's android.jar with javap) -- so
-            // they stay as the literal strings AOSP itself defines them as.
+            // "Force to use audio accessibility stream" DID NOT WORK whenever the caller
+            // supplied its own audio attributes: speak() merges mParams as the BASE and puts
+            // our bundle on top, so TalkBack's KEY_PARAM_AUDIO_ATTRIBUTES overwrote ours and
+            // the switch was silently a no-op. Forcing it means removing the caller's too,
+            // which is why this line is shared with strip. The AOSP lines, the @hide keys
+            // read from API 37's android.jar with javap, and the 2026-10-15 exception:
+            // CODE_NOTES, "the accessibility stream".
             if (isStripAudioAttr || isForceAccessibility) { params.remove(TextToSpeech.Engine.KEY_PARAM_STREAM); params.remove("audioAttributes") }
             // ...and turning the switch back OFF has to undo it, which is the
             // other half of the same AOSP fact and is NOT free. DELIBERATE
