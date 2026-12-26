@@ -309,6 +309,14 @@ object PiperVoices {
 
     private fun readInstalled(ctx: Context): List<Voice> {
         val out = ArrayList<Voice>()
+        // A LISTING THAT FAILS IS REPORTED AS "NO VOICES" (2026-12-27). listFiles() answers null when it cannot read the
+        // directory, and this returns an empty list - a statement about the world rather than about the read. The cache
+        // above then records "the user has none" instead of "could not read", and until something refreshes it (the
+        // next download, the next delete, the next process start) InAppVoices.hasVoices answers false and the app
+        // refuses a language it can speak. It needs the filesystem to fail a listing, so it is a narrow window and it
+        // self-heals; it is written down because anything that treats an empty list as "the user has no voices" should
+        // know the difference between that and a read that did not happen. Made visible by a test that wrote a voice
+        // past the cache (PiperSpeakTest.t2/t4c), which is the same defect in a test's clothes.
         val dirs = voicesDir(ctx).listFiles() ?: return out
         for (dir in dirs) {
             if (!dir.isDirectory) continue
@@ -1426,6 +1434,16 @@ object PiperVoices {
         return false
     }
 
+    // THE ONE PLACE THE VOICE LIST IS REFRESHED, AND WHY IT IS ENOUGH (2026-12-27). Every route that puts a finished
+    // voice on disk ends here: the app's own downloader (the finalize renames voice.json into place and calls this on
+    // the next line), the system downloader's completion and its process-restart reconcile (both go through the same
+    // finalize), delete, and adopt. The flow is set FIRST, before EngineFinder is told, so the cache is correct before
+    // anything else in here can fail.
+    // THE GUARANTEE RESTS ON ONE FACT OUTSIDE THIS FILE: there is no android:process anywhere in AndroidManifest.xml,
+    // so the UI, the TTS service and the downloader share one process and one flow. If a downloader process is ever
+    // split out, this function stops being reached in the service's process and the service goes on answering from a
+    // list that will never change - hasVoices false for a voice that is on disk. Split the process and this breaks
+    // silently, which is why it is written here rather than left to be re-derived.
     private fun changed(ctx: Context) {
         installedFlow.value = readInstalled(ctx)
         EngineFinder.inAppVoicesChanged(ctx)
