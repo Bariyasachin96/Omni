@@ -4023,3 +4023,268 @@ no code line touched.
   PrimaryTabRow, the sizes from Material's type scale. The floor (6sp) is reached only where the text cannot fit at a
   larger size -- a large font setting on a narrow phone -- and the label is then ellipsized; the size picked is
   otherwise always the biggest that fits. ==========================================================================
+
+SIXTY-SEVENTH SLICE (2026-12-26): VoiceRows.kt: the rows, the configured voice first and the sample, 91 comment lines
+out, 47 in, no code line touched.
+- THE ENGINE'S WHOLE NAME (owner, 2026-09-29: the component's way, not a hand-made one). This used to be
+  abbreviateEngineName's "Speech ... Google" -- AutoTTS cut the name by hand because its Spinner row was one line
+  wide. Compose's Text wraps a long label by itself, so the name is shown and read whole, with no "..." for a screen
+  reader to speak. Rows of one weight are in the alphabetical order of that whole name (sortedRows). The null row is
+  "*Disabled" on every voice screen, an app's included (owner, 2026-11-10: "voice setup wali Jo screen Hai vaise hi
+  aani chahie Jaise configuration Mein"). In an app it means no voice of the app's own: the language keeps its main
+  voice there.
+- AN ENGINE THE PHONE WILL NOT CONNECT TO SAYS SO, HERE, WHERE IT IS CHOSEN (owner via main, 2026-12-23). The engine
+  stays listed and stays choosable -- dropping it is what made Google vanish before -- but its row carries the
+  sentence, and because this is the row's own text a screen reader speaks it when the row is reached and again when it
+  is chosen. The mark is cleared by the next scan that reads the engine (EngineFinder.unavailableEngine). THE REASON
+  PICKS THE SENTENCE (owner via main, 2026-12-23). They are two different situations with different advice: one is
+  only the engine's own developer's to fix, the other can change on its own.
+- AN APP'S VOICE FOR A LANGUAGE (per-app voice, owner 2026-11-10): the same rows as the language's own screen -- the
+  same voices, the same Google-mode filter, the same order -- and the "*Disabled" row, which here means no voice of
+  the app's own (the language keeps its main voice in the app). An app has no required languages, so that row is
+  always offered. The app's chosen voice is pinned first exactly as a language's is (pinConfigured); with none chosen
+  the "*Disabled" row is. Nothing here touches currentVoiceRows, currentVoiceChosen or the weights: those describe the
+  language's MAIN setup, and persistVoiceSetup writes them back as such.
+- ToIntOrNull, and a try, because this reads STORAGE rather than a literal: `.toInt()` threw NumberFormatException on
+  anything that is not a number, and reading the key as a string throws ClassCastException if it was ever stored as a
+  number. Both land inside the Voice setup screen's composition, so they are a crash on a screen the owner opens once
+  per language. 1000 is what a MISSING key already answers -- "unranked" -- so a corrupt entry now sorts last instead
+  of taking the screen down, and valid data behaves exactly as before.
+- ROWS OF ONE WEIGHT IN THE PHONE LANGUAGE'S ALPHABETICAL ORDER OF THE ENGINE NAME THEY SHOW (owner, 2026-11-20: "jo
+  Collator jaisi aur bhi classes ... sab kar do"): java.text.Collator's own keys, as the language list
+  (LangStore.sortedByName) and the Add app list are sorted. It compared AutoTTS's abbreviation of the name -- cut for
+  a one-line Spinner, "Speech ... Google" -- letter by letter, ignoring only case.
+- THE CONFIGURED VOICE IS ALWAYS THE FIRST ROW (2026-09-23, owner: "Google ... uska voice sab ko chala jata hai ...
+  aisa kuchh karo ki vah jaaye hi na"). The first row IS the selection: the screen shows it as the chosen voice, and
+  LangStore.persistVoiceSetup writes it back as "<iso3> = <pkg>#<locale>" on every save of Voice setup -- its onPause,
+  and before EVERY Previous/Next. The rows were built only from what the last scan could read and ordered only by the
+  stored weights, so whenever the configured engine was not read (Google failing a scan, a process restored straight
+  onto this screen with no scan in it) or its weight was missing, some other row came first and was written over the
+  configuration. Walking the languages with Next did that to every one of them in a row -- all of Google's languages
+  reassigned or disabled without the owner touching anything. So the stored configuration decides the first row: the
+  matching row is moved up, and a configured voice the scan did not return is shown anyway, marked as not found.
+  Persisting then writes back exactly what was stored. Only picking a different voice (moveToFront) changes the
+  configuration. With nothing configured the weight order stands, as before.
+- A VARIANT IS ONE ENGINE'S VOICE NAME (2026-11-11). Picking another voice used to leave the variant of the one before
+  it in place: the new voice's variant list then opened on a name that voice does not have (variantsFor puts the saved
+  variant first, whatever it is), and the engine was asked for a voice it does not know and fell back to its default.
+  False when the first row is a voice that does not offer `variant`, so the caller goes back to *Default; a variant
+  the new voice does offer stays.
+- THE SENTENCE IS THE ENGINE'S OWN, AND ONLY THE ENGINE'S (owner, 2026-11-20: "auto TTS wala ... test ke liye alag se
+  ... text ... uski koi jarurat hi nahin hai ... jo engine hai vahan se hi directly ... direct uthao"). The table of
+  sentences of our own (AutoTTS's c3.f0, SampleTexts.kt) is gone. See EngineSample for why asking is an activity round
+  trip. `sampleProvider` answers three ways, and the middle one is what makes the window change happen at most once
+  per language: a non-empty string -> the engine's own sentence, speak it ""                 -> asked already, the
+  engine gave none (or one in another language's script): nothing is spoken, and onNoSample says so null
+  -> it has gone to ASK; do not speak, it will call `retry` when the answer lands With no provider there is nothing to
+  ask, so nothing is spoken either. `retry` is this same call with this same arguments, so the second pass finds the
+  cache populated and speaks. It cannot loop: the provider always writes the key before replaying, even when the
+  engine answered nothing. `variant` is the voice's variant (the language's own, or an app's); `appPkg`, on an app's
+  screen, rides in the prefix as a fifth field so the service reads the rate, volume and pitch from that app's voice.
+
+SIXTY-EIGHTH SLICE (2026-12-26): AdvancedScreen.kt: the switch rows, the standard button and the capability guard, 82
+comment lines out, 44 in, no code line touched.
+- Material's list row owns the heights, padding and colours. THE SWITCH ROLE, ON/OFF AND THE CLICK ARE `toggleable`'s
+  OWN (owner, 2026-09-29: "jis chij ke liye components available hai vah components use karo"). They used to be
+  declared a second time by hand in `evControl`; that is gone. See the note in ComposeTheme.kt. THE DESCRIPTION IS ITS
+  OWN FOCUS STOP AGAIN (owner, 2026-09-30: "vah alag-alag chahie jo pahle tha"). On 2026-09-17 it was folded into the
+  switch's name so one swipe said both; the owner has asked for the earlier shape back: the switch says its label, the
+  paragraph under it is read on the next swipe. Do not fold them together again without the owner asking.
+- WHY THE STATE IS NAMED HERE (owner, 2026-10-07: "switch on/off karta hun to TalkBack announce nahin karta ...
+  Samsung"). Read in the libraries, not guessed: - Compose UI 1.11+ (1.12.1 here, 1.13 alphas too) announces a toggle
+  by sending CONTENT_CHANGE_TYPE_CHECKED -- an Android 16 (API 36) constant -- where 1.8..1.10 sent
+  CONTENT_CHANGE_TYPE_STATE_DESCRIPTION. Android 15 and older, and every TalkBack build that does not know the new
+  flag (Samsung's), drop it. - TalkBack (google/talkback EventTypeViewClickedFeedbackRule) says nothing on the click
+  for a node that HAS a state description, because it expects the STATE_DESCRIPTION change to say it -- and Compose
+  gives every Switch one ("On"). So on those phones the click says nothing and the state change says nothing. Setting
+  the state description ourselves makes Compose send STATE_DESCRIPTION when it changes (the delegate's
+  StateDescription branch), which every TalkBack speaks. The words are androidx's OWN strings -- exactly what Compose
+  would have said, in the phone's language -- so nothing is written by hand; only the event changes. lint calls them
+  PrivateResource (the aar publishes no public.txt), and its advice is to copy them; that would mean hand-typing
+  "On"/"Off" in every language, the thing this avoids. If a future Compose drops them, the build fails to compile here
+  -- it cannot fail quietly on a phone -- so the suppression is the safe side.
+- `toggleable` is the whole control: the touch anywhere on the row, Material's minimum target, the Switch role, the
+  on/off state, the disabled state and the click a screen reader sends. The one thing added is the NAME (INVARIANTS
+  #7). THE NAME GOES LAST in the chain, as `clearAndSetSemantics` (owner, 2026-09-30: every reader, and fast swipes
+  read in full). Semantics are collected tail to head, so a clearing node at the TAIL resets only what is tail-ward of
+  it -- nothing of ours -- and `toggleable`, head-ward, still writes its own role, state and click on top. What the
+  clear removes is the row's CHILDREN (label, switch), and with no children Compose emits no fake role/name nodes and
+  puts the role and the name on the one node a reader focuses. The system's own toggle tick, from the same
+  onValueChange a finger and a double tap both reach -- see HapticFeedback.toggled.
+- "INTEGRATE DESCRIPTIONS DIRECTLY WITH EACH OPTION" (owner, 2026-09-17), as one composable rather than as spacing
+  repeated at thirteen call sites. The option and the sentence that explains it are now a single call, so they cannot
+  drift apart, and the space that binds them -- 4dp to its own description, 16dp to the next option -- is stated once
+  here instead of being a number every future row has to remember. With the section headers gone this grouping is the
+  only structure the screen has left. The description is drawn as a sibling under the row and read on its own swipe.
+- STANDARD SIZE, NOT FULL WIDTH (owner, 2026-09-17: "jo bhi bade-bade buttons hain ... vah buttons bilkul standard kar
+  do ... standard size rakh do"). It was `fillMaxWidth()`, so every action on the Advanced tab stretched edge to edge
+  and read as a slab rather than a button. Material sizes a Button from its own content plus its own padding, which is
+  what "standard" means here, and a wrap-content button is also the shape the touch-target minimum is specified
+  against. The 16dp horizontal padding stays -- it is the app's own measure and what aligns this with every row above
+  it. NOTHING ACCESSIBLE CHANGED. The name, the role, the click action and the 48dp minimum all come from EvButton and
+  are untouched; only the width is. Still its own name rather than a bare EvButton, because the Advanced tab's actions
+  share one padding and stating it in one place is what stops the next one drifting.
+- THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23). On Android 13+ announcements are
+  posted as notifications, so with POST_NOTIFICATIONS refused the switch used to show ON while nothing was ever heard
+  -- worse than a switch that does not work, because it says it does. The stored choice is kept (the user may grant
+  the permission later, and then their choice is honoured); what it is DRAWN as is the choice AND the capability, the
+  same question the ask in MainActivity uses (NotificationManagerCompat.areNotificationsEnabled, which answers for
+  every version with one call). Re-read on every resume, because the permission is granted or refused in a system
+  dialog this screen does not see.
+
+SIXTY-NINTH SLICE (2026-12-26): LanguagesActivity.kt: the heading, the row and the filter chip, 76 comment lines out,
+44 in, no code line touched.
+- The documented way to mark a heading, and nothing more: a Text with Modifier.semantics { heading() }. A Text is a
+  LEAF - the delegate sets info.text from it - so it is already named and focusable, and a contentDescription on it
+  only overrides the text it has. Contrast a merged clickable row, where the extra contentDescription IS needed
+  (INVARIANTS #7) because the node merges descendants AND has children. The two cases are opposite; do not apply one
+  rule to the other. THE SCREEN'S NAME IS SPOKEN ONCE: focusOnOpen gave the heading focus, and a reader has ALREADY
+  put its initial focus on the first element of a new window - so it was read twice (owner, 2026-09-04: "Mode settings
+  double double announce kyon ho raha hai"). It was added for a heading drawn UNDER the status bar, which the insets
+  fix in EasyVoiceTheme solved. DO NOT put it back without a report that the heading is unreachable, and check the
+  insets first. THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): one plain Text, titleSmall 14sp Normal
+  onSurfaceVariant, with Material3's own 0.5.sp letterSpacing as the only thing separating it from body text - every
+  other candidate is the visual prominence the owner asked to be rid of. Padding is 16.dp to match every other
+  element; 16 above and 4 below belongs to the break between sections. Contrast is not argued: it is the pair
+  SettingDescription draws everywhere, and AccessibilityChecksTest measures it in both schemes on every CI run. The
+  owner's words and the full table: CODE_NOTES, "a heading and nothing more".
+- MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is deprecated, and the new one puts its
+  own semantics(mergeDescendants = true) AFTER the caller's modifier -- read in 1.5.0's InteractiveListItem -- where
+  the clearing node below resets it (Compose UI 1.13.0's LayoutNode.calculateSemanticsConfiguration walks tail to head
+  and a clearing node starts the config afresh). The old ListItem's Surface carried the same merge node AHEAD of the
+  caller's modifier, so it stays here, first: the row is the one merging, cleared node it always was.
+- `toggleable` is the control: the touch, the Checkbox role, the checked state and the click (owner, 2026-09-29:
+  components, not states written by hand). Added: the NAME (INVARIANTS #7) and the row's position -- declared here
+  because the section headings are `item {}` entries and a LazyColumn counts everything it holds, and because no
+  component sets a position on a lazy item. Both go LAST, as a clearing node, so the row has no children and the
+  Checkbox role, state and name all land on the one focused node -- see SettingSwitch in AdvancedScreen.kt.
+- The heading, the note, the three list actions and the search field are NOT members of the language collection, so
+  they sit above the list instead of inside it. A LazyColumn publishes collectionInfo covering everything it holds, so
+  as `item {}` entries they were counted as rows and shifted every language's reported position. Keeping them fixed
+  also means search and select-all stay reachable without scrolling back up through 130 languages.
+- Capped and independently scrollable, so a large font scale can never squeeze the list to nothing. Its natural height
+  is about 235dp, so at the default scale the cap is never reached and this behaves exactly like a plain column; past
+  roughly 1.5x the header scrolls within itself and the list keeps the rest of the screen. The cap itself has to
+  adapt. 280dp is most of a LANDSCAPE PHONE -- compact height is anything under 480dp -- so a fixed 280 left the
+  language list a sliver on exactly the window where the list is already hardest to use. On a short window the header
+  keeps 140dp and scrolls inside that instead.
+- This one FILTERS the list, it does not perform an action. Material: "Filter chips use tags or descriptive words to
+  filter content... a good alternative to toggle buttons or checkboxes." As a Button whose label flipped between "Show
+  selected" and "Show all", nothing announced whether the filter was ON; a chip carries a real selected state, so
+  TalkBack says "selected" and the label can stay fixed. The label is "My languages", NOT "Show selected", and the
+  reason is the state word. A FilterChip already publishes `selected`, so TalkBack says the state itself; a label that
+  also contains "selected" makes it announce twice, and that is precisely what Google's RedundantDescriptionCheck
+  reports -- it matches checked/unchecked/selected/unselected inside a content description, case-insensitively, on
+  word boundaries. It was the last such warning left in the app and was carried as accepted for a while, because WCAG
+  2.5.3 Label in Name forbids fixing it by changing only the contentDescription: the VISIBLE text has to change with
+  it. Both change here, so the two stay identical. "My languages" also says what the filter actually leaves on screen,
+  which "Show selected" never did. (Owner asked for the accessibility attributes to be put right everywhere,
+  2026-09-02.)
+
+SEVENTIETH SLICE (2026-12-26): PerAppScreens.kt: the per-app tab, the app list and the usage-access page, 83 comment
+lines out, 42 in, no code line touched.
+- PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi tab
+  Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai vaise ki
+  vaise Hi Ek application ki list ... chuni Hui app ke andar Jaenge to add language iska Ek button ... more action
+  button ke sath ... TTS select karo ... variant select karo ... slider"). The same shape as the main setup, one level
+  down -- and since the second pass the same SCREENS (owner, same day: "extra screen banane ki jarurat Kyon Padi ...
+  add language per click karta hun to ... Puri list aani chahie ... voice setup wali Jo screen Hai vaise hi aani
+  chahie ... sare option Sab Kuchh"): Per-app voice tab      the switch, usage access, the chosen apps
+  (ConfigurationScreen's list), Add app Add app (AppsActivity) every launchable app, ticked like Languages an app
+  (AppConfig...)  its languages with their voices and the same More actions as a language, Add language its Add
+  language       LanguagesActivity with the app: the main Add language screen, every language, the app's ticks a
+  language             VoiceSetupActivity with the app: the main voice screen, every option, the app's voice The
+  speaking side is EasyVoiceTtsService.onSynthesizeTextImpl (appSetup, appChunkVoices); the storage is LangStore's
+  per-app block. Which app is in front is read on the phone only (UsageStatsManager, the user's own Usage Access
+  grant), and only while the switch is on. ==========================================================================
+- The user's launchable apps for the Add app list, as (package, label), sorted by label. Made visible by the
+  manifest's MAIN/LAUNCHER <queries>, the documented alternative to QUERY_ALL_PACKAGES. Easy Voice itself is left out.
+  It reads every app's label, i.e. every app's resources: on a slow phone that takes seconds, so AppsScreen runs it
+  OFF the main thread (2026-11-11; it ran in composition, and the screen stood still until it was done). KEPT IN
+  MEMORY (owner, 2026-11-19: "Ram mein le jaane layak"): the list and every app's name are read once per process, for
+  the phone language they were read in, and forgotten when any app is installed, updated or removed (AppNames.forget,
+  from EngineFinder's package receiver, which lives as long as the process). Add app showed "Reading the apps on this
+  phone" on every open, and the App configuration tab read each configured app's name again on every refresh.
+- ONE CALL, THE ONE THAT EXISTS ON EVERY LEVEL THIS APP INSTALLS ON (2026-12-23). This used to branch at API 33 for
+  the ResolveInfoFlags form, on the belief that the int form was deprecated there. It is not: read in AOSP's
+  PackageManager.java (refs/heads/main), neither queryIntentActivities(Intent, int) nor getApplicationInfo(String,
+  int) carries @Deprecated, and the flags form's own javadoc says what it is for - "use queryIntentActivities(Intent,
+  ResolveInfoFlags) when long flags are needed". Flags 0 is not a long flag, and the same int call with no suppression
+  already compiled in this module (EngineFinder.isInstalled, ConfigurationScreen's resolveActivity), which is what
+  settled it. So the branch and its two helpers are gone rather than kept beside a call that never needed them.
+- The switch, usage access while it is missing, and the chosen apps -- the Configuration tab's own list, one row per
+  app, its languages under its name. Tapping an app opens its setup; More actions deletes it or takes it off. USAGE
+  ACCESS OPENS EASY VOICE'S OWN PAGE, NOT THE LIST (owner, 2026-11-12: "Puri app ki list khulati hai ... mujhe aisa
+  Nahin chahie Direct Access"). Read in AOSP's Settings, not assumed: its manifest has TWO activities for
+  android.settings.USAGE_ACCESS_SETTINGS -- Settings$UsageAccessSettingsActivity (no <data>: the list of every app
+  that asks for usage access) and, since Android 10 (in android-10.0.0_r1, still in main),
+  Settings$AppUsageAccessSettings- Activity with <data android:scheme="package"/>, whose fragment is
+  UsageAccessDetails: that one app's switch. AppInfoBase.retrieveAppEntry takes the package from
+  intent.getData().getSchemeSpecificPart(). An intent with data cannot match a filter that has no <data>
+  (IntentFilter.matchData), so on Android 7-9, or a maker's Settings without that page, the first start throws
+  ActivityNotFoundException and the list opens as before. Starting an activity is not limited by package visibility,
+  so no <queries> entry is needed. False when neither page could be opened.
+- THE SWITCH ASKS FOR USAGE ACCESS ITSELF (owner, 2026-11-19: "switch chalu karne ke time per hi a Jana chahie ...
+  alag se button aur alag se yah thoda time kharab karta hai"). Android has no dialog for this permission:
+  PACKAGE_USAGE_STATS is signature|privileged|development|appop|retailDemo (frameworks/base
+  core/res/AndroidManifest.xml, main: "device can grant permission through the Settings application"), so its page IS
+  the request. Turning the switch on without access opens Easy Voice's own page at once. When the screen comes back
+  (ON_RESUME: back from that page, or the app opened again) with the switch on and no access, the switch is turned off
+  and a short message says why: a switch that says On while nothing can work would tell a screen reader the wrong
+  thing. ON_RESUME, not modeRefresh: a scan can finish while the page is in front, and that must not turn the switch
+  off under the user.
+
+SEVENTY-FIRST SLICE (2026-12-26): ModesScreen.kt: the four modes, the FAB and the radio groups, 91 comment lines out,
+43 in, no code line touched.
+- The mode list offers exactly four: Dual, Auto, Mixed, Multilingual. "None" is never a row and a stored "none"
+  resolves to "auto", which the caller writes back, so the stored mode and the visible one never disagree. "Google
+  TTS" is NOT mapped, and that is deliberate (owner, 2026-08-27). LangStore.loadMode reads `auto_mode` with a default
+  of 3 -- AutoTTS's own c3.n.o -- so a fresh install on a device with Google TTS starts in Google mode. AutoTTS starts
+  there too, and its Google radio is gone from the layout, so nothing is checked in its list either. The owner wants
+  exactly that: "vahi Google wala selected rahana chahie, bus visible nahin hona chahie". An earlier version mapped
+  google to auto here and wrote it back. It stopped the app ever sitting in Google mode, which is a real behaviour
+  change and not ours to make. Do not reintroduce it: the mode is hidden, not converted.
+- THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): *"har ek mode ka jo
+  settings button aata hai ... thoda upar ki taraf hai ... jahan per FAB button aata hai, bottom right corner per,
+  vahan per hona chahie ... jo bhi mode mein change karunga uske hisab se vah button vahan per change hoga."* It used
+  to sit right-aligned on the SELECTED radio's own row, so its position moved every time the mode changed -- it was
+  beside Dual on one visit and beside Multilingual on the next, three rows further down. A control that moves is the
+  hardest kind to find again, by touch or by eye. The FAB is always in the same corner, and Material's own definition
+  is what makes it the right component here: a FAB "lets the user perform a primary action" and is "typically found
+  anchored to the bottom right". `onModeChanged` is what keeps the FAB honest. The radio writes the mode straight to
+  the store, so MainScreen cannot learn about it by re-reading the store on a refresh key -- it has to be told, or the
+  FAB would go on offering the settings of the mode you just left.
+- Google TTS is NEVER a row, exactly like None. AutoTTS does the same: its Google radio is android:visibility="gone"
+  in fragment_modes.xml and setVisibility is never called on it anywhere, so that mode is not offered there either. It
+  was briefly drawn here while google was the mode in force, to keep its preferred-language setting reachable. The
+  owner rejected that -- the list must show four modes and only four. So when Google IS the mode, which is the default
+  on a fresh install, the list shows no checked radio at all. AutoTTS does the same, for the same reason, and that is
+  the intent.
+- ONE Row, not two. There used to be an outer Row holding this one at weight(1f) beside the selected mode's Settings
+  button; with that button gone to the FAB there is nothing to share the line with, and a wrapper with a single child
+  would only add a layout node. `selectable` is the control: the touch, the RadioButton role, the selected state and
+  the click, inside the selectableGroup above that gives the position (owner, 2026-09-29: components, not states
+  written by hand). Only the NAME is added (INVARIANTS #7), with a block that adds without clearing.
+- A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE (2026-11-21). Every picker on this screen
+  chooses a language the mode needs (LangStore.requiredLangs: the preferred, Dual, Latin / non-Latin and specific
+  languages), and the list ticks those -- but only when it is built again, on the next screen. Until then a language
+  that was unticked stayed off: its text went to another voice, and with the Home button pressed here it stayed that
+  way. Ticked now, saved like a tap on the Languages screen.
+- One of the three choices under "Numbers, punctuation and emojis", as a radio group rather than a dropdown (owner
+  request, 2026-08-27). Four options is small enough that a list is faster than opening a menu, and every option is
+  then reachable by one swipe instead of a menu round trip. `title` is a real heading, so a screen reader can jump
+  between the three groups instead of swiping through twelve rows to find out which is which -- that was the other
+  half of the request. It is a plain Text with heading() rather than a SectionHeader, and it stays one: this is the
+  accessible NAME of a radio group, not a section header, and it is the only thing naming the group at all. The
+  original reason given here was that SectionHeader drew a filled bar; that bar is gone as of 2026-09-16, so the
+  reason is now the job rather than the look. It sits one level BELOW SectionHeader in weight, which is the hierarchy
+  these two ranks should read in. A row is named by its OPTION ALONE -- "Auto language", not "Numbers, Auto language".
+  The first version carried the group name on every row, for Google's DuplicateSpeakableTextCheck: all three groups
+  offer the identical four options, so twelve rows share four names between them. The owner used it and rejected it
+  (2026-08-27) -- with a heading already above each group, hearing "Numbers, Numbers, Numbers" down the list is noise,
+  and they are right. The heading plus the selectableGroup's own position announcement carry the context, which is the
+  conventional Android radio-group pattern and is how the mode radios on the previous screen already read. Do not put
+  the prefix back; if the duplicate-name warning ever has to be answered, answer it with the headings, not by
+  lengthening twelve names. The name still has to be set explicitly rather than left to the child Text: a merged node
+  with children carries neither text nor contentDescription for a screen reader that only inspects the focused node.
+  See INVARIANTS #7.

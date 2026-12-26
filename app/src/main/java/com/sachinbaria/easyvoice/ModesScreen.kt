@@ -33,40 +33,26 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 fun modeIntOf(mode: String): Int =
     when (mode) { "dual" -> 1; "auto" -> 2; "google" -> 3; "mix" -> 4; "multilingual" -> 5; else -> 0 }
-// The mode list offers exactly four: Dual, Auto, Mixed, Multilingual. "None" is
-// never a row and a stored "none" resolves to "auto", which the caller writes
-// back, so the stored mode and the visible one never disagree.
-//
-// "Google TTS" is NOT mapped, and that is deliberate (owner, 2026-08-27).
-// LangStore.loadMode reads `auto_mode` with a default of 3 -- AutoTTS's own
-// c3.n.o -- so a fresh install on a device with Google TTS starts in Google
-// mode. AutoTTS starts there too, and its Google radio is gone from the layout,
-// so nothing is checked in its list either. The owner wants exactly that:
-// "vahi Google wala selected rahana chahie, bus visible nahin hona chahie".
-//
-// An earlier version mapped google to auto here and wrote it back. It stopped
-// the app ever sitting in Google mode, which is a real behaviour change and not
-// ours to make. Do not reintroduce it: the mode is hidden, not converted.
+// The mode list offers exactly four: Dual, Auto, Mixed, Multilingual. "None" is never a row and a stored "none"
+// resolves to "auto", which the caller writes back, so the stored mode and the visible one never disagree.
+// "Google TTS" is NOT mapped, and that is deliberate (owner, 2026-08-27). LangStore.loadMode reads `auto_mode` with a
+// default of 3 - AutoTTS's own c3.n.o - so a fresh install on a device with Google TTS starts in Google mode, and
+// AutoTTS starts there too with its Google radio gone from the layout: "vahi Google wala selected rahana chahie, bus
+// visible nahin hona chahie".
+// An earlier version mapped google to auto here and wrote it back. It stopped the app ever sitting in Google mode,
+// which is a real behaviour change and not ours to make. Do not reintroduce it: the mode is hidden, not converted.
 private fun shownMode(stored: String): String =
     if (stored == "none") "auto" else stored
-// THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW
-// (owner, 2026-09-09): *"har ek mode ka jo settings button aata hai ... thoda
-// upar ki taraf hai ... jahan per FAB button aata hai, bottom right corner per,
-// vahan per hona chahie ... jo bhi mode mein change karunga uske hisab se vah
-// button vahan per change hoga."*
-//
-// It used to sit right-aligned on the SELECTED radio's own row, so its position
-// moved every time the mode changed -- it was beside Dual on one visit and
-// beside Multilingual on the next, three rows further down. A control that
-// moves is the hardest kind to find again, by touch or by eye. The FAB is
-// always in the same corner, and Material's own definition is what makes it the
-// right component here: a FAB "lets the user perform a primary action" and is
-// "typically found anchored to the bottom right".
-//
-// `onModeChanged` is what keeps the FAB honest. The radio writes the mode
-// straight to the store, so MainScreen cannot learn about it by re-reading
-// the store on a refresh key -- it has to be told, or the FAB would go on offering
-// the settings of the mode you just left.
+// THE MODE'S SETTINGS ARE REACHED FROM THE FAB, NOT FROM A BUTTON IN THE ROW (owner, 2026-09-09): *"har ek mode ka jo
+// settings button aata hai ... thoda upar ki taraf hai ... jahan per FAB button aata hai, bottom right corner per,
+// vahan per hona chahie ... jo bhi mode mein change karunga uske hisab se vah button vahan per change hoga."*
+// It used to sit right-aligned on the SELECTED radio's own row, so its position moved every time the mode changed - it
+// was beside Dual on one visit and beside Multilingual on the next. A control that moves is the hardest kind to find
+// again, by touch or by eye. The FAB is always in the same corner, and Material's own definition is what makes it the
+// right component: a FAB "lets the user perform a primary action" and is "typically found anchored to the bottom
+// right". `onModeChanged` is what keeps the FAB honest: the radio writes the mode straight to the store, so MainScreen
+// cannot learn about it by re-reading the store on a refresh key - it has to be told, or the FAB would offer the
+// settings of the mode you just left.
 @Composable
 fun ModesScreen(
     refreshKey: Int,
@@ -93,17 +79,11 @@ fun ModesScreen(
             SectionHeader(stringResource(R.string.modes_header))
             for (spec in modeRowSpecs) {
                 val mode = spec.first
-                // Google TTS is NEVER a row, exactly like None. AutoTTS does the
-                // same: its Google radio is android:visibility="gone" in
-                // fragment_modes.xml and setVisibility is never called on it
-                // anywhere, so that mode is not offered there either.
-                //
-                // It was briefly drawn here while google was the mode in force,
-                // to keep its preferred-language setting reachable. The owner
-                // rejected that -- the list must show four modes and only four.
-                // So when Google IS the mode, which is the default on a fresh
-                // install, the list shows no checked radio at all. AutoTTS does
-                // the same, for the same reason, and that is the intent.
+                // Google TTS is NEVER a row, exactly like None. AutoTTS does the same: its Google radio is
+                // android:visibility="gone" in fragment_modes.xml and setVisibility is never called on it. It was
+                // briefly drawn here while google was the mode in force, to keep its preferred-language setting
+                // reachable, and the owner rejected that - the list must show four modes and only four. So when Google
+                // IS the mode, which is the default on a fresh install, the list shows no checked radio at all.
                 if (mode in HIDDEN_MODES) continue
                 val modeName = stringResource(spec.second)
                 val pick = {
@@ -116,16 +96,10 @@ fun ModesScreen(
                     LangStore.ensureList(context, modeIntOf(mode))
                     onModeChanged(mode)
                 }
-                // ONE Row, not two. There used to be an outer Row holding this
-                // one at weight(1f) beside the selected mode's Settings button;
-                // with that button gone to the FAB there is nothing to share the
-                // line with, and a wrapper with a single child would only add a
-                // layout node.
-                //
-                // `selectable` is the control: the touch, the RadioButton role,
-                // the selected state and the click, inside the selectableGroup
-                // above that gives the position (owner, 2026-09-29: components,
-                // not states written by hand). Only the NAME is added
+                // ONE Row, not two. There used to be an outer Row holding this one at weight(1f) beside the selected
+                // mode's Settings button; with that button gone to the FAB there is nothing to share the line with.
+                // `selectable` is the control: the touch, the RadioButton role, the selected state and the click, inside
+                // the selectableGroup above that gives the position (owner, 2026-09-29). Only the NAME is added
                 // (INVARIANTS #7), with a block that adds without clearing.
                 Row(
                     // The name goes LAST, as a clearing node, so the row keeps no
@@ -173,13 +147,10 @@ private fun LanguageChoice(
         if (picked >= 0 && picked < codes.size) { onPick(codes[picked]); tickPicked(context, codes[picked]) }
     }
 }
-// A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE
-// (2026-11-21). Every picker on this screen chooses a language the mode needs
-// (LangStore.requiredLangs: the preferred, Dual, Latin / non-Latin and specific
-// languages), and the list ticks those -- but only when it is built again, on
-// the next screen. Until then a language that was unticked stayed off: its text
-// went to another voice, and with the Home button pressed here it stayed that
-// way. Ticked now, saved like a tap on the Languages screen.
+// A LANGUAGE PICKED HERE IS ONE THE MODE READS, SO IT IS TICKED AT ONCE (2026-11-21). Every picker on this screen
+// chooses a language the mode needs (LangStore.requiredLangs), and the list ticks those - but only when it is built
+// again, on the next screen. Until then a language that was unticked stayed off: its text went to another voice.
+// Ticked now, saved like a tap on the Languages screen.
 private fun tickPicked(context: android.content.Context, iso3: String) {
     val changed = synchronized(LangStore.languages) {
         var hit = false
@@ -193,36 +164,17 @@ private fun tickPicked(context: android.content.Context, iso3: String) {
     }
     if (changed) LangStore.persistDisabled(context, later = true)
 }
-// One of the three choices under "Numbers, punctuation and emojis", as a radio
-// group rather than a dropdown (owner request, 2026-08-27). Four options is
-// small enough that a list is faster than opening a menu, and every option is
-// then reachable by one swipe instead of a menu round trip.
-//
-// `title` is a real heading, so a screen reader can jump between the three
-// groups instead of swiping through twelve rows to find out which is which --
-// that was the other half of the request. It is a plain Text with heading()
-// rather than a SectionHeader, and it stays one: this is the accessible NAME of
-// a radio group, not a section header, and it is the only thing naming the
-// group at all. The original reason given here was that SectionHeader drew a
-// filled bar; that bar is gone as of 2026-09-16, so the reason is now the job
-// rather than the look. It sits one level BELOW SectionHeader in weight, which
-// is the hierarchy these two ranks should read in.
-//
-// A row is named by its OPTION ALONE -- "Auto language", not "Numbers, Auto
-// language". The first version carried the group name on every row, for
-// Google's DuplicateSpeakableTextCheck: all three groups offer the identical
-// four options, so twelve rows share four names between them. The owner used it
-// and rejected it (2026-08-27) -- with a heading already above each group,
-// hearing "Numbers, Numbers, Numbers" down the list is noise, and they are
-// right. The heading plus the selectableGroup's own position announcement carry
-// the context, which is the conventional Android radio-group pattern and is how
-// the mode radios on the previous screen already read. Do not put the prefix
-// back; if the duplicate-name warning ever has to be answered, answer it with
-// the headings, not by lengthening twelve names.
-//
-// The name still has to be set explicitly rather than left to the child Text:
-// a merged node with children carries neither text nor contentDescription for a
-// screen reader that only inspects the focused node. See INVARIANTS #7.
+// One of the three choices under "Numbers, punctuation and emojis", as a radio group rather than a dropdown (owner
+// request, 2026-08-27): four options is small enough that a list is faster than opening a menu.
+// `title` is a real heading, so a screen reader can jump between the three groups instead of swiping through twelve
+// rows to find out which is which. It is a plain Text with heading() rather than a SectionHeader, and it stays one:
+// this is the accessible NAME of a radio group, not a section header, and it is the only thing naming the group at
+// all. (The original reason here was that SectionHeader drew a filled bar; that bar is gone as of 2026-09-16.)
+// A row is named by its OPTION ALONE - "Auto language", not "Numbers, Auto language". The first version carried the
+// group name on every row, for Google's DuplicateSpeakableTextCheck, and the owner used it and rejected it
+// (2026-08-27): with a heading already above each group, hearing "Numbers, Numbers, Numbers" down the list is noise.
+// The heading plus the selectableGroup's own position announcement carry the context. Do not put the prefix back; if
+// the duplicate-name warning ever has to be answered, answer it with the headings.
 @Composable
 private fun LabeledRadioGroup(
     title: String,

@@ -51,17 +51,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Material's list row owns the heights, padding and colours.
-//
-// THE SWITCH ROLE, ON/OFF AND THE CLICK ARE `toggleable`'s OWN (owner,
-// 2026-09-29: "jis chij ke liye components available hai vah components use
-// karo"). They used to be declared a second time by hand in `evControl`; that
-// is gone. See the note in ComposeTheme.kt.
-//
-// THE DESCRIPTION IS ITS OWN FOCUS STOP AGAIN (owner, 2026-09-30: "vah
-// alag-alag chahie jo pahle tha"). On 2026-09-17 it was folded into the
-// switch's name so one swipe said both; the owner has asked for the earlier
-// shape back: the switch says its label, the paragraph under it is read on the
-// next swipe. Do not fold them together again without the owner asking.
+// THE SWITCH ROLE, ON/OFF AND THE CLICK ARE `toggleable`'s OWN (owner, 2026-09-29: "jis chij ke liye components
+// available hai vah components use karo"). They used to be declared a second time by hand in `evControl`; that is gone.
+// THE DESCRIPTION IS ITS OWN FOCUS STOP AGAIN (owner, 2026-09-30: "vah alag-alag chahie jo pahle tha"). On 2026-09-17
+// it was folded into the switch's name so one swipe said both; the owner has asked for the earlier shape back. Do not
+// fold them together again without the owner asking.
 @Composable
 fun SettingSwitch(
     label: String,
@@ -70,24 +64,18 @@ fun SettingSwitch(
     onChange: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    // WHY THE STATE IS NAMED HERE (owner, 2026-10-07: "switch on/off karta hun to TalkBack
-    // announce nahin karta ... Samsung"). Read in the libraries, not guessed:
-    //  - Compose UI 1.11+ (1.12.1 here, 1.13 alphas too) announces a toggle by sending
-    //    CONTENT_CHANGE_TYPE_CHECKED -- an Android 16 (API 36) constant -- where 1.8..1.10
-    //    sent CONTENT_CHANGE_TYPE_STATE_DESCRIPTION. Android 15 and older, and every
-    //    TalkBack build that does not know the new flag (Samsung's), drop it.
-    //  - TalkBack (google/talkback EventTypeViewClickedFeedbackRule) says nothing on the
-    //    click for a node that HAS a state description, because it expects the
-    //    STATE_DESCRIPTION change to say it -- and Compose gives every Switch one ("On").
-    //  So on those phones the click says nothing and the state change says nothing.
-    //  Setting the state description ourselves makes Compose send STATE_DESCRIPTION when
-    //  it changes (the delegate's StateDescription branch), which every TalkBack speaks.
-    //  The words are androidx's OWN strings -- exactly what Compose would have said, in
-    //  the phone's language -- so nothing is written by hand; only the event changes.
-    //  lint calls them PrivateResource (the aar publishes no public.txt), and its advice
-    //  is to copy them; that would mean hand-typing "On"/"Off" in every language, the
-    //  thing this avoids. If a future Compose drops them, the build fails to compile
-    //  here -- it cannot fail quietly on a phone -- so the suppression is the safe side.
+    // WHY THE STATE IS NAMED HERE (owner, 2026-10-07: "switch on/off karta hun to TalkBack announce nahin karta ...
+    // Samsung"). Read in the libraries, not guessed: Compose UI 1.11+ announces a toggle by sending
+    // CONTENT_CHANGE_TYPE_CHECKED - an Android 16 (API 36) constant - where 1.8..1.10 sent
+    // CONTENT_CHANGE_TYPE_STATE_DESCRIPTION, and Android 15 and older and every TalkBack that does not know the new
+    // flag (Samsung's) drop it. TalkBack says nothing on the click for a node that HAS a state description, because it
+    // expects the STATE_DESCRIPTION change to say it - and Compose gives every Switch one ("On"). So on those phones
+    // the click says nothing and the state change says nothing. Setting the state description ourselves makes Compose
+    // send STATE_DESCRIPTION when it changes, which every TalkBack speaks.
+    // The words are androidx's OWN strings - exactly what Compose would have said, in the phone's language - so nothing
+    // is written by hand; only the event changes. lint calls them PrivateResource and advises copying them, which would
+    // mean hand-typing "On"/"Off" in every language, the thing this avoids. If a future Compose drops them the build
+    // fails to compile here, so the suppression is the safe side.
     @android.annotation.SuppressLint("PrivateResource")
     val stateWord = stringResource(
         if (checked) androidx.compose.ui.R.string.state_on else androidx.compose.ui.R.string.state_off
@@ -98,22 +86,14 @@ fun SettingSwitch(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.primary
         ),
-        // `toggleable` is the whole control: the touch anywhere on the row,
-        // Material's minimum target, the Switch role, the on/off state, the
-        // disabled state and the click a screen reader sends. The one thing
-        // added is the NAME (INVARIANTS #7).
-        //
-        // THE NAME GOES LAST in the chain, as `clearAndSetSemantics` (owner,
-        // 2026-09-30: every reader, and fast swipes read in full). Semantics
-        // are collected tail to head, so a clearing node at the TAIL resets
-        // only what is tail-ward of it -- nothing of ours -- and `toggleable`,
-        // head-ward, still writes its own role, state and click on top. What
-        // the clear removes is the row's CHILDREN (label, switch), and with no
-        // children Compose emits no fake role/name nodes and puts the role and
-        // the name on the one node a reader focuses.
-        //
-        // The system's own toggle tick, from the same onValueChange a finger
-        // and a double tap both reach -- see HapticFeedback.toggled.
+        // `toggleable` is the whole control: the touch anywhere on the row, Material's minimum target, the Switch role,
+        // the on/off state, the disabled state and the click a screen reader sends. The one thing added is the NAME.
+        // THE NAME GOES LAST in the chain, as `clearAndSetSemantics` (owner, 2026-09-30: every reader, and fast swipes
+        // read in full). Semantics are collected tail to head, so a clearing node at the TAIL resets only what is
+        // tail-ward of it - nothing of ours - and `toggleable`, head-ward, still writes its own role, state and click on
+        // top. What the clear removes is the row's CHILDREN (label, switch), and with no children Compose emits no fake
+        // role/name nodes and puts the role and the name on the one node a reader focuses.
+        // The system's own toggle tick, from the same onValueChange a finger and a double tap both reach.
         modifier = Modifier
             // MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is
             // deprecated, and the new one puts its own semantics(mergeDescendants = true)
@@ -185,16 +165,11 @@ fun OptionGap() {
     Spacer(modifier = Modifier.height(12.dp))
 }
 
-// "INTEGRATE DESCRIPTIONS DIRECTLY WITH EACH OPTION" (owner, 2026-09-17), as
-// one composable rather than as spacing repeated at thirteen call sites.
-//
-// The option and the sentence that explains it are now a single call, so they
-// cannot drift apart, and the space that binds them -- 4dp to its own
-// description, 16dp to the next option -- is stated once here instead of being
-// a number every future row has to remember. With the section headers gone this
-// grouping is the only structure the screen has left.
-//
-// The description is drawn as a sibling under the row and read on its own swipe.
+// "INTEGRATE DESCRIPTIONS DIRECTLY WITH EACH OPTION" (owner, 2026-09-17), as one composable rather than as spacing
+// repeated at thirteen call sites. The option and the sentence that explains it are now a single call, so they cannot
+// drift apart, and the space that binds them - 4dp to its own description, 16dp to the next option - is stated once.
+// With the section headers gone this grouping is the only structure the screen has left. The description is drawn as
+// a sibling under the row and read on its own swipe.
 @Composable
 fun SettingOption(
     label: String,
@@ -208,22 +183,13 @@ fun SettingOption(
     OptionGap()
 }
 
-// STANDARD SIZE, NOT FULL WIDTH (owner, 2026-09-17: "jo bhi bade-bade buttons
-// hain ... vah buttons bilkul standard kar do ... standard size rakh do").
-//
-// It was `fillMaxWidth()`, so every action on the Advanced tab stretched edge to
-// edge and read as a slab rather than a button. Material sizes a Button from its
-// own content plus its own padding, which is what "standard" means here, and a
-// wrap-content button is also the shape the touch-target minimum is specified
-// against. The 16dp horizontal padding stays -- it is the app's own measure and
-// what aligns this with every row above it.
-//
-// NOTHING ACCESSIBLE CHANGED. The name, the role, the click action and the 48dp
-// minimum all come from EvButton and are untouched; only the width is.
-//
-// Still its own name rather than a bare EvButton, because the Advanced tab's
-// actions share one padding and stating it in one place is what stops the next
-// one drifting.
+// STANDARD SIZE, NOT FULL WIDTH (owner, 2026-09-17: "jo bhi bade-bade buttons hain ... vah buttons bilkul standard kar
+// do"). It was fillMaxWidth(), so every action on the Advanced tab stretched edge to edge and read as a slab rather
+// than a button. Material sizes a Button from its own content plus its own padding, which is what "standard" means
+// here, and a wrap-content button is also the shape the touch-target minimum is specified against; the 16dp horizontal
+// padding stays, because it aligns this with every row above it. NOTHING ACCESSIBLE CHANGED: the name, the role, the
+// click action and the 48dp minimum all come from EvButton. It is still its own name rather than a bare EvButton,
+// because the tab's actions share one padding and stating it in one place stops the next one drifting.
 @Composable
 fun ActionButton(label: String, iconRes: Int, onClick: () -> Unit) {
     EvButton(
@@ -266,16 +232,12 @@ fun AdvancedScreen(
         DetectorChecksScreen(onDismiss = { showDetectorChecks = false }) { code -> detectorIso3[code] ?: code }
     }
     var announcements by remember { mutableStateOf(EasyVoiceTtsService.announcementsFlag) }
-    // THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23).
-    // On Android 13+ announcements are posted as notifications, so with
-    // POST_NOTIFICATIONS refused the switch used to show ON while nothing was ever
-    // heard -- worse than a switch that does not work, because it says it does. The
-    // stored choice is kept (the user may grant the permission later, and then their
-    // choice is honoured); what it is DRAWN as is the choice AND the capability, the
-    // same question the ask in MainActivity uses
-    // (NotificationManagerCompat.areNotificationsEnabled, which answers for every
-    // version with one call). Re-read on every resume, because the permission is
-    // granted or refused in a system dialog this screen does not see.
+    // THE SWITCH CANNOT READ ON WHILE THE CAPABILITY IS MISSING (J-45, 2026-12-23). On Android 13+ announcements are
+    // posted as notifications, so with POST_NOTIFICATIONS refused the switch used to show ON while nothing was ever
+    // heard - worse than a switch that does not work, because it says it does. The stored choice is kept (the user may
+    // grant it later and then their choice is honoured); what it is DRAWN as is the choice AND the capability, the same
+    // question MainActivity asks (NotificationManagerCompat.areNotificationsEnabled). Re-read on every resume, because
+    // the permission is granted or refused in a system dialog this screen does not see.
     var notificationsAllowed by remember {
         mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
