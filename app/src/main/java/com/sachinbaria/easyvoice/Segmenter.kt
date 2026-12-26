@@ -40,6 +40,13 @@ internal object Segmenter {
         // header says so - and it is on the phone and on the JVM. The fallback is the
         // one thing a direct class cannot do: it does not know a character added after
         // the Unicode version it carries, and says UNASSIGNED rather than "no".
+        //
+        // WHY THE FALLBACK IS SOUND, AND WHEN IT STOPS BEING SOUND: it works because
+        // our table is Unicode 18 and newer than any phone's. If the tables are ever
+        // regenerated from an older UCD, or the platform overtakes us, this check stops
+        // being a fallback and becomes a silent truncation - the platform would answer
+        // for a character it half-knows and we would never ask the table. Whoever moves
+        // the UCD version moves this sentence with it.
         if (Character.getType(cp) == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.letter, cp)
         return Character.isLetter(cp)
     }
