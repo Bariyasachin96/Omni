@@ -547,11 +547,27 @@ class EasyVoiceTtsService : TextToSpeechService() {
             } catch (ex: Throwable) { EasyVoiceLogger.error(EasyVoiceLogger.TAG, "deferred teardown: " + ex.toString()) }
         }
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #" + n }
-        synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
+        // THE ANSWER GOES OUT BEFORE THE TAIL IS RELEASED (2026-12-27, t0's race, measured on run#72). Two paths can
+        // answer one client: this one, and the tail of onSynthesizeText, which is woken by this very notify and answers
+        // -3 when nothing spoke. Setting isStopped and notifying in one step released the tail BEFORE the line below
+        // had run, so whichever thread reached finishCallback first wrote the client's answer: five fresh starts on
+        // the same tree split 3 done / 2 error -3, and the two were told an error after 60,960 frames had been
+        // delivered. isStopped still goes first, because it is what stops anything else writing into the callback; the
+        // NOTIFY is what moves, to after the finish. The tail is still blocked while the answer is written, so it
+        // finds a finished callback and no-ops - and it still answers every utterance that never reaches here, which
+        // is the case it exists for. No new field: the mark the tail reads is the callback's own hasFinished(), which
+        // is keyed to the utterance by construction (main, 2026-12-27: "key it to the utterance, not to the service").
+        synchronized(syncLock) { isStopped = true }
         // finishCallback, not a bare done(): an utterance that ends here without having
         // started the callback produced no audio, and the client has to be told that
         // rather than handed a done() it cannot use (see finishCallback's comment).
-        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
+        try {
+            finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS, spoken = true)
+        } finally {
+            // A RELEASE THAT CANNOT BE SKIPPED: a throw above must not leave the synthesis thread waiting for a notify
+            // that never comes, which would be a silent utterance - the defect this whole night is about.
+            synchronized(syncLock) { syncLock.notifyAll() }
+        }
     }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
