@@ -350,42 +350,19 @@ fun MainScreen(
     val swipeThresholdPx = with(LocalDensity.current) { SWIPE_THRESHOLD.toPx() }
     Scaffold(
         floatingActionButton = {
-            // The selected mode's settings, in the corner rather than on the
-            // selected radio's own row, where the control moved down the list
-            // every time the mode changed (owner, 2026-09-09). See ModesScreen.
-            //
-            // The VISIBLE label is the short "Settings" while the ACCESSIBLE
-            // name is the whole "<Mode> settings" -- the same string the screen
-            // it opens uses as its first heading, so what you hear here is what
-            // you land on there. WCAG 2.5.3 Label in Name asks the accessible
-            // name to CONTAIN the visible label, which it does; the reverse
-            // mismatch is the one that had to be fixed on the Add language FAB,
-            // where the visible word was absent from the name entirely. The
-            // label is kept short on purpose: "Auto language detect settings" is
-            // 29 characters and an extended FAB is a single line,
-            // so spelling the mode out visibly would stretch the button across
-            // a compact screen.
-            //
-            // A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner,
-            // 2026-09-09: "Agar Google hidan hai Google mod to uska button bhi
-            // hidan Hona chahie"). ModesScreen draws exactly four rows -- it
-            // skips "none" and "google" -- so those two are the modes the list
-            // will not show, and offering a corner button that names one of
-            // them and opens its settings contradicts the whole point of
-            // hiding it. "Google TTS settings" was reachable from here on a
-            // fresh install, because LangStore.loadMode defaults auto_mode to
-            // 3 when Google TTS is present.
-            //
-            // The test is derived from the same list ModesScreen walks rather
-            // than repeated by hand, so a mode added or unhidden there cannot
-            // leave this button behind.
-            //
-            // What it costs, stated rather than hidden: Google mode's own
-            // "Select preferred language" is then unreachable while google is
-            // in force. That is the owner's standing decision for this mode --
-            // it stays selected and stays invisible -- and it is the same
-            // trade they already made when they rejected drawing the google
-            // radio to keep that setting reachable.
+            // The selected mode's settings, in the corner rather than on the selected radio's
+            // own row, where the control moved down the list every time the mode changed.
+            // The VISIBLE label is the short "Settings" while the ACCESSIBLE name is the whole
+            // "<Mode> settings" - the screen it opens uses that same string as its first heading.
+            // WCAG 2.5.3 asks the name to CONTAIN the visible label, which it does; the visible
+            // label stays short because an extended FAB is one line.
+            // A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09: "Agar Google
+            // hidan hai Google mod to uska button bhi hidan Hona chahie"), and the test is derived
+            // from the same list ModesScreen walks, so a mode unhidden there cannot leave this
+            // button behind.
+            // What it costs: Google mode's "Select preferred language" is unreachable while google
+            // is in force - the owner's standing decision for this mode. The WCAG history, the
+            // Add-language FAB mismatch and the 29-character figure: CODE_NOTES, "the mode button".
             if (!scanning && currentPage == 0 && readingMode !in HIDDEN_MODES) {
                 val modeTitleRes = modeRowSpecs.firstOrNull { it.first == readingMode }?.second
                 val settingsName =

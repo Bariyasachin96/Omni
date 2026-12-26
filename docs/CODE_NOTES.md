@@ -2111,3 +2111,24 @@ code line touched.
   version the BOM actually pins is material3 1.4.0, where all three still carry it, and the annotation is Level.ERROR
   so the compile fails outright. This is the trap CLAUDE.md already records for TabRow: check the api/*.txt of the
   version the BOM pins, NEVER androidx-main.
+
+THIRTY-FIRST SLICE (2026-12-26): the mode-settings-button block in `MainActivity.kt`, 36 comment lines out, 13 in, no
+code line touched.
+- The selected mode's settings sit in the corner rather than on the selected radio's own row, where the control moved
+  down the list every time the mode changed (owner, 2026-09-09). See ModesScreen.
+- The VISIBLE label is the short "Settings" while the ACCESSIBLE name is the whole "<Mode> settings" - the same string
+  the screen it opens uses as its first heading, so what you hear here is what you land on there. WCAG 2.5.3 Label in
+  Name asks the accessible name to CONTAIN the visible label, which it does; the reverse mismatch is the one that had
+  to be fixed on the Add language FAB, where the visible word was absent from the name entirely. The label is kept
+  short on purpose: "Auto language detect settings" is 29 characters and an extended FAB is a single line, so
+  spelling the mode out visibly would stretch the button across a compact screen.
+- A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09: "Agar Google hidan hai Google mod to uska button
+  bhi hidan Hona chahie"). ModesScreen draws exactly four rows - it skips "none" and "google" - so those two are the
+  modes the list will not show, and offering a corner button that names one of them and opens its settings contradicts
+  the point of hiding it. "Google TTS settings" was reachable from here on a fresh install, because LangStore.loadMode
+  defaults auto_mode to 3 when Google TTS is present.
+- The test is derived from the same list ModesScreen walks rather than repeated by hand, so a mode added or unhidden
+  there cannot leave this button behind.
+- What it costs, stated rather than hidden: Google mode's own "Select preferred language" is then unreachable while
+  google is in force. That is the owner's standing decision for this mode - it stays selected and stays invisible - and
+  it is the same trade they already made when they rejected drawing the google radio to keep that setting reachable.
