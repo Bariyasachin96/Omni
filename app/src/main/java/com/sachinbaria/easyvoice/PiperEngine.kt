@@ -1171,29 +1171,14 @@ object PiperEngine {
         return out.toLongArray()
     }
 
-    // ONE CHUNK, ONE PIECE (owner, 2026-11-25: "hamara Easy Voice break kar raha
-    // tha vah theek tha ... voice ke liye tukra wala logic nahin sahi hai"). Easy
-    // Voice already cuts the text by language; a chunk is not cut again into
-    // sentences. Its sentences' ids are JOINED and the model reads them at once --
-    // exactly the form Piper's own training gives a text of several sentences
-    // (piper1-gpl train/vits/dataset.py: itertools.chain of phonemes_to_ids of
-    // each sentence, each with its own ^ _ ... $). Measured with hi_IN-rohan-
-    // medium: sentence by sentence put about half a second of the model's own
-    // silence at every sentence end (160 Hindi characters: 16.7 s of speech
-    // against 12.9 s joined); joined, the pauses are the ones it learned.
-    //
-    // UP TO MAX_IDS. One reading costs time before the first word and memory
-    // for as long as it runs, both growing with its length (x86, 4 threads,
-    // joined: 160 characters 0.60 s and +245 MB; 470 characters 1.97 s and
-    // +665 MB; 800 characters 5.05 s and +943 MB -- a phone is slower, and that
-    // memory is in the process the screen reader depends on). So a chunk longer
-    // than that -- a long message, a page -- is read in pieces at its sentence
-    // ends, each piece made while the one before plays. A sentence is never cut
-    // (it is read whole, as Piper reads it) unless it alone is longer than
-    // MAX_SENTENCE_IDS -- text with no sentence end, which Piper would read at
-    // once whatever its length -- and then at its last clause mark (, ; :) or
-    // space. So a chunk has more pieces than Piper's own sentences only for such
-    // a sentence, and a label, a notification or a short message is one piece.
+    // ONE CHUNK, ONE PIECE (owner, 2026-11-25: "voice ke liye tukra wala logic nahin sahi hai"): a chunk's
+    // sentences' ids are JOINED and the model reads them at once - the form Piper's own training gives a text of
+    // several sentences. Sentence by sentence put about half a second of the model's own silence at every end (160
+    // Hindi characters: 16.7 s against 12.9 s joined).
+    // UP TO MAX_IDS, because a reading's time and memory grow with its length (160/470/800 characters: 0.60 s and
+    // +245 MB, 1.97 s and +665 MB, 5.05 s and +943 MB), so a longer chunk is read in pieces at its sentence ends; a
+    // sentence is never cut unless it alone is longer than MAX_SENTENCE_IDS. The measurements in full and the
+    // training source: CODE_NOTES, "one chunk, one piece".
     private const val MAX_IDS = 300
     private const val MAX_SENTENCE_IDS = 600
 
