@@ -4951,27 +4951,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the callback arrives on, for the same reason onDone posts: this can
         // construct or shut down a TextToSpeech and that must not happen inside an
         // engine callback.
-        // AN APP'S OWN VOICE IS LOADED AHEAD TOO (owner, 2026-11-19: "kisi
-        // application ke liye ... language aur voice setup kar rakhe ... swiping
-        // mein ... system mein ... turant bolane lag jata hai, to aisa nahin ho
-        // raha hai, thoda time lagata hai"). Until now a chunk read with an app's
-        // voice was loaded only when its turn came (speakChunk's forced load):
-        // after the chunk before it had ENDED, the load ran -- setVoice or
-        // setLanguage, binder calls and the engine's own load queued in front of
-        // the speech -- and only then the speak; and such a chunk could never be
-        // queued ahead on the engine that was speaking. So an app's text was read
-        // in pieces with a gap at every change of voice, where the same text
-        // without the app's voices ran on. This is that same forced load (the
-        // same engine, locale, variant, exact), made while the chunk before is
-        // still being heard -- the language prefetch's reason and AOSP's
-        // guarantee: a load only changes the client's own params and queues the
-        // engine's load at QUEUE_ADD, behind what is playing, so the chunk on the
-        // speaker is untouched (tools/verify/prefetch proves app loads too).
-        // Under the service's monitor and not for an utterance that has ended,
-        // as the language prefetch's load is (loadLanguage): a reader's
-        // setLanguage on a binder thread cannot interleave with it. It does not
-        // wait for an engine that is still starting -- that chunk's own load in
-        // speakChunk does, as before.
+        // AN APP'S OWN VOICE IS LOADED AHEAD TOO (owner, 2026-11-19): the same forced
+        // load (engine, locale, variant, exact) made while the chunk before is still
+        // being heard, under the service's monitor, not for an ended utterance, and
+        // not waiting for an engine that is still starting. AOSP queues the engine's
+        // load at QUEUE_ADD behind what is playing, so the chunk on the speaker is
+        // untouched. The gap at every change of voice, and tools/verify/prefetch:
+        // CODE_NOTES, "an app's voice is loaded ahead".
         fun prefetchAppVoice(next: TextChunk) {
             val engine = next.forcedEngine ?: return
             try {
@@ -6636,32 +6622,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
         @JvmStatic fun startupWalkPending(): Boolean = try {
             running?.get()?.let { !it.destroyed && it.initializingIndex < it.walkList.size } ?: false
         } catch (_: Throwable) { false }
-        // THE NATIVE METHODS LIVE HERE, NOT IN A CLASS OF THEIR OWN (owner,
-        // 2026-09-09: "vah sari native method aa jaaye, alag se class na bane").
-        // They used to sit in a `NativeEngine` object, which survived R8 as its
-        // own class in the decompiled APK -- a class carrying native methods
-        // cannot be renamed or merged away, because JNI resolves by symbol name.
-        //
-        // @JvmStatic ON A COMPANION `external fun` IS THE ONE FORM THAT WORKS,
-        // and the other two were compiled and rejected rather than reasoned
-        // about (kotlinc 2.4.20, read back with javap):
-        //
-        //   instance member          -> native on the class, but needs an
-        //                               instance, and nine call sites are
-        //                               instance methods while three are here
-        //   plain companion member   -> native lands on EasyVoiceTtsService$Companion,
-        //                               so the separate class is still there and
-        //                               the symbol gains _00024Companion
-        //   @JvmStatic companion     -> `public static final native` on
-        //                               EasyVoiceTtsService ITSELF. One class,
-        //                               callable unqualified from both scopes.
-        //
-        // System.loadLibrary is safe where it is, and that was verified too: the
-        // companion's init block compiles INTO EasyVoiceTtsService.<clinit>
-        // (javap shows the ldc "easyvoice" + invokestatic System.loadLibrary
-        // right there), so touching any of these statics initialises the class
-        // and loads the library first. It is not left to the companion being
-        // touched separately.
+        // THE NATIVE METHODS LIVE HERE, NOT IN A CLASS OF THEIR OWN (owner, 2026-09-09),
+        // and @JvmStatic on a companion `external fun` is the one form that works - the
+        // other two were compiled and read back with javap, not reasoned about. Why the
+        // object did not survive R8, the three forms, and why System.loadLibrary is
+        // safe where it is: CODE_NOTES, "the native methods live here".
         init { System.loadLibrary("easyvoice") }
 
         // The segmenter's settings, held by the core until the next call (owner,

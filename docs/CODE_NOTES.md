@@ -1497,3 +1497,32 @@ The working tree was reverted; nothing of shape (b) is in the tip. The exact rep
 history and the shape is one block: keep the hasFinished() drop, delete the `if (!callback.hasStarted())` probe and
 its two outcomes, leave probeTrackRate in place because tools/verify/speakpipe/gen.py lifts it by name and removing
 it breaks the lift.
+
+SEVENTH SLICE (same day): two blocks in `EasyVoiceTtsService.kt`, 47 comment lines out, 12 in, no code line touched.
+Restore, keep-alive, the package-update recall, and the late-stop probe's own comment (which the shape decision
+above depends on) are all left whole.
+- AN APP'S OWN VOICE IS LOADED AHEAD TOO (`prefetchAppVoice`, owner, 2026-11-19: "kisi application ke liye ...
+  language aur voice setup kar rakhe ... swiping mein ... system mein ... turant bolane lag jata hai, to aisa nahin
+  ho raha hai, thoda time lagata hai"). Until then a chunk read with an app's voice was loaded only when its turn
+  came (speakChunk's forced load): after the chunk before it had ENDED the load ran - setVoice or setLanguage,
+  binder calls and the engine's own load queued in front of the speech - and only then the speak; and such a chunk
+  could never be queued ahead on the engine that was speaking. So an app's text was read in pieces with a gap at
+  every change of voice, where the same text without the app's voices ran on. It is that same forced load (same
+  engine, locale, variant, exact), made while the chunk before is still being heard - the language prefetch's
+  reason and AOSP's guarantee: a load only changes the client's own params and queues the engine's load at
+  QUEUE_ADD, behind what is playing, so the chunk on the speaker is untouched (tools/verify/prefetch proves app
+  loads too). Under the service's monitor and not for an utterance that has ended, as the language prefetch's load
+  is (loadLanguage), so a reader's setLanguage on a binder thread cannot interleave with it; it does not wait for an
+  engine that is still starting - that chunk's own load in speakChunk does, as before.
+- THE NATIVE METHODS LIVE HERE (`init { System.loadLibrary }`, owner, 2026-09-09: "vah sari native method aa jaaye,
+  alag se class na bane"): they used to sit in a `NativeEngine` object, which survived R8 as its own class in the
+  decompiled APK - a class carrying native methods cannot be renamed or merged away, because JNI resolves by symbol
+  name. @JvmStatic ON A COMPANION `external fun` IS THE ONE FORM THAT WORKS, and the other two were compiled and
+  rejected rather than reasoned about (kotlinc 2.4.20, read back with javap): an instance member makes the native
+  method belong to the class but needs an instance, and nine call sites are instance methods while three are here;
+  a plain companion member lands the native on EasyVoiceTtsService$Companion, so the separate class is still there
+  and the symbol gains _00024Companion; @JvmStatic puts `public static final native` on EasyVoiceTtsService ITSELF -
+  one class, callable unqualified from both scopes. System.loadLibrary is safe where it is, verified too: the
+  companion's init block compiles INTO EasyVoiceTtsService.<clinit> (javap shows the ldc "easyvoice" + invokestatic
+  System.loadLibrary right there), so touching any of these statics initialises the class and loads the library
+  first; it is not left to the companion being touched separately.
