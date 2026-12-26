@@ -2720,3 +2720,26 @@ code line touched.
   (getVoice is AOSP's getVoices marshal, ~470 voices on Google TTS) before its setLanguage, only to write a log line.
   The log now prints the locale the client's params hold; what is loaded is decided exactly as with logging off
   (tools/verify/voicenow compares both modes with the commit before).
+
+THE STOP-BEFORE-THE-UTTERANCE WORK CLOSED, 2026-12-26, AND BOTH SHAPES ARE ABANDONED - WITH THE MEASUREMENT THAT
+CLOSED THEM.
+- probe/shape-b (074671b9) and probe/shape-c (fa4573fd) are dead. Neither lands. The reason is not that they were
+  wrong in the abstract; it is that the question they answer cannot be answered where a rate exists.
+- WHAT THE HARNESS SHOWED, with 289's refusedStarts in place, 200000 scenarios, on shape (c): "starts the platform
+  refused (a stopped callback asked at the first piece): old 0, new 0" and "rates the new arm asked start() at:
+  (none)". OUR CODE CALLED callback.start() ZERO TIMES in the whole sweep - not refused, never asked.
+- WHY, AND IT IS A CLOSED LOOP. writeToCallback has exactly one caller: the direct sink at the Piper branch
+  (`if (direct) sink = { pcm, rate -> writeToCallback(callback, pcm, rate, voiceGain) }`), and `direct` needs a
+  Piper voice and an unstarted callback. So on the ENGINE path our callback receives no audio at all and its done()
+  has nothing behind it - the 44-byte lie there was never a probe artefact, it is the shape of the thing. And asking
+  at the first CHUNK needs a Hz rate that does not exist at that point: sysRate is the client's speech-rate
+  percentage (requestRate), and the voice's real Hz arrives with the first piece. The question can only be asked
+  where no rate exists; the place where a rate exists is unreachable on the path that fails.
+- A FIGURE TO CARRY FORWARD: the same tree gives heldNew=0 at 20000 scenarios and heldNew=4064 at 200000. The held
+  cases live in the later seeds, so a 20k run read as "clean" is a subset, not a result. This belongs in the
+  harness's own note (tools/verify/speakpipe, CI health's file) as well as here.
+- WHAT REMAINS IS NOT A SHAPE. The client columns on all twelve levels, the port-wiring premise on API 34 and this
+  harness's own scenarios are all blocked by the same app-side cause: a fresh install has no engine mapped for a
+  language, so every utterance ends on "engine index out of range" or "Language is not supported" before anything
+  can be measured. That is the parked fresh-install default-language item, and it comes before any further work on
+  the stop path.
