@@ -2501,3 +2501,28 @@ FORTY-FIRST SLICE (2026-12-26): the header of `EvActivity.kt`, 51 comment lines 
 - ABSTRACT, because it is never a screen of its own (lint Registered, 2026-10-08): an open class extending an Activity
   looks to lint like an activity the manifest forgot, and abstract is the language's way of saying "only the
   subclasses are started".
+
+FORTY-SECOND SLICE (2026-12-26): the header of `PiperText.kt`, 43 comment lines out, 25 in, no code line touched.
+- THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se bole",
+  then "wherever a library or component already does the job, use it instead of hand-written code"). A Piper voice
+  reads eSpeak NG's phonemes (piper_bridge.c) and there is no engine after it to repair anything, so anything eSpeak
+  gets wrong here is heard. Three defects were measured on the real path - tools/verify/speechtext prints the IPA of
+  the app's own chunks through eSpeak NG at the commit the APK carries - and are fixed in the text:
+- 1. AN ABBREVIATION'S FULL STOP ENDS THE SENTENCE. "डॉ. शर्मा आए।" was "ḍo" + a sentence end + "शर्मा आए"; "कि.मी."
+  was "ki" and "mi"; "No. 5" was "no" + a full stop + "five"; "Rd." the letters R D. Each is expanded to the word it
+  stands for and the mark goes with it. NO LIBRARY DOES THIS - an abbreviation expander for speech is not in ICU or
+  anywhere on the device, so the table below is ours and stays ours.
+- 2. A NUMERIC DATE IS READ AS THE WORD "SLASH". "22/12/2026" came out "bāis (en)slˈaʃ(hi) bārah ..." - English words
+  inside a Hindi sentence. The month names are android.icu's now (DateFormatSymbols, in the voice's own locale, so a
+  Marathi, Gujarati or Bengali voice gets ITS month names) and the date's validity is the platform Calendar's. The
+  two sets of twelve strings this file used to carry are gone.
+- 3. "₹" IS SILENT, AND eSPEAK'S HINDI DECIMAL IS WRONG. "₹500" was read "five hundred" with no currency; "12.5" was
+  "dəsəmlo" instead of दशमलव. The amount is formatted by android.icu's NumberFormat (the locale's own grouping and
+  digits); the two words a speaker actually says - रुपये and दशमलव - are not in any library, so they are here.
+- WHY THIS IS KOTLIN AND NOT THE NATIVE CORE: ICU4C is not in the NDK's public API, so the platform's locale data is
+  reachable only from Kotlin. The native side now takes plain text: piper_bridge.c no longer rewrites anything.
+- WHAT IS DELIBERATELY NOT REWRITTEN, because eSpeak already reads it right and the harness keeps a case for each:
+  "$500" ("five hundred dollars"), "12.5" in English, "10:30", "1,00,000" ("ek lakh"), "%", and the danda.
+- PROVEN BY: app/src/androidTest/.../PiperTextTest.kt, which runs on an emulator in CI and holds what each case must
+  produce, and tools/verify/speechtext, which phonemises both the raw and the prepared text with the real eSpeak NG
+  and asserts the raw run gets the same cases wrong.
