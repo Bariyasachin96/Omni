@@ -386,6 +386,16 @@ for h in $LIST; do
       [ -z "$cases" ] || why="$why | $cases"
       build_out=$(EV_COMPILE_ONLY=1 timeout "$TIMEOUT" bash "$r" 2>&1)
       build_rc=$?
+      # DID NOT RUN IS A RED, AND THAT IS DELIBERATE (2026-12-26). A harness whose own build failed appends to
+      # fails exactly like an assertion failure: it does not get a "skipped" state, it is not counted apart from
+      # the reds, and it does not leave the summary. The temptation to change that is real and comes from a decent
+      # instinct - the harness measured nothing, so "skipping" it looks more honest than calling it red. It is not.
+      # A harness that stops compiling has STOPPED COVERING its subject, and a gate that reports that as a skip
+      # goes green while a whole file is unmeasured. speakpipe on cad8dde (2026-12-26) is the worked example: one
+      # new class field in the service and its own build failed, so 326 checks became 325 measured and the 326th
+      # was the entire harness. A missing verdict is a red. The piper report job's "0 API level(s) reported, 1
+      # expected: a missing artifact is a missing verdict, not a pass" is the same rule on the other side of the
+      # gate, and the two must not drift apart.
       if [ "$build_rc" -ne 0 ]; then
         fails+=("$h: DID NOT RUN (its own build failed, so nothing was measured): $why")
         echo "NOT RUN      $h after $((SECONDS - started))s: its build failed"
