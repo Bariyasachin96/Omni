@@ -78,6 +78,19 @@ cd "$ROOT" || exit 2
 #            missing, or a source tree at a different commit, FAILS the run rather than measuring nothing. Its
 #            negatives are EV_NEG=expect (an expected IPA altered) and EV_NEG=langs (the chunker's own language
 #            assignment broken), and both must fail by name.
+#   WHAT HELD_OUT MEANS, since 2026-12-26 it is one thing: THE SET THAT RUNS ON THE BUILD JOB'S JDK 21.
+#            The push and compile jobs stay on 17 deliberately - unicode2's reference is pinned to Temurin 17
+#            and Java 17 carries Unicode 13 where 21 carries 15, so a blanket move to 21 would red every
+#            JDK-derived reference in the tree for a reason that is not a defect. A harness that needs
+#            Locale.of (the API 36 factory) therefore cannot build on those jobs at all, and being absent
+#            there is not the same as being unrun: build.yml's build job runs this set on its own 21.
+#            Every entry below is in this list for a reason that names its job, and green means green where
+#            it can run, not absent.
+#
+#   held out allscripts, with its reason (2026-12-26): its re-point made it compile the app's IsoCodes.kt,
+#            which calls Locale.of - the API 36 path - so the compile and push jobs' 17 cannot build it
+#            ("IsoCodes.kt: unresolved reference 'of'", run on 506e8c7). Same floor as autottslog and
+#            oldnewreplay, same job: build.yml's build job, JDK 21.
 #   held out autottslog, with its reason (2026-12-26): same floor as oldnewreplay below. It needs a
 #            JDK 19 OR NEWER (the port's IsoCodes.kt calls Locale.of, the API 36 path, which a 17 cannot
 #            compile) and CLD2 cloned into app/src/main/cpp/cld2_src, because it builds the real detector.
@@ -129,7 +142,7 @@ cd "$ROOT" || exit 2
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
 PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart corebytes devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer oldnew persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch readers rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
-HELD_OUT="autottslog oldnewreplay registernatives ttslatency voicecatalogue"
+HELD_OUT="allscripts autottslog oldnewreplay registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in
   nightly) LIST=${EV_HARNESS_LIST:-$NIGHTLY_SET} ;;
   *)       LIST=${EV_HARNESS_LIST:-$PUSH_SET} ;;

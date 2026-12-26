@@ -185,6 +185,21 @@ jobs:
       # for stress.txt, recorded while the core still existed, so this is the other half of the same
       # proof: the reader covers oldnew's 104,640 cases, this covers AutoTTS's own stress corpus and, when
       # handed a real AutoTTS log, what AutoTTS itself spoke - a reference our own core could never give.
+      # THE WHOLE HELD-OUT SET RUNS HERE, in one step (2026-12-26), because HELD_OUT now means exactly this:
+      # the harnesses that need this job's JDK 21 and cannot build on the push or compile jobs' 17. A harness
+      # in that list is not unrun - it runs here, and green means green where it can run rather than absent.
+      # ttslatency needs a phone and voicecatalogue needs an engine, so neither can run on a runner; they are
+      # named in harness-run.sh with that reason. registernatives has its own step further down, because it
+      # reads the app's COMPILED classes and so has to come after the Gradle compile.
+      - name: The harnesses that need this job's JDK 21
+        timeout-minutes: 20
+        run: |
+          bash tools/bootstrap.sh --harness-tools
+          for h in allscripts autottslog oldnewreplay; do
+            echo "== $h"
+            bash "tools/verify/$h/run.sh" 2>&1 | tee -a "$EV_STEP_LOG"
+          done
+
       - name: The port still answers what the recorded core answered, on the stress corpus
         timeout-minutes: 10
         run: |
