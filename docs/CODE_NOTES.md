@@ -972,6 +972,9 @@ FOUR FACTS THIS ESTABLISHED, SO THEY ARE NOT RE-DERIVED:
   not;
 - `LangStore.kt:341` (`disabled = <iso>_disabled ?: false`) can only yield `disabled = true` from an explicit TRUE
   on disk - a missing flag reads as ENABLED, not cleared;
+- `sameDerivedContent` (LangStore.kt:400-406) DOES compare `disabled`, along with iso3, enginePkg and enginePkgs -
+  so the version counter cannot miss a flag change, and the version numbers in the logs can be trusted to mean what
+  they say;
 - the "never configured" mark is read at the rebuild from the store (`val settings = prefs(ctx)` inside
   `rebuildFromScan`), never from the onCreate snapshot.
 
