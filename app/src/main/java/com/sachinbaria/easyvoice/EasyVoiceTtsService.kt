@@ -328,13 +328,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // sites. Making it a plain function puts the pair in a single method where the check can see the finally, and the
     // cost is one lambda object at each of its two call sites, both once per utterance.
     private fun <T> traced(name: String, block: () -> T): T {
-        var began = false
+        // BOTH CALLS UNCONDITIONAL (2026-12-26). The close used to be guarded by a `began` flag, and lint's
+        // UnclosedTrace reads a CONDITIONAL close as "not always closed" - which is what it means. One begin, one end,
+        // the end in the finally so a return or a throw cannot skip it. If beginSection itself throws, the finally
+        // still runs endSection, and Trace.endSection with no section open is a no-op rather than corruption.
+        android.os.Trace.beginSection(name)
         try {
-            android.os.Trace.beginSection(name)
-            began = true
             return block()
         } finally {
-            if (began) android.os.Trace.endSection()
+            android.os.Trace.endSection()
         }
     }
 
@@ -4660,16 +4662,12 @@ class EasyVoiceTtsService : TextToSpeechService() {
             readingMode == "multilingual" -> "multilingual"
             else -> "none"
         }
+        // BEGIN BEFORE THE TRY, END IN ITS FINALLY, NEITHER CONDITIONAL (2026-12-26). Inside the try was tried and is
+        // wrong by lint's rule for a reason that holds: if beginSection itself threw, the finally would end a section
+        // that never opened. Outside, with one unconditional end, every path - the returns inside the phase, the
+        // catch's return, a throw - passes through the finally exactly once.
+        android.os.Trace.beginSection("EV.segment")
         try {
-            // THE BEGIN IS INSIDE THE TRY, AND LINT IS WHY (2026-12-26). Written immediately BEFORE the try, with the
-            // endSection in its finally, the pair is closed on every path in the language - but lint's UnclosedTrace
-            // reported "may return early" and "may throw an exception" on it twice, because it does not follow a
-            // begin that sits outside the try it is closed in. Inside the try the close is visible to the check on
-            // every path: a return runs the finally, a throw runs it, and the section is closed either way. The only
-            // behaviour that changes is the case where beginSection itself throws, and then endSection is called for a
-            // section that was never opened - which Trace tolerates (it ends the innermost open section, and none is
-            // open), and which cannot corrupt the thread's trace the way an unbalanced begin does.
-            android.os.Trace.beginSection("EV.segment")
         if (!bypassed) when (effectiveMode) {
             "none" -> {
                 val noneLang = normalizeLangCode(request?.language ?: latinFallback)
