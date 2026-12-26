@@ -391,14 +391,9 @@ object LangStore {
     fun entriesOnEngine(enginePkg: String): List<LangEntry> = synchronized(languages) {
         indexed().byEngine[enginePkg]?.toList() ?: emptyList()
     }
-    // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01).
-    // `languages` is the leaf lock the service's binder and synthesis threads
-    // take on every utterance (engineFor, voiceParamsFor, onGetVoices), and
-    // edit(commit = true) is a SYNCHRONOUS write to flash. Holding the monitor
-    // across it made the next utterance wait for the settings screen's onPause
-    // write. The values are copied under the monitor and written after it, in
-    // the same order, so the file is byte for byte what it was
-    // (tools/verify/persist/run.sh).
+    // THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01): `languages` is the leaf lock the service's
+    // binder and synthesis threads take on every utterance, and edit(commit = true) is a SYNCHRONOUS write to flash.
+    // Values are copied under the monitor and written after it, in the same order (tools/verify/persist/run.sh).
     private class Persisted(val iso3: String, val speed: Int, val volume: Int, val pitch: Int, val variant: String, val disabled: Boolean)
     private fun snapshot(): List<Persisted> = synchronized(languages) {
         val out = ArrayList<Persisted>(languages.size)
@@ -409,24 +404,14 @@ object LangStore {
         }
         out
     }
-    // `later`: a tap or a screen opening, where nothing reads these keys back
-    // before the next waiting write -- and every write goes through the one
-    // queue, so that write (the screen's onPause, a rebuild's own persist) runs
-    // after this one has (owner, 2026-11-11: "language setting mein bhi thodi
-    // si speed nahin hai"). A waiting write is a whole-file rewrite and an fsync
-    // on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag on a
-    // desktop with the real DataStore 1.3.0 (a phone's flash is slower), on
-    // every tick of the Languages list.
-    // NO LIST IN THIS PROCESS, NOTHING TO WRITE (2026-12-16). Only the service
-    // loads the stored list (loadLanguages) and only a screen with a scan known
-    // builds one (ensureList); a process a SCREEN started holds an empty list
-    // until then. Writing it made language_0 the terminator: the main screen left
-    // while no scan was known yet (no saved scan, the scanning page showing), or a
-    // screen brought back straight after the process ended, emptied the stored
-    // list, and the next service start had no language at all -- every utterance
-    // silent until a scan rebuilt it. Measured by a round-trip test: 20 of 20
-    // such restarts lost all 12 languages; 0 with this guard. The engine and voice
-    // lists have had the same guard since 2026-09-23 (enginesToWrite).
+    // `later`: a tap or a screen opening, where nothing reads these keys back before the next waiting write - and every
+    // write goes through the one queue, so that write runs after this one has (owner, 2026-11-11). A waiting write is a
+    // whole-file rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag (DataStore
+    // 1.3.0 on a desktop; a phone's flash is slower), on every tick of the Languages list.
+    // NO LIST IN THIS PROCESS, NOTHING TO WRITE (2026-12-16): only the service loads the stored list (loadLanguages) and
+    // only a screen with a scan known builds one (ensureList), so a process a SCREEN started holds an empty list until
+    // then. Writing it made language_0 the terminator and emptied the stored list: 20 of 20 such restarts lost all 12
+    // languages, 0 with this guard. The engine and voice lists have had the same guard since 2026-09-23.
     @Volatile private var languagesKnown = false
     @JvmStatic
     fun persistLanguages(ctx: Context, later: Boolean = false) {
@@ -445,10 +430,9 @@ object LangStore {
         }
         editor[stringPreferencesKey("language_${list.size}")] = ""
     }
-    // Everything "set up" means for one language, undone: the chosen voice, the
-    // variant and the three sliders, in memory AND in prefs. The stored keys
-    // have to be removed rather than just blanked, because rebuildFromScan
-    // reads them straight back in.
+    // Everything "set up" means for one language, undone: the chosen voice, the variant and the three sliders, in
+    // memory AND in prefs. The stored keys have to be removed rather than blanked, because rebuildFromScan reads them
+    // straight back in.
     // `later`: see persistLanguages.
     @JvmStatic
     fun clearConfiguration(ctx: Context, entry: LangEntry, later: Boolean = false) {
@@ -492,30 +476,20 @@ object LangStore {
         if (EasyVoiceTtsService.emojiModeInt == 3) out.add(EasyVoiceTtsService.emojiSpecificLang)
         return out
     }
-    // SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane
-    // ki jarurat nahin hai ... library ke hisab se"). Each name used to be folded
-    // by hand first -- NFD, then every combining mark (\p{M}) removed -- and the
-    // folds compared with the Collator. A Collator already compares accents and
-    // case only where the base letters tie, so for English, French, Spanish,
-    // German, Arabic, Japanese and Chinese names the fold changed nothing
-    // (measured with ICU4J 79.1, the library behind Android's own Collator: 0 of
-    // 184 language names moved). Everywhere else it was wrong: \p{M} includes the
-    // Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali,
-    // Tamil and Telugu names were sorted as if their matras were not there (117 to
-    // 126 of 184 names out of place), and it turned Russian й into и and Swedish
-    // ä/ö, Polish ó and Turkish İ into the letters those languages sort them apart
-    // from (4 to 26 names each, Urdu too). A CollationKey is the library's own way
-    // to compare each name once, which is what the 2026-10-01 fold-once change
-    // did by hand; the sort is stable, as before (tools/verify/sortkeys/run.sh).
+    // SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai ... library ke
+    // hisab se"). Each name used to be folded by hand first (NFD, every combining mark removed) and the folds compared
+    // with the Collator; a Collator already compares accents and case only where the base letters tie, and \p{M}
+    // includes the Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali, Tamil and Telugu names sorted
+    // as if their matras were not there (117 to 126 of 184 names out of place), Russian й became и, and Swedish ä/ö,
+    // Polish ó and Turkish İ moved. A CollationKey is the library's own way to compare each name once
+    // (tools/verify/sortkeys/run.sh).
     @JvmStatic
     fun <T> sortedByName(items: Collection<T>, name: (T) -> String): List<T> {
         val collator = java.text.Collator.getInstance()
         return items.map { Pair(collator.getCollationKey(name(it)), it) }.sortedBy { it.first }.map { it.second }
     }
-    // Three-letter code -> the platform's own two-letter code for it
-    // (Locale.getISOLanguages), so a language's row has one name whichever engine
-    // spelled it: zho -> zh, deu -> de, nob -> nb. A code with no two-letter form
-    // (fil, yue, haw ...) is not in it.
+    // Three-letter code -> the platform's own two-letter code for it (Locale.getISOLanguages), so a language's row has
+    // one name whichever engine spelled it: zho -> zh, deu -> de, nob -> nb. A code with no two-letter form is not in it.
     private val twoLetterOf: Map<String, String> by lazy {
         val map = HashMap<String, String>(256)
         for (iso2 in java.util.Locale.getISOLanguages()) {
@@ -536,11 +510,9 @@ object LangStore {
         }
         return languageName(locale)
     }
-    // A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU
-    // SHOWS IT (owner, 2026-11-20): ICU's LocaleDisplayNames with
-    // CAPITALIZATION_FOR_UI_LIST_OR_MENU over getDisplayLanguage, one per phone
-    // language, and libcore's answers for what is not a name. Measured over 305 codes
-    // in 906 languages: docs/CODE_NOTES.md, "names as a list shows them".
+    // A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU SHOWS IT (owner, 2026-11-20):
+    // ICU's LocaleDisplayNames with CAPITALIZATION_FOR_UI_LIST_OR_MENU over getDisplayLanguage, and libcore's answers
+    // for what is not a name. Measured over 305 codes in 906 languages: CODE_NOTES, "names as a list shows them".
     @JvmStatic
     fun languageName(locale: java.util.Locale): String {
         val code = locale.language
@@ -555,18 +527,11 @@ object LangStore {
         !(country.length == 2 && country.all { it in 'a'..'z' || it in 'A'..'Z' }) && !(country.length == 3 && country.all { it in '0'..'9' }) -> country
         else -> namesTable().third.regionDisplayName(country.uppercase(java.util.Locale.ROOT))
     }
-    // A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19:
-    // "Ram mein le jaane layak ... application ko aur fast"). What a list needs
-    // of a voice's language -- the voice's own display name, its three-letter
-    // code, and the name the language's row shows -- depends only on the
-    // locale's language subtag and on the phone's language. Every rebuild (each
-    // open of the Configuration tab, the Languages screen and Voice setup) and
-    // every scan asked the locale data for them again: two display names and a
-    // code per language, some 150 languages. Now each subtag is worked out once
-    // for the phone's language and kept for the process; when the phone's
-    // language changes (it changes every name), the table starts afresh.
-    // getDisplayLanguage() names in the DISPLAY category's default locale, so
-    // that is the key (tools/verify/rebuild runs under four default locales).
+    // A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19): what a list needs of a voice's
+    // language depends only on the locale's language subtag and on the phone's language, and every rebuild and every
+    // scan asked the locale data for them again (some 150 languages). Each subtag is worked out once for the phone's
+    // language and kept for the process; when that changes, the table starts afresh. getDisplayLanguage() names in the
+    // DISPLAY category's default locale, so that is the key (tools/verify/rebuild runs under four default locales).
     class LanguageNames(@JvmField val shown: String, @JvmField val iso3: String, @JvmField val listName: String)
     // The phone's language, its names so far, and its LocaleDisplayNames.
     @Volatile private var namesTable: Triple<String, java.util.concurrent.ConcurrentHashMap<String, LanguageNames>,
@@ -591,11 +556,9 @@ object LangStore {
     @Synchronized
     fun rebuildFromScan(ctx: Context, onlyEnabled: Boolean, modeInt: Int, required: List<String>,
                         voices: List<EngineFinder.ScanVoice>): ArrayList<LangEntry> {
-        // ONE ROW PER LANGUAGE (owner, 2026-11-04), keyed by the three-letter code and
-        // not by the display name: seenNames, builtIso3 and firstByIso3 below are that
-        // decision, and the names come from languageNames once per language. Why one
-        // code used to split into several rows, and the per-voice work this removed:
-        // docs/CODE_NOTES.md, "one row per language".
+        // ONE ROW PER LANGUAGE (owner, 2026-11-04), keyed by the three-letter code and not by the display name:
+        // seenNames, builtIso3 and firstByIso3 below are that decision. Why one code used to split into several rows,
+        // and the per-voice work this removed: CODE_NOTES, "one row per language".
         val seenNames = HashSet<String>()
         val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
@@ -631,23 +594,17 @@ object LangStore {
                 entry.variant = settings[stringPreferencesKey(iso3 + "_variant")] ?: "*Default"
                 entry.enginePkg = ""
                 entry.localeTag = ""
-                // Default TRUE = start cleared. AutoTTS defaults this to false, so
-                // every scanned language arrived ticked and the Languages screen
-                // opened with all ~137 boxes checked; the user asked for the
-                // opposite. The line below already re-enables whatever the mode
-                // actually requires -- autoLang for auto/google, dualLang + "eng"
-                // for dual, mixLatin + mixNonLatin for mix/multilingual -- so the
-                // default language stays ticked and nothing else does.
-                // Only applies where the key has never been written: an install
-                // that already has choices saved keeps them. "Clear all" produces
+                // Default TRUE = start cleared. AutoTTS defaults this to false, so every scanned language arrived ticked
+                // and the Languages screen opened with all ~137 boxes checked; the user asked for the opposite. The line
+                // below already re-enables whatever the mode requires, so the default language stays ticked and nothing
+                // else does. Only where the key has never been written: an install with choices saved keeps them.
                 // this same state on demand.
                 val storedDisabled = settings[booleanPreferencesKey(iso3 + "_disabled")]
                 entry.disabled = storedDisabled ?: true
-                // WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been
-                // set up - the device's own languages, which are the only choice such a phone has made and the only
-                // way a client that binds before any screen opens gets served. The second half runs ONCE per phone
-                // (the mark below is written with the flags), so a person who later turns every language off keeps
-                // them off and nothing is resurrected.
+                // WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set
+                // up - the device's own languages, the only choice such a phone has made and the only way a client that
+                // binds before any screen opens gets served. The second half runs ONCE per phone (the mark is written
+                // with the flags), so a person who later turns every language off keeps them off.
                 if (entry.disabled && (required.contains(iso3) ||
                         (neverConfigured && deviceLangs.contains(iso3.lowercase())))) entry.disabled = false
                 if (storedDisabled != entry.disabled) flagsToWrite[iso3] = entry.disabled
@@ -687,10 +644,8 @@ object LangStore {
         }
         return out
     }
-    // 5.7.7.26 wraps every c3.n accessor that walks the language list in
-    // synchronized (c) -- eleven methods, all reads and persists. The writes
-    // live outside c3.n and stay unguarded there, so they stay unguarded here
-    // too. Kotlin monitors are reentrant, so nesting these costs nothing.
+    // 5.7.7.26 wraps every c3.n accessor that walks the language list in synchronized (c) -- eleven methods, all reads
+    // and persists. The writes live outside c3.n and stay unguarded there, so they stay unguarded here too.
     @JvmStatic
     fun languageLabelsFor(pkg: String?): ArrayList<String> {
         synchronized(languages) {
@@ -728,16 +683,13 @@ object LangStore {
             return out
         }
     }
-    // The three-letter codes of every language whose row is not disabled, in list
-    // order: what this engine offers Android (onGetVoices, CheckVoiceData). It
-    // took an engine filter and could build "Name (code)" labels; every caller
-    // passed neither (owner, 2026-11-20: nothing unused kept).
+    // The three-letter codes of every language whose row is not disabled, in list order: what this engine offers
+    // Android (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; no caller
+    // passed either (owner, 2026-11-20: nothing unused kept).
     @JvmStatic
-    // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for
-    // CheckVoiceData). Android's TTS settings, or any app, may ask which
-    // languages Easy Voice speaks in a process where neither the service nor a
-    // screen has loaded the list -- and it was told "none". The file is read, not
-    // loaded: the list in memory is the service's and the screens' to fill.
+    // ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for CheckVoiceData): Android's TTS settings, or
+    // any app, may ask which languages Easy Voice speaks in a process where neither the service nor a screen has loaded
+    // the list - and it was told "none". The file is read, not loaded.
     fun availableLanguagesOrStored(ctx: Context): ArrayList<String> {
         val loadedNow = synchronized(languages) { languages.isNotEmpty() }
         if (loadedNow) return availableLanguages()
@@ -779,21 +731,14 @@ object LangStore {
         var index = (settings[intPreferencesKey("auto_mode")] ?: 3)
         if (index == 3) {
             EngineFinder.attach(ctx)
-            // A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51,
-            // 2026-12-23). This used to fall back to mode 0 whenever the engine
-            // field was empty, and modeInt is what putMode/persistAll write back to
-            // the file -- so one refused package-manager query moved the user off
-            // the mode he chose, for good, with nothing said. The field is empty
-            // for two reasons and only one of them is an answer:
-            //   * the query WAS answered and this phone has no other engine
-            //     (builtInEngineKnown) -- mode 3 has nothing to speak with, and 0 is
-            //     the mode it has always fallen to;
-            //   * the query could not be asked at all -- the mode stays 3, because
-            //     nothing has been learned. attach() asks again on the next screen,
-            //     on the service's own start and on every package change, and until
-            //     one answers, an empty built-in engine means "no forced engine":
-            //     the utterance is spoken with the engine its language loaded, the
-            //     path Auto takes, rather than not at all.
+            // A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51, 2026-12-23): this used to fall back to mode
+            // 0 whenever the engine field was empty, and modeInt is what putMode/persistAll write back - so one refused
+            // package-manager query moved the user off the mode he chose, for good. The field is empty for two reasons
+            // and only one is an answer: the query WAS answered and this phone has no other engine (builtInEngineKnown;
+            // mode 3 has nothing to speak with), or the query could not be asked at all - the mode stays 3, because
+            // nothing has been learned. attach() asks again on the next screen, on the service's start and on every
+            // package change, and until one answers an empty built-in engine means "no forced engine": the utterance
+            // is spoken with the engine its language loaded, the path Auto takes.
             if (EngineFinder.builtInEngineKnown() && EngineFinder.builtInEngine.isEmpty()) index = 0
         }
         EasyVoiceTtsService.modeInt = index
@@ -825,12 +770,9 @@ object LangStore {
     fun lastExitLogged(ctx: Context): Long = (prefs(ctx)[longPreferencesKey("last_exit_logged")] ?: 0L)
     @JvmStatic
     fun persistLastExitLogged(ctx: Context, at: Long) = writeLater(ctx) { it[longPreferencesKey("last_exit_logged")] = at }
-    // Load the statics ONLY if this process has never loaded them: the guard is
-    // autoLang, "" only before anything loaded, so a screen restored into a new
-    // process cannot write its defaults over the user's settings, and a live edit is
-    // never reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): every screen
-    // and the service come through here, and only the first one reads. Why that field,
-    // and the silent wipe it prevents: CODE_NOTES, "the one settings load".
+    // Load the statics ONLY if this process has never loaded them: the guard is autoLang, "" only before anything
+    // loaded, so a screen restored into a new process cannot write its defaults over the user's settings, and a live
+    // edit is never reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): CODE_NOTES, "the one settings load".
     @JvmStatic
     fun ensureSettings(ctx: Context, given: Preferences? = null) {
         // Every screen reaches here, so every screen knows which engines are
@@ -846,11 +788,9 @@ object LangStore {
         loadFlags(ctx, settings)
         EasyVoiceLogger.setLoggingEnabled(loggingEnabled(settings))
     }
-    // A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED
-    // (2026-12-16, INVARIANTS #53): it waits for this process's scan read and applies
-    // it before it builds a list (1), and with no scan at all it names the codes the
-    // file holds (2). What each screen showed without this: CODE_NOTES, "a screen in
-    // a new process".
+    // A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16, INVARIANTS #53): it waits for
+    // this process's scan read and applies it before it builds a list (1), and with no scan at all it names the codes
+    // the file holds (2). What each screen showed without this: CODE_NOTES, "a screen in a new process".
     @JvmStatic
     fun ensureLoaded(ctx: Context) {
         ensureSettings(ctx)
@@ -878,26 +818,14 @@ object LangStore {
     @JvmStatic
     fun storedListName(iso3: String): String =
         (try { languageNames(localeOf(iso3)).listName } catch (_: Exception) { "" }).ifEmpty { iso3 }
-    // "Disable advanced language detection" arrives OFF (owner, 2026-09-02:
-    // "already by default off hona chahie, hamare mein on rahata hai") -- the
-    // `?: false` loadFlags reads it with. This is a DELIBERATE DEPARTURE:
-    // AutoTTS's own default is ON (c3/n.java: getBoolean(
-    // "disable_advanced_detection", true)). Do not "restore" it to true.
-    //
-    // What the flag actually gates, read from the native window detector: with
-    // it ON, detectWindowOrSpans (detectWindowed) takes the detector's first
-    // reliable answer and stops -- no check that the language is one the user
-    // enabled, and no script-family fallback. With it OFF, the answer must be in
-    // the enabled set, and if it is not, a.e(cp, n.f) resolves the window by its
-    // script instead. So ON is the CRUDER path, and it can route a span to a
-    // language the user never ticked.
-    //
-    // BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06: "backup TTS ka
-    // option ... voice wali activity ... jahan per ham voice select karte hain
-    // ... us language ke liye"). The set of iso3 codes it is on for, kept as one
-    // comma-separated key and read into EasyVoiceTtsService.backupLangs, the
-    // static every reader uses (the settings-live-in-statics rule). Nothing
-    // stored means off for every language.
+    // "Disable advanced language detection" arrives OFF (owner, 2026-09-02: "already by default off hona chahie, hamare
+    // mein on rahata hai") -- the `?: false` loadFlags reads it with. A DELIBERATE DEPARTURE: AutoTTS's own default is ON
+    // (c3/n.java: getBoolean("disable_advanced_detection", true)). Do not "restore" it to true.
+    // With it ON, detectWindowOrSpans takes the detector's first reliable answer and stops - no check that the language
+    // is one the user enabled, and no script-family fallback; OFF, the answer must be in the enabled set or a.e(cp, n.f)
+    // resolves the window by its script. ON is the cruder path and can route a span to a language never ticked.
+    // BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06): the set of iso3 codes it is on for, one comma-separated
+    // key, read into EasyVoiceTtsService.backupLangs, the static every reader uses. Nothing stored means off everywhere.
     const val BACKUP_KEY = "backup_languages"
     private fun backupLanguagesIn(settings: Preferences): Set<String> =
         (settings[stringPreferencesKey(BACKUP_KEY)] ?: "").split(",").filter { it.isNotEmpty() }.toHashSet()

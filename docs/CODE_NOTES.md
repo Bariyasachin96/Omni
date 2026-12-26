@@ -3174,3 +3174,101 @@ no code line touched.
   Every other field -- sliders, locale, variant -- is read from the entry itself, as the walks read it, so an edit is
   seen at once. Each lookup keeps its own rule (the first entry of the code, or the first with a usable engine);
   tools/verify/langstore checks every one against the walks it replaced.
+
+FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders in LangStore.kt, 144 comment lines out,
+72 in, no code line touched.
+- THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01). `languages` is the leaf lock the service's
+  binder and synthesis threads take on every utterance (engineFor, voiceParamsFor, onGetVoices), and edit(commit =
+  true) is a SYNCHRONOUS write to flash. Holding the monitor across it made the next utterance wait for the settings
+  screen's onPause write. The values are copied under the monitor and written after it, in the same order, so the file
+  is byte for byte what it was (tools/verify/persist/run.sh).
+- `later`: a tap or a screen opening, where nothing reads these keys back before the next waiting write -- and every
+  write goes through the one queue, so that write (the screen's onPause, a rebuild's own persist) runs after this one
+  has (owner, 2026-11-11: "language setting mein bhi thodi si speed nahin hai"). A waiting write is a whole-file
+  rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag on a desktop with the real
+  DataStore 1.3.0 (a phone's flash is slower), on every tick of the Languages list. NO LIST IN THIS PROCESS, NOTHING
+  TO WRITE (2026-12-16). Only the service loads the stored list (loadLanguages) and only a screen with a scan known
+  builds one (ensureList); a process a SCREEN started holds an empty list until then. Writing it made language_0 the
+  terminator: the main screen left while no scan was known yet (no saved scan, the scanning page showing), or a screen
+  brought back straight after the process ended, emptied the stored list, and the next service start had no language
+  at all -- every utterance silent until a scan rebuilt it. Measured by a round-trip test: 20 of 20 such restarts lost
+  all 12 languages; 0 with this guard. The engine and voice lists have had the same guard since 2026-09-23
+  (enginesToWrite).
+- Everything "set up" means for one language, undone: the chosen voice, the variant and the three sliders, in memory
+  AND in prefs. The stored keys have to be removed rather than just blanked, because rebuildFromScan reads them
+  straight back in.
+- SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai ... library ke hisab
+  se"). Each name used to be folded by hand first -- NFD, then every combining mark (\p{M}) removed -- and the folds
+  compared with the Collator. A Collator already compares accents and case only where the base letters tie, so for
+  English, French, Spanish, German, Arabic, Japanese and Chinese names the fold changed nothing (measured with ICU4J
+  79.1, the library behind Android's own Collator: 0 of 184 language names moved). Everywhere else it was wrong: \p{M}
+  includes the Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali, Tamil and Telugu names were
+  sorted as if their matras were not there (117 to 126 of 184 names out of place), and it turned Russian й into и and
+  Swedish ä/ö, Polish ó and Turkish İ into the letters those languages sort them apart from (4 to 26 names each, Urdu
+  too). A CollationKey is the library's own way to compare each name once, which is what the 2026-10-01 fold-once
+  change did by hand; the sort is stable, as before (tools/verify/sortkeys/run.sh).
+- Three-letter code -> the platform's own two-letter code for it (Locale.getISOLanguages), so a language's row has one
+  name whichever engine spelled it: zho -> zh, deu -> de, nob -> nb. A code with no two-letter form (fil, yue, haw
+  ...) is not in it.
+- A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU SHOWS IT (owner, 2026-11-20): ICU's
+  LocaleDisplayNames with CAPITALIZATION_FOR_UI_LIST_OR_MENU over getDisplayLanguage, one per phone language, and
+  libcore's answers for what is not a name. Measured over 305 codes in 906 languages: docs/CODE_NOTES.md, "names as a
+  list shows them".
+- A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19: "Ram mein le jaane layak ... application
+  ko aur fast"). What a list needs of a voice's language -- the voice's own display name, its three-letter code, and
+  the name the language's row shows -- depends only on the locale's language subtag and on the phone's language. Every
+  rebuild (each open of the Configuration tab, the Languages screen and Voice setup) and every scan asked the locale
+  data for them again: two display names and a code per language, some 150 languages. Now each subtag is worked out
+  once for the phone's language and kept for the process; when the phone's language changes (it changes every name),
+  the table starts afresh. getDisplayLanguage() names in the DISPLAY category's default locale, so that is the key
+  (tools/verify/rebuild runs under four default locales).
+- ONE ROW PER LANGUAGE (owner, 2026-11-04), keyed by the three-letter code and not by the display name: seenNames,
+  builtIso3 and firstByIso3 below are that decision, and the names come from languageNames once per language. Why one
+  code used to split into several rows, and the per-voice work this removed: docs/CODE_NOTES.md, "one row per
+  language".
+- Default TRUE = start cleared. AutoTTS defaults this to false, so every scanned language arrived ticked and the
+  Languages screen opened with all ~137 boxes checked; the user asked for the opposite. The line below already
+  re-enables whatever the mode actually requires -- autoLang for auto/google, dualLang + "eng" for dual, mixLatin +
+  mixNonLatin for mix/multilingual -- so the default language stays ticked and nothing else does. Only applies where
+  the key has never been written: an install that already has choices saved keeps them. "Clear all" produces
+- WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set up - the
+  device's own languages, which are the only choice such a phone has made and the only way a client that binds before
+  any screen opens gets served. The second half runs ONCE per phone (the mark below is written with the flags), so a
+  person who later turns every language off keeps them off and nothing is resurrected.
+- 5.7.7.26 wraps every c3.n accessor that walks the language list in synchronized (c) -- eleven methods, all reads and
+  persists. The writes live outside c3.n and stay unguarded there, so they stay unguarded here too. Kotlin monitors
+  are reentrant, so nesting these costs nothing.
+- The three-letter codes of every language whose row is not disabled, in list order: what this engine offers Android
+  (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; every caller passed
+  neither (owner, 2026-11-20: nothing unused kept).
+- ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for CheckVoiceData). Android's TTS settings, or any
+  app, may ask which languages Easy Voice speaks in a process where neither the service nor a screen has loaded the
+  list -- and it was told "none". The file is read, not loaded: the list in memory is the service's and the screens'
+  to fill.
+- A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51, 2026-12-23). This used to fall back to mode 0 whenever
+  the engine field was empty, and modeInt is what putMode/persistAll write back to the file -- so one refused
+  package-manager query moved the user off the mode he chose, for good, with nothing said. The field is empty for two
+  reasons and only one of them is an answer: * the query WAS answered and this phone has no other engine
+  (builtInEngineKnown) -- mode 3 has nothing to speak with, and 0 is the mode it has always fallen to; * the query
+  could not be asked at all -- the mode stays 3, because nothing has been learned. attach() asks again on the next
+  screen, on the service's own start and on every package change, and until one answers, an empty built-in engine
+  means "no forced engine": the utterance is spoken with the engine its language loaded, the path Auto takes, rather
+  than not at all.
+- Load the statics ONLY if this process has never loaded them: the guard is autoLang, "" only before anything loaded,
+  so a screen restored into a new process cannot write its defaults over the user's settings, and a live edit is never
+  reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): every screen and the service come through here, and
+  only the first one reads. Why that field, and the silent wipe it prevents: CODE_NOTES, "the one settings load".
+- A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16, INVARIANTS #53): it waits for
+  this process's scan read and applies it before it builds a list (1), and with no scan at all it names the codes the
+  file holds (2). What each screen showed without this: CODE_NOTES, "a screen in a new process".
+- "Disable advanced language detection" arrives OFF (owner, 2026-09-02: "already by default off hona chahie, hamare
+  mein on rahata hai") -- the `?: false` loadFlags reads it with. This is a DELIBERATE DEPARTURE: AutoTTS's own
+  default is ON (c3/n.java: getBoolean( "disable_advanced_detection", true)). Do not "restore" it to true. What the
+  flag actually gates, read from the native window detector: with it ON, detectWindowOrSpans (detectWindowed) takes
+  the detector's first reliable answer and stops -- no check that the language is one the user enabled, and no
+  script-family fallback. With it OFF, the answer must be in the enabled set, and if it is not, a.e(cp, n.f) resolves
+  the window by its script instead. So ON is the CRUDER path, and it can route a span to a language the user never
+  ticked. BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06: "backup TTS ka option ... voice wali activity ...
+  jahan per ham voice select karte hain ... us language ke liye"). The set of iso3 codes it is on for, kept as one
+  comma-separated key and read into EasyVoiceTtsService.backupLangs, the static every reader uses (the
+  settings-live-in-statics rule). Nothing stored means off for every language.
