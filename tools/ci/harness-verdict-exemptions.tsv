@@ -17,22 +17,24 @@
 # list that assertion reads, and it is a migration queue rather than a permission: every entry is a harness that should
 # eventually state its own verdict, and the four shapes below say how far away it is.
 #
-# 67 on 2026-12-25. THE FIRST COUNT WAS 70 AND IT WAS WRONG - one harness was counted twice across two files - so the
-# number here is the checked one. The last four changes removed one each: pipersplitload (patch 181), scanblob (patch
-# 184), allscripts (patch 190), registernatives (patch 205), and audioemit's verdict before them. THE PER-SHAPE COUNTS BELOW WERE WRONG UNTIL PATCH
-# 190 - they read 22 c and 36 a, and the file itself holds 16 c and 41 a after allscripts left - so they are now counted
-# from this file, not from memory, and the same rule as the total applies: a shape that is wrong here is a defect. THE LIST MAY ONLY SHRINK, and the rate is one per change that touches a
-# harness: a harness that gains a verdict leaves this file in the same commit, and a new harness declares its shape here
-# or carries a verdict from the day it lands. A harness that claims a shape it does not have is a defect, not an
-# exemption.
+# 52 ON 2026-12-26, COUNTED FROM THIS FILE: 41 a, 6 b, 1 c, 4 d. The 67 that stood here before was already wrong when
+# it was written - the file held 53 rows - and the per-shape figures had drifted too, which is the same lesson twice:
+# the count is taken from this file, not from memory, and a shape that is wrong here is a defect. The row that left
+# today is normalizer, which states its own verdict now; the note under the shapes says why. Earlier removals, one per
+# change that touched a harness: pipersplitload (patch 181), scanblob (184), allscripts (190), registernatives (205),
+# audioemit's verdict before them. THE LIST MAY ONLY SHRINK, at one per change that touches a harness: a harness that
+# gains a verdict leaves this file in the same commit, and a new harness declares its shape here or carries a verdict
+# from the day it lands. A harness that claims a shape it does not have is a defect, not an exemption.
 #
 # THE SHAPES, in the order they get migrated:
 #   c  prints ONLY its failure, so a green prints nothing at all - the worst of the four, and the first to be migrated,
-#      because on a passing run there is nothing to read. 15 of them.
+#      because on a passing run there is nothing to read. 1 of them.
 #   a  a per-check ok/fail line and exits on the first failure, so the verdict is the exit code. One line each. 41.
 #   b  a count line that is not called a verdict; the figure exists and needs naming. 6.
 #   d  reports a number and nothing else - the dump-and-compare harnesses. Exempt permanently: they report the thing, and
-#      a verdict line on top of them would be ceremony. 5.
+#      a verdict line on top of them would be ceremony. 4. normalizer left this shape on 2026-12-26: its rewrite against
+#      AutoTTS's own clsCLD2.a states its own verdict (codepoints, reference, ours, differ), so it is held to a figure
+#      like the rest.
 #
 # columns: harness<TAB>shape<TAB>the line that decided the shape
 approute	a	fun check(what: String, ok: Boolean) { if (!ok) { println("FAIL " + what); bad++ } }
@@ -59,7 +61,6 @@ modegold	a	echo "FAIL: the decisions changed"
 modekeep	a	else { failures++; println(" FAIL $what -> mode $got, wanted $want") }
 modelfmt	d	no pass/fail line in its sources
 namesearch	a	println(if (ok) "ALL PASS" else "FAILED")
-normalizer	d	no pass/fail line in its sources
 ortreduced	a	|| { echo "ortreduced FAILED: a model did not open, or Det was not refused"; exit 1; }
 phoneroute	a	# EV_NEG=<name> breaks the tree's copy; must FAIL:
 piper	a	# EV_NEG=noflag|nonfd|nopad|nocluster|nojoin breaks the lifted code; sections 1-2 must FAI

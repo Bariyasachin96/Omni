@@ -16,8 +16,9 @@ package com.sachinbaria.easyvoice
 // or virama is on the left of either fold table, and none can be. Measured over
 // every mapping in both tables -- 0 combining marks and 0 characters in any of
 // the seventeen scripts that have their own character table
-// (tools/verify/foldcheck/run.sh). Identification belongs to us; pronunciation
-// belongs to the voice.
+// tools/verify/foldcheck/run.sh, WHICH IS NOT IN THE TREE ANY MORE (2026-12-26): the
+// count is unmeasured today and this line says so rather than pointing at a harness
+// nobody can run. Identification belongs to us; pronunciation belongs to the voice.
 internal object FancyFold {
     // Sorted by `from`: (from, to) pairs. Held as text and parsed once -- one
     // intArrayOf() of this size overflows the JVM's 64 KB method limit.

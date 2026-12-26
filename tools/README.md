@@ -79,7 +79,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
 
     tools/verify/segmenter/run.sh        # ~1 min,  163,296 cases
     tools/verify/scriptfamily/run.sh     # ~3 min,  15 language sets x 1,114,112 code points
-    tools/verify/normalizer/run.sh       # ~20 s,   1,114,112 code points, 1,062 mappings
+    tools/verify/normalizer/run.sh       # ~10 s,   1,114,112 code points, 1,062 mappings
     tools/verify/langcodes/run.sh        # ~5 s,    283 CLD2 language codes
     tools/verify/speechtext/run.sh [cases.tsv]  # ~15 s, what Hindi and English SOUND like through Piper:
                                          #   the app's chunks phonemised by eSpeak NG at the APK's commit, before
@@ -212,9 +212,12 @@ be worth proving:
   It is what the auto-mode detector falls back to whenever its answer is not an
   enabled language. Its Java side has a trap in it worth reading before you
   touch any Java harness: `verify/scriptfamily/java/README.md`.
-- **the Unicode normaliser** — `clsCLD2.a` versus `normalizeFancyCodepoint`, a
-  300-line hand transcription. CLAUDE.md says outright: if it is ever touched,
-  redo this sweep rather than hand-checking it. This is that sweep.
+- **the Unicode normaliser** — `clsCLD2.a` versus `FancyFold.mapOf`, every code
+  point. The expectation is read out of AutoTTS's decompiled source on each run
+  and pinned by sha256 (`verify/normalizer/reference.pin`); no copy of the table
+  lives in the harness, because the Kotlin must never become its own reference.
+  CLAUDE.md says outright: if the fold is ever touched, redo this sweep rather
+  than hand-checking it. This is that sweep.
 - **the language codes** — `c3.n.n`'s normalisation versus the native
   `toIso3()`, over **every** code CLD2's full build can return. It is the
   youngest of the four and it exists because of a specific worry: the 2026-09-08

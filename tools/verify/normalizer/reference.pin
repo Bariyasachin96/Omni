@@ -1,0 +1,17 @@
+# THE REFERENCE tools/verify/normalizer MEASURES OUR KOTLIN AGAINST, AND WHERE IT IS PINNED.
+#
+# what   AutoTTS 5.7.7.26's clsCLD2.a(int) -- the fold that turns maths-bold, script, circled,
+#        full-width and superscript forms back into ASCII before language detection runs.
+# where  autotts_reference/v5.7.7.26/decompiled_java/com/vnspeak/autotts/clsCLD2.java
+#        Tracked in this repo. It is the one path .gitattributes marks export-ignore, so a clone
+#        has it and the published source zip does not -- which is why a missing reference is a
+#        loud FAIL in run.sh and not a skip.
+# how    Read out of that file on every run by slice_ref.py, which lifts a(int) verbatim and
+#        compiles it. This harness keeps no copy of the table, and the Kotlin table is never
+#        allowed to be its own expectation.
+#
+# A HASH THAT DOES NOT MATCH FAILS THE RUN. The file is the expectation: if it changes, the table
+# FancyFold carries has to be re-derived from it (tools/unicode/emit_fold.py --sweep <run.sh's
+# autotts.out>) and this pin updated in the same commit. Editing this line to get a green would
+# turn the harness into our Kotlin agreeing with our Kotlin.
+sha256 8767044bc67baa2c5ba0ea2f7fda557db86648e003e939ef370fe4817dace445
