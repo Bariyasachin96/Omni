@@ -11,28 +11,17 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 
 // ==========================================================================
-//  THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF
-//  (owner, 2026-12-22: a proper engine takes focus, ducks, stops when a call or
-//  another app takes the audio, and resumes afterwards.)
-//
-//  THE TTS PATH ASKS FOR NOTHING and the 2026-10-15 decision stands: the reader
-//  takes focus for the speech it asks for (TalkBack: GAIN_TRANSIENT_MAY_DUCK),
-//  so a request of ours would take the audio from the reader we speak for - and
-//  AutoTTS's permanent GAIN silenced the user's music.
-//
-//  THIS FILE IS FOR the two sounds that are this APP's own: the voice sample on
-//  "Download Piper voices" (a MediaPlayer of the publisher's recording) and the
-//  Test sentence, asked of our own engine. A focus LOSS is a MESSAGE, and an app
-//  that never asked never gets one.
-//
-//  GAIN_TRANSIENT_MAY_DUCK, deliberately: short sounds, and our own speech has
-//  to stay audible - whatever is playing ducks and comes back, and the reader is
-//  never asked to give up its speech. A refused request is not fatal.
-//  GAIN -> full volume, a paused sound resumes; CAN_DUCK -> lower our volume (a
-//  sample does, a sentence does not: quiet speech is unusable speech);
-//  LOSS_TRANSIENT -> stop; LOSS -> end. Every event moves to the main looper in
-//  onFocusChange, where both sounds live.
+// ==========================================================================
+//  THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: a proper engine
+//  takes focus, ducks, stops when a call or another app takes the audio, and resumes afterwards).
+//  THE TTS PATH ASKS FOR NOTHING and the 2026-10-15 decision stands: the reader takes focus for the
+//  speech it asks for, so a request of ours would take the audio from the reader we speak for.
+//  THIS FILE IS FOR the two sounds that are this APP's own: the voice sample on "Download Piper voices"
+//  and the Test sentence. A focus LOSS is a MESSAGE, and an app that never asked never gets one.
+//  GAIN_TRANSIENT_MAY_DUCK: short sounds, and our own speech has to stay audible. GAIN -> full volume
+//  and a paused sound resumes; CAN_DUCK -> lower our volume; LOSS_TRANSIENT -> stop; LOSS -> end.
 //  The whole account: CODE_NOTES, "the focus this app takes".
+// ==========================================================================
 class AudioFocus(
     context: Context,
     private val attributes: AudioAttributes,
@@ -50,9 +39,8 @@ class AudioFocus(
         fun onStop()
     }
 
-    // A sound the app plays itself, as the two listeners below see it. The
-    // activities implement it over a MediaPlayer and over their Test client; the
-    // harness implements it over a recorder.
+    // A sound the app plays itself, as the two listeners below see it: the activities implement it over a
+    // MediaPlayer and over their Test client; the harness implements it over a recorder.
     interface Sound {
         val playing: Boolean
         fun setVolume(volume: Float)
@@ -86,11 +74,9 @@ class AudioFocus(
             paused = false
             sound()?.end()
         }
-        // THE OUTPUT LEFT (headphones out, a Bluetooth speaker gone): the platform's
-        // ACTION_AUDIO_BECOMING_NOISY. A sample is an audition, not something to keep
-        // playing into a room that can now hear it, so it ENDS rather than pausing --
-        // there is nothing to resume into -- and end() is the ending that also puts
-        // the screen's button back.
+        // THE OUTPUT LEFT (headphones out, a Bluetooth speaker gone): ACTION_AUDIO_BECOMING_NOISY. A sample is an
+        // audition, not something to keep playing into a room that can now hear it, so it ENDS rather than pausing -
+        // there is nothing to resume into - and end() is the ending that also puts the screen's button back.
         fun noisy() {
             paused = false
             sound()?.end()
@@ -100,12 +86,10 @@ class AudioFocus(
         fun ended() { paused = false }
     }
 
-    // A SENTENCE THIS APP SAYS ITSELF (the Test on the voice screen). Speech is
-    // left at full volume when another app ducks; a transient loss stops it and
-    // it is said again FROM ITS START when the audio comes back, because a TTS
-    // client cannot resume mid-utterance and a half sentence is worse than none.
-    // `inFront` is the screen's own answer to "is this still the screen the user
-    // is on" -- a sentence is never said into another screen.
+    // A SENTENCE THIS APP SAYS ITSELF (the Test on the voice screen). Speech is left at full volume when another app
+    // ducks; a transient loss stops it and it is said again FROM ITS START when the audio comes back, because a TTS
+    // client cannot resume mid-utterance and a half sentence is worse than none. `inFront` is the screen's own answer
+    // to "is this still the screen the user is on" -- a sentence is never said into another screen.
     class Sentence(
         private val say: (String) -> Unit,
         private val stop: () -> Unit,
@@ -114,13 +98,10 @@ class AudioFocus(
         private var last: String? = null
         private var cut: String? = null
         private var speaking = false
-        // Handed to the client (from the Test button, just before speak()). A new
-        // press also drops a sentence an interruption cut: the user asked for this
-        // one now. It counts as being said FROM HERE, not from the client's
-        // onStart: this app's own engine deliberately never starts the utterance's
-        // callback (see EasyVoiceTtsService.finishCallback), so onStart is not a
-        // signal that can be relied on -- onDone is, and it arrives when the sound
-        // has actually played.
+        // Handed to the client (from the Test button, just before speak()). A new press also drops a sentence an
+        // interruption cut: the user asked for this one now. It counts as being said FROM HERE, not from the client's
+        // onStart: this app's own engine deliberately never starts the utterance's callback (see
+        // EasyVoiceTtsService.finishCallback), so onStart is not a signal that can be relied on - onDone is.
         fun spoken(text: String) { last = text; cut = null; speaking = true }
         // The client's own progress: the sentence has begun (when an engine says
         // so), or is over.
@@ -153,26 +134,20 @@ class AudioFocus(
     private val app: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val change = AudioManager.OnAudioFocusChangeListener { c -> onFocusChange(c) }
-    // The API 26+ request lives in its own class, so that no AudioFocusRequest
-    // type is touched on Android 7: AudioFocusRequest is API 26, and the crash of
-    // 2026-09-10 was exactly this class, built bare in the service's onCreate.
-    // The request is a DESCRIPTION, not a grant: it is made once and asked for
-    // again as it is.
+    // The API 26+ request lives in its own class, so that no AudioFocusRequest type is touched on Android 7: it is
+    // API 26, and the crash of 2026-09-10 was exactly this class, built bare in the service's onCreate. The request
+    // is a DESCRIPTION, not a grant: it is made once and asked for again as it is.
     private var modern: Modern? = null
     private var asked = false
     @Volatile private var held = false
 
     fun held(): Boolean = held
 
-    // Asks for the audio and answers whether it was granted. False -- refused,
-    // delayed, or no AudioManager -- still means the request stands: a delayed
-    // one is granted later, and the answer is delivered to the listener.
-    //
-    // AUDIOFOCUS_REQUEST_DELAYED LEAVES NOTHING WAITING TO BE STARTED, on purpose.
-    // The sound is not held back for the answer (a refused or delayed request still
-    // plays: see the note above), so when the GAIN that follows arrives there is
-    // nothing paused or cut to resume -- the listener's onUnduck finds nothing to
-    // do, which is the correct answer rather than a gap.
+    // Asks for the audio and answers whether it was granted. False -- refused, delayed, or no AudioManager -- still
+    // means the request stands: a delayed one is granted later, and the answer is delivered to the listener.
+    // AUDIOFOCUS_REQUEST_DELAYED LEAVES NOTHING WAITING TO BE STARTED, on purpose: the sound is not held back for the
+    // answer, so when the GAIN that follows arrives there is nothing paused or cut to resume - the listener's onUnduck
+    // finds nothing to do, which is the correct answer rather than a gap.
     fun request(): Boolean {
         if (held) return true
         val am = app.getSystemService<AudioManager>() ?: return false
@@ -196,33 +171,27 @@ class AudioFocus(
             AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener(change, main)
-                // CAN_DUCK is answered by the listener itself (a sample lowers its
-                // own volume, speech does not), so it is asked for rather than
-                // replaced by a pause the framework would have to undo for us.
+                // CAN_DUCK is answered by the listener itself (a sample lowers its own volume, speech does not), so it
+                // is asked for rather than replaced by a pause the framework would have to undo for us.
                 .setWillPauseWhenDucked(false)
                 .build()
         ).also { modern = it }
         return am.requestAudioFocus(made.request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    // Android 7 and older (minSdk 24): the legacy request, whose listener arrives
-    // on a binder thread -- onFocusChange moves it to the main one.
-    //
-    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP. The legacy API takes a
-    // stream type and nothing else, and the stream an accessibility sound belongs
-    // to (STREAM_ACCESSIBILITY) is API 26 -- the same level as the request above.
-    // So on 24/25 the request is CLASSIFIED as media while the sound itself still
-    // plays with the accessibility attributes, which is what decides its route and
-    // its volume; the stream here only says how the request is treated in the
-    // focus stack, and there is no other value that could say it better.
+    // Android 7 and older (minSdk 24): the legacy request, whose listener arrives on a binder thread -- onFocusChange
+    // moves it to the main one.
+    // ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP. The legacy API takes a stream type and nothing else, and
+    // STREAM_ACCESSIBILITY is API 26, the same level as the request above. So on 24/25 the request is CLASSIFIED as
+    // media while the sound still plays with the accessibility attributes, which decide its route and volume; the
+    // stream only says how the request is treated in the focus stack.
     @Suppress("DEPRECATION")
     private fun requestLegacy(am: AudioManager): Boolean =
         am.requestAudioFocus(change, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) ==
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED
 
-    // Gives the audio back. Called when the sound ends, and never left to the
-    // process: a request that outlives its sound keeps the next app's music
-    // ducked for as long as we live -- the AutoTTS defect in miniature.
+    // Gives the audio back. Called when the sound ends, and never left to the process: a request that outlives its
+    // sound keeps the next app's music ducked for as long as we live -- the AutoTTS defect in miniature.
     fun abandon() {
         if (!asked) return
         asked = false
@@ -272,19 +241,12 @@ class AudioFocus(
 // stays audible, which is what a ducking request asks for.
 private const val DUCKED = 0.2f
 
-// THE ATTRIBUTES OF THE SPEECH THIS APP MAKES ITSELF. The same pair the service
-// builds for its own playback (EasyVoiceTtsService.accessibilitySpeech), so the
-// Test sentence and a voice sample are routed exactly like the screen reader's
-// own speech: the phone speaker while Bluetooth carries media (PhoneSpeakerRoute),
-// the wired headset when one is plugged in, and Bluetooth only when nothing else
-// asks for a device. Media attributes put both on the MEDIA route instead, which
-// is a different device from the reader's voice on exactly the phone the owner
-// described -- Bluetooth speakers carrying the music while the screen reader
-// talks on the phone.
-//
-// It also keeps the volume keys where the user left them: accessibility speech
-// follows STREAM_ACCESSIBILITY, the level they set for their screen reader,
-// rather than STREAM_MUSIC.
+// THE ATTRIBUTES OF THE SPEECH THIS APP MAKES ITSELF: the same pair the service builds for its own playback
+// (EasyVoiceTtsService.accessibilitySpeech), so the Test sentence and a voice sample are routed exactly like the
+// screen reader's own speech - the phone speaker while Bluetooth carries media (PhoneSpeakerRoute), the wired
+// headset when one is plugged in, Bluetooth only when nothing else asks for a device. Media attributes would put
+// both on the MEDIA route instead. It also keeps the volume keys where the user left them: accessibility speech
+// follows STREAM_ACCESSIBILITY, the level they set for their screen reader, not STREAM_MUSIC.
 object AppSpeech {
     val accessibility: AudioAttributes by lazy {
         AudioAttributes.Builder()
