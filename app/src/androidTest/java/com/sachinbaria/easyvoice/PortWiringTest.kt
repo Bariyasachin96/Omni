@@ -242,21 +242,41 @@ class PortWiringTest {
         // must not key on our own engine's opinion of itself either, which is what shipped first and flipped
         // with engine warmth. One control utterance, no stop near it, its own onDone: that is the device
         // speaking, which is the premise, and nothing about the stop path can affect it.
-        val controlMs = controlSpokenAfterMillis(tts)
-        if (controlMs < 300L) {
-            tts.shutdown()
-            val why = if (controlMs < 0L) "never reached onDone in 30 s"
-                      else "reached onDone in " + controlMs + " ms, which is the service finishing an utterance it never spoke"
-            org.junit.Assume.assumeTrue(
-                "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
-                    "anywhere near it) " + why + ". A spoken \"Hello\" cannot complete in milliseconds, so no " +
-                    "utterance is alive when a stop arrives and the state this test builds cannot exist here. " +
-                    "The drop fix is proven by invariant #30, by speakpipe's differential numbers (88372 -> " +
-                    "88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
-                false)
-        }
+        // THE LOG IS CLEARED BEFORE THE CONTROL, NOT AFTER IT (2026-12-26, run 51951169724). The stop's own line -
+        // "a late stop of the utterance before: this one is spoken" - was written at 13:13:47.442 and the file this
+        // test reads began at .602, because clear() sat between the control and the sequence. A correct run could
+        // therefore fail on a line that existed and had been thrown away. Everything this test needs to read is now
+        // written after one clear, at the top.
         EasyVoiceLogger.setLoggingEnabled(true)
         EasyVoiceLogger.clear()
+        val controlMs = controlSpokenAfterMillis(tts)
+        // A DURATION IS NOT PROOF AN ENGINE WAS REACHED (2026-12-26, same run). This gate skipped below 300 ms on
+        // the theory that a service failing fast completes in milliseconds. On API 34 it passed at >= 300 ms while
+        // every utterance in the sequence died on "engine index out of range": a refusal that takes a while is
+        // still a refusal, and the control graded the app's speed rather than its speech. So the gate asks the
+        // app's own log the question directly - the control must have REACHED an engine: a "Speak:" line and no
+        // "engine index out of range" - and the duration stays as a second condition, because a spoken "Hello"
+        // cannot complete in milliseconds either. When the log cannot answer, this says so and skips; it does not
+        // fall back to the duration, which is the version that passed on a device where nothing spoke.
+        val controlLog = EasyVoiceLogger.shareFileOrNull()?.readText().orEmpty()
+        val reachedAnEngine = controlLog.contains("Speak:") && !controlLog.contains("engine index out of range")
+        if (controlMs < 300L || !reachedAnEngine) {
+            tts.shutdown()
+            val why = when {
+                controlMs < 0L -> "never reached onDone in 30 s"
+                controlLog.isEmpty() -> "left the app's log empty, so this gate cannot see whether it spoke"
+                !reachedAnEngine && controlLog.contains("engine index out of range") ->
+                    "was refused before it reached an engine: the app's log says \"engine index out of range\""
+                !reachedAnEngine -> "left no \"Speak:\" line in the app's log, so it never reached the speak path"
+                else -> "reached onDone in " + controlMs + " ms, which is the service finishing an utterance it never spoke"
+            }
+            org.junit.Assume.assumeTrue(
+                "THE STOP ORDERING WAS NOT EXERCISED ON THIS DEVICE: a control utterance (\"Hello\", no stop " +
+                    "anywhere near it) " + why + ". No utterance is alive when a stop arrives, so the state this " +
+                    "test builds cannot exist here. The drop fix is proven by invariant #30, by speakpipe's " +
+                    "differential numbers (88372 -> 88996, P2 86 -> 4243) and by the owner's phone, not by this run.",
+                false)
+        }
         speakAndWait(tts, "Hello 12345 world", "port-wiring-gap-1")
         val callsBefore = portCalls()
         // THE STOP AND THE NEXT SPEAK ARE ONE CLIENT, ONE AFTER THE OTHER (2026-12-25, run 51797512512). This
