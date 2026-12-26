@@ -17,6 +17,12 @@
 
 extern "C" {
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(JNIEnv*, jclass, jobjectArray);
+// THE ISO MAP, WHICH THE RECORDER NEVER PUBLISHED (2026-12-26). The app's service publishes it at
+// startup (LangStore, from Locale.getISOLanguages), and the core's toIso3 only maps a two-letter
+// code when this map has it. Without it the core's advanced-detection gate rejected every
+// two-letter answer CLD2 gave - "hi" stayed "hi" and missed the {hin,eng,guj} set - so the recorded
+// A rows are answers from a state the phone is never in. See tools/verify/oldnewreplay/DECISIONS.md.
+JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT void JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(JNIEnv*, jclass, jobjectArray, jobjectArray);
 JNIEXPORT jobjectArray JNICALL Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_nativeFoldAndDetect(JNIEnv*, jclass, jstring, jboolean);
 #ifdef OLD
@@ -171,6 +177,17 @@ int main(int argc, char** argv){
         for (auto& c : set) iso3.push_back(c == "hi" ? "hin" : c == "en" ? "eng" : c == "gu" ? "guj" : c == "mr" ? "mar" : c);
         Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setDetectSets(env, nullptr, arr(iso3), arr(set));
         Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setLanguageHints(env, nullptr, arr(set));
+        // The app's mapping for every code this corpus can meet (the set's own codes and the ones
+        // CLD2 answers for these texts). Two-letter in, three-letter out, as LangStore builds it.
+        {
+            const char* pairs[][2] = {{"hi","hin"},{"en","eng"},{"gu","guj"},{"mr","mar"},
+                                      {"ru","rus"},{"uk","ukr"},{"ar","ara"},{"ur","urd"},
+                                      {"fa","fas"},{"zh","zho"},{"ja","jpn"},{"ko","kor"},
+                                      {"th","tha"},{"ta","tam"},{"bn","ben"},{"ne","nep"}};
+            std::vector<std::string> from, to;
+            for (auto& pr : pairs) { from.push_back(pr[0]); to.push_back(pr[1]); }
+            Java_com_sachinbaria_easyvoice_EasyVoiceTtsService_setIsoMap(env, nullptr, arr(from), arr(to));
+        }
         for (size_t ti = 0; ti < texts.size(); ti++) {
             env->PushLocalFrame(1024);
             jstring text = U(texts[ti]);
