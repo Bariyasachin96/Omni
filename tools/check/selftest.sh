@@ -38,15 +38,29 @@ K=app/src/main/java/com/sachinbaria/easyvoice
 # no check reads.
 rm -rf "$WORK"
 mkdir -p "$WORK" || { echo "selftest: cannot make $WORK"; exit 1; }
+# .git IS NOT COPIED, AND THE COPY GETS ITS OWN (2026-12-26). A WORKTREE's .git is not a directory, it is a
+# 38-byte "gitdir: /path/.git/worktrees/<name>" pointer, and tar copied that pointer - so the copy's
+# `git commit -m "selftest base"` wrote into the SAME repository, on the SAME branch, and moved the tip it was
+# testing. It happened twice tonight: commit 0257b7c2 on landing/fixedSlots is that commit, a correct patch under a
+# message that means nothing. The pwd guard above cannot see it, because the copy's directory really is different.
 tar -C "$ROOT" --exclude=./tools/.cache --exclude=./app/build --exclude=./build \
-    --exclude=./.gradle --exclude=./app/.cxx -cf - . | tar -C "$WORK" -xf - \
+    --exclude=./.gradle --exclude=./app/.cxx --exclude=./.git -cf - . | tar -C "$WORK" -xf - \
   || { echo "selftest: could not copy the tree to $WORK"; exit 1; }
 cd "$WORK" || { echo "selftest: cannot enter $WORK"; exit 1; }
 if [ "$(pwd -P)" = "$(cd "$ROOT" && pwd -P)" ]; then
   echo "selftest: refusing to run in the real repository"; exit 1
 fi
+git init -q . || { echo "selftest: cannot make $WORK its own repository"; exit 1; }
 git add -A >/dev/null 2>&1
 git -c user.name=selftest -c user.email=selftest@local commit -q -m "selftest base" >/dev/null 2>&1
+# AND SAID OUT LOUD, BEFORE ANY CASE RUNS: the copy's repository must not be the one under test. Cheap, and it is
+# the check that would have stopped tonight's two commits instead of the git log explaining them afterwards.
+gitdir_of() { ( cd "$1" 2>/dev/null && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P ); }
+here_git=$(gitdir_of "$PWD"); root_git=$(gitdir_of "$ROOT")
+if [ -z "$here_git" ] || [ "$here_git" = "$root_git" ]; then
+  echo "selftest: the copy shares the repository under test ($here_git) -- refusing before any case runs"
+  exit 1
+fi
 
 fail=0
 run() {  # run <label> <expected FAIL tag> <command that breaks the rule>

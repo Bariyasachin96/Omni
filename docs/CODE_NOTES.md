@@ -4364,3 +4364,19 @@ THE TRACE PAIRS AND LINT'S UnclosedTrace, 2026-12-26 - WHAT WAS TRIED AND WHAT S
   and its end, so it carries `@SuppressLint("UnclosedTrace")` with the reason on the function. The real fix is to
   extract that body so the section wraps a single call with no return between the pair; if the finally ever stops
   being unconditional, the suppression is a lie and goes with it.
+
+THE SELFTEST COMMITTED TO THE BRANCH IT WAS TESTING, 2026-12-26 - AND WHAT STOPS IT.
+- Commit **0257b7c2 on landing/fixedSlots is patch 296 under the message "selftest base"**: that message is the
+  harness's own base commit, not a mistake in the patch. The patch content in it is correct and complete (one file,
+  tools/check/selftest.sh, 43 in and 24 out); only the label is the harness's.
+- HOW. `/tmp/next` is a git WORKTREE, so its `.git` is a 38-byte `gitdir: /tmp/omni/.git/worktrees/next` pointer
+  rather than a directory. selftest.sh copies the tree with tar, tar copied that pointer, and the copy's
+  `git commit -m "selftest base"` therefore wrote into the SAME repository on the SAME branch - moving the tip it was
+  testing. The script's own guard (`pwd != ROOT`) cannot see it, because the copy's directory really is different.
+  It happened twice in one night before the cause was found.
+- WHAT STOPS IT. The copy now excludes `.git`, gets its own repository (`git init`), and before any case runs asserts
+  that the copy's `git rev-parse --git-dir` is not the root's, failing loudly if a future change brings the pointer
+  back. A harness that can move the branch under test is the worst shape in this repo; the assertion is the part that
+  matters, because the exclusion alone is a fact about tar rather than a check.
+- THE HISTORY IS NOT REWRITTEN. A pushed tip is never rewritten here, and the content was right, so the log keeps one
+  commit with a message that says nothing and this note says what it is.
