@@ -177,16 +177,14 @@ object PiperVoices {
     // The catalogue as read from the asset. null until the first read answers.
     private val catalogFlow = MutableStateFlow<List<Voice>?>(null)
     val catalog: StateFlow<List<Voice>?> = catalogFlow.asStateFlow()
-    // true when the asset could not be read: a build that shipped without it, or
-    // a list that parsed to nothing. The screen says so rather than showing an
-    // empty list as if the app had no voices.
+    // true when the asset could not be read: a build that shipped without it, or a list that parsed to nothing. The
+    // screen says so rather than showing an empty list as if the app had no voices.
     private val catalogFailedFlow = MutableStateFlow(false)
     val catalogFailed: StateFlow<Boolean> = catalogFailedFlow.asStateFlow()
     @Volatile private var catalogJob: Job? = null
 
-    // Downloads and the catalog read run here, not in a screen's scope: a voice
-    // keeps downloading when the screen is turned or left. Process-wide, like the
-    // rest of the app's state.
+    // Downloads and the catalog read run here, not in a screen's scope: a voice keeps downloading when the screen is
+    // turned or left.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun root(ctx: Context): File = File(ctx.filesDir, "piper")
@@ -195,18 +193,15 @@ object PiperVoices {
     @JvmStatic fun modelFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.onnx")
     @JvmStatic fun configFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.onnx.json")
     private fun markerFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "voice.json")
-    // A voice split for streaming (PiperSplit): its two halves, and split.json,
-    // written last, saying the halves were checked (PiperEngine.splitVoice).
+    // A voice split for streaming (PiperSplit): its two halves, and split.json written last, saying they were checked.
     @JvmStatic fun encoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.encoder.onnx")
     @JvmStatic fun decoderFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "$key.decoder.onnx")
     @JvmStatic fun splitInfoFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "split.json")
 
-    // A checked split: the loudest raw sample of the check (where the voice's
-    // streamed level starts) and whether the latent is float16.
+    // A checked split: the loudest raw sample of the check, and whether the latent is float16.
     class SplitInfo(val peak: Float, val float16: Boolean)
 
-    // The split's own version: a split made by another version is not used, and
-    // a voice whose split failed this version's check is not tried again.
+    // A split made by another version is not used, and a voice whose split failed this version's check is not retried.
     private const val SPLIT_VERSION = 1
 
     @JvmStatic fun splitInfo(ctx: Context, key: String): SplitInfo? {
@@ -231,8 +226,7 @@ object PiperVoices {
         try { splitFailedFile(ctx, key).writeText(SPLIT_VERSION.toString()) } catch (_: Exception) {}
     }
 
-    // A whole model this build's ONNX Runtime has opened (PiperEngine.checkOpens):
-    // not asked again until the build changes.
+    // A whole model this build's ONNX Runtime has opened (PiperEngine.checkOpens): not asked again until the build changes.
     private fun opensFile(ctx: Context, key: String): File = File(voiceDir(ctx, key), "opens")
     @JvmStatic fun opensWith(ctx: Context, key: String, runtime: String): Boolean =
         try { opensFile(ctx, key).readText().trim() == runtime } catch (_: Exception) { false }
@@ -240,18 +234,15 @@ object PiperVoices {
         try { opensFile(ctx, key).writeText(runtime) } catch (_: Exception) {}
     }
 
-    // The text a split is checked with: Piper's own test sentence for the
-    // voice's language, else the language's own name.
+    // The text a split is checked with: Piper's own test sentence for the language, else the language's own name.
     @JvmStatic fun calibrationText(ctx: Context, key: String): String {
         val voice = installedVoice(ctx, key) ?: return "a"
         return sample(ctx, voice.locale).ifEmpty { voice.nameNative }.ifEmpty { voice.nameEnglish }.ifEmpty { "a" }
     }
 
-    // THE LIST A SCREEN SHOWS: the asset, read once (a screen calls this when it
-    // opens). There is nothing to fetch and nothing to save: the catalogue is in
-    // the APK, so it answers on a phone that has never been online, and the only
-    // way it fails is an asset this build did not ship - which catalogFailed
-    // still says, rather than showing an empty list as if we had no voices.
+    // THE LIST A SCREEN SHOWS: the asset, read once. There is nothing to fetch and nothing to save, so it answers on
+    // a phone that has never been online; the only way it fails is an asset this build did not ship, which
+    // catalogFailed says rather than showing an empty list.
     @JvmStatic fun loadCatalog(context: Context) {
         val ctx = context.applicationContext
         if (catalogFlow.value != null || catalogJob?.isActive == true) return
@@ -271,16 +262,10 @@ object PiperVoices {
 
     // Configured, not yet connected: the first call that needs the answer
     // (responseCode, answered) connects.
-    // THE TWO TIMEOUTS, NAMED AND EXPLAINED (J-42, 2026-12-23). They are this app's
-    // own numbers, not a platform default, and nothing in the sources publishes a
-    // recommendation for them -- so they are stated as what they are: a bound that
-    // turns a dead connection into a reported failure instead of a download that
-    // never finishes. A voice model is tens of megabytes over a mobile link, so the
-    // read bound has to survive a long silence on a slow network (30 s) while still
-    // being short enough that a stalled socket is retried by the user in the same
-    // minute; the connect bound (20 s) is a handshake, which either answers quickly
-    // or not at all. Every read is checked for cancellation per 64 KiB, so a long
-    // download is never cut by these -- only a connection that has stopped.
+    // THE TWO TIMEOUTS ARE THIS APP'S OWN NUMBERS (J-42, 2026-12-23), not a platform default: a bound that turns a
+    // dead connection into a reported failure. 20 s is a handshake, which answers quickly or not at all; 30 s
+    // survives a long silence on a mobile link carrying tens of megabytes, and every read checks cancellation per
+    // 64 KiB, so only a connection that has stopped is cut.
     private const val CONNECT_TIMEOUT_MS = 20_000
     private const val READ_TIMEOUT_MS = 30_000
     private fun open(url: String): HttpURLConnection {
@@ -323,22 +308,17 @@ object PiperVoices {
         return out
     }
 
-    // A voice's folder holds a voice that can be read: its entry (voice.json,
-    // written LAST by a download or a take-back), its config, and the whole model
-    // or the two halves it was split into. The list above and the clean-up below
-    // (deleteUnfinished) ask the same question.
+    // A voice's folder holds a voice that can be read: its entry (voice.json, written LAST), its config, and the
+    // whole model or the two halves it was split into. The list above and the clean-up below ask the same question.
     private fun finished(ctx: Context, key: String): Boolean =
         markerFile(ctx, key).isFile && configFile(ctx, key).isFile &&
             (modelFile(ctx, key).isFile || splitInfo(ctx, key) != null)
 
-    // FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service
-    // starts (InAppVoices.deleteRemovedFiles): a download the process died in (its
-    // config and up to 60 MB of model left behind, with no voice.json), or a
-    // folder a split was still writing into while the voice was deleted. Such a
-    // folder was listed nowhere -- not on the Downloaded voices list, so no Delete
-    // could reach it -- and was never removed. A voice being downloaded right now
-    // is never touched: the decision and the deletion are one step under
-    // filesLock, which a download takes to register itself before its first file.
+    // FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service starts: a download the process
+    // died in, or a folder a split was still writing into while the voice was deleted. Such a folder was listed
+    // nowhere - not on the Downloaded voices list, so no Delete could reach it - and was never removed. A voice being
+    // downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
+    // download takes to register itself before its first file.
     @JvmStatic fun deleteUnfinished(ctx: Context) {
         val dirs = voicesDir(ctx).listFiles() ?: return
         for (dir in dirs) {
@@ -356,9 +336,8 @@ object PiperVoices {
     @JvmStatic fun isInstalled(ctx: Context, key: String): Boolean = installed(ctx).any { it.key == key }
     @JvmStatic fun installedVoice(ctx: Context, key: String): Voice? = installed(ctx).firstOrNull { it.key == key }
 
-    // The voice a language set up on Piper speaks with: the variant it names when
-    // that voice is on the phone; else ("*Default", or a voice deleted since) the
-    // first voice of its language and country, then of its language.
+    // The voice a language set up on Piper speaks with: the variant it names when that voice is on the phone; else
+    // ("*Default", or a voice deleted since) the first voice of its language and country, then of its language.
     @JvmStatic fun resolve(ctx: Context, locale: Locale, variant: String): Voice? {
         val voices = installed(ctx)
         val key = keyOf(variant)
@@ -369,8 +348,7 @@ object PiperVoices {
         return voices.firstOrNull { EngineFinder.iso3Of(it.locale) == lang }
     }
 
-    // The downloaded voices as the scan's voice rows: one row per language and
-    // country, "*Default" first and then each voice, as an engine's are.
+    // The downloaded voices as the scan's voice rows: one per language and country, "*Default" first, as an engine's.
     @JvmStatic fun rows(ctx: Context): List<EngineFinder.ScanVoice> {
         val rows = LinkedHashMap<String, EngineFinder.ScanVoice>()
         for (voice in installed(ctx)) {
@@ -383,20 +361,17 @@ object PiperVoices {
         return ArrayList(rows.values)
     }
 
-    // A VOICE OF SEVERAL SPEAKERS (owner, 2026-11-25: "sare voices") is one
-    // variant per speaker in the language's list: "<key>#<speaker id>" (a key
-    // has no "#"). The speaker is what the model's sid input is given.
+    // A VOICE OF SEVERAL SPEAKERS (owner, 2026-11-25: "sare voices") is one variant per speaker: "<key>#<speaker id>"
+    // (a key has no "#"), and the speaker is what the model's sid input is given.
     private const val SPEAKER_MARK = '#'
     @JvmStatic fun keyOf(variant: String): String = variant.substringBefore(SPEAKER_MARK)
     // The speaker a variant names, or -1 for the voice's own default.
     @JvmStatic fun speakerOf(variant: String): Long =
         if (SPEAKER_MARK in variant) variant.substringAfter(SPEAKER_MARK).toLongOrNull() ?: -1L else -1L
 
-    // The recording of one speaker. rhasspy publishes one per speaker
-    // (samples/speaker_<id>.mp3), and the catalogue's recording of a voice of
-    // several speakers is its first speaker's: the others are that file's name
-    // with the speaker's id, which is how the publisher names them. A voice with
-    // one recording, or one speaker, plays it as it is.
+    // The recording of one speaker: rhasspy publishes one per speaker (samples/speaker_<id>.mp3), and the catalogue's
+    // recording of a voice of several speakers is its first speaker's - the others are that file's name with the
+    // speaker's id, which is how the publisher names them. One recording, or one speaker, plays it as it is.
     @JvmStatic fun previewUrlFor(voice: Voice, speaker: Long): String? {
         val url = voice.previewUrl ?: return null
         if (voice.speakers.isEmpty() || speaker < 0) return url
@@ -404,9 +379,7 @@ object PiperVoices {
         return if (at < 0) url else url.substring(0, at) + "speaker_" + speaker + ".mp3"
     }
 
-    // A voice's name as the Voice setup screen's variant list shows it: "rohan,
-    // Medium" instead of "hi_IN-rohan-medium". Any other engine's variant is
-    // shown as it is.
+    // A voice's name as the Voice setup screen's list shows it ("rohan, Medium"); any other engine's variant as it is.
     @JvmStatic fun variantLabel(ctx: Context, variant: String): String {
         val voice = installedFlow.value?.firstOrNull { it.key == keyOf(variant) } ?: return variant
         val label = ctx.getString(R.string.name_and_detail, voice.name, qualityLabel(ctx, voice.quality))
@@ -423,10 +396,9 @@ object PiperVoices {
         else -> quality
     }
 
-    // THE TEST BUTTON'S SENTENCE. Piper's own test sentences (its repository's
-    // etc/test_sentences/<language>.txt, the first sentence of each), shipped
-    // as the asset piper/test_sentences.tsv: the engine's own sample, as every
-    // other engine's Test reads its own (EngineSample). "" when there is none.
+    // THE TEST BUTTON'S SENTENCE: Piper's own test sentences (etc/test_sentences/<language>.txt, the first sentence
+    // of each), shipped as piper/test_sentences.tsv - the engine's own sample, as every other engine's Test reads
+    // its own (EngineSample). "" when there is none.
     @Volatile private var samples: Map<String, String>? = null
     @JvmStatic fun sample(ctx: Context, locale: Locale): String {
         val table = samples ?: try {

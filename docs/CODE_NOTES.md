@@ -2804,3 +2804,47 @@ FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the ca
 - A KEY IS A PLAIN NAME (plainName). A voice's key is its folder on the phone, and Delete removes a voice's folder
   whole: a key with a path separator, NUL, "." or ".." - or "#", which splits a variant (keyOf) - makes the entry
   unusable. Every real key passes ("pt_PT-tugão-medium" included).
+
+FIFTY-SECOND SLICE (2026-12-26): the phone side of `PiperVoices.kt` - the catalogue read, the voice's files on disk
+and the test sentence, 63 comment lines out, 35 in, no code line touched.
+- THE CATALOGUE IS READ ONCE, FROM THE APK. There is nothing to fetch and nothing to save, so the list answers on a
+  phone that has never been online; the only way it fails is an asset this build did not ship, which catalogFailed
+  says rather than showing an empty list as if the app had no voices. Downloads and the catalogue read run on a
+  process-wide scope, not a screen's: a voice keeps downloading when the screen is turned or left.
+- A SPLIT VOICE (PiperSplit): its two halves and split.json, written last, saying the halves were checked
+  (PiperEngine.splitVoice). SplitInfo carries the loudest raw sample of the check - where the voice's streamed level
+  starts - and whether the latent is float16. A split made by another version is not used, and a voice whose split
+  failed this version's check is not tried again (SPLIT_VERSION).
+- OPENED ONCE PER BUILD: a whole model this build's ONNX Runtime has opened is not asked again until the build
+  changes (PiperEngine.checkOpens).
+- THE TEXT A SPLIT IS CHECKED WITH: Piper's own test sentence for the voice's language, else the language's own name.
+- THE TWO TIMEOUTS, NAMED AND EXPLAINED (J-42, 2026-12-23). They are this app's own numbers, not a platform default,
+  and nothing in the sources publishes a recommendation for them - so they are stated as what they are: a bound that
+  turns a dead connection into a reported failure instead of a download that never finishes. A voice model is tens of
+  megabytes over a mobile link, so the read bound has to survive a long silence on a slow network (30 s) while still
+  being short enough that a stalled socket is retried by the user in the same minute; the connect bound (20 s) is a
+  handshake, which either answers quickly or not at all. Every read is checked for cancellation per 64 KiB, so a long
+  download is never cut by these - only a connection that has stopped.
+- WHAT MAKES A VOICE READABLE (finished): its entry (voice.json, written LAST by a download or a take-back), its
+  config, and the whole model or the two halves it was split into. The list and the clean-up ask the same question.
+- FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service starts
+  (InAppVoices.deleteRemovedFiles): a download the process died in (its config and up to 60 MB of model left behind,
+  with no voice.json), or a folder a split was still writing into while the voice was deleted. Such a folder was
+  listed nowhere - not on the Downloaded voices list, so no Delete could reach it - and was never removed. A voice
+  being downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
+  download takes to register itself before its first file.
+- THE VOICE A LANGUAGE SPEAKS WITH (resolve): the variant it names when that voice is on the phone; else ("*Default",
+  or a voice deleted since) the first voice of its language and country, then of its language. The scan's voice rows
+  (rows) are one per language and country, "*Default" first and then each voice, as an engine's are.
+- A VOICE OF SEVERAL SPEAKERS (owner, 2026-11-25: "sare voices") is one variant per speaker in the language's list:
+  "<key>#<speaker id>" (a key has no "#"), and the speaker is what the model's sid input is given. speakerOf is the
+  id a variant names, or -1 for the voice's own default.
+- THE RECORDING OF ONE SPEAKER: rhasspy publishes one per speaker (samples/speaker_<id>.mp3), and the catalogue's
+  recording of a voice of several speakers is its first speaker's; the others are that file's name with the speaker's
+  id, which is how the publisher names them. A voice with one recording, or one speaker, plays it as it is.
+- A VOICE'S NAME IN THE VOICE SETUP LIST: "rohan, Medium" instead of "hi_IN-rohan-medium", with the speaker's name
+  after it when the variant names one; any other engine's variant is shown as it is.
+- THE TEST BUTTON'S SENTENCE: Piper's own test sentences (its repository's etc/test_sentences/<language>.txt, the
+  first sentence of each), shipped as the asset piper/test_sentences.tsv - the engine's own sample, as every other
+  engine's Test reads its own (EngineSample). "" when there is none. Looked up by family, then by language, with
+  Bokmål ("nb") answered by Norwegian's "no".
