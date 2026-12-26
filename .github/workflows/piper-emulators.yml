@@ -44,7 +44,10 @@ on:
     # twelve emulators. Blank is the whole matrix, which is what a push runs.
     inputs:
       api:
-        description: 'One API level only (24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36). Blank runs all twelve.'
+        # THE LEVELS ARE NOT LISTED HERE. They live in the `levels` job, once, and this
+        # text naming them would be a second copy that goes stale in silence -- the same
+        # reason the matrix itself was moved there.
+        description: 'One API level only, e.g. 36. Blank runs every level this workflow runs.'
         required: false
         default: ''
 
@@ -216,9 +219,17 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
+      count: ${{ steps.pick.outputs.count }}
+      names: ${{ steps.pick.outputs.names }}
     steps:
       - name: Pick the levels
         id: pick
+        # THROUGH THE ENVIRONMENT, NOT INTERPOLATED INTO THE SCRIPT (2026-12-26): an
+        # input spliced inside bash quotes is a quoting problem waiting for the first
+        # input with a quote in it, and this job has write access to nothing that
+        # should be reachable that way.
+        env:
+          ONLY_API: ${{ github.event.inputs.api }}
         run: |
           # THE OLDEST FIRST: EVERY API level from the app's own minSdk to the newest
           # that has an x86_64 google_apis system image -- 24 through 36, except 27,
@@ -232,19 +243,39 @@ jobs:
           # index) all end at android-36, with zero entries for system-images;android-37
           # on any tag or ABI. The app compiles and targets 37 already -- what is missing
           # is an emulator image to run it on. Add the row here the day one appears.
-          # ONE LINE, because $GITHUB_OUTPUT takes a single line per key unless the value
-          # uses the heredoc delimiter form, and a matrix that silently arrives truncated
-          # would be a shorter matrix reported as the whole one.
-          ALL='{"include":[{"api":24,"profile":"pixel_2"},{"api":25,"profile":"pixel_2"},{"api":26,"profile":"pixel_2"},{"api":28,"profile":"pixel_2"},{"api":29,"profile":"pixel_2"},{"api":30,"profile":"pixel_2"},{"api":31,"profile":"pixel_6"},{"api":32,"profile":"pixel_6"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_6"},{"api":35,"profile":"pixel_6"},{"api":36,"profile":"pixel_6"}]}'
-          one='${{ github.event.inputs.api }}'
-          if [ -z "$one" ]; then
-            printf 'matrix=%s\n' "$ALL" >> "$GITHUB_OUTPUT"
-            echo "the whole matrix: twelve API levels"
-          else
-            profile=pixel_2; [ "$one" -ge 31 ] 2>/dev/null && profile=pixel_6
-            printf 'matrix={"include":[{"api":%s,"profile":"%s"}]}\n' "$one" "$profile" >> "$GITHUB_OUTPUT"
-            echo "one API level, as asked: $one ($profile)"
-          fi
+          #
+          # THIS LITERAL IS THE ONLY COPY OF THE LEVEL SET. The matrix, the count the
+          # report demands and the Android version each row prints all come out of it
+          # below, so a level added here is added everywhere. ONE LINE, because
+          # $GITHUB_OUTPUT takes a single line per key unless the value uses the heredoc
+          # form, and a matrix that arrived truncated would be a shorter matrix reported
+          # as the whole one.
+          ALL='{"include":[{"api":24,"profile":"pixel_2","name":"7.0"},{"api":25,"profile":"pixel_2","name":"7.1"},{"api":26,"profile":"pixel_2","name":"8.0"},{"api":28,"profile":"pixel_2","name":"9"},{"api":29,"profile":"pixel_2","name":"10"},{"api":30,"profile":"pixel_2","name":"11"},{"api":31,"profile":"pixel_6","name":"12"},{"api":32,"profile":"pixel_6","name":"12L"},{"api":33,"profile":"pixel_6","name":"13"},{"api":34,"profile":"pixel_6","name":"14"},{"api":35,"profile":"pixel_6","name":"15"},{"api":36,"profile":"pixel_6","name":"16"}]}'
+          ONLY_API="$ONLY_API" ALL="$ALL" python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          only = os.environ.get("ONLY_API", "").strip()
+          every = json.loads(os.environ["ALL"])["include"]
+          if only:
+              # A LEVEL THIS WORKFLOW CANNOT RUN IS SAID, NOT DISCOVERED FIFTY MINUTES
+              # LATER. api=27 has no x86_64 image and api=99 has no image at all; both
+              # used to produce a VALID one-row matrix, a red emulator job and no
+              # sentence saying why. api=abc failed the whole workflow with a parse
+              # error. The inline matrix could not be asked for a level it did not have;
+              # this can, so it has to answer.
+              picked = [e for e in every if str(e["api"]) == only]
+              if not picked:
+                  print("::error::api=%s is not one of the levels this workflow runs (%s). "
+                        "Leave it blank for all of them."
+                        % (only, ", ".join(str(e["api"]) for e in every)), file=sys.stderr)
+                  sys.exit(1)
+          else:
+              picked = every
+          names = {str(e["api"]): e["name"] for e in picked}
+          print("matrix=" + json.dumps({"include": picked}, separators=(",", ":")))
+          print("count=" + str(len(picked)))
+          print("names=" + json.dumps(names, separators=(",", ":")))
+          print("asked for %d level(s): %s" % (len(picked), ", ".join(str(e["api"]) for e in picked)), file=sys.stderr)
+          PY
 
   speak:
     name: API ${{ matrix.api }} -- Piper speaks
@@ -426,12 +457,18 @@ jobs:
 
   report:
     name: Which API levels pass
-    needs: speak
+    needs: [speak, levels]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       ONLY_API: ${{ github.event.inputs.api }}
+      # HOW MANY ROWS ARE EXPECTED, AND WHAT TO CALL EACH ONE, both from the job that
+      # built the matrix. They used to be a literal 12 and a second copy of the Android
+      # version map here, which is how adding a level tomorrow would have red this
+      # report instead of being counted.
+      EXPECTED_LEVELS: ${{ needs.levels.outputs.count }}
+      LEVEL_NAMES: ${{ needs.levels.outputs.names }}
     steps:
       - name: Collect every API level's result
         uses: actions/download-artifact@v8
@@ -453,7 +490,9 @@ jobs:
           # wrote a verdict is a gap in the answer, so it fails the run too -- unless
           # the dispatch asked for one level, and then that one is the whole promise.
           only = os.environ.get("ONLY_API", "").strip()
-          EXPECTED = 1 if only else 12
+          # 0 when the levels job itself failed (an input it cannot run): that failure is
+          # the answer, and this table must not report it a second time as a missing row.
+          EXPECTED = int(os.environ.get("EXPECTED_LEVELS") or "0")
           rows = []
           for path in sorted(glob.glob("results/api-*-verdict.json")):
               try:
@@ -472,8 +511,10 @@ jobs:
           header = ["API", "Android", "verdict", "native", "eSpeak", "voice MB",
                     "warmup ms", "short ms", "long ms", "client WAV", "onStart",
                     "file", "client refused", "platform WAV", "notes"]
-          names = {24: "7.0", 25: "7.1", 26: "8.0", 28: "9", 29: "10", 30: "11",
-                   31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16"}
+          try:
+              names = {int(k): v for k, v in json.loads(os.environ.get("LEVEL_NAMES") or "{}").items()}
+          except Exception:
+              names = {}
           lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
           for r in rows:
               api = r.get("api")
@@ -516,7 +557,7 @@ jobs:
               # twelve failures under a green badge is exactly what this workflow
               # exists to stop.
               raise SystemExit(1)
-          if len(rows) != EXPECTED:
+          if EXPECTED and len(rows) != EXPECTED:
               print(f"::error::{len(rows)} API level(s) reported, {EXPECTED} expected: "
                     "a missing artifact is a missing verdict, not a pass")
               raise SystemExit(1)
