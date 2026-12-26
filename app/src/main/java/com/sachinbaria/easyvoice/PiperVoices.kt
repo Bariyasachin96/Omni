@@ -575,40 +575,18 @@ object PiperVoices {
     // and deletes a folder (deleteUnfinished): one never meets the other halfway.
     private val filesLock = Any()
 
-    // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16, found by a
-    // download against a stalled local server). The test used to be "a job that
-    // is still active": a cancelled download is not active, yet it lives on until
-    // its read returns -- and on a stalled network that read waited out its 30 s
-    // timeout, because Cancel did not touch the connection. Download pressed again
-    // meanwhile started a second download of the same voice into the same folder;
-    // the second finished and said "Downloaded", then the first woke, saw it was
-    // cancelled and deleted the folder: the voice was gone. Its finally also took
-    // the second one's progress and job off the maps. Now a voice's job is in the
-    // map from before it runs (LAZY, then start) until its own finally removes it
-    // -- only itself -- and no other download of that voice starts meanwhile; and
-    // Cancel closes the connection, so a cancelled download ends at once.
-    // THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24, platform goal).
-    // DownloadManager resumes a dropped connection from the byte it stopped at, retries
-    // by itself, and finishes while our process is dead and across a reboot. Its own
-    // progress notification is NOT used (owner, 2026-12-24: its tap opened the phone's
-    // Downloads screen and it listed every voice there): both of a voice's requests are
-    // VISIBILITY_HIDDEN and Easy Voice posts the one notification itself
-    // (VoiceDownloadNotice, started below). It writes into the destination it is given as
-    // the bytes arrive, so that destination is VoiceStaging's staging directory and
-    // nothing else reads it; a file reaches files/piper/voices/<key>/ only after its size
-    // and hash are the published ones (VoiceStaging.promote), and voice.json is still
-    // written last.
-    //
-    // TWO THINGS DECIDE THE TRANSPORT, and both keep today's path alive: a phone with no
-    // external files directory, and a phone that cannot give TWICE the voice's size (the
-    // staged file plus the promoted one while a voice is promoted). Those use the
-    // in-place coroutine fetch below, which needs the space once -- it is not dead code
-    // and must not be deleted as unused.
-    //
-    // MOBILE DATA IS ASKED, NOT REFUSED. setAllowedOverMetered(false) would fail the
-    // download rather than ask, so a request over METERED_ASK_BYTES on a metered
-    // connection puts the voice in meteredWaiting for the screen to ask about, and the
-    // request is made only after the answer (downloadAnyway).
+    // ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16): "a job that is still active" was the
+    // wrong test, because a cancelled download lives on until its read returns - and on a stalled network a second
+    // download of the same voice could then finish and be deleted by the first one's finally. A voice's job is now in
+    // the map from before it runs until its own finally removes it, and Cancel closes the connection.
+    // THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24): it resumes, retries and finishes with our
+    // process dead. Its notification is NOT used - the owner's tap opened the phone's Downloads screen listing every
+    // voice - so both requests are VISIBILITY_HIDDEN and Easy Voice posts its own. Files land in staging and reach
+    // voices/<key>/ only once size and hash are the published ones.
+    // THE IN-PLACE FETCH BELOW IS NOT DEAD CODE: it serves a phone with no external files directory and a phone that
+    // cannot give twice the voice's size.
+    // MOBILE DATA IS ASKED, NOT REFUSED: over the ask threshold on a metered connection the voice waits for the
+    // screen's answer. The stalled-server account and the promotion rules: CODE_NOTES, "one download at a time".
     @JvmStatic fun download(context: Context, voice: Voice) {
         val ctx = context.applicationContext
         if (voice.downloadSize > METERED_ASK_BYTES && meteredNow(ctx) && !meteredAsked(ctx)) {
