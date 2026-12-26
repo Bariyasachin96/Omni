@@ -3901,3 +3901,70 @@ out, 48 in, no code line touched.
   language these voices belong to was the window title -- announced once on entry and easy to miss while setting up
   several languages in a row. Same fix, same reason, as the Mode settings heading. In an app it names the app too, so
   the screen says whose voice is being set.
+
+SIXTY-FIFTH SLICE (2026-12-26): MainActivity.kt: the swipe distance, the tabs, the mode button and the bar, 104
+comment lines out, 53 in, no code line touched.
+- How far a horizontal drag must travel before it counts as a tab swipe. RESTORED 2026-09-17 at the owner's request --
+  "ye swiping wala aapne hataya hai, vah fir se laga do yaar, tab jo hai vah swipe nahi ho rahi hai". It was removed
+  earlier the same day on their instruction that navigation is TalkBack's job; they have tried it without and want the
+  gesture back. Stated in DP and converted with LocalDensity at the point of use, because a draggable reports RAW
+  PIXELS and a raw-pixel constant is a different physical distance on every phone. The old 150f was about 50dp on an
+  xhdpi screen, 100dp on hdpi and 37dp on xxhdpi, so the same flick changed the tab on one device and not on another.
+  48dp is Material's own minimum touch target, comfortably past the ~8dp touch slop `draggable` has already absorbed
+  before it reports anything, so a wobble while scrolling vertically cannot reach it. Voice setup's swipe between
+  languages uses the same distance (owner, 2026-10-29), so one flick means the same on both screens.
+- THIS SCREEN SCANS NOTHING (owner, 2026-11-19: "jitni bhi double double scanning Jagah Jagah per ho rahi na vah Sab
+  Hata Dena sirf ek hi Jagah per scanning honi chahie vah bhi Ram Ke Andar"). It started a scan of its own in every
+  onCreate -- a rotation and every return to the app included -- although the process already held one; there is one
+  scan now, in the background, in EngineFinder, and this screen shows what it left in memory (EngineFinder.scanState).
+  Only a process with no finished scan at all shows the scanning page, and that page waits for the same scan. The
+  screen's lifecycle (EngineFinder.mainScreen) tells the scan when its result may be applied and when the user came
+  back from installing voices.
+- Core-ktx's Drawable.toBitmap, not a hand-rolled Bitmap + Canvas. It does two things the hand-rolled version did not:
+  it RESTORES the drawable's original bounds afterwards instead of leaving it resized, and it returns a
+  BitmapDrawable's own bitmap directly when the size already matches -- which is the API 24-25 launcher icon, where
+  our version allocated and redrew for nothing. The explicit width and height keep our own fallback for a drawable
+  that reports no intrinsic size; they are also toBitmap's own defaults, so passing them changes nothing when the icon
+  is well behaved.
+- NotificationManagerCompat answers the question for every Android version with one call: from 33 it is false until
+  POST_NOTIFICATIONS is granted, and below 33 there is no permission to ask for, so it is true unless the user blocked
+  notifications themselves -- no version branch needed. InlinedApi is suppressed because the library already does the
+  version check lint asks for: below 33 the launcher's ContextCompat.checkSelfPermission answers POST_NOTIFICATIONS
+  from areNotificationsEnabled(), and ActivityCompat.requestPermissions REMOVES it from the request ("notification
+  permission doesn't exist before T", androidx.core's own source), so an older phone is never shown a dialog for a
+  permission it does not have.
+- FOUR TABS (owner, 2026-12-09: "Pura Ek tab Hona chahie configuration tab usmein yah Sare tab hone chahie ... Upar ki
+  taraf ... pahla system wala Hoga Uske Bagal Mein app voice wala", and "download voiceis wala uska alag se tab
+  rakhiye"): Modes (named Main Settings until 2026-12-10, owner: "Modes rakhna hai"); Configuration, which holds
+  System voice configuration and App voice configuration as its own two tabs at its top; Download voices (it was an
+  item of the three-dot menu); and Advanced. About and help is in the three-dot menu (2026-12-08), and the donation is
+  part of its page (2026-12-09).
+- Reading the mode is cheap; the language list is NOT (it rebuilds LangStore and commits), so it is built inside the
+  Configuration page instead, which the pager composes only while that tab is showing -- the same moment
+  ConfigurationActivity used to do it in onResume. A `var`, because the Modes tab changes the mode without bumping
+  modeRefresh -- it writes the store directly -- and BOTH floating buttons depend on the answer: the Main Settings one
+  names the mode whose settings it opens, and the Configuration one is hidden for dual. Re-reading the mode on the
+  refresh key alone left each of them one mode behind.
+- The selected mode's settings, in the corner rather than on the selected radio's own row, where the control moved
+  down the list every time the mode changed. The VISIBLE label is the short "Settings" while the ACCESSIBLE name is
+  the whole "<Mode> settings" - the screen it opens uses that same string as its first heading. WCAG 2.5.3 asks the
+  name to CONTAIN the visible label, which it does; the visible label stays short because an extended FAB is one line.
+  A MODE THAT IS NOT A ROW GETS NO BUTTON EITHER (owner, 2026-09-09: "Agar Google hidan hai Google mod to uska button
+  bhi hidan Hona chahie"), and the test is derived from the same list ModesScreen walks, so a mode unhidden there
+  cannot leave this button behind. What it costs: Google mode's "Select preferred language" is unreachable while
+  google is in force - the owner's standing decision for this mode. The WCAG history, the Add-language FAB mismatch
+  and the 29-character figure: CODE_NOTES, "the mode button".
+- BOTH FABs MOVED BACK TO THE CONTAINER PAIR (owner, 2026-09-17), which is also Material's own default for a FAB. They
+  were pinned to `primary`/`onPrimary` because the BASELINE `primaryContainer` (#4F378B) measured 1.28:1 against the
+  page and the FAB shipped effectively invisible -- the bug the first device test of the Compose migration found. The
+  theme now sets `primaryContainer` to #6750A4, which is 3.26:1 against the black page with a 6.44:1 white label, so
+  the reason for the override is gone and this is the same dark-purple-and-white every other button in the app draws.
+  Stated rather than left to the default, so a future scheme change cannot make it invisible again without this line
+  being read.
+- THE BAR IS ALWAYS COMPOSED NOW, AND DROPPING IT ON A SHORT WINDOW BECAME A REAL REGRESSION THE MOMENT IT GAINED
+  ACTIONS (found in review, 2026-09-17, before it shipped): `if (!compactHeight)` was right while the bar held only a
+  title, and wrong once the overflow menu became the app's ONLY route to About and the system TTS settings - on a
+  landscape phone the bar vanished and took both with it. The guidance still holds for a bar that is only a title, not
+  for one that is a destination; 64dp is what a short window pays to keep two screens reachable. Google's worked
+  example, evIsCompactHeight's 480dp and why the emulator test could not catch it: CODE_NOTES, "the bar is always
+  composed".
