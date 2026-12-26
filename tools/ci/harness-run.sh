@@ -77,6 +77,13 @@ cd "$ROOT" || exit 2
 #            corebytes' byte-identity cross product is measured by tools/pgo, which is why the two extra.txt
 #            corpus files moved to tools/verify/corpus rather than going with the directories - pgo and
 #            cld2tables read them and neither is being retired.
+#   retired 2026-12-26  warmtables and fuzzcore: both measured the C++ core itself - warmtables the page
+#            residency of the detector's tables after the populate, fuzzcore random text through the core's
+#            own entry points - and neither has a subject once the bodies go. What warmtables was for is now
+#            measured on the side that ships: the Kotlin tables are static data in the APK, and coldstart and
+#            latency measure the work a read does before the first word. What fuzzcore found (HotSpot's
+#            NewStringUTF misreading 4-byte UTF-8 that ART reads) is kept in CLAUDE.md and pinned by
+#            oldnewreplay's F1 decision and its 115,104 recorded comparisons.
 #   retired 2026-12-26  readers: it compared HEAD's processDirect answer readers with the working tree's,
 #            over oldnew's 54,000 real core answers, and it got those answers by RUNNING oldnew. Both sides of
 #            that comparison are the port now - oldnew's C++ is being deleted - so there is nothing left for it
@@ -152,7 +159,7 @@ cd "$ROOT" || exit 2
 #            line, Clear, shape() never carrying the words. It was in NO list before this commit, so its
 #            eleven seconds of assertions ran only when someone remembered to run them by hand - and it
 #            printed no HARNESS VERDICT line either, so the one job that could have run it called it red.
-PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch fuzzcore googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows warmtables writequeue"
+PUSH_SET="allscripts approute audioemit audiofocus awaitlang callbackid chunkiso3 cld2tables coldstart devanagari enginefinder enginetest enginewait espeakunpack familyselect fgswitch googleinit googlepick inappplayer invert isocache keybytes knownengines knownvoice langcodes langnames langstore langview latency localespans logger modegold modekeep modelfmt namesearch normalizer persist phoneroute piperfiles pipersplitload playerstress portreplay prefetch rebuild replay runjoin runlang scanblob scanmemory scanmerge scansched scanyield scriptfamily segmenter selfcheck sender setters settingsread smartnumber sortkeys speakpipe speechtext stopexec streamsched toiso3 uilists unicode unicode2 usageaccess voicelist voicepromote voicerows writequeue"
 NIGHTLY_SET="enginepool fgquery ortreduced piper restore voicenow"
 HELD_OUT="allscripts autottslog oldnewreplay registernatives ttslatency voicecatalogue"
 case "${EV_HARNESS_SET:-push}" in

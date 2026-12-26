@@ -180,7 +180,6 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/piperfiles/run.sh       # Piper's voice folders: the REAL PiperVoices folder code on random folders kept or
                                          #   deleted as the rule says, never a download in progress, and downloads
                                          #   registering while the clean-up runs (EV_NEG=nolock|noregcheck|nosplit|keepall FAIL)
-    tools/verify/fuzzcore/run.sh [n] [seed] # random text of every kind (all scripts, emoji sequences, marks, bidi, lone
                                          #   surrogates, U+0000, to 4000 units) and random settings through the core's REAL
                                          #   JNI entry points under ASan+UBSan; every answer whole, every string handed to
                                          #   NewStringUTF Modified UTF-8 as ART reads it (EV_NEG=utf|records FAIL)

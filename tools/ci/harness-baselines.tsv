@@ -63,8 +63,6 @@ inappplayer	cases	down	40000	ci-health	scenario runs the harness made: 20000 see
 # warmtables, measured on run 51708027463 (0dbfe48f), the first run that carried the probe: 8 advised rounds, 7 at
 # 1667 of 1667 pages and one at 1411, 15 minor faults against cold 58. The harness names the short round and carries
 # the populate s own per-piece answer beside it, so this row holds a NUMBER and never excuses a refusal.
-warmtables	short	up	1	ci-health	advised rounds that came up short of the pages the populate filled	the runner is memory-pressured and a page the populate filled can be evicted again before mincore looks; at 0 on a machine where no round comes up short
-warmtables	refused	up	0	ci-health	rounds where the kernel refused advice 22 while the pages were short	nothing - a kernel refusing advice 22 while the pages are short is a defect at any number, and 0 is the baseline that keeps it so
 prefetch	differ	up	0	ci-health	differences that are NOT the prefetch change working	nothing - differ is the differences that are NOT the prefetch change working, and it is red at any number above 0; measured 0 at 400000 cases (200000 seeds, both logging modes), 2026-12-25
 # enginefinder, measured on this tree 2026-12-25 (its own generator: 256966 cases). `cases` and `google` are coverage: a fall
 # in either is the harness measuring less, and `google` is the one that matters most, because Google mode's rule is the thing
@@ -79,12 +77,6 @@ enginefinder	google	down	130526	ci-health	checks in Google mode where the phone 
 # fuzzcore, measured on this tree 2026-12-25 (its own default: 20000 texts, seed 20261211). texts and records are coverage -
 # a fall means it fuzzed less than it claims, and `records` is the one that would go quiet if the core stopped answering.
 # broken, utf8 and slow are quality and are red at any number; EV_NEG=utf moves utf8 alone (801867) and leaves the rest at 0.
-fuzzcore	texts	down	20000	ci-health	random texts fuzzed, its own default	its own default; a fall means it fuzzed fewer texts than it claims
-fuzzcore	records	down	802201	ci-health	answers the core gave over those texts, with the detected spans among them	a fall means the core answered less, which is the shape a silent no-op has
-fuzzcore	detected	down	588226	ci-health	records the core detected a span in	a fall means detection stopped happening, and both arms agreeing on nothing would look healthy
-fuzzcore	broken	up	0	ci-health	answers that broke the harness's whole-answer check	nothing - a broken answer is red at any number
-fuzzcore	utf8	up	0	ci-health	strings handed to NewStringUTF that were not Modified UTF-8	nothing - red at any number, and EV_NEG=utf is what keeps this figure honest
-fuzzcore	slow	up	0	ci-health	calls over 250 ms	nothing - a call that slow is red at any number
 # langcodes, re-measured on this tree 2026-12-26 (its own codes.txt: 283 CLD2 language codes) after the harness
 # stopped comparing a Java mirror of the deleted C++ and started comparing the REAL IsoCodes.kt against AutoTTS's own
 # decompiled c3/e.java. The reference is now AutoTTS's tables rather than ours, which is why benign moved 103 -> 120: a
