@@ -312,36 +312,16 @@ fun animationsEnabled(): Boolean {
 // ==========================================================================
 
 // ==========================================================================
-//  THE SYSTEM'S OWN HAPTIC TICK WHEN SOMETHING TURNS ON OR OFF (owner, 2026-09-29)
-//
-//  "Android mein koi switch on off karte hain ... halka sa haptic hota hai ...
-//  vah system se ... jo system mein set ho vaisa hi."
-//
-//  This is Compose's own `LocalHapticFeedback`, not a vibrator of ours. Read at
-//  the source (PlatformHapticFeedback.android.kt): every HapticFeedbackType maps
-//  to a platform HapticFeedbackConstants value and goes out through
-//  `ViewCompat.performHapticFeedback(view, constant)` with NO flags, so:
-//    * the feel is the phone's own -- the OEM decides what TOGGLE_ON feels like;
-//    * the user's setting is obeyed. Android's haptics guide: "All haptic
-//      feedback methods respect the user's touch feedback settings by default",
-//      and performHapticFeedback honours Settings.System.HAPTIC_FEEDBACK_ENABLED.
-//      Touch feedback off in Settings means nothing happens here either;
-//    * no VIBRATE permission is needed, so the manifest does not change.
-//  Below Android 14, which has no TOGGLE_ON / TOGGLE_OFF,
-//  HapticFeedbackConstantsCompat falls back to CONTEXT_CLICK / CLOCK_TICK. That
-//  is androidx's choice, not ours.
-//
-//  WHICH TYPE WHERE, by each type's own KDoc:
-//    ToggleOn / ToggleOff  "toggled a switch or button into the on / off
-//                          position": every Switch, the language checkboxes, the
-//                          "My languages" chip, and a radio button being chosen
-//    SegmentTick           "switching between a series of potential choices, for
-//                          example items in a list": picking a dropdown item
-//  Nothing else ticks -- not plain buttons, not tabs, not the sliders, which
-//  would buzz on every value through a drag.
-//
-//  It is called from the component's own onValueChange / onClick, so a finger
-//  and a screen reader's double tap feel the same tick.
+//  THE SYSTEM'S OWN HAPTIC TICK WHEN SOMETHING TURNS ON OR OFF (owner, 2026-09-29):
+//  "halka sa haptic hota hai ... jo system mein set ho vaisa hi."
+//  Compose's own LocalHapticFeedback, NOT a vibrator of ours: it goes out through the
+//  platform's HapticFeedbackConstants with no flags, so the feel is the phone's own, the
+//  user's touch-feedback setting is obeyed, and no VIBRATE permission is needed. Below
+//  Android 14 androidx falls back to CONTEXT_CLICK / CLOCK_TICK, which is its choice.
+//  Only two things tick - a toggle (ToggleOn/ToggleOff) and a dropdown item (SegmentTick);
+//  not plain buttons, not tabs, not the sliders, which would buzz through a drag.
+//  The platform lines and the fallback: CODE_NOTES, "the system's own haptic tick".
+// ==========================================================================
 fun HapticFeedback.toggled(on: Boolean) =
     performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
 

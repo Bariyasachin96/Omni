@@ -1874,3 +1874,23 @@ touched.
   window shape on every API level the app installs on and this padding is exercised everywhere rather than only on
   Android 15 and up; that file's note covers the two SystemBarStyles and why the defaults were wrong for a
   permanently dark app.
+
+TWENTY-FIRST SLICE (2026-12-26): the haptics block in `ComposeTheme.kt`, 31 comment lines out, 11 in, no code line
+touched.
+- THE SYSTEM'S OWN HAPTIC TICK WHEN SOMETHING TURNS ON OR OFF (owner, 2026-09-29): "Android mein koi switch on off
+  karte hain ... halka sa haptic hota hai ... vah system se ... jo system mein set ho vaisa hi."
+- This is Compose's own LocalHapticFeedback, not a vibrator of ours. Read at the source
+  (PlatformHapticFeedback.android.kt): every HapticFeedbackType maps to a platform HapticFeedbackConstants value and
+  goes out through ViewCompat.performHapticFeedback(view, constant) with NO flags, so: the feel is the phone's own -
+  the OEM decides what TOGGLE_ON feels like; the user's setting is obeyed (Android's haptics guide: "All haptic
+  feedback methods respect the user's touch feedback settings by default", and performHapticFeedback honours
+  Settings.System.HAPTIC_FEEDBACK_ENABLED, so touch feedback off in Settings means nothing happens here either); and
+  no VIBRATE permission is needed, so the manifest does not change. Below Android 14, which has no TOGGLE_ON /
+  TOGGLE_OFF, HapticFeedbackConstantsCompat falls back to CONTEXT_CLICK / CLOCK_TICK - androidx's choice, not ours.
+- WHICH TYPE WHERE, by each type's own KDoc: ToggleOn / ToggleOff - "toggled a switch or button into the on / off
+  position": every Switch, the language checkboxes, the "My languages" chip, and a radio button being chosen;
+  SegmentTick - "switching between a series of potential choices, for example items in a list": picking a dropdown
+  item. Nothing else ticks - not plain buttons, not tabs, not the sliders, which would buzz on every value through a
+  drag.
+- It is called from the component's own onValueChange / onClick, so a finger and a screen reader's double tap feel
+  the same tick.
