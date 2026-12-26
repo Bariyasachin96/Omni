@@ -945,6 +945,26 @@ the rebuild. The refusal line now dumps the entry (`entry [eng|disabled=...|engi
 two: a changed engine package means the entry was replaced; an unchanged package with `disabled=true` means the
 setter is the culprit.
 
+RESOLVED 2026-12-26, AND THE DEFECT WAS ONE LEVEL UP: THE ENGINE ANSWERED FROM A SETTINGS SNAPSHOT TAKEN BEFORE THE
+REBUILD WROTE. `EasyVoiceTtsService.onCreate` reads the settings once (line 620-633) and passed that snapshot to
+`loadAllSettings`, whose language load (`EasyVoiceTtsService.kt:4243`) then rebuilt entries from it. The rebuild's
+`_disabled` flags are written through DataStore AFTER that snapshot, so on a phone carrying an earlier run's data the
+snapshot said `eng_disabled = true` and the loader believed it - while the rebuild, one function earlier, had
+correctly enabled eng. The rebuild was never wrong; the reader was reading a photograph. Both reload paths now take a
+fresh `LangStore.prefs(...)`, and a line at that load prints the flag from the fresh read and from the snapshot, so
+the next run says which world it read.
+
+FOUR FACTS THIS ESTABLISHED, SO THEY ARE NOT RE-DERIVED:
+- the rebuild collects its flags AFTER the rule that enables (LangStore.kt:860 default, 866-867 the rule, 868 the
+  flags), so one pass produces one state;
+- `loadLanguages` builds FRESH entries (`parseLanguages`, LangStore.kt:308-347) and `replaceAll` refills the SAME
+  ArrayList (LangStore.kt:382-385) - which is why the list identity holds while the version moves and the entries do
+  not;
+- `LangStore.kt:341` (`disabled = <iso>_disabled ?: false`) can only yield `disabled = true` from an explicit TRUE
+  on disk - a missing flag reads as ENABLED, not cleared;
+- the "never configured" mark is read at the rebuild from the store (`val settings = prefs(ctx)` inside
+  `rebuildFromScan`), never from the onCreate snapshot.
+
 IF IT IS THE SETTER: the honest answer is that something outside the screens writes that flag and has not been
 found. The alternative worth preferring to another round of logging is to remove the per-entry `disabled` flag as a
 decider altogether and let the rebuild be the only thing that decides what is on - the owner's own rule ("if

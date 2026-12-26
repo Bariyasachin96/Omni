@@ -4240,7 +4240,25 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // has always been read only when empty.
     private fun loadAllSettings(given: androidx.datastore.preferences.core.Preferences?) {
         val settings = given ?: LangStore.prefs(this)
-        synchronized(this) { if (LangStore.languages.isEmpty()) LangStore.loadLanguages(settings) }
+        // THE LANGUAGE LIST NEVER READS THE SNAPSHOT (2026-12-26). `given` is the settings read in onCreate,
+        // BEFORE the engine scan has rebuilt anything - and the rebuild writes its `_disabled` flags through
+        // DataStore after that read. Loading the list from the snapshot therefore rebuilds entries from a photograph
+        // of the disk taken before the rebuild developed it: run 51926955547, "rebuild: ... never configured true,
+        // device [eng], enabled 1 of 70" at 09:24:08, then "entry [eng|disabled=true|engine=]" at 09:24:45 with the
+        // same list and version 2 - the rebuild was right and the engine answered from the older world. The other
+        // reload path (reloadLanguagesIfMissing) has always read fresh; now both do, which is the one-decider rule
+        // applied to the settings too.
+        if (LangStore.languages.isEmpty()) {
+            val fresh = LangStore.prefs(applicationContext)
+            val required = LangStore.requiredLangs(modeInt, autoLang, dualLang, mixLatinLang, mixNonLatinLang)
+            val probe = required.firstOrNull { it.isNotEmpty() } ?: ""
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "languages from a fresh read, not the onCreate snapshot: " +
+                (if (probe.isEmpty()) "no required language" else
+                    probe + "_disabled=" + (fresh[androidx.datastore.preferences.core.booleanPreferencesKey(probe + "_disabled")]?.toString() ?: "absent (the rebuild's default decides)")) +
+                ", the snapshot said " + (if (probe.isEmpty()) "-" else
+                    (settings[androidx.datastore.preferences.core.booleanPreferencesKey(probe + "_disabled")]?.toString() ?: "absent")))
+            synchronized(this) { LangStore.loadLanguages(fresh) }
+        }
         languagesLoaded = true
         // The Backup TTS set is inside it (loadFlags).
         LangStore.ensureSettings(applicationContext, settings)
