@@ -74,12 +74,18 @@ class LangEntry(
             // WHO CLEARS AN ATTACHED ENTRY (2026-12-26). The fresh-install refusal comes down to one entry: on API 36
             // the list holds 70 entries, the store says eng_disabled=false, the rebuild logged "enabled 1 of 70" -
             // and the entry the client is refused on reads disabled=true ("entries that disagree with the store: 1 of
-            // 70 [eng(entry=true,store=false)]"). The version moves 0 -> 2 after the rebuild, so exactly one write
-            // goes through an attached entry and it is this setter. Naming its caller ends the guessing: four frames,
-            // at INFO, and only on the false -> true transition of an attached entry, so a screen ticking boxes and
-            // the rebuild's own fresh entries never print.
+            // 70 [eng(entry=true,store=false)]"). The version moves 0 -> 2 after the rebuild, which is one bump more
+            // than the swap itself: replaceAll bumps it once when the content differs (:292), and the second bump is
+            // a setter on an attached entry. WHICH setter that was is NOT known, and the counter cannot say: iso3,
+            // enginePkg and disabled all bump listVersion on an attached entry (:69, :71, :87), so it proves a write
+            // happened and names none of them. This probe is what settles it, and only it can: it prints the caller's
+            // four frames, at error because the emulator workflow lifts only E/ lines into its annotation, on the
+            // false -> true transition of an attached entry - so the rebuild's own fresh entries, built before
+            // replaceAll attaches them (:285), never print. An OFF tick from the Languages screen does print, and that
+            // is accepted: one diagnostic line on a path the person drove, and a probe that stays quiet is what cost
+            // an evening.
             if (value && attached && !field) {
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "disabled set on attached " + iso3 + " by " +
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "disabled set on attached " + iso3 + " by " +
                     Throwable().stackTrace.drop(1).take(4).joinToString(" < ") {
                         it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber
                     })
