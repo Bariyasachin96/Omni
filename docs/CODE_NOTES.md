@@ -2720,3 +2720,29 @@ code line touched.
   (getVoice is AOSP's getVoices marshal, ~470 voices on Google TTS) before its setLanguage, only to write a log line.
   The log now prints the locale the client's params hold; what is loaded is decided exactly as with logging off
   (tools/verify/voicenow compares both modes with the commit before).
+
+SHAPE (c), 2026-12-26, ON A PROBE BRANCH: A STOP BEFORE THE UTTERANCE IS ANSWERED BY THE CALLBACK'S OWN START, AT
+THE VOICE'S RATE, AT THE FIRST PIECE.
+- What was wrong with the two shapes before it. With the probe: the probe started the client's callback at a track
+  rate of its own before any sound existed, so the utterance's sound could not be written and finishCallback said
+  done() over no audio - the 44-byte lie. Without the probe (shape (b)): the utterance was SPOKEN even though the
+  reader had stopped it, so it ran its whole length and the reader's NEXT utterance waited behind it - speakpipe
+  heldNew 4064, which is Driver.kt 986-993 counting utterances the HARNESS held back because the previous one had not
+  ended (487-496: it defers its own send and retries when uttEnd[u-1] appears). Neither is acceptable: one lies about
+  audio, the other says a stopped sentence out loud.
+- What this shape does. The probe is gone, and with it probeTrackRate. writeToCallback already starts the callback
+  with the FIRST PIECE's rate - the voice's own - and AOSP refuses start() on a callback it has stopped
+  (PlaybackSynthesisCallback returns errorCodeOnStop() before it makes a track). So asking costs nothing and answers
+  at the right rate. A refusal there now ENDS the utterance instead of merely returning false: isStopped/isFlushed
+  set, the parked synthesis thread released, and finishCallback called - which tells the client error() only when the
+  client did not stop us itself (finishCallback's own guard, stopsSeen > stopsAtLastEnd). The first-chunk block keeps
+  only the case that needs no asking: a callback that has already finished cannot carry the utterance.
+- THE ENGINE PATH IS NOT COVERED, AND THAT IS BIGGER THAN THIS FIX. The real start exists only where we write the
+  sound: 5837-5841 sets callbackDirect and the sink only `if (direct)`, and writeToCallback's only caller in the whole
+  file is that sink. On the engine path - an engine playing on its own track - our callback receives no audio at all,
+  so writeToCallback never runs, nothing starts it, and its done() has nothing behind it. The 44-byte lie on that path
+  is therefore not a probe artefact: for an engine voice we never feed the client's callback at all. That is a
+  structural statement about the engine and it outlives this branch.
+- WHAT IS UNPROVEN: everything. No device run has been made against this branch. The gate is three things at once -
+  t4 fails honestly on 25/26/33/36, t3/t6 still show done with real audio, and speakpipe's heldNew is back to 0 with
+  wrongNew 0 and startsNew 0. A shape that fixes the lie and leaves heldNew at 4064 is a different bug, not a fix.
