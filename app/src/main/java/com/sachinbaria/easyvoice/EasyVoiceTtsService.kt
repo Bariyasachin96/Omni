@@ -342,74 +342,87 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
+    // WHAT THE CLIENT WAS TOLD, AND WHAT WAS DONE ABOUT IT (2026-12-26, t0). t0 cost a night because its row said "-9" and
+    // three different things answer -9; the first version of this line then reported the ARGUMENT - "exit finish error -3"
+    // for an utterance whose client was handed done() - which is the same defect one level up: a line that reports an error
+    // nobody received. So the outcome is decided first, in one variable, and logged once at the end. The callback's own class
+    // name is the fact that matters most: AOSP creates FileSynthesisCallback for synthesizeToFile and PlaybackSynthesisCallback
+    // for speak, and nothing in the platform API says which one an engine was handed. The file's SIZE is deliberately absent -
+    // the file belongs to the client and we never see it - so a size here would be a guess dressed as a measurement.
+    //
+    // A FILE CLIENT'S ANSWER IS WHETHER AUDIO WENT IN, NOT WHETHER THE CALLBACK WAS OPENED (2026-12-26, and this one was
+    // reachable): a file callback that was STARTED - by the late-stop probe, or by the keep-alive - but into which no audio was
+    // ever written used to skip both branches below and fall through to a bare done(), so the client got onDone and a 44-byte
+    // WAV header with error null. That is the original lie, back through a side door. callbackCarriesAudio is the input that
+    // closes it: it is set in writeToCallback when our PCM actually goes into the callback, and nothing else sets it.
+    //
+    // THE MATRIX, and every branch ends in exactly one of these:
+    //   no callback / already finished / the client stopped us  -> no-op, nothing dispatched
+    //   file client, audio written                              -> done(), the file has the sound
+    //   file client, no audio written                           -> error(-5) then done(), started or not
+    //   playback client, audio written                          -> done(), done-audio-carried
+    //   playback client, spoken (a wrapped engine plays its own track) -> done(), success
+    //   nothing spoken                                          -> error(<family code>) then done()
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS, spoken: Boolean = false) {
-        // WHAT THE CLIENT WAS TOLD, AND BY WHICH PATH (2026-12-26, t0). t0 cost a night because its row said "-9" and
-        // three different things answer -9. One line per utterance, at INFO - logcat carries INFO, so a red row explains
-        // itself without a second run. The callback's own class name is the fact that matters most: AOSP creates
-        // FileSynthesisCallback for synthesizeToFile and PlaybackSynthesisCallback for speak, and only a direct sink
-        // (Piper in-app) writes into either. The file's SIZE is not knowable here - the file belongs to the client and we
-        // never see it - so it is deliberately absent rather than guessed.
+        var outcome: String
+        if (callback == null) {
+            outcome = "no-op no callback"
+        } else if (callback.hasFinished()) {
+            outcome = "no-op already finished"
+        } else {
+            // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to STOPPED and has already told
+            // the client onStop; error() would overwrite that status (FileSynthesisCallback.error and PlaybackSynthesisCallback
+            // .error both assign it) and the client would get onError for an interrupt it asked for. stopsSeen counts onStop
+            // calls and stopsAtUtteranceStart is its value when this utterance began, so a stop arriving during it is stopsSeen
+            // being above that. Both are read under syncLock, as everywhere else in this class.
+            val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
+            val fileClient = callback.javaClass.simpleName == "FileSynthesisCallback"
+            val started = callback.hasStarted()
+            if (stopped) {
+                try { callback.done() } catch (_: Throwable) {}
+                outcome = "no-op the client stopped us"
+            } else if (fileClient) {
+                if (callbackCarriesAudio) {
+                    try { callback.done() } catch (_: Throwable) {}
+                    outcome = "done-audio-carried (file client)"
+                } else {
+                    // THE SOUND WENT TO A DEVICE THIS CLIENT DID NOT ASK FOR, so its file has no audio in it: ERROR_OUTPUT (-5)
+                    // is the platform's own "a failure related to the output", and it is more exact than a synthesis failure.
+                    try { callback.error(TextToSpeech.ERROR_OUTPUT) } catch (_: Throwable) {}
+                    try { callback.done() } catch (_: Throwable) {}
+                    outcome = "error " + TextToSpeech.ERROR_OUTPUT + " then done (file client, no audio written" +
+                        (if (started) ", callback was started" else "") + ")"
+                }
+            } else if (started && callbackCarriesAudio) {
+                try { callback.done() } catch (_: Throwable) {}
+                outcome = "done-audio-carried (playback client)"
+            } else if (spoken) {
+                // SPOKEN, AND THE CLIENT IS A PLAYBACK CLIENT: a wrapped engine never receives the wrapped engine's sound - our
+                // service calls Google TTS's speak() as an ordinary client, Google plays through its own AudioTrack in its own
+                // process and hands its client progress callbacks only - so hasStarted() false is the NORMAL shape here, not a
+                // failure. done() alone is success: the person heard the sentence, and telling the client error() after that is
+                // the worst thing this method can do.
+                try { callback.done() } catch (_: Throwable) {}
+                outcome = "done-success-playback"
+            } else {
+                // NOTHING WAS SPOKEN, and the code is the family's own: -9 the language or voice cannot be spoken here, -4 the
+                // engine is the failure (threw, not ready, re-bound, could not take the chunk), -3 the synthesis produced
+                // nothing for this client and no engine fault explains it. SynthesisCallback.error(int) permits exactly
+                // ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK, ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and
+                // ERROR_NOT_INSTALLED_YET; the generic TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client
+                // cannot act on.
+                try { callback.error(code) } catch (_: Throwable) {}
+                try { callback.done() } catch (_: Throwable) {}
+                outcome = "error " + code + " then done"
+            }
+        }
         try {
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "exit finish error " + code +
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "exit finish " + outcome +
                 ": pkg " + speakingPkg + ", piper " + InAppVoices.isInApp(speakingPkg ?: "") +
                 ", carriesAudio " + callbackCarriesAudio + ", hasStarted " + callback?.hasStarted() +
                 ", hasFinished " + callback?.hasFinished() +
                 ", callback " + (callback?.javaClass?.simpleName ?: "none"))
         } catch (_: Throwable) { }
-        if (callback == null || callback.hasFinished()) return
-        // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to
-        // STOPPED and has already told the client onStop; error() would overwrite that status
-        // (FileSynthesisCallback.error and PlaybackSynthesisCallback.error both assign it) and
-        // the client would get onError for an interrupt it asked for. stopsSeen counts onStop
-        // calls and stopsAtLastEnd is its value when the last onSynthesizeText returned -- the
-        // count this utterance began with -- so a stop arriving during it is stopsSeen being
-        // above that. Both are read under syncLock, as everywhere else in this class.
-        val stopped = synchronized(syncLock) { stopsSeen > stopsAtUtteranceStart }
-        if (!callback.hasStarted() && !stopped && spoken) {
-            // WHO IS LISTENING DECIDES THE ANSWER (2026-12-26, and it was wrong for one hour). A wrapped engine never receives the
-            // wrapped engine's sound: our service calls Google TTS's speak() as an ordinary client, Google plays through its own
-            // AudioTrack in its own process, and it hands its client progress callbacks only - so carriesAudio false and
-            // hasStarted() false are the NORMAL shape of a spoken utterance here, not a failure. Telling the client error() after it
-            // heard the speech is the worst thing this method can do: a screen-reader user hears the sentence and is then told it
-            // failed. Spoken, and the client is a playback client: done() alone is success.
-            // FILE CLIENT OR PLAYBACK CLIENT, FROM THE CALLBACK'S OWN NAME: AOSP has created exactly two SynthesisCallback implementations
-            // since API 21 and the names are stable from 24 to 36 - FileSynthesisCallback for synthesizeToFile, PlaybackSynthesisCallback for
-            // speak. Nothing in the platform API says which one an engine was handed, so the class name is the only discriminator there is,
-            // and assuming playback would tell a file client its empty file succeeded.
-            if (callback.javaClass.simpleName != "FileSynthesisCallback") {
-                try { callback.done() } catch (_: Throwable) {}
-                return
-            }
-            // SPOKEN, AND THE CLIENT ASKED FOR A FILE: the sound went to a device this client did not ask for and its file is empty.
-            // ERROR_OUTPUT (-5) is the platform's own "a failure related to the output", which is exactly this.
-            try { callback.error(TextToSpeech.ERROR_OUTPUT) } catch (_: Throwable) {}
-            try { callback.done() } catch (_: Throwable) {}
-            return
-        }
-        if (!callback.hasStarted() && !stopped) {
-            // ONE OF THE SEVEN CODES THE CALLBACK ACCEPTS, AND THE MOST USEFUL OF THEM (2026-12-26).
-            // SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK,
-            // ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and ERROR_NOT_INSTALLED_YET; the generic
-            // TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client cannot act on.
-            // THE FAMILIES SAY THEIR OWN CODE, AND THEY DID NOT UNTIL TONIGHT (2026-12-26). One default of -9 for every
-            // site meant a language that cannot be spoken here, an engine that is not ready, and an engine that spoke
-            // to its own AudioTrack so the client's callback never carried a byte all arrived at the client as -9 - and
-            // t0 could not be read from a row that says the same thing for three different faults. Three codes now:
-            //   * -9 ERROR_NOT_INSTALLED_YET: the language or voice for THIS text cannot be spoken by this engine. That
-            //     is what the platform documents -9 as (Engine#KEY_FEATURE_NOT_INSTALLED, an unfinished voice download)
-            //     and the only one of the seven whose remedy a client can act on: query the features, offer the install,
-            //     or fall back to another engine. The five "Language is not supported" exits and the empty chunk list.
-            //   * -4 ERROR_SERVICE: the engine is the failure - it threw, its callback failed, it is not ready, it is
-            //     re-bound, or it could not take the chunk and no backup was left. ERROR_OUTPUT and ERROR_NETWORK name
-            //     failures that did not happen, and ERROR_INVALID_REQUEST would blame a caller for a well-formed request.
-            //   * -3 ERROR_SYNTHESIS: the synthesis produced nothing for this client and no engine fault explains it -
-            //     a bare speak refusal, an utterance cut by a newer one, an end with nothing sent.
-            // THE DEFAULT IS ERROR_SYNTHESIS, and it now means ONE thing: the two late-callback sites invariant #30 pins
-            // literally (`... else finishCallback(callback)`) finish an OLDER utterance's callback because a newer
-            // utterance has begun, which is a synthesis that produced nothing for its client.
-            try { callback.error(code) } catch (_: Throwable) {}
-        }
-        callback.done()
     }
     // The rate of the sound actually written, and NO BARE NUMBER IS A RATE (owner, 2026-12-23: "remove the
     // 16 kHz line itself"). 0 means NOT KNOWN YET, and nothing starts a callback at an unknown rate: the rate
