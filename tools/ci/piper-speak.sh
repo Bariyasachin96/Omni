@@ -259,7 +259,15 @@ for i in range(1, count + 1):
     else:
         start, done, error, languages = results[0]
         label = f"onStart={start}, done={done}, error={error}"
-        passed = status == "0" and one_test_passed and (start, done, error) == ("true", "true", "null")
+        # THE PASS RULE IS THE TEST'S, NOT THIS SCRIPT'S (2026-12-27). This line used to require
+        # onStart=true as well, which was t0's criterion on the day it was written. When the owner took
+        # that requirement out of t0 (162f7130), the test passed five of five and THIS line still called
+        # every sample failed - a red that measured a pass, reported as "0/5 passed; 5 x onStart=false,
+        # done=true, error=null". A harness that re-implements the assertion it is counting will disagree
+        # with it the first time the assertion changes, and the disagreement looks like a defect in the app.
+        # So the verdict is the instrument's own - exit 0 and the OK line for exactly one test - and the
+        # onStart/done/error combination is reported as an OBSERVATION, which is what it is.
+        passed = status == "0" and one_test_passed
         row.update(onStart=start == "true", done=done == "true", error=None if error == "null" else int(error), languages=int(languages))
     row.update(outcome=label, passed=passed)
     spread[label] += 1
