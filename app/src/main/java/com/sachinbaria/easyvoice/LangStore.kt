@@ -378,6 +378,12 @@ object LangStore {
     // lock every order already recorded in this project depends on.
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
+        // THE ONE PLACE THE LIST IS REPLACED, SO EVERY REPLACEMENT SAYS SO (2026-12-26). Run 51919828836: eng was
+        // on at the seed (08:18:51.843) and off at the check (08:18:55.748) with NO rebuild and NO loadLanguages line
+        // between them - so the list was replaced by a caller neither of those lines covers, or it was not replaced
+        // at all and something else moved the flag. This line answers which, for every caller there will ever be.
+        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "replaceAll: " + fresh.size + " entries, enabled " +
+            fresh.count { !it.disabled } + ", version " + listVersion.get() + ", list " + System.identityHashCode(languages))
         listBuiltFrom = null
         languagesKnown = true
         val changed = synchronized(languages) {
