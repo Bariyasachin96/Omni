@@ -57,7 +57,20 @@ class SynthesisCallback {
     // AOSP PlaybackSynthesisCallback (main, android-7.0.0_r1): start() and done()
     // answer errorCodeOnStop() once stop() has set STOPPED, and neither starts nor
     // finishes it then; stop() does nothing to a finished one.
-    fun start(r: Int, f: Int, c: Int): Int { if (stopped || started) return -1; started = true; starts++; return 0 }
+    // A REFUSED START IS A FACT, AND IT WAS NOT COUNTED (2026-12-26). start() answers -1 on a stopped or already
+    // started callback, and `starts` only moved on SUCCESS - so the shape whose whole mechanism is "start at the
+    // first piece, and end the utterance if the platform refuses" left no trace in this fake at all. That is how
+    // two different shapes produced identical figures to the digit: the replay could not see the act that
+    // distinguished them. lastStartRate is recorded for the same reason - "the utterance's own rate" is the
+    // difference between that shape and the probe that spent a callback at a device rate, and the fake ignored the
+    // rate entirely.
+    var refusedStarts = 0
+    var lastStartRate = 0
+    fun start(r: Int, f: Int, c: Int): Int {
+        lastStartRate = r
+        if (stopped || started) { refusedStarts++; return -1 }
+        started = true; starts++; return 0
+    }
     fun done(): Int { if (finished || stopped) return -1; finished = true; dones++; return 0 }
     // what AOSP's stopImpl calls BEFORE our onStop()
     fun stop() { if (!finished) stopped = true }
@@ -916,6 +929,10 @@ fun main(args: Array<String>) {
     // baseline being the story), which is why the pair is printed in the measurement block above and why a red run
     // should quote that line beside the verdict rather than adding a ninth figure here.
     var heldOld = 0; var heldOldMs = 0.0; var heldNew = 0; var heldNewMs = 0.0; var probeStarts = 0
+    // what the callback REFUSED and what rate the new arm asked for (2026-12-26): printed, not gated - see the
+    // comment on refusedStarts in the fake.
+    var refusedStartsOld = 0; var refusedStartsNew = 0
+    val startRatesNew = sortedSetOf<Int>()
     // an utterance (after the first) ended while its own audio still played --
     // a callback of an older utterance set the flags every utterance shares
     var endedEarlyOld = 0; var endedEarlyNew = 0
@@ -934,6 +951,9 @@ fun main(args: Array<String>) {
         if (o.anchorNeverReached || w.anchorNeverReached) anchorMissed++
         if (sc.appSetup != null) appScenarios++
         startsOld += o.callbacks.values.sumOf { it.starts }; startsNew += w.callbacks.values.sumOf { it.starts }
+        refusedStartsOld += o.callbacks.values.sumOf { it.refusedStarts }
+        refusedStartsNew += w.callbacks.values.sumOf { it.refusedStarts }
+        for (c in w.callbacks.values) if (c.lastStartRate != 0) startRatesNew.add(c.lastStartRate)
         // a late stop of utterance 0 (kind 2) leaves utterance 1 fresh: the new
         // code asks its callback with start(), which starts it -- allowed there only
         if (sc.raceKind == 2) { val s = w.callbacks[1]?.starts ?: 0; probeStarts += s; startsNew -= s }
@@ -1245,6 +1265,8 @@ fun main(args: Array<String>) {
     for (k in 1..4) println("  interrupt %s: %d scenarios; utterance heard after it: old %d (%.0f ms), new %d".format(kinds[k], raceN[k], raceOldHeard[k], raceOldMs[k], raceNewHeard[k]))
     println("  next utterance held behind a stopped one: old %d cases %.0f ms, new %d cases %.0f ms".format(heldOld, heldOldMs, heldNew, heldNewMs))
     println("  callbacks started by the stop check after a late stop (allowed): $probeStarts")
+    println("  starts the platform refused (a stopped callback asked at the first piece): old $refusedStartsOld, new $refusedStartsNew")
+    println("  rates the new arm asked start() at: " + (if (startRatesNew.isEmpty()) "(none)" else startRatesNew.joinToString(", ")))
     println("  an utterance ended while its own audio still played (a late callback of the one before): old $endedEarlyOld, new $endedEarlyNew")
     println("  interrupt tied to a chunk the new code queued ahead, so it came sooner (utterance 0 heard a prefix of the old): $raceSooner, the chunk it cut: $raceSoonerCuts, later utterances that went otherwise after it: $afterSooner")
     println("  a chunk queued ahead already playing when the interrupt came (the old run had not started it), cut by its stop: $cutWhilePlaying")
