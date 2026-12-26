@@ -545,6 +545,40 @@ class PiperSpeakTest {
             run.errorCode == null && run.done && run.fileBytes > 44)
     }
 
+    // WHAT SERVING A FILE CLIENT WOULD COST (2026-12-27, main's ask). Option C - use synthesizeToFile only for a
+    // client that needs bytes - is a trade between two clocks, and this test reads both on the same device and the
+    // same texts: what a playback client waits for its first audio today, and how long the engine takes to hand back
+    // a whole file. The second number is the earliest option C could forward a first byte, because a file client can
+    // be given nothing before the engine has written something.
+    //
+    // THE SUBJECT IS THE ENGINE THE APP WRAPS, not our service: our service serves no file today, so asking it would
+    // measure the defect. t6's anotherEngine() is that engine, and the control test has already proved it can
+    // synthesize a file on this image. If it cannot, this test says so and no number here means anything.
+    @Test
+    fun t7_whatAFileClientWouldCost() {
+        awaitTheEngineScan()
+        val other = anotherEngine()
+        assertNotNull("no TTS engine other than this app is installed on this image, so the price of a file cannot " +
+            "be measured here", other)
+        note("the engine the app wraps for a client's speech: " + other)
+        for ((label, text) in listOf("short" to SHORT, "long" to LONG)) {
+            val ours = askAPlaybackClient(ctx.packageName, text, 300)
+            val speak = engineAsk(other!!, text, 300, toFile = false)
+            val file = engineAsk(other!!, text, 300, toFile = true)
+            results.put("cost_" + label + "_ours", "onStart " + ours.startMs + " ms, done " + ours.elapsedMs + " ms, err " + ours.errorCode)
+            results.put("cost_" + label + "_speak", "onStart " + speak.startMs + " ms, done " + speak.elapsedMs + " ms, err " + speak.errorCode)
+            results.put("cost_" + label + "_file", "onStart " + file.startMs + " ms, done " + file.elapsedMs + " ms, " + describeFile(file.fileBytes) + ", err " + file.errorCode)
+            note("cost " + label + " (" + text.length + " chars): through our app, playback client: first audio " +
+                ours.startMs + " ms, done " + ours.elapsedMs + " ms, err " + ours.errorCode +
+                " || " + other + " speak: first audio " + speak.startMs + " ms, done " + speak.elapsedMs + " ms" +
+                " || " + other + " synthesizeToFile: first byte " + file.startMs + " ms, whole file " +
+                file.elapsedMs + " ms, " + describeFile(file.fileBytes) + ", err " + file.errorCode)
+            assertTrue("the engine the app wraps could not synthesize a file for " + label + " (error " +
+                file.errorCode + ", " + describeFile(file.fileBytes) + "), so option C has no price to quote",
+                file.errorCode == null && file.fileBytes > 44)
+        }
+    }
+
     // ---- a client's view ----------------------------------------------------
 
     private class ClientRun {
@@ -554,6 +588,11 @@ class PiperSpeakTest {
         var errorCode: Int? = null
         var fileBytes = -1L
         var elapsedMs = 0L
+        // WHEN THE ASK WENT OUT, AND WHEN THE CLIENT WAS FIRST TOLD THE STREAM BEGAN (2026-12-27, t7). startMs is the
+        // only "first audio" a client can see: for a playback client the engine's onStart, for a file client the
+        // engine's first byte. Both are read against the same clock, callAt, so two columns can be compared.
+        var callAt = 0L
+        var startMs = -1L
     }
 
     private fun clientFile(): File =
@@ -620,14 +659,14 @@ class PiperSpeakTest {
             }
             tts.setLanguage(Locale.US)
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { run.started = true }
+                override fun onStart(utteranceId: String?) { run.started = true; run.startMs = System.currentTimeMillis() - run.callAt }
                 override fun onDone(utteranceId: String?) { run.done = true; ended.countDown() }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
                 override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
             })
-            val startedAt = System.currentTimeMillis()
+            run.callAt = System.currentTimeMillis()
             val queued = tts.speak(text, TextToSpeech.QUEUE_FLUSH, android.os.Bundle(), "play-" + (engine ?: "default"))
             if (queued != TextToSpeech.SUCCESS) {
                 run.errorCode = -1001
@@ -635,7 +674,7 @@ class PiperSpeakTest {
                 return run
             }
             ended.await(waitSeconds, TimeUnit.SECONDS)
-            run.elapsedMs = System.currentTimeMillis() - startedAt
+            run.elapsedMs = System.currentTimeMillis() - run.callAt
             return run
         } finally {
             try { tts.shutdown() } catch (_: Throwable) {}
@@ -658,14 +697,14 @@ class PiperSpeakTest {
             }
             tts.setLanguage(Locale.US)
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { run.started = true }
+                override fun onStart(utteranceId: String?) { run.started = true; run.startMs = System.currentTimeMillis() - run.callAt }
                 override fun onDone(utteranceId: String?) { run.done = true; ended.countDown() }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
                 override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
                 override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
             })
-            val startedAt = System.currentTimeMillis()
+            run.callAt = System.currentTimeMillis()
             val queued = tts.synthesizeToFile(text, android.os.Bundle(), file, "client-" + (engine ?: "default"))
             if (queued != TextToSpeech.SUCCESS) {
                 run.errorCode = -1001
@@ -673,11 +712,55 @@ class PiperSpeakTest {
                 return run
             }
             ended.await(waitSeconds, TimeUnit.SECONDS)
-            run.elapsedMs = System.currentTimeMillis() - startedAt
+            run.elapsedMs = System.currentTimeMillis() - run.callAt
             if (run.done) run.fileBytes = if (file.exists()) file.length() else -1L
             return run
         } finally {
             try { tts.shutdown() } catch (_: Throwable) {}
+        }
+    }
+
+    // ONE ENGINE, ASKED ONE WAY (2026-12-27, t7). The file is in our own cache: TextToSpeech.synthesizeToFile opens
+    // the file in THIS process and passes the descriptor to the engine, which is why an app-private directory works
+    // and why the engine does not need to be able to see our storage.
+    private fun engineAsk(engine: String, text: String, waitSeconds: Long, toFile: Boolean): ClientRun {
+        val run = ClientRun()
+        val file = File(ctx.cacheDir, "engine-ask.wav")
+        if (file.exists()) file.delete()
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, engine)
+        try {
+            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
+                run.errorCode = -1000
+                note("the engine " + engine + " could not be initialised for the price measurement: " + status)
+                return run
+            }
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { run.started = true; run.startMs = System.currentTimeMillis() - run.callAt }
+                override fun onDone(utteranceId: String?) { run.done = true; ended.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { run.errorCode = -1; ended.countDown() }
+                override fun onError(utteranceId: String?, errorCode: Int) { run.errorCode = errorCode; ended.countDown() }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { run.stopped = true; ended.countDown() }
+            })
+            run.callAt = System.currentTimeMillis()
+            val queued = if (toFile) tts.synthesizeToFile(text, android.os.Bundle(), file, "ask-file")
+                         else tts.speak(text, TextToSpeech.QUEUE_FLUSH, android.os.Bundle(), "ask-speak")
+            if (queued != TextToSpeech.SUCCESS) {
+                run.errorCode = -1001
+                note("the engine " + engine + (if (toFile) " refused synthesizeToFile at once: " else " refused speak at once: ") + queued)
+                return run
+            }
+            ended.await(waitSeconds, TimeUnit.SECONDS)
+            run.elapsedMs = System.currentTimeMillis() - run.callAt
+            if (toFile && run.done) run.fileBytes = if (file.exists()) file.length() else -1L
+            return run
+        } finally {
+            try { tts.shutdown() } catch (_: Throwable) {}
+            try { file.delete() } catch (_: Throwable) {}
         }
     }
 
