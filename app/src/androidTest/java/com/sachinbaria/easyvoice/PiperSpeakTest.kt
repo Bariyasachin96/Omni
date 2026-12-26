@@ -87,6 +87,28 @@ class PiperSpeakTest {
         )
     }
 
+    // THE FRESH-INSTALL GATE (2026-12-26). This is the state every new user is in: the APK is installed, the
+    // phone has picked Easy Voice as its TTS engine, and NO SCREEN of the app has ever been opened. Until today
+    // the engine's language list was written only by the app's screens, so it was empty, every client utterance
+    // ended at the language check with "Languge is not supported", and the answer was silence with an error
+    // attached. Nothing here waits for the scan and nothing enables a language: if this test can only pass with
+    // help, the app is not fixed. It runs FIRST (t0 sorts before t1) so the process has done as little as
+    // possible before the ask.
+    @Test
+    fun t0_aFreshInstallServesAClient() {
+        val run = askAClient(ctx.packageName, SHORT, 120)
+        results.put("fresh_started", if (run.started) "yes" else "no")
+        results.put("fresh_file", describeFile(run.fileBytes))
+        results.put("fresh_error", run.errorCode?.let { "onError $it" } ?: if (run.done) "none" else "no callback")
+        results.put("fresh_languages", synchronized(LangStore.languages) { LangStore.languages.size }.toString())
+        note("a fresh install, no screen ever opened: onStart=" + run.started + ", done=" + run.done +
+            ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) +
+            ", languages in the list when it ran=" + synchronized(LangStore.languages) { LangStore.languages.size })
+        assertTrue("a fresh install answered its first client with error " + run.errorCode +
+            " and no audio: the app has to speak before its UI has ever been opened",
+            run.errorCode == null && run.done && run.fileBytes > 44)
+    }
+
     @Test
     fun t1_theNativeLibrariesLoad() {
         val loaded = ArrayList<String>()

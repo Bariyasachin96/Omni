@@ -4171,6 +4171,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // exactly as c3.d0.t does. The resolved type and language now come straight
     // from the segmenter, which is what AutoTTS reads.
     private fun preflightLanguage(lang: String): Boolean {
+        // NOTHING KNOWN IS NOT "NOT SUPPORTED" (2026-12-26). An empty list means the engine scan has not been
+        // applied in this process yet - a fresh install whose app has never been opened, which is every new
+        // user. Answering "unsupported" from an empty list is a guess, and it is the guess that silenced them
+        // with "Languge is not supported" on the first thing they asked for. The engine pool resolves the
+        // language at speak time regardless, and a language nothing can speak fails there with a reason that
+        // is real. See reloadLanguagesIfMissing for the other half: the list is seeded from the scan as soon as
+        // one is applied.
+        if (synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return true
         // Interrupted while the text was being split (owner, 2026-11-04: "TTS
         // ke pass text jaldi pahunch nahin raha"): this utterance will not speak
         // (speakChunk's commit refuses it), and the reader's next one waits in
@@ -4374,6 +4382,28 @@ class EasyVoiceTtsService : TextToSpeechService() {
         if (!missing) return
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "languages missing at point of use - reloading" }
         synchronized(this) { LangStore.loadLanguages(LangStore.prefs(applicationContext)) }
+        // AN ENGINE THAT WAS INSTALLED AND CHOSEN BEFORE ITS UI EVER OPENED MUST STILL SPEAK (2026-12-26).
+        // LangStore.languages is written by the app's own SCREENS: the engine scan fills EngineFinder's lists
+        // and nothing else. So a phone that installs Easy Voice, picks it in the system's TTS settings and
+        // never opens the app had an EMPTY language list, and every client utterance ended at the language
+        // check with "Languge is not supported" - silence with an error attached, for every new user. Found by
+        // the emulator harness on API 36 (run 51907716481), where no screen is ever opened: the scan finished
+        // with 70 languages 1.5 s before the client's utterance, and the engine still refused it.
+        // SEEDED ONLY WHEN THE LIST IS EMPTY, which is the rule that keeps the user's own choices: a language
+        // someone disabled lives in a NON-empty list, so this can never resurrect it. The seed goes through
+        // ensureList - the same rebuild and the same persist the screens use - so the next start reads what
+        // this one chose instead of seeding again, and the Languages screen shows what the engine picked.
+        if (synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) {
+            try {
+                LangStore.ensureList(applicationContext, modeInt)
+                val seeded = synchronized(LangStore.languages) { LangStore.languages.size }
+                if (seeded > 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "no language list on this phone yet: seeded " + seeded + " from the engine scan, so a " +
+                    "client is served before the app has ever been opened")
+            } catch (ex: Throwable) {
+                EasyVoiceLogger.error(EasyVoiceLogger.TAG, "seeding the language list: " + ex.toString())
+            }
+        }
         // e0() ends with s0(); this is that.
         pushLanguageSets()
         languagesLoaded = true

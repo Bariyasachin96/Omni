@@ -509,7 +509,7 @@ jobs:
           # and what a client got when the engine had to refuse. "client refused" empty is
           # a gap, not a pass.
           header = ["API", "Android", "verdict", "native", "eSpeak", "voice MB",
-                    "warmup ms", "short ms", "long ms", "client WAV", "onStart",
+                    "warmup ms", "short ms", "long ms", "fresh install", "client WAV", "onStart",
                     "file", "client refused", "platform WAV", "notes"]
           try:
               names = {int(k): v for k, v in json.loads(os.environ.get("LEVEL_NAMES") or "{}").items()}
@@ -531,7 +531,8 @@ jobs:
               lines.append("| " + " | ".join([
                   str(api), names.get(api, ""), g("verdict"), g("native_load"),
                   g("espeak"), g("voice_mb"), g("warmup_ms"), g("short_ms"),
-                  g("long_ms"), g("service_wav"), g("service_started"),
+                  g("long_ms"), g("fresh_error") + " " + g("fresh_file"),
+                  g("service_wav"), g("service_started"),
                   g("service_file"), g("service_refused_error"),
                   g("service_platform_wav"), note,
               ]) + " |")

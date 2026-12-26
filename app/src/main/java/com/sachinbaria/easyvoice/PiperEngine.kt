@@ -816,10 +816,21 @@ object PiperEngine {
         if (!ensureEspeak(ctx)) return Setup(SetupFailure.ESPEAK_FAULT)
         val dir = espeakDir(ctx)
         val cat = catalog(ctx)
-        for (language in languagesFor(cat, espeakVoice) ?: return Setup(SetupFailure.CATALOGUE)) {
+        val languages = languagesFor(cat, espeakVoice) ?: return Setup(SetupFailure.CATALOGUE)
+        for (language in languages) {
             if (ready(dir, language)) continue
             compileLanguage(dir, language)?.let { return it }
         }
+        // THE SOURCES GO ONCE, AFTER EVERY LANGUAGE THIS VOICE NEEDS HAS COMPILED (2026-12-26). The delete used
+        // to run inside compileLanguage, per language - and a voice needs TWO languages, its own and English,
+        // which for an English voice SHARE English's three dictsource files. So compiling en-US deleted the
+        // files "en" was about to compile, "en" found them gone, and awaitLanguage's retry downloaded the same
+        // three again: for the commonest case there is - an English voice - the app deleted what it had just
+        // verified and fetched it back, and a network that dropped between the two failed the install with
+        // FETCH although the first language had compiled. Deleting after the loop costs the same disk and one
+        // download instead of two. A failed compile still deletes that language's own sources in its own catch,
+        // which is where a retry should start from bytes the catalogue vouches for.
+        for (language in languages) deleteOwnSources(dir, language)
         // The voice this phone had set may have just gained its dictionary.
         espeakVoiceSet = null
         return null
@@ -961,7 +972,8 @@ object PiperEngine {
                     PiperVoices.hexDigest(made, MessageDigest.getInstance("SHA-256")) != one.dictSha256)
                     throw SetupReason(SetupFailure.COMPILE_BYTES, made.length().toString() + "/" + one.dictSize,
                         "eSpeak NG's " + one.dict + "_dict is not the one the build compiled")
-                for (path in one.sources) File(sources, path.substringAfterLast('/')).delete()
+                // THE SOURCES ARE NOT DELETED HERE (2026-12-26): see ensureLanguage, which deletes them once
+                // every language this voice needs has compiled.
             }
             // THE MARKER HAS TWO THREADS ON IT SINCE 2026-12-24: ready() reads it from the fetch
             // half, on Dispatchers.IO, while this writes it here, and File.writeText truncates

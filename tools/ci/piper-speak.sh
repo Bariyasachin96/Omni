@@ -149,21 +149,31 @@ fi
   echo '```'
 } >> "$summary"
 
-# AND THE ABSENCE OF THE FETCH, NAMED. The app logs one INFO line per eSpeak file it actually downloads
-# ("espeak fetch <name> for <url>"), so a staged language must produce NONE of them. This is the fact the
-# step exists for: without it, "the test passed" looks the same whether the staging bought the fetch or the
-# language happened to be cached from an earlier run.
-fetches=$(grep -ac "espeak fetch" "logcat-api$api.txt" 2>/dev/null || true)
-fetches=${fetches:-0}
+# AND THE ABSENCE OF THE FETCH, NAMED - THE PART OF IT THAT IS THE STAGING'S BUSINESS (2026-12-26).
+# The app logs one INFO line per eSpeak file it actually downloads ("espeak fetch <name> for <url>").
+# THE LANGUAGE FILE (espeak-ng-data/lang/...) IS THE ONE THAT MATTERS: if it is fetched, the staging did not
+# land and the step bought nothing. The DICTSOURCE FILES ARE EXPECTED TO BE FETCHED ONCE even when the staging
+# worked, and that is the app's own behaviour, not the step's failure: PiperEngine.kt:964 deletes a language's
+# sources after a successful compile, and the second language of a pair ("en" beside "en-US") shares English's
+# three dictsource files with the first, so its compile finds them gone and awaitLanguage's documented retry
+# fetches exactly those three again. Run 51907716481 on API 36 shows precisely that - en_emoji, en_list,
+# en_rules, no language file - so a bare count would have called a correct staging a failure.
+fetch_lang=$(grep -ac "espeak fetch .*espeak-ng-data/lang/" "logcat-api$api.txt" 2>/dev/null || true)
+fetch_src=$(grep -ac "espeak fetch" "logcat-api$api.txt" 2>/dev/null || true)
+fetch_lang=${fetch_lang:-0}
+fetch_src=${fetch_src:-0}
+fetch_names=$(grep -a "espeak fetch" "logcat-api$api.txt" 2>/dev/null | sed 's/.*espeak fetch \([^ ]*\) .*/\1/' | sort | uniq -c | tr '\n' ' ')
 {
   echo "### API $api: eSpeak data"
   echo '```'
   echo "preseed: $preseed"
-  echo "espeak fetch lines in this run's logcat: $fetches"
+  echo "fetches of the language file (must be 0 when the preseed ran): $fetch_lang"
+  echo "fetches in all: $fetch_src ${fetch_names:+-- $fetch_names}"
+  echo "dictsource fetches are the app's own delete-after-compile, see the note in piper-speak.sh"
   echo '```'
 } >> "$summary"
-if [ "$preseed" = "ok" ] && [ "$fetches" != "0" ]; then
-  echo "::error::the eSpeak data was staged and the app still fetched $fetches file(s) on API $api - the staging bought nothing"
+if [ "$preseed" = "ok" ] && [ "$fetch_lang" != "0" ]; then
+  echo "::error::the eSpeak data was staged and the app still fetched the language file $fetch_lang time(s) on API $api - the staging bought nothing"
   echo "1" > "exit-api$api.txt"
   exit 1
 fi
