@@ -139,6 +139,30 @@ if [ ! -s "result-api$api.json" ] || [ "$(head -c 1 "result-api$api.json")" != "
   printf '{"api": %s, "result_missing": true}\n' "$api" > "result-api$api.json"
 fi
 
+# THE CELLS, PUBLIC, FROM THE LEVEL THAT MEASURED THEM (2026-12-26). The report job builds the table, but it runs
+# only after EVERY level finishes, so while a run is going the only public surface is each job's own annotations -
+# and a failing level's annotation is the first assertion, not the cells. That is how a run could show "error -1"
+# on a level whose t4 had in fact produced a WAV, and it is why "did t4 run" had to be answered by inference
+# instead of by reading. This prints the same cells the table will, one ::notice:: per level, from the level's own
+# result file, so they are readable while the run is still going. It never fails the job: an unreadable result
+# file is said, not swallowed.
+cells=$(python3 - "result-api$api.json" <<'CELLS8K'
+import json, sys
+try:
+    r = json.load(open(sys.argv[1]))
+except Exception:
+    r = {}
+def g(k):
+    v = r.get(k, "")
+    return "?" if v is None or v == "" else str(v)
+print("API %s: client=%s | onStart=%s | file=%s | refused=%s | platform=%s | fresh=%s %s" % (
+    r.get("api", "?"), g("service_wav"), g("service_started"), g("service_file"),
+    g("service_refused_error"), g("service_platform_wav"), g("fresh_error"), g("fresh_file")))
+CELLS8K
+)
+[ -n "$cells" ] || cells="API $api: no cells, the result file could not be read"
+echo "::notice::$cells"
+
 # THE ENGINE'S OWN WORDS. EasyVoiceLogger tags everything "EasyVoice", so this is the
 # engine's log and nothing else -- not a grep for the word "piper" over a whole log,
 # which is how the first version of this ended up printing a carrier-config dump.
