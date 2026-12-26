@@ -35,7 +35,13 @@ internal object Segmenter {
 
     fun isLetter(cp: Int): Boolean {
         if (cp < 0x80) return (cp in 0x41..0x5A) || (cp in 0x61..0x7A)
-        return UnicodeData.inRanges(UnicodeData.letter, cp)
+        // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE THE PLATFORM HAS NO ANSWER
+        // (2026-12-26). Character.isLetter is the class this table replicates - the
+        // header says so - and it is on the phone and on the JVM. The fallback is the
+        // one thing a direct class cannot do: it does not know a character added after
+        // the Unicode version it carries, and says UNASSIGNED rather than "no".
+        if (Character.getType(cp) == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.letter, cp)
+        return Character.isLetter(cp)
     }
 
     fun digitValue(cp: Int): Int {
