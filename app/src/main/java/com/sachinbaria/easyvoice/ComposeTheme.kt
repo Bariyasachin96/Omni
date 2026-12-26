@@ -238,56 +238,19 @@ fun animationsEnabled(): Boolean {
 }
 
 // ==========================================================================
-//  ROLE, STATE AND CLICK COME FROM THE COMPONENTS, NEVER FROM US
-//
-//  Owner, 2026-09-29: "not selected, selected, switch on, switch off ... manually
-//  kyon karna hai jab components available hai ... jis chij ke liye components
-//  available hai vah components use karo."
-//
-//  `evControl` used to live here. It was `clearAndSetSemantics` followed by the
-//  control's role, its on/off or selected state and its click action, all
-//  declared a second time by hand -- a copy of what `toggleable`, `selectable`,
-//  `Button`, `Tab` and `FilterChip` already declare. It is GONE, and each control
-//  takes those three from its own component (read in androidx's Clickable.kt,
-//  Toggleable.kt and ExposedDropdownMenu.kt):
-//
-//    Modifier.toggleable(value, role = Switch/Checkbox, onValueChange)
-//        role, ToggleableState, onClick, disabled, and one merged focus stop
-//    Modifier.selectable(selected, role = RadioButton, onClick)
-//        role, Selected, onClick, disabled, one merged focus stop
-//    Button / OutlinedButton / ExtendedFloatingActionButton    Role.Button, click
-//    Tab                                                       Role.Tab, Selected
-//    FilterChip                                                Role.Checkbox, Selected
-//    menuAnchor(PrimaryNotEditable)                            Role.DropdownList, click
-//
-//  The words a reader speaks for those states -- "On", "Off", "Selected", "Not
-//  selected", "Switch", "Tab" -- are androidx's own string resources (state_on,
-//  state_off, selected, not_selected, switch_role, tab). That is why they show up
-//  in a resource viewer of the APK. None of them is ours: `strings.xml` holds one
-//  string, app_name.
-//
-//  WHAT IS STILL OURS, and none of it is a state:
-//    * the NAME, as `Modifier.semantics { contentDescription = ... }` with the
-//      visible Text silenced (INVARIANTS #7). A merged node with children carries
-//      no name of its own for a reader that looks only at the focused node --
-//      the "button, button, button" of 2026-08-19. It ADDS without clearing, so
-//      the component's role, state and click stay the component's.
-//    * `collectionItemInfo` on a list row. No component sets it on a lazy item
-//      or a menu item, so a row's position in its list has no other source.
-//    * the slider's "100 of 500". The library's only fallback is a percentage,
-//      and 100 on Speed is the engine's normal rate, not "20 percent".
-//
-//  WHAT THIS GIVES BACK, stated plainly: the role word now reaches a reader
-//  through the component's own fake role child, which TalkBack walks. A reader
-//  that looks only at the focused node may again not say "button" or "switch"
-//  -- the report of 2026-09-03 that `evControl` was written for. If the owner's
-//  other screen reader goes quiet on roles again, this is why.
-//
-//  THE DROPDOWN'S "Expanded"/"Collapsed" WENT TOO. material3's
-//  `Modifier.expandable` states them only for a SecondaryEditable anchor; for a
-//  PrimaryNotEditable one -- ours -- it sets the DropdownList role and the click
-//  and nothing else. The menu that opens is its own window, and a screen reader
-//  announces a window as it appears.
+//  ROLE, STATE AND CLICK COME FROM THE COMPONENTS, NEVER FROM US (owner, 2026-09-29: "manually
+//  kyon karna hai jab components available hai ... vah components use karo"): each control takes
+//  those three from toggleable / selectable / Button / Tab / FilterChip / menuAnchor, and `evControl`
+//  - which declared them a second time by hand - is gone.
+//  THE WORDS A READER SPEAKS for those states are androidx's own string resources, which is why they
+//  show up in a resource viewer of the APK; strings.xml holds one string, app_name.
+//  WHAT IS STILL OURS, and none of it is a state: the NAME (contentDescription with the visible
+//  Text silenced, INVARIANTS #7 - it ADDS without clearing), collectionItemInfo on a list row, and
+//  the slider's "100 of 500".
+//  WHAT THIS GIVES BACK: a reader that looks only at the focused node may again not say "button" or
+//  "switch". If the owner's other screen reader goes quiet on roles, that is why. The component
+//  table, the string resources and the dropdown's lost Expanded/Collapsed: CODE_NOTES, "role, state
+//  and click".
 // ==========================================================================
 
 // ==========================================================================
