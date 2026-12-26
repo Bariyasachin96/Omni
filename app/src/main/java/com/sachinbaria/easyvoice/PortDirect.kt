@@ -46,8 +46,14 @@ internal object PortDirect {
             // harnesses this morning.
             if (r.mode != "mix" && r.mode != "dual") emptyArray() else run {
                 val dual = r.mode == "dual"
+            // THE TEXT IS THE BYTES THE CORE READ (2026-12-26). processDirect took a String and
+            // encoded it with javaUtf8Bytes before cutting a single chunk, so an unpaired
+            // surrogate was already '?' by the time the chunker saw it
+            // (tts_engine_core.cpp:1558, 1671). The port took the String straight to the chunker
+            // and made the surrogate a non-Latin run of its own; see JavaUtf8 and
+            // tools/verify/oldnewreplay/DECISIONS.md F1.
             val chunks = MixChunker.build(
-                listOf(text), r.latinFallback, r.nonLatinFallback,
+                listOf(JavaUtf8.text(text)), r.latinFallback, r.nonLatinFallback,
                 ReadingModes(r.numberMode, r.numberSpecific, r.punctuationMode, r.punctuationSpecific,
                     r.emojiMode, r.emojiSpecific, r.punctuationInFlow, r.smartNumber, r.smartNumberGroupSize),
                 r.neutralDefault, r.neutralType, EngineSettings.hints.list, isDual = dual)
