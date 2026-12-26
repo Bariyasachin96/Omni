@@ -1015,7 +1015,17 @@ object PiperEngine {
         }
         try {
             val status = conn.responseCode
-            if (status != HttpURLConnection.HTTP_OK) throw IOException("HTTP " + status + " for " + url)
+            // THE STATUS AND THE URL ARE THE REASON, NOT A STRING THAT DIES HERE (2026-12-26). This used
+            // to throw a bare IOException and fetchLanguage's catch-all turned it into FETCH with no
+            // detail, so two failures in two days arrived as "could not be set up (FETCH)" with the one
+            // fact that would have told them apart thrown away at this line: run 51882761761's eSpeak
+            // fetch from raw.githubusercontent.com while the phone's network was up and huggingface.co
+            // had just served the voice body. SetupReason carries the detail to the record and to the
+            // test's own message ("FETCH:HTTP 429 for <url>"), the way COMPILE already carries its
+            // status ("COMPILE:8").
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw SetupReason(SetupFailure.FETCH, null, "HTTP " + status + " for " + url)
+            }
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
             // THE DIGEST IS THE STREAM'S, NOT OURS (2026-12-24): DigestInputStream updates it on
@@ -1035,6 +1045,12 @@ object PiperEngine {
             }
             if (size != need.size || digest.digest().toByteString().hex() != need.sha256) throw SetupReason(SetupFailure.FETCH_BYTES, null, "not the bytes the build wrote: " + url)
             if (!part.renameTo(local)) throw IOException("could not write " + local)
+        } catch (ex: SetupReason) {
+            throw ex
+        } catch (ex: IOException) {
+            // A TIMEOUT, A SHORT READ OR A WRITE THAT FAILED: the same code as before, with the URL and
+            // the failure's own words beside it, because "FETCH" alone names none of them.
+            throw SetupReason(SetupFailure.FETCH, null, (ex.message ?: ex.javaClass.simpleName) + " for " + url)
         } finally {
             part.delete()
             conn.disconnect()
