@@ -947,7 +947,6 @@ object LangStore {
         }
     }
     // ==========================================================================
-    // ==========================================================================
     //  PER-APP VOICE (owner, 2026-11-10): each chosen app keeps its OWN list of languages and each of those its own
     //  voice, the same fields the main voice screen sets. While the app is in front, a language set up for it is read
     //  with the app's voice; everything else uses the main setup unchanged.

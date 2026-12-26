@@ -14,7 +14,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.os.HandlerCompat
 
 // ==========================================================================
-// ==========================================================================
 //  THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's): played here, on our own AudioTrack, because the
 //  utterance's SynthesisCallback cannot carry it in order with other engines' chunks. Its end is an EVENT: the
 //  track's marker at the chunk's last frame, never a clock. THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN

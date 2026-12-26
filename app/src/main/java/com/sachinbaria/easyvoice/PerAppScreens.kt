@@ -1,7 +1,6 @@
 package com.sachinbaria.easyvoice
 
 // ==========================================================================
-// ==========================================================================
 //  PER-APP VOICE: ITS OWN TAB AND ITS OWN SCREENS (owner, 2026-11-10: "per app voice iske liye Hamen Ek alag sa hi
 //  tab Rakhna chahie aur alag Sahi setup ... add application ka button ... jaise ki language ki list khulati Hai
 //  vaise ki vaise Hi Ek application ki list ... chuni Hui app ke andar Jaenge to add language iska Ek button ...

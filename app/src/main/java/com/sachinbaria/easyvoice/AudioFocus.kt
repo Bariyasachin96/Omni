@@ -11,7 +11,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
 
 // ==========================================================================
-// ==========================================================================
 //  THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: a proper engine
 //  takes focus, ducks, stops when a call or another app takes the audio, and resumes afterwards).
 //  THE TTS PATH ASKS FOR NOTHING and the 2026-10-15 decision stands: the reader takes focus for the

@@ -8,7 +8,6 @@ import android.icu.util.ULocale
 import java.util.Locale
 
 // ==========================================================================
-// ==========================================================================
 //  THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se
 //  bole"; "wherever a library already does the job, use it instead of hand-written code").
 //  A Piper voice reads eSpeak NG's phonemes and no engine comes after it to repair anything, so what eSpeak gets
