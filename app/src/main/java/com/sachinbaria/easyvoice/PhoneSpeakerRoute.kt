@@ -12,77 +12,21 @@ import android.os.Handler
 import android.os.HandlerThread
 import androidx.annotation.RequiresApi
 import androidx.core.content.getSystemService
-// THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21:
-// "phone per apna screen reader ki awaaz aana aur media volume jo hai vah
-// bluetooth speaker per aana bus Yahi kam hai"). A separate feature: its own
-// switch on the Advanced tab, tied to no other setting, and called by nothing
-// that speaks (owner, 2026-11-24: "Kahin per bhi call mat karo ... simple
-// Rakho"). Two places start it: the switch, and the service starting (Android
-// drops the request with the process that made it).
-//
-// Read in AOSP (main, and the android-13/14/15/16 tags), not assumed:
-//   * Engine.cpp: the accessibility strategy picks its device in the same case
-//     as media, so with Bluetooth audio connected a screen reader's speech goes
-//     to Bluetooth with the music.
-//   * AudioDeviceBroker.updateCommunicationRoute (Android 13 on): the device
-//     chosen for communication (AudioManager.setCommunicationDevice, what
-//     setSpeakerphoneOn does from Android 12) is set as the preferred device of
-//     the ACCESSIBILITY strategy too, and of nothing else -- media keeps its own.
-//     setCommunicationDevice asks for no permission.
-//   * topCommunicationRouteClient: with no call going on, the request counts on
-//     Android 13 as it is; from Android 14 only while the client is active
-//     (CommunicationRouteClient.isActive: this app's uid plays or records), and
-//     for 6 s after (CHECK_CLIENT_STATE_DELAY_MS).
-//   * "Plays" is Android's own bookkeeping, nothing more: a player counts while
-//     its state is STARTED and it is not muted by its own volume, a volume shaper
-//     or the PLAY_AUDIO op (AudioPlaybackConfiguration.isActive). That state comes
-//     from the app's play() (AudioTrack.startImpl -> PlayerBase.baseStart); no one
-//     checks that a sample ever flows.
-//   * Nothing of ours has to be playing for a request to be taken. An idle app's
-//     request is honoured at once and re-checked six seconds later; while the
-//     screen reader speaks this app's uid is playing (the speech is ours), so
-//     isActive() is true and the route holds for as long as it matters. Until
-//     2026-12-23 the app started an empty player and never gave it a sample, only
-//     so that Android's bookkeeping stayed true while the app was silent; the
-//     owner had it removed (2026-11-24: "lagatar awaaz bahane na pade"; removed
-//     2026-12-23), and what it bought was the route surviving a silence longer
-//     than six seconds. Nothing needs that: when the request lapses the device
-//     change it reports leads this file to ask again at the next playback change
-//     -- the screen reader's next sentence (see "ANOTHER APP'S REQUEST HID OURS"
-//     below, where the waiting is done).
-//   * AudioService.getActiveStreamType (android14-release) has no branch for the
-//     accessibility stream, so the volume keys stay on media while we speak.
-//   * During a call the calling app's route is the one used; this request is not.
-// So: while the switch is on and a Bluetooth audio output is connected, the
-// built-in speaker is asked for; otherwise nothing is asked and Android routes as
-// it always does (wired headphones, a hearing aid, no Bluetooth: untouched).
+// THE SCREEN READER'S VOICE ON THE PHONE, MEDIA ON BLUETOOTH (owner, 2026-11-21: "phone per apna
+// screen reader ki awaaz aana aur media volume ... bluetooth speaker per aana"). Its own switch on the
+// Advanced tab, tied to no other setting, called by NOTHING that speaks (owner, 2026-11-24: "Kahin per
+// bhi call mat karo ... simple Rakho"); two places start it - the switch, and the service starting,
+// because Android drops the request with the process that made it.
+// The mechanism, read in AOSP: setCommunicationDevice (no permission) sets the preferred device of the
+// ACCESSIBILITY strategy and of nothing else, so media keeps its own route; the request counts on
+// Android 13 as it is and from 14 only while our uid plays, which it does while the reader speaks.
 // Below Android 13 nothing can do this and the switch is not shown.
-//
-// ANOTHER APP'S REQUEST HID OURS, AND NOTHING ASKED AGAIN (owner, 2026-12-10:
-// "kabhi phone mein a jata hai kabhi speaker mein ... jyadatar TalkBack ka ...
-// speaker per chala jata hai"). Read in AOSP (AudioDeviceBroker, android13 to
-// android16-release and main): topCommunicationRouteClient honours, when no app
-// owns the audio mode (a call or a voice chat), ONLY the newest request --
-// mCommunicationRouteClients.get(0); addCommunicationRouteClient always puts a
-// request first -- and from Android 15 only while that newest one is active.
-// So any app that asked for a communication device after us (a voice note held
-// to the ear, a VoIP call, an app that never clears its request) put ours
-// behind it for as long as its process lives, and with an inactive request on
-// top Android routes as if nobody had asked: TalkBack back on Bluetooth. Ours
-// was asked once and never again. Now Android's own events decide it, with no
-// clock: the communication device changing, the audio mode changing, an
-// output coming or going (OnCommunicationDeviceChangedListener,
-// OnModeChangedListener, AudioDeviceCallback, on our own thread). When the
-// device is no longer the built-in speaker while our request stands, it is
-// made again -- which puts it first again -- unless someone is in a call or a
-// voice chat: the mode is not NORMAL, or a voice-communication player or
-// recording is active; then the end of that session is waited for (playback
-// and recording callbacks, registered only meanwhile). And a change of the
-// device alone is never answered at once -- an app asks for its device just
-// before it plays, and answering would put its voice note on the speaker --
-// but at the next playback change: a voice session then is waited out,
-// anything else (the screen reader's next sentence) makes the request again.
-// Every step is in the log when logging is on.
+// ANOTHER APP'S REQUEST HID OURS (owner, 2026-12-10): only the NEWEST request is honoured, so a voice
+// note or a VoIP call put ours behind it - and with an inactive request on top Android routes as if
+// nobody had asked. Now Android's own events decide it, with no clock, and a device change ALONE is
+// answered at the next playback change so another app's voice note never lands on the speaker.
+// The AOSP classes, the six-second window, the empty player that was removed: CODE_NOTES, "the phone
+// speaker route".
 object PhoneSpeakerRoute {
     private val lock = Any()
     private var requested = false
