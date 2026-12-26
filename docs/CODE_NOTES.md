@@ -2091,3 +2091,23 @@ touched.
   not a reason to leave the state out. What made TalkBack say it twice on 2026-09-03 was the expand/collapse ACTIONS
   beside it, and those stay gone.
 - Held here rather than inside the menu so the measured position survives the menu closing and reopening.
+
+THIRTIETH SLICE (2026-12-26): the dropdown's file-header block in `VoiceScreen.kt`, 31 comment lines out, 11 in, no
+code line touched.
+- Material's own exposed dropdown menu, with an OutlinedButton as the anchor. This WAS a hand-wired OutlinedButton plus
+  a DropdownMenu, with the role, the expanded state and the click all written here; the owner asked for the library
+  component instead (2026-09-03: "properly library ke through hi karvaiye ... apne haath se kuchh bhi nahin").
+- NO LazyColumn in here, and it must not come back. A DropdownMenu sizes itself to its widest item, which means it
+  asks its content for an INTRINSIC width, and a lazy list is a SubcomposeLayout that cannot answer that:
+  IllegalStateException: Asking for intrinsic measurements of SubcomposeLayout layouts is not supported... such as
+  lazy lists, BoxWithConstraints, TabRow. The exception suggests "adding a size modifier ... to fast return the
+  queried intrinsic measurement", and that was tried - width(280.dp) on the list - and the app still crashed in the
+  same place. The menu's measurement is not something a size modifier on the child can satisfy here, so the lazy list
+  is out: a crash is worse than a verbose announcement, and this arrangement is the one that ran for many builds. The
+  long-list announcement problem is therefore still open and is being solved elsewhere, not by nesting a lazy list in
+  a menu.
+- OptIn is REQUIRED and its absence is what broke build 827. androidx-main has dropped @ExperimentalMaterial3Api from
+  ExposedDropdownMenuBox, menuAnchor and ExposedDropdownMenu, and reading it there is how this was missed - but the
+  version the BOM actually pins is material3 1.4.0, where all three still carry it, and the annotation is Level.ERROR
+  so the compile fails outright. This is the trap CLAUDE.md already records for TabRow: check the api/*.txt of the
+  version the BOM pins, NEVER androidx-main.

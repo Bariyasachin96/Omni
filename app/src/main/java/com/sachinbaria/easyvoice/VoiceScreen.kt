@@ -51,37 +51,17 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// Material's own exposed dropdown menu, with an OutlinedButton as the anchor.
-//
-// This WAS a hand-wired OutlinedButton plus a DropdownMenu, with the role, the
-// expanded state and the click all written here. The owner asked for the library
-// component instead (2026-09-03: "properly library ke through hi karvaiye ...
-// apne haath se kuchh bhi nahin"), and they were right -- see the block at the
-// call to ExposedDropdownMenuBox for the list of things it now owns.
-//
-// NO LazyColumn in here, and it must not come back. A DropdownMenu sizes itself
-// to its widest item, which means it asks its content for an INTRINSIC width,
-// and a lazy list is a SubcomposeLayout that cannot answer that:
-//
-//   IllegalStateException: Asking for intrinsic measurements of SubcomposeLayout
-//   layouts is not supported... such as lazy lists, BoxWithConstraints, TabRow
-//
-// The exception suggests "adding a size modifier ... to fast return the queried
-// intrinsic measurement", and that was tried -- width(280.dp) on the list -- and
-// the app still crashed in the same place. The menu's measurement is not
-// something a size modifier on the child can satisfy here, so the lazy list is
-// out. A crash is worse than a verbose announcement, and this arrangement is
-// the one that ran for many builds.
-//
-// The long-list announcement problem is therefore still open and is being
-// solved elsewhere, not by nesting a lazy list in a menu.
-// OptIn is REQUIRED and its absence is what broke build 827. androidx-main has
-// dropped @ExperimentalMaterial3Api from ExposedDropdownMenuBox, menuAnchor and
-// ExposedDropdownMenu, and reading it there is how this was missed -- but the
-// version the BOM actually pins is material3 1.4.0, where all three still carry
-// it, and the annotation is Level.ERROR so the compile fails outright. This is
-// the trap CLAUDE.md already records for TabRow: check the api/*.txt of the
-// version the BOM pins, NEVER androidx-main.
+// Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03:
+// "properly library ke through hi karvaiye ... apne haath se kuchh bhi nahin"); it used to be a
+// hand-wired button plus a menu with the role, the state and the click all written here.
+// NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu asks its content for an
+// INTRINSIC width and a lazy list is a SubcomposeLayout that cannot answer it (IllegalStateException,
+// naming lazy lists). The suggested size modifier was tried and it still crashed, so a crash is
+// worse than a verbose announcement - and the long-list announcement problem stays open elsewhere.
+// OptIn is REQUIRED and its absence is what broke build 827: androidx-main has dropped
+// @ExperimentalMaterial3Api from these three, the pinned material3 1.4.0 still carries it, and it is
+// Level.ERROR. Check the api/*.txt of the version the BOM pins, NEVER androidx-main.
+// The exception text and the trap CLAUDE.md records for TabRow: CODE_NOTES, "no lazy list in a menu".
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabeledDropdown(
