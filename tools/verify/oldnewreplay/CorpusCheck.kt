@@ -187,16 +187,29 @@ fun main(args: Array<String>) {
     // starts with an empty map (1743) and toIso3 leaves a two-letter code as it is when the map has
     // nothing for it. Publishing {en->eng, hi->hin} here was this reader's second bug and put
     // three-letter codes where the core answered two.
+    var appliedSet = -1
     for ((bi, rows) in blockRows.withIndex()) {
         val setIdx = bi / texts
         val set = SETS[setIdx]
         val iso3 = set.map { iso3Of(it) }.toTypedArray()
-        // THE HINTS ARE THE TWO-LETTER SET, which is what oldnew/main.cpp publishes
-        // (setLanguageHints(arr(set))); the iso3 array is for the detect sets only. Passing the
-        // three-letter codes here was this reader's first bug: a span the hint used to name came
-        // back unknown, 32,802 lines apart from the recording.
-        EngineSettings.setDetectSets(iso3, set.copyOf())
-        EngineSettings.setLanguageHints(set.copyOf())
+        // THE SETTERS RUN ONCE PER LANGUAGE SET, NOT ONCE PER BLOCK, AND THAT IS NOT TIDYING
+        // (2026-12-26). oldnew/main.cpp publishes setDetectSets and setLanguageHints BEFORE its
+        // texts loop, so the core kept ONE hint state - and one process-wide ScriptContext - across
+        // all 327 texts of a set. A harness that publishes them once per block and a core that
+        // publishes them once per set are running DIFFERENT PROGRAMS, and the difference shows up
+        // only in the not-sure chain, which reads "the language the script was last read in" from a
+        // context that a new HintState CLEARS. So every block started empty and a one-word
+        // Devanagari text fell through to CLD2's pick (mr) where the recording, with the context its
+        // set had built, answered hi. 28 differences (F2), all of them this reader's.
+        // Nobody would find that from the numbers: it needed one case run twice in one process with
+        // one variable changed. Do not move these back inside the loop.
+        // The hints are the TWO-LETTER set, as main.cpp publishes them; the iso3 array is for the
+        // detect sets only. Passing the three-letter codes here was this reader's first bug.
+        if (setIdx != appliedSet) {
+            EngineSettings.setDetectSets(iso3, set.copyOf())
+            EngineSettings.setLanguageHints(set.copyOf())
+            appliedSet = setIdx
+        }
         val text = unescape(blockTexts[bi])
         var r = 0
         for (dual in 0..1) for (m in 0 until MODE_TRIPLES.size) for (quick in 0..1) for (sm in 0..1) {
