@@ -4131,3 +4131,52 @@ comment lines out, 44 in, no code line touched.
   same question the ask in MainActivity uses (NotificationManagerCompat.areNotificationsEnabled, which answers for
   every version with one call). Re-read on every resume, because the permission is granted or refused in a system
   dialog this screen does not see.
+
+SIXTY-NINTH SLICE (2026-12-26): LanguagesActivity.kt: the heading, the row and the filter chip, 76 comment lines out,
+44 in, no code line touched.
+- The documented way to mark a heading, and nothing more: a Text with Modifier.semantics { heading() }. A Text is a
+  LEAF - the delegate sets info.text from it - so it is already named and focusable, and a contentDescription on it
+  only overrides the text it has. Contrast a merged clickable row, where the extra contentDescription IS needed
+  (INVARIANTS #7) because the node merges descendants AND has children. The two cases are opposite; do not apply one
+  rule to the other. THE SCREEN'S NAME IS SPOKEN ONCE: focusOnOpen gave the heading focus, and a reader has ALREADY
+  put its initial focus on the first element of a new window - so it was read twice (owner, 2026-09-04: "Mode settings
+  double double announce kyon ho raha hai"). It was added for a heading drawn UNDER the status bar, which the insets
+  fix in EasyVoiceTheme solved. DO NOT put it back without a report that the heading is unreachable, and check the
+  insets first. THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): one plain Text, titleSmall 14sp Normal
+  onSurfaceVariant, with Material3's own 0.5.sp letterSpacing as the only thing separating it from body text - every
+  other candidate is the visual prominence the owner asked to be rid of. Padding is 16.dp to match every other
+  element; 16 above and 4 below belongs to the break between sections. Contrast is not argued: it is the pair
+  SettingDescription draws everywhere, and AccessibilityChecksTest measures it in both schemes on every CI run. The
+  owner's words and the full table: CODE_NOTES, "a heading and nothing more".
+- MATERIAL3 1.5.0 (BOM 2026.11.01, 2026-11-20): the headlineContent ListItem is deprecated, and the new one puts its
+  own semantics(mergeDescendants = true) AFTER the caller's modifier -- read in 1.5.0's InteractiveListItem -- where
+  the clearing node below resets it (Compose UI 1.13.0's LayoutNode.calculateSemanticsConfiguration walks tail to head
+  and a clearing node starts the config afresh). The old ListItem's Surface carried the same merge node AHEAD of the
+  caller's modifier, so it stays here, first: the row is the one merging, cleared node it always was.
+- `toggleable` is the control: the touch, the Checkbox role, the checked state and the click (owner, 2026-09-29:
+  components, not states written by hand). Added: the NAME (INVARIANTS #7) and the row's position -- declared here
+  because the section headings are `item {}` entries and a LazyColumn counts everything it holds, and because no
+  component sets a position on a lazy item. Both go LAST, as a clearing node, so the row has no children and the
+  Checkbox role, state and name all land on the one focused node -- see SettingSwitch in AdvancedScreen.kt.
+- The heading, the note, the three list actions and the search field are NOT members of the language collection, so
+  they sit above the list instead of inside it. A LazyColumn publishes collectionInfo covering everything it holds, so
+  as `item {}` entries they were counted as rows and shifted every language's reported position. Keeping them fixed
+  also means search and select-all stay reachable without scrolling back up through 130 languages.
+- Capped and independently scrollable, so a large font scale can never squeeze the list to nothing. Its natural height
+  is about 235dp, so at the default scale the cap is never reached and this behaves exactly like a plain column; past
+  roughly 1.5x the header scrolls within itself and the list keeps the rest of the screen. The cap itself has to
+  adapt. 280dp is most of a LANDSCAPE PHONE -- compact height is anything under 480dp -- so a fixed 280 left the
+  language list a sliver on exactly the window where the list is already hardest to use. On a short window the header
+  keeps 140dp and scrolls inside that instead.
+- This one FILTERS the list, it does not perform an action. Material: "Filter chips use tags or descriptive words to
+  filter content... a good alternative to toggle buttons or checkboxes." As a Button whose label flipped between "Show
+  selected" and "Show all", nothing announced whether the filter was ON; a chip carries a real selected state, so
+  TalkBack says "selected" and the label can stay fixed. The label is "My languages", NOT "Show selected", and the
+  reason is the state word. A FilterChip already publishes `selected`, so TalkBack says the state itself; a label that
+  also contains "selected" makes it announce twice, and that is precisely what Google's RedundantDescriptionCheck
+  reports -- it matches checked/unchecked/selected/unselected inside a content description, case-insensitively, on
+  word boundaries. It was the last such warning left in the app and was carried as accepted for a while, because WCAG
+  2.5.3 Label in Name forbids fixing it by changing only the contentDescription: the VISIBLE text has to change with
+  it. Both change here, so the two stay identical. "My languages" also says what the filter actually leaves on screen,
+  which "Show selected" never did. (Owner asked for the accessibility attributes to be put right everywhere,
+  2026-09-02.)
