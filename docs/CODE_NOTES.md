@@ -1031,6 +1031,22 @@ a reader needs it. What they said, so nothing is lost:
 - FINISHED WITHOUT BEING STARTED (service, the `stopsSeen` guard): the 2026-10-14 report and the AOSP internals that
   make a second `done()` after a stop look like a success are in the trap entry above; the line carries the warning.
 
+SECOND SLICE (same day): three blocks at the top of `LangStore.kt`, 33 lines out, 6 in.
+- THE SETTINGS ARE DATASTORE, AND ONLY DATASTORE (owner, 2026-10-07: "jo library behtarin hai vahi use karte hain,
+  shared preferences nahin use karna"; 2026-10-08: "shared preferences, retry ... kuchh bhi purana nahin rakhna"). The
+  library's own delegate makes the one store for the process in files/datastore/easy_voice_settings.preferences_pb,
+  and a damaged file is replaced with an empty one by ReplaceFileCorruptionHandler instead of crashing. THERE IS NO
+  MIGRATION FROM THE OLD XML: every build since 2026-10-07 moved it on first start and deleted it, so a phone that
+  jumps straight from an older build starts with default settings.
+- THE SCAN RESULT HAS ITS OWN FILE: it used to be one ~49 KB string inside the settings file, so every settings write
+  rewrote it - measured, 49,040 of the file's 49,075 bytes were the scan, and one setting change rewrote all of them
+  (tools/verify/scanblob). Its own DataStore, same corruption handler, and LangStore.migrateScan is the one move.
+- THE PRELOAD'S ENTRY POINT IS androidx.startup's provider (2026-10-08): it creates SettingsPreload as the process
+  starts, before the TTS service's onCreate and before any screen, and only starts the background read. AND THE LOG
+  FILE IS SET THERE TOO (2026-12-11, found by running the Advanced tab with no TTS service: Share logs answered "No
+  log file to share" with logging on): only the service's onCreate set it, so in a process a SCREEN started every
+  line the screens and the scan logged was dropped.
+
 WHAT IS LEFT FOR THE NEXT PASS, SAID PLAINLY: this was the first slice - the blocks added or rewritten on
 2026-12-26 in the two files that carry the language and synthesis paths. The older narration in those two files and
 in the rest of the app (the screens, EngineFinder, PiperEngine, the native bridge) has not been trimmed, and it is

@@ -25,48 +25,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
-// THE SETTINGS ARE JETPACK DATASTORE, AND ONLY DATASTORE (owner, 2026-10-07:
-// "jo library behtarin hai vahi use karte hain, shared preferences nahin use
-// karna"; 2026-10-08: "shared preferences, retry ... kuchh bhi purana nahin
-// rakhna"). The library's own delegate makes the one DataStore for the process,
-// in files/datastore/easy_voice_settings.preferences_pb, and a damaged file is
-// replaced with an empty one by the library's ReplaceFileCorruptionHandler
-// instead of crashing.
-//
-// THERE IS NO MIGRATION FROM THE OLD STORAGE ANY MORE. Every build since
-// 2026-10-07 moved the old XML into this file on its first start and deleted
-// it, so a phone that has run one of those builds has nothing left to move.
-// A phone that jumps straight from an older build starts with default settings.
+// DataStore, and only DataStore (owner, 2026-10-07/08) - the library's delegate, the library's corruption handler,
+// and no migration from the old XML: any build since 2026-10-07 already moved it. CODE_NOTES, "the store and the build".
 val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
     name = LangStore.SETTINGS_NAME,
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
-// THE SCAN RESULT HAS ITS OWN FILE (2026-12-25). It used to be one ~49 KB string value inside
-// the settings file, so every settings write -- every onPause, every switch tap -- rewrote it:
-// measured, 49,040 of the file's 49,075 bytes were the scan, and one setting change rewrote all
-// of them (tools/verify/scanblob). The library's own delegate, a name of its own, the same
-// corruption handler: DataStore's typed store per file, which is what the guide asks for when a
-// value is a cache rather than a setting. See LangStore.migrateScan for the one move.
+// The scan has its own file: it was 49,040 of the settings file's 49,075 bytes, so every setting change rewrote
+// the whole scan (tools/verify/scanblob). LangStore.migrateScan is the one move.
 val Context.scanStore: DataStore<Preferences> by preferencesDataStore(
     name = LangStore.SCAN_NAME,
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
-// THE PRELOAD'S ENTRY POINT IS THE LIBRARY'S (androidx.startup, 2026-10-08).
-// App Startup's InitializationProvider -- already in the APK for emoji2,
-// lifecycle-process and profileinstaller -- creates this from its manifest entry
-// as the process starts, before the TTS service's onCreate and before any
-// screen, and it only starts LangStore.preload's background read. The class is
-// the Initializer contract itself (a public no-argument constructor named in the
-// manifest; startup-runtime's own R8 rules keep it), not a wrapper.
-//
-// THE LOG FILE IS SET HERE TOO (2026-12-11, found by running the Advanced tab
-// with no TTS service: Share logs answered "No log file to share" with logging
-// on). Only the service's onCreate set it, so in a process a SCREEN started --
-// Easy Voice opened before the screen reader binds it, or not yet the phone's
-// engine -- every line the screens and the scan logged was dropped, and Share
-// logs found nothing. AutoTTS's logger is a lazily made singleton seeded by
-// whichever of the screens or the service touches it first (c3.p.f(context));
-// the process start is the earliest such moment, for every component.
+// App Startup's provider starts LangStore.preload before any component; the log file is set here too, or a
+// process a SCREEN started drops every line the screens and the scan log (CODE_NOTES, "the store and the build").
 class SettingsPreload : Initializer<Unit> {
     override fun create(context: Context) {
         EasyVoiceLogger.init(context)
