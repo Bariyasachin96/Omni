@@ -2132,3 +2132,68 @@ code line touched.
 - What it costs, stated rather than hidden: Google mode's own "Select preferred language" is then unreachable while
   google is in force. That is the owner's standing decision for this mode - it stays selected and stays invisible - and
   it is the same trade they already made when they rejected drawing the google radio to keep that setting reachable.
+
+================================================================================
+THE DAY'S TALLY, 2026-12-26 (for tomorrow's first reader, so nothing here needs a transcript)
+================================================================================
+
+THIRTY-ONE SLICES, and every one of them is its own commit: the first two (0eedef3c, 2125999a) before the matrix
+came back, then twenty-nine more in the evening. Each was gated before it was committed - `tools/check/invariants.sh`
+every time, plus the harness that lifts the file it touched (langstore, prefetch, speakpipe, piperfiles, enginefinder),
+and each diff checked in BOTH directions to prove that every removed and every added line is a comment. Nothing was
+pushed that had not passed. Pushes were batched three at a time, as the day's process change asked.
+
+WHAT MOVED, measured from 613033f6 (the commit before the first slice) to the tip. Comment lines before -> after, and
+file lines before -> after:
+
+  file                    lines           comment lines
+  LangStore.kt            1771 -> 1613    750 -> 592
+  EasyVoiceTtsService.kt  7585 -> 7141   3917 -> 3473
+  EngineFinder.kt         1888 -> 1791    912 -> 815
+  PiperEngine.kt          2008 -> 1852    742 -> 586
+  piper_bridge.c           406 -> 390     148 -> 132
+  ComposeTheme.kt          708 -> 410     492 -> 194
+  MainActivity.kt          927 -> 873     432 -> 378
+  VoiceScreen.kt           744 -> 668     373 -> 297
+  ------------------------------------------------------------------
+  total                  16037 -> 14738  7766 -> 6467
+
+1,299 lines out of the code and 1,299 comment lines out of it: the two figures agree exactly, which is the arithmetic
+proof that no code line was touched anywhere in the pass. This file grew by about the same amount, because that is
+where the reasoning went.
+
+TWO BLOCKS WERE WRONG, NOT MERELY LONG, and they are the argument for doing this at all:
+- `EngineFinder.kt`, above `boundEngineOrNull`: forty lines explaining the reflective read of
+  TextToSpeech.mCurrentEngine - the once-per-process Field lookup, the DiscouragedPrivateApi suppression, "there is no
+  public getter so it is read reflectively" - under a final paragraph saying the reflection was REMOVED on 2026-12-24.
+  A reader would have gone looking for it, and the next person to notice would have "restored" it.
+- The same file's engine-list header carried the belief that TextToSpeech.getEngines() was @hide until 2026-12-23 -
+  and the comment itself says that wrong belief is why the empty-list floor read Settings.Secure instead of asking the
+  framework.
+A third, smaller: `MainActivity.kt`'s pager block carried the same paragraph twice.
+
+JUDGED RATHER THAN DECIDED (the trim rule's exception, used rather than avoided), each named where it lives:
+- the error-before-done trap and the finished-without-started guard keep a short warning ON their lines;
+- the late-stop probe's own comment block and the direct-sink condition in `speakChunk` were LEFT WHOLE - they are the
+  evidence the shape (b) / #30 decision rests on;
+- every restore, keep-alive and package-update-recall block in the service was left whole: that is the liveness
+  agent's work, not mine;
+- `piper_bridge.c`'s error-code table (-1/-3/-4/-5 and the four things -5 can be) was left whole, because it sits over
+  the #defines it explains;
+- `probeTrackRate` and its reasoning were left whole for the same reason as the probe block;
+- the "do not reintroduce a step size" line, the "no LazyColumn in a menu" ban, the "do not re-add the reflection" and
+  the "never put accessibilityClassName on a node that also has a role" all stay on their lines as short warnings.
+
+COUNTS CORRECTED BEFORE THEY WERE PUSHED, which is the behaviour that makes the numbers above trustworthy: slices 11,
+12, 14, 15, 18, 19, 20, 22, 24, 26, 27, 28, 30 had a drafted count that disagreed with the diff, and every one was
+corrected to what the diff says before the commit left the machine. Thirteen corrections out of thirty-one, which is
+why the numbers are taken from the diff and never from the draft.
+
+LANDED FROM CI HEALTH, AS DELIVERED AND UNMODIFIED: 277 (the cache comment carries the measured verdict), 278 (the
+comment stops standing behind a count it cannot prove), 279 (the speakpipe lift says what its named set does when a
+field it does not know appears), 280 (a harness whose own build failed is red, not skipped).
+
+STILL OPEN, PARKED BY THE OWNER FOR TOMORROW'S FIRST ITEM: shape (b) for the four-level 44-byte lie (the late-stop
+probe starting the client's callback and the sound then having nowhere to go), then ONE piper dispatch covering both
+halves on 25, 26, 33, 36, then #30 rewritten with CI health's four replacement assertions - and if the second half of
+that gate fails, the lie stays and we think again. The probe path was not touched all evening.
