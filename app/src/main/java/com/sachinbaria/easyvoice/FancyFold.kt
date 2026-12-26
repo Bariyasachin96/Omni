@@ -45,12 +45,8 @@ internal object FancyFold {
         return cp
     }
 
-    // KEPT OURS (2026-12-26). The nearest platform class is
-    // android.icu.text.Normalizer2.getNFKCInstance(), and it does a different job: measured
-    // over every code point, NFKC changes 4,089 answers this fold leaves alone or folds
-    // differently -- every accent, every ligature, every Hangul syllable. This table is
-    // AutoTTS's own specification (clsCLD2.a), which the voices were tested against, not a
-    // Unicode property.
+    // AutoTTS's own specification (clsCLD2.a), not a Unicode property - NFKC differs on 4,089 answers.
+    // CODE_NOTES, "Unicode: the platform classes and our tables".
     fun fold(cp: Int): Int {
         val mapped = mapOf(cp)
         if (mapped != cp) return mapped

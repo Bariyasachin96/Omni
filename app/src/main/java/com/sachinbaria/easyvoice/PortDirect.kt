@@ -18,13 +18,8 @@ package com.sachinbaria.easyvoice
 // are the five lambdas that carried them. The seam stays because it is the one
 // place that names an entry point and the one place that logs which one answered.
 //
-// THE C++ BODIES ARE STILL COMPILED, AND THAT IS DELIBERATE, NOT LEFTOVER. Harnesses
-// in tools/verify still link those three JNI symbols by name - devanagari, latency and
-// replay among them - and deleting the bodies retires every one of those, so the
-// deletion is its own change with its own decision rather than a line in this one.
-// Five have left already (2026-12-26): allscripts and autottslog ask PortDirect now,
-// and corebytes, oldnew and readers were retired with the C++ they measured. Nothing
-// in the app calls the bodies: the .so still exports them and no Kotlin names them.
+// The C++ bodies are still compiled: harnesses in tools/verify link them by name, and the app names none of
+// them. Deleting them is its own change - docs/CODE_NOTES.md, "The ported detector".
 internal object PortDirect {
 
     private val answered = java.util.Collections.synchronizedSet(HashSet<String>())

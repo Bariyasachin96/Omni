@@ -121,12 +121,8 @@ internal object SegmenterRules {
 
     // String.toLowerCase(Locale.ROOT): the simple Lowercase_Mapping, U+0130's
     // one unconditional special mapping, and Final_Sigma.
-    // THE PLATFORM'S OWN FUNCTION (2026-12-26). This was a hand-written copy of
-    // String.toLowerCase(Locale.ROOT): the simple Lowercase_Mapping, U+0130's one
-    // unconditional special mapping and Final_Sigma, with three tables behind it.
-    // The platform answers the same thing - measured identical on every code point
-    // and on 4,000 strings built from sigma, case-ignorables and U+0130 - and the
-    // tables it needed are the only place the copy could drift from it.
+    // The platform's own function; the hand-written copy it replaced is in CODE_NOTES,
+    // "Unicode: the platform classes and our tables".
     fun lowerCaseRoot(text: String): String = text.lowercase(java.util.Locale.ROOT)
 
     // Does the keyword start in a script written without spaces, where it can sit

@@ -673,3 +673,62 @@ means ready.
 - **`tools/verify/voicenow/run.sh` fails on any increase in the marshal count**,
   so a future edit that reaches for `getVoice()` here is caught rather than
   reviewed.
+
+## The segmenter and the Unicode tables: Segmenter.kt, SegmenterRules.kt, FancyFold.kt, SharedSentences.kt
+
+### Unicode: the platform classes and our tables
+
+**Decisions**
+
+- **The app asks the platform's direct class, and never asks the phone anything at runtime.** The owner,
+  2026-12-26, twice: use the platform's own Unicode classes rather than pulling in `android.icu`; no version
+  probe, no ICU version check. So `Segmenter` asks `Character.getType`, `Character.isLetter`,
+  `Character.digit` and `Character.isWhitespace`, and `SegmenterRules.lowerCaseRoot` is
+  `String.lowercase(Locale.ROOT)` - the documented functions, not tables standing in for them.
+- **Our table answers exactly where the platform says UNASSIGNED.** `if (Character.getType(cp) ==
+  Character.UNASSIGNED) return UnicodeData.inRanges(...)`. That is the one thing a direct class cannot do: a
+  platform only knows the Unicode version it carries, and says UNASSIGNED for a character added after it,
+  where our UCD 18 table has an answer. This is why the app can be newer than the phone without probing it.
+- **Three sites stay ours, deliberately.** `Segmenter.isEmoji`, `FancyFold.fold` and
+  `SharedSentences.smallLetter` are not restatements of a platform property, and the nearest platform answer
+  is measurably different - see the measurements below. `SegmenterRules.keywordMatchesAnywhere` also stays
+  ours, but for a different reason: it is AutoTTS's own six-block list, and the derived table that replaced it
+  is wider (see the no-space entry below).
+- **`android.icu` survives in harnesses only, and only for `Script_Extensions`.** `tools/verify/androidstub/`
+  carries one class, `android.icu.lang.UScript`, delegating to ICU4J; `Script_Extensions` has no `java.lang`
+  equivalent, so the span walk cannot be gated on a JVM without it. Nothing in `app/` asks `android.icu`
+  directly for these lookups any more.
+
+**Measurements** (each re-runnable; the harnesses that produced them are named)
+
+- **Fold vs NFKC: 4,089 answers differ** over every code point - `android.icu.text.Normalizer2` NFKC changes
+  every accent, every ligature, every Hangul syllable. `FancyFold` is AutoTTS's own specification
+  (`clsCLD2.a`), which the voices were tested against, not a Unicode property.
+- **Emoji vs the platform property: 660 characters differ** that both sides know, measured against ICU 72.1,
+  because Unicode 18's `emoji-data` is smaller than Unicode 15's - U+2605 BLACK STAR is emoji in 15 and not
+  in 18. A swap would start or stop an emoji run on those 660. The property constants also arrived in later
+  ICU releases than the one API 24 shipped.
+- **Small letter vs LOWERCASE: 550 characters differ** that both sides know. The core asks "cased, with no
+  lowercase mapping", which is not "is this lowercase"; after an abbreviation's full stop that decides whether
+  the sentence goes on.
+- **The five swaps changed no answer**: `tools/verify/segmenter` gives 202,176 cases, 7,272 of them by design
+  (a clock time that ends a text, 2026-11-04), the pound sign's 270 known difference, and IDENTICAL otherwise
+  - the same figures before and after the platform lookups replaced the tables.
+- **`lowerCaseRoot`'s hand-written copy answered the same as the platform's function** on every code point and
+  on 4,000 strings built from sigma, case-ignorables and U+0130, which is why deleting it was safe. The copy
+  reimplemented Lowercase_Mapping, U+0130's special mapping and Final_Sigma over three tables - the same shape
+  as the `emit_kotlin.py` bug of the same day, where a hand-kept table stood in for a documented function and
+  silently dropped 186 code points.
+
+**Traps**
+
+- **The UNASSIGNED fallback stops being a fallback if the platform ever overtakes us.** It is sound only
+  while our table is newer than any phone's. Regenerate the tables from an older UCD, or wait for a platform
+  release that carries a newer one, and the same check becomes a silent truncation: the platform answers for a
+  character it half-knows and the table is never asked. Whoever moves the UCD version moves the sentence on
+  `Segmenter.isLetter` with it.
+- **The no-space keyword test is wider than AutoTTS's six blocks, and nothing gated the reach.** The derived
+  `UnicodeData.noSpaceScript` covers 97,049 code points the blocks never did and misses 1,334 inside them
+  (Thai, Myanmar and Khmer digits and punctuation, CJK punctuation to U+3005, Hangul jamo, compat
+  ideographs). It can only change an answer if a keyword STARTS in one of those 1,334, and none does today -
+  `NoSpaceKeywordReachTest` is that fact as a gate, and it names the keyword the day one does.

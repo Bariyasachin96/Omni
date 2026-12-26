@@ -423,11 +423,8 @@ internal object SharedSentences {
     // A letter of a script with case, written small: after an abbreviation's full
     // stop ("натис. для") the sentence goes on, where after a sentence's it would
     // start with a capital (tts_engine_core.cpp:2942).
-    // KEPT OURS (2026-12-26). The nearest platform answer is
-    // UCharacter.hasBinaryProperty(cp, UProperty.LOWERCASE), and it differs on 550
-    // characters both sides know: the core asks "cased, with no lowercase mapping",
-    // which is not "is this lowercase". After an abbreviation's full stop that decides
-    // whether the sentence goes on, so the table stays.
+    // "Cased with no lowercase mapping", which is not the platform's LOWERCASE property: 550 differ.
+    // CODE_NOTES, "Unicode: the platform classes and our tables".
     private fun smallLetter(cp: Int): Boolean {
         if (cp in 'a'.code..'z'.code) return true
         if (cp < 0x80) return false

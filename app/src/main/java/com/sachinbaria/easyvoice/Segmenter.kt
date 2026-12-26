@@ -35,18 +35,8 @@ internal object Segmenter {
 
     fun isLetter(cp: Int): Boolean {
         if (cp < 0x80) return (cp in 0x41..0x5A) || (cp in 0x61..0x7A)
-        // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE THE PLATFORM HAS NO ANSWER
-        // (2026-12-26). Character.isLetter is the class this table replicates - the
-        // header says so - and it is on the phone and on the JVM. The fallback is the
-        // one thing a direct class cannot do: it does not know a character added after
-        // the Unicode version it carries, and says UNASSIGNED rather than "no".
-        //
-        // WHY THE FALLBACK IS SOUND, AND WHEN IT STOPS BEING SOUND: it works because
-        // our table is Unicode 18 and newer than any phone's. If the tables are ever
-        // regenerated from an older UCD, or the platform overtakes us, this check stops
-        // being a fallback and becomes a silent truncation - the platform would answer
-        // for a character it half-knows and we would never ask the table. Whoever moves
-        // the UCD version moves this sentence with it.
+        // Platform first, our table only where it says UNASSIGNED. Move this with the UCD version:
+        // docs/CODE_NOTES.md, "Unicode: the platform classes and our tables".
         if (Character.getType(cp) == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.letter, cp)
         return Character.isLetter(cp)
     }
@@ -54,7 +44,7 @@ internal object Segmenter {
     fun digitValue(cp: Int): Int {
         if (cp in 0x30..0x39) return cp - 0x30
         if (cp < 0x80) return -1
-        // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+        // Platform first; our table where it says UNASSIGNED (CODE_NOTES, "Unicode: the platform classes").
         if (Character.getType(cp) != Character.UNASSIGNED.toInt()) return Character.digit(cp, 10)
         // kUniDigit: {lo, hi, value-at-lo}; the value runs with the code point.
         val t = UnicodeData.digit
@@ -72,18 +62,11 @@ internal object Segmenter {
     fun isDecimalDigit(cp: Int): Boolean = digitValue(cp) >= 0
     fun isCurrencySymbol(cp: Int): Boolean =
         (cp in 0x20A0..0x20CF) || UnicodeData.inRanges(UnicodeData.currency, cp)
-    // THE PLATFORM'S OWN TEST (2026-12-26): the table was generated from it, and
-    // Character.isWhitespace answers the same on every code point of both releases.
+    // The table was generated from this test; CODE_NOTES, "Unicode: the platform classes".
     fun isJavaWhitespace(cp: Int): Boolean = Character.isWhitespace(cp)
-    // KEPT OURS (2026-12-26). The platform class is android.icu.lang.UCharacter with
-    // UProperty.EXTENDED_PICTOGRAPHIC | EMOJI_COMPONENT, and its answer is not ours:
-    // measured against ICU 72.1 over every code point, 660 characters both sides know
-    // answer differently, because Unicode 18's emoji-data is smaller than Unicode 15's
-    // (U+2605 BLACK STAR is emoji in 15, not in 18). A swap would start or stop an emoji
-    // run on those 660. The property constants also came in later ICU releases than the
-    // one API 24 shipped.
+    // Ours, not the platform's: they disagree on 660 characters (CODE_NOTES, "Unicode: the platform classes").
     fun isEmoji(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.emoji, cp)
-    // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+    // Platform first; our table where it says UNASSIGNED (CODE_NOTES, "Unicode: the platform classes").
     fun isMark(cp: Int): Boolean {
         val t = Character.getType(cp)
         if (t == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.mark, cp)
@@ -106,7 +89,7 @@ internal object Segmenter {
     // counted unassigned code points, format characters and the line separator as
     // punctuation, and missed the Arabic comma, the danda and every other script's
     // punctuation. A thin space between digit groups (U+2009) stays in, as it was.
-    // THE PLATFORM'S CLASS FIRST, OUR TABLE WHERE IT HAS NO ANSWER (2026-12-26).
+    // Platform first; our table where it says UNASSIGNED (CODE_NOTES, "Unicode: the platform classes").
     fun isPunctOrSpace(cp: Int): Boolean {
         val t = Character.getType(cp)
         if (t == Character.UNASSIGNED.toInt()) return UnicodeData.inRanges(UnicodeData.punctSpace, cp)
