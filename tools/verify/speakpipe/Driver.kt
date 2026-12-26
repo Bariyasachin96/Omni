@@ -51,6 +51,13 @@ object FakeLog { fun w(t: String, m: String, e: Throwable?) {} }
 class SynthesisRequest(val charSequenceText: CharSequence, val params: Bundle?) {
     val speechRate = 100; val pitch = 100; val language = ""; val country = ""; val variant = ""
 }
+// WHAT THIS FAKE MODELS, AND WHAT IT DOES NOT (2026-12-26). MODELLED: AOSP's stop semantics - start() and done()
+// answer -1 once stop() has set STOPPED, stop() does nothing to a finished callback, and hasStarted/hasFinished
+// follow. NOT MODELLED, and a reader must not read a verdict as if they were: the RATE passed to start() (ignored
+// until 2026-12-26, recorded now but never compared), the audio itself (audioAvailable returns 0 and keeps no
+// bytes, so a run can only say "sound was written", never "the right sound was written"), the error CODE beyond
+// the last one seen, and a refused start (uncounted until 2026-12-26 - which is how two different shapes produced
+// identical figures to the digit). A conclusion about any of those needs the emulator harness, not this one.
 class SynthesisCallback {
     var started = false; var finished = false; var stopped = false; var starts = 0; var dones = 0
     val maxBufferSize = 4096

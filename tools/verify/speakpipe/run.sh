@@ -10,6 +10,12 @@ set -euo pipefail
 # commit before the keep-alive was deleted, so its onEngineProcessGone is the one the old arm is about; the new arm
 # is the working tree, whose handler is now fed by the client's own answers instead of a ServiceConnection.
 REF=${1:-8af0f763}
+# THE SCENARIO COUNT IS PART OF THE MEASUREMENT, NOT A KNOB (2026-12-26). The SAME tree gives heldNew=0 at
+# 20,000 scenarios and heldNew=4064 at 200,000: the race this harness exists for is rare enough that a short run
+# can miss it completely, and a short run's green says "not seen in a fifth of the space", not "clean". Any figure
+# read from this harness means the count it was read at, so quote the count with the figure - and never lower the
+# default to make a run finish sooner. The default is the number every recorded baseline in
+# tools/ci/harness-baselines.tsv was measured at.
 N=${2:-200000}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)

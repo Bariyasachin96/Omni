@@ -5,6 +5,19 @@
 #   EV_HARNESS_LIST="persist" ...           only these
 #   EV_RUN_TIMEOUT=600 ...                  per harness (default 1200 s)
 #
+# BEFORE YOU READ A VERDICT FROM THIS FILE, TWO QUESTIONS, AND THEY ARE THE SAME QUESTION (2026-12-26).
+#
+#   1. IS THIS RUN ABOUT THE TREE I THINK IT IS? Match the run's sha to the branch tip. A green belongs to the
+#      commit that produced it, and on a fast-pushing branch the newest green is routinely two or three commits
+#      behind - true, and useless for the question "is the tip clean". Tonight one was four behind.
+#   2. IS THIS CHECK THE ONE I THINK IT IS? A check's text can change under a verdict: invariant #30 was replaced
+#      the same day it fired, and a green that had meant "the probe is present" then meant "the probe is absent",
+#      because the literal the old check grepped for was inside the new check's regex. Read the check's own source
+#      in the tree before you believe what its colour says.
+#
+# Both mistakes are the same mistake: an artifact about a different tree, or a different check, read as if it were
+# about this one. Neither is visible in the verdict line, which is why they cost what they cost.
+#
 # WHY THIS EXISTS (2026-12-24). tools/ci/harness-compile.sh proves every harness still BUILDS and runs none of
 # them, which is right for a compile gate. But it left three harnesses red or unrun with nobody able to see it:
 # persist compared two things the app had deliberately made different (4000 red cases), prefetch reports 27
