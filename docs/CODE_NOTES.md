@@ -2935,3 +2935,75 @@ chooses, and what a failure says, 144 comment lines out, 72 in, no code line tou
   voice's completion) and a failure costs a retry later, nothing else. A CancellationException is NOT swallowed: it is
   how a coroutine is told to stop, and swallowing it is a coroutine that keeps working after it was told to stop.
   runCatching was wrong here for exactly that reason - it catches Throwable - so the net is written out.
+
+FIFTY-FOURTH SLICE (2026-12-26): the downloader half of `PiperVoices.kt` - the rows it reads, the one finishing pass
+and the app's own notification, 119 comment lines out, 63 in, no code line touched.
+- A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID. enqueue() returns an id, but a process death between
+  the call and writing the id down loses it for good, and the catalogue in the APK already carries both URLs. So no
+  request state is persisted at all: a finished download is found by asking the downloader for the row whose
+  COLUMN_URI is this voice's own URL, and the file is read through ContentResolver.openInputStream on COLUMN_LOCAL_URI.
+  DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME: that column is deprecated at API 24, and it is the wrong
+  question - a row's file can be a content:// the downloader owns rather than a path, so a filename is either empty or
+  a path that stops being readable.
+- downloaderRows, NOT rows. This class already has rows(ctx), the scan's voice rows (EngineFinder.ScanVoice), which
+  callers outside this file use, and Kotlin does not disambiguate two functions on their return type, so the
+  downloader's own row scan gets its own name. A downloader this process cannot read has no rows to offer, which the
+  caller reads as "nothing finished", and the staged folder is left alone. A row that is still going, or waiting for a
+  network, owns whatever is on disk and is left alone.
+- THE ONE PLACE A DOWNLOAD IS FINISHED, and it runs on every process start: the androidx.startup initializer calls it
+  (LangStore.SettingsPreload), so a phone where Easy Voice is not the default engine - no service, no screen - still
+  installs a voice whose download finished while nothing of ours was running. The voices screen calls it too, which is
+  only a shortcut for the open app. A staged folder is resolved from the downloader's own rows, never from a record of
+  ours: both files must have a finished row behind them (promote, then the same finishInstall the coroutine fetch ends
+  in); a folder with a live row is left alone; a folder with no finished row behind it is deleted, because it cannot be
+  checked against anything.
+- ONE AT A TIME, AND NOTHING DROPPED. A completion, a resume and a process start can arrive together, and two passes
+  over the same staged files would promote the same voice twice. A call that finds a pass running is NOT dropped: its
+  snapshot of the downloader's rows may predate whatever just happened, so the running pass is asked to go once more
+  when it ends (reconcileAgain). That is why this is a repeat, not a longer lock - the second pass reads the rows again,
+  and the event is never lost. An event that arrives as the last pass is ending is run at once, not lost in the gap.
+- NOTHING OBSERVED COMPLETION (2026-12-24, build 1238). The downloader finished both files in three seconds and the app
+  said nothing for twenty minutes: reconcile ran only at process start and on the voices screen's create, so a download
+  that finished while the screen was open was found by nothing, and no failure was recorded either. The app now listens
+  while it has something to listen for: a receiver registered when a voice is enqueued (or when a pass finds one still
+  running), filtered to this app's own download ids, and removed as soon as the downloader has nothing of ours in
+  flight - a receiver that outlives what it waits for is a leak with a battery cost. Registered at RUNTIME, not in the
+  manifest, and that is the point: a manifest receiver for this broadcast would be created for the system's every
+  download, in every process, whether or not this app is waiting for anything. A process killed mid-download is still
+  covered without any receiver: the next process start's reconcile reads the rows by URL and finishes the voice with no
+  broadcast at all, and a pass that finds a download still running registers for it.
+- ONE PAIR OF REQUESTS PER VOICE AT A TIME (owner, 2026-12-24). download() had no in-flight guard, so a second tap while
+  the first was still going called start() again and enqueued a SECOND pair - two notifications, and the model's tens of
+  megabytes fetched twice, on mobile data. A screen reader user tapping twice is ordinary, not an edge case. The claim
+  is taken once per voice and released wherever the download ends, whichever way it ends, which is the same shape as
+  reconcile's guard: a claim held for exactly as long as the work.
+- THE APP'S OWN NOTIFICATION (2026-12-24). The owner's complaint: while a voice downloaded, the only progress outside
+  the voices screen was the system downloader's notification, whose tap opened the phone's Downloads screen and listed
+  the voice there as if Easy Voice had saved a file into the user's Downloads folder. Nothing of ours was ever in that
+  folder - the destination is app-specific staging (VoiceStaging) - but the notification is what a person sees. Both
+  requests are hidden now and this is the notification: Easy Voice's own, on Easy Voice's own channel, one per voice,
+  whose tap opens Easy Voice (VoiceDownloadNotice draws it; this file decides it).
+- IT IS DRAWN FROM downloadsFlow AND NOWHERE ELSE. That map is already the one answer to "is this voice downloading, and
+  how far", which the screen draws from, so the notification cannot disagree with the screen. A voice leaves that map
+  on the last line of every way a download can end - installed, failed, cancelled, refused before it began - so a
+  notification is cancelled by exactly one rule: its voice is no longer in the map. That is why the cancel cannot be
+  forgotten on a path: there is no path here that cancels anything.
+- THE LABEL AND THE START. The voice in words, the same words the list and the screen use ("Hindi, India, rohan,
+  Medium"), recorded wherever a Voice is in hand, because a pass that resumes a download this process never started can
+  run before the catalogue is on catalogFlow. The notice machinery starts from the two ways a download can begin
+  (start) and from reconcile, once per process on this class's own scope; the first call clears what a killed process
+  left in the shade, because a notification outlives the process that posted it and the next process cannot know which
+  keys those were.
+- A REAL NUMBER, NOT A SPINNER. DownloadManager keeps the count on its own row and broadcasts nothing while bytes
+  arrive, so it is asked - once a second, only while a system download is in the map, and the ticker stops with the last
+  one. Two requests are two rows, so the bytes are the sum of both. A downloader that will not answer is a number not
+  shown, never a download that stopped. The percentage is rounded the way the screen rounds it, so the notification and
+  the row say the same number rather than two numbers a few points apart.
+- THE COMPLETION RECEIVER. It is registered EXPORTED because DownloadManager - a different process - sends the
+  broadcast, and it is a protected broadcast, so only the system can send it. Only this app's own ids count: a download
+  the user started elsewhere is not ours to reconcile. One file of a voice is not the voice - reconcile reads both rows
+  and finishes it only when both are there. A process that started mid-download has no record of the ids, so a pass
+  that finds rows still running registers for them. If no receiver can be registered, the download still finishes: the
+  screen's resume and the next process start both reconcile, so the voice still installs.
+- THE CATALOGUE FOR A PROCESS NO SCREEN HAS RUN IN (the initializer): the asset itself, read where its answer is needed
+  rather than put on a flow and waited for.
