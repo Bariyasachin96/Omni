@@ -945,14 +945,24 @@ the rebuild. The refusal line now dumps the entry (`entry [eng|disabled=...|engi
 two: a changed engine package means the entry was replaced; an unchanged package with `disabled=true` means the
 setter is the culprit.
 
-RESOLVED 2026-12-26, AND THE DEFECT WAS ONE LEVEL UP: THE ENGINE ANSWERED FROM A SETTINGS SNAPSHOT TAKEN BEFORE THE
-REBUILD WROTE. `EasyVoiceTtsService.onCreate` reads the settings once (line 620-633) and passed that snapshot to
+RULED OUT 2026-12-26 (was written as resolved, and the run disproved it): THE SNAPSHOT WAS NOT THE CAUSE. `EasyVoiceTtsService.onCreate` reads the settings once (line 620-633) and passed that snapshot to
 `loadAllSettings`, whose language load (`EasyVoiceTtsService.kt:4243`) then rebuilt entries from it. The rebuild's
 `_disabled` flags are written through DataStore AFTER that snapshot, so on a phone carrying an earlier run's data the
 snapshot said `eng_disabled = true` and the loader believed it - while the rebuild, one function earlier, had
 correctly enabled eng. The rebuild was never wrong; the reader was reading a photograph. Both reload paths now take a
-fresh `LangStore.prefs(...)`, and a line at that load prints the flag from the fresh read and from the snapshot, so
-the next run says which world it read.
+fresh `LangStore.prefs(...)`, and a line at that load prints the flag from the fresh read and from the snapshot.
+
+THE FIX DID NOT TURN t0 GREEN. Run 51928588497 on be6c5abc, verbatim:
+  09:39:05.475  languages from a fresh read, not the onCreate snapshot: no required language, the snapshot said -
+  09:39:09.634  rebuild: ... never configured true, device [eng], enabled 1 of 70, flags 70, list 206344074 version 0
+  09:39:42.571  language eng is not available: ... list 206344074 version 2, entry [eng|disabled=true|engine=]
+The load ran BEFORE the rebuild and the version never moved past the rebuild's own attach, so no third write happened
+and the entry is disabled inside the list the rebuild built. The fresh read is still the right change (both reload
+paths now agree), but it is not the fix, and this note is not to be read as one.
+
+ALSO RULED OUT: no OFF path has a caller that can run without a screen. `entry.disabled = true` exists only in
+LanguagesActivity (338, 428) and MainActivity (210, 225); the only non-screen caller of `setLanguageOn` is
+`checkedStatesFor` (LangStore.kt:948-950), and that sets enabled, not cleared.
 
 FOUR FACTS THIS ESTABLISHED, SO THEY ARE NOT RE-DERIVED:
 - the rebuild collects its flags AFTER the rule that enables (LangStore.kt:860 default, 866-867 the rule, 868 the

@@ -911,6 +911,18 @@ object LangStore {
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
             if (neverConfigured) editor[booleanPreferencesKey(SEEDED_KEY)] = true
         }
+        // WHAT THE STORE ACTUALLY HOLDS, READ BACK (2026-12-26). "flags 70" is a count of intended writes, not a
+        // stored value, and the whole afternoon has been one thing reporting a state while being in another. If a
+        // write cannot be read back, no amount of reasoning about who wrote it will show that.
+        run {
+            val probe = required.firstOrNull { it.isNotEmpty() } ?: deviceLangs.firstOrNull() ?: ""
+            if (probe.isNotEmpty()) {
+                val back = try { prefs(ctx)[booleanPreferencesKey(probe + "_disabled")] } catch (_: Throwable) { null }
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "flags read back: " + probe + "_disabled wrote " +
+                    (flagsToWrite[probe]?.toString() ?: "nothing (unchanged)") + ", the store says " +
+                    (back?.toString() ?: "absent"))
+            }
+        }
         return out
     }
     // 5.7.7.26 wraps every c3.n accessor that walks the language list in

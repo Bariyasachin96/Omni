@@ -3317,7 +3317,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language " + asked + " is not available: list " + size +
                     ", entries for it " + forIt + ", of them enabled " + enabled + ", mode " + modeInt +
                     ", list " + System.identityHashCode(LangStore.languages) + " version " + LangStore.listVersion.get() +
-                    ", entry [" + dump + "]")
+                    ", entry [" + dump + "], the store says " + asked + "_disabled=" + (
+                        try { LangStore.prefs(applicationContext)[
+                            androidx.datastore.preferences.core.booleanPreferencesKey(asked + "_disabled")]?.toString() ?: "absent" }
+                        catch (_: Throwable) { "unreadable" }))
             }
             val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
