@@ -1457,3 +1457,22 @@ refuse at start() and be reported as a failure by the path that already exists.
 GATE REQUIRED BEFORE IT LANDS, BOTH HALVES (the parent's): t4 on the four levels shows a failure rather than a
 44-byte success, AND t3/t6 still show done with real audio - the sentence the user heard must still be reported as
 heard. The second half needs a device run; no local harness can show a screen reader's callback being stopped.
+
+WHAT THE HARNESS CANNOT LIFT, LEARNED BY TRYING IT (2026-12-26, and it decides the shape).
+I implemented the fallback shape (a) on a scratch branch - a `callbackProbeStarted` field, set where the probe's start()
+answers SUCCESS, and finishCallback calling error() only when that flag is set and neither the callback nor the
+direct sink carried the sound. INVARIANTS held, and speakpipe did not compile it:
+    if (probe == TextToSpeech.SUCCESS) callbackProbeStarted = true
+                                                       ^^^^^^^^^^^^^^^^^^^^
+    did not compile
+because speakpipe's gen.py lifts a NAMED SET of functions and fields out of the real file, and a new class field is
+not in that set. So shape (a) cannot be proven by any harness we have without editing tools/verify/speakpipe, which is
+CI health's to write, not mine. Shape (b) REMOVES code and adds no field, so the lift still compiles - which is one
+more reason (b) is the right shape, and the reason to keep it that way: if shape (b) needs a new field, speakpipe has
+to be told about it in the same change or the harness silently stops covering the path.
+AND ONE MISTAKE, RECORDED RATHER THAN HIDDEN: the commit that carried this experiment (cad8dde8) was pushed to
+landing/fixedSlots by a shell slip - the `git checkout landing/fixedSlots && ...` chain failed on the dirty tree, and
+the commands AFTER the heredoc in that same call were a separate list, so they ran anyway and pushed the unproven
+shape (a) code with a message that said the opposite. It was reverted in the commit that carries this paragraph; the
+tip's service file is byte-identical to c4a13c33 again. Fixed forward, not rewritten, and nothing else was on the
+branch at the time.

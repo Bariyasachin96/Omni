@@ -334,12 +334,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // count this utterance began with -- so a stop arriving during it is stopsSeen being
         // above that. Both are read under syncLock, as everywhere else in this class.
         val stopped = synchronized(syncLock) { stopsSeen > stopsAtLastEnd }
-        // A CLIENT IS NEVER TOLD SUCCESS FOR SOUND IT DID NOT RECEIVE (2026-12-26). Two ways a callback can end
-        // without carrying our sound: it never started, or the late-stop probe started it and nothing could be
-        // written into it. The second is error() ONLY when no other sink took the sound - an utterance the engine
-        // or the player carried was HEARD, and telling its client onError would fail a screen reader over.
-        val probeOnly = callbackProbeStarted && !callbackCarriesAudio && !callbackDirect
-        if ((!callback.hasStarted() || probeOnly) && !stopped) {
+        if (!callback.hasStarted() && !stopped) {
             try { callback.error(TextToSpeech.ERROR) } catch (_: Throwable) {}
         }
         callback.done()
@@ -351,12 +346,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
-    // THE PROBE STARTED THIS UTTERANCE'S CALLBACK (2026-12-26). The late-stop probe opens the client's callback at
-    // the device's rate to ask whether it was stopped; when that answers SUCCESS the callback has started and
-    // nothing of this utterance's sound can go into it (writeToCallback refuses a stream it did not start). If no
-    // other sink carried the sound either, the client must be told it failed rather than handed a done() for an
-    // empty file.
-    @Volatile private var callbackProbeStarted = false
     // THE RATE THE LATE-STOP PROBE OPENS THE UTTERANCE'S OWN TRACK AT, AND WHY IT IS NOT A RATE OF OURS (2026-12-25).
     // The probe has to call start(), which takes a rate, and it is asked before any sound of this utterance exists:
     // the rate of the sound is the voice's and is not known until its first piece (callbackRate is 0 until then, and
@@ -4425,7 +4414,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // otherwise.
             callbackDirect = false
             callbackCarriesAudio = false
-            callbackProbeStarted = false
             callbackRate = 0
             syncLock.notifyAll()
         }
@@ -5775,7 +5763,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "the late-stop probe threw: " + ex.toString())
                         TextToSpeech.ERROR
                     }
-                    if (probe == TextToSpeech.SUCCESS) callbackProbeStarted = true
                     if (probe != TextToSpeech.SUCCESS) {
                         // THIS utterance's stop, not the utterance before's: it must not be spoken. It ends here, before
                         // any engine has the text, with the flags set and the parked synthesis thread released so the
