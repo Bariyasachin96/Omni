@@ -58,6 +58,13 @@ internal object Segmenter {
     fun isCurrencySymbol(cp: Int): Boolean =
         (cp in 0x20A0..0x20CF) || UnicodeData.inRanges(UnicodeData.currency, cp)
     fun isJavaWhitespace(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.javaSpace, cp)
+    // KEPT OURS (2026-12-26). The platform class is android.icu.lang.UCharacter with
+    // UProperty.EXTENDED_PICTOGRAPHIC | EMOJI_COMPONENT, and its answer is not ours:
+    // measured against ICU 72.1 over every code point, 660 characters both sides know
+    // answer differently, because Unicode 18's emoji-data is smaller than Unicode 15's
+    // (U+2605 BLACK STAR is emoji in 15, not in 18). A swap would start or stop an emoji
+    // run on those 660. The property constants also came in later ICU releases than the
+    // one API 24 shipped.
     fun isEmoji(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.emoji, cp)
     fun isMark(cp: Int): Boolean = UnicodeData.inRanges(UnicodeData.mark, cp)
 
