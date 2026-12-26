@@ -1,40 +1,25 @@
 package com.sachinbaria.easyvoice
 
-// NAMING A SCRIPT TWO OR MORE LANGUAGES SHARE (tts_engine_core.cpp:3138).
-//
-// nameRunAlone names a run of a script one enabled language writes. When two or
-// more write the same script -- English and French, Hindi and Marathi, Arabic
-// and Urdu -- a run is not the unit: a sentence is. This walks every run of the
-// script over every text of the utterance, cuts the words into sentences, and
-// names each sentence once, so an English word inside an Urdu sentence does not
-// leave the Urdu on either side of it to be guessed alone.
-//
-// The order of the answers, and why each comes where it does:
-//
-//   1. THE LETTERS. A language's letters rule it out; when one is left, it is
-//      that language. `open` languages (no CLDR locale, so nothing says which
-//      letters they never write) are never ruled out.
-//   2. CLD2, told the script's hint, on the whole sentence. Its answer counts
-//      only if the letters allow it, it is the first answer, CLD2 calls itself
-//      reliable, and the sentence has enough lettered words (kSureWords: three
-//      on Devanagari, one everywhere else).
-//   3. THE OTHER KEYBOARD (Arabic script). Letters the sentence's own spelling
-//      rules out, but another keyboard types, are counted as their counterparts
-//      -- only for CLD2's own first answer, and only with kKeyboardWords words.
-//   4. HINDI BESIDE MARATHI OR NEPALI. CLD2 reads most short Marathi as Hindi.
-//      A sentence CLD2 calls Hindi is Marathi when CLD2's score for the text
-//      read as Marathi beats its score read as Hindi by more than kCloseScoreLog
-//      in the log. It does not become sure: it does not set the context.
-//   5. THE CONTEXT. A sentence nothing names is read in the language the script
-//      was last read in -- unless it is a guest (see below), where the context
-//      is exactly what must not apply.
-//   6. GUESTS. Where another script has more lettered words in the sentence than
-//      this one, this script's words are guests: each run of them is its own
+// NAMING A SCRIPT TWO OR MORE LANGUAGES SHARE (tts_engine_core.cpp:3138). When two or more enabled languages
+// write the same script - English and French, Hindi and Marathi, Arabic and Urdu - a run is not the unit: a
+// SENTENCE is. Every run of the script over every text is cut into sentences and each sentence is named once, so
+// an English word inside an Urdu sentence does not leave the Urdu around it to be guessed alone.
+// THE ORDER OF THE ANSWERS, and why each comes where it does:
+//   1. THE LETTERS rule a language out; when one is left, it is that language. `open` languages (no CLDR locale)
+//      are never ruled out.
+//   2. CLD2, told the script's hint, on the whole sentence - its answer counts only if the letters allow it, it
+//      is the first answer, CLD2 calls itself reliable, and the sentence has kSureWords lettered words (three on
+//      Devanagari, one elsewhere).
+//   3. THE OTHER KEYBOARD (Arabic): letters the spelling rules out but another keyboard types, counted as their
+//      counterparts - only for CLD2's first answer, and only with kKeyboardWords words.
+//   4. HINDI BESIDE MARATHI OR NEPALI: CLD2 reads most short Marathi as Hindi, so a sentence it calls Hindi is
+//      Marathi when Marathi's log score beats Hindi's by more than kCloseScoreLog. It does not set the context.
+//   5. THE CONTEXT: a sentence nothing names is read in the language the script was last read in - unless it is a
+//      guest, where the context is exactly what must not apply.
+//   6. GUESTS: where another script has more lettered words, this script's words are guests - each run its own
 //      text, named by its letters and CLD2, never by the context.
-//
-// NOT PORTED HERE: the core's CLD2 answer cache (cld2Unit/cld2HintedScore cache
-// by bytes and hint). It is a cache, not a decision: same bytes and hint, same
-// answer, only slower. It comes back with the call site.
+// NOT PORTED: the core's CLD2 answer cache - a cache, not a decision: same bytes and hint, same answer, only
+// slower. It comes back with the call site. The full account: CODE_NOTES, "a sentence, not a run".
 internal object SharedSentences {
 
     // kSureWords (tts_engine_core.cpp:3098), indexed by slot.
