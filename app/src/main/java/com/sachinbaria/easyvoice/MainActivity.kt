@@ -671,51 +671,20 @@ fun MainScreen(
                     .fillMaxSize()
                     .semantics { paneTitle = settingsPane }
             ) {
-                // A plain Box, NOT a HorizontalPager, and this is a hard rule.
-                //
-                // A pager is a scroll container, and the Compose delegate goes out
-                // of its way to make every scroll container auto-scrollable for
-                // TalkBack:
-                //     // Talkback defines SCROLLABLE_ROLE_FILTER_FOR_DIRECTION_-
-                //     // NAVIGATION, so we need to assign a role for auto scroll to
-                //     // work. Node with collectionInfo resolved by Talkback to
-                //     // ROLE_LIST and supports autoscroll too
-                //     if (!semanticsNode.hasCollectionInfo())
-                //         info.className = "android.widget.HorizontalScrollView"
-                // Either branch lands the node in TalkBack's FILTER_AUTO_SCROLL
-                // (ROLE_LIST / ROLE_GRID / ROLE_SCROLL_VIEW /
-                // ROLE_HORIZONTAL_SCROLL_VIEW / ROLE_DROP_DOWN_LIST), the set it
-                // scrolls by itself when linear navigation runs off the end -- so
-                // reading past the last language row jumped to the next tab, and
-                // reading back past the first jumped to the previous one.
-                //
-                // userScrollEnabled = false does remove that action, but it also
-                // removes pageLeft/pageRight and the touch gesture with it, which
-                // cost the deliberate two-finger swipe. One switch, both jobs.
-                //
-                // A Box publishes no scroll semantics at all, so there is nothing
-                // for TalkBack to scroll: the page is a boundary. Modifier.draggable
-                // adds no semantics either -- unlike Modifier.scrollable -- and
-                // still sees the two-finger swipe, because TalkBack forwards it as
-                // ordinary touch. The drag is accumulated and acted on once when it
-                // ends, so one flick moves exactly one tab.
-                // THE SWIPE IS BACK (owner, 2026-09-17: "ye swiping wala aapne
-                // hataya hai, vah fir se laga do yaar, tab jo hai vah swipe nahi
-                // ho rahi hai").
-                //
-                // It was removed earlier the same day on their instruction that
-                // moving between tabs is navigation and navigation is TalkBack's
-                // job. They have tried it without and want the gesture back, so it
-                // is back. The TabRow's tabs remain real role-Tab controls, so this
-                // is an ADDITIONAL way to move, not the only one.
-                //
-                // Modifier.draggable adds NO semantics of its own -- unlike
-                // Modifier.scrollable -- so it does not make this node something
-                // TalkBack will auto-scroll, which is the whole reason the page is
-                // a Box and not a HorizontalPager (see the note above). It still
-                // sees the two-finger swipe, because TalkBack forwards that through
-                // as ordinary touch. The drag is accumulated and acted on once when
-                // it ends, so one flick moves exactly one tab.
+                // A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a
+                // scroll container, and the Compose delegate makes every scroll container
+                // auto-scrollable for TalkBack - so reading past the last row jumped to the next
+                // tab and reading back past the first jumped to the previous one. Setting
+                // userScrollEnabled = false removes that action and also pageLeft/pageRight and
+                // the two-finger swipe with it: one switch, both jobs.
+                // A Box publishes no scroll semantics at all, so the page is a boundary; draggable
+                // adds none either (unlike scrollable) and still sees the swipe, which TalkBack
+                // forwards as ordinary touch. One flick moves exactly one tab.
+                // THE SWIPE IS BACK (owner, 2026-09-17: "vah fir se laga do yaar"): it was removed
+                // the same day as "navigation is TalkBack's job", tried without, and wanted back.
+                // The tabs remain real role-Tab controls, so this is an ADDITIONAL way to move.
+                // The delegate's own lines and the auto-scroll role set: CODE_NOTES, "a Box, not a
+                // pager".
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

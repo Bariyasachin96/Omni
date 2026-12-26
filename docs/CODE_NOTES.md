@@ -2020,3 +2020,24 @@ touched.
   for the other. `iconRes` is placed LEADING and through the icon slot, which is where the spec puts it ("They should
   be placed on the leading side of the button, before the label text"), and it carries no description of its own
   because the label beside it already names the action.
+
+TWENTY-SEVENTH SLICE (2026-12-26): the pager block in `MainActivity.kt`, 45 comment lines out, 14 in, no code line
+touched. It also carried the same paragraph twice, which is its own reason to trim it.
+- A plain Box, NOT a HorizontalPager, and this is a hard rule. A pager is a scroll container, and the Compose delegate
+  goes out of its way to make every scroll container auto-scrollable for TalkBack:
+      // Talkback defines SCROLLABLE_ROLE_FILTER_FOR_DIRECTION_NAVIGATION, so we need to assign a role for auto scroll
+      // to work. Node with collectionInfo resolved by Talkback to ROLE_LIST and supports autoscroll too
+      if (!semanticsNode.hasCollectionInfo()) info.className = "android.widget.HorizontalScrollView"
+  Either branch lands the node in TalkBack's FILTER_AUTO_SCROLL (ROLE_LIST / ROLE_GRID / ROLE_SCROLL_VIEW /
+  ROLE_HORIZONTAL_SCROLL_VIEW / ROLE_DROP_DOWN_LIST), the set it scrolls by itself when linear navigation runs off the
+  end - so reading past the last language row jumped to the next tab, and reading back past the first jumped to the
+  previous one. userScrollEnabled = false does remove that action, but it also removes pageLeft/pageRight and the
+  touch gesture with it, which cost the deliberate two-finger swipe: one switch, both jobs.
+- A Box publishes no scroll semantics at all, so there is nothing for TalkBack to scroll: the page is a boundary.
+  Modifier.draggable adds no semantics either - unlike Modifier.scrollable - and still sees the two-finger swipe,
+  because TalkBack forwards it as ordinary touch. The drag is accumulated and acted on once when it ends, so one flick
+  moves exactly one tab.
+- THE SWIPE IS BACK (owner, 2026-09-17: "ye swiping wala aapne hataya hai, vah fir se laga do yaar, tab jo hai vah
+  swipe nahi ho rahi hai"). It was removed earlier the same day on their instruction that moving between tabs is
+  navigation and navigation is TalkBack's job; they have tried it without and want the gesture back. The TabRow's tabs
+  remain real role-Tab controls, so this is an ADDITIONAL way to move, not the only one.
