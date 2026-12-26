@@ -1599,81 +1599,20 @@ object PiperEngine {
     // behind every one (0.3 to 1.1 s each, measured above). A preload that finds
     // a request waiting goes back to the end of the queue, behind it.
     private val speaksWaiting = java.util.concurrent.atomic.AtomicInteger()
-    // A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP
-    // (owner, 2026-12-23: "warm wali cheez theek nahi lag rahi ... warm-cold ka
-    // jhanjhat hi na ho, seedha chal jaye ... memory ki dikkat nahi hai, 8 GB, 6 GB,
-    // 4 GB par bhi chal jayega").
-    //
-    // The measured facts behind it: a cold first word was 475 ms on API 30 and 752 ms
-    // on API 34, and 87% of it was this load; everything the synthesiser does once the
-    // voice is in memory is 40-150 ms. So the load must not be on an utterance's path
-    // at all. hold() is the answer, and it is the same load preload() does - the
-    // difference is that a held voice is not evicted to make room (load) and is not
-    // closed when the phone reports memory pressure (trim). Nothing is warmed, nothing
-    // is made "cold" on purpose, and no path is different for the first utterance: the
-    // voice is simply there.
-    //
-    // What it costs is the voice's own resident memory for as long as the process
-    // lives, which the owner has accepted; tools/verify/producertrace prints it.
-    // THE HELD SET IS EVERY LANGUAGE THE USER HAS ENABLED, WITH NO CAP AND NO REFUSAL
-    // (owner, 2026-12-23: "koi bhi language ho sakti hai" - nothing is Hindi and English only -
-    // and at 11:46, when he was shown what a second voice costs: "har enabled language ki voice
-    // hold hogi, chahe kitni bhi ho, koi dikkat nahi ... sab kuch chalta rahe"). A fixed count
-    // was the first answer and it was arbitrary; a memory budget was the second, and it was a
-    // quiet degradation he does not want - a language that is enabled but not held pays its
-    // load on every switch, which is the very thing this work removes. So holdAll() loads
-    // every enabled language's voice, in the language list's order, and they all stay.
-    //
-    // WHAT IS MEASURED IS SAID, NOT ENFORCED. Each voice's added PSS is logged as it is held,
-    // and the whole set is logged by name with its total at the end, so the cost of the
-    // decision is on the record and a person can see what the phone is carrying. The
-    // reference figure (HELD_REFERENCE_BYTES) is only a scale in that line: the log says when a
-    // set has grown past what was measured, and nothing is closed because of it.
-    //
-    // IF A VOICE CANNOT BE ALLOCATED, THAT IS AN ERROR, NOT A POLICY. It is logged with the
-    // voice's name and the exception, and named again in a summary, so a failure looks like a
-    // failure instead of a language that quietly went back to loading on every utterance.
-    //
-    // THE PRICE OF HOLDING EVERYTHING, SAID PLAINLY: a fatter process is likelier to be
-    // reclaimed, and a reclaim costs the FULL load again - 475 ms on API 30 and 752 ms on API
-    // 34 measured, worse on a phone - for EVERY language at once. That is the trade the owner
-    // took, knowingly, and it is the reason the reclaim numbers stay in this file.
-    //
-    // Android's own accounting is PSS (the platform's killer and its trim callbacks look at
-    // the process's total, not at what ONNX Runtime thinks it allocated), so the per-voice
-    // figure this measures is PSS and the budget is stated in the same units. The reclaim
-    // thresholds themselves are per-device and cannot be measured on an emulator; what is
-    // knowable here is the per-voice cost and the fact that trim callbacks are the platform's
-    // own pressure signal (this service hears them in onTrimMemory). The cost is therefore
-    // MEASURED in PSS and stated in PSS, per voice and for the whole held set, and nothing is
-    // decided from it here.
-    //
-    // A SCALE FOR THE LOG, NOT A GATE. The measurement is from ProducerTraceTest on the
-    // producer-latency branch, API 30 and API 34. THAT TEST AND ITS OUTPUT ARE BOTH GONE (2026-12-25):
-    // the test went with the trace layer on 2026-12-24 (CLAUDE.md's absorbed-statements list), and the
-    // producer-out/*.txt files it printed were deleted on 2026-12-25 because not one of them named the
-    // commit it measured -- the folder's own rule says such a file says nothing. So the figures below
-    // are what that run reported, kept as a scale for the log, and they are NOT reproducible from this
-    // repository; the successor that observes the producer again is the latency workstream
-    // (todo-01MAGHCW7P8SD78GTCAZMDC10N). What was measured, in PSS, is:
-    //   the FIRST held voice      +62 MB / +64 MB PSS  (native +72 / +73 MB)
-    //   a SECOND voice beside it  +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB
-    // The second is the number that matters, because a reader with two languages holds two,
-    // and it is larger than the first because the first voice's ONNX Runtime arena has room
-    // to spare and the second cannot share it. So a held set is nearer 100-180 MB per voice
-    // than the 60 the first one costs.
-    //
-    // THE SCALE COMES FROM THE PHONE, NOT FROM A NUMBER WE PICKED (owner via main, 2026-12-23).
-    // A fixed 400 MB was right for a 4 GB phone and needlessly tight for an 8 GB one, and no
-    // fixed figure is right for both. So the reference is read from the platform: the larger
-    // of the measured 400 MB (the floor, so a small device is never held to less than what the
-    // measurement covers) and twice the memory class -- the platform's own statement of how
-    // much this process may hold in the heap, doubled because the voices are NATIVE, not Java,
-    // and the measurement above shows native running at about the PSS figure, so the heap limit
-    // alone understates what one voice costs. Every hold line prints the reading and both
-    // figures it came from, so a 4 GB phone holding two voices and an 8 GB phone holding four
-    // are both explained by the log rather than mysterious. It closes nothing and refuses
-    // nothing (owner, 2026-12-23): no voice is ever refused or released because of this number.
+    // A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP (owner, 2026-12-23: "warm wali
+    // cheez theek nahi lag rahi ... seedha chal jaye ... memory ki dikkat nahi hai"). A cold first word measured 475
+    // ms on API 30 and 752 ms on API 34, 87% of it this load, against 40-150 ms once the voice is in memory - so the
+    // load must not be on an utterance's path at all. hold() is that load; a held voice is not evicted for room and
+    // not closed on memory pressure.
+    // EVERY ENABLED LANGUAGE IS HELD, NO CAP AND NO REFUSAL, and what is measured is SAID, not enforced: each voice's
+    // added PSS is logged, the set's total is logged by name, and HELD_REFERENCE_FLOOR_BYTES is only a scale in that
+    // line - the reference is the larger of the measured floor and twice the memory class, read from the phone,
+    // because a fixed number is wrong for a 4 GB and an 8 GB phone at once. It closes nothing and refuses nothing. A
+    // voice that cannot be allocated is logged as an ERROR, so a failure looks like one.
+    // THE PRICE, SAID PLAINLY: a fatter process is likelier to be reclaimed, and a reclaim costs the full load again
+    // for EVERY language at once. The owner took that trade knowingly. The figures (62/64 MB for the first voice,
+    // 123-182 MB for the second), the test that produced them and why it is gone, and the whole of the reasoning:
+    // CODE_NOTES, "a voice is loaded and held".
     private const val HELD_REFERENCE_FLOOR_BYTES = 400L * 1024 * 1024
     private class HeldScale(val referenceBytes: Long, val totalMb: Long, val classMb: Int, val largeClassMb: Int)
     private fun heldScale(ctx: Context): HeldScale {

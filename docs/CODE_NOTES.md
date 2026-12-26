@@ -1613,3 +1613,50 @@ header over ScanState / scanIfOwed. What it said:
   stopped, reached nobody - the screen's scan on every open hid that. Registered once per process here, with the
   application context, it numbers every engine change for as long as this process and the result in its memory live;
   a new process starts with the process-start change owed.
+
+ELEVENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 75 comment lines out, 14 in, no code line touched.
+- A VOICE THE ENGINE IS GOING TO SPEAK WITH IS LOADED AND HELD, NOT WARMED UP (owner, 2026-12-23: "warm wali cheez
+  theek nahi lag rahi ... warm-cold ka jhanjhat hi na ho, seedha chal jaye ... memory ki dikkat nahi hai, 8 GB, 6 GB,
+  4 GB par bhi chal jayega"). THE MEASURED FACTS BEHIND IT: a cold first word was 475 ms on API 30 and 752 ms on API
+  34, and 87% of it was this load; everything the synthesiser does once the voice is in memory is 40-150 ms. So the
+  load must not be on an utterance's path at all. hold() is the answer, and it is the same load preload() does - the
+  difference is that a held voice is not evicted to make room (load) and is not closed when the phone reports memory
+  pressure (trim). Nothing is warmed, nothing is made "cold" on purpose, and no path is different for the first
+  utterance: the voice is simply there. What it costs is the voice's own resident memory for as long as the process
+  lives, which the owner has accepted; tools/verify/producertrace printed it.
+- THE HELD SET IS EVERY LANGUAGE THE USER HAS ENABLED, WITH NO CAP AND NO REFUSAL (owner, 2026-12-23: "koi bhi
+  language ho sakti hai" - nothing is Hindi and English only - and at 11:46, shown what a second voice costs: "har
+  enabled language ki voice hold hogi, chahe kitni bhi ho, koi dikkat nahi ... sab kuch chalta rahe"). A fixed count
+  was the first answer and it was arbitrary; a memory budget was the second, and it was a quiet degradation he does
+  not want - a language that is enabled but not held pays its load on every switch, which is the very thing this
+  work removes. So holdAll() loads every enabled language's voice, in the language list's order, and they all stay.
+- WHAT IS MEASURED IS SAID, NOT ENFORCED. Each voice's added PSS is logged as it is held, and the whole set is
+  logged by name with its total at the end, so the cost of the decision is on the record. The reference figure
+  (HELD_REFERENCE_BYTES) is only a scale in that line: the log says when a set has grown past what was measured, and
+  nothing is closed because of it. IF A VOICE CANNOT BE ALLOCATED, THAT IS AN ERROR, NOT A POLICY: logged with the
+  voice's name and the exception, and named again in a summary, so a failure looks like a failure instead of a
+  language that quietly went back to loading on every utterance.
+- THE PRICE OF HOLDING EVERYTHING, SAID PLAINLY: a fatter process is likelier to be reclaimed, and a reclaim costs
+  the FULL load again - 475 ms on API 30 and 752 ms on API 34 measured, worse on a phone - for EVERY language at
+  once. That is the trade the owner took, knowingly, and it is why the reclaim numbers stay in this file. Android's
+  own accounting is PSS (the platform's killer and its trim callbacks look at the process's total, not at what ONNX
+  Runtime thinks it allocated), so the per-voice figure is PSS and the budget is stated in the same units. The
+  reclaim thresholds are per-device and cannot be measured on an emulator; what is knowable is the per-voice cost
+  and that trim callbacks are the platform's own pressure signal (this service hears them in onTrimMemory).
+- THE FIGURES, WHICH ARE NO LONGER REPRODUCIBLE FROM THIS REPOSITORY: measured by ProducerTraceTest on the
+  producer-latency branch, API 30 and API 34. THAT TEST AND ITS OUTPUT ARE BOTH GONE (2026-12-25): the test went
+  with the trace layer on 2026-12-24 (CLAUDE.md's absorbed-statements list), and the producer-out/*.txt files it
+  printed were deleted on 2026-12-25 because not one of them named the commit it measured - the folder's own rule
+  says such a file says nothing. The successor that observes the producer again is the latency workstream
+  (todo-01MAGHCW7P8SD78GTCAZMDC10N). What was measured, in PSS: the FIRST held voice +62 MB / +64 MB PSS (native +72
+  / +73 MB); a SECOND voice beside it +123 MB (API 30) / +182 MB (API 34) PSS, native +143 / +145 MB. The second is
+  the number that matters, because a reader with two languages holds two, and it is larger than the first because
+  the first voice's ONNX Runtime arena has room to spare and the second cannot share it - so a held set is nearer
+  100-180 MB per voice than the 60 the first one costs.
+- THE SCALE COMES FROM THE PHONE, NOT FROM A NUMBER WE PICKED (owner via main, 2026-12-23). A fixed 400 MB was right
+  for a 4 GB phone and needlessly tight for an 8 GB one, and no fixed figure is right for both. So the reference is
+  the larger of the measured 400 MB (the floor, so a small device is never held to less than the measurement covers)
+  and twice the memory class - the platform's own statement of how much this process may hold in the heap, doubled
+  because the voices are NATIVE, not Java, and the measurement above shows native running at about the PSS figure.
+  Every hold line prints the reading and both figures it came from, so a 4 GB phone holding two voices and an 8 GB
+  phone holding four are both explained by the log. It closes nothing and refuses nothing.
