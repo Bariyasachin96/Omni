@@ -1,0 +1,268 @@
+package com.sachinbaria.easyvoice
+
+import java.io.File
+import java.util.zip.GZIPInputStream
+
+// THE PORT AGAINST THE RECORDED CORE (2026-12-26).
+//
+// tools/verify/oldnew/corpus/oldnew.corpus.gz holds what the C++ core in this tree answered for
+// oldnew's 104,640 cases. This walks the same cases in the same order, asks the port the same
+// question, and compares the recorded line. It needs the corpus, kotlinc and libcld2bridge.so -
+// not the old core, which is what lets it speak after the C++ is deleted.
+//
+// THE TRAVERSAL IS ASSERTED BEFORE THE FIRST COMPARISON. The corpus's rows carry no settings: the
+// settings exist only as the ORDER of the dump. A reader that walked a different loop would
+// compare answers to the wrong cases and still print a number, so every structural fact this
+// reader relies on is checked first - the header's counts against the rows, 24 P + 12 Q + 4 A in
+// every block, ids monotonic from 0 - and a mismatch stops the run before it compares anything.
+
+private val MODE_TRIPLES = arrayOf(
+    intArrayOf(0, 0, 0), intArrayOf(1, 1, 1), intArrayOf(2, 2, 2),
+    intArrayOf(3, 3, 3), intArrayOf(0, 3, 1), intArrayOf(2, 0, 3))
+
+private val SETS = arrayOf(
+    arrayOf("hi", "en", "gu"), arrayOf("en", "hi", "mr"), arrayOf("en", "ru", "uk"),
+    arrayOf("en", "ar", "ur", "fa"), arrayOf("zh", "ja", "ko", "th"), arrayOf(),
+    arrayOf("en"), arrayOf("en", "hi", "ar", "zh", "ru", "gu", "ta", "bn"))
+
+// oldnew/main.cpp's E(): printable ASCII as itself, everything else (and the backslash) as \uXXXX
+// per UTF-16 unit. EA() joins with a TAB.
+private fun escape(s: String): String {
+    val b = StringBuilder(s.length + 8)
+    for (c in s) {
+        if (c.code in 0x20..0x7E && c != '\\') b.append(c)
+        else b.append("\\u").append("%04X".format(c.code))
+    }
+    return b.toString()
+}
+
+private fun escapeAll(a: Array<String>?): String = if (a == null) "\\N" else a.joinToString("\t") { escape(it) }
+
+// The corpus's T lines: \\ \t \n \0 and \uXXXX.
+private fun unescape(s: String): String {
+    val out = StringBuilder(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '\\' && i + 1 < s.length) {
+            val n = s[i + 1]
+            when {
+                n == 'u' && i + 5 < s.length -> { out.append(s.substring(i + 2, i + 6).toInt(16).toChar()); i += 6 }
+                n == 't' -> { out.append('\t'); i += 2 }
+                n == 'n' -> { out.append('\n'); i += 2 }
+                n == '0' -> { out.append('\u0000'); i += 2 }
+                else -> { out.append(n); i += 2 }
+            }
+        } else { out.append(c); i++ }
+    }
+    return out.toString()
+}
+
+private fun iso3Of(code: String): String = when (code) {
+    "hi" -> "hin"; "en" -> "eng"; "gu" -> "guj"; "mr" -> "mar"; else -> code
+}
+
+// One case's settings, published the way the app publishes them (EasyVoiceTtsService.tellCoreReading).
+private fun publish(mode: String, triple: IntArray, sm: Boolean, detect: Boolean, quick: Boolean) {
+    EngineSettings.setReadingSettings(
+        arrayOf("eng", "hin", mode, "eng", "hin", "guj", "eng"),
+        intArrayOf(triple[0], triple[1], triple[2], 1, if (sm) 1 else 0, 2, 1, 0, if (detect) 1 else 0, if (quick) 1 else 0))
+}
+
+fun main(args: Array<String>) {
+    // THE DETECTOR IS A HARD REQUIREMENT, CHECKED BEFORE ANY CASE. The port reaches CLD2 through
+    // Cld2Bridge, which loads -Dev.cld2 when it is set; a harness whose library failed to load
+    // would compare against a port that cannot answer, so this fails here instead.
+    check(Cld2Bridge.ensureLoaded()) {
+        "CANNOT SEE: libcld2bridge.so did not load (run.sh passes it as -Dev.cld2), so the port cannot answer"
+    }
+    val root = System.getProperty("ev.root") ?: "."
+    val corpus = args.getOrNull(0) ?: "$root/tools/verify/oldnew/corpus/oldnew.corpus.gz"
+
+    val header = LinkedHashMap<String, MutableList<String>>()
+    val body = ArrayList<String>()
+    GZIPInputStream(File(corpus).inputStream()).bufferedReader(Charsets.UTF_8).forEachLine { line ->
+        when {
+            line.startsWith("@count\t") -> { val f = line.split('\t'); header.getOrPut("@count." + f[1]) { ArrayList() } += f[2] }
+            line.startsWith("@") -> { val f = line.split('\t'); header.getOrPut(f[0]) { ArrayList() } += (if (f.size > 1) f[1] else "") }
+            line.isNotEmpty() -> body += line
+        }
+    }
+    fun h(key: String): String = header[key]?.firstOrNull() ?: error("the corpus header has no $key")
+    fun hc(kind: String): Int = h("@count." + kind).toInt()
+
+    val texts = h("@texts").toInt()
+    val sets = h("@sets").toInt()
+    val wantT = hc("T"); val wantP = hc("P"); val wantQ = hc("Q"); val wantA = hc("A")
+    val wantCases = h("@cases").toInt()
+
+    var bad = 0
+    fun must(ok: Boolean, what: String) { if (!ok) { println("FAIL  $what"); bad = 1 } }
+
+    // ---- the traversal, asserted before anything is compared -------------------------
+    must(sets == SETS.size, "the corpus says $sets language sets, this reader knows ${SETS.size}")
+    val blockTexts = ArrayList<String>()
+    var blockRows = ArrayList<MutableList<String>>()
+    for (line in body) {
+        if (line.startsWith("T\t")) { blockTexts += line.substringAfter("T\t"); blockRows.add(ArrayList()) }
+        else if (blockRows.isEmpty()) must(false, "a row before the first T line") else blockRows.last() += line
+    }
+    must(blockTexts.size == texts * sets, "the corpus has ${blockTexts.size} blocks, texts x sets is ${texts * sets}")
+    // One block is oldnew/main.cpp's own loop, and the counts follow from its shape rather than
+    // from a number copied out of the corpus: for each dual, each of the 6 modes, each quick and
+    // each sm, skipping dual+quick - so 6*2*2 P (detect on) and 6*2 Q (detect off) - then
+    // dis x quick for A. The reader walks that same loop below; if the two ever disagree the
+    // block counts catch it here, before a single answer is compared.
+    val wantPerBlockP = MODE_TRIPLES.size * 2 * 2
+    val wantPerBlockQ = MODE_TRIPLES.size * 2
+    val wantPerBlockA = 4
+    var nP = 0; var nQ = 0; var nA = 0
+    for ((bi, rows) in blockRows.withIndex()) {
+        val p = rows.count { it.startsWith("P\t") }; val q = rows.count { it.startsWith("Q\t") }; val a = rows.count { it.startsWith("A\t") }
+        nP += p; nQ += q; nA += a
+        if (p != wantPerBlockP || q != wantPerBlockQ || a != wantPerBlockA) {
+            must(false, "block $bi has P=$p Q=$q A=$a, the traversal's own loop gives $wantPerBlockP/$wantPerBlockQ/$wantPerBlockA"); break
+        }
+    }
+    must(blockTexts.size == wantT, "T lines: walked ${blockTexts.size}, header says $wantT")
+    must(nP == wantP, "P lines: walked $nP, header says $wantP")
+    must(nQ == wantQ, "Q lines: walked $nQ, header says $wantQ")
+    must(nA == wantA, "A lines: walked $nA, header says $wantA")
+    must(wantP + wantQ + wantA == wantCases, "header cases $wantCases is not P+Q+A")
+    var expectId = 0
+    outer@ for (rows in blockRows) for (row in rows) {
+        val id = row.split('\t')[1].toInt()
+        if (id != expectId) { must(false, "ids are not the traversal's: expected $expectId, found $id"); break@outer }
+        expectId++
+    }
+    if (bad != 0) { println("NOT COMPARED: the traversal does not match the corpus, so nothing was checked"); kotlin.system.exitProcess(1) }
+    println("traversal ok: $texts texts x $sets sets, T=${blockTexts.size} P=$nP Q=$nQ A=$nA, $wantCases cases")
+
+    // ---- the walk -------------------------------------------------------------------
+    var compared = 0; var differ = 0
+    // WHERE A DIFFERENCE IS, not only how many: a count over four different comparisons says
+    // nothing about which of them the port gets wrong.
+    val byKind = LinkedHashMap<String, IntArray>()   // kind -> [compared, differ]
+    var tailRows = 0
+    val awFamily = LinkedHashMap<String, Int>()
+    // A lone surrogate is the one input family the port and the core are known to treat
+    // differently, so the P/Q differences are counted against it rather than assumed to be it.
+    val pqFamily = LinkedHashMap<String, Int>()
+    fun hasLoneSurrogate(t: String): Boolean {
+        var i = 0
+        while (i < t.length) {
+            val c = t[i]
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 < t.length && Character.isLowSurrogate(t[i + 1])) { i += 2; continue }
+                return true
+            }
+            if (Character.isLowSurrogate(c)) return true
+            i++
+        }
+        return false
+    }
+    val examples = ArrayList<String>()
+    // EVERY DIFFERENCE, IN FULL, WHEN ASKED FOR. A count says how many; attributing them needs
+    // the case, the text and the settings, which is more than a sample can carry.
+    val dump = System.getProperty("ev.dump")?.let { StringBuilder() }
+    val loneTexts = HashSet<String>()
+    val examplesBy = HashMap<String, Int>()
+    fun cmp(kind: String, what: String, want: String, got: String) {
+        compared++
+        val k = byKind.getOrPut(kind) { IntArray(2) }
+        k[0]++
+        if (want != got) {
+            differ++; k[1]++
+            dump?.let { d ->
+                d.append(kind).append('|').append(what).append('|')
+                    .append(want.replace("\n", "\\n")).append('|')
+                    .append(got.replace("\n", "\\n")).append('\n')
+            }
+            examplesBy[kind] = (examplesBy[kind] ?: 0) + 1
+            if (examplesBy[kind]!! <= 2) examples += "$what\n      recorded: ${want.take(400)}\n      port:     ${got.take(400)}"
+        }
+    }
+
+    // THE ISO MAP IS LEFT EMPTY, because oldnew/main.cpp never publishes one: tts_engine_core.cpp
+    // starts with an empty map (1743) and toIso3 leaves a two-letter code as it is when the map has
+    // nothing for it. Publishing {en->eng, hi->hin} here was this reader's second bug and put
+    // three-letter codes where the core answered two.
+    for ((bi, rows) in blockRows.withIndex()) {
+        val setIdx = bi / texts
+        val set = SETS[setIdx]
+        val iso3 = set.map { iso3Of(it) }.toTypedArray()
+        // THE HINTS ARE THE TWO-LETTER SET, which is what oldnew/main.cpp publishes
+        // (setLanguageHints(arr(set))); the iso3 array is for the detect sets only. Passing the
+        // three-letter codes here was this reader's first bug: a span the hint used to name came
+        // back unknown, 32,802 lines apart from the recording.
+        EngineSettings.setDetectSets(iso3, set.copyOf())
+        EngineSettings.setLanguageHints(set.copyOf())
+        val text = unescape(blockTexts[bi])
+        var r = 0
+        for (dual in 0..1) for (m in 0 until MODE_TRIPLES.size) for (quick in 0..1) for (sm in 0..1) {
+            if (dual == 1 && quick == 1) continue
+            val row = rows[r++]
+            val f = row.split('\t', limit = 4)
+            publish(if (dual == 1) "dual" else "mix", MODE_TRIPLES[m], sm == 1, dual == 0, quick == 1)
+            EasyVoiceTtsService.modeInt = MODE_TRIPLES[m][0]
+            if (hasLoneSurrogate(text)) loneTexts.add(blockTexts[bi])
+            val kind = if (dual == 1) "Q" else "P"
+            val gotR = escapeAll(PortDirect.records(text))
+            if (f[3] != gotR) {
+                val k = if (hasLoneSurrogate(text)) "text has a lone surrogate" else "text has none"
+                pqFamily[k] = (pqFamily[k] ?: 0) + 1
+            }
+            cmp(kind,
+                "case " + f[1] + " " + row[0] + " dual=" + dual + " mode=" + m + " quick=" + quick + " sm=" + sm,
+                f[3], gotR)
+        }
+        for (dis in 0..1) for (quick in 0..1) {
+            val row = rows[r++]
+            val rest = row.substringAfter('\t').substringAfter('\t').substringAfter('\t')
+            val at = rest.indexOf("\t\\X\t")
+            val wantFull = rest.substring(0, at)
+            val wantFold = rest.substring(at + 4)
+            val id = row.split('\t')[1]
+            // THE RECORDING'S WINDOWED FIELD CARRIES THE CORE'S OWN DIAGNOSTIC AFTER A \u0001:
+            // the C++ put the log line it wrote into the same array element as the answer. The
+            // answer is what this harness compares; the tail is counted and printed rather than
+            // silently dropped, because a run that ignored it without saying so would be hiding
+            // how much of the recording it did not read.
+            // ELEMENT 0 CARRIES THE CORE'S LOG AFTER A \u0001 (tts_engine_core.cpp:2510 pushes
+            // result + "\x01" + log); the elements after it are the fold's spans and ARE
+            // compared. So the tail is cut out of element 0 and the array is put back together,
+            // which compares the whole recorded answer rather than its first word.
+            val parts = wantFull.split('\t')
+            val cut = parts[0].indexOf("\\u0001")
+            if (cut >= 0) tailRows++
+            val wantAnswer = if (cut < 0) parts[0] else parts[0].substring(0, cut)
+            val wantWhole = (listOf(wantAnswer) + parts.drop(1)).joinToString("\t")
+            val gotW = escapeAll(PortDirect.windowed(text, "eng", "hin", dis == 1, quick == 1))
+            val gotAnswer = gotW.substringBefore("\t")
+            if (wantAnswer != gotAnswer) {
+                val k = when {
+                    wantAnswer == "UNKNOWN" && gotAnswer != "UNKNOWN" -> "core UNKNOWN, port named"
+                    wantAnswer != "UNKNOWN" && gotAnswer == "UNKNOWN" -> "core named, port UNKNOWN"
+                    else -> "both named, different"
+                }
+                awFamily[k] = (awFamily[k] ?: 0) + 1
+            }
+            cmp("A-windowed", "case $id A dis=$dis quick=$quick (windowed)", wantWhole, gotW)
+            cmp("A-fold", "case $id A dis=$dis quick=$quick (fold)", wantFold,
+                escapeAll(PortDirect.foldAndSpans(text, quick == 1)))
+        }
+        if (rows.size != r) { println("FAIL  block $bi consumed $r of ${rows.size} rows"); bad = 1; break }
+    }
+
+    for (e in examples) println("DIFFER\n    $e")
+    System.getProperty("ev.dump")?.let { java.io.File(it).writeText(dump.toString()) }
+    println("compared=$compared differ=$differ  by kind: " +
+        byKind.entries.joinToString(" ") { "${it.key} ${it.value[1]}/${it.value[0]}" })
+    println("P/Q differences by family: " + pqFamily.entries.joinToString(" ") { "${it.key}=${it.value}" } +
+        " (distinct texts with a lone surrogate in the corpus: " + loneTexts.size + ")")
+    println("A-windowed answer differences by family: " + awFamily.entries.joinToString(" ") { "${it.key}=${it.value}" })
+    println("A rows whose recording carried the core's diagnostic tail (answer compared, tail not): $tailRows")
+    val verdict = if (bad == 0 && differ == 0 && compared > 0) "PASS" else "FAIL"
+    println("HARNESS VERDICT: $verdict oldnewreplay cases=${wantCases} compared=$compared differ=$differ")
+    kotlin.system.exitProcess(if (verdict == "PASS") 0 else 1)
+}
