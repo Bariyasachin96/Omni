@@ -4660,8 +4660,16 @@ class EasyVoiceTtsService : TextToSpeechService() {
             readingMode == "multilingual" -> "multilingual"
             else -> "none"
         }
-        android.os.Trace.beginSection("EV.segment")
         try {
+            // THE BEGIN IS INSIDE THE TRY, AND LINT IS WHY (2026-12-26). Written immediately BEFORE the try, with the
+            // endSection in its finally, the pair is closed on every path in the language - but lint's UnclosedTrace
+            // reported "may return early" and "may throw an exception" on it twice, because it does not follow a
+            // begin that sits outside the try it is closed in. Inside the try the close is visible to the check on
+            // every path: a return runs the finally, a throw runs it, and the section is closed either way. The only
+            // behaviour that changes is the case where beginSection itself throws, and then endSection is called for a
+            // section that was never opened - which Trace tolerates (it ends the innermost open section, and none is
+            // open), and which cannot corrupt the thread's trace the way an unbalanced begin does.
+            android.os.Trace.beginSection("EV.segment")
         if (!bypassed) when (effectiveMode) {
             "none" -> {
                 val noneLang = normalizeLangCode(request?.language ?: latinFallback)
