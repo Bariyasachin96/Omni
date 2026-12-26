@@ -121,14 +121,35 @@ jobs:
       # would never be written and never be found. That reason does not apply to actions/cache, which works on any
       # branch - so this is the branch-safe equivalent.
       #
-      # IT IS AN EXPERIMENT WITH A REMOVAL CONDITION, NOT A FIX. The two measuring steps below print the size and
-      # file count of the dependency store when the job starts and when the build has finished. They print it as
-      # an ::notice::, so the number shows up in the run's annotation block and can be read without a signed-in
-      # session - a measurement nobody outside the organisation can read is a measurement we do not have. The FIRST run of
-      # this patch is the cold measurement (nothing to restore, so the start line is small and the end line is
-      # the whole graph); the SECOND run is the test, and its start line has to be close to the first run's end
-      # line. If the second run still downloads the graph, this step comes straight back out - a cache that misses
-      # is worse than no cache, because it looks like it should work.
+      # IT IS KEPT, AND NOT FOR THE SECONDS (measured 2026-12-26, f10f8c8). The cold/warm pair, both read from
+      # the ::notice:: lines below: app-compile's first green run printed "dependency store at start: absent,
+      # this job is cold" and "after the build: 371M in 1547 files"; the piper build job then printed "start:
+      # 371M in 1547 files" - that run's end line exactly - and "after the build: 377M in 1561 files", with its
+      # build step 2m39s against 3m5s cold (job wall time 3m34s against 3m46s).
+      #
+      # IF A WARM RUN EVER PRINTS A SMALL START LINE AND AN END LINE THAT GREW BY THE WHOLE GRAPH, THE KEY IS NOT
+      # BEING FOUND: fix the key, or take the step out. A cache that misses is worse than no cache, because it
+      # looks like it should work.
+      #
+      # THE SECONDS ARE THE SMALL PART. THE REASON TO KEEP IT IS THAT A WARM JOB NEEDS THE NETWORK FOR NOTHING IN
+      # THE DEPENDENCY GRAPH, and on that day four runs died because a cold job did need it (12:56, 14:35 twice,
+      # 15:25 - every one "gradlew still failing after 4 attempt(s) on a transient repository failure", exit 75).
+      # A job that resolves from disk cannot be killed by that host.
+      #
+      # THE TWO WORKFLOWS CAN SHOW DIFFERENT KEYS ON THE SAME COMMIT, AND THAT IS NOT A BROKEN KEY. piper runs
+      # "Clone the CLD2 Native Library" BEFORE this step, so its hashFiles sees gradle files app-compile's hash
+      # never sees and it saves under its own key. Both key strings are byte-identical in the two files; the
+      # shared prefix restore-key below is what bridges them, so whichever workflow runs first seeds the other.
+      # Do not "simplify" that into one hash without checking which files each job has created by this point.
+      #
+      # WHAT THE MEASURING STEPS BELOW DO NOT MEASURE: modules-2 only. The Gradle distribution in wrapper/dists is
+      # the other half of the cache - the saved archive is larger than the modules-2 figure for exactly that
+      # reason - and on the warm run it was the half that removed the only "Downloading https" line. The two
+      # numbers are consistent; do not read the difference as a leak.
+      #
+      # The measuring steps print as ::notice:: so the numbers appear in the run's annotation block and can be
+      # read without a signed-in session - a measurement nobody outside the organisation can read is a
+      # measurement we do not have.
       #
       # WHAT IS CACHED IS NARROWER THAN ~/.gradle/caches ON PURPOSE: modules-2 is the downloaded dependency store
       # and wrapper/dists is the Gradle distribution - both immutable. fileHashes, journal-1 and build-cache-1 are
