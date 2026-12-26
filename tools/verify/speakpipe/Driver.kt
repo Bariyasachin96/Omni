@@ -64,6 +64,14 @@ class SynthesisCallback {
     fun hasStarted() = started
     fun hasFinished() = finished
     fun audioAvailable(b: ByteArray, o: Int, l: Int) = 0
+    // AOSP SynthesisCallback.error(int) -- void, API 33. THE APP CALLS IT (EasyVoiceTtsService.kt:352, "an
+    // utterance that produced no audio ends with error(), not with silence"), and this fake did not have it, so
+    // the whole harness stopped building: "Check.kt:2873:28: unresolved reference 'error' on receiver of type
+    // 'SynthesisCallback'" (run 51905231174). Recorded, not ignored: a fake that swallows the call cannot show
+    // whether the client was told, which is the thing the app change was for.
+    var errors = 0
+    var lastErrorCode = 0
+    fun error(errorCode: Int) { errors++; lastErrorCode = errorCode }
 }
 abstract class UtteranceProgressListener {
     abstract fun onStart(id: String)
