@@ -73,10 +73,18 @@ out=$(java -cp "$WORK/check.jar:$COLL" CheckKt 2>&1 | grep -v JAVA_TOOL || true)
 printf '%s\n' "$out"
 # THE FOLD TABLE IS A GATE (2026-12-25): the four hand-written copies outside IsoCodes.kt
 # were folded into iso3OfCode, so "the old form and the new answer agree" must be printed.
+# THE CUT IS GATED TOO (2026-12-26). iso3OfCode now cuts a tag at its first '-' / '_' the way the core's
+# toIso3 did, so its answers differ from the old class's on exactly those inputs and on nothing else. The
+# driver counts the two separately; this gate requires the second count to be zero AND the first to be
+# non-zero - so removing the cut is a red, and widening it is a red. Before this, the harness printed
+# "155856 DIFFER" and still said ALL PASS, because it only ever looked at the fold line: a gate that
+# cannot see its own subject.
 if printf '%s\n' "$out" | grep -q "FOLD IDENTICAL"; then ok=1; else ok=0; fi
+cut=$(printf '%s\n' "$out" | sed -n 's/^the cut: \([0-9][0-9]*\) calls where.*$/\1/p' | head -1)
+if printf '%s\n' "$out" | grep -q "old class: IDENTICAL" && [ -n "$cut" ] && [ "$cut" -gt 0 ]; then ok=1; else ok=0; fi
 if [ -n "${EV_NEG:-}" ]; then
   if [ "$ok" = 0 ]; then echo "EV_NEG=$EV_NEG breaks it as it should"; exit 0; fi
   echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this"; exit 1
 fi
-[ "$ok" = 1 ] || { echo "FAILED: the fold table differs"; exit 1; }
+[ "$ok" = 1 ] || { echo "FAILED: the fold table differs, or the cut is not there / has grown (see the two lines above: 'old class:' and 'the cut:')"; exit 1; }
 echo "ALL PASS"

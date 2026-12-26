@@ -12,7 +12,7 @@ fun main() {
     inputs.addAll(listOf("", "e", "eng", "hin", "zho", "cmn", "lzh", "gan", "hak", "zh", "iw", "in", "ji", "he", "id", "yi", "en-US", "x1", "🙂a", "ENG", "un", "jw"))
     val rnd = java.util.Random(3)
     repeat(300) { inputs.add(String(CharArray(rnd.nextInt(4)) { ('a' + rnd.nextInt(26)) })) }
-    var bad = 0; var calls = 0
+    var bad = 0; var calls = 0; var tagged = 0
     val threads = (0 until 4).map { t -> Thread {
         val r = java.util.Random(t.toLong())
         repeat(200000) {
@@ -21,12 +21,22 @@ fun main() {
             val old = Old.toIso3Cached(x); val oldUncached = Old.toIso3Uncached(x)
             synchronized(inputs) {
                 calls++
-                if (got != want || got != old || got != oldUncached) { bad++; if (bad < 5) println("DIFF '$x': $got vs $want / old $old $oldUncached") }
+                // A TAG WITH A SEPARATOR IS THE ONE INTENDED DIFFERENCE FROM THE OLD CLASS (2026-12-26):
+                // iso3OfCode cuts the part before the first '-' / '_' the way the core's toIso3 did, and
+                // the old class did not. It is counted separately and the run FAILS if it disappears, so
+                // the cut cannot be removed without someone being told - and everything else must still
+                // be identical, so the cut cannot quietly grow into a wider change.
+                if (got != want || got != old || got != oldUncached) {
+                    if (x.contains('-') || x.contains('_')) tagged++ else {
+                        bad++; if (bad < 5) println("DIFF '$x': $got vs $want / old $old $oldUncached")
+                    }
+                }
             }
         }
     } }
     threads.forEach { it.start() }; threads.forEach { it.join() }
     println("$calls calls over ${inputs.toSet().size} codes, 4 threads, cached vs uncached vs the old class: " + if (bad == 0) "IDENTICAL" else "$bad DIFFER")
+    println("the cut: $tagged calls where a tag with a separator answered differently from the old class (intended), $bad elsewhere")
     // THE FOLD, ONE FUNCTION NOW (2026-12-25). Four sites outside IsoCodes.kt carried the
     // same hand-written test -- cmn/lzh/gan/hak -> zho -- and now call IsoCodes.foldChinese.
     // This is the table of every code the fold touches, every Chinese variant it must NOT

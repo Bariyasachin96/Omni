@@ -138,7 +138,16 @@ fun localeOf(language: String, country: String = "", variant: String = ""): Loca
 private val iso3OfCodeCache = androidx.collection.lruCache<String, String>(512, create = ::iso3OfCodeUncached)
 fun iso3OfCode(lang: String): String = iso3OfCodeCache[lang] ?: iso3OfCodeUncached(lang)
 fun iso3OfCodeUncached(lang: String): String {
-    val iso3 = if (lang.length != 2) lang else try { localeOf(lang).isO3Language.ifEmpty { lang } } catch (_: Exception) { lang }
+    // THE PART BEFORE THE FIRST '-' OR '_' FIRST, because that is what the core's toIso3 did
+    // (tts_engine_core.cpp:1744, "One copy: the part before any '-' / '_'"). This function did not,
+    // and the windowed detector reads it through PortDirect.windowed: a detected "zh-Hant" or "sr-ME"
+    // was answered as itself, matched no ISO3 set (which holds "zho" and "srp"), and routed as if the
+    // phone had no voice for it. The core answered "zho" and "srp". A code with no separator, and a
+    // three-letter code the maps do not know, still answer exactly what they answered before - the
+    // case is left alone too, which is the core's one difference that no caller can reach, because
+    // every caller lowercases first and the harness pins the uppercase answers as they are.
+    val base = lang.substringBefore('-').substringBefore('_')
+    val iso3 = if (base.length != 2) base else try { localeOf(base).isO3Language.ifEmpty { base } } catch (_: Exception) { base }
     return IsoCodes.foldChinese(iso3)
 }
 
