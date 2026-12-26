@@ -338,6 +338,107 @@ class PiperSpeakTest {
             " (onStart=" + run.started + ")", run.fileBytes > 44)
     }
 
+    // A FINISHED UTTERANCE MUST NOT THEN BE TOLD IT FAILED (owner's gap, 2026-12-26). The suite asked, in
+    // two separate places, whether a client got audio and whether a client got an error; nothing asked
+    // whether the SAME utterance the app finished was then reported to that client as a failure. That is
+    // the shape run #66 left behind: an utterance the app's own engine carried to its end, and a client
+    // told -3 anyway. This case is that question and only that question.
+    //
+    // HOW IT SEES endSynthesis: it watches the client's own file while the utterance runs, and takes the
+    // first moment the file carries more than the 44-byte header as the moment the app has written audio
+    // into it - the app writes the samples before it closes the file, so audio in the file means the
+    // synthesis ran. It does not use the app's own log lines: an assertion that reads the diagnostic it is
+    // checking would pass on a tree where the diagnostic lies, which is exactly how run #66 read green.
+    //
+    // WHAT IT DOES NOT PROVE: an app that finishes an utterance and reports the failure on a path that
+    // never reaches the client is invisible to a client-side test. The exit lines in the piper workflow's
+    // log are the only record of that, and they are read by hand.
+    @Test
+    fun t4b_aFinishedUtteranceIsNotToldItFailed() {
+        awaitTheEngineScan()
+        val file = clientFile()
+        if (file.exists()) file.delete()
+        val began = System.currentTimeMillis()
+        val audioAt = java.util.concurrent.atomic.AtomicLong(-1)
+        val errorAt = java.util.concurrent.atomic.AtomicLong(-1)
+        val stopWatching = java.util.concurrent.atomic.AtomicBoolean(false)
+        var started = false
+        var done = false
+        var stopped = false
+        var code: Int? = null
+        var status = TextToSpeech.ERROR
+        val ready = CountDownLatch(1)
+        val ended = CountDownLatch(1)
+        val tts = TextToSpeech(ctx, { s -> status = s; ready.countDown() }, ctx.packageName)
+        try {
+            if (!ready.await(60, TimeUnit.SECONDS) || status != TextToSpeech.SUCCESS) {
+                results.put("finished_error", "a file client could not initialise the app: " + status)
+                note("t4b: a file client could not initialise the app: " + status)
+                org.junit.Assert.fail("t4b could not ask the question: a file client could not " +
+                    "initialise the app (" + status + ")")
+            }
+            tts.setLanguage(Locale.US)
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { started = true }
+                override fun onDone(utteranceId: String?) { done = true; ended.countDown() }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    code = -1
+                    errorAt.compareAndSet(-1L, System.currentTimeMillis())
+                    ended.countDown()
+                }
+                override fun onError(utteranceId: String?, errorCode: Int) {
+                    code = errorCode
+                    errorAt.compareAndSet(-1L, System.currentTimeMillis())
+                    ended.countDown()
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    stopped = true
+                    ended.countDown()
+                }
+            })
+            val queued = tts.synthesizeToFile(SHORT, android.os.Bundle(), file, "t4b-finished")
+            if (queued != TextToSpeech.SUCCESS) {
+                results.put("finished_error", "synthesizeToFile was refused at once: " + queued)
+                note("t4b: synthesizeToFile was refused at once: " + queued)
+                org.junit.Assert.fail("t4b could not ask the question: synthesizeToFile was refused " +
+                    "at once (" + queued + ")")
+            }
+            val watch = Thread {
+                while (!stopWatching.get()) {
+                    if (audioAt.get() < 0L && file.exists() && file.length() > 44) {
+                        audioAt.compareAndSet(-1L, System.currentTimeMillis())
+                    }
+                    try { Thread.sleep(20) } catch (_: InterruptedException) { return@Thread }
+                }
+            }
+            watch.isDaemon = true
+            watch.start()
+            ended.await(120, TimeUnit.SECONDS)
+            stopWatching.set(true)
+            watch.join(500)
+            val audioSeen = audioAt.get() >= 0L
+            val bytes = if (file.exists()) file.length() else -1L
+            results.put("finished_started", if (started) "yes" else "no")
+            results.put("finished_audio", if (audioSeen) "+" + (audioAt.get() - began) + " ms, " + describeFile(bytes) else describeFile(bytes))
+            results.put("finished_error", code?.let { "onError " + it + " at +" + (errorAt.get() - began) + " ms" } ?: "none")
+            note("t4b: the app put audio in the client's file at " + results.get("finished_audio") +
+                ", the client was told " + (code?.let { "onError " + it + " at +" + (errorAt.get() - began) + " ms" } ?: "no error") +
+                ", onStart=" + started + ", onDone=" + done + ", onStop=" + stopped)
+            // NOTHING AT ALL IS A RED, not a pass: a case that measures nothing must never read green.
+            assertTrue("t4b measured nothing: no callback in 120 s for a client the engine can serve " +
+                "(onStart=" + started + ", file=" + describeFile(bytes) + ")", done || code != null)
+            // THE QUESTION: an utterance the app carried to the end of its synthesis must not then be
+            // reported to that client as a failure.
+            assertTrue("the app wrote audio into the client's file (" + results.get("finished_audio") +
+                ") and then told the client its utterance had failed: onError " + code + " at +" +
+                (errorAt.get() - began) + " ms", !(audioSeen && code != null))
+        } finally {
+            stopWatching.set(true)
+            try { tts.shutdown() } catch (_: Throwable) {}
+        }
+    }
+
     // THE CONTROL, AND IT GATES THE COLUMN (2026-12-26). If the platform's own engine cannot write a WAV with
     // audio on this image, then t4's column says nothing about our engine either way: "our engine lied" and "this
     // harness cannot measure a file synthesis here" produce the same row. It was recorded and not asserted, which
