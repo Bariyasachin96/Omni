@@ -3520,3 +3520,209 @@ out, 22 in, no code line touched.
   call. ONCE, HERE, FOR EVERY SCREEN (2026-12-23): three screens carried this line each, after their own save, and it
   is the same work for the same leave. One place, after the screen has saved (a screen saves before it calls super),
   and the function decides for itself whether anything changed.
+
+SIXTY-SECOND SLICE (2026-12-26): InAppPlayer.kt: the buffer floor, the stress bound and the starvation record, 148
+comment lines out, 76 in, no code line touched.
+- THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack,
+  because the utterance's SynthesisCallback cannot carry it in order with other engines' chunks - one start() per
+  utterance, one rate, and no "played" signal. Its end is an EVENT: the track's marker at the chunk's last frame,
+  never a clock. THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08): made at once on the synthesis
+  thread and held until the chunk in front ends, as an engine's next chunk is held. STOP IS BY ORDER: stop(order) ends
+  every item up to it, and a chunk the service takes back is dropped and never heard. THREE RULES THE BUFFER DEPENDS
+  ON, all read from AOSP: the buffer is exactly the platform's getMinBufferSize for the rate; the start threshold is
+  set ONCE when the track is made (API 31+), so a short chunk starts as soon as its frames are written; and A VOICE OF
+  ANOTHER RATE GETS ITS OWN TRACK - the setPlaybackRate() path was the shifting, and it is gone (owner, 2026-12-22:
+  "wo sab kuch jo low-high kar raha tha, wo hata hi do"). The AOSP version list, the 8,192-sample first chunk, the
+  below-API-31 silence and why this track can never be a FAST track: CODE_NOTES, "the sound of an in-app voice".
+  ==========================================================================
+- THE SOUND A CHUNK IS AHEAD BY IS KEPT HERE, AND IT HAS TO BE BOUNDED (2026-12-22). The synthesis thread makes a
+  chunk's pieces far faster than they are heard -- a phone makes a second of speech in a fraction of a second -- and
+  every piece not yet written to the track is a ShortArray in `waiting`. One chunk is one language's run of text, so a
+  long article is ONE chunk: measured in tools/verify/playerstress, 3,000 pieces (18.5 minutes of speech, 47 MB of
+  PCM) were all held in RAM before this bound, in the process a screen reader depends on. A chunk queued ahead (held)
+  is the same: all of its sound is made at once. So a producer that runs past the bound waits for the player to drain
+  (play), and at most MAX_WAIT_MILLIS for it: a chunk that never plays (never let play, never cancelled) cannot wedge
+  the synthesis thread, it only lets the queue past the bound one piece every MAX_WAIT_MILLIS. 1,048,576 samples is 47
+  s of speech at 22,050 Hz, 2 MB.
+- THE BUFFER FLOOR IS ONE NUMBER, AND IT IS BEING STEPPED DOWN (owner, 2026-12-23: "buffer ke saath kuch tareeka hoga,
+  dhang se dekho", and on the measurement: "try it, then we'll see"). It was the literal `rate / 10`; it is named here
+  so a step is one number and a review of a step is one line. WHAT IS MEASURED SO FAR (emulator, API 30 and API 34,
+  the 32-line sweep, run 51241511550): at 100 ms every line reported underruns +0 and starved 0 windows, 0 ms - the
+  track never ran dry at this size, so this floor is not what starves it. That is emulator evidence, not a phone's:
+  the value that lands is the one the owner tests on his own device, and the rule stands that no glitch is bought with
+  a smaller buffer. 44 IS THE LANDED VALUE, AND IT IS THE SMALLEST NUMBER ANY SUPPORTED PLATFORM ACCEPTS (owner,
+  2026-12-23). Measured, not picked: every Android level the app supports was asked its own getMinBufferSize at 16
+  kHz, one utterance each (tools/ci/platform-min.sh, twelve levels): API 24, 25, 26, 28, 29 -> 48 ms (776 frames; 29
+  gives 774) API 30, 31, 32, 33     -> 44 ms (716 frames; 33 gives 712) API 34, 35, 36         -> 91.5 ms (1464
+  frames) At 44 the floor stops being ours on the images that accept it and becomes the platform's everywhere else,
+  because bufferFrames takes maxOf(platform, floor). 48 would only be a smaller arbitrary number; 44 is the one with a
+  reason. WHAT IT BUYS, STATED PLAINLY SO NOBODY OVERREADS IT LATER: 4 ms on API 30 to 33. Nothing on 24 to 29,
+  nothing on 34 and up - and on Android 14 and 15 the platform's own 91.5 ms stands whatever this constant says, so
+  the buffer cannot be the reason for lag on those phones. The descent was clean at every step on API 30 (91.5, 80,
+  64, 48, 44: all 32 lines, underruns +0, starved 0 windows, 0 ms), which is what makes 44 safe rather than merely
+  small.
+- A piece of the item's sound, 16-bit mono at `rate`. Called by the synthesis thread, which waits here while the
+  player holds its bound (STRESS, at the top): the piece is never dropped, only its making is slowed to the speed it
+  is heard.
+- Counted from HERE, not when the play thread gets to it: until then the piece is a message holding its ShortArray in
+  the play thread's queue, which grows exactly as `waiting` does -- a chunk's whole sound, while the play thread is
+  busy in a blocking write.
+- The same entries by item (STRESS, at the top): a piece finds its own entry in one step and a take-back drops it in
+  one. A search for each made a burst of n chunks cost n^2 (measured, tools/verify/playerstress: 0.4 us a piece at 250
+  entries, 3.1 us at 2,000 before this).
+- Items whose playback failed (their error already told): the rest of their sound, still coming from the synthesis
+  thread, is not played -- it would start the chunk again from the middle, under its retry on another engine. Each
+  leaves at its end() or fail(), the synthesis thread's last word on it.
+- WHO IS LATE, IN ONE PLACE (2026-12-23; owner: "buffer ke saath kuch tareeka hoga, dhang se dekho"). Two buffer sizes
+  were measured on the same boot and both ran dry identically, so the size is not the variable: the question is who
+  does not write in time. Three things answer it and they only answer together, so one record per chunk holds all
+  three: - the producer's gaps: when each piece of sound arrived from the synthesis thread, and how many gaps were
+  longer than the track's own buffer; - the writer's own blocking: how long AudioTrack.write took, because a writer
+  stuck inside a write is a writer not feeding the track; - the track's own underrun count, sampled at every write,
+  with the moment it rose. A STARVATION WINDOW is where they meet: a write that begins after the track has already
+  played everything written to it. The track was empty, and the two numbers that say why are the producer gap before
+  that write (the producer was late) and the time spent inside the previous write (the writer was). Nothing here
+  changes what is played or when; it is one log line per chunk.
+- THE RATE IS THE VOICE'S, AND A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (see the header). No setPlaybackRate, no
+  conversion, nothing to get wrong: the track the samples are written to was created at the rate they were made at.
+- ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22: "Android ka buffer size aur encoding ... taki latency bahut
+  kam aaye"). PERFORMANCE_MODE_ LOW_LATENCY is API 26: the framework then picks the mixer's low-latency path when the
+  rate allows one and sizes the track's own buffer small, and the buffer asked for above is what it may not exceed.
+  The encoding is the one Android plays natively and the only one a TTS callback can carry: 16-bit PCM, mono. It
+  changes no sample and no rate.
+- WHAT THE PLATFORM'S OWN MINIMUM IS ON THIS DEVICE (owner, 2026-12-23: he tests the buffer on his own phone). This is
+  the one number an emulator cannot answer for him: bufferFrames takes maxOf(min / 2, floor), so a phone whose minimum
+  is below the floor plays the floor and a phone whose minimum is above it plays its own, and only this line says
+  which happened. Once per track, at INFO, in the log he can send.
+- THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22: "buffer bahut problem hota hai" ... "jitna
+  chhota ho sake"). It was AOSP's minimum raised to 100 ms "so one late write does not underrun"; on a phone that 100
+  ms is what the owner hears as lag, and it is also the floor a short chunk was padded up to. The track now takes
+  exactly what getMinBufferSize asks for at this rate, mono 16-bit -- the smallest buffer the platform itself will
+  play without underrunning. A rate it refuses answers < 0, and only then does the old 100 ms stand, so a device that
+  cannot answer still speaks.
+- THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track takes the larger of the
+  platform's own minimum and the floor: a phone whose minimum is already bigger than the floor is unaffected by it,
+  and the emulator's 91.5 ms minimum becomes the floor. The floor was 100 ms because an earlier measurement showed
+  both sizes running dry on the same boot; the run of 2026-12-23 showed neither running dry at 100 ms, so the number
+  is being stepped down against the same criterion - underruns +0 and starved 0 windows on both API levels - and the
+  owner tests the value that lands on his own phone.
+- THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner, 2026-12-22: a one-word label took 840 ms to be
+  heard). Below Android 12 the start threshold is the whole buffer and cannot be set; from 12 it can, so it is set
+  once, at creation, to the smaller of 10 ms and the buffer -- the lowest that still leaves the mixer a burst to work
+  with. Nothing raises it again: begin() used to put it back to the whole buffer for the next chunk, which is the wait
+  this removes.
+- THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY
+  DOES, read at main and measured on this class by tools/verify/audioemit (2026-12-22): the rate a track plays at is
+  its own sample rate, which setPlaybackRate sets and which a PlaybackParams write does NOT touch -- AudioTrack never
+  reads PlaybackParams' sample rate, it resamples by adjustSampleRate(mSampleRate, pitch). Since the track is created
+  at the voice's rate and a voice of another rate gets its own track (see the header), no rate is converted anywhere;
+  this call carries only the item's own pitch and speed.
+- A WRITE THAT BEGINS ON AN EMPTY TRACK IS THE STARVATION ITSELF: the head has already played everything written to
+  this item, so the track had nothing while the app was not writing to it. How long it was empty, and who was late, is
+  the gap since the previous write returned.
+- Below Android 12 a stream track starts only when its buffer is full and that threshold cannot be set, so a short
+  chunk is filled out with silence to the buffer. The buffer is the platform's minimum now (bufferFrames), so this is
+  the smallest that wait can be; from 12 the track starts on its first burst and nothing is added.
+
+SIXTY-SECOND SLICE (2026-12-26): InAppPlayer.kt: the buffer floor, the stress bound and the starvation record, 148
+comment lines out, 76 in, no code line touched.
+- THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack,
+  because the utterance's SynthesisCallback cannot carry it in order with other engines' chunks - one start() per
+  utterance, one rate, and no "played" signal. Its end is an EVENT: the track's marker at the chunk's last frame,
+  never a clock. THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08): made at once on the synthesis
+  thread and held until the chunk in front ends, as an engine's next chunk is held. STOP IS BY ORDER: stop(order) ends
+  every item up to it, and a chunk the service takes back is dropped and never heard. THREE RULES THE BUFFER DEPENDS
+  ON, all read from AOSP: the buffer is exactly the platform's getMinBufferSize for the rate; the start threshold is
+  set ONCE when the track is made (API 31+), so a short chunk starts as soon as its frames are written; and A VOICE OF
+  ANOTHER RATE GETS ITS OWN TRACK - the setPlaybackRate() path was the shifting, and it is gone (owner, 2026-12-22:
+  "wo sab kuch jo low-high kar raha tha, wo hata hi do"). The AOSP version list, the 8,192-sample first chunk, the
+  below-API-31 silence and why this track can never be a FAST track: CODE_NOTES, "the sound of an in-app voice".
+  ==========================================================================
+- THE SOUND A CHUNK IS AHEAD BY IS KEPT HERE, AND IT HAS TO BE BOUNDED (2026-12-22). The synthesis thread makes a
+  chunk's pieces far faster than they are heard -- a phone makes a second of speech in a fraction of a second -- and
+  every piece not yet written to the track is a ShortArray in `waiting`. One chunk is one language's run of text, so a
+  long article is ONE chunk: measured in tools/verify/playerstress, 3,000 pieces (18.5 minutes of speech, 47 MB of
+  PCM) were all held in RAM before this bound, in the process a screen reader depends on. A chunk queued ahead (held)
+  is the same: all of its sound is made at once. So a producer that runs past the bound waits for the player to drain
+  (play), and at most MAX_WAIT_MILLIS for it: a chunk that never plays (never let play, never cancelled) cannot wedge
+  the synthesis thread, it only lets the queue past the bound one piece every MAX_WAIT_MILLIS. 1,048,576 samples is 47
+  s of speech at 22,050 Hz, 2 MB.
+- THE BUFFER FLOOR IS ONE NUMBER, AND IT IS BEING STEPPED DOWN (owner, 2026-12-23: "buffer ke saath kuch tareeka hoga,
+  dhang se dekho", and on the measurement: "try it, then we'll see"). It was the literal `rate / 10`; it is named here
+  so a step is one number and a review of a step is one line. WHAT IS MEASURED SO FAR (emulator, API 30 and API 34,
+  the 32-line sweep, run 51241511550): at 100 ms every line reported underruns +0 and starved 0 windows, 0 ms - the
+  track never ran dry at this size, so this floor is not what starves it. That is emulator evidence, not a phone's:
+  the value that lands is the one the owner tests on his own device, and the rule stands that no glitch is bought with
+  a smaller buffer. 44 IS THE LANDED VALUE, AND IT IS THE SMALLEST NUMBER ANY SUPPORTED PLATFORM ACCEPTS (owner,
+  2026-12-23). Measured, not picked: every Android level the app supports was asked its own getMinBufferSize at 16
+  kHz, one utterance each (tools/ci/platform-min.sh, twelve levels): API 24, 25, 26, 28, 29 -> 48 ms (776 frames; 29
+  gives 774) API 30, 31, 32, 33     -> 44 ms (716 frames; 33 gives 712) API 34, 35, 36         -> 91.5 ms (1464
+  frames) At 44 the floor stops being ours on the images that accept it and becomes the platform's everywhere else,
+  because bufferFrames takes maxOf(platform, floor). 48 would only be a smaller arbitrary number; 44 is the one with a
+  reason. WHAT IT BUYS, STATED PLAINLY SO NOBODY OVERREADS IT LATER: 4 ms on API 30 to 33. Nothing on 24 to 29,
+  nothing on 34 and up - and on Android 14 and 15 the platform's own 91.5 ms stands whatever this constant says, so
+  the buffer cannot be the reason for lag on those phones. The descent was clean at every step on API 30 (91.5, 80,
+  64, 48, 44: all 32 lines, underruns +0, starved 0 windows, 0 ms), which is what makes 44 safe rather than merely
+  small.
+- A piece of the item's sound, 16-bit mono at `rate`. Called by the synthesis thread, which waits here while the
+  player holds its bound (STRESS, at the top): the piece is never dropped, only its making is slowed to the speed it
+  is heard.
+- Counted from HERE, not when the play thread gets to it: until then the piece is a message holding its ShortArray in
+  the play thread's queue, which grows exactly as `waiting` does -- a chunk's whole sound, while the play thread is
+  busy in a blocking write.
+- The same entries by item (STRESS, at the top): a piece finds its own entry in one step and a take-back drops it in
+  one. A search for each made a burst of n chunks cost n^2 (measured, tools/verify/playerstress: 0.4 us a piece at 250
+  entries, 3.1 us at 2,000 before this).
+- Items whose playback failed (their error already told): the rest of their sound, still coming from the synthesis
+  thread, is not played -- it would start the chunk again from the middle, under its retry on another engine. Each
+  leaves at its end() or fail(), the synthesis thread's last word on it.
+- WHO IS LATE, IN ONE PLACE (2026-12-23; owner: "buffer ke saath kuch tareeka hoga, dhang se dekho"). Two buffer sizes
+  were measured on the same boot and both ran dry identically, so the size is not the variable: the question is who
+  does not write in time. Three things answer it and they only answer together, so one record per chunk holds all
+  three: - the producer's gaps: when each piece of sound arrived from the synthesis thread, and how many gaps were
+  longer than the track's own buffer; - the writer's own blocking: how long AudioTrack.write took, because a writer
+  stuck inside a write is a writer not feeding the track; - the track's own underrun count, sampled at every write,
+  with the moment it rose. A STARVATION WINDOW is where they meet: a write that begins after the track has already
+  played everything written to it. The track was empty, and the two numbers that say why are the producer gap before
+  that write (the producer was late) and the time spent inside the previous write (the writer was). Nothing here
+  changes what is played or when; it is one log line per chunk.
+- THE RATE IS THE VOICE'S, AND A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (see the header). No setPlaybackRate, no
+  conversion, nothing to get wrong: the track the samples are written to was created at the rate they were made at.
+- ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22: "Android ka buffer size aur encoding ... taki latency bahut
+  kam aaye"). PERFORMANCE_MODE_ LOW_LATENCY is API 26: the framework then picks the mixer's low-latency path when the
+  rate allows one and sizes the track's own buffer small, and the buffer asked for above is what it may not exceed.
+  The encoding is the one Android plays natively and the only one a TTS callback can carry: 16-bit PCM, mono. It
+  changes no sample and no rate.
+- WHAT THE PLATFORM'S OWN MINIMUM IS ON THIS DEVICE (owner, 2026-12-23: he tests the buffer on his own phone). This is
+  the one number an emulator cannot answer for him: bufferFrames takes maxOf(min / 2, floor), so a phone whose minimum
+  is below the floor plays the floor and a phone whose minimum is above it plays its own, and only this line says
+  which happened. Once per track, at INFO, in the log he can send.
+- THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22: "buffer bahut problem hota hai" ... "jitna
+  chhota ho sake"). It was AOSP's minimum raised to 100 ms "so one late write does not underrun"; on a phone that 100
+  ms is what the owner hears as lag, and it is also the floor a short chunk was padded up to. The track now takes
+  exactly what getMinBufferSize asks for at this rate, mono 16-bit -- the smallest buffer the platform itself will
+  play without underrunning. A rate it refuses answers < 0, and only then does the old 100 ms stand, so a device that
+  cannot answer still speaks.
+- THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track takes the larger of the
+  platform's own minimum and the floor: a phone whose minimum is already bigger than the floor is unaffected by it,
+  and the emulator's 91.5 ms minimum becomes the floor. The floor was 100 ms because an earlier measurement showed
+  both sizes running dry on the same boot; the run of 2026-12-23 showed neither running dry at 100 ms, so the number
+  is being stepped down against the same criterion - underruns +0 and starved 0 windows on both API levels - and the
+  owner tests the value that lands on his own phone.
+- THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner, 2026-12-22: a one-word label took 840 ms to be
+  heard). Below Android 12 the start threshold is the whole buffer and cannot be set; from 12 it can, so it is set
+  once, at creation, to the smaller of 10 ms and the buffer -- the lowest that still leaves the mixer a burst to work
+  with. Nothing raises it again: begin() used to put it back to the whole buffer for the next chunk, which is the wait
+  this removes.
+- THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY
+  DOES, read at main and measured on this class by tools/verify/audioemit (2026-12-22): the rate a track plays at is
+  its own sample rate, which setPlaybackRate sets and which a PlaybackParams write does NOT touch -- AudioTrack never
+  reads PlaybackParams' sample rate, it resamples by adjustSampleRate(mSampleRate, pitch). Since the track is created
+  at the voice's rate and a voice of another rate gets its own track (see the header), no rate is converted anywhere;
+  this call carries only the item's own pitch and speed.
+- A WRITE THAT BEGINS ON AN EMPTY TRACK IS THE STARVATION ITSELF: the head has already played everything written to
+  this item, so the track had nothing while the app was not writing to it. How long it was empty, and who was late, is
+  the gap since the previous write returned.
+- Below Android 12 a stream track starts only when its buffer is full and that threshold cannot be set, so a short
+  chunk is filled out with silence to the buffer. The buffer is the platform's minimum now (bufferFrames), so this is
+  the smallest that wait can be; from 12 the track starts on its first burst and nothing is added.
