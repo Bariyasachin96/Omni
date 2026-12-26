@@ -1660,3 +1660,31 @@ ELEVENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 75 comment lines out
   because the voices are NATIVE, not Java, and the measurement above shows native running at about the PSS figure.
   Every hold line prints the reading and both figures it came from, so a 4 GB phone holding two voices and an 8 GB
   phone holding four are both explained by the log. It closes nothing and refuses nothing.
+
+TWELFTH SLICE (2026-12-26): the header banner of `PiperEngine.kt`, 44 comment lines out, 14 in, no code line
+touched. It is the file's own statement of what the engine is, so the whole of it is kept here:
+- A PIPER VOICE SPEAKING (owner, 2026-11-25: "inbuild hi Rakhna Hai"). TEXT TO SOUND, as Piper itself does it -
+  OHF-Voice/piper1-gpl's phonemize_espeak.py, phoneme_ids.py and voice.py, read in piper-tts 1.8.0: (1) eSpeak NG
+  gives the text's IPA phonemes clause by clause, each with its terminator and whether it ends a sentence
+  (piper_bridge.c); (2) every "(xx)" language-switch flag is removed, the terminator appended (and a space after
+  , : ;), and the string split into code points after NFD, a sentence end closing a sentence, the voice's vowel
+  clusters joined back; (3) each sentence becomes ids: ^ _ then each phoneme's ids followed by _, then $ (a phoneme
+  the voice does not know is skipped); (4) the model runs on them (ONNX Runtime): input, input_lengths, scales =
+  [noise_scale, length_scale, noise_w] from the voice's config, and sid for a voice with several speakers; (5) the
+  sound is scaled to its own peak, clipped, and made 16-bit.
+- ONE difference, on the owner's word: the sentences of a chunk are not read one by one but JOINED, as Piper's
+  training joins them (see pieces). DELIBERATELY NOT TAKEN from Piper: [[ phonemes ]] blocks in the text (a screen
+  reader's text is text: wiki markup would be read as phonemes), and Arabic's diacritizer (another model; Arabic
+  reads without it).
+- THE SOUND IS PLAYED HERE, AND IT HAS TO BE: by the in-app player (InAppPlayer.kt, which says why), its end an
+  EVENT - the track's marker at the chunk's last frame, no clock. TWO THREADS: "EasyVoicePiper" turns text into
+  sound (and loads voices), and the player's "EasyVoicePiperPlay" writes the sound and receives the marker, so a
+  long chunk's next piece is made while this one plays.
+- STOP is by ORDER: every request carries the utterance's order (rising, also across service instances), and
+  stop(order) ends every request up to it - a running inference is told to terminate, the track is paused and
+  flushed - while a newer utterance's request is left alone.
+- ONE SPEAK PIPELINE (owner, 2026-12-08: "speak wala Jo system Hai vah Ek Hi Jagah ka use Karen"): the service hands
+  Piper the NEXT chunk while the one in front of it is still heard, as it hands an engine its next chunk with
+  QUEUE_ADD - `held`: made at once, in order, on the synthesis thread, and kept by the player until the service lets
+  it play (startHeld). The chunk is the real next request, made from its own text by Piper's own steps; a chunk the
+  service takes back (cancel) is dropped, its inference ended.
