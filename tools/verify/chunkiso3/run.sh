@@ -36,18 +36,28 @@ assert a in iso; iso = iso.replace(a, "Sdk.INT >= 36")
 assert "Locale.of(language, country, variant)" in iso
 iso = iso.replace("Locale.of(language, country, variant)", "jvmLocale(language, country, variant)")
 n = iso.index("fun localeOf(")
+import re as _re
 SHIM = ("import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
         "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n")
-# THE OBJECT THE LIFTED CODE NAMES (2026-12-25, run 51662627143). This slices IsoCodes.kt from fun localeOf( to the end,
-# which deliberately drops the `object IsoCodes {` wrapper so the functions are top-level here. That held while nothing
-# referred to the object by name; since foldChinese moved inside it, the lifted TextChunk calls IsoCodes.foldChinese(...)
-# and there was no IsoCodes in this file at all - "Check.kt:38:12: unresolved reference 'IsoCodes'". So the one member the
-# lifted code names is carried in an object of the same name, as the app writes it, and the slice is left alone.
-import re as _re
-_fold = _re.search(r"(?m)^    fun foldChinese\(.*$", iso)
-assert _fold, "IsoCodes.foldChinese is gone from the app - this harness must be told what replaced it"
-ISO_OBJECT = "object IsoCodes {\n" + _fold.group(0) + "\n}\n"
-open(out, "w", encoding="utf-8").write(SHIM + ISO_OBJECT + chunk +
+# THE OBJECT THE LIFTED CODE NAMES (2026-12-26, run 51889000435). This slices IsoCodes.kt from fun localeOf( to
+# the end, which deliberately drops the `object IsoCodes {` wrapper so the functions are top-level here. The
+# slice still NAMES the object: the lifted iso3OfCodeUncached calls IsoCodes.toIso3(base). Carrying only the one
+# member the lifted code happened to name broke twice - foldChinese (2026-12-25, run 51662627143) and then
+# toIso3 (2026-12-26, "Check.kt:58:67: unresolved reference 'toIso3'"), each time as a harness red that named
+# the app's function rather than the harness's guess. So the WHOLE object is carried, verbatim and by its own
+# braces, and no member is picked by hand: a member added to it tomorrow is there without this file changing.
+# UnicodeTables IS THE SECOND NAME THE CARRIED OBJECT NEEDS: the foldChinese-side code inside IsoCodes reads
+# UnicodeTables.SCRIPT_LANGUAGES (IsoCodes.kt:67). It is generated data with no Android in it, so the whole file
+# is carried the same way, package line stripped, rather than a hand-picked table.
+_uni = open(src + "/UnicodeTables.kt", encoding="utf-8").read()
+assert "internal object UnicodeTables" in _uni, "UnicodeTables is gone from the app - this harness must be told what replaced it"
+_uni = _re.sub(r"(?m)^package .*$\n", "", _uni, count=1)
+_obj_start = iso.index("object IsoCodes {")
+_obj_end = iso.index("\n}\n", _obj_start) + 3
+ISO_OBJECT = iso[_obj_start:_obj_end]
+assert "fun toIso3(" in ISO_OBJECT and "fun foldChinese(" in ISO_OBJECT, \
+    "the carried IsoCodes object lost a member the lifted code names"
+open(out, "w", encoding="utf-8").write(SHIM + _uni + "\n" + ISO_OBJECT + chunk +
     iso[n:] + "\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
