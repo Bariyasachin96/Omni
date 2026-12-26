@@ -2470,3 +2470,34 @@ FORTIETH SLICE (2026-12-26): the header of `AudioFocus.kt`, 55 comment lines out
 - THE THREAD. Every listener call arrives on the MAIN thread. The API 26+ callback is posted to the Handler this
   object gives it, and the legacy one (Android 7) arrives on a binder thread, so onFocusChange moves every event to
   the main looper itself - where both sounds live (a MediaPlayer, and a Compose screen's state).
+
+FORTY-FIRST SLICE (2026-12-26): the header of `EvActivity.kt`, 51 comment lines out, 21 in, no code line touched.
+- EVERY Compose screen extends this, so the window behaves the SAME on every Android the app installs on. targetSdk
+  is 37, and from Android 15 (API 35) the system draws every app edge to edge whether it is asked to or not, and
+  ignores android:statusBarColor and android:navigationBarColor; below API 35 it does not. Without this class the app
+  therefore had two different window shapes - edge to edge on new phones, inset by the DecorView on older ones - and
+  only one of them ever exercised the padding in EasyVoiceTheme. `enableEdgeToEdge()` is androidx's own API for
+  declaring it, so there is one shape, one code path, and the same first frame everywhere.
+- THE BARS FOLLOW THE SYSTEM AGAIN (owner, 2026-09-22). This has flipped THREE times, and the correct answer is
+  decided entirely by whether the app follows the system, by nothing else: before 2026-09-08 the app was always dark,
+  so dark(...) was correct and auto() a bug; from 2026-09-08 it followed the system, so auto() was correct and
+  dark(...) a bug; from 2026-09-17 it was always BLACK, so dark(...) was correct again; from 2026-09-22 it follows the
+  system, so auto() is correct again. Read that before flipping it a fourth time.
+- The mechanism, read from EdgeToEdge.kt in the pinned activity 1.13.0 rather than recalled: the bare
+  `enableEdgeToEdge()` defaults to statusBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT) and
+  navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim), and `auto` decides the ICON colour
+  with (resources.configuration.uiMode and UI_MODE_NIGHT_MASK) == UI_MODE_NIGHT_YES - the SAME predicate
+  `isSystemInDarkTheme()` reads in EasyVoiceTheme. So the bar icons and the page behind them cannot disagree about
+  which mode the phone is in, which is exactly the property that was lost while the app was black in both modes, and
+  exactly why the explicit dark(...) had to go: it pinned LIGHT bar icons, and on a white page in light mode the
+  clock, the battery and the signal meter would have been white on white.
+- THE SCRIMS ARE androidx's OWN and that matters now that the page can be pale. DefaultLightScrim exists precisely
+  for light content sitting behind a translucent navigation bar; stating TRANSPARENT by hand, as the always-black
+  version did, would remove it on the one scheme that needs it. Both scrim arguments are used only on API 28 and
+  below in any case.
+- The bare call is therefore not a shortcut - it is the only form that states "this app follows the system", and
+  every value in it is androidx's. The padding that keeps content out of those bars is NOT here: it is one line in
+  EasyVoiceTheme, which every screen also goes through.
+- ABSTRACT, because it is never a screen of its own (lint Registered, 2026-10-08): an open class extending an Activity
+  looks to lint like an activity the manifest forgot, and abstract is the language's way of saying "only the
+  subclasses are started".

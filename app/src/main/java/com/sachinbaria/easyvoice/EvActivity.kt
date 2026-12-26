@@ -4,57 +4,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 
-// EVERY Compose screen in this app extends this, and it exists so that the
-// window behaves the SAME on every Android the app installs on.
+// EVERY Compose screen extends this, so the window behaves the SAME on every Android the app installs on.
+// targetSdk is 37: from Android 15 (API 35) the system draws every app edge to edge whether it is asked to or
+// not and ignores android:statusBarColor and android:navigationBarColor, and below API 35 it does not - so
+// without this the app had two window shapes and only one of them exercised EasyVoiceTheme's padding.
+// enableEdgeToEdge() is androidx's own API for declaring it: one shape, one code path, the same first frame.
 //
-// targetSdk is 37, and from Android 15 (API 35) the system draws every app edge
-// to edge whether it is asked to or not, and ignores android:statusBarColor and
-// android:navigationBarColor. Below API 35 it does not. Without this class the
-// app therefore had two different window shapes -- edge to edge on new phones,
-// inset by the DecorView on older ones -- and only one of them ever exercised
-// the padding in EasyVoiceTheme. `enableEdgeToEdge()` is androidx's own API for
-// declaring it, so there is one shape, one code path, and the same first frame
-// everywhere.
+// THE BARS FOLLOW THE SYSTEM AGAIN (owner, 2026-09-22). This has flipped THREE times, and the answer is decided
+// entirely by whether the app follows the system: always dark (before 09-08) -> dark() correct; follows system
+// (09-08) -> auto() correct; always BLACK (09-17) -> dark() correct; follows system (09-22) -> auto() correct.
+// READ THAT BEFORE FLIPPING IT A FOURTH TIME.
+// The bare call is the only form that says "this app follows the system", and every value in it is androidx's:
+// auto() decides the icon colour with the same predicate isSystemInDarkTheme() reads, so the bar icons and the
+// page behind them cannot disagree - the explicit dark() pinned LIGHT icons, which on a white page in light mode
+// would have been white on white. DefaultLightScrim is kept for the same reason: it exists for light content
+// behind a translucent bar, and it is used only on API 28 and below.
 //
-// THE BARS FOLLOW THE SYSTEM AGAIN (owner, 2026-09-22). This has now flipped
-// THREE times, so read why before flipping it a fourth -- the correct answer is
-// decided entirely by whether the app follows the system, and by nothing else:
+// The padding that keeps content out of those bars is NOT here - one line in EasyVoiceTheme, which every screen
+// also goes through. The full history and the scrim account: CODE_NOTES, "one window shape".
 //
-//   before 2026-09-08  app always dark    -> dark(...) correct, auto() a bug
-//   2026-09-08         app follows system -> auto() correct, dark(...) a bug
-//   2026-09-17         app always BLACK   -> dark(...) correct again
-//   2026-09-22         app follows system -> auto() correct again
-//
-// The mechanism, read from EdgeToEdge.kt in the pinned activity 1.13.0 rather
-// than recalled. The bare `enableEdgeToEdge()` defaults to
-//     statusBarStyle     = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT)
-//     navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim)
-// and `auto` decides the ICON colour with
-//     (resources.configuration.uiMode and UI_MODE_NIGHT_MASK) == UI_MODE_NIGHT_YES
-// which is the SAME predicate `isSystemInDarkTheme()` reads in EasyVoiceTheme.
-// So the bar icons and the page behind them cannot disagree about which mode
-// the phone is in -- which is exactly the property that was lost while the app
-// was black in both modes, and exactly why the explicit dark(...) had to go:
-// it pinned LIGHT bar icons, and on a white page in light mode the clock, the
-// battery and the signal meter would have been white on white.
-//
-// THE SCRIMS ARE androidx's OWN and that matters now that the page can be pale.
-// `DefaultLightScrim` exists precisely for light content sitting behind a
-// translucent navigation bar; stating TRANSPARENT by hand, as the always-black
-// version did, would remove it on the one scheme that needs it. Both scrim
-// arguments are used only on API 28 and below in any case.
-//
-// The bare call is therefore not a shortcut -- it is the only form that states
-// "this app follows the system", and every value in it is androidx's.
-//
-// The padding that keeps content out of those bars is NOT here -- it is one
-// line in EasyVoiceTheme, which every screen also goes through. Read the note
-// there for why one place is enough.
-//
-// ABSTRACT, because it is never a screen of its own (lint Registered,
-// 2026-10-08): an open class extending an Activity looks to lint like an
-// activity the manifest forgot, and abstract is the language's way of saying
-// "only the subclasses are started".
+// ABSTRACT, because it is never a screen of its own (lint Registered, 2026-10-08): an open class extending an
+// Activity looks to lint like an activity the manifest forgot.
 abstract class EvActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
