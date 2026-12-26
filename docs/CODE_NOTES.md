@@ -2743,3 +2743,1102 @@ CLOSED THEM.
   language, so every utterance ends on "engine index out of range" or "Language is not supported" before anything
   can be measured. That is the parked fresh-install default-language item, and it comes before any further work on
   the stop path.
+
+FIFTY-FIRST SLICE (2026-12-26): the top of `PiperVoices.kt` - the header, the catalogue's shape and the voice model,
+97 comment lines out, 36 in, no code line touched.
+- THE INBUILT PIPER VOICES (owner, 2026-11-25: "inbuild hi Rakhna Hai ... ek hi app Mein Sab Kuchh"). THE CATALOGUE
+  SHIPS WITH THE APP (2026-12-23): one asset, piper/voices.json, built from the fp16 manifest - every voice we host as
+  a weight-only float16 file, with the size and sha256 of both files a download fetches. Nothing about the list is read
+  from the network. A voice is two files named after its key (the model and its config, unchanged as Piper published
+  it); its recording is the publisher's own, and the catalogue says where. ON THE PHONE it is files/piper/voices/<key>/,
+  with voice.json written LAST so an unfinished download is never used.
+- ENGINE IS NOT A PACKAGE - this app's id plus ".piper", a name and nothing more - and that is the point: no
+  TextToSpeech client may ever be built for it, because AOSP's initTts falls back to the DEFAULT engine, which is Easy
+  Voice itself. It appears only in the voice rows, and the service speaks it itself. It is derived from
+  BuildConfig.APPLICATION_ID (2026-12-23) rather than typed out: typed by hand it would survive an applicationId change
+  and leave every language set up on Piper pointing at a name the code no longer writes. The exact string must not
+  change - it is stored in users' settings as a language's engine - and PiperVoicesTest pins it.
+- THE CATALOGUE IS OURS (owner, 2026-12-23: "the catalogue should not keep the old one, why would we; we keep ours").
+  tools/verify/voicecatalogue/make.py builds it from tools/verify/ttslatency/fp16-manifest.json: every voice we host as
+  a weight-only float16 file in huggingface.co/sachinbaria/easyvoice, with the size and sha256 of both files a download
+  fetches. The old rhasspy catalogue, the third party's collection and the four voices that were pinned here in the
+  source are all gone with it. A voice's key (language_COUNTRY-name-quality) is still the name it is known by
+  everywhere else - its folder, its row, its variant.
+- WHAT AN ENTRY OF OURS ADDS to rhasspy's own shape: the folder its files are in (easyvoice_base), and its recording
+  (easyvoice_preview), kept in the entry so a downloaded voice's marker still knows them. A voice's files' base when
+  its entry carries none is LEGACY_SOURCE - rhasspy's - which is what a marker written before 2026-11-25 carries.
+- THE PHONEME TYPES (read in each voice's .onnx.json, 2026-11-25, and re-read 2026-12-23 against Piper's own
+  phonemizers). Piper has eSpeak NG ("espeak") and codepoints ("text"), and, since piper1-gpl 1.7, one frontend per
+  language for the languages eSpeak cannot read: "japanese" (OpenJTalk, phonemize_japanese.py), "thai" (TLTK,
+  phonemize_thai.py), "pinyin" (g2pW, phonemize_chinese.py) and "hebrew" (Nakdimon then Hebrew to IPA,
+  phonemize_hebrew.py). This app has eSpeak NG, Lithuanian's one substitution (PiperEngine.phonemize) and, since
+  2026-12-23, pinyin (Pinyin.kt, pinyin4j for the readings). A voice whose config names one of the remaining three -
+  Japanese, Thai, Hebrew - is not offered; a download also reads the config itself, before the model is fetched, for a
+  voice added to the catalogue later.
+- LITHUANIAN IS NOT ONE OF THEM. Piper's Lithuanian phonemizer keeps eSpeak NG as its phoneme source - "espeak-ng's
+  Lithuanian voice produces good phonemes", it says, and it moves the stress mark and swaps eSpeak's ʂ for s. With that
+  one swap (PiperEngine.phonemize, where the phonemes are made) the two Lithuanian voices speak: measured on the host
+  2026-12-23, eSpeak NG at the pinned commit phonemising "Sveiki, kaip šiandien sekasi?" into lt_LT-ingute-medium's own
+  ids and the model reading those ids gives back "Sveiki, kaip šiandien sekasi?" word for word. What is still eSpeak's
+  own is the pitch accent of about half the words; Piper's dictionary for that is a later step.
+- A FILE'S HASH is whatever its source publishes: MD5 (the two catalogs), SHA-256 (a single voice's model) or git's
+  blob SHA-1 (a single voice's small config, which covers a header and then the content).
+- A VOICE OF SEVERAL SPEAKERS carries each speaker's name and id in its speaker_id_map, by id. Empty for a voice of one
+  speaker.
+- THE RECORDING'S SCHEME TEST IS THE PLATFORM'S (2026-12-24). startsWith("http") accepted "httpfoo" and "http://" as
+  addresses alike; toUri().scheme asks what the string actually is, and only https is an address here. Anything else is
+  a path beside the model, which is what a marker written before 2026-12-23 carries.
+- A FILE'S ADDRESS (url). A path can hold letters outside ASCII (Portuguese's "tugão"), and URL sends a path as it is
+  given: each part is percent-encoded. Uri.Builder DOES THE JOINING AND THE ENCODING (2026-12-23): appendPath encodes a
+  segment exactly as Uri.encode did, and it puts the "/" between segments itself - the hand-written split +
+  joinToString + encode was rebuilding what the platform's own builder builds. It also keeps the base's scheme, host
+  and path apart instead of adding two strings, so a base with a trailing slash or a query cannot run a path together
+  with it. toUri(), NOT Uri.parse (2026-12-23): it is the same conversion - androidx's KTX extension calls Uri.parse and
+  returns what it returns - and it is the documented call for a String, which is what lint asks for when
+  app/build.gradle.kts sets warningsAsErrors.
+- LOCALES. "hi_IN" -> hi_IN. Norwegian's voices are Bokmål (their eSpeak voice is "nb"), so they join Bokmål's row, as
+  Norwegian text does (IsoCodes: no -> nob); Filipino's ("tl_PH") join Filipino's row, "fil", as Android's voices and
+  detected Filipino text do (IsoCodes: tl -> fil).
+- THE CATALOGUE AS READ (parseCatalog): one entry per voice, each saying where its files are and which recording is its
+  own. There is no second source to fall back to and no base to impose: an entry of ours carries both.
+- A KEY IS A PLAIN NAME (plainName). A voice's key is its folder on the phone, and Delete removes a voice's folder
+  whole: a key with a path separator, NUL, "." or ".." - or "#", which splits a variant (keyOf) - makes the entry
+  unusable. Every real key passes ("pt_PT-tugão-medium" included).
+
+FIFTY-SECOND SLICE (2026-12-26): the phone side of `PiperVoices.kt` - the catalogue read, the voice's files on disk
+and the test sentence, 63 comment lines out, 35 in, no code line touched.
+- THE CATALOGUE IS READ ONCE, FROM THE APK. There is nothing to fetch and nothing to save, so the list answers on a
+  phone that has never been online; the only way it fails is an asset this build did not ship, which catalogFailed
+  says rather than showing an empty list as if the app had no voices. Downloads and the catalogue read run on a
+  process-wide scope, not a screen's: a voice keeps downloading when the screen is turned or left.
+- A SPLIT VOICE (PiperSplit): its two halves and split.json, written last, saying the halves were checked
+  (PiperEngine.splitVoice). SplitInfo carries the loudest raw sample of the check - where the voice's streamed level
+  starts - and whether the latent is float16. A split made by another version is not used, and a voice whose split
+  failed this version's check is not tried again (SPLIT_VERSION).
+- OPENED ONCE PER BUILD: a whole model this build's ONNX Runtime has opened is not asked again until the build
+  changes (PiperEngine.checkOpens).
+- THE TEXT A SPLIT IS CHECKED WITH: Piper's own test sentence for the voice's language, else the language's own name.
+- THE TWO TIMEOUTS, NAMED AND EXPLAINED (J-42, 2026-12-23). They are this app's own numbers, not a platform default,
+  and nothing in the sources publishes a recommendation for them - so they are stated as what they are: a bound that
+  turns a dead connection into a reported failure instead of a download that never finishes. A voice model is tens of
+  megabytes over a mobile link, so the read bound has to survive a long silence on a slow network (30 s) while still
+  being short enough that a stalled socket is retried by the user in the same minute; the connect bound (20 s) is a
+  handshake, which either answers quickly or not at all. Every read is checked for cancellation per 64 KiB, so a long
+  download is never cut by these - only a connection that has stopped.
+- WHAT MAKES A VOICE READABLE (finished): its entry (voice.json, written LAST by a download or a take-back), its
+  config, and the whole model or the two halves it was split into. The list and the clean-up ask the same question.
+- FOLDERS NO VOICE WILL EVER BE READ FROM (2026-12-11), deleted as the service starts
+  (InAppVoices.deleteRemovedFiles): a download the process died in (its config and up to 60 MB of model left behind,
+  with no voice.json), or a folder a split was still writing into while the voice was deleted. Such a folder was
+  listed nowhere - not on the Downloaded voices list, so no Delete could reach it - and was never removed. A voice
+  being downloaded right now is never touched: the decision and the deletion are one step under filesLock, which a
+  download takes to register itself before its first file.
+- THE VOICE A LANGUAGE SPEAKS WITH (resolve): the variant it names when that voice is on the phone; else ("*Default",
+  or a voice deleted since) the first voice of its language and country, then of its language. The scan's voice rows
+  (rows) are one per language and country, "*Default" first and then each voice, as an engine's are.
+- A VOICE OF SEVERAL SPEAKERS (owner, 2026-11-25: "sare voices") is one variant per speaker in the language's list:
+  "<key>#<speaker id>" (a key has no "#"), and the speaker is what the model's sid input is given. speakerOf is the
+  id a variant names, or -1 for the voice's own default.
+- THE RECORDING OF ONE SPEAKER: rhasspy publishes one per speaker (samples/speaker_<id>.mp3), and the catalogue's
+  recording of a voice of several speakers is its first speaker's; the others are that file's name with the speaker's
+  id, which is how the publisher names them. A voice with one recording, or one speaker, plays it as it is.
+- A VOICE'S NAME IN THE VOICE SETUP LIST: "rohan, Medium" instead of "hi_IN-rohan-medium", with the speaker's name
+  after it when the variant names one; any other engine's variant is shown as it is.
+- THE TEST BUTTON'S SENTENCE: Piper's own test sentences (its repository's etc/test_sentences/<language>.txt, the
+  first sentence of each), shipped as the asset piper/test_sentences.tsv - the engine's own sample, as every other
+  engine's Test reads its own (EngineSample). "" when there is none. Looked up by family, then by language, with
+  Bokmål ("nb") answered by Norwegian's "no".
+
+FIFTY-THIRD SLICE (2026-12-26): the download's start in `PiperVoices.kt` - the state it records, the transport it
+chooses, and what a failure says, 144 comment lines out, 72 in, no code line touched.
+- WHAT THE MAPS CARRY. Progress is bytes received of the total, and whether every byte is here and the voice is being
+  made ready to speak (its open check and, on a phone that never had it, eSpeak NG's data), which the screen says.
+  `system` means the system downloader has it, so this map carries no percentage of its own: the app's notification
+  reads the downloader's row while it runs, and the screen's row says "Downloading" rather than a second number that
+  could disagree with it. failures is the last failure of a voice, as a string resource, until it is tried again.
+- WHICH HALF OF THE SETUP FAILED (2026-12-24). piper_failed_setup is one sentence for six different things - a file that
+  never arrived, one that arrived as the wrong bytes, a compiler that refused, a dictionary that compiled into something
+  else, the build's own manifest, eSpeak NG itself - and the screen is right to say the same thing to a person about
+  all of them. setupFailures is the record for everything that is not a person: a test says which half failed instead
+  of "could not be set up", and nothing is written to a log to get it (PiperEngine.SetupFailure names each code).
+- WHY A DOWNLOAD ENDED, AS A VALUE (2026-12-24, run 51619355590). On API 24 the voice download ended with NEITHER
+  outcome: no failure recorded, never installed, and the test waited out its own twenty minutes with nothing to read -
+  the same silence as build 1238, in a place the failures map does not cover. So the state the download path is
+  actually in is written down as it goes, and the three ways it can end without a voice are told apart:
+  DOWNLOAD_NO_CALLBACK (the downloader never called us at all - what API 24 looked like from the outside),
+  DOWNLOAD_TERMINAL_STATUS (a row ended in a status that was not success) and DOWNLOAD_QUERY_EMPTY (a query that
+  answered no row for our ids). The last two are different defects - the downloader gave up on the download, or it
+  forgot it - and this is the only place that can say which one happened. Nothing here is logged; the test reads it.
+- WHICH TRANSPORT A DOWNLOAD WENT TO (2026-12-24). "No state recorded" says the path never got as far as listening, and
+  that is two different defects: the downloader never took the voice (so the in-place fetch ran, and stalled), or the
+  download was never begun at all. DOWNLOAD_STARTING, DOWNLOAD_CLAIMED, DOWNLOAD_INPLACE and DOWNLOAD_WATCHING say
+  which, and they are written at the points the transport is chosen rather than inside a branch that was reached - a
+  value written inside a branch can only describe branches that were reached, which is the blindness being removed.
+- ONE DOWNLOAD OF A VOICE AT A TIME, UNTIL IT HAS ENDED (2026-12-16). "A job that is still active" was the wrong test,
+  because a cancelled download lives on until its read returns - and on a stalled network a second download of the same
+  voice could then finish and be deleted by the first one's finally. A voice's job is now in the map from before it runs
+  until its own finally removes it, and Cancel closes the connection.
+- THE DOWNLOAD GOES THROUGH THE SYSTEM'S OWN DOWNLOADER (2026-12-24): it resumes, retries and finishes with our process
+  dead. Its notification is NOT used - the owner's tap opened the phone's Downloads screen listing every voice - so both
+  requests are VISIBILITY_HIDDEN and Easy Voice posts its own. Files land in staging and reach voices/<key>/ only once
+  size and hash are the published ones. THE IN-PLACE FETCH IS NOT DEAD CODE: it serves a phone with no external files
+  directory and a phone that cannot give twice the voice's size. MOBILE DATA IS ASKED, NOT REFUSED.
+- THE CLAIM. A second tap while a download is in flight does nothing, and there is no window between the check and the
+  take because taps arrive on the main thread. A claim left over from an earlier attempt in this process returns here
+  and records DOWNLOAD_CLAIMED rather than nothing at all - one of the two silent returns this field exists to name,
+  the other being the system route's DOWNLOAD_WATCHING. The claim is released wherever the download ends, whichever way
+  it ends, and given back when nothing was enqueued and nothing was started, or the voice could never be tried again in
+  this process.
+- NO NETWORK, SAID AT ONCE (2026-12-24). Without it the first thing the app learns about being offline is the connect
+  timeout, and it then says "Check the internet connection" - after making a blind user wait for an answer the platform
+  could have given before the first byte. It is asked BEFORE the folder exists, so a download that never started leaves
+  nothing behind for the clean-up to find.
+- THE CONFIG FIRST: it is small, and it says whether the voice can be spoken here at all, before 60 MB are fetched for
+  nothing.
+- CANCEL, AND WHY THE SOCKET IS CLOSED. The job is cancelled first, then the connection: a fetch that registers its
+  connection after the cancel read finds the job cancelled when it checks, right after registering; one that registered
+  before is closed. The read's IOException is then the Cancel, not a failed download (if (!isActive) return). Android's
+  HttpURLConnection is OkHttp's, whose disconnect() closes the raw socket (HttpEngine.cancel -> StreamAllocation.cancel
+  -> RealConnection.cancel: "Close the raw socket so we don't end up doing synchronous I/O", read in AOSP
+  external/okhttp), so a read blocked on it fails at once. It is done off the caller's thread - Cancel is a tap on the
+  main thread, and an implementation may wait in disconnect (the desktop JDK's waits for the read) - and the connection
+  closed is the one read here, never a later download's.
+- ROOM FOR THE VOICE, ASKED BEFORE IT IS FETCHED (2026-12-16). A phone without the space downloaded for minutes and
+  failed at the end with "The download failed. Check the internet connection" - the wrong advice, so a blind user tried
+  again and again. Android's own pre-flight check is StorageManager's getAllocatableBytes (API 26: "best used as a
+  pre-flight check, such as deciding if there is enough space to store an entire music album before you allocate
+  space", read in AOSP), which counts the cache the system may clear, and allocateBytes, which clears it ("will cause
+  the system to delete any cached files necessary to satisfy your request"). Below API 26, and when the volume cannot
+  answer, the file system's usable space; no answer at all is no verdict, and the download goes on to meet the disk
+  itself (noSpace).
+- WHAT WENT WRONG, AS THREE DIFFERENT THINGS (2026-12-24). Every failure that was not damage or a full disk said "Check
+  the internet connection" - a 404 from the host, a body the network cut in half, and a phone with no network at all
+  included - so a blind user was told to check a connection that was fine, or to try again on one that was not there.
+  Each carries its own line now (failureKey: damaged, status, partway, storage, network), and the offline one is decided
+  before anything is fetched (online).
+- WHETHER THE PHONE CAN REACH THE INTERNET (2026-12-24). ConnectivityManager answers with the network Android would use,
+  and its capabilities say whether that network is validated: a Wi-Fi with no route, or a captive portal's sign-in page,
+  is not online, and NET_CAPABILITY_VALIDATED is the platform's own answer to "does traffic actually leave this phone".
+  No service and no network object is no verdict, so the download goes on to meet the network itself - the same rule
+  roomFor follows for storage. The answer is pure, so the harness holds every case.
+- A WRITE THAT FAILED FOR WANT OF SPACE: ENOSPC, wherever it is in the causes (Android's FileOutputStream throws an
+  IOException caused by ErrnoException).
+- DELETE ANSWERS THE CALLER (2026-12-24). The voice is unloaded first and its folder is deleted after any split of it in
+  flight (PiperEngine.forget) - a split still writing its halves into the folder being deleted left tens of megabytes
+  behind it - and the delete can fail, because the folder may not come off the phone. It used to answer nothing, so the
+  screen said "Deleted" before either was known.
+- THE METERED ASK. A request over 5 MB is asked about on a metered connection before it is made: setAllowedOverMetered
+  (false) alone holds a request until Wi-Fi, which is not the same as asking, and a yes turns the flag back on for that
+  request. The flag ("metered-asked", beside the other state this class keeps in root()) is set only after the ask, so a
+  yes is not asked about twice and a no sets nothing - the next tap asks again, and nothing was used.
+- BEST-EFFORT WORK. An Exception is swallowed, because the caller re-reads the state this tried to write (a marker, one
+  voice's completion) and a failure costs a retry later, nothing else. A CancellationException is NOT swallowed: it is
+  how a coroutine is told to stop, and swallowing it is a coroutine that keeps working after it was told to stop.
+  runCatching was wrong here for exactly that reason - it catches Throwable - so the net is written out.
+
+FIFTY-FOURTH SLICE (2026-12-26): the downloader half of `PiperVoices.kt` - the rows it reads, the one finishing pass
+and the app's own notification, 119 comment lines out, 63 in, no code line touched.
+- A VOICE'S IDENTITY IN THE DOWNLOADER IS ITS TWO URLS, NOT AN ID. enqueue() returns an id, but a process death between
+  the call and writing the id down loses it for good, and the catalogue in the APK already carries both URLs. So no
+  request state is persisted at all: a finished download is found by asking the downloader for the row whose
+  COLUMN_URI is this voice's own URL, and the file is read through ContentResolver.openInputStream on COLUMN_LOCAL_URI.
+  DO NOT "SIMPLIFY" THAT BACK TO COLUMN_LOCAL_FILENAME: that column is deprecated at API 24, and it is the wrong
+  question - a row's file can be a content:// the downloader owns rather than a path, so a filename is either empty or
+  a path that stops being readable.
+- downloaderRows, NOT rows. This class already has rows(ctx), the scan's voice rows (EngineFinder.ScanVoice), which
+  callers outside this file use, and Kotlin does not disambiguate two functions on their return type, so the
+  downloader's own row scan gets its own name. A downloader this process cannot read has no rows to offer, which the
+  caller reads as "nothing finished", and the staged folder is left alone. A row that is still going, or waiting for a
+  network, owns whatever is on disk and is left alone.
+- THE ONE PLACE A DOWNLOAD IS FINISHED, and it runs on every process start: the androidx.startup initializer calls it
+  (LangStore.SettingsPreload), so a phone where Easy Voice is not the default engine - no service, no screen - still
+  installs a voice whose download finished while nothing of ours was running. The voices screen calls it too, which is
+  only a shortcut for the open app. A staged folder is resolved from the downloader's own rows, never from a record of
+  ours: both files must have a finished row behind them (promote, then the same finishInstall the coroutine fetch ends
+  in); a folder with a live row is left alone; a folder with no finished row behind it is deleted, because it cannot be
+  checked against anything.
+- ONE AT A TIME, AND NOTHING DROPPED. A completion, a resume and a process start can arrive together, and two passes
+  over the same staged files would promote the same voice twice. A call that finds a pass running is NOT dropped: its
+  snapshot of the downloader's rows may predate whatever just happened, so the running pass is asked to go once more
+  when it ends (reconcileAgain). That is why this is a repeat, not a longer lock - the second pass reads the rows again,
+  and the event is never lost. An event that arrives as the last pass is ending is run at once, not lost in the gap.
+- NOTHING OBSERVED COMPLETION (2026-12-24, build 1238). The downloader finished both files in three seconds and the app
+  said nothing for twenty minutes: reconcile ran only at process start and on the voices screen's create, so a download
+  that finished while the screen was open was found by nothing, and no failure was recorded either. The app now listens
+  while it has something to listen for: a receiver registered when a voice is enqueued (or when a pass finds one still
+  running), filtered to this app's own download ids, and removed as soon as the downloader has nothing of ours in
+  flight - a receiver that outlives what it waits for is a leak with a battery cost. Registered at RUNTIME, not in the
+  manifest, and that is the point: a manifest receiver for this broadcast would be created for the system's every
+  download, in every process, whether or not this app is waiting for anything. A process killed mid-download is still
+  covered without any receiver: the next process start's reconcile reads the rows by URL and finishes the voice with no
+  broadcast at all, and a pass that finds a download still running registers for it.
+- ONE PAIR OF REQUESTS PER VOICE AT A TIME (owner, 2026-12-24). download() had no in-flight guard, so a second tap while
+  the first was still going called start() again and enqueued a SECOND pair - two notifications, and the model's tens of
+  megabytes fetched twice, on mobile data. A screen reader user tapping twice is ordinary, not an edge case. The claim
+  is taken once per voice and released wherever the download ends, whichever way it ends, which is the same shape as
+  reconcile's guard: a claim held for exactly as long as the work.
+- THE APP'S OWN NOTIFICATION (2026-12-24). The owner's complaint: while a voice downloaded, the only progress outside
+  the voices screen was the system downloader's notification, whose tap opened the phone's Downloads screen and listed
+  the voice there as if Easy Voice had saved a file into the user's Downloads folder. Nothing of ours was ever in that
+  folder - the destination is app-specific staging (VoiceStaging) - but the notification is what a person sees. Both
+  requests are hidden now and this is the notification: Easy Voice's own, on Easy Voice's own channel, one per voice,
+  whose tap opens Easy Voice (VoiceDownloadNotice draws it; this file decides it).
+- IT IS DRAWN FROM downloadsFlow AND NOWHERE ELSE. That map is already the one answer to "is this voice downloading, and
+  how far", which the screen draws from, so the notification cannot disagree with the screen. A voice leaves that map
+  on the last line of every way a download can end - installed, failed, cancelled, refused before it began - so a
+  notification is cancelled by exactly one rule: its voice is no longer in the map. That is why the cancel cannot be
+  forgotten on a path: there is no path here that cancels anything.
+- THE LABEL AND THE START. The voice in words, the same words the list and the screen use ("Hindi, India, rohan,
+  Medium"), recorded wherever a Voice is in hand, because a pass that resumes a download this process never started can
+  run before the catalogue is on catalogFlow. The notice machinery starts from the two ways a download can begin
+  (start) and from reconcile, once per process on this class's own scope; the first call clears what a killed process
+  left in the shade, because a notification outlives the process that posted it and the next process cannot know which
+  keys those were.
+- A REAL NUMBER, NOT A SPINNER. DownloadManager keeps the count on its own row and broadcasts nothing while bytes
+  arrive, so it is asked - once a second, only while a system download is in the map, and the ticker stops with the last
+  one. Two requests are two rows, so the bytes are the sum of both. A downloader that will not answer is a number not
+  shown, never a download that stopped. The percentage is rounded the way the screen rounds it, so the notification and
+  the row say the same number rather than two numbers a few points apart.
+- THE COMPLETION RECEIVER. It is registered EXPORTED because DownloadManager - a different process - sends the
+  broadcast, and it is a protected broadcast, so only the system can send it. Only this app's own ids count: a download
+  the user started elsewhere is not ours to reconcile. One file of a voice is not the voice - reconcile reads both rows
+  and finishes it only when both are there. A process that started mid-download has no record of the ids, so a pass
+  that finds rows still running registers for them. If no receiver can be registered, the download still finishes: the
+  screen's resume and the next process start both reconcile, so the voice still installs.
+- THE CATALOGUE FOR A PROCESS NO SCREEN HAS RUN IN (the initializer): the asset itself, read where its answer is needed
+  rather than put on a flow and waited for.
+
+FIFTY-FIFTH SLICE (2026-12-26): the rest of `PiperVoices.kt` - the system route's finish, the retry, the request, the
+install and the sherpa take-back, 101 comment lines out, 67 in, no code line touched.
+- THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24). A download that was running before this
+  process started is still in the downloader, but our map knew nothing about it, so the voices screen offered Download
+  for a voice that was already arriving - and a tap there enqueued a second pair. The entry in downloadsFlow is what the
+  screen reads for "downloading", so it is set when a pass finds a live row, and the claim is taken with it, so the
+  guard covers the same window.
+- NOTHING FINISHED IS SAID, NOT SILENT. A folder with no finished row behind it is deleted and the failure is recorded;
+  silence here is what a person read as "still downloading" for twenty minutes on build 1238. WHY, BEFORE IT IS CLEANED
+  UP (2026-12-24): a query that answered no row for our ids is a different fault from a row that ended in a terminal
+  status which was not success - the downloader forgot the download, or it gave up on it.
+- THE ROW ENDS HERE TOO (2026-12-24). A failed install returned without clearing the map entry, so a voice sat at
+  "preparing" until the process restarted, and with a claim taken it would never be retryable at all. The failure
+  itself is already on failuresFlow.
+- A DOWNLOADED FILE THAT DOES NOT MATCH IS DOWNLOADED ONCE MORE. The downloader retries a dropped connection by itself,
+  but it cannot verify bytes: a file whose size or hash is not the published one is deleted here, its row removed, and
+  the request made again - once, so a source that serves a bad file is not hammered. The second failure is reported as
+  a damaged download, and the retry is the same download carrying on, so the claim stays taken.
+- THE REQUEST AND ITS VISIBILITY. The title and the description are what a row of the downloader's own bookkeeping says
+  and what the notification WOULD say: the voice in words ("Hindi, India, rohan, Medium") and its size, no words of our
+  own. BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24): visibility is the
+  downloader's notification and its entry in the phone's Downloads list, and nothing else - the bytes arrive, the row is
+  finished and the local URI resolves exactly as before, which the API 34 engine run proves, where the config's request
+  is hidden and both of the voice's rows finished SUCCESSFUL (build 1240's accessibility job). What it takes away is the
+  announcement that opened Downloads instead of Easy Voice, and the list that made every voice look like a file in the
+  user's Downloads folder, where none of them are, because the destination is app-specific storage.
+- THE FALLBACK IS NOT DEAD CODE. enqueue() answers false when there is no external files directory or not twice the
+  voice's size free (the download is promoted by a copy across volumes, so the staged file and the promoted one exist
+  together), and the caller then fetches in place, which needs the space once. That fallback must not be deleted later.
+- FROM "EVERY BYTE IS HERE" TO "INSTALLED": the same steps whichever transport brought the bytes, so a voice installed
+  either way ends in the same state, and the marker is written last - only after the language's eSpeak data is on the
+  phone. Whether ONNX Runtime can open the model at all is asked first, because a voice it refuses is not installed to
+  fail at every word; opening it takes up to a second and asks nothing of the job, so a Cancel pressed meanwhile is
+  honoured before the voice is marked installed.
+- ESPEAK NG'S DATA for the voice's language, without which a voice of eSpeak phonemes cannot speak. Its language file
+  and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is never said of a voice
+  that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language, because eSpeak speaks an
+  English word inside another language only while English's dictionary is there. When it fails, the screen gets the
+  same one sentence and the record gets the half that failed, with the number where there is one ("COMPILE:8";
+  PiperEngine.Setup.label()).
+- FETCH. One file, into "<name>.part", its size and hash checked against its source's, then renamed into place. The
+  platform's DigestInputStream feeds the digest as the bytes pass (2026-12-11; a digest.update of our own did it in this
+  loop), and the loop itself stays because it honours Cancel and reports the progress. FEWER BYTES THAN PUBLISHED IS
+  THE CONNECTION (2026-12-16): the body ended early - the network dropped it - and "The downloaded file was damaged"
+  sent the user looking at the file instead of the connection; more bytes than published, or the right size with the
+  wrong hash, is a damaged file.
+- HASHES. A file's hash is whatever its source publishes: MD5 (the two catalogs), SHA-256 (a single voice's model) or
+  git's blob SHA-1 (a single voice's small config), which covers a header and then the content. hexDigest: the
+  platform's DigestInputStream feeds the digest, Kotlin's copyTo reads the file through it into Okio's blackhole, and
+  Okio's ByteString writes the hex (2026-12-11: a read loop and "%02x".format of our own did both).
+- THE SHERPA-ONNX TAKE-BACK (2026-12-02). That build kept a Piper voice in files/sherpa/voices/<key>/: the model, its
+  config and voice.json as here, and two things of its own - tokens.txt, and sherpa-onnx's metadata APPENDED to the
+  model file (protobuf entries after the model's own bytes). So the first size_bytes of its model are the published
+  model unchanged: each such voice is taken back - the model cut to its published size, it and the config checked by
+  their published hashes exactly as a download is, then moved here with its entry - and is split for streaming at the
+  service's start like any voice not yet split. A sherpa-onnx model of its own (its entry has a "sherpa" plan), a voice
+  already here, or a file that does not check is left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
+  A DATED MIGRATION (J-42, 2026-12-23): it is not a feature and it has an end - retire it in the first build cut after
+  2027-03-23 (three months from the decision), by which time every installation that could hold those folders has
+  updated twice. The evidence for retiring it is the debug line below: if nothing has been adopted for months, the code
+  is dead and the folders it reads are gone; if something is still adopted, the date moves with the reason written here
+  rather than silently.
+- changed(): the voices on the phone changed - read them again, and put them in the language list
+  (EngineFinder.inAppVoicesChanged).
+
+FIFTY-SIXTH SLICE (2026-12-26): the settings load and the write queue in LangStore.kt, 153 comment lines out, 60 in,
+no code line touched.
+- A VOICE WHOSE DOWNLOAD FINISHED IS INSTALLED HERE, not by a screen or the service (2026-12-24): this runs on every
+  process start, whichever component started it, so a phone where Easy Voice is not the engine -- no bind, no service,
+  no screen -- still installs it. Cheap when there is nothing staged: one directory listing. PiperVoices.reconcile
+  does the rest on its own thread.
+- The three fields the detector's language sets are built from. Writing any of them moves LangStore.listVersion, so
+  the per-utterance push can tell "nothing changed" without walking the list (owner, 2026-10-01). A setter rather than
+  a bump at each call site: the list is edited from the UI, the scan and the loaders, and a site that forgot would
+  leave the detector on old sets. Only while the entry IS in LangStore.languages (`attached`). A rebuild fills a fresh
+  list -- disabled from prefs, the engine from the stored voice -- before replaceAll swaps it in, and those writes
+  bumped the version on every screen resume although replaceAll then found the content identical; replaceAll alone
+  decides for an entry it brings in.
+- THE SETTINGS AS THEY ARE NOW: DataStore's own snapshot (data.first()). The first call in a process reads the file;
+  after that DataStore answers from memory. The app reads its settings once into the statics and the screens read on
+  open, so this is never per utterance. A READ THAT FAILS IS HANDLED EXACTLY THE WAY THE LIBRARY SAYS, and nothing
+  more. The DataStore guide: "DataStore reads data from a file, IOExceptions are thrown when an error occurs while
+  reading data. You can handle these by using the catch() Flow operator ... and emitting emptyPreferences()" -- any
+  other exception is rethrown. Without it the exception came out of this call, and the service's onCreate reads here
+  first, so one failed read was a TTS service that could not start. (The read is not repeated: the guide does not, and
+  the next process reads the file afresh.) AND WHILE IT RUNS ON DEFAULTS IT WRITES NOTHING (`readFailed`). The statics
+  were loaded from those defaults; persisting them -- every onPause does -- would put defaults over the user's real
+  settings the moment the file can be read again. So a process that once could not read keeps its hands off the file;
+  the next process reads it afresh.
+- READ AHEAD, OFF THE MAIN THREAD (2026-10-08): the guide's own advice for code that reads DataStore synchronously --
+  start the read early and asynchronously, so the blocking read later is answered from memory. SettingsPreload (an
+  androidx.startup Initializer) calls this as the process starts, before the TTS service's onCreate or the first
+  screen, so opening the file and loading DataStore's and protobuf's classes overlap with the rest of the start
+  instead of waiting on the main thread. A failure here is ignored: the synchronous read that follows meets it again
+  and handles it as above. THE SAVED SCAN COMES BACK WITH IT (owner, 2026-11-19: "Ram mein le jaane layak"): the last
+  scan's result -- engines, voice rows and every engine's voices -- is read from the same file here, off the main
+  thread (EngineFinder.readMemory), and applied on the main thread (EngineFinder.applyMemory), so the screens and the
+  speaking path have it before anything reads an engine. See ScanMemory, and ensureLoaded for the screen that opens
+  before the apply has run.
+- THE ANNOUNCEMENTS CHANNEL, BEFORE THE FIRST ANNOUNCEMENT (2026-12-24): on this same background thread, so a process
+  start pays nothing for it, and so the channel is in system Settings from the first run rather than from the
+  developer's first message. See Announcements.ensureChannel.
+- THE DOWNLOAD CHANNEL, FOR THE SAME REASON (2026-12-24): a voice's progress is announced on Easy Voice's own channel
+  now, not the downloader's (see VoiceDownloadNotice), and a channel first created by a notification keeps whatever
+  importance it was first created with. Made here, on the same background thread, so it is in the phone's Settings
+  before the first download.
+- THE ONE MOVE, IN THE ORDER IT HAS TO HAPPEN (2026-12-25). A phone that ran an earlier build has the scan inside the
+  settings file. Read it there, write it to the scan's own file, and only THEN remove it from the settings file: the
+  removal is the one write that still pays the whole ~49 KB, and doing it before the copy lands would lose the scan
+  outright. It is a plain suspend function over two DataStores so tools/verify/scanblob can drive this exact body
+  against two real files. A DOWNGRADE FINDS NOTHING and rescans on first start: a slower first open, and the engine's
+  default voice until the scan lands. Accepted, and written here so it is not rediscovered.
+- The scan's result as ScanMemory writes it; queued like every write, and WRITTEN ON THE QUEUE (owner, 2026-11-20: "jo
+  bhi item mili hai sabhi fix kar do"): the whole scan as JSON -- every voice of every engine, ~49 KB for 550 voices
+  -- and its comparison with the last text saved were built on the main thread at every scan. `build` runs on the
+  queue's own thread and answers the text to save, or null for "nothing changed".
+- EVERY WRITE GOES THROUGH ONE QUEUE, so the file sees them in the order the app made them (DataStore's edit {} is
+  atomic per call; the queue orders the calls). write() waits for its edit to reach the disk -- the screens' onPause
+  and the scan, where the next thing may be the process going away; writeLater() does not -- the speaking path and a
+  switch tap. A failed write is logged, never thrown into the caller.
+- A WRITE THAT WILL NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-24). The refusal is right - a process that could not
+  read the settings file must not overwrite it - but it was silent to the person: the screen had already moved the
+  switch and the write was dropped, so the change was heard to take and was gone after a restart. Once per process,
+  because every later tap is refused for the same reason.
+- E0() reads language_0 upward and stops at the FIRST empty key. There is no cap and no tolerance for a gap, and three
+  things that were here instead are gone, because none of them is AutoTTS's and two were doing real damage: while
+  (index < 64)   -- a device with more than 64 scanned languages lost every one past the 64th. The service reads this
+  list, so engineFor, n.n() and the detect sets all missed them, and the next persistLanguages wrote the truncated
+  list back. emptyRun < 8         -- reading past the terminator to tolerate a gap that persistLanguages never leaves.
+  When the list SHRANK the stale keys of the longer one were still there, and this read them back in. two "keep the
+  previous state" early returns -- e0 always clears and replaces, even with nothing parsed.
+- THE ONE WAY THE LIST IS EVER REPLACED (2026-09-10): the list is BUILT outside the monitor and only the swap is
+  inside it, so `languages` stays the leaf lock every order recorded in this project depends on; a bare
+  clear()+addAll() tore the readers' walk with IndexOutOfBoundsException inside a binder call. Why, and AutoTTS's
+  shape: docs/CODE_NOTES.md, "the lock on the language list".
+- ONLY WHEN WHAT THE VERSION GUARDS ACTUALLY CHANGED (owner, 2026-10-01). Every screen resume rebuilds the list from
+  the same scan, and bumping anyway threw away the service's detect sets and its onGetVoices list for nothing.
+  Everything keyed on the version is derived from iso3, the engine package(s) and disabled, in list order -- exactly
+  what sameDerivedContent compares.
+- THE LANGUAGE LIST IS BUILT WHEN WHAT IT IS BUILT FROM CHANGES, NOT PER SCREEN (owner, 2026-11-20). ONE list in
+  memory, filtered by the screens that show fewer; rebuilt only when an input changes (the scan object, the mode, the
+  mode's languages, Google mode's engine, the phone's language), after a WAITING save. The inputs and what the
+  per-screen rebuild cost: CODE_NOTES, "the list is built from its inputs".
+- Nothing to build from yet: no scan has been applied or restored in this process (a screen brought back straight
+  after the process was ended, before the saved scan is read). The list loaded from the stored copy stays, and nothing
+  is written -- a rebuild here would be an empty list saved over the stored one.
+- Told every time, as every rebuild told it: a language selected or disabled since (Languages screen, the
+  configuration menu) changes the detector's hints, and they reach the native core only here (s0(), see
+  pushLanguageSets). An unchanged set of hints costs no call. The scan's own rebuild is told here too, which is
+  AutoTTS's shape (it pushes in the same block as its post-scan rebuild, NewSettingsActivity:483); the scan therefore
+  no longer pushes a second time after calling this.
+- What the System voice configuration tab and Voice setup show, in list order: the selected languages (Google mode:
+  those the built-in engine speaks); in Dual languages mode the two it reads, English and the dual language. The index
+  a row has here is the `lang_index` Voice setup is opened with. One definition for the labels, the engines and the
+  entries, where three walks used to repeat it. Mode 0 ("none") is not reachable from the screens; it keeps what its
+  enabled-only list gave.
+- THE LANGUAGE LIST, INDEXED IN MEMORY (owner, 2026-11-19: "Ram mein le jaane layak ... application ko aur fast").
+  Every lookup -- a language's engine, locale, variant and sliders, whether a language is available, the voice a load
+  wants -- walked the whole list under its monitor, several times per utterance and two or three times per
+  screen-reader language change. Now each is a map read: the entries of every language code in list order, the first
+  position of every code, and the entries set up on every engine. Built under the same monitor the first time a lookup
+  needs it after the list was replaced (replaceAll drops it) or a code, engine or disabled flag was written
+  (listVersion moves; the version is read BEFORE building, so a write during the build only costs one more build).
+  Every other field -- sliders, locale, variant -- is read from the entry itself, as the walks read it, so an edit is
+  seen at once. Each lookup keeps its own rule (the first entry of the code, or the first with a usable engine);
+  tools/verify/langstore checks every one against the walks it replaced.
+
+FIFTY-SEVENTH SLICE (2026-12-26): the list, the names and the settings loaders in LangStore.kt, 144 comment lines out,
+72 in, no code line touched.
+- THE DISK WRITE HAPPENS OUTSIDE THE LIST MONITOR (owner, 2026-10-01). `languages` is the leaf lock the service's
+  binder and synthesis threads take on every utterance (engineFor, voiceParamsFor, onGetVoices), and edit(commit =
+  true) is a SYNCHRONOUS write to flash. Holding the monitor across it made the next utterance wait for the settings
+  screen's onPause write. The values are copied under the monitor and written after it, in the same order, so the file
+  is byte for byte what it was (tools/verify/persist/run.sh).
+- `later`: a tap or a screen opening, where nothing reads these keys back before the next waiting write -- and every
+  write goes through the one queue, so that write (the screen's onPause, a rebuild's own persist) runs after this one
+  has (owner, 2026-11-11: "language setting mein bhi thodi si speed nahin hai"). A waiting write is a whole-file
+  rewrite and an fsync on the main thread: 2.7 ms median, 8.4 ms p90 for one changed flag on a desktop with the real
+  DataStore 1.3.0 (a phone's flash is slower), on every tick of the Languages list. NO LIST IN THIS PROCESS, NOTHING
+  TO WRITE (2026-12-16). Only the service loads the stored list (loadLanguages) and only a screen with a scan known
+  builds one (ensureList); a process a SCREEN started holds an empty list until then. Writing it made language_0 the
+  terminator: the main screen left while no scan was known yet (no saved scan, the scanning page showing), or a screen
+  brought back straight after the process ended, emptied the stored list, and the next service start had no language
+  at all -- every utterance silent until a scan rebuilt it. Measured by a round-trip test: 20 of 20 such restarts lost
+  all 12 languages; 0 with this guard. The engine and voice lists have had the same guard since 2026-09-23
+  (enginesToWrite).
+- Everything "set up" means for one language, undone: the chosen voice, the variant and the three sliders, in memory
+  AND in prefs. The stored keys have to be removed rather than just blanked, because rebuildFromScan reads them
+  straight back in.
+- SORTED BY THE COLLATOR'S OWN KEYS (owner, 2026-11-19: "manual code likhane ki jarurat nahin hai ... library ke hisab
+  se"). Each name used to be folded by hand first -- NFD, then every combining mark (\p{M}) removed -- and the folds
+  compared with the Collator. A Collator already compares accents and case only where the base letters tie, so for
+  English, French, Spanish, German, Arabic, Japanese and Chinese names the fold changed nothing (measured with ICU4J
+  79.1, the library behind Android's own Collator: 0 of 184 language names moved). Everywhere else it was wrong: \p{M}
+  includes the Indic vowel signs and the virama, so Hindi, Gujarati, Marathi, Bengali, Tamil and Telugu names were
+  sorted as if their matras were not there (117 to 126 of 184 names out of place), and it turned Russian й into и and
+  Swedish ä/ö, Polish ó and Turkish İ into the letters those languages sort them apart from (4 to 26 names each, Urdu
+  too). A CollationKey is the library's own way to compare each name once, which is what the 2026-10-01 fold-once
+  change did by hand; the sort is stable, as before (tools/verify/sortkeys/run.sh).
+- Three-letter code -> the platform's own two-letter code for it (Locale.getISOLanguages), so a language's row has one
+  name whichever engine spelled it: zho -> zh, deu -> de, nob -> nb. A code with no two-letter form (fil, yue, haw
+  ...) is not in it.
+- A LANGUAGE'S AND A COUNTRY'S NAME IN THE PHONE'S LANGUAGE, AS A LIST OR A MENU SHOWS IT (owner, 2026-11-20): ICU's
+  LocaleDisplayNames with CAPITALIZATION_FOR_UI_LIST_OR_MENU over getDisplayLanguage, one per phone language, and
+  libcore's answers for what is not a name. Measured over 305 codes in 906 languages: docs/CODE_NOTES.md, "names as a
+  list shows them".
+- A LANGUAGE'S NAMES, KEPT IN MEMORY PER PHONE LANGUAGE (owner, 2026-11-19: "Ram mein le jaane layak ... application
+  ko aur fast"). What a list needs of a voice's language -- the voice's own display name, its three-letter code, and
+  the name the language's row shows -- depends only on the locale's language subtag and on the phone's language. Every
+  rebuild (each open of the Configuration tab, the Languages screen and Voice setup) and every scan asked the locale
+  data for them again: two display names and a code per language, some 150 languages. Now each subtag is worked out
+  once for the phone's language and kept for the process; when the phone's language changes (it changes every name),
+  the table starts afresh. getDisplayLanguage() names in the DISPLAY category's default locale, so that is the key
+  (tools/verify/rebuild runs under four default locales).
+- ONE ROW PER LANGUAGE (owner, 2026-11-04), keyed by the three-letter code and not by the display name: seenNames,
+  builtIso3 and firstByIso3 below are that decision, and the names come from languageNames once per language. Why one
+  code used to split into several rows, and the per-voice work this removed: docs/CODE_NOTES.md, "one row per
+  language".
+- Default TRUE = start cleared. AutoTTS defaults this to false, so every scanned language arrived ticked and the
+  Languages screen opened with all ~137 boxes checked; the user asked for the opposite. The line below already
+  re-enables whatever the mode actually requires -- autoLang for auto/google, dualLang + "eng" for dual, mixLatin +
+  mixNonLatin for mix/multilingual -- so the default language stays ticked and nothing else does. Only applies where
+  the key has never been written: an install that already has choices saved keeps them. "Clear all" produces
+- WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been set up - the
+  device's own languages, which are the only choice such a phone has made and the only way a client that binds before
+  any screen opens gets served. The second half runs ONCE per phone (the mark below is written with the flags), so a
+  person who later turns every language off keeps them off and nothing is resurrected.
+- 5.7.7.26 wraps every c3.n accessor that walks the language list in synchronized (c) -- eleven methods, all reads and
+  persists. The writes live outside c3.n and stay unguarded there, so they stay unguarded here too. Kotlin monitors
+  are reentrant, so nesting these costs nothing.
+- The three-letter codes of every language whose row is not disabled, in list order: what this engine offers Android
+  (onGetVoices, CheckVoiceData). It took an engine filter and could build "Name (code)" labels; every caller passed
+  neither (owner, 2026-11-20: nothing unused kept).
+- ANSWERED FROM THE FILE WHEN NOTHING IS LOADED YET (2026-11-21, for CheckVoiceData). Android's TTS settings, or any
+  app, may ask which languages Easy Voice speaks in a process where neither the service nor a screen has loaded the
+  list -- and it was told "none". The file is read, not loaded: the list in memory is the service's and the screens'
+  to fill.
+- A QUESTION THAT COULD NOT BE ANSWERED IS NOT AN ANSWER (J-51, 2026-12-23). This used to fall back to mode 0 whenever
+  the engine field was empty, and modeInt is what putMode/persistAll write back to the file -- so one refused
+  package-manager query moved the user off the mode he chose, for good, with nothing said. The field is empty for two
+  reasons and only one of them is an answer: * the query WAS answered and this phone has no other engine
+  (builtInEngineKnown) -- mode 3 has nothing to speak with, and 0 is the mode it has always fallen to; * the query
+  could not be asked at all -- the mode stays 3, because nothing has been learned. attach() asks again on the next
+  screen, on the service's own start and on every package change, and until one answers, an empty built-in engine
+  means "no forced engine": the utterance is spoken with the engine its language loaded, the path Auto takes, rather
+  than not at all.
+- Load the statics ONLY if this process has never loaded them: the guard is autoLang, "" only before anything loaded,
+  so a screen restored into a new process cannot write its defaults over the user's settings, and a live edit is never
+  reloaded over. THE ONE LOAD, FOR EVERYONE (owner, 2026-11-19): every screen and the service come through here, and
+  only the first one reads. Why that field, and the silent wipe it prevents: CODE_NOTES, "the one settings load".
+- A SCREEN BROUGHT BACK STRAIGHT INTO A NEW PROCESS SHOWS WHAT WAS SAVED (2026-12-16, INVARIANTS #53): it waits for
+  this process's scan read and applies it before it builds a list (1), and with no scan at all it names the codes the
+  file holds (2). What each screen showed without this: CODE_NOTES, "a screen in a new process".
+- "Disable advanced language detection" arrives OFF (owner, 2026-09-02: "already by default off hona chahie, hamare
+  mein on rahata hai") -- the `?: false` loadFlags reads it with. This is a DELIBERATE DEPARTURE: AutoTTS's own
+  default is ON (c3/n.java: getBoolean( "disable_advanced_detection", true)). Do not "restore" it to true. What the
+  flag actually gates, read from the native window detector: with it ON, detectWindowOrSpans (detectWindowed) takes
+  the detector's first reliable answer and stops -- no check that the language is one the user enabled, and no
+  script-family fallback. With it OFF, the answer must be in the enabled set, and if it is not, a.e(cp, n.f) resolves
+  the window by its script instead. So ON is the CRUDER path, and it can route a span to a language the user never
+  ticked. BACKUP TTS IS A PER-LANGUAGE SETTING (owner, 2026-10-06: "backup TTS ka option ... voice wali activity ...
+  jahan per ham voice select karte hain ... us language ke liye"). The set of iso3 codes it is on for, kept as one
+  comma-separated key and read into EasyVoiceTtsService.backupLangs, the static every reader uses (the
+  settings-live-in-statics rule). Nothing stored means off for every language.
+
+FIFTY-EIGHTH SLICE (2026-12-26): the rest of LangStore.kt: the per-app keys, the list writers and the one ON path, 170
+comment lines out, 95 in, no code line touched.
+- ANNOUNCEMENTS FROM THE DEVELOPER (owner, 2026-12-16; Announcements.kt). The switch (on by default) is a static like
+  every other setting and is also written at once, because an arriving announcement may start a process that loaded no
+  settings; "applied" is what the topic was last brought to ("on", "off", or "" when nothing was applied yet), "asked"
+  that the notification permission was asked once, "installation" the Firebase installation id.
+- THE NEW DEFAULT HAS TO REACH A PHONE THAT ALREADY HAS A false (2026-12-25, bug 3). putFlags writes show_notification
+  on every persist, so any phone that has ever left a screen holds an explicit false written by the OLD default - and
+  `?: notificationDefaultOn()` never applies to it. On Android 17 that phone runs no foreground service and the
+  inbuilt voices stay silenced until someone finds the switch. The switch now records that the USER chose
+  (NOTIFICATION_CHOSEN_KEY), so a stored false without that marker is the old default rather than a decision, and the
+  new default applies once. A phone whose owner actually turned it off carries the marker and keeps their choice.
+- "Use dedicated engines" is loaded HERE, with every other setting, once per process (2026-12-16). It was read only by
+  the service's voice-list loader, and only when that list was still empty -- so a process a screen started (Easy
+  Voice not the phone's TTS, or the service not started yet) showed the switch OFF on Voice setup, and the first save
+  -- leaving any screen, the scan's publish -- wrote false over the stored true (putVoiceList writes it). A round-trip
+  test lost it in 10 of 20 such restarts; 0 now. AutoTTS reads it in its service only too (AutoTtsService:1421) and
+  carries the same hole.
+- Loaded ONCE per process. Every change goes to the static and the file together (the functions below), so the static
+  is never older than the file; reading the file again -- MainActivity and the service both call here -- could only
+  put an older copy over a newer one, or replace the objects a voice screen is editing.
+- PER-APP VOICE (owner, 2026-11-10): each chosen app keeps its OWN list of languages and each of those its own voice,
+  the same fields the main voice screen sets. While the app is in front, a language set up for it is read with the
+  app's voice; everything else uses the main setup unchanged. THE KEYS, AND NOWHERE ELSE (INVARIANTS #4b):
+  per_app_voice, per_app_list, app_<pkg>_langs, app_<pkg>_<iso3> = "<engine>#<locale>", and its _variant, _speed,
+  _volume, _pitch, _backup. An app or language taken off a list keeps its keys, so ticking it again brings its voices
+  back; only Delete configuration removes them. A LANGUAGE TICKED FOR AN APP STARTS WITH NOTHING OF ITS OWN (owner,
+  2026-11-11): no voice, *Default variant, every slider at 100 - the copy of the main setup is gone from the writer.
+  Its Add language and voice screens are the MAIN ones (owner, 2026-11-10), and a language ticked only for an app is
+  recognised while that app is in front. The three passes and their owners' words: CODE_NOTES, "per-app voice".
+  ========================================================================== One language's voice inside one app.
+  Mutable like LangEntry, because the voice screen moves the sliders live and Test must hear them; @Volatile because
+  the speaking path reads it with no lock.
+- The app's languages, exactly as listed (its own Add language screen). A language new to the app starts with nothing
+  of the app's own (no voice, *Default, sliders at 100); one ticked again gets back what was set for it in this app
+  before -- its keys survive unticking -- never the main setup.
+- What the voice screen set, to the file. Read from the object the static holds NOW, so it is always the one the
+  speaking path reads. `later`: queued, not waited for -- the speaking path's Backup TTS writes this way, as
+  setUpAlternative writes the main setup.
+- An app and everything set up for it, gone: off the list, and every key it has -- its language list and the voice of
+  every language it ever had, ticked now or not. Matched by those exact shapes, so another app whose package merely
+  starts the same way ("com.x" and "com.x_y") is untouched. THE SHAPES ARE A LIST, ONE LINE EACH (2026-12-23). The
+  first one-voice-per-app design's six keys (app_<pkg>_engine, _locale, _variant, _speed, _volume, _pitch) were
+  retired on 2026-11-10 and are no longer matched: nothing has written them since, and an install that still holds
+  them keeps three unused strings rather than losing a setting it can reach. A new shape is one line here. "[a-z]{3}"
+  is the language code as the settings key it: three letters, which is what every stored row and every engine uses
+  (IsoCodes.toIso3). A key whose code is any other length is not one this app wrote.
+- NO SCAN IN THIS PROCESS, NOTHING TO WRITE (2026-09-23). lastScanEngines is filled only by a finished scan, and four
+  screens persist in onPause without scanning -- Voice setup, Mode settings and Languages when Android restores the
+  process straight onto them, and the main screen when it is left before its scan ends. Writing then put "end" at
+  engine_0 and handed the running service an EMPTY engine list, so the next service start bound only the device
+  language's engine and every other engine -- Google on the owner's phone -- was never bound again. persistVoiceList
+  has always had this guard; this is the same one.
+- ONE READER FOR A LIST STORED AS NUMBERED KEYS (2026-12-23). The engine list and the voice list are stored the way
+  AutoTTS stored them - engine_0..n-1 with engine_n = "end", voice_0..n-1 with voice_n = "" - and four places parsed
+  that shape by hand: two for the engines (the service's startup list and EngineFinder's "everything we know"), two
+  for the voices (the service's list and the scan's keep-the-failed-engine's-voices step). Each had its own stop rule,
+  none had a bound, and one wrapped the loop in a catch that could only ever hide a mistake. This is the one parser.
+  It stops on a missing key or on the terminator (an empty value stops it too, so the voice list needs no separate
+  rule), and it never reads past `limit` entries, so a corrupt or hand-edited file cannot make a startup path loop.
+  The stored shape itself does not change: the keys are shared with every saved installation.
+- ONE COMMIT FOR ALL ROWS (owner, 2026-10-01). This was one synchronous disk write PER ROW -- dozens on a language
+  with many voices, on the main thread, on every Previous/Next. The only read below (the language's own key) happens
+  at index 0, before any write, so collecting the puts and committing once leaves the same file. THE STORED COPY IS
+  READ ONLY FOR THAT QUESTION, AND ONLY WHEN NO VOICE WAS PICKED (owner, 2026-11-20): a pick writes the key whatever
+  is stored, so the read is skipped then.
+- THE LANGUAGE'S OWN KEY IS WRITTEN ONLY ON A CHOICE (2026-09-23). This ran on every persist -- every onPause, every
+  Previous/Next -- so merely opening Voice setup wrote whatever row happened to be first over the configuration: in
+  Google mode the rows are Google's alone, so a language set up on any other engine was rewritten to Google; with
+  Google unread, the other way round. Now it is written when the user picked a voice here, or when nothing was stored
+  yet (the first-use default AutoTTS relies on). The order weight (the row's key -> its index) is still written every
+  time; it only sorts the list.
+- What the screens hold, to the file, in one write -- WITHOUT Voice setup's rows, and so with no read of the stored
+  copy. VOICE SETUP'S ROWS ARE WRITTEN BY VOICE SETUP ALONE (owner, 2026-11-20: "prasist all yah Baki Kyon Rakha").
+  currentVoiceRows describes the language last open on that screen and stays in memory after the screen is gone, and
+  this function used to write them on every call -- leaving the main screen, Languages and Mode settings, and the
+  scan's publish. So that language's voice was written again over any change made since: a "Delete configuration" made
+  after visiting the language came back at the next start (nothing stored -> the first-use default wrote row 0 again),
+  and, after a pick, a move by Invert TTS or by the scan (an uninstalled engine) was put back. The stored copy was
+  read on every call only for that rows' question. tools/verify/persist/run.sh, "after a visit".
+- ONE COMMIT, NOT SEVEN (owner, 2026-10-01). Every onPause, and every Previous/Next on Voice setup, made seven
+  synchronous disk writes on the main thread, one per part. The parts write disjoint keys in the same order into one
+  editor, and the one read among them (putVoiceRows's own key) is of a key none of the parts before it writes -- so
+  the file is the one the seven commits left (tools/verify/persist/run.sh).
+- QUEUED, NOT WAITED FOR (owner, 2026-11-20). Memory is the truth since the settings are read once per process; this
+  is its copy on disk. Every leave of four screens and every Previous/Next on Voice setup used to stand the main
+  thread still until the file was written (measured with DataStore 1.3.0: 1.0-1.5 ms with nothing changed, ~2.4 ms
+  with one value). The queue is one write at a time and in order, so nothing that reads the stored copy afterwards
+  (ensureList's rebuild, the scan's) reads it before this has landed. Stated: a process killed within milliseconds of
+  leaving a screen can lose that last change; the file itself is never torn (DataStore writes a temporary file and
+  renames it).
+- A content-equal list keeps the OBJECT the service already holds (owner, 2026-10-01). The service caches its parsed
+  voice list by identity (voiceEntries), so handing it a fresh but equal ArrayList on every onPause made the next
+  language switch re-split hundreds of entries.
+- ONE PLACE THAT TURNS A LANGUAGE BACK ON (2026-12-24). "A language is off" had TWO carriers: `disabled`, which the
+  Languages screen and the Home screen write, and the "Disable" sentinel in `enginePkg`, which the voice setup
+  screen's Disable row writes (VoiceRows). Every path that turned a language ON cleared `disabled` and nothing else -
+  so a language switched off from that row and then switched on anywhere else kept enginePkg = "Disable", and every
+  consumer returns early on that string (EasyVoiceTtsService 132, 1908, 4015, 4831), so it never spoke again. One
+  fact, one place: every ON path calls this, so a fourth ON path added later cannot forget the sentinel, which is the
+  failure mode that produced the bug.
+- The engine of a language: the FIRST entry with that code -- "Disable" when it is disabled -- or "" when there is
+  none; the built-in engine in Google mode. The header and the answer are logged; the walk that also logged every
+  language before the match is gone with the walk.
+- The three one-at-a-time slider accessors that stood here (speedFor, volumeFor, pitchFor) are gone (2026-12-25):
+  nothing called them, and voiceParamsFor below is the only reader of the sliders -- one lock for all three.
+  onIsLanguageAvailable / onIsValidVoiceName's question: an entry with that code that is not disabled.
+- What one language load needs, under ONE lock (owner, 2026-10-06: "double double ... ek hi bar mein"): available  =
+  isAvailable(raw) rawEngine  = engineFor(raw, modeInt) locale / engine / variant = voiceTargetFor(lang, modeInt)
+  `raw` is the code as the caller passed it, `lang` its iso3; they are usually the same string.
+- The voice a language loads with. Each part keeps its own rule: the engine is the FIRST entry with that iso3
+  ("Disable" if it is disabled), while locale and variant come from the first entry that also has a usable engine.
+  Order: locale, engine, variant.
+
+FIFTY-NINTH SLICE (2026-12-26): AudioFocus.kt: the focus this app takes for its own sounds, 86 comment lines out, 48
+in, no code line touched.
+- THE AUDIO FOCUS THIS APP TAKES FOR THE SOUND IT MAKES ITSELF (owner, 2026-12-22: a proper engine takes focus, ducks,
+  stops when a call or another app takes the audio, and resumes afterwards.) THE TTS PATH ASKS FOR NOTHING and the
+  2026-10-15 decision stands: the reader takes focus for the speech it asks for (TalkBack: GAIN_TRANSIENT_MAY_DUCK),
+  so a request of ours would take the audio from the reader we speak for - and AutoTTS's permanent GAIN silenced the
+  user's music. THIS FILE IS FOR the two sounds that are this APP's own: the voice sample on "Download Piper voices"
+  (a MediaPlayer of the publisher's recording) and the Test sentence, asked of our own engine. A focus LOSS is a
+  MESSAGE, and an app that never asked never gets one. GAIN_TRANSIENT_MAY_DUCK, deliberately: short sounds, and our
+  own speech has to stay audible - whatever is playing ducks and comes back, and the reader is never asked to give up
+  its speech. A refused request is not fatal. GAIN -> full volume, a paused sound resumes; CAN_DUCK -> lower our
+  volume (a sample does, a sentence does not: quiet speech is unusable speech); LOSS_TRANSIENT -> stop; LOSS -> end.
+  Every event moves to the main looper in onFocusChange, where both sounds live. The whole account: CODE_NOTES, "the
+  focus this app takes".
+- A sound the app plays itself, as the two listeners below see it. The activities implement it over a MediaPlayer and
+  over their Test client; the harness implements it over a recorder.
+- THE OUTPUT LEFT (headphones out, a Bluetooth speaker gone): the platform's ACTION_AUDIO_BECOMING_NOISY. A sample is
+  an audition, not something to keep playing into a room that can now hear it, so it ENDS rather than pausing -- there
+  is nothing to resume into -- and end() is the ending that also puts the screen's button back.
+- A SENTENCE THIS APP SAYS ITSELF (the Test on the voice screen). Speech is left at full volume when another app
+  ducks; a transient loss stops it and it is said again FROM ITS START when the audio comes back, because a TTS client
+  cannot resume mid-utterance and a half sentence is worse than none. `inFront` is the screen's own answer to "is this
+  still the screen the user is on" -- a sentence is never said into another screen.
+- Handed to the client (from the Test button, just before speak()). A new press also drops a sentence an interruption
+  cut: the user asked for this one now. It counts as being said FROM HERE, not from the client's onStart: this app's
+  own engine deliberately never starts the utterance's callback (see EasyVoiceTtsService.finishCallback), so onStart
+  is not a signal that can be relied on -- onDone is, and it arrives when the sound has actually played.
+- The API 26+ request lives in its own class, so that no AudioFocusRequest type is touched on Android 7:
+  AudioFocusRequest is API 26, and the crash of 2026-09-10 was exactly this class, built bare in the service's
+  onCreate. The request is a DESCRIPTION, not a grant: it is made once and asked for again as it is.
+- Asks for the audio and answers whether it was granted. False -- refused, delayed, or no AudioManager -- still means
+  the request stands: a delayed one is granted later, and the answer is delivered to the listener.
+  AUDIOFOCUS_REQUEST_DELAYED LEAVES NOTHING WAITING TO BE STARTED, on purpose. The sound is not held back for the
+  answer (a refused or delayed request still plays: see the note above), so when the GAIN that follows arrives there
+  is nothing paused or cut to resume -- the listener's onUnduck finds nothing to do, which is the correct answer
+  rather than a gap.
+- CAN_DUCK is answered by the listener itself (a sample lowers its own volume, speech does not), so it is asked for
+  rather than replaced by a pause the framework would have to undo for us.
+- Android 7 and older (minSdk 24): the legacy request, whose listener arrives on a binder thread -- onFocusChange
+  moves it to the main one. ITS STREAM IS STREAM_MUSIC, AND THAT IS NOT A SLIP. The legacy API takes a stream type and
+  nothing else, and the stream an accessibility sound belongs to (STREAM_ACCESSIBILITY) is API 26 -- the same level as
+  the request above. So on 24/25 the request is CLASSIFIED as media while the sound itself still plays with the
+  accessibility attributes, which is what decides its route and its volume; the stream here only says how the request
+  is treated in the focus stack, and there is no other value that could say it better.
+- Gives the audio back. Called when the sound ends, and never left to the process: a request that outlives its sound
+  keeps the next app's music ducked for as long as we live -- the AutoTTS defect in miniature.
+- THE ATTRIBUTES OF THE SPEECH THIS APP MAKES ITSELF. The same pair the service builds for its own playback
+  (EasyVoiceTtsService.accessibilitySpeech), so the Test sentence and a voice sample are routed exactly like the
+  screen reader's own speech: the phone speaker while Bluetooth carries media (PhoneSpeakerRoute), the wired headset
+  when one is plugged in, and Bluetooth only when nothing else asks for a device. Media attributes put both on the
+  MEDIA route instead, which is a different device from the reader's voice on exactly the phone the owner described --
+  Bluetooth speakers carrying the music while the screen reader talks on the phone. It also keeps the volume keys
+  where the user left them: accessibility speech follows STREAM_ACCESSIBILITY, the level they set for their screen
+  reader, rather than STREAM_MUSIC.
+
+SIXTIETH SLICE (2026-12-26): PiperText.kt: the text a Piper voice is handed before eSpeak, 73 comment lines out, 39
+in, no code line touched.
+- THE TEXT A PIPER VOICE IS HANDED, BEFORE eSPEAK NG SEES IT (owner, 2026-12-22: "Hindi aur English theek se bole";
+  "wherever a library already does the job, use it instead of hand-written code"). A Piper voice reads eSpeak NG's
+  phonemes and no engine comes after it to repair anything, so what eSpeak gets wrong here is heard. Three defects
+  measured on the real path (tools/verify/speechtext prints the IPA): 1. an ABBREVIATION's full stop ended the
+  sentence ("No. 5" -> "no" + stop + "five"). NO library expands abbreviations for speech, so the table below is ours
+  and stays ours. 2. a numeric date was read as the word "slash", English words inside a Hindi sentence -
+  android.icu's DateFormatSymbols in the VOICE's locale gives its own month names, the platform Calendar checks the
+  date. 3. "₹" was silent and eSpeak's Hindi decimal wrong: the amount is android.icu's NumberFormat; रुपये and दशमलव
+  are in no library, so here. KOTLIN, NOT THE NATIVE CORE: ICU4C is not in the NDK's public API, so the platform's
+  locale data is reachable only from Kotlin. NOT REWRITTEN, because eSpeak reads it right and the harness keeps a
+  case: "$500", "12.5" in English, "10:30", "1,00,000", "%", the danda. PROVEN BY PiperTextTest.kt on an emulator in
+  CI, and by tools/verify/speechtext, which asserts the RAW text gets those cases wrong. The measurements and the
+  removed tables: CODE_NOTES, "the text before eSpeak".
+  ==========================================================================
+- One abbreviation and what it is read as. `needs` is how the next word has to look for the entry to apply, so "no."
+  at the end of a sentence stays a word and "No. 5" becomes a number.
+- Devanagari first: the owner's language, and the one where a stem is not a word of its own, so an abbreviation read
+  as a stem is never a near miss. "कि." alone is the common word "that", which is why the multi-part forms are matched
+  whole ("कि.मी.") rather than stem by stem.
+- Dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy: the same separator twice, a four-digit year, and no digit or letter glued to
+  either end ("3/4" is a fraction, "10-12" a range, "1.2.3" a version, and none of them is a date). A full stop AFTER
+  the year is the sentence's, not the number's: it ends a date ("Meeting on 22/12/2026.") unless another digit follows
+  it, which is what makes "1.2.3.4" one number. The same on both sides. yyyy-mm-dd is the other order. (Run #1150
+  caught the first version of this: it refused the sentence-ending full stop, so an English date was never rewritten.)
+- The Devanagari BLOCK, by the platform's own name for it (2026-12-25): 0x0900..0x097F IS
+  Character.UnicodeBlock.DEVANAGARI, so this is the same predicate over every code point -- checked exhaustively, 0 of
+  1,114,112 differ -- and the range no longer has to be written out here. NOT Character.UnicodeScript.DEVANAGARI:
+  danda and double danda (U+0964, U+0965) are script COMMON and sit inside this block, so a script test would stop
+  every Hindi sentence counting as Devanagari, and Vedic Extensions and Devanagari Extended sit outside the block and
+  would start counting. The script enum also gains constants per platform release. The digits and danda are inside
+  this block, so they still answer yes. A letter or digit of any script is java.util.regex's \p{L} and \p{N} where a
+  word boundary is tested, not a hand-rolled byte walk.
+- The voice's own locale, pinned to two things a written numeric date needs: Latin digits (every eSpeak voice reads
+  those, whatever the locale's default numbering system is) and the Gregorian calendar. "22/12/2026" is a Gregorian
+  date; a voice whose locale defaults to another calendar (Thai Buddhist, Japanese imperial, Hijri) must not have it
+  read or named by that one, so the chronology is asked for explicitly and only the month's WORD comes from the
+  locale.
+- Is it a real date? A non-lenient GregorianCalendar is the platform's own answer: it throws for 31 February and for
+  29 February in a common year, which is exactly the check this needs. clear() first, so no field of today's date
+  survives into the comparison. (Not SimpleDateFormat: lint's SimpleDateFormat rule wants a java.util.Locale and
+  cannot see a ULocale, and the repo's lint gate is fatal -- run #1140's accessibility job died on it.)
+- The amount in the locale's own grouping and digits; a fraction is spoken with the same word the decimal rule uses,
+  never with eSpeak's own Hindi word for the point.
+- Word starts, from the platform's own word iterator: a letter or digit of any script means "inside a word", so an
+  abbreviation after a danda, an em dash or a quote is still at the start of one.
+
+SIXTY-FIRST SLICE (2026-12-26): EvActivity.kt: one window shape, the bars and the detector's leave, 39 comment lines
+out, 22 in, no code line touched.
+- EVERY Compose screen extends this, so the window behaves the SAME on every Android the app installs on. targetSdk is
+  37: from Android 15 (API 35) the system draws every app edge to edge whether it is asked to or not and ignores
+  android:statusBarColor and android:navigationBarColor, and below API 35 it does not - so without this the app had
+  two window shapes and only one of them exercised EasyVoiceTheme's padding. enableEdgeToEdge() is androidx's own API
+  for declaring it: one shape, one code path, the same first frame. THE BARS FOLLOW THE SYSTEM AGAIN (owner,
+  2026-09-22). This has flipped THREE times, and the answer is decided entirely by whether the app follows the system:
+  always dark (before 09-08) -> dark() correct; follows system (09-08) -> auto() correct; always BLACK (09-17) ->
+  dark() correct; follows system (09-22) -> auto() correct. READ THAT BEFORE FLIPPING IT A FOURTH TIME. The bare call
+  is the only form that says "this app follows the system", and every value in it is androidx's: auto() decides the
+  icon colour with the same predicate isSystemInDarkTheme() reads, so the bar icons and the page behind them cannot
+  disagree - the explicit dark() pinned LIGHT icons, which on a white page in light mode would have been white on
+  white. DefaultLightScrim is kept for the same reason: it exists for light content behind a translucent bar, and it
+  is used only on API 28 and below. The padding that keeps content out of those bars is NOT here - one line in
+  EasyVoiceTheme, which every screen also goes through. The full history and the scrim account: CODE_NOTES, "one
+  window shape". ABSTRACT, because it is never a screen of its own (lint Registered, 2026-10-08): an open class
+  extending an Activity looks to lint like an activity the manifest forgot.
+- EVERY SCREEN BRINGS THE FOREGROUND SERVICE BACK (owner, 2026-11-06: "background or foreground service abhi bhi sahi
+  karni hai"). With "Show persistent notification" ON, Android 15+ refuses the foreground start when TalkBack is what
+  starts Easy Voice -- after a reboot, an update, a kill -- unless battery optimization is off; a screen in front is
+  allowed to start it. Before, only switching the setting started it again. One field read when it is already running.
+  This is also the visible-moment start, so it is one call per resume, not two: see EasyVoiceTtsService.screenInFront.
+- THE DETECTOR IS TOLD ON THE WAY OUT (2026-11-21). A language ticked or unticked, a voice set to *Disabled, a
+  language picked for the mode: each changes which languages the detector is hinted with, and those hints reach the
+  native core only from ensureList -- the next screen that builds the list. Until then Marathi just ticked beside
+  Hindi was still read as Hindi, and with the Home button pressed it stayed so. An unchanged set of hints costs no
+  call. ONCE, HERE, FOR EVERY SCREEN (2026-12-23): three screens carried this line each, after their own save, and it
+  is the same work for the same leave. One place, after the screen has saved (a screen saves before it calls super),
+  and the function decides for itself whether anything changed.
+
+SIXTY-SECOND SLICE (2026-12-26): InAppPlayer.kt: the buffer floor, the stress bound and the starvation record, 148
+comment lines out, 76 in, no code line touched.
+- THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack,
+  because the utterance's SynthesisCallback cannot carry it in order with other engines' chunks - one start() per
+  utterance, one rate, and no "played" signal. Its end is an EVENT: the track's marker at the chunk's last frame,
+  never a clock. THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08): made at once on the synthesis
+  thread and held until the chunk in front ends, as an engine's next chunk is held. STOP IS BY ORDER: stop(order) ends
+  every item up to it, and a chunk the service takes back is dropped and never heard. THREE RULES THE BUFFER DEPENDS
+  ON, all read from AOSP: the buffer is exactly the platform's getMinBufferSize for the rate; the start threshold is
+  set ONCE when the track is made (API 31+), so a short chunk starts as soon as its frames are written; and A VOICE OF
+  ANOTHER RATE GETS ITS OWN TRACK - the setPlaybackRate() path was the shifting, and it is gone (owner, 2026-12-22:
+  "wo sab kuch jo low-high kar raha tha, wo hata hi do"). The AOSP version list, the 8,192-sample first chunk, the
+  below-API-31 silence and why this track can never be a FAST track: CODE_NOTES, "the sound of an in-app voice".
+  ==========================================================================
+- THE SOUND A CHUNK IS AHEAD BY IS KEPT HERE, AND IT HAS TO BE BOUNDED (2026-12-22). The synthesis thread makes a
+  chunk's pieces far faster than they are heard -- a phone makes a second of speech in a fraction of a second -- and
+  every piece not yet written to the track is a ShortArray in `waiting`. One chunk is one language's run of text, so a
+  long article is ONE chunk: measured in tools/verify/playerstress, 3,000 pieces (18.5 minutes of speech, 47 MB of
+  PCM) were all held in RAM before this bound, in the process a screen reader depends on. A chunk queued ahead (held)
+  is the same: all of its sound is made at once. So a producer that runs past the bound waits for the player to drain
+  (play), and at most MAX_WAIT_MILLIS for it: a chunk that never plays (never let play, never cancelled) cannot wedge
+  the synthesis thread, it only lets the queue past the bound one piece every MAX_WAIT_MILLIS. 1,048,576 samples is 47
+  s of speech at 22,050 Hz, 2 MB.
+- THE BUFFER FLOOR IS ONE NUMBER, AND IT IS BEING STEPPED DOWN (owner, 2026-12-23: "buffer ke saath kuch tareeka hoga,
+  dhang se dekho", and on the measurement: "try it, then we'll see"). It was the literal `rate / 10`; it is named here
+  so a step is one number and a review of a step is one line. WHAT IS MEASURED SO FAR (emulator, API 30 and API 34,
+  the 32-line sweep, run 51241511550): at 100 ms every line reported underruns +0 and starved 0 windows, 0 ms - the
+  track never ran dry at this size, so this floor is not what starves it. That is emulator evidence, not a phone's:
+  the value that lands is the one the owner tests on his own device, and the rule stands that no glitch is bought with
+  a smaller buffer. 44 IS THE LANDED VALUE, AND IT IS THE SMALLEST NUMBER ANY SUPPORTED PLATFORM ACCEPTS (owner,
+  2026-12-23). Measured, not picked: every Android level the app supports was asked its own getMinBufferSize at 16
+  kHz, one utterance each (tools/ci/platform-min.sh, twelve levels): API 24, 25, 26, 28, 29 -> 48 ms (776 frames; 29
+  gives 774) API 30, 31, 32, 33     -> 44 ms (716 frames; 33 gives 712) API 34, 35, 36         -> 91.5 ms (1464
+  frames) At 44 the floor stops being ours on the images that accept it and becomes the platform's everywhere else,
+  because bufferFrames takes maxOf(platform, floor). 48 would only be a smaller arbitrary number; 44 is the one with a
+  reason. WHAT IT BUYS, STATED PLAINLY SO NOBODY OVERREADS IT LATER: 4 ms on API 30 to 33. Nothing on 24 to 29,
+  nothing on 34 and up - and on Android 14 and 15 the platform's own 91.5 ms stands whatever this constant says, so
+  the buffer cannot be the reason for lag on those phones. The descent was clean at every step on API 30 (91.5, 80,
+  64, 48, 44: all 32 lines, underruns +0, starved 0 windows, 0 ms), which is what makes 44 safe rather than merely
+  small.
+- A piece of the item's sound, 16-bit mono at `rate`. Called by the synthesis thread, which waits here while the
+  player holds its bound (STRESS, at the top): the piece is never dropped, only its making is slowed to the speed it
+  is heard.
+- Counted from HERE, not when the play thread gets to it: until then the piece is a message holding its ShortArray in
+  the play thread's queue, which grows exactly as `waiting` does -- a chunk's whole sound, while the play thread is
+  busy in a blocking write.
+- The same entries by item (STRESS, at the top): a piece finds its own entry in one step and a take-back drops it in
+  one. A search for each made a burst of n chunks cost n^2 (measured, tools/verify/playerstress: 0.4 us a piece at 250
+  entries, 3.1 us at 2,000 before this).
+- Items whose playback failed (their error already told): the rest of their sound, still coming from the synthesis
+  thread, is not played -- it would start the chunk again from the middle, under its retry on another engine. Each
+  leaves at its end() or fail(), the synthesis thread's last word on it.
+- WHO IS LATE, IN ONE PLACE (2026-12-23; owner: "buffer ke saath kuch tareeka hoga, dhang se dekho"). Two buffer sizes
+  were measured on the same boot and both ran dry identically, so the size is not the variable: the question is who
+  does not write in time. Three things answer it and they only answer together, so one record per chunk holds all
+  three: - the producer's gaps: when each piece of sound arrived from the synthesis thread, and how many gaps were
+  longer than the track's own buffer; - the writer's own blocking: how long AudioTrack.write took, because a writer
+  stuck inside a write is a writer not feeding the track; - the track's own underrun count, sampled at every write,
+  with the moment it rose. A STARVATION WINDOW is where they meet: a write that begins after the track has already
+  played everything written to it. The track was empty, and the two numbers that say why are the producer gap before
+  that write (the producer was late) and the time spent inside the previous write (the writer was). Nothing here
+  changes what is played or when; it is one log line per chunk.
+- THE RATE IS THE VOICE'S, AND A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (see the header). No setPlaybackRate, no
+  conversion, nothing to get wrong: the track the samples are written to was created at the rate they were made at.
+- ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22: "Android ka buffer size aur encoding ... taki latency bahut
+  kam aaye"). PERFORMANCE_MODE_ LOW_LATENCY is API 26: the framework then picks the mixer's low-latency path when the
+  rate allows one and sizes the track's own buffer small, and the buffer asked for above is what it may not exceed.
+  The encoding is the one Android plays natively and the only one a TTS callback can carry: 16-bit PCM, mono. It
+  changes no sample and no rate.
+- WHAT THE PLATFORM'S OWN MINIMUM IS ON THIS DEVICE (owner, 2026-12-23: he tests the buffer on his own phone). This is
+  the one number an emulator cannot answer for him: bufferFrames takes maxOf(min / 2, floor), so a phone whose minimum
+  is below the floor plays the floor and a phone whose minimum is above it plays its own, and only this line says
+  which happened. Once per track, at INFO, in the log he can send.
+- THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22: "buffer bahut problem hota hai" ... "jitna
+  chhota ho sake"). It was AOSP's minimum raised to 100 ms "so one late write does not underrun"; on a phone that 100
+  ms is what the owner hears as lag, and it is also the floor a short chunk was padded up to. The track now takes
+  exactly what getMinBufferSize asks for at this rate, mono 16-bit -- the smallest buffer the platform itself will
+  play without underrunning. A rate it refuses answers < 0, and only then does the old 100 ms stand, so a device that
+  cannot answer still speaks.
+- THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track takes the larger of the
+  platform's own minimum and the floor: a phone whose minimum is already bigger than the floor is unaffected by it,
+  and the emulator's 91.5 ms minimum becomes the floor. The floor was 100 ms because an earlier measurement showed
+  both sizes running dry on the same boot; the run of 2026-12-23 showed neither running dry at 100 ms, so the number
+  is being stepped down against the same criterion - underruns +0 and starved 0 windows on both API levels - and the
+  owner tests the value that lands on his own phone.
+- THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner, 2026-12-22: a one-word label took 840 ms to be
+  heard). Below Android 12 the start threshold is the whole buffer and cannot be set; from 12 it can, so it is set
+  once, at creation, to the smaller of 10 ms and the buffer -- the lowest that still leaves the mixer a burst to work
+  with. Nothing raises it again: begin() used to put it back to the whole buffer for the next chunk, which is the wait
+  this removes.
+- THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY
+  DOES, read at main and measured on this class by tools/verify/audioemit (2026-12-22): the rate a track plays at is
+  its own sample rate, which setPlaybackRate sets and which a PlaybackParams write does NOT touch -- AudioTrack never
+  reads PlaybackParams' sample rate, it resamples by adjustSampleRate(mSampleRate, pitch). Since the track is created
+  at the voice's rate and a voice of another rate gets its own track (see the header), no rate is converted anywhere;
+  this call carries only the item's own pitch and speed.
+- A WRITE THAT BEGINS ON AN EMPTY TRACK IS THE STARVATION ITSELF: the head has already played everything written to
+  this item, so the track had nothing while the app was not writing to it. How long it was empty, and who was late, is
+  the gap since the previous write returned.
+- Below Android 12 a stream track starts only when its buffer is full and that threshold cannot be set, so a short
+  chunk is filled out with silence to the buffer. The buffer is the platform's minimum now (bufferFrames), so this is
+  the smallest that wait can be; from 12 the track starts on its first burst and nothing is added.
+
+SIXTY-SECOND SLICE (2026-12-26): InAppPlayer.kt: the buffer floor, the stress bound and the starvation record, 148
+comment lines out, 76 in, no code line touched.
+- THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on our own AudioTrack,
+  because the utterance's SynthesisCallback cannot carry it in order with other engines' chunks - one start() per
+  utterance, one rate, and no "played" signal. Its end is an EVENT: the track's marker at the chunk's last frame,
+  never a clock. THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08): made at once on the synthesis
+  thread and held until the chunk in front ends, as an engine's next chunk is held. STOP IS BY ORDER: stop(order) ends
+  every item up to it, and a chunk the service takes back is dropped and never heard. THREE RULES THE BUFFER DEPENDS
+  ON, all read from AOSP: the buffer is exactly the platform's getMinBufferSize for the rate; the start threshold is
+  set ONCE when the track is made (API 31+), so a short chunk starts as soon as its frames are written; and A VOICE OF
+  ANOTHER RATE GETS ITS OWN TRACK - the setPlaybackRate() path was the shifting, and it is gone (owner, 2026-12-22:
+  "wo sab kuch jo low-high kar raha tha, wo hata hi do"). The AOSP version list, the 8,192-sample first chunk, the
+  below-API-31 silence and why this track can never be a FAST track: CODE_NOTES, "the sound of an in-app voice".
+  ==========================================================================
+- THE SOUND A CHUNK IS AHEAD BY IS KEPT HERE, AND IT HAS TO BE BOUNDED (2026-12-22). The synthesis thread makes a
+  chunk's pieces far faster than they are heard -- a phone makes a second of speech in a fraction of a second -- and
+  every piece not yet written to the track is a ShortArray in `waiting`. One chunk is one language's run of text, so a
+  long article is ONE chunk: measured in tools/verify/playerstress, 3,000 pieces (18.5 minutes of speech, 47 MB of
+  PCM) were all held in RAM before this bound, in the process a screen reader depends on. A chunk queued ahead (held)
+  is the same: all of its sound is made at once. So a producer that runs past the bound waits for the player to drain
+  (play), and at most MAX_WAIT_MILLIS for it: a chunk that never plays (never let play, never cancelled) cannot wedge
+  the synthesis thread, it only lets the queue past the bound one piece every MAX_WAIT_MILLIS. 1,048,576 samples is 47
+  s of speech at 22,050 Hz, 2 MB.
+- THE BUFFER FLOOR IS ONE NUMBER, AND IT IS BEING STEPPED DOWN (owner, 2026-12-23: "buffer ke saath kuch tareeka hoga,
+  dhang se dekho", and on the measurement: "try it, then we'll see"). It was the literal `rate / 10`; it is named here
+  so a step is one number and a review of a step is one line. WHAT IS MEASURED SO FAR (emulator, API 30 and API 34,
+  the 32-line sweep, run 51241511550): at 100 ms every line reported underruns +0 and starved 0 windows, 0 ms - the
+  track never ran dry at this size, so this floor is not what starves it. That is emulator evidence, not a phone's:
+  the value that lands is the one the owner tests on his own device, and the rule stands that no glitch is bought with
+  a smaller buffer. 44 IS THE LANDED VALUE, AND IT IS THE SMALLEST NUMBER ANY SUPPORTED PLATFORM ACCEPTS (owner,
+  2026-12-23). Measured, not picked: every Android level the app supports was asked its own getMinBufferSize at 16
+  kHz, one utterance each (tools/ci/platform-min.sh, twelve levels): API 24, 25, 26, 28, 29 -> 48 ms (776 frames; 29
+  gives 774) API 30, 31, 32, 33     -> 44 ms (716 frames; 33 gives 712) API 34, 35, 36         -> 91.5 ms (1464
+  frames) At 44 the floor stops being ours on the images that accept it and becomes the platform's everywhere else,
+  because bufferFrames takes maxOf(platform, floor). 48 would only be a smaller arbitrary number; 44 is the one with a
+  reason. WHAT IT BUYS, STATED PLAINLY SO NOBODY OVERREADS IT LATER: 4 ms on API 30 to 33. Nothing on 24 to 29,
+  nothing on 34 and up - and on Android 14 and 15 the platform's own 91.5 ms stands whatever this constant says, so
+  the buffer cannot be the reason for lag on those phones. The descent was clean at every step on API 30 (91.5, 80,
+  64, 48, 44: all 32 lines, underruns +0, starved 0 windows, 0 ms), which is what makes 44 safe rather than merely
+  small.
+- A piece of the item's sound, 16-bit mono at `rate`. Called by the synthesis thread, which waits here while the
+  player holds its bound (STRESS, at the top): the piece is never dropped, only its making is slowed to the speed it
+  is heard.
+- Counted from HERE, not when the play thread gets to it: until then the piece is a message holding its ShortArray in
+  the play thread's queue, which grows exactly as `waiting` does -- a chunk's whole sound, while the play thread is
+  busy in a blocking write.
+- The same entries by item (STRESS, at the top): a piece finds its own entry in one step and a take-back drops it in
+  one. A search for each made a burst of n chunks cost n^2 (measured, tools/verify/playerstress: 0.4 us a piece at 250
+  entries, 3.1 us at 2,000 before this).
+- Items whose playback failed (their error already told): the rest of their sound, still coming from the synthesis
+  thread, is not played -- it would start the chunk again from the middle, under its retry on another engine. Each
+  leaves at its end() or fail(), the synthesis thread's last word on it.
+- WHO IS LATE, IN ONE PLACE (2026-12-23; owner: "buffer ke saath kuch tareeka hoga, dhang se dekho"). Two buffer sizes
+  were measured on the same boot and both ran dry identically, so the size is not the variable: the question is who
+  does not write in time. Three things answer it and they only answer together, so one record per chunk holds all
+  three: - the producer's gaps: when each piece of sound arrived from the synthesis thread, and how many gaps were
+  longer than the track's own buffer; - the writer's own blocking: how long AudioTrack.write took, because a writer
+  stuck inside a write is a writer not feeding the track; - the track's own underrun count, sampled at every write,
+  with the moment it rose. A STARVATION WINDOW is where they meet: a write that begins after the track has already
+  played everything written to it. The track was empty, and the two numbers that say why are the producer gap before
+  that write (the producer was late) and the time spent inside the previous write (the writer was). Nothing here
+  changes what is played or when; it is one log line per chunk.
+- THE RATE IS THE VOICE'S, AND A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (see the header). No setPlaybackRate, no
+  conversion, nothing to get wrong: the track the samples are written to was created at the rate they were made at.
+- ANDROID'S OWN LOW-LATENCY REQUEST (owner, 2026-12-22: "Android ka buffer size aur encoding ... taki latency bahut
+  kam aaye"). PERFORMANCE_MODE_ LOW_LATENCY is API 26: the framework then picks the mixer's low-latency path when the
+  rate allows one and sizes the track's own buffer small, and the buffer asked for above is what it may not exceed.
+  The encoding is the one Android plays natively and the only one a TTS callback can carry: 16-bit PCM, mono. It
+  changes no sample and no rate.
+- WHAT THE PLATFORM'S OWN MINIMUM IS ON THIS DEVICE (owner, 2026-12-23: he tests the buffer on his own phone). This is
+  the one number an emulator cannot answer for him: bufferFrames takes maxOf(min / 2, floor), so a phone whose minimum
+  is below the floor plays the floor and a phone whose minimum is above it plays its own, and only this line says
+  which happened. Once per track, at INFO, in the log he can send.
+- THE BUFFER IS THE PLATFORM'S OWN MINIMUM, NOT OURS (owner, 2026-12-22: "buffer bahut problem hota hai" ... "jitna
+  chhota ho sake"). It was AOSP's minimum raised to 100 ms "so one late write does not underrun"; on a phone that 100
+  ms is what the owner hears as lag, and it is also the floor a short chunk was padded up to. The track now takes
+  exactly what getMinBufferSize asks for at this rate, mono 16-bit -- the smallest buffer the platform itself will
+  play without underrunning. A rate it refuses answers < 0, and only then does the old 100 ms stand, so a device that
+  cannot answer still speaks.
+- THE FLOOR IS BUFFER_FLOOR_MS, AND A DEVICE WITH A BIGGER MINIMUM KEEPS ITS OWN. The track takes the larger of the
+  platform's own minimum and the floor: a phone whose minimum is already bigger than the floor is unaffected by it,
+  and the emulator's 91.5 ms minimum becomes the floor. The floor was 100 ms because an earlier measurement showed
+  both sizes running dry on the same boot; the run of 2026-12-23 showed neither running dry at 100 ms, so the number
+  is being stepped down against the same criterion - underruns +0 and starved 0 windows on both API levels - and the
+  owner tests the value that lands on his own phone.
+- THE TRACK STARTS ON ITS FIRST BURST, NOT ON A FULL BUFFER (owner, 2026-12-22: a one-word label took 840 ms to be
+  heard). Below Android 12 the start threshold is the whole buffer and cannot be set; from 12 it can, so it is set
+  once, at creation, to the smaller of 10 ms and the buffer -- the lowest that still leaves the mixer a burst to work
+  with. Nothing raises it again: begin() used to put it back to the whole buffer for the next chunk, which is the wait
+  this removes.
+- THE PITCH AND THE SPEED GO TO THE TRACK TOGETHER, AND THE RATE NEVER MOVES (owner, 2026-12-22). WHAT AOSP ACTUALLY
+  DOES, read at main and measured on this class by tools/verify/audioemit (2026-12-22): the rate a track plays at is
+  its own sample rate, which setPlaybackRate sets and which a PlaybackParams write does NOT touch -- AudioTrack never
+  reads PlaybackParams' sample rate, it resamples by adjustSampleRate(mSampleRate, pitch). Since the track is created
+  at the voice's rate and a voice of another rate gets its own track (see the header), no rate is converted anywhere;
+  this call carries only the item's own pitch and speed.
+- A WRITE THAT BEGINS ON AN EMPTY TRACK IS THE STARVATION ITSELF: the head has already played everything written to
+  this item, so the track had nothing while the app was not writing to it. How long it was empty, and who was late, is
+  the gap since the previous write returned.
+- Below Android 12 a stream track starts only when its buffer is full and that threshold cannot be set, so a short
+  chunk is filled out with silence to the buffer. The buffer is the platform's minimum now (bufferFrames), so this is
+  the smallest that wait can be; from 12 the track starts on its first burst and nothing is added.
+
+SIXTY-THIRD SLICE (2026-12-26): VoiceScreen.kt: the language dropdown's menu, its opening position and its semantics,
+99 comment lines out, 50 in, no code line touched.
+- Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03: "properly library ke
+  through hi karvaiye ... apne haath se kuchh bhi nahin"); it used to be a hand-wired button plus a menu with the
+  role, the state and the click all written here. NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu
+  asks its content for an INTRINSIC width and a lazy list is a SubcomposeLayout that cannot answer it
+  (IllegalStateException, naming lazy lists). The suggested size modifier was tried and it still crashed, so a crash
+  is worse than a verbose announcement - and the long-list announcement problem stays open elsewhere. OptIn is
+  REQUIRED and its absence is what broke build 827: androidx-main has dropped @ExperimentalMaterial3Api from these
+  three, the pinned material3 1.4.0 still carries it, and it is Level.ERROR. Check the api/*.txt of the version the
+  BOM pins, NEVER androidx-main. The exception text and the trap CLAUDE.md records for TabRow: CODE_NOTES, "no lazy
+  list in a menu".
+- The label is announced as part of the button below, not on its own. It used to be a separate leaf node with the
+  button named by its VALUE alone. That is what a user hears three times on the mode settings screen, because "Select
+  language for reading numbers / punctuations / emojis" all default to "Auto language", and twice more when the Latin
+  and non-Latin preferred languages are both English. Google's DuplicateSpeakableTextCheck reports exactly that as a
+  WARNING: two clickable views with the same speakable text. Silencing it with clearAndSetSemantics -- rather than
+  hideFromAccessibility(), whose own KDoc says to use clearAndSetSemantics for content that is redundant with its
+  parent -- leaves the text on screen and lets the button own the whole name. The visible label of an option: light
+  purple, and already the small regular-weight bodyMedium role (owner, 2026-09-17). Only the colour moves. `primary`
+  is PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the black page.
+- THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box owns the DropdownList role and
+  click, opening on touch, the key handling, back, focus, exposedDropdownSize and the menu's scrollState. The two
+  expand/collapse ACTIONS added on 2026-09-03 are GONE with it - TalkBack announced the state twice, from the state
+  and from the action. onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a real
+  onClick would toggle again and the menu would open and shut in one tap. Two things ARE added, because the
+  accessibility guideline requires them of a dropdown (owner, 2026-09-30: "accessibility ki guideline padhakar hi
+  karna chahie tha"): the NAME (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its
+  SecondaryEditable anchor, so the library's own line is written here with its own words. Removing that state on
+  2026-09-29 was wrong: a component that does not supply a required state is not a reason to leave it out. The W3C
+  quote, the aar's private strings and the rest: CODE_NOTES, "the dropdown".
+- THE LIST OPENS AT THE LANGUAGE THAT IS ALREADY CHOSEN, which is what AutoTTS does and what ours did not (owner,
+  2026-09-04: "jab dropdown list open karte hain to jo language select kari hui hai vahan se hi shuru hota hai ...
+  hamare mein pahli language se aata hai"). A 137-language menu that always starts at the top means scrolling past
+  everything to find out what is set, every single time. The offset is MEASURED, not computed from an assumed row
+  height: a language label can wrap to two lines, so counting 48dp per item would drift further wrong the further down
+  the list the answer is. `onGloballyPositioned` on the selected row reports where it really is, and
+  `positionInParent()` is taken inside the content Column, so it does not move when the menu scrolls and there is no
+  feedback loop. The effect is keyed on the measurement as well as on `expanded` precisely because layout has not
+  happened yet when the menu first composes: the position arrives a frame later, the key changes, and the scroll runs
+  then. No delay, no timing constant, no guess about frames.
+- Declared by hand on a plain Column, which is not a SubcomposeLayout and answers intrinsic measurement fine. Without
+  them TalkBack has no structure for the list and cannot say where you are in it, which is what made a fast swipe
+  through 130 languages unintelligible. BOTH halves are needed, and neither comes free from a lazy list either:
+  LazyLayoutSemantics sets `collectionInfo` on the layout node and nothing else -- there is no collectionItemInfo
+  anywhere in that file -- so per-item positions are always the caller's job. That is also why the section headings
+  inside the Languages screen's LazyColumn do not claim a row of their own. collectionInfo is what makes this a
+  TalkBack CONTAINER as well: its Role.java resolves a node carrying collection info to ROLE_LIST, which is in both
+  FILTER_CONTAINER and the auto-scroll set. Without it a 137-language menu would be a list you can only leave by
+  swiping to the end of.
+- The click is DropdownMenuItem's own. Added: the name, the position in the list, and SELECTED on the one item that is
+  chosen. The chosen item carries a check icon, so the choice is shown on screen; W3C's combobox and listbox patterns
+  require that an option "visually indicated as the currently selected value" has aria-selected set to true. Without
+  it the check mark told a blind user nothing. material3 1.4.0's DropdownMenuItem has no selected parameter, so it is
+  declared here. ONLY on the chosen item, and never `false` on the others: `selected = false` makes the delegate say
+  "Not selected" on all 136 other languages (the 2026-09-29 complaint). An item with no Selected property says nothing
+  about selection at all.
+
+SIXTY-THIRD SLICE (2026-12-26): VoiceScreen.kt: the language dropdown's menu, its opening position and its semantics,
+99 comment lines out, 50 in, no code line touched.
+- Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03: "properly library ke
+  through hi karvaiye ... apne haath se kuchh bhi nahin"); it used to be a hand-wired button plus a menu with the
+  role, the state and the click all written here. NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu
+  asks its content for an INTRINSIC width and a lazy list is a SubcomposeLayout that cannot answer it
+  (IllegalStateException, naming lazy lists). The suggested size modifier was tried and it still crashed, so a crash
+  is worse than a verbose announcement - and the long-list announcement problem stays open elsewhere. OptIn is
+  REQUIRED and its absence is what broke build 827: androidx-main has dropped @ExperimentalMaterial3Api from these
+  three, the pinned material3 1.4.0 still carries it, and it is Level.ERROR. Check the api/*.txt of the version the
+  BOM pins, NEVER androidx-main. The exception text and the trap CLAUDE.md records for TabRow: CODE_NOTES, "no lazy
+  list in a menu".
+- The label is announced as part of the button below, not on its own. It used to be a separate leaf node with the
+  button named by its VALUE alone. That is what a user hears three times on the mode settings screen, because "Select
+  language for reading numbers / punctuations / emojis" all default to "Auto language", and twice more when the Latin
+  and non-Latin preferred languages are both English. Google's DuplicateSpeakableTextCheck reports exactly that as a
+  WARNING: two clickable views with the same speakable text. Silencing it with clearAndSetSemantics -- rather than
+  hideFromAccessibility(), whose own KDoc says to use clearAndSetSemantics for content that is redundant with its
+  parent -- leaves the text on screen and lets the button own the whole name. The visible label of an option: light
+  purple, and already the small regular-weight bodyMedium role (owner, 2026-09-17). Only the colour moves. `primary`
+  is PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the black page.
+- THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box owns the DropdownList role and
+  click, opening on touch, the key handling, back, focus, exposedDropdownSize and the menu's scrollState. The two
+  expand/collapse ACTIONS added on 2026-09-03 are GONE with it - TalkBack announced the state twice, from the state
+  and from the action. onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a real
+  onClick would toggle again and the menu would open and shut in one tap. Two things ARE added, because the
+  accessibility guideline requires them of a dropdown (owner, 2026-09-30: "accessibility ki guideline padhakar hi
+  karna chahie tha"): the NAME (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its
+  SecondaryEditable anchor, so the library's own line is written here with its own words. Removing that state on
+  2026-09-29 was wrong: a component that does not supply a required state is not a reason to leave it out. The W3C
+  quote, the aar's private strings and the rest: CODE_NOTES, "the dropdown".
+- THE LIST OPENS AT THE LANGUAGE THAT IS ALREADY CHOSEN, which is what AutoTTS does and what ours did not (owner,
+  2026-09-04: "jab dropdown list open karte hain to jo language select kari hui hai vahan se hi shuru hota hai ...
+  hamare mein pahli language se aata hai"). A 137-language menu that always starts at the top means scrolling past
+  everything to find out what is set, every single time. The offset is MEASURED, not computed from an assumed row
+  height: a language label can wrap to two lines, so counting 48dp per item would drift further wrong the further down
+  the list the answer is. `onGloballyPositioned` on the selected row reports where it really is, and
+  `positionInParent()` is taken inside the content Column, so it does not move when the menu scrolls and there is no
+  feedback loop. The effect is keyed on the measurement as well as on `expanded` precisely because layout has not
+  happened yet when the menu first composes: the position arrives a frame later, the key changes, and the scroll runs
+  then. No delay, no timing constant, no guess about frames.
+- Declared by hand on a plain Column, which is not a SubcomposeLayout and answers intrinsic measurement fine. Without
+  them TalkBack has no structure for the list and cannot say where you are in it, which is what made a fast swipe
+  through 130 languages unintelligible. BOTH halves are needed, and neither comes free from a lazy list either:
+  LazyLayoutSemantics sets `collectionInfo` on the layout node and nothing else -- there is no collectionItemInfo
+  anywhere in that file -- so per-item positions are always the caller's job. That is also why the section headings
+  inside the Languages screen's LazyColumn do not claim a row of their own. collectionInfo is what makes this a
+  TalkBack CONTAINER as well: its Role.java resolves a node carrying collection info to ROLE_LIST, which is in both
+  FILTER_CONTAINER and the auto-scroll set. Without it a 137-language menu would be a list you can only leave by
+  swiping to the end of.
+- The click is DropdownMenuItem's own. Added: the name, the position in the list, and SELECTED on the one item that is
+  chosen. The chosen item carries a check icon, so the choice is shown on screen; W3C's combobox and listbox patterns
+  require that an option "visually indicated as the currently selected value" has aria-selected set to true. Without
+  it the check mark told a blind user nothing. material3 1.4.0's DropdownMenuItem has no selected parameter, so it is
+  declared here. ONLY on the chosen item, and never `false` on the others: `selected = false` makes the delegate say
+  "Not selected" on all 136 other languages (the 2026-09-29 complaint). An item with no Selected property says nothing
+  about selection at all.

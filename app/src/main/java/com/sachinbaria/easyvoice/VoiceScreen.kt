@@ -51,17 +51,14 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03:
-// "properly library ke through hi karvaiye ... apne haath se kuchh bhi nahin"); it used to be a
-// hand-wired button plus a menu with the role, the state and the click all written here.
-// NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu asks its content for an
-// INTRINSIC width and a lazy list is a SubcomposeLayout that cannot answer it (IllegalStateException,
-// naming lazy lists). The suggested size modifier was tried and it still crashed, so a crash is
-// worse than a verbose announcement - and the long-list announcement problem stays open elsewhere.
-// OptIn is REQUIRED and its absence is what broke build 827: androidx-main has dropped
-// @ExperimentalMaterial3Api from these three, the pinned material3 1.4.0 still carries it, and it is
-// Level.ERROR. Check the api/*.txt of the version the BOM pins, NEVER androidx-main.
-// The exception text and the trap CLAUDE.md records for TabRow: CODE_NOTES, "no lazy list in a menu".
+// Material's own exposed dropdown menu, with an OutlinedButton as the anchor (owner, 2026-09-03: "properly library ke
+// through hi karvaiye ... apne haath se kuchh bhi nahin").
+// NO LazyColumn IN HERE, AND IT MUST NOT COME BACK: a DropdownMenu asks its content for an INTRINSIC width and a
+// lazy list is a SubcomposeLayout that cannot answer it (IllegalStateException naming lazy lists); the suggested size
+// modifier was tried and it still crashed, and a crash is worse than a verbose announcement.
+// OptIn is REQUIRED and its absence is what broke build 827: androidx-main dropped @ExperimentalMaterial3Api from
+// these three, the pinned material3 1.4.0 still carries it, and it is Level.ERROR. Check the api/*.txt of the version
+// the BOM pins, NEVER androidx-main. The exception text and the TabRow trap: CODE_NOTES, "no lazy list in a menu".
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabeledDropdown(
@@ -85,44 +82,29 @@ fun LabeledDropdown(
     val expandedWord = stringResource(R.string.state_expanded)
     val collapsedWord = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        // The label is announced as part of the button below, not on its own.
-        //
-        // It used to be a separate leaf node with the button named by its VALUE
-        // alone. That is what a user hears three times on the mode settings
-        // screen, because "Select language for reading numbers / punctuations /
-        // emojis" all default to "Auto language", and twice more when the Latin
-        // and non-Latin preferred languages are both English. Google's
-        // DuplicateSpeakableTextCheck reports exactly that as a WARNING:
-        // two clickable views with the same speakable text.
-        //
-        // Silencing it with clearAndSetSemantics -- rather than
-        // hideFromAccessibility(), whose own KDoc says to use
-        // clearAndSetSemantics for content that is redundant with its parent --
-        // leaves the text on screen and lets the button own the whole name.
-        // The visible label of an option: light purple, and already the small
-        // regular-weight bodyMedium role (owner, 2026-09-17). Only the colour
-        // moves. `primary` is PaletteTokens.Primary80 #D0BCFF, 12.32:1 on the
-        // black page.
+        // The label is announced as part of the button below, not on its own. It used to be a separate leaf node with
+        // the button named by its VALUE alone, which is what a user hears three times on the mode settings screen -
+        // "Select language for reading numbers / punctuations / emojis" all default to "Auto language" - and twice
+        // more when both preferred languages are English. Google's DuplicateSpeakableTextCheck reports exactly that
+        // as a WARNING: two clickable views with the same speakable text.
+        // Silencing it with clearAndSetSemantics rather than hideFromAccessibility() (whose own KDoc says to use
+        // clearAndSetSemantics for content redundant with its parent) leaves the text on screen and lets the button
+        // own the whole name.
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }
         )
-        // THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box
-        // owns the DropdownList role and click, opening on touch, the key handling, back, focus,
-        // exposedDropdownSize and the menu's scrollState. The two expand/collapse ACTIONS added on
-        // 2026-09-03 are GONE with it - TalkBack announced the state twice, from the state and from
-        // the action.
-        // onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a
-        // real onClick would toggle again and the menu would open and shut in one tap.
-        // Two things ARE added, because the accessibility guideline requires them of a dropdown
-        // (owner, 2026-09-30: "accessibility ki guideline padhakar hi karna chahie tha"): the NAME
-        // (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its
-        // SecondaryEditable anchor, so the library's own line is written here with its own words.
-        // Removing that state on 2026-09-29 was wrong: a component that does not supply a required
-        // state is not a reason to leave it out. The W3C quote, the aar's private strings and the
-        // rest: CODE_NOTES, "the dropdown".
+        // THE MENU IS MATERIAL'S OWN NOW, not a Button plus a DropdownMenu wired here: the box owns the DropdownList
+        // role and click, opening on touch, the key handling, back, focus, exposedDropdownSize and the scrollState.
+        // The two expand/collapse ACTIONS added on 2026-09-03 are GONE with it - TalkBack announced the state twice.
+        // onClick is deliberately EMPTY: menuAnchor consumes the gesture in the Initial pass, so a real onClick would
+        // toggle again and the menu would open and shut in one tap.
+        // Two things ARE added, because the accessibility guideline requires them of a dropdown (owner, 2026-09-30):
+        // the NAME (INVARIANTS #7), and the EXPANDED/COLLAPSED state - material3 states it only on its SecondaryEditable
+        // anchor, so the library's own line is written here. Removing that state on 2026-09-29 was wrong: a component
+        // that does not supply a required state is not a reason to leave it out. The rest: CODE_NOTES, "the dropdown".
         val menuScroll = rememberScrollState()
         var selectedTop by remember(options, selectedIndex) { mutableIntStateOf(-1) }
         ExposedDropdownMenuBox(
@@ -155,48 +137,26 @@ fun LabeledDropdown(
                 onDismissRequest = { expanded = false },
                 scrollState = menuScroll
             ) {
-                // THE LIST OPENS AT THE LANGUAGE THAT IS ALREADY CHOSEN, which is
-                // what AutoTTS does and what ours did not (owner, 2026-09-04:
-                // "jab dropdown list open karte hain to jo language select kari
-                // hui hai vahan se hi shuru hota hai ... hamare mein pahli
-                // language se aata hai"). A 137-language menu that always starts
-                // at the top means scrolling past everything to find out what is
-                // set, every single time.
-                //
-                // The offset is MEASURED, not computed from an assumed row
-                // height: a language label can wrap to two lines, so counting
-                // 48dp per item would drift further wrong the further down the
-                // list the answer is. `onGloballyPositioned` on the selected row
-                // reports where it really is, and `positionInParent()` is taken
-                // inside the content Column, so it does not move when the menu
-                // scrolls and there is no feedback loop.
-                //
-                // The effect is keyed on the measurement as well as on `expanded`
-                // precisely because layout has not happened yet when the menu
-                // first composes: the position arrives a frame later, the key
-                // changes, and the scroll runs then. No delay, no timing
-                // constant, no guess about frames.
+                // THE LIST OPENS AT THE LANGUAGE THAT IS ALREADY CHOSEN, which is what AutoTTS does and what ours did
+                // not (owner, 2026-09-04): a 137-language menu that always starts at the top means scrolling past
+                // everything to find out what is set, every single time.
+                // The offset is MEASURED, not computed from an assumed row height: a label can wrap to two lines, so
+                // 48dp per item would drift further wrong the further down the answer is. `onGloballyPositioned` on
+                // the selected row reports where it really is, and positionInParent() is taken inside the content
+                // Column, so it does not move when the menu scrolls and there is no feedback loop. The effect is keyed
+                // on the measurement as well as on `expanded`, because layout has not happened when the menu first
+                // composes.
                 LaunchedEffect(expanded, selectedTop) {
                     if (expanded && selectedTop >= 0) menuScroll.scrollTo(selectedTop)
                 }
-            // Declared by hand on a plain Column, which is not a SubcomposeLayout
-            // and answers intrinsic measurement fine. Without them TalkBack has
-            // no structure for the list and cannot say where you are in it,
-            // which is what made a fast swipe through 130 languages
-            // unintelligible.
-            //
-            // BOTH halves are needed, and neither comes free from a lazy list
-            // either: LazyLayoutSemantics sets `collectionInfo` on the layout
-            // node and nothing else -- there is no collectionItemInfo anywhere
-            // in that file -- so per-item positions are always the caller's job.
-            // That is also why the section headings inside the Languages screen's
-            // LazyColumn do not claim a row of their own.
-            //
-            // collectionInfo is what makes this a TalkBack CONTAINER as well:
-            // its Role.java resolves a node carrying collection info to
-            // ROLE_LIST, which is in both FILTER_CONTAINER and the auto-scroll
-            // set. Without it a 137-language menu would be a list you can only
-            // leave by swiping to the end of.
+            // Declared by hand on a plain Column, which is not a SubcomposeLayout and answers intrinsic measurement
+            // fine. Without them TalkBack has no structure for the list and cannot say where you are in it, which is
+            // what made a fast swipe through 130 languages unintelligible.
+            // BOTH halves are needed, and neither comes free from a lazy list either: LazyLayoutSemantics sets
+            // collectionInfo on the layout node and nothing else - there is no collectionItemInfo anywhere in that
+            // file. collectionInfo is what makes this a TalkBack CONTAINER too: its Role.java resolves a node carrying
+            // collection info to ROLE_LIST, which is in both FILTER_CONTAINER and the auto-scroll set, so without it a
+            // 137-language menu would be a list you can only leave by swiping to the end of.
             Column(
                 modifier = Modifier.semantics {
                     collectionInfo = CollectionInfo(rowCount = options.size, columnCount = 1)
@@ -236,23 +196,14 @@ fun LabeledDropdown(
                                     Modifier
                                 }
                             )
-                            // The click is DropdownMenuItem's own. Added: the name,
-                            // the position in the list, and SELECTED on the one
-                            // item that is chosen.
-                            //
-                            // The chosen item carries a check icon, so the choice
-                            // is shown on screen; W3C's combobox and listbox
-                            // patterns require that an option "visually indicated
-                            // as the currently selected value" has aria-selected
-                            // set to true. Without it the check mark told a blind
-                            // user nothing. material3 1.4.0's DropdownMenuItem has
-                            // no selected parameter, so it is declared here.
-                            //
-                            // ONLY on the chosen item, and never `false` on the
-                            // others: `selected = false` makes the delegate say
-                            // "Not selected" on all 136 other languages (the
-                            // 2026-09-29 complaint). An item with no Selected
-                            // property says nothing about selection at all.
+                            // The click is DropdownMenuItem's own. Added: the name, the position in the list, and
+                            // SELECTED on the one item that is chosen.
+                            // The chosen item carries a check icon, so W3C's combobox and listbox patterns require that
+                            // an option "visually indicated as the currently selected value" has aria-selected set to
+                            // true; without it the check mark told a blind user nothing. material3 1.4.0's
+                            // DropdownMenuItem has no selected parameter, so it is declared here.
+                            // ONLY on the chosen item, and never `false` on the others: `selected = false` makes the
+                            // delegate say "Not selected" on all 136 other languages (the 2026-09-29 complaint).
                             .semantics {
                                 contentDescription = options[index]
                                 collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
