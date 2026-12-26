@@ -538,6 +538,14 @@ jobs:
           if-no-files-found: warn
 
   report:
+    # WHERE THE NUMBERS ARE, AND WHERE THEY ARE NOT (2026-12-26). This job is the only place the table exists, and
+    # it runs LAST - needs: [speak, levels] - so while a matrix is going there are no cells anywhere public. A
+    # level's annotation carries its own first failure and nothing else: a level can read "a fresh install answered
+    # its first client with error -1" and still have a t4 column, because t0 and t4 are separate tests and @After
+    # writes the result JSON either way. Three people spent twenty minutes tonight reasoning about cells that had
+    # not been written yet, so: if the numbers are missing, the question to ask first is "has every level
+    # finished?", not "did the test run?". Since 286 each level also prints its own cells as a ::notice:: the
+    # moment its instrumentation ends, so this job's table is the summary and no longer the only source.
     name: Which API levels pass
     needs: [speak, levels]
     if: always()
