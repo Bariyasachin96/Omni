@@ -2240,3 +2240,18 @@ touched.
   under every test.
 - The guidance still holds for a bar that is only a title. It does not hold for one that is a destination. 64dp is
   what a short window now pays to keep two screens reachable.
+
+THIRTY-FOURTH SLICE (2026-12-26): the dropdown-item name block in `VoiceScreen.kt`, 25 comment lines out, 10 in, no
+code line touched.
+- Why the label is spelled out as a contentDescription here, and why the children are silenced, read from the androidx
+  source rather than assumed: the a11y delegate walks semanticsOwner.unmergedRootSemanticsNode, so for a merging node
+  replacedChildren is the real child list and is never empty. That matters twice: info.contentDescription is assigned
+  only under `!isMergingSemanticsOfDescendants || replacedChildren.isEmpty()`, and info.text = getInfoText(node),
+  which reads the node's OWN unmerged config - a merging container has no Text of its own. So a menu item, a Button or
+  a clickable row carries NO name of its own; the label lives on the "fake" child nodes Compose emits. TalkBack walks
+  those, which is why it reads fine there, while a reader that only inspects the focused node announces the bare role
+  - the "button, button, button" that was reported with another screen reader.
+- Setting contentDescription here makes Compose emit the "contentDescription clobbering" fake node carrying it, and
+  Google's Accessibility Scanner reads that back verbatim on device, so it really is exposed. clearAndSetSemantics on
+  the Text does NOT remove it from replacedChildren - any child with a semantics node counts - it is there to stop the
+  label being announced twice. The visible text is untouched.

@@ -203,31 +203,16 @@ fun LabeledDropdown(
                 }
             ) {
                 for (index in options.indices) {
-                    // Why the label is spelled out as a contentDescription here,
-                    // and why the children are silenced. Read from the androidx
-                    // source, not assumed:
-                    //
-                    // The a11y delegate walks semanticsOwner.unmergedRootSemanticsNode,
-                    // so for a merging node replacedChildren is the real child list
-                    // and is never empty. That matters twice:
-                    //   info.contentDescription is assigned only under
-                    //     !isMergingSemanticsOfDescendants || replacedChildren.isEmpty()
-                    //   info.text  = getInfoText(node), which reads the node's OWN
-                    //     unmerged config -- a merging container has no Text of its own.
-                    // So a menu item, a Button or a clickable row carries NO name of
-                    // its own; the label lives on the "fake" child nodes Compose
-                    // emits. TalkBack walks those, which is why it reads fine there,
-                    // while a reader that only inspects the focused node announces
-                    // the bare role -- the "button, button, button" that was
-                    // reported with another screen reader.
-                    //
-                    // Setting contentDescription here makes Compose emit the
-                    // "contentDescription clobbering" fake node carrying it, and
-                    // Google's Accessibility Scanner reads that back verbatim on
-                    // device, so it really is exposed. clearAndSetSemantics on the
-                    // Text does NOT remove it from replacedChildren -- any child
-                    // with a semantics node counts -- it is there to stop the label
-                    // being announced twice. The visible text is untouched.
+                    // Why the label is spelled out as a contentDescription here, and why the children
+                    // are silenced, read from the androidx source: a merging node's replacedChildren is
+                    // never empty, and the delegate assigns contentDescription only when it is - and
+                    // getInfoText reads the node's OWN config, which a merging container has none of.
+                    // So a menu item carries NO name of its own; the label lives on the fake child nodes
+                    // Compose emits, which TalkBack walks and a reader looking only at the focused node
+                    // does not - the "button, button, button" of another screen reader.
+                    // contentDescription here makes Compose emit the clobbering fake node, and the Scanner
+                    // reads it back on device; clearAndSetSemantics stops the double announcement but does
+                    // NOT remove the child. The delegate's lines: CODE_NOTES, "the menu item's name".
                     DropdownMenuItem(
                         text = { SilentText(options[index]) },
                         onClick = {
