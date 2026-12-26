@@ -51,8 +51,8 @@ speakpipe	heldNew	up	0	ci-health	held-utterance cases where the new arm holds so
 speakpipe	endedEarlyNew	up	0	ci-health	utterances the new arm ends before the old does	nothing - an utterance ended early on the new arm is red at any number
 speakpipe	anchorMissed	up	19358	ci-health	differences the harness could not attach an explanation to	P1/P2 work; this counts differences with no explanation attached, so it reaches 0 with them. It fell from 26651 with the trigger change for the same reason heldNew did, and for no better one
 # oldnew, measured on run 51632665154 (6245a70b), its own corpus and its pinned old ref.
-oldnew	differ	up	2854	ci-health	texts whose answers differ between the pinned old ref and the tree	triage of the 2854: the differences nobody has read yet, and mine to read
-oldnew	onlyOldLog	up	10354	ci-health	texts that differ only because the pinned old ref still writes the log line	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
+oldnew	differ	up	2848	ci-health	texts whose answers differ between the pinned old ref and the tree	triage of the 2848: the differences nobody has read yet, and mine to read
+oldnew	onlyOldLog	up	10360	ci-health	texts that differ only because the pinned old ref still writes the log line	the logging removal, by design: only the old arm writes a log; at 0 when the pinned old ref no longer carries the logging layer
 oldnew	cutOnly	up	256	ci-health	texts that differ only in where the text was cut	the merge rule: the same text cut differently; at 0 when both arms cut the same way
 oldnew	emojiOnly	up	144	ci-health	texts that differ only through the 2026-10-06 emoji table	the 2026-10-06 emoji table; at 0 when the pinned old ref carries the same table
 # inappplayer (its directory name; its verdict used to say "inapplayer"), measured on this tree 2026-12-24 (40000 cases, its own default). The 110 are five kinds, printed by the
