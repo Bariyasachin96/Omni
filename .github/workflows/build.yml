@@ -254,7 +254,20 @@ jobs:
             echo "EV_ORT_KIND=smaller" >> "$GITHUB_ENV"
             echo "EV_ORT=ONNX Runtime's own build of the same release, without the execution providers and operators no voice uses" >> "$GITHUB_ENV"
           else
+            # A WARNING NOBODY READS SHIPPED A DIFFERENT BINARY (2026-12-26). On run 51824857463 this branch ran,
+            # the step's continue-on-error swallowed the failure, the job went green - and the APK the owner
+            # installed carried the official 36,307,776-byte library instead of the 19,658,016-byte one, which
+            # is 7,897,088 bytes more in the arm64 APK (21,647,837 against 13,750,749 for the same tree). The
+            # size question came back to us as "did you forget", and the answer was in a step log. So the
+            # fallback now states, on the run itself, which binary the artifacts carry and what it costs.
             echo "::warning::the smaller ONNX Runtime could not be built; this build ships the official package"
+            echo "::notice::this run's APKs carry the OFFICIAL ONNX Runtime: libonnxruntime.so is 36,307,776 bytes on arm64 instead of 19,658,016, about 7,897,088 bytes more in the arm64 APK (21,647,837 against 13,750,749 with the smaller build). Anything downloaded from this run is the bigger binary."
+            {
+              echo "### ONNX Runtime: the official package, not the smaller build"
+              echo ""
+              echo "This run's APKs carry libonnxruntime.so at 36,307,776 bytes on arm64 (the smaller build is"
+              echo "19,658,016). That is about 7.9 MB more per ABI in the APK: arm64 21,647,837 against 13,750,749."
+            } >> "$GITHUB_STEP_SUMMARY"
             echo "EV_ORT_ARG=" >> "$GITHUB_ENV"
             echo "EV_ORT_KIND=official" >> "$GITHUB_ENV"
             echo "EV_ORT=the official package (the smaller build was not available for this run)" >> "$GITHUB_ENV"

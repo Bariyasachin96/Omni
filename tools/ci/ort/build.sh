@@ -232,29 +232,39 @@ make_package() {
     done
     return 1
   }
-  # fetch_checked <repository path>: the cache first, then the network, then the cached checksum alone.
+  # fetch_checked <repository path> <ext>: the cache first, then the network, then the cached checksum alone.
+  # THE LOCAL NAME IS official.<ext> AND NOTHING ELSE (2026-12-26). The cache rewrite of 2026-12-25 wrote every
+  # download to official.<full repository name> (official.onnxruntime-android-1.32.0.aar) while the checksum
+  # re-read below and package_aar.py both read official.<ext> - so the fetch and the verification looked for
+  # different files. The .sha1 was fetched, the cached AAR verified against it and the line said so, and then
+  # `cut` was handed a path that never existed: "cut: .../official.aar.sha1: No such file or directory", exit 1,
+  # the step's continue-on-error swallowed it, and the build shipped the official 36.3 MB library instead of the
+  # 14.0 MB one it was built for. The cache is still keyed by the repository's own file name; only the working
+  # copy is named by its extension.
   fetch_checked() {
-    local path=$1 name dest
-    name=$(basename "$path"); dest="$WORK/official.$name"
+    local path=$1 ext=$2 name dest
+    name=$(basename "$path")
     case "$name" in
       *.sha1)
+        dest="$WORK/official.$ext.sha1"
         if fetch "$path" "$dest"; then return 0; fi
         if [ -f "$CACHE/$name" ]; then
-          echo "official.$name: Maven Central did not answer; using the cached checksum ($(cat "$CACHE/$name")). The artifact is verified against it, so this is the one case where the check is not against Maven Central's copy today." >&2
+          echo "official.$ext.sha1: Maven Central did not answer; using the cached checksum ($(cat "$CACHE/$name")). The artifact is verified against it, so this is the one case where the check is not against Maven Central's copy today." >&2
           cp "$CACHE/$name" "$dest"; return 0
         fi
         return 1 ;;
       *)
-        if [ -f "$CACHE/$name" ] && [ -f "$WORK/official.$name.sha1" ]; then
+        dest="$WORK/official.$ext"
+        if [ -f "$CACHE/$name" ] && [ -f "$WORK/official.$ext.sha1" ]; then
           local want have
-          want=$(cut -c1-40 "$WORK/official.$name.sha1")
+          want=$(cut -c1-40 "$WORK/official.$ext.sha1")
           have=$(sha1sum "$CACHE/$name" | cut -c1-40)
           if [ "$want" = "$have" ]; then
             cp "$CACHE/$name" "$dest"
-            echo "official.$name: from the cache, sha1 matches Maven Central's ($want)" >&2
+            echo "official.$ext: from the cache, sha1 matches Maven Central's ($want)" >&2
             return 0
           fi
-          echo "official.$name: the cached copy does not match Maven Central's sha1 ($have against $want); fetching it again" >&2
+          echo "official.$ext: the cached copy does not match Maven Central's sha1 ($have against $want); fetching it again" >&2
         fi
         if fetch "$path" "$dest"; then cp "$dest" "$CACHE/$name"; return 0; fi
         return 1 ;;
@@ -263,7 +273,7 @@ make_package() {
   local path=com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION ext want have
   for ext in aar pom; do
     # THE CHECKSUM FIRST, THEN THE ARTIFACT: the order is what makes a cached artifact verifiable.
-    fetch_checked "$path.$ext.sha1" && fetch_checked "$path.$ext" ||
+    fetch_checked "$path.$ext.sha1" "$ext" && fetch_checked "$path.$ext" "$ext" ||
       { echo "could not fetch the official $ext (nor a cached copy that matches its checksum)" >&2; exit 1; }
     want=$(cut -c1-40 "$WORK/official.$ext.sha1")
     have=$(sha1sum "$WORK/official.$ext" | cut -c1-40)
