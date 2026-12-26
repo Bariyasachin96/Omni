@@ -277,6 +277,16 @@ REPEATS
     cat "$out/spread.json"
     echo '```'
   } >> "$summary"
+  # THE SPREAD AS AN ANNOTATION (2026-12-27). A step summary and an artifact are both
+  # invisible from outside without a login, so the counts that a reader most needs were
+  # reachable only by opening the job in a browser. The annotations are public, so the
+  # spread goes there too, on every series, pass or fail.
+  python3 - "$out" <<'SPREADNOTICE'
+import json, pathlib, sys
+d = json.loads((pathlib.Path(sys.argv[1]) / "spread.json").read_text())
+counts = "; ".join("%d x %s" % (n, k) for k, n in d["spread"].items())
+print("::notice::t0 repeat spread: %d/%d passed; %s" % (d["passed"], d["requested"], counts))
+SPREADNOTICE
   if [ "$repeat_status" -ne 0 ]; then
     echo "::error::t0 repeat series failed or did not measure every sample on API $api; each sample is a fresh app start on one already-booted emulator, not a fresh system boot; see the repeat spread and sample logs"
     if [ "$status" -eq 0 ]; then status=1; fi
