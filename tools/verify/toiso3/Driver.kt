@@ -1,6 +1,10 @@
 
 // ---- driver: the cached iso3OfCode must answer exactly what the uncached one
 // does, and what the function it replaced (Old = REF's SharedPrefsManager) did
+// The codes the owner's map deliberately answers differently from the class this function replaced
+// (IsoCodes.toIso3Map: no -> nob, tl -> fil, jw -> jav, and the pre-1989 spellings that reach the same map).
+val OWNER_MAP = setOf("no", "tl", "jw", "tgl", "nor", "iw", "in", "ji", "he", "id", "yi")
+
 fun main() {
     val inputs = ArrayList<String>()
     for (l in java.util.Locale.getISOLanguages()) {
@@ -12,7 +16,7 @@ fun main() {
     inputs.addAll(listOf("", "e", "eng", "hin", "zho", "cmn", "lzh", "gan", "hak", "zh", "iw", "in", "ji", "he", "id", "yi", "en-US", "x1", "🙂a", "ENG", "un", "jw"))
     val rnd = java.util.Random(3)
     repeat(300) { inputs.add(String(CharArray(rnd.nextInt(4)) { ('a' + rnd.nextInt(26)) })) }
-    var bad = 0; var calls = 0; var tagged = 0
+    var bad = 0; var calls = 0; var tagged = 0; var mapped = 0
     val threads = (0 until 4).map { t -> Thread {
         val r = java.util.Random(t.toLong())
         repeat(200000) {
@@ -27,7 +31,15 @@ fun main() {
                 // the cut cannot be removed without someone being told - and everything else must still
                 // be identical, so the cut cannot quietly grow into a wider change.
                 if (got != want || got != old || got != oldUncached) {
-                    if (x.contains('-') || x.contains('_')) tagged++ else {
+                    // THE OWNER'S MAP IS THE SECOND INTENDED DEPARTURE (2026-12-26). He decided that CLD2's
+                    // "no" is the Bokmal voice ("nob"), "tl" Filipino and "jw" Javanese; the class this
+                    // function replaced predates that fix, and a reference cannot veto the thing it was
+                    // wrong about. These are enumerated by code, counted, and the run FAILS if the count
+                    // reaches zero (the fix went away) or if anything outside them differs.
+                    val base = x.substringBefore('-').substringBefore('_')
+                    if (x.contains('-') || x.contains('_')) tagged++
+                    else if (base in OWNER_MAP) mapped++
+                    else {
                         bad++; if (bad < 5) println("DIFF '$x': $got vs $want / old $old $oldUncached")
                     }
                 }
@@ -37,6 +49,7 @@ fun main() {
     threads.forEach { it.start() }; threads.forEach { it.join() }
     println("$calls calls over ${inputs.toSet().size} codes, 4 threads, cached vs uncached vs the old class: " + if (bad == 0) "IDENTICAL" else "$bad DIFFER")
     println("the cut: $tagged calls where a tag with a separator answered differently from the old class (intended), $bad elsewhere")
+    println("the owner's map: $mapped calls where the deliberate no/tl/jw answer differs from the old class (intended), $bad elsewhere")
     // THE FOLD, ONE FUNCTION NOW (2026-12-25). Four sites outside IsoCodes.kt carried the
     // same hand-written test -- cmn/lzh/gan/hak -> zho -- and now call IsoCodes.foldChinese.
     // This is the table of every code the fold touches, every Chinese variant it must NOT
@@ -54,7 +67,7 @@ fun main() {
     var fbad = 0
     for (c in foldTable) {
         val oldForm = if (c == "cmn" || c == "lzh" || c == "gan" || c == "hak") "zho" else c
-        val newForm = foldChinese(c)
+        val newForm = IsoCodes.foldChinese(c)
         if (oldForm != newForm) { fbad++; if (fbad < 8) println("FOLD DIFF '" + c + "': old=" + oldForm + " new=" + newForm) }
     }
     println("fold table: " + foldTable.size + " codes, " + (if (fbad == 0) "FOLD IDENTICAL" else fbad.toString() + " FOLD DIFFER"))

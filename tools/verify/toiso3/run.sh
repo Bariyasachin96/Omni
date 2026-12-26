@@ -32,35 +32,34 @@ if neg == "fold":
     a = '"cmn", "lzh", "gan", "hak" -> "zho"'; assert a in iso; iso = iso.replace(a, '"cmn", "lzh", "gan" -> "zho"')
 elif neg == "locale":
     a = 'Locale.of(language, country, variant)'; assert a in iso; iso = iso.replace(a, 'Locale.of(language, country, variant.uppercase())')
+elif neg == "map":
+    a = "IsoCodes.toIso3(base)"; assert a in iso; iso = iso.replace(a, "null", 1)
 elif neg: sys.exit("unknown EV_NEG " + neg)
-# Locale.of IS JAVA 19+, AND THIS HARNESS RUNS ON THE JVM (2026-12-23, CI health). Same reasoning as
-# chunkiso3: the app reaches Locale.of only on SDK 36+, the lifted code is compiled and RUN against the JDK's
-# Locale, and the gate says JDK 17 - where Locale.of does not exist. android.jar cannot be the target because
-# it cannot run. Locale.of is the documented equivalent of the constructor, so the call is routed through a
-# shim with the same signature, named so it is not mistaken for the app's own call. The "locale" negative above
-# still changes the ARGUMENT it is given, so that case still differs from the app.
+# THE WHOLE FILE IS COMPILED NOW, not a slice from `fun localeOf(` (2026-12-26). iso3OfCode consults
+# IsoCodes.toIso3, which is a member of the object and reads a map built in the object's init - so the
+# object has to be in the compiled program for the function to be the function the app ships. The
+# rewrites below are the same two mechanical ones the slice needed, and nothing about what is compared
+# changes: the reference is still the old class, and the app's own file is still the thing under test.
+lines = [l for l in iso.split("\n") if not l.startswith("package ") and not l.startswith("import ")]
+iso = "\n".join(lines)
 assert "Locale.of(" in iso
 iso = iso.replace("Locale.of(", "jvmLocale(")
 a = "android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA"
 assert a in iso; iso = iso.replace(a, "Sdk.INT >= 36")
-k = iso.index("fun localeOf(")
-# THE FOLD IS A MEMBER OF object IsoCodes NOW (2026-12-25), because the four call sites qualify it as
-# IsoCodes.foldChinese and a top-level function cannot be reached that way. The lift below starts at
-# `fun localeOf(`, which sits OUTSIDE the object, so the member is pulled out by name and re-emitted
-# here as a top-level function - the driver calls it unqualified, as the four old copies did, and a
-# lift that silently stopped carrying it would leave the fold table passing over nothing.
-_f = re.search(r"^[ \t]*fun foldChinese\(.*$", iso, re.M)
-assert _f, "IsoCodes.kt has no foldChinese to lift"
-fold = _f.group(0).strip()
-# ...and the one caller inside the lifted slice names the object, which is not lifted either, so the
-# qualifier comes off in the copy. Two lines, both mechanical: nothing about what is compared changes.
-tail = iso[k:].replace("IsoCodes.foldChinese(", "foldChinese(")
+# The object reads UnicodeTables.SCRIPT_LANGUAGES, the one table it needs from another file; it is lifted
+# out of the real file rather than retyped, so a script added there is a script this harness sees.
+ut = open(src + "/UnicodeTables.kt", encoding="utf-8").read()
+import re as _re
+_m = _re.search(r"(?ms)^\s*val SCRIPT_LANGUAGES = arrayOf\(.*?\)\s*$", ut)
+assert _m, "UnicodeTables.kt has no SCRIPT_LANGUAGES to lift"
+stub = "object UnicodeTables { " + _m.group(0).strip() + " }\n"
+iso = "import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n" \
+    "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n" \
+    + stub + iso
 sp = open(old, encoding="utf-8").read()
 i = sp.index("    companion object {"); j = sp.index("\n    }\n", i) + 7
 open(out, "w", encoding="utf-8").write(
-    "import java.util.Locale\nobject Sdk { @Volatile var INT = 36 }\n"
-    "fun jvmLocale(language: String, country: String, variant: String): Locale = Locale(language, country, variant)\n"
-    + tail + "\n" + fold + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
+    iso + "\nclass Old {\n" + sp[i:j] + "}\n" + open(drv, encoding="utf-8").read())
 PY
 "$KOTLINC" -nowarn -jvm-target 17 -cp "$COLL" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v '^warning' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
@@ -81,7 +80,9 @@ printf '%s\n' "$out"
 # cannot see its own subject.
 if printf '%s\n' "$out" | grep -q "FOLD IDENTICAL"; then ok=1; else ok=0; fi
 cut=$(printf '%s\n' "$out" | sed -n 's/^the cut: \([0-9][0-9]*\) calls where.*$/\1/p' | head -1)
-if printf '%s\n' "$out" | grep -q "old class: IDENTICAL" && [ -n "$cut" ] && [ "$cut" -gt 0 ]; then ok=1; else ok=0; fi
+mapped=$(printf '%s\n' "$out" | sed -n "s/^the owner's map: \([0-9][0-9]*\) calls where.*$/\1/p" | head -1)
+if printf '%s\n' "$out" | grep -q "old class: IDENTICAL" && [ -n "$cut" ] && [ "$cut" -gt 0 ] \
+   && [ -n "$mapped" ] && [ "$mapped" -gt 0 ]; then ok=1; else ok=0; fi
 if [ -n "${EV_NEG:-}" ]; then
   if [ "$ok" = 0 ]; then echo "EV_NEG=$EV_NEG breaks it as it should"; exit 0; fi
   echo "EV_NEG=$EV_NEG PASSED -- the harness does not see this"; exit 1

@@ -147,7 +147,17 @@ fun iso3OfCodeUncached(lang: String): String {
     // case is left alone too, which is the core's one difference that no caller can reach, because
     // every caller lowercases first and the harness pins the uppercase answers as they are.
     val base = lang.substringBefore('-').substringBefore('_')
-    val iso3 = if (base.length != 2) base else try { localeOf(base).isO3Language.ifEmpty { base } } catch (_: Exception) { base }
+    // THE OWNER'S MAP FIRST, then ICU: "no" must answer "nob", not ICU's "nor". The core was handed this
+    // map through setIsoMap (iso2Pairs), so the core's toIso3 answered "nob" and this seam did not - the
+    // owner's Norwegian fix (2026-11-06) was bypassed exactly where the windowed detector asks. The map
+    // is the app's own decision about three codes CLD2 spells differently; ICU is the fallback for a
+    // two-letter code the map does not carry, which is what this function did for every code before.
+    // ONLY FOR THE SPELLING THE APP AND CLD2 USE. toIso3 lowercases the code it is given (normalizeTag), and
+    // this function must keep answering an uppercase code exactly what it answered before - no caller can
+    // reach the difference, since every caller lowercases first, and the harness pins those answers as they
+    // are. So the map is consulted for a code that is already lower case, and ICU for anything else.
+    val iso3 = (if (base == base.lowercase(Locale.ROOT)) IsoCodes.toIso3(base) else null)
+        ?: if (base.length == 2) try { localeOf(base).isO3Language.ifEmpty { base } } catch (_: Exception) { base } else base
     return IsoCodes.foldChinese(iso3)
 }
 
