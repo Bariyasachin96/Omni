@@ -218,32 +218,15 @@ object PiperEngine {
     }
 
     // ONNX Runtime's options for a voice's model(s).
-    //  - No arena and no memory pattern: a voice's inputs change length with
-    //    every text, and an arena keeps the largest one's memory for the life of
-    //    the process -- this process, which the screen reader needs.
-    //  - EXCEPT A SPLIT VOICE'S DECODER (`keepWorkingMemory`; owner, 2026-12-02:
-    //    "phone ki memory se bilkul najdeek ... Karnal se bilkul najdi Ho Taki
-    //    fast chale", then "Jaise abhi yah fast Kiya Hai Vaisa Sab Kuchh fast kar
-    //    do ... Ram jyada hi hai"). Without an arena every run asks the kernel for
-    //    fresh pages for its working memory and frees them after it: measured,
-    //    x86 4 threads, hi_IN-rohan-medium, 15.8 s of speech in six chunks:
-    //    268-275 ms without, 228-239 ms with (13% less; 13,792-17,248 page faults
-    //    a 288-frame chunk without, 0 with); a request's first chunk -- what a
-    //    swipe waits for -- 14-15 ms either way. The kept memory is given back to
-    //    the kernel at the end of each request (runStoppable's `giveBack`): RAM
-    //    while speaking +86-94 MB against +32-52, after it +40-49 against +32-35
-    //    -- not an arena's memory for good. The ENCODER keeps the old way:
-    //    measured, it gains nothing (a stream of labels: 20.2-21.4 ms in all
-    //    three ways, 0 page faults either way).
-    //    Where the file is makes no difference: the same decoder from its file
-    //    and from bytes already in RAM ran 2,452 and 2,567 ms (a model is read
-    //    into memory once, when it loads).
-    //  - No spinning: after a run ONNX Runtime's threads otherwise busy-wait for
-    //    the next one, and a split voice's two models each have their own: the
-    //    decoder's first chunk then waited for the encoder's spinning threads
-    //    (measured, x86 4 cores, hi_IN-rohan-medium, a new 1-9 word label each
-    //    time: first chunk 43 ms spinning, 15 ms not). On a phone it also spends
-    //    battery for nothing.
+    //  - No arena and no memory pattern: a voice's inputs change length with every text, and an arena keeps the
+    //    largest one's memory for the life of the process - this process, which the screen reader needs. EXCEPT A
+    //    SPLIT VOICE'S DECODER (`keepWorkingMemory`), whose working memory is kept for one request and given back at
+    //    its end: 13% less per chunk and no page faults, +86-94 MB while speaking against +32-52, not an arena's
+    //    memory for good. The ENCODER keeps the old way; measured, it gains nothing.
+    //  - No spinning: after a run ONNX Runtime's threads otherwise busy-wait, and a split voice's two models each
+    //    have their own - the decoder's first chunk waited for the encoder's spinning threads (43 ms against 15).
+    //    On a phone it also spends battery for nothing.
+    // The owner's words, every figure and the file-versus-RAM test: CODE_NOTES, "ONNX Runtime's options".
     private fun sessionOptions(threads: Int, keepWorkingMemory: Boolean = false): OrtSession.SessionOptions {
         val options = OrtSession.SessionOptions()
         try {
