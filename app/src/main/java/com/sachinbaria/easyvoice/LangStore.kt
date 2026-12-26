@@ -455,6 +455,13 @@ object LangStore {
     // engine asks (EngineFinder calls ensureList the moment a scan lands, before any client speaks).
     // So the seed leaves its own mark: it runs when that mark is absent, writes it, and never runs again. A person
     // who then turns every language off keeps them off, and nothing is resurrected on a later start.
+    // IT RECORDS THE DECISION, NOT THE STATE - that is the whole reason it works. "Nobody has ever decided" and
+    // "somebody decided nothing" are the same bytes in the stored list, so a check on the list cannot tell them
+    // apart, and both detectors that tried to were wrong. Do not simplify this back into a check on the list.
+    // THE ONE PATH THAT CAN STILL TURN A CLEARED LANGUAGE BACK ON IS THE LOADER, not this: rebuildFromScan enables
+    // what the reading mode REQUIRES as it fills a fresh list (see `required.contains` below), and writes that
+    // flag. That is the owner's design - the mode cannot run without them - and it only fires when the list is
+    // rebuilt (a new scan, a mode change), never on a plain restart.
     // Returns how many languages it enabled (0 = already seeded, or no scan yet).
     @JvmStatic
     fun seedIfNeverConfigured(ctx: Context, modeInt: Int, settings: Preferences): Int {
