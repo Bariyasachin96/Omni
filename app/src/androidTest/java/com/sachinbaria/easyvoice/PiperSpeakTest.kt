@@ -211,8 +211,8 @@ class PiperSpeakTest {
     // 05:33:57.025 and "Synthesis ended with error: Bad audio format 0" at 05:33:57.032.
     //
     // SO THERE ARE THREE TESTS HERE NOW, AND THEY ARE THE THREE STATES OF THAT COLUMN:
-    //   t4  a client the engine must REFUSE is told, with onError, not silence (the gate);
-    //   t5  a client the engine can serve gets a WAV with audio in it;
+    //   t4  a client the engine can serve gets a WAV with audio in it;
+    //   t5  a client the engine must REFUSE is told, with onError, not silence (the gate);
     //   t6  the same request through the platform's own engine, which separates "this
     //       harness can measure a file synthesis" from "our engine speaks".
     // Each one records whether onStart fired and what the file was, because a cell that
@@ -223,8 +223,13 @@ class PiperSpeakTest {
     // client's utterance arrived 0.6 s BEFORE "Scan finished: 70 languages" -- that race
     // is what made a correct refusal look like an emulator limitation.
 
+    // AFTER the success test, because this one changes the app's language list: it disables
+    // English to make the engine refuse, and the pool has to reload the language when it is
+    // turned back on. Run first, it left the next test asking for audio from an engine that
+    // was still settling (API 36, run 51905087535: t5 got onDone and a 44-byte file, no
+    // audio). The order is part of the test.
     @Test
-    fun t4_aRefusedClientIsTold() {
+    fun t5_aRefusedClientIsTold() {
         awaitTheEngineScan()
         val english = synchronized(LangStore.languages) {
             LangStore.languages.filter { it.iso3 == "eng" }
@@ -253,7 +258,7 @@ class PiperSpeakTest {
     }
 
     @Test
-    fun t5_aTtsClientGetsAudio() {
+    fun t4_aTtsClientGetsAudio() {
         awaitTheEngineScan()
         val run = askAClient(ctx.packageName, SHORT, 120)
         results.put("service_started", if (run.started) "yes" else "no")
@@ -273,7 +278,14 @@ class PiperSpeakTest {
             note("a TTS client got no audio: file " + describeFile(run.fileBytes) +
                 ", error=" + run.errorCode + ", onStart=" + run.started)
         }
-        assertNotNull("no callback at all in 120 s for a client the engine can serve", run.errorCode ?: if (run.done) null else -1)
+        // assertTrue ON THE FACT, not assertNotNull on an expression: the first version read
+        // `run.errorCode ?: if (run.done) null else -1`, which is NULL exactly when onDone
+        // DID arrive, so it failed on the one run where the client was answered (API 36,
+        // run 51905087535: service_wav "done in 114 ms, 44 bytes"). A test that fails when
+        // the thing it waits for happens is worse than no test.
+        assertTrue("no callback at all in 120 s for a client the engine can serve (onStart=" +
+            run.started + ", file=" + describeFile(run.fileBytes) + ")",
+            run.done || run.errorCode != null)
         assertTrue("the client's utterance ended with error " + run.errorCode + " although the app " +
             "offers the language", run.errorCode == null)
         assertTrue("the client got onDone but no audio was written: " + describeFile(run.fileBytes) +
