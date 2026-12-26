@@ -5932,6 +5932,21 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     return
                 }
                 if (!callback.hasStarted()) {
+                    // A FILE CLIENT IS NOT GIVEN A PROBE START (2026-12-27, run#78's t0b). The probe below exists to answer
+                    // a stop that landed between utterances for a PLAYBACK client: it opens a track that carries none of
+                    // our sound, so the client is told the stream began and the sentence is spoken on the engine's own
+                    // track. On a FileSynthesisCallback the same call writes a 44-byte WAV header into the client's file,
+                    // and a started file callback that later ends in done() is a VALID EMPTY WAV - so the probe turns "I
+                    // cannot serve you" into "here is a file", and run#78 measured exactly that: onStart=true, done=true,
+                    // error null, 44 bytes. A started callback that is never fed is a promise, and a file client cannot
+                    // tell an empty promise from an empty file. So a file client is answered here the way every other
+                    // path answers it - -5, ERROR_OUTPUT, the sound went to a device it did not ask for - and the answer
+                    // goes out BEFORE the flags release the tail, which then finds a finished callback and no-ops.
+                    if (callback.javaClass.simpleName == "FileSynthesisCallback") {
+                        finishCallback(callback, TextToSpeech.ERROR_OUTPUT)
+                        synchronized(syncLock) { isStopped = true; isFlushed = true; syncLock.notifyAll() }
+                        return
+                    }
                     val probe = try {
                         callback.start(probeTrackRate, android.media.AudioFormat.ENCODING_PCM_16BIT, 1)
                     } catch (ex: Throwable) {
