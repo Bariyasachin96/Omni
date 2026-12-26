@@ -752,42 +752,18 @@ fun FabLabel(iconRes: Int, label: String) {
 }
 
 // ==========================================================================
-//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03, when there were five: all on
-//  screen, "Jaise four tab dekh rahi thi vaise 5 tab bhi ... compose ka ... Jo
-//  automatically size Tay ho sakti hai screen ke hisab se"; four again since
-//  2026-12-08, About and help being back in the three-dot menu).
-//
-//  It is material3's Tab as material3 builds it -- a Column that is
-//  `selectable(role = Role.Tab)` with a bounded ripple, the icon above the
-//  label (material3 1.5.0, Tab.kt) -- with two things from the library
-//  changed, both read at the source:
-//    * the label is a Text with Compose's own auto-size, so it takes the size
-//      that fits this tab's share of the screen: Material's tab label size
-//      (titleSmall) wherever it fits -- a tablet, a TV, most labels on a
-//      phone -- smaller only where a phone's share is too narrow. material3's
-//      own Tab could not carry it: its text slot pads the label 16dp on each
-//      side (Tab.kt HorizontalTextPadding), which left 40-50dp of a phone's fifth,
-//      and TextAutoSize runs only inside a Text (its TextAutoSizeLayoutScope is
-//      sealed), while a Text in material3's Tab is a semantics CHILD: the
-//      delegate (ui 1.13.1, AndroidComposeViewAccessibilityDelegateCompat:657)
-//      then gives the Tab role to a fake child node, which TalkBack walks and
-//      other screen readers do not (INVARIANTS #7).
-//    * the NAME goes LAST, as a clearing node -- the pattern every list row
-//      here uses (LanguageCheckRow): semantics are merged tail to head
-//      (LayoutNode.calculateSemanticsConfiguration), so the clear drops the
-//      icon and the label from the tree and the selectable, head-ward, still
-//      writes the Tab role, the selected state and the click on top. One node,
-//      named by the title alone, no ", N of M": PrimaryTabRow applies
-//      `selectableGroup()` (TabRow.kt TabRowImpl) and every tab is Selected or
-//      not, so the delegate derives "1 of 4" itself (owner, 2026-09-09: "jo
-//      already TalkBack announce karti chijen hain vah rakhni hi nahin hai").
-//  Colours are the row's: icon, label and ripple take LocalContentColor, which
-//  PrimaryTabRow provides -- what material3's Tab showed, selected or not.
-//
-//  THE CONFIGURATION TAB'S OWN TWO TABS ARE THIS TAB TOO (owner, 2026-12-09),
-//  in a SecondaryTabRow and with no icon (iconRes null): a text tab, as
-//  material3 draws a secondary row's, at least SmallTabHeight (48dp, Tab.kt)
-//  tall so a finger finds it, its label centred in it.
+//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03; four tabs since 2026-12-08): material3's
+//  Tab as material3 builds it, with two things from the library changed, both read at the
+//  source. The label is a Text with Compose's own auto-size, because material3's text slot
+//  pads the label 16dp each side and leaves 40-50dp of a phone's fifth - and a Text inside
+//  material3's Tab is a semantics CHILD, so the role lands on a fake node TalkBack walks
+//  and other readers do not (INVARIANTS #7).
+//  The NAME goes LAST, as a clearing node, the pattern every list row here uses: semantics
+//  merge tail to head, so the clear drops the icon and the label and the selectable still
+//  writes the role, the state and the click on top. One node, named by the title alone and
+//  no ", N of M" - the delegate derives that itself (owner, 2026-09-09).
+//  The Configuration tab's own two tabs are this tab too, in a SecondaryTabRow with no icon.
+//  The owner's words, the library line numbers and the colours: CODE_NOTES, "one tab".
 // ==========================================================================
 @Composable
 private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: () -> Unit) {
