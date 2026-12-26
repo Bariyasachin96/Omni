@@ -1588,3 +1588,28 @@ header over `EngineService` / `installedEngines`. What it said, kept here:
 - The manifest's <queries> TTS_SERVICE intent makes every engine visible, in the background as well as the
   foreground (QUERY_ALL_PACKAGES went on 2026-10-08: AOSP's AppsFilter matches that intent against each app's own
   manifest, so no engine needs the Play-restricted permission).
+
+TENTH SLICE (same day): one banner in `EngineFinder.kt`, 38 comment lines out, 13 in, no code line touched. The
+header over ScanState / scanIfOwed. What it said:
+- ONE SCAN, IN THE BACKGROUND, ITS RESULT KEPT IN MEMORY (owner, 2026-11-19: "jitni bhi double double scanning Jagah
+  Jagah per ho rahi na vah Sab Hata Dena sirf ek hi Jagah per scanning honi chahie vah bhi Ram Ke Andar").
+  WHAT WAS DOUBLE: the main screen started a scan of its own in EVERY onCreate - a rotation and a return to the app
+  included - although this process already held a finished scan and nothing had changed; when the service's
+  background scan was still walking, the screen's scan superseded it, so the engines were read twice and the first
+  walk's work was thrown away; and the service put its own scans off while the app was open, because the screen
+  scanned anyway.
+  NOW there is one scan (runScan) and one way into it (scanIfOwed), and no screen starts one: a scan runs only when
+  a change no finished scan has covered is owed - the process starting, a TTS engine installed, updated, turned on
+  or off, or removed (this object's own package receiver), Easy Voice being chosen in the system's TTS settings (the
+  service), and the app coming back from an engine's voice data screen or the system's TTS settings
+  (rescanWhenBack), where voices are installed; never over a running one (it is asked again when that one ends), and
+  never while the service's startup walk is still building every engine's client (the walk's end asks again, and the
+  scan then reads those clients instead of binding every engine a second time); the result lives in memory -
+  lastScanVoices, lastScanEngines and scanState, which the screens read - so opening the app shows it at once and
+  reads nothing, and only a process with no finished scan at all shows the scanning page, which waits for this same
+  scan.
+- THE PACKAGE RECEIVER LIVES AS LONG AS THE MEMORY IT GUARDS. It was the service's alone, so an engine changed while
+  the app was open without the service (Easy Voice not the screen reader's engine), or after the service had
+  stopped, reached nobody - the screen's scan on every open hid that. Registered once per process here, with the
+  application context, it numbers every engine change for as long as this process and the result in its memory live;
+  a new process starts with the process-start change owed.
