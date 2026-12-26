@@ -101,11 +101,19 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                 )
             }
             // contentPadding keeps the last row clear of the floating button.
+            // THE ROWS ARE KEYED BY WHAT THEY ARE, NOT BY WHERE THEY SIT (2026-12-26).
+            // items(count) alone makes position the identity: everything remembered
+            // inside a row -- the open three-dot menu, a reader's focus, the scroll
+            // anchor -- then belongs to the position, and an insertion above it moves
+            // that state onto a different language. The menu is the one that bites: its
+            // clicks close over the row's index, so a menu left open across an insertion
+            // deletes or disables the language that moved into its place.
+            val rowKeys = remember(labels) { rowKeysOf(labels) }
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
-                items(labels.size) { index ->
+                items(count = labels.size, key = { index -> rowKeys[index] }) { index ->
                     // Without this the list gave no way to tell which languages
                     // already have a voice chosen and which are still untouched.
                     // Naming the engine answers both at once: whether it is set
@@ -240,4 +248,27 @@ private fun voiceDataIntent(context: Context, enginePkg: String): Intent? {
     return try {
         if (context.packageManager.resolveActivity(intent, 0) != null) intent else null
     } catch (_: Exception) { null }
+}
+
+// A ROW'S KEY, FROM WHAT THE ROW IS (2026-12-26). Every list of rows in this app used
+// items(count) with no key, which makes the position the identity: the composable at
+// position N is position N, so anything remembered inside it -- an open menu, a
+// reader's focus, the scroll anchor -- stays at the position when a row is inserted or
+// removed above it. For the three-dot menu that is a wrong action, not a cosmetic
+// shift: its items close over the row's own index (ConfigurationScreen.kt, onDisable /
+// onDeleteConfiguration), so a menu left open while a language is added acts on the
+// language that moved into its place.
+//
+// THE KEY IS THE ROW'S OWN LABEL, WITH A SUFFIX FOR A REPEAT. A language is listed
+// once, but an APP's name can repeat -- two packages can carry one label -- and a
+// duplicate key is a LazyColumn crash rather than a wrong row, so the second and later
+// copies get #2, #3. That keeps the common case stable across an insertion, which is
+// what the state needs, without ever throwing.
+internal fun rowKeysOf(labels: List<String>): List<String> {
+    val seen = HashMap<String, Int>(labels.size)
+    return labels.map { label ->
+        val n = seen.getOrDefault(label, 0)
+        seen[label] = n + 1
+        if (n == 0) label else label + "#" + n
+    }
 }

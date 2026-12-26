@@ -556,6 +556,15 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             // Only group when there is something on both sides -- otherwise the
             // headings would just add noise to a single flat list.
             val grouped = regionName.isNotEmpty() && regionIdx.isNotEmpty() && otherIdx.isNotEmpty()
+            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26). Without keys the
+            // row at position N is position N, so a tick, a reader's focus and the
+            // scroll anchor all stay at the position when the search or a filter adds
+            // or drops a language above them -- and a tick that lands on another
+            // language turns one off while turning another on. rowKeysOf() (see
+            // ConfigurationScreen.kt) is the same key the configuration list uses.
+            val regionKeys = remember(regionIdx) { rowKeysOf(regionIdx.map { codes.getOrElse(it) { "" } }) }
+            val otherKeys = remember(otherIdx) { rowKeysOf(otherIdx.map { codes.getOrElse(it) { "" } }) }
+            val visibleKeys = remember(visibleIdx) { rowKeysOf(visibleIdx.map { codes.getOrElse(it) { "" } }) }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -566,19 +575,19 @@ fun LanguagesScreen(appPkg: String? = null, appName: String = "") {
             ) {
                 if (grouped) {
                     item { SectionHeader(stringResource(R.string.region_languages, regionName)) }
-                    items(regionIdx.size) { position ->
+                    items(regionIdx.size, key = { position -> regionKeys[position] }) { position ->
                         val index = regionIdx[position]
                         LanguageCheckRow(labels[index], index < checked.size && checked[index],
                             position) { newValue -> onRowToggled(index, newValue) }
                     }
                     item { SectionHeader(stringResource(R.string.all_languages)) }
-                    items(otherIdx.size) { position ->
+                    items(otherIdx.size, key = { position -> otherKeys[position] }) { position ->
                         val index = otherIdx[position]
                         LanguageCheckRow(labels[index], index < checked.size && checked[index],
                             regionIdx.size + position) { newValue -> onRowToggled(index, newValue) }
                     }
                 } else {
-                    items(visibleIdx.size) { position ->
+                    items(visibleIdx.size, key = { position -> visibleKeys[position] }) { position ->
                         val index = visibleIdx[position]
                         LanguageCheckRow(labels[index], index < checked.size && checked[index],
                             position) { newValue -> onRowToggled(index, newValue) }

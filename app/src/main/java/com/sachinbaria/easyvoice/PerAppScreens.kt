@@ -419,8 +419,13 @@ fun CheckListScreen(
             }
             // Only rows in the list, so the LazyColumn's own count is the
             // number of items.
+            // A ROW IS ITS LANGUAGE, NOT ITS POSITION (2026-12-26): the same key the
+            // configuration list uses (rowKeysOf, ConfigurationScreen.kt), so a tick
+            // does not move to another language when the filter or the search changes
+            // what is above it.
+            val rowKeys = remember(visibleIdx, labels) { rowKeysOf(visibleIdx.map { labels.getOrElse(it) { "" } }) }
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                items(visibleIdx.size) { position ->
+                items(visibleIdx.size, key = { position -> rowKeys[position] }) { position ->
                     val index = visibleIdx[position]
                     LanguageCheckRow(labels[index], index < checked.size && checked[index], position) { picked ->
                         if (index < checked.size) { checked[index] = picked; onChanged() }
