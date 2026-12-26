@@ -1727,3 +1727,23 @@ FOURTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 30 comment lines o
   slower than 0.8 of real time takes the largest chunk, the least context made again). libpiper's chunk is taken
   whenever its way leaves no gap, or no more gaps and silence than the other way. For r <= 0.34 keepUp is at most 24
   and the two ways are the same: a fast voice - every Piper voice measured on x86 - streams exactly as libpiper.
+
+FIFTEENTH SLICE (2026-12-26): the header of `app/src/main/cpp/piper_bridge.c`, 31 comment lines out, 15 in, no code
+line touched. The first native-bridge slice. What it said:
+- THE eSpeak NG HALF OF THE INBUILT PIPER VOICES (owner, 2026-11-25). A Piper voice is a neural network that reads
+  PHONEMES, and the phonemes it was trained on are eSpeak NG's IPA. This file is the whole bridge, and it is a
+  transcription of Piper's own one - OHF-Voice/piper1-gpl src/piper/espeakbridge.c, read 2026-11-25 - in JNI instead
+  of Python: initialize(dir) calls espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, dir, 0) ONCE per data directory (a
+  second call frees and reloads the phoneme tables while the voice still points into the old ones - Piper's own
+  comment); set_voice(name) is espeak_SetVoiceByName; get_phonemes(t) is
+  espeak_TextToPhonemesWithTerminator(&t, espeakCHARS_AUTO, espeakPHONEMES_IPA, &terminator) until t is NULL, each
+  clause with its terminator (. ? ! , : ;) and whether it ends a sentence. And one of our own, espeakCompile: the
+  data's dictionaries compiled on the phone from their sources, once, with espeakCompileStatus and
+  espeakCompileMessage carrying what a refused compile said.
+- Text goes in and phonemes come out as UTF-8 BYTES, never through NewStringUTF/GetStringUTFChars: JNI's modified
+  UTF-8 writes a character above U+FFFF as two 3-byte halves, which eSpeak's UTF-8 reader would not decode.
+- eSpeak NG keeps global state, so every call holds one mutex; the Kotlin side also calls it from one thread only.
+- GPL-3.0-or-later, as eSpeak NG is (see CLAUDE.md, the Piper sections).
+KEPT ON THE LINE, because it is a trap rather than an explanation: the UTF-8-bytes rule. The bridge's own error codes
+(the -1/-3/-4/-5 table and the four things -5 can be, at the pinned eSpeak commit) were NOT touched - that block sits
+directly over the #defines it explains and a reader needs it where the codes are defined.

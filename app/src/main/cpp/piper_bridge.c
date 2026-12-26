@@ -1,33 +1,17 @@
 /*
- * The eSpeak NG half of the inbuilt Piper voices (owner, 2026-11-25).
- *
- * A Piper voice is a neural network that reads PHONEMES, and the phonemes it
- * was trained on are eSpeak NG's IPA. This file is the whole bridge, and it is
- * a transcription of Piper's own one -- OHF-Voice/piper1-gpl
- * src/piper/espeakbridge.c, read 2026-11-25 -- in JNI instead of Python:
- *
- *   initialize(dir)   espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, dir, 0),
- *                     ONCE per data directory (a second call frees and reloads
- *                     the phoneme tables while the voice still points into the
- *                     old ones -- Piper's own comment)
- *   set_voice(name)   espeak_SetVoiceByName
- *   get_phonemes(t)   espeak_TextToPhonemesWithTerminator(&t, espeakCHARS_AUTO,
- *                     espeakPHONEMES_IPA, &terminator) until t is NULL, each
- *                     clause with its terminator (. ? ! , : ;) and whether it
- *                     ends a sentence
- *
- * and one of our own, espeakCompile: the data's dictionaries compiled on the
- * phone from their sources, once (see it below), with espeakCompileStatus and
- * espeakCompileMessage carrying what a refused compile said.
+ * The eSpeak NG half of the inbuilt Piper voices (owner, 2026-11-25): a Piper voice
+ * reads PHONEMES, and the phonemes it was trained on are eSpeak NG's IPA. This file
+ * is the whole bridge, transcribed from Piper's own OHF-Voice/piper1-gpl
+ * src/piper/espeakbridge.c (read 2026-11-25) into JNI instead of Python.
  *
  * Text goes in and phonemes come out as UTF-8 BYTES, never through
  * NewStringUTF/GetStringUTFChars: JNI's modified UTF-8 writes a character above
  * U+FFFF as two 3-byte halves, which eSpeak's UTF-8 reader would not decode.
  *
- * eSpeak NG keeps global state, so every call holds one mutex; the Kotlin side
- * also calls it from one thread only.
- *
- * GPL-3.0-or-later, as eSpeak NG is (see CLAUDE.md, the Piper sections).
+ * eSpeak NG keeps global state, so every call holds one mutex; the Kotlin side also
+ * calls it from one thread only. GPL-3.0-or-later, as eSpeak NG is (CLAUDE.md, the
+ * Piper sections). The three calls, our own espeakCompile, and the once-per-directory
+ * rule: CODE_NOTES, "the eSpeak NG half".
  */
 #include <jni.h>
 #include <pthread.h>
