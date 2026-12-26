@@ -1764,3 +1764,20 @@ SIXTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 23 comment lines ou
   longer than MAX_SENTENCE_IDS - text with no sentence end, which Piper would read at once whatever its length - and
   then at its last clause mark (, ; :) or space. So a chunk has more pieces than Piper's own sentences only for such
   a sentence, and a label, a notification or a short message is one piece.
+
+SEVENTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 19 comment lines out, 9 in, no code line touched.
+- A language's data, set up for a download that is finishing (PiperVoices.download) and awaited by the download, so a
+  voice is marked installed only once it can speak. A Cancel ends the wait; the setup itself finishes and serves the
+  next voice.
+- THE NETWORK IS NOT eSPEAK NG'S THREAD'S WORK (2026-12-24). This used to post the whole setup - the language file and
+  every dictionary source, each with a 30 s read timeout, and then the compile - onto the synthesis thread, the one
+  every utterance is queued behind. So a screen reader asking for a word while the Piper screen said "Preparing the
+  voice" waited behind the network: up to 30 s per file, on a link that had merely gone quiet. The bytes are fetched
+  on the IO dispatcher; eSpeak NG's own work - its start, its reload, the dictionary compile - still runs on its
+  thread, in the same order, and the caller still waits for one answer: null when the language is ready, and the
+  reason it is not (SetupFailure) when it is not.
+- WHY THE SETUP FAILED, AS A VALUE (2026-12-24). The screen says one sentence - "eSpeak NG's data could not be set up"
+  - and until this existed every way of failing ended in the same `false`: a file that never arrived, one that arrived
+  as the wrong bytes, a compiler that refused, a dictionary that compiled into something else. A test could not tell
+  the network from the app with it, and neither could the next person to read the screen. One code per site that can
+  fail, and no site invents one.

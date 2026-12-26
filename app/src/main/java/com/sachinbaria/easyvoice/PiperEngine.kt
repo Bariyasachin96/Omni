@@ -626,25 +626,15 @@ object PiperEngine {
         }
     }
 
-    // A language's data, set up for a download that is finishing (PiperVoices.download) and
-    // awaited by the download, so a voice is marked installed only once it can speak. A
-    // Cancel ends the wait; the setup itself finishes and serves the next voice.
-    //
-    // THE NETWORK IS NOT eSPEAK NG'S THREAD'S WORK (2026-12-24). This used to post the whole
-    // setup -- the language file and every dictionary source, each with a 30 s read timeout,
-    // and then the compile -- onto the synthesis thread, the one every utterance is queued
-    // behind. So a screen reader asking for a word while the Piper screen said "Preparing
-    // the voice" waited behind the network: up to 30 s per file, on a link that had merely
-    // gone quiet. The bytes are fetched here, on the IO dispatcher; eSpeak NG's own work --
-    // its start, its reload, the dictionary compile -- still runs on its thread, in the same
-    // order, and the caller still waits for one answer: null when the language is ready, and
-    // the reason it is not (SetupFailure) when it is not.
-    // WHY THE SETUP FAILED, AS A VALUE (2026-12-24). The screen says one sentence -- "eSpeak NG's
-    // data could not be set up" -- and until this existed every way of failing ended in the same
-    // `false`: a file that never arrived, one that arrived as the wrong bytes, a compiler that
-    // refused, a dictionary that compiled into something else. A test could not tell the network
-    // from the app with it, and neither could the next person to read the screen. One code per
-    // site that can fail, and no site invents one:
+    // A language's data, set up for a download that is finishing (PiperVoices.download) and awaited by it, so a
+    // voice is marked installed only once it can speak; a Cancel ends the wait, and the setup itself finishes and
+    // serves the next voice.
+    // THE NETWORK IS NOT eSPEAK NG'S THREAD'S WORK (2026-12-24): the files are fetched on the IO dispatcher, and only
+    // eSpeak NG's own start, reload and dictionary compile run on its thread - so a screen reader asking for a word
+    // no longer waits behind a 30 s read timeout on a link that has merely gone quiet.
+    // WHY THE SETUP FAILED, AS A VALUE (2026-12-24): one code per site that can fail, so a test can tell the network
+    // from the app and the screen's one sentence is not the only answer. The old single `false` and what it hid:
+    // CODE_NOTES, "why the setup failed".
     enum class SetupFailure {
         CATALOGUE,      // the build's own manifest: no entry for a file, no language for the voice, or it would not read
         FETCH,          // a file did not arrive: HTTP status, timeout, a short read, or no room to write it
