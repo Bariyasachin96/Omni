@@ -24,7 +24,12 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
 CPP="$ROOT/app/src/main/cpp"
 KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
-CORPUS=${1:-$ROOT/tools/verify/oldnew/corpus/oldnew.corpus.gz}
+# THE CORPUS IS THIS HARNESS'S NOW (2026-12-26). It was recorded by oldnew's record.sh and lived under
+# tools/verify/oldnew/corpus until oldnew was retired in the same day's deletion; a reference left at a dead
+# path is a reference the next person deletes, and the build that ran this harness after the deletion printed
+# "no corpus at .../tools/verify/oldnew/corpus/oldnew.corpus.gz" and then reported the JOB green, because the
+# step piped the harness through tee and read tee's exit status. It lives beside the harness that reads it now.
+CORPUS=${1:-$ROOT/tools/verify/oldnewreplay/corpus/oldnew.corpus.gz}
 WORK=${EV_WORK:-${TMPDIR:-/tmp}}/ev-verify-oldnewreplay
 rm -rf "$WORK"; mkdir -p "$WORK"
 
@@ -34,7 +39,7 @@ if ! jdk_ok "$JH"; then JH=""; for c in /workspace/jdk2* /workspace/jdk* "$ROOT/
 [ -n "$JH" ] || { echo "no JDK 19 or newer found: IsoCodes.kt calls Locale.of (the API 36 path), which a 17 does not have"; exit 2; }
 export JAVA_HOME="$JH"
 
-[ -f "$CORPUS" ] || { echo "no corpus at $CORPUS (tools/verify/oldnew/record.sh writes it)"; exit 2; }
+[ -f "$CORPUS" ] || { echo "no corpus at $CORPUS (recorded by oldnew's record.sh while the C++ existed; the file lives beside this harness now)"; exit 2; }
 [ -d "$CPP/cld2_src/internal" ] || { echo "clone CLD2 into app/src/main/cpp/cld2_src first (tools/ci/clone-cld2.sh)"; exit 2; }
 
 echo "1/3  CLD2, the only native code this needs"

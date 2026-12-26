@@ -183,6 +183,12 @@ jobs:
       - name: The harnesses that need this job's JDK 21
         timeout-minutes: 20
         run: |
+          # A PIPE HANDS BACK THE LAST COMMAND'S STATUS, AND THE LAST COMMAND WAS tee (2026-12-26). This step
+          # ran `bash run.sh | tee` per harness, so a harness that exited 2 was reported as a green step: the
+          # build after the retirement printed "no corpus at .../tools/verify/oldnew/corpus/oldnew.corpus.gz"
+          # and the job still said SUCCESS. pipefail is the fix and it is the whole fix - with it the first
+          # failing harness fails the step, and its own lines are in the log above the failure.
+          set -o pipefail
           bash tools/bootstrap.sh --harness-tools
           for h in allscripts autottslog oldnewreplay; do
             echo "== $h"
