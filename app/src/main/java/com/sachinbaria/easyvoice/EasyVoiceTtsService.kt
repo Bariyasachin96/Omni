@@ -6321,11 +6321,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // The language was loaded BEFORE this hold, with the pool empty, so that load left engineIndex at -1 and voiceLoadFailed
             // set - and the engine lookup answers null for every chunk while engineIndex is negative, so waiting alone only delays
             // the same -4 by the length of the scan. The load is redone here, once, only when it failed and an engine is now attached.
-            try {
-                val again = onLoadLanguage(firstChunkLang, "", "")
-                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "engine wait: the load was redone after " + normWanted +
-                    " arrived, answer " + again + ", engine index " + engineIndex)
-            } catch (_: Throwable) { }
+            // No line here: the exit line already names the branch it took, and a note the harness has to tolerate is a note
+            // nobody asked for (2026-12-26).
+            try { onLoadLanguage(firstChunkLang, "", "") } catch (_: Throwable) { }
         }
         if (!engineReady) {
             // A TIMEOUT IS AN ENGINE FAULT, NEVER SILENCE AND NEVER -3: the client is told -4 and the utterance ends here.
