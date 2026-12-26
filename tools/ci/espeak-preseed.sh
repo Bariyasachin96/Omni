@@ -26,7 +26,11 @@ set -u
 
 apk=${1:?the app apk}
 voice_url=${2:?the config.json url of the voice}
-pkg=com.sachinbaria.easyvoice
+# THE PACKAGE COMES OUT OF THE APK THAT WAS INSTALLED, not a constant here: run-as refuses for a package that is
+# not installed, and a debug variant with an applicationIdSuffix would make every line below fail for a reason
+# that says nothing about the app. aapt2 is on the runner (setup-android); the constant is only a fallback.
+pkg=$(aapt2 dump badging "$apk" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+[ -n "${pkg:-}" ] || pkg=com.sachinbaria.easyvoice
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -100,7 +104,23 @@ for w in wanted:
 PY
 [ -s "$tmp/wanted.txt" ] || fail "no files to stage (the catalogue has no entry for this voice's language)"
 
-adb shell "run-as $pkg mkdir -p files/piper/espeak/dictsource" || fail "run-as could not make the data directory"
+echo "package: $pkg"
+
+# THE TREE FIRST, AND AS ITS OWN STEP (run 51906712672, 2026-12-26). On a fresh install files/piper/espeak/ does
+# not exist until the app creates it, so a write into espeak-ng-data/lang/gmw/ failed with the shell's "No such
+# file or directory" and this script said only "run-as could not write". A verdict without the shell's words is
+# the same defect as a red without a reason: every run-as call below now prints its status and its stderr.
+mkdirs="files/piper/espeak/espeak-ng-data/lang/gmw files/piper/espeak/dictsource"
+id_out=$(adb shell "run-as $pkg id" 2>&1); id_status=$?
+echo "run-as $pkg id: status $id_status, $id_out"
+if [ "$id_status" -ne 0 ]; then
+  fail "run-as refused for $pkg (status $id_status): $id_out -- the APK is not debuggable, or this is not the package that was installed"
+fi
+mkdir_out=$(adb shell "run-as $pkg mkdir -p $mkdirs" 2>&1); mkdir_status=$?
+if [ "$mkdir_status" -ne 0 ]; then
+  fail "run-as mkdir -p $mkdirs failed (status $mkdir_status): $mkdir_out"
+fi
+echo "made through run-as: $mkdirs"
 
 staged=0
 while IFS=$'\t' read -r code path sha size dest; do
@@ -111,11 +131,16 @@ while IFS=$'\t' read -r code path sha size dest; do
   got_size=$(wc -c < "$tmp/$name" | tr -d ' ')
   [ "$got_size" = "$size" ] || fail "$path is $got_size bytes, the catalogue says $size"
   [ "$got_sha" = "$sha" ] || fail "$path hashes to $got_sha, the catalogue says $sha"
-  adb shell "run-as $pkg sh -c 'cat > $dest'" < "$tmp/$name" || fail "run-as could not write $dest"
+  write_out=$(adb shell "run-as $pkg sh -c 'cat > $dest'" < "$tmp/$name" 2>&1); write_status=$?
+  if [ "$write_status" -ne 0 ]; then
+    fail "run-as could not write $dest (status $write_status): $write_out"
+  fi
   # READ BACK THROUGH exec-out AND HASHED ON THE HOST: toybox's sha256sum is not on every image this runs
   # on, and a verification step that cannot run on API 24 is a step that proves nothing on API 24.
-  on_device=$(adb exec-out run-as $pkg cat "$dest" | sha256sum | cut -d' ' -f1)
-  [ "$on_device" = "$sha" ] || fail "$dest on the device hashes to $on_device, the catalogue says $sha"
+  on_device=$(adb exec-out run-as $pkg cat "$dest" 2>/dev/null | sha256sum | cut -d' ' -f1)
+  if [ "$on_device" != "$sha" ]; then
+    fail "$dest on the device hashes to $on_device, the catalogue says $sha"
+  fi
   echo "staged $code: $dest ($size bytes, sha $sha) - on the device, matched"
   staged=$((staged + 1))
 done < "$tmp/wanted.txt"
