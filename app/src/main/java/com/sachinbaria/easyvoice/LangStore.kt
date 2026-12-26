@@ -803,6 +803,10 @@ object LangStore {
         val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
         val out = ArrayList<LangEntry>()
+        // The "_disabled" flag of every language built here whose stored flag is
+        // missing or was just changed, written below (see the end of this function).
+        val flagsToWrite = LinkedHashMap<String, Boolean>()
+        val settings = prefs(ctx)
         // ONE DECISION, MADE WHERE THE LIST IS MADE (2026-12-26). A phone that has never been set up used to get a
         // list with EVERY entry cleared - the owner's 2026-11-04 default - and a separate "seed" then tried to
         // rescue it afterwards. It never could: six runs showed the seed deciding correctly and the list it acted on
@@ -820,10 +824,6 @@ object LangStore {
                 if (iso.isNotEmpty() && iso != "zxx") deviceLangs.add(iso)
             }
         }
-        // The "_disabled" flag of every language built here whose stored flag is
-        // missing or was just changed, written below (see the end of this function).
-        val flagsToWrite = LinkedHashMap<String, Boolean>()
-        val settings = prefs(ctx)
         for (scanVoice in voices) {
             val named = languageNames(scanVoice.locale)
             val name = named.shown
