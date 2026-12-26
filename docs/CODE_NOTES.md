@@ -2671,3 +2671,30 @@ no code line touched.
   that took over, until the engine is back (its restore, the scan, its package broadcasts) and the language is read
   with its own voice again. The startup walk's own exemption (walkPending) is unchanged; Google mode never moves a
   setting. An in-app voice is gone for good when nothing of it is left on the phone (Piper: no voice).
+
+FORTY-NINTH SLICE (2026-12-26): the startup-walk header in `EasyVoiceTtsService.kt`, 38 comment lines out, 28 in,
+no code line touched.
+- One step of the walk: construct the client for walkList[initializingIndex], skipping (at state -1) any engine whose
+  constructor throws.
+- state = -1, NOT the 0 it was left at (2026-09-16). A state-0 wrapper is inert, but it is also INVISIBLE TO EVERY
+  RECOVERY PATH - onEngineProcessBack acts only on -1, and initAllEngines runs once from onCreate. So a constructor
+  that threw because the engine was mid-update left that engine dead for the life of the process even after it came
+  back. -1 is what "this wrapper has no usable client" already means, and it is what the listener's own failure path
+  writes; 0 now means only "the walk has not reached it yet", which is what keeps onEngineProcessBack's -1 test
+  correct.
+- AND EVERY STEP HAS A 30 s WATCHDOG NOW (2026-09-23, owner: "aur bhi TTS honge, aise to nahin jaane chahie"). Engine
+  N+1 is constructed ONLY inside engine N's onInit, and AOSP's initTts dispatches nothing when the bind succeeds but
+  the engine process never comes up - the case already written up in restoreEngine. So one engine that never answered
+  left EVERY engine after it at state 0 for the life of the process: all their languages silent, and nothing able to
+  recover them, because onEngineProcessBack acts only on -1. The watchdog is restoreEngine's own, same number, same
+  mechanism: shutdown() on the abandoned client prevents the late callback, and the one-shot flag discards one already
+  queued. That engine goes to -1, where the reconnect and the speak-time recovery can still bring it back, and the
+  walk moves on. Nothing new waits on the healthy path.
+- EVERY ENGINE STARTS AT ONCE NOW (2026-09-23, owner: "phone restart ke bad ... jaldi bolata nahin hai ... aur bhi TTS
+  ko default rakhta hun to lock kholte hi turant bolane lag jata hai"). The walk used to construct engine N+1 only
+  inside engine N's onInit, so the engine a language needs waited for every engine ahead of it in engine_N order to
+  finish its own cold start - Google TTS alone can take seconds after a reboot. Each client already owns its cell, its
+  index, its one-shot flag and its 30 s watchdog (see EngineInitListener), so nothing they share needs the order; the
+  pool is filled up front, so no index moves while inits land. initializingIndex now COUNTS finished inits, which
+  keeps its one meaning for its readers (walkPending, recoverEngineNotReady): "the startup walk is still running"
+  while it is below walkList.size. All of it runs on the main looper.
