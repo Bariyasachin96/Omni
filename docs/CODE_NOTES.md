@@ -813,41 +813,79 @@ than a completed native call.
 
 The platform audit of 2026-12-26 listed fifteen places where a library, a generator or a framework call was
 rejected on purpose. A keep nobody recorded is a decision that gets reopened in six months by whoever reads the
-hand-written code as debt, so the reasons live here, under the area they belong to, with the evidence that
-settles them. The six below are the ones the audit named; the rest of the list is still owed by it.
+hand-written code as debt, so each one is here, under the area it belongs to, with the evidence that settles it.
 
-**PiperSplit's protobuf slicing is hand-written and stays so.** Piper's own script cuts a voice into an encoder
-and a decoder with Python's `onnx` package; this does the same cut on the phone, on the model file's own bytes,
-walking each protobuf field in place rather than materialising the graph. Anything it does not expect throws and
-the voice then keeps reading whole, and the cut is checked twice: `PiperEngine.splitVoice` against the whole
-model on the device, `tools/verify/piper` against Piper's script (183 voices, 21,567 pieces identical). A
-protobuf or ONNX library here would build a second copy of a 60 MB model in a phone's memory to answer a question
-that can be answered from the bytes already there.
-
-**The player is hand-written on AudioTrack (`InAppPlayer.kt`).** It plays PCM the app already has and it reports
-its own head position, underrun count, starved windows and write times - the numbers the latency work is read
-from. A media library would play the same bytes and measure none of it, and the measurements are the reason the
-player exists.
+### The speech service
 
 **The engine pool is hand-written (`EasyVoiceTtsService.kt`, the pool and its keep-alive).** The platform gives an
 app no way to pool `TextToSpeech` clients, and the pool is what keeps a reader speaking when one engine dies,
 refuses, or is replaced mid-sentence: refusal, retry, recovery and the keep-alive are all in there, each with the
 bug that taught it. It is long because that behaviour is long, not because it is unfinished.
 
-**DownloadManager over WorkManager (`PiperVoices.kt`).** A voice is 60 MB from a network that drops. The system
-downloader resumes from the byte it stopped at, retries by itself, and finishes while this process is dead and
-across a reboot; WorkManager would add a scheduler and its own foreground service and still not resume the
-connection. Its notification is not used (owner, 2026-12-24: it opened the phone's Downloads screen and listed
-every voice), so the app posts the one notification itself.
+**The player is hand-written on AudioTrack (`InAppPlayer.kt`).** It plays PCM the app already has and reports its
+own head position, underrun count, starved windows and write times - the numbers the latency work is read from. A
+media library would play the same bytes and measure none of it, and the measurements are why the player exists.
 
-**DataStore over Room or a native store (`LangStore.kt`).** MEASURED, not assumed: MMKV 2.4.3 ships no
-armeabi-v7a, which this app does; MMKV 1.3.17 costs about +160 KB on arm64 and +125 KB on v7a over DataStore's
-whole 106,036-byte share of the release dex, and carrying both stores for the migration costs more again.
-Nothing gets faster either - settings are read once per process into statics and the speaking path never reads
-the store. The owner's decision (2026-12-16: *"DataStore hi rehne do"*) rests on that measurement.
+**Audio focus is hand-written (`AudioFocus.kt`, 327 lines).** The API 26 `AudioFocusRequest` and the pre-26 path
+are both here. `androidx.media`'s `AudioFocusRequestCompat` wraps only the REQUEST; the duck/pause/resume policy
+stays ours either way, and what this file has to get right is written down against AOSP's `AudioDeviceBroker` and
+`AudioService` - on 24/25 the legacy request is CLASSIFIED as media while the sound itself keeps the accessibility
+attributes, and that distinction is what decides its route and its volume. A dependency would not remove the part
+that carries the risk.
 
-**ICU over java.time (`EasyVoiceLogger.kt`).** `java.time` is API 26 and minSdk is 24, so one timestamp carried
-core-library desugaring: a 175 KB dex of `j$.time`, 72 KB of the APK, for one line. `android.icu.text` is ICU4J
-inside the framework from API 24, with the same pattern letters and the same text - `tools/verify/logger`
-compares the two logger versions file against file. The same reasoning applies anywhere a newer API would pull
-desugaring in behind it: the platform's own copy is the answer when minSdk 24 is the floor.
+**There is no scheduler and no job queue, deliberately.** Every piece of background work has a platform owner
+already: downloads are `DownloadManager`'s, the post-update restart is `ACTION_MY_PACKAGE_REPLACED`
+(`AppUpdatedReceiver`, `EasyVoiceTtsService.afterAppUpdated`), and the rest is the TTS service the system binds.
+WorkManager would bring Room and SQLite along for work that needs neither.
+
+### The segmenter and the text
+
+**Segmentation is hand-written (`Segmenter.kt`, `MixChunker.kt`, `PiperText.kt`, `SharedSentences.kt`).**
+`BreakIterator`'s boundaries are not the core's, and 202,176 cases are byte-identical today; the swap would change
+what is spoken, which is the one thing this app may not change.
+
+**`Wtf8.kt`, `JavaUtf8.kt`, `FancyFold.kt`, `Characters.kt`, `UnicodeData.kt` stay ours for BYTE COMPATIBILITY,
+not because a class is missing.** ART's modified UTF-8 writes lone surrogates and `C0 80`, which no `Charset` can
+write; and the core wrote `'?'` where the port must write `'?'` (oldnewreplay F1: 1,152 differing answers before
+that fix). The standard class is not the same answer here.
+
+### The app
+
+**`EngineFinder.engineCalls` is unlimited on purpose (`EngineFinder.kt:325-330`).**
+`Dispatchers.IO.limitedParallelism(Int.MAX_VALUE)` is not counted against IO's 64 threads, which DataStore also
+needs: a wedged engine holds its own thread, not one the settings read is waiting for. The library's own rule
+("Elasticity for limited parallelism") is what makes that true, read in kotlinx-coroutines 1.11.0's `Dispatcher.kt`.
+
+**No `androidx.navigation`, and it stays that way.** Eleven activities and nine screens, with no nav graph. The
+defect Navigation exists to prevent is row identity, and that is a key on the list - landed 2026-12-26 as
+`rowKeysOf` (see the row-key entry above). Navigation would rewrite every screen's entry and exit in an app whose
+back behaviour is deliberate.
+
+**Nothing in the UI is hand-rolled (`EvActivity.kt`, `ComposeTheme.kt`).** The two things that look like gaps are
+decisions with their reasons on the line: dynamic colour is deliberately NOT used (`ComposeTheme.kt:139` - it would
+derive the palette from the wallpaper, which is the opposite of a stated pitch-black theme), and
+`currentWindowAdaptiveInfoV2` is called because the non-V2 call is deprecated (`ComposeTheme.kt:312`).
+
+### The store and the build
+
+**DataStore over Room or a native store (`LangStore.kt`, `ScanMemory.kt`).** MEASURED, not assumed: MMKV 2.4.3
+ships no armeabi-v7a, which this app does; MMKV 1.3.17 costs about +160 KB on arm64 and +125 KB on v7a over
+DataStore's whole 106,036-byte share of the release dex, and carrying both stores for the migration costs more
+again. Nothing gets faster either - settings are read once per process into statics and the speaking path never
+reads the store. The `language_N` keys stay because they are AutoTTS's own format, which is a compatibility
+requirement rather than a preference. The owner's decision (2026-12-16: *"DataStore hi rehne do"*) rests on that
+measurement.
+
+**ICU over java.time, and NO core-library desugaring (`app/build.gradle.kts:289`, `EasyVoiceLogger.kt`).**
+Desugaring was on from 2026-10-07 for one thing - `java.time` in the logger - and cost a 175 KB dex (72 KB of the
+APK) for one timestamp line. `android.icu.text` is ICU4J inside the framework from API 24 = minSdk, with the same
+pattern letters and the same text; `tools/verify/logger` compares the two logger versions file against file. The
+build decision is the keep: desugaring comes back the moment something newer than API 24 is used casually, and
+that is what this entry is here to stop.
+
+**The swaps that already happened must not be undone.** `Collator`, `CollationElementIterator`,
+`LocaleDisplayNames`, `LruCache`, okio's hex over `DigestInputStream`, `Formatter.formatFileSize` and
+`TextAutoSize` were each hand-written once and are now the platform's or the library's (`LangStore.kt:667`,
+`NameSearch.kt`, `LangStore.kt:722-759`, `IsoCodes.kt:134`, `PiperVoices.kt:1557`, `DownloadVoicesActivity.kt`,
+`MainActivity.kt:899`). The accents case is why the direction is one-way: `lowercase().contains()` missed
+"francais" for "Français", and `Collator` does not.
