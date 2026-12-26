@@ -6,10 +6,16 @@
 # WHAT IS COMPARED. AutoTTS's c3/d0.java `t()` is the function that turns an
 # utterance into typed chunks: it splits Latin from non-Latin, then splits those
 # by number, punctuation and emoji, resolves each of those three against its
-# mode setting, and merges. Ours is buildMixChunks in
-# app/src/main/cpp/tts_engine_core.cpp. Reading them side by side is how the
-# earlier bugs were MISSED; running them side by side is how the last one was
-# found.
+# mode setting, and merges. Reading them side by side is how the earlier bugs
+# were MISSED; running them side by side is how the last one was found.
+#
+# OURS IS THE KOTLIN NOW (2026-12-26). The other side used to be buildMixChunks
+# sliced out of app/src/main/cpp/tts_engine_core.cpp; the core is being deleted, so
+# it is MixChunker - the segmenter the phone runs - compiled from the app's own
+# sources by kotlinc and driven by kotlin/Ours.kt, which reads the same TSV and
+# prints the same line. The QUESTION did not move, only the implementation being
+# asked: the reference is still AutoTTS's decompiled d0.t, vendored in java/ and
+# pinned there by the version it was lifted from (autotts_reference/v5.7.7.26).
 #
 # Both harnesses read the same TSV on stdin and print one line per case:
 #
@@ -31,7 +37,7 @@
 # one other known difference is the pound sign (a currency symbol since
 # 2026-10-07, kUniCurrency), counted apart. Anything else fails the run.
 #
-# Needs: javac, g++, python3. No network.
+# Needs: javac, kotlinc (tools/bootstrap.sh), python3. No network, no g++ since 2026-12-26.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -49,18 +55,20 @@ echo "2/4  building the AutoTTS reference (javac)"
 cp "$HERE"/java/*.java "$WORK/java/"
 (cd "$WORK/java" && javac -encoding UTF-8 -nowarn *.java 2>&1 | grep -vE "^(Note:|Picked up)" || true)
 
-echo "3/4  building our segmenter (g++), from the current tree"
-python3 "$ROOT/tools/verify/make_core_inc.py" \
-        --source "$ROOT/app/src/main/cpp/tts_engine_core.cpp" \
-        --until buildMixChunks --out "$WORK/core.inc" >/dev/null
-# THE HEADERS BESIDE THE CORE (2026-12-23). J-48's smart-number keyword cache
-# arrived with an #include "smart_number_keywords.h", and the slice carries it, so
-# from that commit this harness stopped compiling - the same way J-50 describes a
-# harness going dark. The include is resolved from the slice's own directory, so
-# the headers beside the core are copied there.
-cp "$ROOT"/app/src/main/cpp/*.h "$WORK/"
-# NEGATIVES -- each breaks our clock-time rule (2026-11-04) in the slice, and
-# the run must then FAIL against the reference that has the rule:
+echo "3/4  building our segmenter (kotlinc), from the app's own sources"
+# THE SOURCES ARE COPIED FIRST, so an EV_NEG can break one of them without touching the tree.
+APP="$ROOT/app/src/main/java/com/sachinbaria/easyvoice"
+mkdir -p "$WORK/src"
+for f in UnicodeTables UnicodeData Spans MixChunker Segmenter SegmenterRules SmartNumberKeywords \
+         FancyFold Families FamiliesData Characters FixedSlots HintTables Cld2Bridge ScriptHints \
+         Detectors Wtf8 SpanNamer SharedTables SharedSentences WindowedDetector Detection \
+         FamilySelection EngineSettings CharactersData; do
+  cp "$APP/$f.kt" "$WORK/src/$f.kt"
+done
+cp "$ROOT/tools/verify/androidstub/SuppressLint.kt" "$HERE/kotlin/Ours.kt" "$WORK/src/"
+# NEGATIVES -- each breaks our clock-time rule in the KOTLIN, and the run must then FAIL against the
+# reference that has the rule. They used to sed the C++ slice; the lines below are the same seven rules
+# in MixChunker.kt, so what each negative proves has not changed either:
 #   EV_NEG=noclock   no time becomes Latin text (the old behaviour)
 #   EV_NEG=anywhere  every time becomes Latin text, mid-sentence too (07a41ef)
 #   EV_NEG=nobefore  a time with no text before it counts as ending one
@@ -68,28 +76,35 @@ cp "$ROOT"/app/src/main/cpp/*.h "$WORK/"
 #   EV_NEG=nonative  times in a script's own digits are not cut out
 #   EV_NEG=widehour  a 3-digit "hour" counts as a time
 #   EV_NEG=norange   a range of times ("10:00 - 18:00") is not a time
-neg() { grep -qF "$1" "$WORK/core.inc" || { echo "EV_NEG=$EV_NEG: pattern not found"; exit 2; }
-        sed -i "s/$2/$3/" "$WORK/core.inc"; }
+neg() { grep -qF "$1" "$WORK/src/MixChunker.kt" || { echo "EV_NEG=$EV_NEG: pattern not found in MixChunker.kt"; exit 2; }
+        python3 - "$WORK/src/MixChunker.kt" "$1" "$2" <<'PYNEG'
+import sys
+p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p, encoding="utf-8").read()
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYNEG
+}
 case "${EV_NEG:-}" in
   "") ;;
-  noclock)   neg 'segs[clockIdx].type = 1;' 'segs\[clockIdx\].type = 1;' '(void)clockIdx;' ;;
-  anywhere)  neg 'if (textBefore != 1 && textBefore != 2) continue;' 'if (textBefore != 1 \&\& textBefore != 2) continue;' ''
-             neg 'if (textAfter != textBefore) endingClocks' 'if (textAfter != textBefore) endingClocks' 'endingClocks' ;;
-  nobefore)  neg 'if (textBefore != 1 && textBefore != 2) continue;' 'if (textBefore != 1 \&\& textBefore != 2) continue;' '' ;;
-  noputback) neg 'if ((int)stillCut.size() == nativeCut) break;' 'if ((int)stillCut.size() == nativeCut) break;' 'break;' ;;
-  nonative)  neg 'int clockLen = nativeClockLengthAt(fullText, i);' 'int clockLen = nativeClockLengthAt(fullText, i);' 'int clockLen = 0;' ;;
-  widehour)  neg 'if(hour < 1 || hour > 2 || at >= end' 'if(hour < 1 || hour > 2 || at >= end' 'if(hour < 1 || hour > 3 || at >= end' ;;
-  norange)   neg 'if(at == separatorFrom || at == end) return false;' 'if(at == separatorFrom || at == end) return false;' 'return false;' ;;
+  noclock)   neg 'for (clockIdx in endingClocks) segs[clockIdx].type = 1' 'for (clockIdx in endingClocks) { if (clockIdx < 0) return emptyList() }' ;;
+  anywhere)  neg 'if (textBefore != 1 && textBefore != 2) continue' 'if (false) continue'
+             neg 'if (textAfter != textBefore) endingClocks.add(clockIdx)' 'endingClocks.add(clockIdx)' ;;
+  nobefore)  neg 'if (textBefore != 1 && textBefore != 2) continue' 'if (false) continue' ;;
+  noputback) neg 'if (stillCut.size == nativeCut) break' 'break' ;;
+  nonative)  neg 'val clockLen = nativeClockLengthAt(fullText, i)' 'val clockLen = 0' ;;
+  widehour)  neg 'if (hour < 1 || hour > 2 || p[0] >= end || text[p[0]] != '"'"':'"'"') return false' 'if (hour < 1 || hour > 3 || p[0] >= end || text[p[0]] != '"'"':'"'"') return false' ;;
+  norange)   neg 'if (p[0] == separatorFrom || p[0] == end) return false' 'return false' ;;
   *) echo "unknown EV_NEG=$EV_NEG"; exit 2 ;;
 esac
-cp "$HERE/cpp/diffmain.cpp" "$WORK/"
-# EV_CXXFLAGS lets this harness be re-run under the APP's real optimisation
-# flags. CLAUDE.md records the limitation this closes: the harnesses normally
-# compile at -O1/-O2 under g++, so they cannot certify that a CODEGEN flag is
-# behaviour-neutral. Before shipping -flto / -Oz the segmenter was re-run with
-#   EV_CXXFLAGS="-Oz -flto -fno-exceptions -fno-rtti" tools/verify/segmenter/run.sh
-# and stayed IDENTICAL over all 163,296 cases.
-(cd "$WORK" && g++ ${EV_CXXFLAGS:--O1} -std=c++17 -I. -o diffharness diffmain.cpp)
+JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}
+KOTLINC=${KOTLINC:-$ROOT/tools/.cache/kotlinc/bin/kotlinc}
+[ -x "$KOTLINC" ] || { echo "no kotlinc at $KOTLINC (tools/bootstrap.sh)"; exit 2; }
+"$KOTLINC" -nowarn -jdk-home "$JH" -include-runtime -d "$WORK/ours.jar" "$WORK/src"/*.kt > "$WORK/kotlinc.log" 2>&1 \
+  || { cat "$WORK/kotlinc.log"; exit 1; }
+grep -vE "^(warning:|Picked up)" "$WORK/kotlinc.log" || true
+# THE C++ SIDE IS GONE WITH THE CORE (2026-12-26): kotlin/Ours.kt reads the same TSV and prints the
+# same line, compiled from the app's own sources above. cpp/diffmain.cpp is kept only as the record of
+# what the Kotlin runner has to reproduce, and nothing builds it.
 
 echo "4/4  running both"
 # AutoTTS's d0.t as it is, and the same with OUR deliberate departures written
@@ -100,7 +115,7 @@ echo "4/4  running both"
 
 java -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts-plain.out"
 java -Dev.clock -cp "$WORK/java" Main < "$WORK/cases.tsv" 2>/dev/null | grep -v "^Picked up" > "$WORK/autotts.out"
-"$WORK/diffharness" < "$WORK/cases.tsv" > "$WORK/ours.out"
+"$JH/bin/java" -Dstdout.encoding=UTF-8 -cp "$WORK/ours.jar" OursKt < "$WORK/cases.tsv" > "$WORK/ours.out"
 
 python3 - "$WORK/cases.tsv" "$WORK/autotts-plain.out" "$WORK/autotts.out" "$WORK/ours.out" <<'EOF'
 import sys
