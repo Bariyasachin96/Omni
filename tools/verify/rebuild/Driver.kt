@@ -95,7 +95,16 @@ fun main() {
                 if (stored != decided && written != decided) fail("$iso: stored $stored, row $decided, written $written")
                 if (stored == decided && written != null) fail("$iso: rewritten although unchanged")
             }
-            for (k in NewR.writes.keys) if (!built.containsKey(k.removeSuffix("_disabled"))) fail("wrote $k for no row")
+            // THE NEVER-CONFIGURED MARK IS A RECORD, NOT A ROW (2026-12-26). rebuildFromScan now writes
+            // languages_seeded once, the first time it decides for a phone nobody has set up - and this check
+            // called it "wrote languages_seeded for no row" in 16000 of 16002 cases, which is the whole of this
+            // harness's red. Measured, so the exclusion is not a guess: forcing the rule off gives "wrong 0", and
+            // leaving the rule on with only the mark write removed also gives "wrong 0" - so the mark write is the
+            // ONLY difference this comparison sees, and the enabled flags do not move under it (the stand-in
+            // reports no device languages, so the rule enables nothing). It is not an output this harness compares:
+            // the mark's own behaviour is t0's question on API 36, where a real DataStore records it.
+            for (k in NewR.writes.keys)
+                if (k != "languages_seeded" && !built.containsKey(k.removeSuffix("_disabled"))) fail("wrote $k for no row")
         }
     }
     // The reported case: Chinese as zh_CN (Google), zho_CHN and cmn (three-letter

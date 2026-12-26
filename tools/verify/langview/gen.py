@@ -52,6 +52,13 @@ if NEG == "noview":     # the selected-only view shows every language
 new_vr_eng = line(nv, "fun voiceLanguageEngines(") + "\n" + nv[nv.index("\n", nv.index("fun voiceLanguageEngines(")) + 1:].split("\n", 1)[0]
 with open(out, "w") as f:
     f.write('@file:Suppress("UNUSED_PARAMETER", "UNUSED_VARIABLE", "NAME_SHADOWING", "unused")\nimport java.util.Locale\n')
+    # THE KEY THE LIFTED rebuildFromScan NAMES (2026-12-26). It writes the never-configured mark through
+    # booleanPreferencesKey(SEEDED_KEY), and SEEDED_KEY is a private const of LangStore's - not a function, so the
+    # lift list never carried it and the generated file said "unresolved reference 'SEEDED_KEY'". Read from the app
+    # file rather than written here, so the harness cannot drift from the value the app actually uses.
+    _seed = re.search(r'private const val SEEDED_KEY = ("[^"]*")', open(new_ls, encoding="utf-8").read())
+    assert _seed, "LangStore no longer declares SEEDED_KEY - this harness must be told what replaced it"
+    f.write("const val SEEDED_KEY = " + _seed.group(1) + "\n")
     k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v") + "\n")
     f.write("object Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
     for tag, t, extra in (("OldLS", o, [block(o, "fun dualLangList("), block(o, "fun dualLanguageLabels("), block(o, "fun availableLanguagesFor(")]),

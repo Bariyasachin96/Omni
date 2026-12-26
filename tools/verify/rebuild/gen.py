@@ -38,6 +38,12 @@ i = n.index("fun <T> sortedByName("); shared = n[i:n.index("\n    }\n", i)+6]
 with open(out, "w") as f:
     f.write(cls(n).replace("LangStore.listVersion", "Ver.v") + "\nobject Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
     f.write("object Shared {\n" + shared + "\n}\n")
+    # THE KEY THE LIFTED rebuildFromScan NAMES (2026-12-26): it writes the never-configured mark through
+    # booleanPreferencesKey(SEEDED_KEY), a private const of LangStore's that no lift list carries. Read from the
+    # app file rather than written here, so the harness cannot drift from the value the app uses.
+    _seed = re.search(r'private const val SEEDED_KEY = ("[^"]*")', n)
+    assert _seed, "LangStore no longer declares SEEDED_KEY - this harness must be told what replaced it"
+    f.write("const val SEEDED_KEY = " + _seed.group(1) + "\n")
     # the names kept per phone language (2026-11-19): its class, its table, itself
     k = n.index("    class LanguageNames("); names_cls = n[k:n.index("\n", k)]
     k = n.index("    @Volatile private var namesTable"); names_tab = n[k:n.index("\n", n.index("\n", k) + 1)]

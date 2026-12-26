@@ -21,7 +21,7 @@ SRC=$ROOT/app/src/main/java/com/sachinbaria/easyvoice
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/LangStore.kt" > "$WORK/OldLangStore.kt"
 git -C "$ROOT" show "$REF:app/src/main/java/com/sachinbaria/easyvoice/VoiceRows.kt" > "$WORK/OldVoiceRows.kt"
 python3 "$HERE/gen.py" "$WORK/OldLangStore.kt" "$SRC/LangStore.kt" "$WORK/OldVoiceRows.kt" "$SRC/VoiceRows.kt" "$HERE/Driver.kt" "$WORK/Check.kt"
-"$KOTLINC" -nowarn -cp "$ICU" "$WORK/Check.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
+"$KOTLINC" -nowarn -cp "$ICU" "$WORK/Check.kt" "$ROOT/tools/verify/androidstub/android/os/LocaleList.kt" -include-runtime -d "$WORK/check.jar" 2>&1 | grep -v -e '^warning' -e '^Picked up' || true
 [ -f "$WORK/check.jar" ] || { echo "did not compile"; exit 1; }
 # COMPILE ONLY: build the harness and stop (tools/ci/harness-compile.sh).
 [ "${EV_COMPILE_ONLY:-0}" = 1 ] && exit 0
