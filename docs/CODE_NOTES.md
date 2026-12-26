@@ -1373,3 +1373,50 @@ Restore, keep-alive and the package-update recall are still untouched.
   read - were Android ever to refuse the watch (it does not for our own uid), nothing would be kept rather than an
   answer that could go stale. The PACKAGE_USAGE_STATS permission itself changes only with a reinstall or an adb
   grant, which starts or follows a new process.
+
+THE FOUR-LEVEL t4 LIE, DIAGNOSED 2026-12-26 (not fixed yet; the branch is named, the decision is not made).
+
+WHAT THE MATRIX SHOWED: t4_aTtsClientGetsAudio fails on all twelve levels in two shapes. Seven (24, 28, 29, 30, 31,
+32, 34, 35) end "the client's utterance ended with error -1 although the app offers the language" - the refusal
+reported as a failure, which is the gate working. Four (25, 26, 33, 36) end "the client got onDone but no audio was
+written: 44 bytes (onStart=true)" - 44 bytes is a bare WAV header, so start() fired, no audio followed, and done()
+told the client it succeeded.
+
+WHICH BRANCH, AND WHY IT IS NOT API BEHAVIOUR: it is the LATE-STOP PROBE, `speakChunk`, the
+`if (first && stoppedBeforeStart && callback != null)` block. `stoppedBeforeStart` is set when a stop landed between
+utterances (stopsSeen != stopsAtLastEnd at the top of onSynthesizeText), which is a RACE with the harness's own
+disable/re-enable and its interrupts - and a race explains exactly why the four are not a contiguous band and why
+the level has nothing to do with it.
+The probe calls `callback.start(probeTrackRate, ENCODING_PCM_16BIT, 1)` to ask "was this utterance stopped?", because
+PlaybackSynthesisCallback has no getter for STOPPED and start() answers errorCodeOnStop() on a stopped callback. When
+it answers SUCCESS the utterance IS spoken - and the callback has now been STARTED by the probe, at the DEVICE's
+output rate (probeTrackRate), not at the voice's.
+Then `writeToCallback` refuses every piece of the real sound:
+    if (!callbackCarriesAudio) { if (cb.hasStarted()) return false   // "Somebody else started it"
+so nothing is ever written, the file keeps its header, and `finishCallback` sees hasStarted() == true and calls
+done(). onStart fired (the probe), onDone says success, the file is 44 bytes. That is the four-level shape exactly,
+including the onStart=true cell.
+
+TWO THINGS THE TODO ASKED TO ESTABLISH:
+1. Not API-level behaviour - established above: it is the stop-between-utterances race, and the probe is the only
+   place that starts a callback before any sound of the utterance exists.
+2. Reachable on a genuine synthesis failure too, or only behind the language gate? THE PROBE IS NOT BEHIND THE GATE
+   AT ALL: it runs for any utterance whose stop landed in the gap, on a healthy engine, on a supported language, with
+   no refusal involved. So it is a SECOND lie with its own mechanism - not t0 wearing a done. It needs its own line
+   here, which is what this is.
+
+WHY I HAVE NOT PATCHED IT IN THIS PASS, and what the patch has to decide. The obvious change - error() in
+finishCallback when hasStarted() && !callbackCarriesAudio && !stopped - is right for a FILE client, whose sink IS the
+callback and whose file is empty. It is WRONG for the case the probe was built for: an utterance whose sound plays on
+the engine's own track or the player's (the direct sink is excluded once the callback has started) is genuinely
+heard, and telling that client onError would make a screen reader fail over to Google TTS for an utterance the user
+heard. So the branch cannot be decided by "started but no audio" alone; it has to know whether this utterance's
+sound had a sink of its own. The candidates are: record on the probe that this callback carries no sound of ours and
+end it with error() only when the sound was never handed to a real sink either; or do not start the client's callback
+for the probe at all and answer the stop question another way (start() is the only call that answers it, which is why
+the probe exists). The owner's rule that decides the shape: "no bare number is a rate" - the probe may not start at
+the voice's rate because the voice's rate is not known yet, and the sound cannot be re-based into a stream that
+started at the device's.
+WHAT MUST NOT HAPPEN: a blanket error() in finishCallback. It would convert every "started by the probe, heard on
+the engine's track" utterance into a failure and fail a screen reader over to another engine for no reason.
+NOT CHASED, AS INSTRUCTED: why the language gate refuses on a fresh install (t0). Only the reporting.
