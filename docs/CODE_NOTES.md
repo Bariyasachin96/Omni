@@ -1476,3 +1476,24 @@ the commands AFTER the heredoc in that same call were a separate list, so they r
 shape (a) code with a message that said the opposite. It was reverted in the commit that carries this paragraph; the
 tip's service file is byte-identical to c4a13c33 again. Fixed forward, not rewritten, and nothing else was on the
 branch at the time.
+
+SHAPE (b) RETIRES INVARIANTS #30, AND THAT IS A DECISION, NOT AN IMPLEMENTATION DETAIL (2026-12-26).
+I wrote shape (b) - the probe no longer starts the client's callback; the utterance speaks, and a genuinely stopped
+callback refuses at AOSP's own start() at the first piece of sound - and `tools/check/invariants.sh` answered:
+    FAIL  #30 an interrupt can be lost or land on the wrong utterance: a stop before the utterance is not answered
+          by its callback at the first chunk
+The mechanical check is right, and it is not a stale check: #30 says a stop that lands before the utterance IS
+answered by its callback at the first chunk, and that is precisely what the probe was built to do for the 2026-11-04
+report. Shape (b) says the opposite - the question is not asked, because asking it spends the callback and produces
+the 44-byte lie on API 25, 26, 33 and 36.
+SO THE TWO CANNOT BOTH HOLD, and the choice is not mine to make in a file:
+  * shape (b) + #30 re-recorded: the stop in the gap is answered by start()'s refusal at the first piece of sound
+    rather than by a probe, and the invariant's text changes with the device evidence that the sentence the user
+    heard is still reported as heard;
+  * shape (a) kept, #30 kept: the probe stays and finishCallback learns to call error() when the probe started the
+    callback and no other sink carried the sound - provable only after tools/verify/speakpipe is taught the new
+    field, which is CI health's file.
+The working tree was reverted; nothing of shape (b) is in the tip. The exact replacement text is in this session's
+history and the shape is one block: keep the hasFinished() drop, delete the `if (!callback.hasStarted())` probe and
+its two outcomes, leave probeTrackRate in place because tools/verify/speakpipe/gen.py lifts it by name and removing
+it breaks the lift.
