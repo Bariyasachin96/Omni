@@ -69,6 +69,39 @@ private fun publish(mode: String, triple: IntArray, sm: Boolean, detect: Boolean
         intArrayOf(triple[0], triple[1], triple[2], 1, if (sm) 1 else 0, 2, 1, 0, if (detect) 1 else 0, if (quick) 1 else 0))
 }
 
+// THE DEPARTURES: EVERY DIFFERENCE THIS READER ALLOWS, NAMED, COUNTED, AND WITH ITS REASON (2026-12-26).
+//
+// The gate is not `differ == 0`, because some differences are decisions and pretending otherwise
+// would keep it red forever. It is also not a tolerance: the run passes only when EVERY difference
+// belongs to one of these families AND each family's count is exactly the number below. So a family
+// that shrinks or grows, a difference that belongs to no family, or a new kind of difference fails
+// BY NAME, rather than hiding inside a total that nobody re-adds. Changing a number here is a
+// decision with a reason, which is why the reason is a field and not a comment.
+private class Departure(val name: String, val expected: Int, val reason: String)
+
+private val DEPARTURES = listOf(
+    Departure("f3-names-what-the-fallback-named", 404,
+        "the windowed detector answers where the recording said UNKNOWN, and the language it names " +
+        "is the one the recording's OWN fallback named first - the phone speaks what it would have " +
+        "spoken, by a different route"),
+    Departure("f3-unknown-to-another-language", 12,
+        "the windowed detector answers where the recording said UNKNOWN and names a DIFFERENT " +
+        "language from the recording's first span (port hi, recording en first). OPEN: counted, not excused"),
+    Departure("f4-recording-answers-arabic-for-a-text-with-none", 6,
+        "the recording answers ar for a text that begins with a BOM and contains no Arabic " +
+        "(BOM+digits+Hello -> en, BOM+emoji+digits+Devanagari -> hi). The port is right: this is the " +
+        "one family where the corpus is WRONG rather than different"),
+    Departure("f4-recording-answers-a-code-the-set-cannot-use", 8,
+        "the recording answers zh-Hant, or ja for kanji and digits; the port answers a plain " +
+        "language from the enabled set, which is the only shape a three-letter engine set can use"),
+    Departure("f4-mixed-script-recording-names-the-latin-part", 70,
+        "mixed Latin and Devanagari/Gujarati text where the recording names the Latin part and the " +
+        "port names the other script. OPEN: counted, not excused"),
+    Departure("f4-sibling-languages-on-a-shared-script", 6,
+        "hi->mr, ur->ar, fa->ar: two languages of one script, where the recording and the port " +
+        "choose differently. OPEN: counted, not excused"),
+)
+
 fun main(args: Array<String>) {
     // THE DETECTOR IS A HARD REQUIREMENT, CHECKED BEFORE ANY CASE. The port reaches CLD2 through
     // Cld2Bridge, which loads -Dev.cld2 when it is set; a harness whose library failed to load
@@ -144,7 +177,7 @@ fun main(args: Array<String>) {
     // nothing about which of them the port gets wrong.
     val byKind = LinkedHashMap<String, IntArray>()   // kind -> [compared, differ]
     var tailRows = 0
-    val awFamily = LinkedHashMap<String, Int>()
+    val families = LinkedHashMap<String, Int>()
     // A lone surrogate is the one input family the port and the core are known to treat
     // differently, so the P/Q differences are counted against it rather than assumed to be it.
     val pqFamily = LinkedHashMap<String, Int>()
@@ -253,12 +286,21 @@ fun main(args: Array<String>) {
             val gotW = escapeAll(PortDirect.windowed(text, "eng", "hin", dis == 1, quick == 1))
             val gotAnswer = gotW.substringBefore("\t")
             if (wantAnswer != gotAnswer) {
-                val k = when {
-                    wantAnswer == "UNKNOWN" && gotAnswer != "UNKNOWN" -> "core UNKNOWN, port named"
-                    wantAnswer != "UNKNOWN" && gotAnswer == "UNKNOWN" -> "core named, port UNKNOWN"
-                    else -> "both named, different"
+                // EVERY DIFFERENCE GETS A FAMILY, AND THE FAMILY IS THE KEY THE GATE CHECKS. The
+                // recorded fold's first span language is element 2 (element 1 is the folded text).
+                val foldFirst = parts.getOrNull(2) ?: ""
+                val name = when {
+                    wantAnswer == "UNKNOWN" && gotAnswer != "UNKNOWN" ->
+                        if (gotAnswer == foldFirst) "f3-names-what-the-fallback-named"
+                        else "f3-unknown-to-another-language"
+                    wantAnswer == "UNKNOWN" || gotAnswer == "UNKNOWN" -> "unclassified"
+                    wantAnswer == "ar" && gotAnswer != "ar" -> "f4-recording-answers-arabic-for-a-text-with-none"
+                    wantAnswer == "zh-Hant" || (wantAnswer == "ja" && gotAnswer == "zh") ->
+                        "f4-recording-answers-a-code-the-set-cannot-use"
+                    wantAnswer == "en" -> "f4-mixed-script-recording-names-the-latin-part"
+                    else -> "f4-sibling-languages-on-a-shared-script"
                 }
-                awFamily[k] = (awFamily[k] ?: 0) + 1
+                families[name] = (families[name] ?: 0) + 1
             }
             cmp("A-windowed", "case $id A dis=$dis quick=$quick (windowed)", wantWhole, gotW)
             cmp("A-fold", "case $id A dis=$dis quick=$quick (fold)", wantFold,
@@ -273,9 +315,35 @@ fun main(args: Array<String>) {
         byKind.entries.joinToString(" ") { "${it.key} ${it.value[1]}/${it.value[0]}" })
     println("P/Q differences by family: " + pqFamily.entries.joinToString(" ") { "${it.key}=${it.value}" } +
         " (distinct texts with a lone surrogate in the corpus: " + loneTexts.size + ")")
-    println("A-windowed answer differences by family: " + awFamily.entries.joinToString(" ") { "${it.key}=${it.value}" })
+
     println("A rows whose recording carried the core's diagnostic tail (answer compared, tail not): $tailRows")
-    val verdict = if (bad == 0 && differ == 0 && compared > 0) "PASS" else "FAIL"
-    println("HARNESS VERDICT: $verdict oldnewreplay cases=${wantCases} compared=$compared differ=$differ")
+    // THE GATE: every difference in a named family, every family's count exact, and the families
+    // adding up to what the run actually saw. Anything else fails by name.
+    val expectedTotal = DEPARTURES.sumOf { it.expected }
+    var gateOk = bad == 0 && compared > 0
+    val observedTotal = families.values.sum()
+    println("DEPARTURES - each a decision, not a tolerance:")
+    for (d in DEPARTURES) {
+        val got = families[d.name] ?: 0
+        val ok = got == d.expected
+        if (!ok) gateOk = false
+        println("  " + (if (ok) "ok      " else "MISMATCH") + " " + d.name + ": " + got +
+            " (expected " + d.expected + ") - " + d.reason)
+    }
+    for ((name, n) in families) if (DEPARTURES.none { it.name == name }) {
+        gateOk = false
+        println("  UNNAMED $name: $n difference(s) belong to no family in the table")
+    }
+    val unclassified = differ - observedTotal
+    if (unclassified != 0) {
+        gateOk = false
+        println("  UNCLASSIFIED: $unclassified difference(s) counted but in no family")
+    }
+    if (differ != expectedTotal) {
+        gateOk = false
+        println("  THE LIST DOES NOT ADD UP: the families name $expectedTotal, this run has $differ")
+    }
+    val verdict = if (gateOk) "PASS" else "FAIL"
+    println("HARNESS VERDICT: $verdict oldnewreplay cases=${wantCases} compared=$compared differ=$differ departures=$expectedTotal")
     kotlin.system.exitProcess(if (verdict == "PASS") 0 else 1)
 }

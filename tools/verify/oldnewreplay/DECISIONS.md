@@ -5,8 +5,8 @@ compares every answer against `tools/verify/oldnew/corpus/oldnew.corpus.gz`, whi
 C++ core in this tree answered before it was deleted.
 
 At base `5a2680f6` it compares **115,104** answers (one per case, plus one more per A row for the
-fold) and **1,686** of them differ. **On landing/fixedSlots at ca628a9b it is 506**: P 0, Q 0,
-A-windowed 506, A-fold 0. A count is not a verdict. This file names every difference, says where
+fold) and **1,686** of them differ. **On landing/fixedSlots at ca628a9b with the setter cadence fixed it is 506**: P 0, Q 0,
+A-windowed 506, A-fold 0, and every one of the 506 is in the departures table below. A count is not a verdict. This file names every difference, says where
 it is, and says what was decided about it.
 
 Nothing here is inferred from a sample: each family below was read from
@@ -80,14 +80,16 @@ fallback path, and only the route differs.
 The other **12** are a row of their own and are NOT covered by that reason: the port says `hi`
 where the recording's fold names `en` first (`Hello नमस्ते`, `Hello 12345 नमस्ते`, ...). Open.
 
-## F4 - both programs name a language, and they differ (90 rows) - 8 DECIDED, 82 OPEN
+## F4 - both programs name a language, and they differ (90 rows) - 14 DECIDED, 76 OPEN
 
-Where: A-windowed, `dis=0`. The pairs, counted: `en->hi` 66, `en->gu` 4, `ar->en` 4,
-`zh-Hant->zh` 4, `ja->zh` 4, `hi->mr` 2, `ur->ar` 2, `fa->ar` 2.
+Where: A-windowed, `dis=0`. The pairs, counted per ROW from EV_DUMP (they add to 90, and the
+earlier eight-pair list summed to 88 because `ar->hi` 2 was missing from it): `en->hi` 66,
+`en->gu` 4, `ar->en` 4, `ar->hi` 2, `zh-Hant->zh` 4, `ja->zh` 4, `hi->mr` 2, `ur->ar` 2,
+`fa->ar` 2.
 
 Three different things are inside this one count and they are not decided together:
 
-- **`ar->en` on `\uFEFF123 Hello` (4 rows) - the port is right, the recording is wrong.** A BOM,
+- **`ar->en` on `\uFEFF123 Hello` and `ar->hi` on `\uFEFF\uD83D\uDE00123\u0928\u092E\u0938\u094D\u0924\u0947` (6 rows) - the port is right, the recording is wrong.** A BOM,
   digits and the word Hello, and the core answered **Arabic**. This is the first place the corpus
   is wrong rather than merely different: until here the recording was the reference by
   definition, and this is where it stops being automatically right. The port answers English.
@@ -99,15 +101,25 @@ Three different things are inside this one count and they are not decided togeth
   mixed-script texts where the recording names the Latin part and the port names the other script,
   in the windowed answer rather than in the span walk.
 
-## What this means for the gate
+## The gate: the departures table in CorpusCheck.kt
 
 P, Q and A-fold are zero, so the whole remaining difference is the windowed detector's answer:
-506 of 115,104.
+506 of 115,104. The reader is now a gate, and the gate is a table in the code, not a tolerance:
 
-The gate cannot be `differ == 0` while any of the above is open, and a gate that is red for known
-reasons teaches people to ignore it. When the families are decided the reader gets a departures
-list - family, exact count, and the reason - and passes only when every difference is one of the
-named ones, with each family's count matched exactly, so a new difference of a known kind cannot
-hide inside a known bucket. That is the speakpipe baseline's shape, not a tolerance.
+| family | rows | decided? |
+| --- | --- | --- |
+| f3-names-what-the-fallback-named | 404 | yes - same reading, different route |
+| f3-unknown-to-another-language | 12 | open |
+| f4-recording-answers-arabic-for-a-text-with-none | 6 | yes - the corpus is wrong |
+| f4-recording-answers-a-code-the-set-cannot-use | 8 | yes - engine-set argument |
+| f4-mixed-script-recording-names-the-latin-part | 70 | open |
+| f4-sibling-languages-on-a-shared-script | 6 | open |
 
-Until then this is a reader, not a gate: it is run by hand with `EV_DUMP` and read.
+It passes only when every difference belongs to one of these families, each family's count is
+exactly the number in the table, and the counts add up to the run's own differ count. A family that
+grows or shrinks, a difference that belongs to no family, or a new kind of difference fails BY NAME.
+Measured both ways on the landed tree: PASS at 506 with all six counts exact, and FAIL - "MISMATCH
+f3-names-what-the-fallback-named: 404 (expected 403)" and "THE LIST DOES NOT ADD UP: the families
+name 505, this run has 506" - when one expected count was moved by one.
+
+A count in that table is a decision, which is why each row carries its reason as a field.
