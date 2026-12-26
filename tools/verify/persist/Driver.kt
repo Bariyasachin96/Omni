@@ -17,6 +17,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 class LangEntry(var iso3: String, var speed: Int, var volume: Int, var pitch: Int, var variant: String, var disabled: Boolean)
 const val BACKUP_KEY = "backup_languages"
+
+// THE LOGGER THE LIFTED persistLanguages NOW CALLS (2026-12-26, run 51977379455). The notice that says the write did
+// nothing is said through EasyVoiceLogger.info, and this harness lifts LangStore's functions without the class body
+// that carries the logger, so the object has to exist here. It keeps the message out of anything this harness
+// compares: the assertions read the stored values, not the log, and nothing here asserts on the notice.
+object EasyVoiceLogger {
+    const val TAG = "t"
+    fun info(tag: String, msg: String) {}
+}
 object Lists { val languages = ArrayList<LangEntry>() }
 class Context
 object BuildConfig { const val APPLICATION_ID = "com.sachinbaria.easyvoice" }

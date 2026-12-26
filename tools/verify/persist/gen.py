@@ -94,12 +94,37 @@ with open(out, "w", encoding="utf-8") as f:
     # The list is written only once the process holds one (2026-12-16,
     # languagesKnown); every comparison below holds one, so both sides start
     # "known" -- a side from before the guard simply never reads the field.
-    known = " @Volatile var languagesKnown = true\n"
+    # THE ONCE-ONLY NOTICE'S OWN FIELD (2026-12-26, run 51977379455). persistLanguages now carries a notice inside
+    # its `if (!languagesKnown)` branch, said once through a class field. The lift carries the functions, not the
+    # class body, so the field has to be carried here beside languagesKnown - as the app declares it, minus
+    # `private`, with the app's own initial value.
+    known = " @Volatile var languagesKnown = true\n @Volatile var persistSkippedNoted = false\n"
     f.write("object OldP {\n val languages get() = Lists.languages\n" + known + body(old_ls) + "\n}\n")
     new_body = body(new_ls)
     # EV_NEG=noguard: the list written whatever the process holds (before 2026-12-16).
     if __import__("os").environ.get("EV_NEG") == "noguard":
-        assert "if (!languagesKnown) return" in new_body and "if (languagesKnown) putLanguages" in new_body
-        new_body = new_body.replace("if (!languagesKnown) return", "").replace("if (languagesKnown) putLanguages", "putLanguages")
+        # THE GUARD HAS TWO SHAPES (2026-12-26). It was one line, `if (!languagesKnown) return`; since the once-only
+        # notice it is a block that carries that notice and then returns. This negative used to assert the one-line
+        # text, so on today's tree it would have died on its own assert - a control that stops controlling while
+        # still being run. It now strips whichever shape is there and says so if neither is.
+        if "if (!languagesKnown) return" in new_body:
+            new_body = new_body.replace("if (!languagesKnown) return", "")
+        elif "        if (!languagesKnown) {" in new_body:
+            lines = new_body.split("\n")
+            start = next(i for i, l in enumerate(lines) if l == "        if (!languagesKnown) {")
+            depth = 0
+            end = None
+            for i in range(start, len(lines)):
+                depth += lines[i].count("{") - lines[i].count("}")
+                if depth == 0:
+                    end = i
+                    break
+            assert end is not None, "EV_NEG=noguard: the guard block has no closing brace"
+            del lines[start:end + 1]
+            new_body = "\n".join(lines)
+        else:
+            raise SystemExit("EV_NEG=noguard: the persistLanguages guard is neither shape this negative knows")
+        assert "if (languagesKnown) putLanguages" in new_body
+        new_body = new_body.replace("if (languagesKnown) putLanguages", "putLanguages")
     f.write("object NewP {\n val languages get() = Lists.languages\n" + known + new_body + "\n}\n")
     f.write(drv_text)
