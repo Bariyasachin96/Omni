@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 // HOW LONG A RESTORE'S INIT MAY TAKE BEFORE THE CLOCK GIVES IT UP (J-21). It is
 // 30 s because EngineFinder's scan uses 30 s and that is the only number the app
@@ -4273,6 +4274,46 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // deadlock, and speech would stop with no error at all. AutoTTS has no such
     // hazard: its P() holds only the list monitor and e0() re-enters the same
     // one.
+    // THE FIRST UTTERANCE WAITS FOR THE FIRST SCAN, BOUNDED (owner's outcome, 2026-12-26: "an engine installed before
+    // its screen is opened still speaks"). t0 measured the other order: a fresh install, a client that speaks before
+    // anything has scanned, an empty language list, no engine, and a -4 for a list that does not exist yet. The scan's
+    // own result is the event - resultApplied() rebuilds and saves the lists, then moves scanState.applied - so this
+    // waits on exactly that, and on nothing else.
+    //
+    // WHY THIS THREAD: onSynthesizeText runs on AOSP's synthesis thread, which exists to do this utterance's work. The
+    // wait is NOT in loadLanguage, where it would sit inside synchronized(this) on a binder call from the CLIENT's
+    // thread - it would hold the service monitor and block the client, which is the one thing this must not do.
+    // WHAT IT COSTS: the synthesis thread, for up to RESTORE_INIT_BOUND_MS - the same 30 s every engine start gets,
+    // rather than a new number. The client's speak() has already returned SUCCESS, so no client blocks; other
+    // utterances of this service queue behind ours, once, on a cold start.
+    // AND IT FALLS THROUGH, never fails: the utterance then ends through the no-engine exits with a code (-4), so the
+    // client is told something it can act on. A scan whose result is held (applyOrHold, when a screen of ours is up and
+    // the main screen is not) makes this run to the bound, and the log line says which of the two happened.
+    private fun awaitFirstScan() {
+        if (!synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) return
+        if (!EngineFinder.scanOwed()) return
+        val before = EngineFinder.scanState.value.applied
+        // scanIfOwed hands itself to the main thread, where every caller of it already is.
+        try { EngineFinder.scanIfOwed(applicationContext, "an utterance came before any scan") } catch (_: Throwable) { }
+        val began = android.os.SystemClock.uptimeMillis()
+        val applied = try {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(RESTORE_INIT_BOUND_MS) {
+                    EngineFinder.scanState.first { it.applied > before }.applied
+                }
+            }
+        } catch (_: Throwable) { null }
+        val waited = android.os.SystemClock.uptimeMillis() - began
+        if (applied != null && synchronized(LangStore.languages) { LangStore.languages.isNotEmpty() }) {
+            // Only the scan's own apply rebuilds the list, and a wait that ended on the event still has to check it:
+            // the counter moving is the scan finishing, not the list arriving.
+            reloadLanguagesIfMissing()
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "no language list yet at the first utterance: the scan applied after " + waited + " ms")
+        } else {
+            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "no language list yet at the first utterance: gave up after " + waited +
+                " ms, so this utterance ends with a code rather than a hang")
+        }
+    }
     private fun reloadLanguagesIfMissing() {
         val missing = synchronized(LangStore.languages) {
             !languagesLoaded || LangStore.languages.isEmpty()
@@ -4409,6 +4450,10 @@ class EasyVoiceTtsService : TextToSpeechService() {
         val workStart = System.nanoTime()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
         traced("EV.langload") { reloadLanguagesIfMissing() }
+        // AN ENGINE INSTALLED BEFORE ITS SCREEN WAS OPENED STILL SPEAKS (owner's outcome, 2026-12-26, t0): on a fresh
+        // install nothing has scanned yet, so the list above loaded nothing and the plan below would find no language
+        // and end this utterance with no engine. The stored list wins when it exists, which is why this comes after it.
+        awaitFirstScan()
         // The start onCreate asked for, once more if it has not arrived (a
         // volatile read once it has): a screen reader speaking through us means
         // our uid is active, which is when Android allows it.
