@@ -900,7 +900,8 @@ object LangStore {
         // mark, or ran and was overwritten.
         EasyVoiceLogger.info(EasyVoiceLogger.TAG, "rebuild: voices " + voices.size + ", mode " + modeInt +
             ", required " + required + ", never configured " + neverConfigured + ", device " + deviceLangs +
-            ", enabled " + out.count { !it.disabled } + " of " + out.size + ", flags " + flagsToWrite.size)
+            ", enabled " + out.count { !it.disabled } + " of " + out.size + ", flags " + flagsToWrite.size +
+            ", list " + System.identityHashCode(languages) + " version " + listVersion.get())
         if (flagsToWrite.isNotEmpty() || neverConfigured) write(ctx) { editor ->
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
             if (neverConfigured) editor[booleanPreferencesKey(SEEDED_KEY)] = true
