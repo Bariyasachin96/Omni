@@ -4404,6 +4404,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // idempotent -- finishCallback tests hasFinished, and the wait
     // below rechecks isStopped -- so the normal ending is unaffected.
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
+        // PERFETTO SEES THE SYNTHESIS NOW (2026-12-26). Until this, the app timed itself
+        // into its own log and a system trace showed nothing of the engine at all, so the
+        // latency work could only be read afterwards, from a file, on the phone it came
+        // from. android.os.Trace is API 18 with no dependency and no cost when nobody is
+        // tracing. ONE SECTION PER PHASE, never per character and never per chunk: a trace
+        // that adds a call on the hot path is a different program from the one that ships.
+        // This section is the utterance; the phases inside it are EV.langload and
+        // EV.segment below.
+        android.os.Trace.beginSection("EV.synthesize")
         mayAwaitEngine.set(true)
         // An utterance is in flight: a background scan does not read an engine
         // now (ScanYield). Its end, below, is the event that lets it go on.
@@ -4424,6 +4433,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
             try { finishCallback(callback) } catch (_: Throwable) {}
         } finally {
+            android.os.Trace.endSection()
             // Every stop counted so far belonged to this utterance (AOSP had it
             // current until now); one counted after this line arrived between
             // utterances, and the next onSynthesizeText asks whose it was.
@@ -4498,7 +4508,9 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun onSynthesizeTextImpl(request: SynthesisRequest?, callback: SynthesisCallback?) {
         val workStart = System.nanoTime()
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "\n-------------------------------\nonSynthesizeText" }
+        android.os.Trace.beginSection("EV.langload")
         reloadLanguagesIfMissing()
+        android.os.Trace.endSection()
         // The start onCreate asked for, once more if it has not arrived (a
         // volatile read once it has): a screen reader speaking through us means
         // our uid is active, which is when Android allows it.
@@ -4788,6 +4800,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             readingMode == "multilingual" -> "multilingual"
             else -> "none"
         }
+        android.os.Trace.beginSection("EV.segment")
         try {
         if (!bypassed) when (effectiveMode) {
             "none" -> {
@@ -4999,6 +5012,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Synthesis ended with error: " + ex.message)
             finishCallback(callback)
             return
+        } finally {
+            // However the phase ends -- and the refusals inside it return -- the section
+            // ends here. An unbalanced beginSection corrupts the thread's trace, which is
+            // worse than no trace at all.
+            android.os.Trace.endSection()
         }
         if (forceGoogle && !bypassed) { chunks.forEach { it.forcedEngine = EngineFinder.builtInEngine } }
         // A language the app in front has its own voice for is read with it:
