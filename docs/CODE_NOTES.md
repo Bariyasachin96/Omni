@@ -1149,3 +1149,84 @@ every removed line is a comment). Line numbers below are the ones before the sli
   holds it, named - the file keeps the codes, not the names (a rebuild names them from the scan), so a list read
   from it showed " (hin)" on every screen; such a list is named here the way the App voice configuration names a
   code it has no entry for (appLanguageName).
+
+FOURTH SLICE (same day): three blocks in `EasyVoiceTtsService.kt`, 240 comment lines out, 25 in, no code line touched.
+Nothing in the restore / keep-alive machinery was touched - that is the liveness agent's, and its blocks are left
+whole even where they are long.
+- THE STOP ORDER CARRIES ITS GENERATION (`EngineWrapper.stop`, `forGeneration`): THE CLIENT IS CAPTURED, NOT READ
+  INSIDE THE RUNNABLE (2026-09-16). `tts!!` inside the lambda is a read of the wrapper's FIELD at the moment the
+  worker runs it, which can be long after the call: stopExec is ThreadPoolExecutor(core 1, max 5, an UNBOUNDED
+  LinkedBlockingQueue), and an unbounded queue's offer() never fails, so execute() never reaches addWorker and the
+  pool can never grow past one - maximumPoolSize = 5 is dead config, and every stop and shutdown for this engine
+  runs strictly FIFO on ONE thread behind whatever is queued. restoreEngine is the site where that matters, because
+  it is the only one that REUSES the wrapper: it queues stop() and shutdown() and then immediately builds a
+  replacement client, and RestoreInitListener assigns `tts = <the new client>` on the main looper. If the queued
+  shutdown has not run by then - one stop already ahead of it is enough - it reads the field and shuts down THE
+  BRAND NEW CLIENT, leaving the wrapper at state 2 holding an unbound client. Capturing removes the window
+  outright; a null client is nothing to shut down, which is also what the old `tts!!` achieved by throwing an NPE
+  into its own catch and logging a failure that had not happened. initAllEngines and onDestroy were never exposed
+  to this: neither reassigns the wrapper's client afterwards.
+  A STOP ORDERED FOR ONE UTTERANCE MUST NOT LAND ON THE NEXT ONE (owner, 2026-09-17: "explore by touch karte hain
+  vahan per ... stop ho jata hai ... jahan per on stop do bar do teen bar ho raha hoga na usko sahi karo"). stopExec
+  is one thread, and our onStop() override queues here and then releases the wait in its finally. AOSP calls
+  stopForApp SYNCHRONOUSLY on the binder thread before the next item can play, so the screen reader's NEXT utterance
+  can already be speaking by the time this runnable runs - and then it stops THAT one, and the engine's onStop for
+  it is not stale (it carries the LIVE utterance's id and matches its expectedId exactly). Explore-by-touch is a
+  continuous stream of interrupts, which is exactly where the owner saw it. The late stop is REDUNDANT as well as
+  harmful, which is what makes skipping it correct rather than convenient: every speakChunk issues
+  speak(..., QUEUE_FLUSH, ...), so the new utterance has already flushed what the old one left. NO CLOCK: the
+  generation advancing IS the event; `forGeneration < 0` is unconditional, which is what the two shutdown callers
+  (initAllEngines and restoreEngine) need. THE CORNER LEFT, stated rather than hidden: if the interrupt is followed
+  by an utterance that resolves NO engine (engineIndex < 0), that generation never issues a speak, so nothing
+  flushes the old audio and the skipped order is not replaced by anything - it needs the pool in the state where
+  nothing can speak at all, and it is bounded by the reader's next interrupt.
+- THE SELF-BOUND CLIENT (`calledFromOwnClient`): the cause is fixed where the client is accepted - the two init
+  listeners and EngineFinder.boundEngineOf - but that test reads a NON-SDK field, and a platform that blocks it
+  makes boundEngineOf answer "the engine we asked for" and the guard pass. This backstop cannot be blocked. WHAT THE
+  LOOP IS, CORRECTED 2026-09-23: the first version refused a loadVoice that re-entered itself on one stack, on the
+  belief that the 707 cycles in the owner's log (2026-09-21, 1.644 seconds, not one onSynthesizeText) were one call
+  nesting 707 deep. THE LOG SAYS OTHERWISE in one line: "Set voice 3: eng_USA res = 0 ... -success" (onLoadVoice
+  RETURNS) and only THEN "onLoadVoice eng" - nested calls would print every onLoadVoice first and every -success at
+  the unwind. Each cycle finishes before the next begins, because AOSP's Stub loadVoice ENQUEUES a LoadVoiceItem on
+  our own SynthHandler and returns (TextToSpeechService.loadVoice -> enqueueSpeechItem(QUEUE_ADD, new
+  LoadVoiceItem(...))): the self-bound client's setLanguage queued one more onLoadVoice for our own synthesis
+  thread, every time, for ever. The old refusal could not fire on that - its flag was cleared by the finally before
+  the queued item ran. WHAT DOES RUN INLINE, and is the detector now: an in-process binder call is a direct Java
+  call (Stub.asInterface answers queryLocalInterface, i.e. our own Stub object), so the part of setLanguage /
+  setVoice that is NOT queued runs on the calling thread - isLanguageAvailable, getDefaultVoiceNameFor, the
+  loadVoice binder method's onIsValidVoiceName, and getVoices. The log shows exactly those inside one loadVoice at
+  one timestamp; for a REAL engine those four are answered in ANOTHER process and can never reach our overrides on
+  this thread. So: one of our engine-facing overrides running while THIS thread is inside loadVoiceImpl <=> the
+  client loadVoice is driving is bound to us. Nothing in loadVoiceImpl, loadVoiceOriginal or loadVoiceDedicated
+  calls those overrides directly - onLoadLanguage asks onIsLanguageAvailable BEFORE it calls loadVoice, outside the
+  flag - which makes the equivalence exact rather than likely. THE ANSWER IS "NOT SUPPORTED": a refused
+  isLanguageAvailable makes setLanguage return LANG_NOT_SUPPORTED BEFORE it reaches the binder loadVoice, so no
+  LoadVoiceItem is queued; and a negative result is what loadVoice's own failure branch turns into restoreEngine(),
+  which rebuilds the client from rawPkg. setVoice fails the same way through onIsValidVoiceName.
+- THE onStop WAIT (`SynthListener.onStop`, the LOG ONLY block): this is AutoTTS's shape (its listener's onStop is a
+  bare log, decompiled_java_noexc/.../AutoTtsService.java:2770). It DID release the wait for one commit on
+  2026-09-03 and was REVERTED the same day, because it broke explore-by-touch on the owner's device: "thoda sa bhi
+  agar next element per jata hun ... to jo pehla text hai vah bilkul stop ho jata hai ... button read hi nahin
+  karta". WHY IT BROKE: a screen reader interrupts by stopping us and immediately sending the next utterance, and
+  the engine's onStop for the OLD utterance lands on a binder thread afterwards; the released version guarded that
+  with `if (id != expectedId) return`, believing expectedId identified the utterance - IT DOES NOT. expectedId is
+  "${utteranceId}_${chunkCounter}" where utteranceId is
+  (request?.params?.getString("utteranceId")).toString(), a STATIC and literally the string "null" when the caller
+  sets no param, so consecutive utterances shared the id, the stale callback matched the NEW listener's expectedId,
+  and it set isStopped on an utterance that had not spoken yet. Explore-by-touch is a continuous stream of
+  interruptions, which is why it failed there every time and survived a slower swipe. The hang it was written for is
+  real in principle - AOSP's SynthesisSpeechItem.stopImpl() dispatches onStop and NEITHER onDone NOR onError - but
+  it was found by reading, never in any log the owner sent, while the regression was immediate and total. THE ID IS
+  UNIQUE NOW (synthesisGeneration is bumped once per onSynthesizeText and can never repeat, since 2026-09-09), so
+  `id != expectedId` would finally be a correct guard - and it was tried AGAIN on 2026-09-17 (owner: "explore by
+  touch karte hain vahan per ... stop ho jata hai ... vah problem fir se a gai hai") and was wrong for a second
+  reason: the callback it fires on is NOT stale. Our own onStop() override QUEUES wrapper.stop() on the one stopExec
+  thread and releases the wait immediately; the reader's NEXT utterance can already be speaking when that queued
+  stop runs, so it stops the NEW one, and the engine dispatches onStop carrying the NEW utterance's id, which
+  matches its expectedId exactly. The release cut off a live utterance: the 2026-09-03 regression, reproduced from
+  the other end. THE ROOT CAUSE IS FIXED WHERE IT BELONGS instead - EngineWrapper.stop skips an order whose
+  generation is spent - so the spurious onStop is gone with the late stop, and the utterance that used to park
+  because nothing followed it is never stopped in the first place. `parked=` on a matching id IS the hang and
+  anything else is a stale callback doing no harm, so one line in a log the owner already shares still settles
+  whether anything is left. TO REVERT this block: delete from `if (id != expectedId) return` down and the
+  diagnostic line above it goes back to doing the whole job.
