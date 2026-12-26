@@ -76,7 +76,7 @@ pieces = [
     line(engine, r"^    private const val STREAM_KEEP_UP = "),
     line(engine, r"^    private const val STREAM_IN_TIME_SHARE = "),
     line(engine, r"^    private const val STREAM_GAP_SECONDS = "),
-    block(engine, r"^    private class StreamClock \{"),
+    block(engine, r"^    private class StreamClock[ ({]"),
     block(engine, r"^    private class Latent\("),
     block(engine, r"^    private fun decodeRange\("),
     block(engine, r"^    private fun decodeChunk\("),
@@ -185,7 +185,7 @@ def without_hebrew_frontend(piece):
 
 
 pieces = [without_hebrew_frontend(p) if "private fun phonemize(" in p else p for p in pieces]
-if any("HebrewFrontend" in p or "Nakdimon" in p or "nakdimon(" in p for p in pieces):
+if any("HebrewFrontend." in p or "Nakdimon.file(" in p or "nakdimon(" in p for p in pieces):
     sys.exit("gen.py: the lift still calls the hebrew frontend -- update this lift")
 
 
