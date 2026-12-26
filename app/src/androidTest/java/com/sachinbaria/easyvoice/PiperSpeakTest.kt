@@ -314,23 +314,36 @@ class PiperSpeakTest {
             " (onStart=" + run.started + ")", run.fileBytes > 44)
     }
 
-    // THE CONTROL. If this one fails too, the harness cannot measure a file synthesis on
-    // this image and t5's result says nothing about our engine either way. Recorded, not
-    // asserted: an image without a second engine, or with one that cannot write a file,
-    // is a fact about the image.
+    // THE CONTROL, AND IT GATES THE COLUMN (2026-12-26). If the platform's own engine cannot write a WAV with
+    // audio on this image, then t4's column says nothing about our engine either way: "our engine lied" and "this
+    // harness cannot measure a file synthesis here" produce the same row. It was recorded and not asserted, which
+    // made that ambiguity silent - a run where BOTH engines produced nothing looked exactly like a run where only
+    // ours did. So it asserts, and its failure says what the failure means for the whole run.
+    //
+    // A MISSING SECOND ENGINE IS NOT EXCUSED EITHER, and it used to be (assumeTrue skipped the test, and a skipped
+    // test reads as a green run). Every image this matrix runs carries one - the logs name com.google.android.tts
+    // on all twelve levels - and an image that does not is an image whose client columns cannot be read, which is a
+    // fact about the RUN. The run should say it, not absorb it.
     @Test
     fun t6_thePlatformEngineSynthesises() {
         val other = anotherEngine()
-        assumeTrue("no TTS engine other than this app is installed on this image, so the " +
-            "control has nothing to run", other != null)
+        assertNotNull("no TTS engine other than this app is installed on this image, so the control has " +
+            "nothing to run: every client column in this run is uninterpretable", other)
         val run = askAClient(other, SHORT, 120)
         results.put("service_platform_wav", when {
             run.errorCode != null -> "onError " + run.errorCode
             !run.done -> "no callback in 120 s"
             else -> "done in " + run.elapsedMs + " ms, " + describeFile(run.fileBytes)
         })
+        results.put("service_platform_started", if (run.started) "yes" else "no")
+        results.put("service_platform_file", describeFile(run.fileBytes))
         note("the platform's own engine (" + other + ") asked the same way: onStart=" + run.started +
             ", done=" + run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes))
+        assertTrue("the platform's own engine (" + other + ") produced no WAV with audio: onStart=" + run.started +
+            ", done=" + run.done + ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes) +
+            " -- the harness cannot measure a file synthesis on this image, so every client column in this run " +
+            "is uninterpretable, ours included",
+            run.errorCode == null && run.done && run.fileBytes > 44)
     }
 
     // ---- a client's view ----------------------------------------------------
