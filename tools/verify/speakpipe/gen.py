@@ -59,7 +59,13 @@ def fun(text, sig):
 def lift(path, cls):
     t = source(path)
     # the speak loop
-    a = t.index("        fun releaseWaitWithoutSpeaking(why: String) {")
+    # THE SIGNATURE IS NOT THE ANCHOR (2026-12-26, run 51967678549). This was the whole line, including
+    # "(why: String) {", so b844ab4f giving the function a second parameter -- code: Int = TextToSpeech.ERROR_*,
+    # so each caller can pass the failure it means -- moved the app under the harness and speakpipe died with
+    # "the app no longer contains the code this harness lifts". The lift is a REGION from this function to the
+    # first speakChunk(true), so what it needs is where the function STARTS: the name and its open bracket,
+    # and the parameters can grow without the anchor moving.
+    a = t.index("        fun releaseWaitWithoutSpeaking(")
     b = t.index("        speakChunk(true)\n", a) + len("        speakChunk(true)\n")
     region = t[a:b]
     # the empty-text flush (and the per-utterance reset above it): the reset
@@ -132,7 +138,15 @@ def lift(path, cls):
     # callbackCarriesAudio into the class body, so the lifted region used them
     # without declaring them and the harness stopped compiling. Lift the field as
     # the app declares it (the same shape, minus `private`), rather than inventing one.
-    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio"):
+    # THE STOP COUNT AN UTTERANCE BEGAN WITH (2026-12-26, run 51967048861). d43c5478 added
+    # stopsAtUtteranceStart to the class body and finishCallback reads it instead of stopsAtLastEnd,
+    # so the lifted finishCallback called a member the lift did not carry and speakpipe stopped
+    # building: "Check.kt:2908:60: error: unresolved reference 'stopsAtUtteranceStart'". Its two
+    # siblings, stopsSeen and stopsAtLastEnd, sit in Driver.kt's SVC TEMPLATE because the DRIVER
+    # writes them at an utterance's end; this one is written only by the lifted reset and read only
+    # by the lifted finishCallback, so it is copied here as the app declares it -- its 0L is the
+    # app's own initial value, not a stand-in -- and the app stays the one place it is defined.
+    for fld in ("callbackRate", "callbackDirect", "callbackCarriesAudio", "stopsAtUtteranceStart"):
         m = re.search(r"(?m)^    (?:@Volatile )?private var " + fld + r"[^\n]*$", t)
         if m: members = members + "\n    " + m.group(0).strip().replace("private ", "")
     # A NEW CLASS FIELD IN THE SERVICE IS THIS HARNESS'S SHARPEST EDGE (2026-12-26). The lift is a NAMED SET: the

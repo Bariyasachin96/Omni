@@ -42,6 +42,14 @@ object EasyVoiceLogger {
     fun debug(tag: String, msg: String) { if (on) lines.add(msg) }
     fun debug(tag: String, msg: () -> String) { if (on) { lambdasRun++; lines.add(msg()) } }
     fun error(tag: String, msg: String) {}
+    // INFO IS DROPPED LIKE ERROR, AND FOR THE SAME REASON (2026-12-26, run 51967390794). c476dc4 made the
+    // disabled setter name its caller -- EasyVoiceLogger.info(TAG, "disabled set on attached ... by " + four
+    // frames of Throwable().stackTrace) -- and this stand-in had no info at all, so langstore stopped building:
+    // "Check.kt:32:33: error: unresolved reference 'info'". Nothing here asserts on that line and this model has
+    // no caller stack to name, so the method takes the message and keeps it out of `lines`: the assertions read
+    // the DEBUG lines, and a line landing in `lines` would be read as one of them. What the line itself does is
+    // measured on a device, not here.
+    fun info(tag: String, msg: String) {}
 }
 class Voice(val name: String, val locale: java.util.Locale, q: Int, l: Int, n: Boolean, f: Set<String>) {
     companion object { const val QUALITY_HIGH = 400; const val LATENCY_VERY_LOW = 100 }

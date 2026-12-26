@@ -118,6 +118,12 @@ class TextToSpeech(val engine: FakeEngine) {
         const val LANG_MISSING_DATA = -1; const val LANG_NOT_SUPPORTED = -2
         const val ERROR_SYNTHESIS = -3; const val ERROR_OUTPUT = -5; const val ERROR_INVALID_REQUEST = -8
         const val ERROR_NOT_INSTALLED_YET = -9
+        // THE SEVEN CODES SynthesisCallback.error(int) ACCEPTS ARE ALL NEGATIVE, AND THIS FAKE CARRIES THE ONES
+        // THE LIFTED CODE NAMES (2026-12-26, run 51967678549). b844ab4f let a caller say WHICH failure it means,
+        // and releaseWaitWithoutSpeaking's engine-side callers pass ERROR_SERVICE (-4) - "no engine", "not ready",
+        // "re-bound to another engine" - so the fake needed the constant the platform has. A code it does not
+        // carry is a compile error naming it, which is how this one arrived, rather than a silent 0.
+        const val ERROR_SERVICE = -4
     }
     object Engine {
         const val KEY_PARAM_STREAM = "streamType"; const val KEY_PARAM_UTTERANCE_ID = "utteranceId"
