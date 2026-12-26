@@ -1317,3 +1317,59 @@ touched. Restore and keep-alive blocks still untouched.
   TextToSpeech.Engine and used by name; "pitch", "rate", "language", "country", "variant", "voiceName" and
   "audioAttributes" are the same class's @hide keys, not in the SDK (read from API 37's android.jar with javap),
   so they stay as the literal strings AOSP itself defines them as.
+
+SIXTH SLICE (same day): three blocks in `EasyVoiceTtsService.kt`, 92 comment lines out, 20 in, no code line touched.
+Restore, keep-alive and the package-update recall are still untouched.
+- THE EXCEPTION NET AROUND THE WHOLE METHOD (`onSynthesizeText`): an exception thrown out of here killed the
+  process, and a dead process is a silent phone (2026-09-11, owner: "achanak se bolna band ho jata hai"). AOSP does
+  not catch anything on this path: SynthesisSpeechItem.playImpl() calls onSynthesizeText directly, SpeechItem.play()
+  calls playImpl, and play() is invoked from a Runnable on SynthHandler, a plain HandlerThread - an uncaught
+  Throwable there goes to the default handler and takes the whole engine process down, and the screen reader's
+  TextToSpeech then loses its binding and stays mute until it is re-initialised, which for the owner is "it
+  suddenly stopped and only a restart fixes it". The body is 570 lines and most of it was NOT inside the one try it
+  had, which covered segmentation only: everything before it (reloadLanguagesIfMissing, the foreground check, the
+  params bundle read, which unparcels another app's Bundle) and everything after it (onLoadLanguage, the queue
+  fill, the whole of speakChunk with its loadVoice call, its Bundle copy and its parcelable put) was bare. So the
+  whole method moved into onSynthesizeTextImpl and the wrapper is the net: it converts "the process dies and the
+  phone goes silent" into "this one utterance is dropped", judged by the same test the owner set for
+  releaseWaitWithoutSpeaking - it can never fire while speech is healthy, so it costs nothing on the happy path and
+  cannot cut an utterance short. Throwable, not Exception, on purpose: the failures that actually reach here are
+  Errors - NoClassDefFoundError from an API above minSdk (two found on 2026-09-10), OutOfMemoryError raised by the
+  JNI guards added the same day, and ArrayIndexOutOfBounds/NPE from the races that session closed - and catching
+  Exception alone would have held none of the first two. The catch does what every other "this utterance cannot
+  speak" exit does: release the parked thread, then finish the callback; both are idempotent (finishCallback tests
+  hasFinished, the wait rechecks isStopped) so the normal ending is unaffected.
+- THE WAIT IS RELEASED BY HAND WHERE NOTHING SPEAKS (`releaseWaitWithoutSpeaking`): DELIBERATE DEPARTURE, the fix
+  for "beech mein TTS ruk jata hai, force stop karne ke baad phir chalta hai" (owner, 2026-09-03). onSynthesizeText
+  ends by parking THE SCREEN READER'S ONE synthesis thread on syncLock until a callback sets isStopped or isFlushed;
+  both are false at the top of every utterance, so the wait is only ever released by an engine that has actually
+  been handed the text, and every exit from speakChunk that does NOT reach speak() has to release it by hand. The
+  `isStopped || isFlushed` returns are safe because whoever set the flag already notified; three were not.
+  engineIndex = -1 ("TTS is not ready") is set whenever no wrapper matches the package in state 2 - exactly what
+  restoreEngine leaves behind while an engine re-initialises after a failed setLanguage - so the NEXT utterance hit
+  "mTTSIndex out of range", logged it, finished the callback and returned into the wait with both flags false, no
+  speak() issued, no callback coming, and speakingPkg null so onEngineProcessGone could not match either: the
+  thread parked for ever, and since a screen reader has ONE synthesis thread the whole device went silent until our
+  process was killed. AutoTTS does not hang here, and not because it releases anything: its two guards
+  (noexc:2074 and :2176) are inline in onSynthesizeText and `return` from the METHOD, so the wait is never entered;
+  ours is a shared local fun used for the first chunk AND for the next-chunk step, where `return` only leaves
+  speakChunk. The hang is our refactor's, not AutoTTS's, which is why fixing it is not a parity break.
+- USAGE ACCESS (`usageAccessKnown`, `usageAccessWatched`): decided the way the system itself decides it
+  (2026-11-11). AOSP's UsageStatsService (BinderService.hasQueryPermission) allows a query when the app op is
+  ALLOWED, and when it is DEFAULT it asks the PACKAGE_USAGE_STATS permission instead; this read only ALLOWED, so a
+  phone where the op stays DEFAULT and the permission is granted (a grant through adb or a device policy, some
+  makers' builds) was told "no access" and per-app voice never ran there. The op is read with
+  checkOpNoThrow(String, int, String) on every Android: deprecated at API 29 for unsafeCheckOpNoThrow and current
+  again - in the SDK 37 jar unsafeCheckOpNoThrow is the deprecated one (read with javap). ANSWERED FROM MEMORY ON
+  THE SPEAKING PATH (owner, 2026-11-19: "Ram mein le jaane layak ... application ko aur fast"): with App
+  configuration on, the question went across a binder to AppOps before the first word every time the 800 ms
+  foreground answer had aged. The answer changes only when usage access is switched for this app, and
+  AppOpsManager.startWatchingMode reports exactly that - read in AOSP main: public, "you can watch op changes only
+  for your UID", the callback arriving on a binder thread. So the answer lives in memory (the screens read the same
+  one) and is forgotten on that callback; the generation stops an answer read just before a change from being kept
+  after it, and the callback lands long before a user switching access in Settings can come back to the app. The
+  watch is registered once, before the first read, under a lock (two threads ask: the synthesis thread and the
+  screens), and an answer is kept only once the watch is in place and only if no change arrived while it was being
+  read - were Android ever to refuse the watch (it does not for our own uid), nothing would be kept rather than an
+  answer that could go stale. The PACKAGE_USAGE_STATS permission itself changes only with a reinstall or an adb
+  grant, which starts or follows a new process.

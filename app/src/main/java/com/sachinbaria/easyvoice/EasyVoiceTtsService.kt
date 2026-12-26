@@ -4265,41 +4265,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     //  pick the mode, build the chunk list in one of five branches below, then
     //  speakChunk walks the queue.
     // ==========================================================================
-    // AN EXCEPTION THROWN OUT OF HERE KILLED THE PROCESS, AND A DEAD PROCESS IS A
-    // SILENT PHONE (2026-09-11, owner: "achanak se bolna band ho jata hai").
-    //
-    // AOSP does not catch anything on this path. SynthesisSpeechItem.playImpl()
-    // calls onSynthesizeText directly, SpeechItem.play() calls playImpl, and
-    // play() is invoked from a Runnable on SynthHandler -- a plain HandlerThread.
-    // An uncaught Throwable there goes to the default handler and takes the whole
-    // engine process down. The screen reader's TextToSpeech then loses its
-    // binding and stays mute until it is re-initialised, which for the owner is
-    // "it suddenly stopped and only a restart fixes it".
-    //
-    // The body is 570 lines and most of it is NOT inside the one try it already
-    // has. That try covers segmentation only; everything before it
-    // (reloadLanguagesIfMissing, the foreground check, the params bundle read,
-    // which unparcels another app's Bundle) and everything after it
-    // (onLoadLanguage, the queue fill, the whole of speakChunk with its
-    // loadVoice call, its Bundle copy and its parcelable put) is bare.
-    //
-    // So the whole method moves into onSynthesizeTextImpl and this wrapper is the
-    // net. It converts "the process dies and the phone goes silent" into "this
-    // one utterance is dropped", which is the same trade every other fix in this
-    // file makes, and it is judged by the same test the owner set for
-    // releaseWaitWithoutSpeaking: it can never fire while speech is healthy, so
-    // it costs nothing on the happy path and cannot cut an utterance short.
-    //
-    // Throwable, not Exception, on purpose. The failures that actually reach here
-    // are Errors: NoClassDefFoundError from an API above minSdk (two of those
-    // were found on 2026-09-10), OutOfMemoryError raised by the JNI guards added
-    // the same day, and ArrayIndexOutOfBounds/NPE from the races this session
-    // closed. Catching Exception alone would have held none of the first two.
-    //
-    // The catch does exactly what every other "this utterance cannot speak" exit
-    // does: release the parked thread, then finish the callback. Both are
-    // idempotent -- finishCallback tests hasFinished, and the wait
-    // below rechecks isStopped -- so the normal ending is unaffected.
+    // AN EXCEPTION THROWN OUT OF HERE KILLED THE PROCESS, AND A DEAD PROCESS IS A SILENT
+    // PHONE (2026-09-11): AOSP catches nothing on this path (playImpl -> onSynthesizeText
+    // on a plain HandlerThread), and 570 lines of the body were outside the one try it
+    // had. The whole method now runs inside onSynthesizeTextImpl and this wrapper is the
+    // net, so the worst case is one dropped utterance instead of a mute phone. Throwable,
+    // not Exception, on purpose - the ones that reach here are Errors. CODE_NOTES,
+    // "the exception net".
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
         // Perfetto sees the synthesis (2026-12-26).
         mayAwaitEngine.set(true)
@@ -4933,33 +4905,14 @@ class EasyVoiceTtsService : TextToSpeechService() {
         //  setting. onDone arrives on a BINDER thread and posts the next chunk to the
         //  speak thread, because the next step may create or shut down a TextToSpeech.
         // ==========================================================================
-        // DELIBERATE DEPARTURE, and the fix for "beech mein TTS ruk jata hai,
-        // force stop karne ke baad phir chalta hai" (owner, 2026-09-03).
-        //
-        // onSynthesizeText ends by parking THE SCREEN READER'S ONE synthesis
-        // thread on syncLock until a callback sets isStopped or isFlushed. Both
-        // are set to false at the top of every utterance, so the wait is only
-        // ever released by an engine that has actually been handed the text.
-        // Every exit from speakChunk that does NOT reach speak() therefore has
-        // to release it by hand. The `isStopped || isFlushed` returns are safe
-        // because whoever set the flag already notified; these three were not:
-        //
-        //   engineIndex = -1 ("TTS is not ready") is set whenever no wrapper
-        //   matches the package in state 2 -- which is exactly what restoreEngine
-        //   leaves behind while an engine re-initialises after a failed
-        //   setLanguage. The NEXT utterance then hit "mTTSIndex out of range",
-        //   logged it, finished the callback and returned... into the wait, with
-        //   both flags false, no speak() issued, no callback coming, and
-        //   speakingPkg null so onEngineProcessGone could not match either. The
-        //   thread parked for ever, and since a screen reader has ONE synthesis
-        //   thread the whole device went silent until our process was killed.
-        //
-        // AutoTTS does not hang here, and not because it releases anything: its
-        // two guards (noexc:2074 and :2176) are inline in onSynthesizeText and
-        // `return` from the METHOD, so the wait is never entered. Ours is a
-        // shared local fun used for the first chunk AND for the next-chunk step,
-        // where `return` only leaves speakChunk. The hang is our refactor's, not
-        // AutoTTS's, which is why fixing it is not a parity break.
+        // DELIBERATE DEPARTURE, and the fix for "beech mein TTS ruk jata hai, force stop
+        // karne ke baad phir chalta hai" (owner, 2026-09-03): onSynthesizeText parks the
+        // screen reader's ONE synthesis thread until a callback sets isStopped or
+        // isFlushed, so every exit from speakChunk that never reaches speak() must release
+        // it by hand - three did not, and engineIndex = -1 (no wrapper in state 2, what a
+        // restore leaves behind) parked the whole device until the process was killed.
+        // AutoTTS returns from the METHOD there and never enters the wait. CODE_NOTES,
+        // "the wait is released by hand".
         fun releaseWaitWithoutSpeaking(why: String) {
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis: " + why }
             // The flag BEFORE the done(), as endSynthesis does: on the speak thread
@@ -7026,36 +6979,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // the store's own retention, so the answer is the most recently used app.
         private const val FG_STATS_WINDOW_MS = 4L * 60L * 60L * 1000L
 
-        // USAGE ACCESS, decided the way the system itself decides it (2026-11-11).
-        // AOSP's UsageStatsService (BinderService.hasQueryPermission) allows a
-        // query when the app op is ALLOWED, and when it is DEFAULT it asks the
-        // PACKAGE_USAGE_STATS permission instead. This read only ALLOWED, so a
-        // phone where the op stays DEFAULT and the permission is granted (a
-        // grant through adb or a device policy, some makers' builds) was told
-        // "no access" and per-app voice never ran there. The op is read with
-        // checkOpNoThrow(String, int, String) on every Android: deprecated at
-        // API 29 for unsafeCheckOpNoThrow and current again -- in the SDK 37 jar
-        // unsafeCheckOpNoThrow is the deprecated one (read with javap).
-        //
-        // ANSWERED FROM MEMORY ON THE SPEAKING PATH (owner, 2026-11-19: "Ram mein le
-        // jaane layak ... application ko aur fast"). With App configuration on, the
-        // question went across a binder to AppOps before the first word every time
-        // the 800 ms foreground answer had aged. The answer changes only when usage
-        // access is switched for this app, and AppOpsManager.startWatchingMode
-        // reports exactly that -- read in AOSP main: public, "you can watch op
-        // changes only for your UID", the callback arriving on a binder thread.
-        // So the answer lives in memory -- the screens read the same one -- and is
-        // forgotten on that callback; the generation stops an answer read just
-        // before a change from being kept after it. The callback lands long before
-        // a user switching access in Settings can come back to the app.
-        //
-        // The watch is registered once, before the first read, under a lock (two
-        // threads ask: the synthesis thread and the screens). An answer is kept
-        // only once the watch is in place and only if no change arrived while it
-        // was being read; were Android ever to refuse the watch (it does not for
-        // our own uid), nothing would be kept, rather than an answer that could
-        // go stale. The PACKAGE_USAGE_STATS permission itself changes only with
-        // a reinstall or an adb grant, which starts or follows a new process.
+        // USAGE ACCESS, decided the way the system itself decides it (2026-11-11): ALLOWED,
+        // or DEFAULT with the PACKAGE_USAGE_STATS permission granted - reading only ALLOWED
+        // told an adb-granted phone "no access". ANSWERED FROM MEMORY ON THE SPEAKING PATH
+        // (owner, 2026-11-19): AppOpsManager.startWatchingMode forgets it when access is
+        // switched, a generation stops a stale answer being kept, and nothing is kept at
+        // all unless the watch is in place. The AOSP lines and the checkOpNoThrow reading:
+        // CODE_NOTES, "usage access".
         @Volatile private var usageAccessKnown: Boolean? = null
         @Volatile private var usageAccessWatched = false
         private val usageAccessChanges = java.util.concurrent.atomic.AtomicInteger()
