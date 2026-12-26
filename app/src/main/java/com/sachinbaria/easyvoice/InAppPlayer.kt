@@ -14,81 +14,21 @@ import androidx.annotation.RequiresApi
 import androidx.core.os.HandlerCompat
 
 // ==========================================================================
-//  THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25):
-//  played here, on our own AudioTrack.
-//
-//  Every other engine plays its own audio and tells us when it is done; an
-//  in-app voice is not another app, and the utterance's SynthesisCallback
-//  cannot carry it in order with other engines' chunks (one start() per
-//  utterance, one sample rate, and no "played" signal). So a chunk plays on our
-//  own AudioTrack (the request's attributes, as AOSP builds them), and its end
-//  is an EVENT: the track's marker at the chunk's last frame (onMarkerReached)
-//  -- no clock.
-//
-//  One player per engine (PiperEngine's), each with its own
-//  thread: written by the engine's synthesis thread through play/end/fail, so
-//  the next piece of a long chunk is made while this one plays.
-//
-//  THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08: "paper
-//  voices ki bhi apni speak wali aur Hamara speakpipe wala ... speak wala Jo
-//  system Hai vah Ek Hi Jagah ka use Karen"). The speak pipeline hands an
-//  engine its next chunk while the current one plays (QUEUE_ADD), and from
-//  2026-12-08 it hands Piper its next chunk the same way: HELD (Item.released
-//  false). Its sound is made at once on the synthesis thread and kept here, in
-//  memory, in the order it came; it starts when the service lets it
-//  (startHeld, at the chunk in front's end -- an engine's or Piper's own) and
-//  nothing in front of it is still playing. So a Piper chunk after another
-//  chunk is heard the moment that one ends, instead of after its own synthesis.
-//  A chunk that is not held starts as soon as its first sound is here.
-//
-//  STOP is by ORDER: every item carries its utterance's order (rising, also
-//  across service instances), and stop(order) ends every item up to it -- the
-//  track is paused and flushed, and what waits is dropped -- while a newer
-//  utterance's item is left alone. One item is ended by cancel (the service
-//  took back the chunk queued ahead): it is dropped and never heard. The
-//  engine stops its own running inference with the same order (stopped) or
-//  item (cancelled).
-//
-//  THE BUFFER, from AOSP's own source (frameworks/av, read 2026-12-08 at main
-//  and at android-7.0.0_r1, 8.0.0_r1, 11.0.0_r1, 12.0.0_r1):
-//   - A stream track starts once its written frames reach its start threshold
-//     (Track::isReady): the effective buffer size on Android 7 to 10
-//     (getBufferSizeInFrames), min(start threshold, buffer size) from 11; the
-//     threshold defaults to the whole buffer (createTrack_l passes SIZE_MAX,
-//     clamped to frameCount). After a flush it is FS_FILLING again (reset());
-//     after an underrun's BUFFER TIMEOUT (kMaxTrackRetries, 50 mixer cycles)
-//     the track is only disabled and plays at once when written again.
-//   - A Piper chunk's first sound is one decoder chunk, 32 latent frames x 256
-//     = 8,192 samples (371 ms at 22,050 Hz, 512 ms at 16,000 Hz), written at
-//     once: it fills any buffer below that, so the buffer size does not delay
-//     the first word. The buffer is now exactly what the platform's own
-//     getMinBufferSize answers for this rate, mono 16-bit -- the smallest buffer
-//     the platform will play without underrunning (owner, 2026-12-22: "buffer
-//     bahut problem hota hai" ... "jitna chhota ho sake"). AOSP's 100 ms floor
-//     stands only where the platform refuses to answer (a negative minimum), so
-//     a device that cannot answer still speaks. PERFORMANCE_MODE_LOW_LATENCY is
-//     asked for on API 26+, which lets the framework pick the mixer's low-latency
-//     path; it changes no sample and no rate.
-//   - A chunk SHORTER than the start threshold never starts by itself, so the
-//     threshold is set ONCE, when the track is made: the smaller of the buffer
-//     and 10 ms of the rate, through setStartThresholdInFrames (API 31+).
-//     begin() no longer raises it per chunk, and on Android 12+ nothing is
-//     padded: a short chunk starts as soon as its frames are written. Below API
-//     31 there is no such setter, so a short chunk is still filled out with
-//     silence to the buffer (finish()), and that is the only place silence is
-//     added. AOSP's own BlockingAudioTrack stop()s a short utterance instead,
-//     which this track cannot do: stop() pauses AudioTrack's callback thread,
-//     and the chunk's end marker would never come.
-//   - It can never be a FAST track (FastMixer): Threads.cpp createTrack_l
-//     requires the output's own sample rate, and a Piper voice is 16,000 or
-//     22,050 Hz.
-//   - A VOICE OF ANOTHER RATE GETS ITS OWN TRACK (owner, 2026-12-22: "jo
-//     shifting wala code hai jo 16 pe baj raha tha, wo sab kuch jo low-high kar
-//     raha tha, wo hata hi do"). The track used to be kept and setPlaybackRate()d
-//     to the next voice's rate, which converts one rate into another; that is the
-//     shifting, and it is gone. The track is made again at the rate of the voice
-//     about to speak, so no sample is ever converted. Mixed 16,000 and 22,050 Hz
-//     voices cost one createTrack at the change and nothing else.
+//  THE SOUND OF A VOICE EASY VOICE SPEAKS ITSELF (Piper's, since 2026-11-25): played here, on
+//  our own AudioTrack, because the utterance's SynthesisCallback cannot carry it in order with
+//  other engines' chunks - one start() per utterance, one rate, and no "played" signal. Its end
+//  is an EVENT: the track's marker at the chunk's last frame, never a clock.
+//  THE NEXT CHUNK WAITS HERE, MADE, FOR ITS TURN (owner, 2026-12-08): made at once on the
+//  synthesis thread and held until the chunk in front ends, as an engine's next chunk is held.
+//  STOP IS BY ORDER: stop(order) ends every item up to it, and a chunk the service takes back
+//  is dropped and never heard.
+//  THREE RULES THE BUFFER DEPENDS ON, all read from AOSP: the buffer is exactly the platform's
+//  getMinBufferSize for the rate; the start threshold is set ONCE when the track is made (API
+//  31+), so a short chunk starts as soon as its frames are written; and A VOICE OF ANOTHER RATE
+//  GETS ITS OWN TRACK - the setPlaybackRate() path was the shifting, and it is gone (owner,
+//  2026-12-22: "wo sab kuch jo low-high kar raha tha, wo hata hi do").
+//  The AOSP version list, the 8,192-sample first chunk, the below-API-31 silence and why this
+//  track can never be a FAST track: CODE_NOTES, "the sound of an in-app voice".
 // ==========================================================================
 class InAppPlayer(threadName: String,
                   // WHAT THIS PLAYER HOLDS, AND HOW LONG A PRODUCER WAITS FOR ROOM
