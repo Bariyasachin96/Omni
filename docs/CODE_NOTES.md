@@ -3842,3 +3842,62 @@ SIXTY-THIRD SLICE (2026-12-26): VoiceScreen.kt: the language dropdown's menu, it
   declared here. ONLY on the chosen item, and never `false` on the others: `selected = false` makes the delegate say
   "Not selected" on all 136 other languages (the 2026-09-29 complaint). An item with no Selected property says nothing
   about selection at all.
+
+SIXTY-FOURTH SLICE (2026-12-26): VoiceScreen.kt: the slider, its buttons and the app's own screen, 83 comment lines
+out, 48 in, no code line touched.
+- Why the label is spelled out as a contentDescription here, and why the children are silenced, read from the androidx
+  source: a merging node's replacedChildren is never empty, and the delegate assigns contentDescription only when it
+  is - and getInfoText reads the node's OWN config, which a merging container has none of. So a menu item carries NO
+  name of its own; the label lives on the fake child nodes Compose emits, which TalkBack walks and a reader looking
+  only at the focused node does not - the "button, button, button" of another screen reader. contentDescription here
+  makes Compose emit the clobbering fake node, and the Scanner reads it back on device; clearAndSetSemantics stops the
+  double announcement but does NOT remove the child. The delegate's lines: CODE_NOTES, "the menu item's name".
+- THE SLIDER IS AUTOTTS'S OWN MECHANISM, AND AOSP'S (owner, 2026-09-10: "han bilkul kar dijiye AutoTTS slider"), read
+  out of c3/k.java and AbsSeekBar: the range runs 0..max (AutoTTS never calls setMin), the floor of 10 is a SNAP-BACK
+  enforced inside the change callback and not part of the range, +/- move by five, and one swipe is AOSP's own
+  (getMax() - getMin()) / 20 - a whole 25 on 0..500. The value is written straight into the live LangStore entry. THAT
+  ZERO IS LOAD-BEARING, and the reason is worth keeping: with the range starting at the floor (10..500) the increment
+  was 24.5 and an Int cannot keep the half, which is the "aage piche ho jata hai" the owner heard on 2026-09-02.
+  Starting at 0 makes every increment whole, so the hand-written setProgress override that worked around it is gone.
+  Do not reintroduce a step size of ours here without the owner saying so. The AutoTTS and AOSP line numbers, and
+  every figure: CODE_NOTES, "the slider". Said by the switch AND drawn under it, so there is one string rather than
+  two copies that can drift apart.
+- THE MINUS AND PLUS BUTTONS' NAMES ARE WHOLE STRINGS (owner, 2026-11-20): they were "Decrease " + the slider's name
+  lowered in the phone's language. A translation then had to take a lowered word into its sentence -- German writes
+  its nouns with a capital ("Geschwindigkeit"), and other languages change the word's form or order -- so each button
+  has its own string in strings.xml.
+- The Slider below is already named `label`, so this heading was a second node speaking "Speed" right before "Speed,
+  100 of 500" -- the same duplicate-speakable-text problem as the dropdown label. Same option-label treatment as every
+  other control (owner, 2026-09-17): already bodyMedium, so only the colour moves to `primary`.
+- MATERIAL'S ICON BUTTON, not a text button holding a "-" (owner, 2026-09-29: components, not hand-made ones). The
+  glyph is Material's own "remove" icon, taken verbatim from google/material-design-icons. The name goes on the BUTTON
+  and the icon stays without one, which is the pattern every icon button in this app uses and why: an Icon with no
+  description adds no semantics node, so the button has no children, and the delegate puts both the Button role and
+  the name on the node a screen reader focuses -- for TalkBack and for a reader that looks only at that node. (A text
+  child is what used to keep the role off it.)
+- MATERIAL3 1.5.0's SLIDER TAKES A SliderState (BOM 2026.11.01, 2026-11-20): the value-and-callback overload is
+  deprecated, and allWarningsAsErrors stops the build on it. Read in 1.5.0's Slider.kt: with an onValueChange the
+  state is NOT written by a drag or a screen reader's setProgress (dispatchRawDeltaInternal and sliderSemantics call
+  onValueChange instead), so the value stays the caller's -- the -/+ buttons, Default and the next language all move
+  it -- and the state is told it on every composition. That is the deprecated overload's own body, word for word:
+  `remember(steps, valueRange) { SliderState(value, steps, valueRange) }` then `state.value = value`. sliderSemantics,
+  the swipe increment and our state description are unchanged (read in the same file). 0, not SLIDER_MIN -- AutoTTS
+  never calls setMin, and starting at zero is what makes AOSP's range/20 increment a whole 25 / 5 / 10.
+- `total` and `onNavigate` let the screen walk the same language list the Configuration tab shows, so several
+  languages can be set up one after another without going back each time. testTtsProvider stays last so the existing
+  trailing-lambda call site still reads naturally. THE SAME SCREEN FOR AN APP (owner, 2026-11-10: "voice setup wali Jo
+  screen Hai vaise hi aani chahie Jaise configuration Mein Aati Hai ... Sabhi TTS drop down list mein ... sare option
+  Sab Kuchh"). With `appPkg`, langIndex walks the app's own languages and every control writes that app's voice for
+  the language (LangStore.appVoice, looked up afresh each time, the object the service reads) instead of the
+  language's main one: the same rows -- "*Disabled" and every voice -- the variant, Test, the three sliders, Default,
+  Backup TTS (the app's own), Dedicated engines (one switch for the whole app, as here) and Previous/Next. "*Disabled"
+  in an app means no voice of the app's own: the language keeps its main voice there. Without `appPkg` nothing
+  differs.
+- Once per row list (a pick makes a new one), not on every redraw: a slider step redraws this screen, and each name
+  asks ICU for a country's name. Keyed on the engine-unavailable mark as well as the rows: a mark can arrive from a
+  scan without the row list changing, and a mark that does not appear when the condition does is the silent failure
+  this sentence exists to fix. The counter moves whenever a mark is set or cleared (EngineFinder).
+- Name the heading after the language you opened. It used to read the generic "Voices", so the only thing saying which
+  language these voices belong to was the window title -- announced once on entry and easy to miss while setting up
+  several languages in a row. Same fix, same reason, as the Mode settings heading. In an app it names the app too, so
+  the screen says whose voice is being set.
