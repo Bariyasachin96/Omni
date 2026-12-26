@@ -432,16 +432,10 @@ fun MainScreen(
                 // half a declaration hands a reader a position out of a collection
                 // whose size it was never told.
                 actions = {
-                    // NOT DRAWN DURING THE SCAN (owner, 2026-09-17: "jab language
-                    // aur voice scan hota hai ... tab to koi tab vagaira kuchh
-                    // nahin aata to fir More option ka button kyon aata hai").
-                    //
-                    // They are right, and it is the rule the rest of this screen
-                    // already follows: the tab row is `if (!scanning)` and so are
-                    // both FABs. The scan screen is deliberately ONE thing -- a
-                    // headline and a polite live region naming the engine being
-                    // read -- and a control that leads somewhere else does not
-                    // belong on it. The bar was the only thing left ungated,
+                    // NOT DRAWN DURING THE SCAN (owner, 2026-09-17). They are right, and it is the rule the rest of this
+                    // screen already follows: the tab row is `if (!scanning)` and so are both FABs. The scan screen is
+                    // deliberately ONE thing - a headline and a polite live region naming the engine being read - and a
+                    // control that leads somewhere else does not belong on it. The bar was the only thing left ungated,
                     // because it held nothing but a title until the menu was added.
                     if (!scanning) {
                     var menuOpen by remember { mutableStateOf(false) }
@@ -500,21 +494,12 @@ fun MainScreen(
         },
         bottomBar = {
             if (!scanning) {
-                // EVERY TAB ON SCREEN, every one where it is (owner, 2026-12-03:
-                // "screen per 5 tab completely dikhni chahie Kyunki Yahan per
-                // screen reader user hai ... Jaise four tab dekh rahi thi vaise 5
-                // tab bhi"): explore by touch finds a tab only where it is drawn,
-                // so a scrollable row (the last tab off the screen until scrolled
-                // to) was rejected. Four tabs again since 2026-12-08 (About and
-                // help is back in the three-dot menu); the row stays fixed.
-                // A PRIMARY row, not TabRow (deprecated since material3 1.4.0):
-                // these are the app's top-level destinations, the PRIMARY tab
-                // row in the M3 spec. FIXED: PrimaryTabRow gives every tab an
-                // equal share of the window's width on any screen -- a phone, a
-                // tablet, a TV -- and each label takes the size that fits its
-                // share by Compose's own text auto-size (MainTab below; owner:
-                // "compose ka ... Jo automatically size Tay ho sakti hai screen
-                // ke hisab se").
+                // EVERY TAB ON SCREEN, every one where it is (owner, 2026-12-03): explore by touch finds a tab only where
+                // it is drawn, so a scrollable row (the last tab off the screen until scrolled to) was rejected. Four
+                // tabs again since 2026-12-08; the row stays fixed.
+                // A PRIMARY row, not TabRow (deprecated since material3 1.4.0): these are the app's top-level
+                // destinations. FIXED: PrimaryTabRow gives every tab an equal share of the window's width on any screen
+                // - a phone, a tablet, a TV - and each label takes the size that fits its share by Compose's auto-size.
                 PrimaryTabRow(selectedTabIndex = currentPage) {
                     for (index in pageTitles.indices) {
                         MainTab(
@@ -580,20 +565,14 @@ fun MainScreen(
                     .fillMaxSize()
                     .semantics { paneTitle = settingsPane }
             ) {
-                // A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a
-                // scroll container, and the Compose delegate makes every scroll container
-                // auto-scrollable for TalkBack - so reading past the last row jumped to the next
-                // tab and reading back past the first jumped to the previous one. Setting
-                // userScrollEnabled = false removes that action and also pageLeft/pageRight and
-                // the two-finger swipe with it: one switch, both jobs.
-                // A Box publishes no scroll semantics at all, so the page is a boundary; draggable
-                // adds none either (unlike scrollable) and still sees the swipe, which TalkBack
-                // forwards as ordinary touch. One flick moves exactly one tab.
-                // THE SWIPE IS BACK (owner, 2026-09-17: "vah fir se laga do yaar"): it was removed
-                // the same day as "navigation is TalkBack's job", tried without, and wanted back.
-                // The tabs remain real role-Tab controls, so this is an ADDITIONAL way to move.
-                // The delegate's own lines and the auto-scroll role set: CODE_NOTES, "a Box, not a
-                // pager".
+                // A plain Box, NOT a HorizontalPager, and this is a hard rule: a pager is a scroll container, and the
+                // Compose delegate makes every scroll container auto-scrollable for TalkBack - so reading past the last
+                // row jumped to the next tab and reading back past the first jumped to the previous one. Setting
+                // userScrollEnabled = false removes that action and also pageLeft/pageRight and the two-finger swipe.
+                // A Box publishes no scroll semantics at all, so the page is a boundary; draggable adds none either
+                // (unlike scrollable) and still sees the swipe. THE SWIPE IS BACK (owner, 2026-09-17): it was removed
+                // the same day as "navigation is TalkBack's job", tried without, and wanted back. The tabs remain real
+                // role-Tab controls, so this is an ADDITIONAL way to move. CODE_NOTES, "a Box, not a pager".
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -666,16 +645,12 @@ fun MainScreen(
     }
 }
 
-// THE FAB'S ICON AND LABEL, through Material's CONTENT overload of
-// ExtendedFloatingActionButton (owner, 2026-09-30: every reader, fast swipes
-// read in full). The icon + text overload wraps its label in its own
-// `Row(Modifier.clearAndSetSemantics {})` (material3 1.4.0,
-// FloatingActionButton.kt), which is a semantics CHILD of the button -- so the
-// button's role and name went to fake child nodes, not to the node a reader
-// focuses. Here the icon has no description and the label is only drawn, so
-// the FAB has no children and is ONE node. 12dp between them is Material's
-// ExtendedFabEndIconPadding, private in that file.
-// Also the per-app screens' floating buttons (PerAppScreens.kt).
+// THE FAB'S ICON AND LABEL, through Material's CONTENT overload of ExtendedFloatingActionButton (owner, 2026-09-30:
+// every reader, fast swipes read in full). The icon + text overload wraps its label in its own
+// `Row(Modifier.clearAndSetSemantics {})` (material3 1.4.0, FloatingActionButton.kt), which is a semantics CHILD of
+// the button - so the button's role and name went to fake child nodes, not to the node a reader focuses. Here the
+// icon has no description and the label is only drawn, so the FAB has no children and is ONE node. 12dp between them
+// is Material's ExtendedFabEndIconPadding, private in that file. Also the per-app screens' floating buttons.
 @Composable
 fun FabLabel(iconRes: Int, label: String) {
     Icon(painterResource(iconRes), contentDescription = null)
@@ -684,18 +659,15 @@ fun FabLabel(iconRes: Int, label: String) {
 }
 
 // ==========================================================================
-//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03; four tabs since 2026-12-08): material3's
-//  Tab as material3 builds it, with two things from the library changed, both read at the
-//  source. The label is a Text with Compose's own auto-size, because material3's text slot
-//  pads the label 16dp each side and leaves 40-50dp of a phone's fifth - and a Text inside
-//  material3's Tab is a semantics CHILD, so the role lands on a fake node TalkBack walks
-//  and other readers do not (INVARIANTS #7).
-//  The NAME goes LAST, as a clearing node, the pattern every list row here uses: semantics
-//  merge tail to head, so the clear drops the icon and the label and the selectable still
-//  writes the role, the state and the click on top. One node, named by the title alone and
-//  no ", N of M" - the delegate derives that itself (owner, 2026-09-09).
-//  The Configuration tab's own two tabs are this tab too, in a SecondaryTabRow with no icon.
-//  The owner's words, the library line numbers and the colours: CODE_NOTES, "one tab".
+// ==========================================================================
+//  ONE TAB OF THE MAIN SCREEN (owner, 2026-12-03; four tabs since 2026-12-08): material3's Tab as material3 builds
+//  it, with two things from the library changed, both read at the source. The label is a Text with Compose's own
+//  auto-size, because material3's text slot pads the label 16dp each side and leaves 40-50dp of a phone's fifth - and
+//  a Text inside material3's Tab is a semantics CHILD, so the role lands on a fake node TalkBack walks and other
+//  readers do not. The NAME goes LAST, as a clearing node, the pattern every list row here uses: semantics merge tail
+//  to head, so the clear drops the icon and the label and the selectable still writes the role, the state and the
+//  click on top. One node, named by the title alone and no ", N of M" - the delegate derives that itself. The
+//  Configuration tab's own two tabs are this tab too, in a SecondaryTabRow with no icon. CODE_NOTES, "one tab".
 // ==========================================================================
 @Composable
 private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: () -> Unit) {
@@ -729,26 +701,17 @@ private fun MainTab(title: String, iconRes: Int?, selected: Boolean, onClick: ()
 }
 
 // ==========================================================================
+// ==========================================================================
 //  THE TAB LABEL'S SIZE: Compose's own text auto-size, whole words only.
-//
-//  TextAutoSize.StepBased (foundation 1.13.1, TextAutoSize.kt) finds the
-//  biggest size at which the text stays inside its box and its maxLines. A
-//  word wider than the line does not count against it: the line breaker splits
-//  the word over two lines (a desperate break) and the text still "fits" --
-//  with a larger font setting a phone's fifth showed "Advanced" as "Advance" /
-//  "d". So this is StepBased's own search (halving the range down to one step,
-//  then one step up if that still fits), with one more test, from the
-//  library's own measurement of the longest word at the size tried:
-//  MultiParagraphIntrinsics.minIntrinsicWidth ("the width for text if all soft
-//  wrap opportunities were taken") must fit the line. TextAutoSize is the
-//  library's interface for exactly this (its KDoc: lay out "text with
-//  different font sizes and do certain logic depending on whether or not the
-//  text overflows"); StepBased's own test is private and the layout scope is
-//  sealed, so its search cannot be handed this test. No width of ours: the
-//  tab's width comes from PrimaryTabRow, the sizes from Material's type scale.
-//  The floor (6sp) is reached only where the text cannot fit at a larger size
-//  -- a large font setting on a narrow phone -- and the label is then
-//  ellipsized; the size picked is otherwise always the biggest that fits.
+//  TextAutoSize.StepBased (foundation 1.13.1, TextAutoSize.kt) finds the biggest size at which the text stays inside
+//  its box and its maxLines. A word wider than the line does not count against it: the line breaker splits the word
+//  over two lines (a desperate break) and the text still "fits" - with a larger font setting a phone's fifth showed
+//  "Advanced" as "Advance" / "d". So this is StepBased's own search (halving the range down to one step, then one
+//  step up if that still fits), with one more test, from the library's own measurement of the longest word at the
+//  size tried: MultiParagraphIntrinsics.minIntrinsicWidth must fit the line. TextAutoSize is the library's interface
+//  for exactly this; StepBased's own test is private and the layout scope is sealed. No width of ours: the tab's
+//  width comes from PrimaryTabRow, the sizes from Material's type scale. The floor (6sp) is reached only where the
+//  text cannot fit at a larger size, and the label is then ellipsized.
 // ==========================================================================
 private data class WholeWordsAutoSize(
     val minFontSize: TextUnit,
