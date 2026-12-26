@@ -296,6 +296,14 @@ class PortWiringTest {
         assertTrue("the utterance after a client's shutdown reached no end at all: no onStart, no onDone, no onStop " +
             "and no onError for port-wiring-gap-2, so the stop that landed between utterances swallowed it",
             spokenAfter)
+        // THIS ASSERTION IS RED ON THIS BRANCH, AND THE RED IS LEGITIMATE - IT IS THE TEST THAT IS WRONG (2026-12-27,
+        // main's instruction, so the next reader does not do the obvious wrong thing). AOSP's stopForApp drops a stop
+        // when mCurrentSpeechItem is null, because the item is current only for the duration of play(), and play()
+        // returns right after the app answers. So for a stop issued AFTER the answer - which is what the lines above
+        // do, and what run 52001836446 measured: zero "onStop calling!!!" lines, and the next utterance's Speak line
+        // landing 16 ms BEFORE the previous utterance's finish line - our onStop may never run at all, and no client
+        // can rely on it. The fix is the test waiting for the utterance to be CURRENT before it stops (the app's own
+        // "Speak:" line for the id), not a weaker assertion here and not a change in the app.
         assertTrue("the stop between utterances was not answered by the callback: the log has no " +
             "\"a late stop of the utterance before: this one is spoken\" line",
             log.contains("a late stop of the utterance before: this one is spoken"))

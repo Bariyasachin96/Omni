@@ -442,6 +442,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
     @Volatile private var callbackRate = 0
     @Volatile private var callbackDirect = false
     @Volatile private var callbackCarriesAudio = false
+    // TWO NOTIONS OF "THE UTTERANCE ENDED" LIVE IN THIS PAIR OF FUNCTIONS, ON PURPOSE (2026-12-27). This one, the mark
+    // below, decides WHO ANSWERS the client, by callback identity. stopsAtLastEnd decides what the NEXT utterance
+    // believes about a stop, by a counter gated on hasFinished(). One answers a client; the other answers a boundary.
+    // They are not two spellings of one idea and they must not be unified: unifying them is precisely the change that
+    // made port wiring #117 red twice in one night, because a boundary that moves when a client is answered is not a
+    // boundary any more. If a later hand wants one of them gone, read the two commit messages first - 13813426 for
+    // this one and 2d92ca0f for the boundary.
     // WHICH UTTERANCE THE ENGINE ITSELF ENDED, HELD AS THAT UTTERANCE'S OWN CALLBACK (2026-12-27, t0's race). The tail
     // of onSynthesizeText answers -3 when nothing spoke, and it is woken by endSynthesis's notify - so without this
     // mark it can answer a sentence that played (run#72: 2 of 5 clients told -3 after 60,960 frames were delivered).
