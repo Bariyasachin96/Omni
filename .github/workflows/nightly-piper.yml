@@ -1,0 +1,48 @@
+name: nightly piper matrix
+
+# THE TWELVE-LEVEL CLAIM GOES STALE WITHOUT ANYONE NOTICING (2026-12-26). The matrix is
+# not on every push, deliberately: twelve emulators per push against an integration branch
+# that takes several pushes an hour, for a thing that does not change between two pushes of
+# a catalogue. But the cost of that choice showed up today: the only all-twelve green in the
+# record was 1da899f6, an ANCESTOR of the commit that added the client tests, so the sentence
+# "verified on twelve API levels" had been resting on a harness we had already replaced. A
+# green that is a day old is a claim; a green that is a month old is a story.
+#
+# So once a day, whatever landing/fixedSlots is at. A scheduled WORKFLOW, not a cron inside a
+# job, because a failed run sends GitHub's "Run failed:" mail to the repository owner - that
+# is what makes a nightly red reach a person without anyone deciding to look.
+#
+# IT FIRES FROM THE DEFAULT BRANCH, AND ONLY FROM THERE. GitHub runs a `schedule:` trigger
+# from the copy of the file on the default branch alone, so ON ANY OTHER BRANCH THIS FILE IS
+# INERT: it sits in the tree, it reads as wired up, and it runs nothing. It starts the day
+# main carries it. Until then the integration tip is proven by hand, and that is not coverage
+# anyone should count - the same shape as a workflow naming a branch that does not exist.
+on:
+  schedule:
+    - cron: '47 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    name: Ask for the whole matrix on the integration tip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch piper-emulators at landing/fixedSlots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: landing/fixedSlots
+          WORKFLOW: piper-emulators.yml
+        run: |
+          set -euo pipefail
+          # THE TIP IS PRINTED, because the next question after a red is always "on what".
+          tip=$(gh api "repos/$REPO/branches/$REF" --jq .commit.sha)
+          echo "integration tip: $tip"
+          # NO INPUTS: an absent `api` input is the whole matrix, which is the same shape the
+          # hand dispatch uses when it asks for twelve.
+          gh api -X POST "repos/$REPO/actions/workflows/$WORKFLOW/dispatches" -f ref="$REF"
+          echo "dispatched the full matrix on $REF at $tip"
