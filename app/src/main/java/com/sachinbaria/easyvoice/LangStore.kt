@@ -224,7 +224,7 @@ object LangStore {
             val app = ctx.applicationContext
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 try {
-                    android.widget.Toast.makeText(app, app.getString(R.string.toast_settings_not_saved), android.widget.Toast.LENGTH_LONG).show()
+                    InAppMessage.show(app.getString(R.string.toast_settings_not_saved), long = true)
                 } catch (_: Throwable) { }
             }
         } catch (_: Throwable) { }

@@ -1,7 +1,6 @@
 package com.sachinbaria.easyvoice
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -225,7 +224,7 @@ fun ConfigurationScreen(labels: List<String>, engines: List<String>, onLanguage:
                                             // comes back: voice data lives inside the engine,
                                             // so no package event will say it changed.
                                             try { context.startActivity(installData); EngineFinder.rescanWhenBack() } catch (_: Exception) {
-                                                Toast.makeText(context, resources.getString(R.string.toast_voice_data_failed), Toast.LENGTH_SHORT).show()
+                                                InAppMessage.show(resources.getString(R.string.toast_voice_data_failed))
                                             }
                                         },
                                         modifier = Modifier.semantics { contentDescription = voiceDataName }

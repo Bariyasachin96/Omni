@@ -148,6 +148,8 @@ fun EasyVoiceTheme(
             // exercised everywhere. The library lines and the quotes: CODE_NOTES, "window insets".
             Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 content()
+                // THE APP'S MESSAGES, ONE HOST, EVERY SCREEN (2026-12-26): see InAppMessage.kt.
+                InAppMessageHost(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }

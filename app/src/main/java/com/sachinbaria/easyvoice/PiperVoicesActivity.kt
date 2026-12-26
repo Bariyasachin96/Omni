@@ -7,7 +7,6 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -146,7 +145,7 @@ class PiperVoicesActivity : EvActivity() {
         }
     }
 
-    // Off the phone, said once (a Toast, which a screen reader reads): the
+    // Off the phone, said once (a message, which a screen reader reads): the
     // button turning back into Download says nothing on its own.
     // THE TOAST SAYS WHAT HAPPENED, NOT WHAT WAS ASKED FOR (2026-12-24). The delete is
     // queued behind the engine letting the voice go, and it can fail: the folder may not
@@ -155,8 +154,7 @@ class PiperVoicesActivity : EvActivity() {
         val label = InAppVoices.fullLabel(this, voice)
         InAppVoices.delete(this, voice.key) { gone ->
             runOnUiThread {
-                Toast.makeText(this, getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label),
-                    Toast.LENGTH_SHORT).show()
+                InAppMessage.show(getString(if (gone) R.string.voice_deleted else R.string.voice_delete_failed, label))
             }
         }
     }
@@ -178,7 +176,7 @@ class PiperVoicesActivity : EvActivity() {
             mp.setOnErrorListener { which, _, _ ->
                 if (player === which) {
                     stopPreview()
-                    Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
+                    InAppMessage.show(getString(R.string.piper_preview_failed))
                 }
                 true
             }
@@ -195,7 +193,7 @@ class PiperVoicesActivity : EvActivity() {
         } catch (ex: Exception) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Piper preview: " + ex.toString())
             if (player === mp) stopPreview() else try { mp.release() } catch (_: Exception) {}
-            Toast.makeText(this, getString(R.string.piper_preview_failed), Toast.LENGTH_SHORT).show()
+            InAppMessage.show(getString(R.string.piper_preview_failed))
         }
     }
 

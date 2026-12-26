@@ -3,7 +3,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -462,15 +461,15 @@ fun AdvancedScreen(
                 if (powerManager == null || !powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
                     try {
                         context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                        Toast.makeText(context, resources.getString(R.string.toast_set_unrestricted), Toast.LENGTH_LONG).show()
+                        InAppMessage.show(resources.getString(R.string.toast_set_unrestricted), long = true)
                     } catch (_: Exception) {
-                        Toast.makeText(context, resources.getString(R.string.toast_battery_settings_failed), Toast.LENGTH_LONG).show()
+                        InAppMessage.show(resources.getString(R.string.toast_battery_settings_failed), long = true)
                     }
                 } else {
                     // Without this the button was completely silent whenever the
                     // exemption was already granted -- nothing opened, nothing was
                     // said -- which is indistinguishable from a broken button.
-                    Toast.makeText(context, resources.getString(R.string.toast_battery_already_off), Toast.LENGTH_LONG).show()
+                    InAppMessage.show(resources.getString(R.string.toast_battery_already_off), long = true)
                 }
             }
             SettingDescription(stringResource(R.string.disable_battery_optimization_description))
@@ -502,7 +501,7 @@ fun AdvancedScreen(
                         // thread (EasyVoiceLogger.shareFileOrNull).
                         val logFile = withContext(Dispatchers.IO) { EasyVoiceLogger.shareFileOrNull() }
                         if (logFile == null) {
-                            Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
+                            InAppMessage.show(resources.getString(R.string.toast_no_log))
                         } else {
                             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", logFile)
                             // ShareCompat.IntentBuilder sets the ClipData and the URI grant.
@@ -537,23 +536,23 @@ fun AdvancedScreen(
                         // thread, exactly as Share does it.
                         val text = withContext(Dispatchers.IO) { EasyVoiceLogger.textForCopy() }
                         if (text == null) {
-                            Toast.makeText(context, resources.getString(R.string.toast_no_log), Toast.LENGTH_SHORT).show()
+                            InAppMessage.show(resources.getString(R.string.toast_no_log))
                         } else {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                             if (clipboard == null) {
-                                Toast.makeText(context, resources.getString(R.string.toast_logs_copy_failed), Toast.LENGTH_SHORT).show()
+                                InAppMessage.show(resources.getString(R.string.toast_logs_copy_failed))
                             } else {
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText(resources.getString(R.string.copy_logs), text))
-                                Toast.makeText(context, resources.getString(R.string.toast_logs_copied), Toast.LENGTH_SHORT).show()
+                                InAppMessage.show(resources.getString(R.string.toast_logs_copied))
                             }
                         }
                     } }
                 )
-                // A Toast says it was done (2026-11-21): the button changed
+                // A message says it was done (2026-11-21): the button changed
                 // nothing on screen, so a screen reader user heard nothing.
                 EvButton(stringResource(R.string.clear_logs), Modifier.weight(1f), R.drawable.ic_delete) {
                     EasyVoiceLogger.clear()
-                    Toast.makeText(context, resources.getString(R.string.toast_logs_cleared), Toast.LENGTH_SHORT).show()
+                    InAppMessage.show(resources.getString(R.string.toast_logs_cleared))
                 }
             }
         }

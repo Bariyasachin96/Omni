@@ -231,10 +231,12 @@ n=$(sed 's://.*::' $KT/*.kt | grep -A 25 "DropdownMenu(" | grep -c "LazyColumn\|
 #   * res/layout*/ -- an inflatable View layout. There is no such directory.
 #   * android.view.*  -- ANY of it. There is currently not one reference in the
 #     whole app, test sources included.
-#   * android.widget.* -- except Toast, which since API 30 renders in the system
-#     process (custom toast VIEWS are deprecated there), so it is a system call
-#     like a notification rather than a View this app inflates. Five references,
-#     all of them AutoTTS-mirrored feedback.
+#   * android.widget.*  -- ANY of it. Toast used to be carved out here (it renders in the system
+#     process since API 30, so it is a system call like a notification rather than a View this app
+#     inflates). The carve-out went on 2026-12-26 with the last Toast in the app: a Toast cannot be
+#     given more time than LENGTH_LONG, so a message could leave the screen before the person reading
+#     it had read it, and the app's messages are its own Compose surface now (InAppMessage.kt). A
+#     Toast coming back fails here.
 #   * setContentView / findViewById / LayoutInflater / AndroidView / ComposeView
 #     -- the four ways a View gets into a Compose tree or a Compose tree into a
 #     View one.
@@ -256,7 +258,7 @@ layoutdirs=$(ls -d app/src/main/res/layout* 2>/dev/null | wc -l)
 uisrc="$KT/*.kt app/src/androidTest/java/com/sachinbaria/easyvoice/*.kt"
 viewrefs=$(sed 's://.*::' $KT/*.kt app/src/androidTest/java/com/sachinbaria/easyvoice/*.kt 2>/dev/null \
   | grep -oE "setContentView\(|findViewById|LayoutInflater|AndroidView\(|ComposeView|android\.view\.[A-Za-z]+|android\.widget\.[A-Za-z]+" \
-  | grep -v "android\.widget\.Toast" | wc -l)
+  | wc -l)
 if [ "$layoutdirs" = 0 ] && [ "$viewrefs" = 0 ]; then
   ok "#26 the UI is pure Compose -- no layout XML, no android.view, no AndroidView"
 else

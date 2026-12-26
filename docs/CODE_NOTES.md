@@ -809,6 +809,70 @@ than a completed native call.
 
 ---
 
+## The app's messages: InAppMessage.kt
+
+**The change (owner, 2026-12-26).** Every Toast in the app - 31 call sites in 9 files - now goes through
+`InAppMessage.show(...)`, and the surface behind it is material3's `Snackbar`, drawn once by `EasyVoiceTheme` so
+every screen has it without a line of its own. No message text changed: the same `R.string` is passed at every
+site, and only the mechanism did.
+
+**Decisions**
+
+- **The reason is a duration, not a look.** A Toast cannot be given more time than `LENGTH_SHORT` or
+  `LENGTH_LONG`, so `AccessibilityManager.getRecommendedTimeoutMillis` (API 29) - the API for exactly this, and
+  never read anywhere in the app before today - could not reach a message at all. The people who lost messages
+  were those using "Time to take action" and low-vision users reading the text on screen.
+- **Nothing about the timing, the announcement or the surface is written here.** Read in the artifacts this build
+  resolves, not recalled: material3 1.5.0's `SnackbarHost` computes a snackbar's time as
+  `SnackbarDuration.toMillis(hasAction, accessibilityManager)` -> `accessibilityManager.calculateRecommendedTimeoutMillis(...)`
+  (`SnackbarHost.kt`, the call at the end of `toMillis`), and compose-ui 1.13.1's `AndroidAccessibilityManager`
+  answers it with `AccessibilityManager.getRecommendedTimeoutMillis` on API 29+ and the original timeout below 29
+  (`AndroidAccessibilityManager.android.kt:36-70`). So the version gate is the library's, and the app has no
+  `Build.VERSION` check and asks the phone nothing. The same host sets `liveRegion = LiveRegionMode.Polite` and
+  `paneTitle` on the visible snackbar (`SnackbarHost.kt`, `FadeInFadeOutWithScale`), which are the two documented
+  replacements for an announcement (INVARIANTS #5) - so TalkBack reads the message as it arrives, as it read the
+  Toast.
+- **`long = true` keeps the caller's intent.** Toast's two lengths become Material's own values: Short is 4 s and
+  Long 10 s, and either is then extended to what the person's accessibility setting asks for. The 8 sites that
+  chose `LENGTH_LONG` keep a longer message than the 23 that chose `LENGTH_SHORT`.
+- **Newest replaces the last, which is what a Toast did.** `SnackbarHostState.showSnackbar` QUEUES behind the
+  snackbar on screen, so the host is keyed on the message: a new message cancels the effect showing the old one,
+  and `showSnackbar`'s own contract ("If the caller is cancelled, the snackbar will be removed from display and/or
+  the queue") takes it off. This matters at one place above all: `ValueSlider` emits a message on every step of a
+  drag, and a queue there would run minutes behind the finger.
+- **No action, and no dismiss action, on purpose.** Material's dismiss affordance is an `IconButton` whose name
+  lives on the child `Icon` - a merged control with a semantics child, which is the "button, button" shape
+  INVARIANTS #7 forbids and `AccessibilityChecksTest.assertEveryControlIsOneNode` fails on. With neither, the
+  surface adds no pressable node at all, so the sweep sees the same controls it saw before.
+- **A message posted with no screen composed waits for the next one.** The state holds it and the next screen that
+  composes shows it; the alternative, dropping it, would lose exactly the message the app has no other channel
+  for. The one site that can fire off the main thread (`LangStore.warnWriteRefused`) already posts to the main
+  looper, and the screens it can happen on are the ones in front.
+- **The tab strip is covered while a message shows, and that is the one behaviour change worth knowing.** The host
+  sits at the bottom of the theme's box, which is where the Toast drew, so on the main screen a message lies over
+  the tab row for its duration. A Toast's window is not touchable and taps went through to the row; a snackbar's
+  `Surface` is in the app's own window and absorbs them. TalkBack is unaffected - a double-tap activates the
+  focused control wherever it is - but a sighted tap on the strip during those seconds does nothing. The
+  alternative is each screen's `Scaffold(snackbarHost = ...)` slot, which places it above the bottom bar, but that
+  is one host per screen plus a flag to stop the theme drawing a second, and a screen that forgot it would silently
+  lose its messages. One host that always exists was chosen over that; if the owner finds the overlap a problem,
+  this is the entry to reopen.
+
+**Traps**
+
+- **Do not give the snackbar an action or a dismiss action** - see above; it breaks INVARIANTS #7 and the sweep.
+- **Do not add `liveRegion`, `paneTitle` or a timer by hand.** material3 sets both semantics and reads the
+  recommended timeout; a second live region would say every message twice, which is the complaint that produced
+  INVARIANTS #6 and the 2026-09-03 "button button" report.
+- **Do not "fix" the replace rule into a queue.** `SnackbarHostState` queues by design and that is the wrong
+  behaviour for a slider.
+- **`InAppMessage.show` is the only way a message is shown.** `invariants.sh` #26 no longer carves Toast out, so a
+  Toast coming back fails the check (its negative case is in `selftest.sh`).
+
+**Not proven here.** This patch was written on a machine with no Android SDK, so nothing in it has been compiled:
+`tools/check/ktcheck.py`, `ktresolve.py`, `ktimports.py` and `invariants.sh` were run and report the same findings
+as the untouched landing tip (none from this change), and the first real compile is CI's.
+
 ## Keeps: where hand-writing is the answer, and why
 
 The platform audit of 2026-12-26 listed fifteen places where a library, a generator or a framework call was

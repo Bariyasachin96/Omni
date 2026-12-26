@@ -110,6 +110,8 @@ run "#26 add an AndroidView to a screen" "#26" \
     "perl -0pi -e 's/(fun ConfigurationScreen)/fun Leak() { AndroidView(factory = { c -> android.widget.TextView(c) }) }\\n\$1/' $K/ConfigurationScreen.kt"
 run "#26 add a res/layout XML" "#26" \
     "mkdir -p app/src/main/res/layout && printf '<FrameLayout/>' > app/src/main/res/layout/leak.xml"
+run "#26 put a Toast back" "#26" \
+    "perl -0pi -e 's/(fun ConfigurationScreen)/fun Leak() { android.widget.Toast.makeText(null, \"x\", 0) }\\n\$1/' \$K/ConfigurationScreen.kt"
 run "#27 put a throwing call before the delegate" "#27" \
     "perl -0pi -e 's/(override fun onSynthesizeText\(request: SynthesisRequest\?, callback: SynthesisCallback\?\) \{\n)/\$1        riskyThingThatThrows()\n/' \$K/EasyVoiceTtsService.kt"
 run "#27 unwrap onSynthesizeText's guard" "#27" \

@@ -290,12 +290,15 @@ titles, and live regions, are all in use here already.
 `AccessibilityNodeInfo` gained `get/setSelection`, `getStructuredDataInfo` and `setExtraRenderingInfo`. Every one is a channel
 for an accessibility SERVICE or an IME to describe its own UI. `AccessibilityManager` has no API 37 diff at all.
 
-**THE ONE REAL GAP: `getRecommendedTimeoutMillis` is never read.** The app's only timed UI is the Toast (27 call sites in
-8 files), which is also its only "something happened" channel: the slider's value, every delete confirmation, every refusal.
-`AccessibilityManager.getRecommendedTimeoutMillis` (API 29) is the API for exactly that, and a Toast cannot be given a
-duration past `LENGTH_SHORT`/`LENGTH_LONG`, so honouring it needs an in-app message surface rather than a one-line change.
-TalkBack users are unaffected either way, because TalkBack reads a Toast as it arrives; the people who lose the message are
-those using "Time to take action" and low-vision users reading it on screen. **OPEN, not done.**
+**THE ONE REAL GAP, CLOSED 2026-12-26: `getRecommendedTimeoutMillis` is now read, by the component that shows the message.**
+The app's only timed UI was the Toast - **31 call sites in 9 files** (this audit counted 27 in 8, before the log and per-app
+messages landed), and the app's only "something happened" channel: the slider's value, every delete confirmation, every
+refusal. A Toast cannot be given a duration past `LENGTH_SHORT`/`LENGTH_LONG`, so `AccessibilityManager`'s recommended
+timeout (API 29) never reached it, and the people who lost the message were those using "Time to take action" and low-vision
+users reading it on screen. Every Toast is now `InAppMessage.show(...)`, and the surface is material3's `Snackbar`, whose
+`SnackbarHost` asks Compose's `AccessibilityManager` for that timeout and sets the polite live region and pane title itself -
+read in the 1.5.0 and compose-ui 1.13.1 sources, not assumed, so no `Build.VERSION` check and no device probe is in the app.
+No string changed. The reasoning, the traps and what the surface does not do: CODE_NOTES, "The app's messages".
 
 **OPEN: the tab labels do not follow the font scale, and the obvious fix is not available.** `MainTab` auto-sizes its
 label between 6.sp and the style size so four labels fit a fixed quarter-width tab. Measured (Arial metrics and DejaVu, both

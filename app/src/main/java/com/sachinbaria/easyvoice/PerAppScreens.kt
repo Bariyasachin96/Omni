@@ -24,7 +24,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -203,7 +202,7 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
         if (EasyVoiceTtsService.perAppVoiceFlag && !EasyVoiceTtsService.hasUsageAccess(context)) {
             LangStore.persistPerAppFlag(context, false)
             accessOff++
-            Toast.makeText(context, resources.getString(R.string.per_app_usage_access_off), Toast.LENGTH_LONG).show()
+            InAppMessage.show(resources.getString(R.string.per_app_usage_access_off), long = true)
         }
     }
     var changed by remember { mutableIntStateOf(0) }
@@ -224,14 +223,14 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
         onDeleteConfiguration = { index ->
             setups.getOrNull(index)?.let { setup ->
                 LangStore.deleteAppSetup(context, setup.pkg)
-                Toast.makeText(context, resources.getString(R.string.toast_configuration_deleted, labels[index]), Toast.LENGTH_SHORT).show()
+                InAppMessage.show(resources.getString(R.string.toast_configuration_deleted, labels[index]))
                 changed++
             }
         },
         onDisable = { index ->
             setups.getOrNull(index)?.let { setup ->
                 LangStore.setChosenApps(context, EasyVoiceTtsService.perAppSetups.keys.filter { it != setup.pkg })
-                Toast.makeText(context, resources.getString(R.string.per_app_removed, labels[index]), Toast.LENGTH_SHORT).show()
+                InAppMessage.show(resources.getString(R.string.per_app_removed, labels[index]))
                 changed++
             }
         },
@@ -253,7 +252,7 @@ fun PerAppScreen(modeRefresh: Int, onOpenApp: (String) -> Unit) {
                 if (picked && !EasyVoiceTtsService.hasUsageAccess(context) && !openUsageAccess(context)) {
                     on = false
                     LangStore.persistPerAppFlag(context, false)
-                    Toast.makeText(context, resources.getString(R.string.per_app_usage_access_unavailable), Toast.LENGTH_LONG).show()
+                    InAppMessage.show(resources.getString(R.string.per_app_usage_access_unavailable), long = true)
                 }
             }
             SettingDescription(stringResource(R.string.per_app_voice_description))
@@ -507,14 +506,14 @@ fun AppConfigScreen(pkg: String, appName: String, refresh: Int) {
                     voices.getOrNull(index)?.let { voice ->
                         LangStore.clearAppLangVoice(context, pkg, voice.iso3)
                         LangStore.setAppLanguages(context, pkg, voices.map { it.iso3 }.filter { it != voice.iso3 })
-                        Toast.makeText(context, resources.getString(R.string.toast_configuration_deleted, labels[index]), Toast.LENGTH_SHORT).show()
+                        InAppMessage.show(resources.getString(R.string.toast_configuration_deleted, labels[index]))
                         changed++
                     }
                 },
                 onDisable = { index ->
                     voices.getOrNull(index)?.let { voice ->
                         LangStore.setAppLanguages(context, pkg, voices.map { it.iso3 }.filter { it != voice.iso3 })
-                        Toast.makeText(context, resources.getString(R.string.toast_language_disabled, labels[index]), Toast.LENGTH_SHORT).show()
+                        InAppMessage.show(resources.getString(R.string.toast_language_disabled, labels[index]))
                         changed++
                     }
                 },

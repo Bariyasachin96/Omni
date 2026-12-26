@@ -1,6 +1,5 @@
 package com.sachinbaria.easyvoice
 import android.speech.tts.TextToSpeech
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -231,21 +230,20 @@ private const val SLIDER_BUTTON_STEP = 5   // AutoTTS's I1/J1/K1/L1/M1/N1
 // nouns with a capital, and other languages change the word's form or order. Each button has its own string now.
 @Composable
 fun ValueSlider(label: String, decrease: String, increase: String, value: Int, maxValue: Int, onValue: (Int) -> Unit) {
-    val context = LocalContext.current
     val resources = LocalResources.current
     val stateText = stringResource(R.string.slider_state, value, maxValue)
     val clamp = { picked: Int ->
         if (picked < SLIDER_MIN) SLIDER_MIN else if (picked > maxValue) maxValue else picked
     }
     // The buttons are their own focus stop, so nothing re-reads the slider when
-    // one is pressed. The toast is what tells you where you landed.
+    // one is pressed. The message is what tells you where you landed.
     val step = { picked: Int ->
         val next = clamp(picked)
         // Every way the slider moves -- the two buttons, a drag, a TalkBack
         // scroll action -- comes through here, so this is one line per change
         // and it carries what it was measured against.
         onValue(next)
-        Toast.makeText(context, resources.getString(R.string.slider_state, next, maxValue), Toast.LENGTH_SHORT).show()
+        InAppMessage.show(resources.getString(R.string.slider_state, next, maxValue))
     }
     // The Slider below is already named `label`, so this heading was a second node speaking "Speed" right before
     // "Speed, 100 of 500" - the same duplicate-speakable-text problem as the dropdown label. Same option-label
@@ -448,10 +446,10 @@ fun VoiceScreen(langIndex: Int, total: Int, onNavigate: (Int) -> Unit,
                         try {
                             VoiceRows.speakTest(voiceRows, variantNow(), selectedIso, testTtsProvider(), sampleProvider, appPkg ?: "",
                                 onNoSample = {
-                                    Toast.makeText(context, resources.getString(R.string.toast_test_no_sample), Toast.LENGTH_SHORT).show()
+                                    InAppMessage.show(resources.getString(R.string.toast_test_no_sample))
                                 }, whenReady = testWhenReady, beforeSpeak = onTestSpeak)
                         } catch (_: Exception) {
-                            Toast.makeText(context, resources.getString(R.string.toast_test_error), Toast.LENGTH_SHORT).show()
+                            InAppMessage.show(resources.getString(R.string.toast_test_error))
                         }
                     }
                 )

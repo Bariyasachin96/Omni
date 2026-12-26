@@ -2,7 +2,6 @@ package com.sachinbaria.easyvoice
 
 import android.os.Bundle
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,7 +78,7 @@ fun DownloadVoicesScreen(onPiper: () -> Unit, onDownloaded: () -> Unit = {}) {
 //  (language, voice, quality), its size on the phone, the languages that speak
 //  with it now, and a Delete button named for that voice (several buttons share
 //  the word Delete, so each one's name carries its voice). A deleted voice says
-//  so (a Toast, which a screen reader reads) and leaves the list.
+//  so (a message, which a screen reader reads) and leaves the list.
 // ==========================================================================
 class DownloadedVoicesActivity : EvActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,7 +114,7 @@ class DownloadedVoicesActivity : EvActivity() {
                     piper = rows(piper),
                     onDelete = { row ->
                         InAppVoices.delete(context, row.key)
-                        Toast.makeText(context, resources.getString(R.string.voice_deleted, row.title), Toast.LENGTH_SHORT).show()
+                        InAppMessage.show(resources.getString(R.string.voice_deleted, row.title))
                     }
                 )
             }

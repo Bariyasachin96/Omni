@@ -3,7 +3,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -198,25 +197,25 @@ private fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.toast_no_link_app), Toast.LENGTH_SHORT).show()
+        InAppMessage.show(context.getString(R.string.toast_no_link_app))
     }
 }
 
 // The manifest's <queries> names the upi scheme, so the package manager can say
 // whether any app takes it (Android 11's package visibility): Intent.
-// resolveActivity answers null when none does, and a Toast says so instead of an
+// resolveActivity answers null when none does, and a message says so instead of an
 // empty chooser.
 private fun openUpiApps(context: Context, chooserTitle: String, noUpiApp: String) {
     val pay = Intent(Intent.ACTION_VIEW, DONATE_UPI_LINK.toUri())
     val taker = try { pay.resolveActivity(context.packageManager) } catch (_: Throwable) { null }
     if (taker == null) {
-        Toast.makeText(context, noUpiApp, Toast.LENGTH_SHORT).show()
+        InAppMessage.show(noUpiApp)
         return
     }
     try {
         context.startActivity(Intent.createChooser(pay, chooserTitle))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, noUpiApp, Toast.LENGTH_SHORT).show()
+        InAppMessage.show(noUpiApp)
     }
 }
 

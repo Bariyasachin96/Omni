@@ -45,10 +45,11 @@ body = body.replace("ctx.applicationContext.settingsStore", "ctx.store")
 body = body.replace("val app = ctx.applicationContext", "val app = ctx").replace("app.settingsStore", "app.store")
 body = body.replace("private var readFailed", "var readFailed")
 # THE ANNOUNCEMENT IS NOT WHAT THIS HARNESS PROVES (2026-12-24). Since the refusal became visible to the person,
-# refusedAfterFailedRead calls warnWriteRefused, whose body is a Toast on the main thread - Android classes this
-# harness does not compile against, and not the thing it measures. The CALL is replaced by a recorder, so the
-# decision above stays the app's own code and a driver can still see that a refusal was announced; what is NOT
-# proven here is the Toast itself, and that is said here rather than implied by a green run.
+# refusedAfterFailedRead calls warnWriteRefused, whose body posts the app's message on the main thread - a Compose
+# surface and a Handler, classes this harness does not compile against, and not the thing it measures. The CALL is
+# replaced by a recorder, so the decision above stays the app's own code and a driver can still see that a refusal
+# was announced; what is NOT proven here is the message itself, and that is said here rather than implied by a green
+# run.
 _announce = "        if (ctx != null) warnWriteRefused(ctx)"
 assert _announce in body, "refusedAfterFailedRead no longer announces through warnWriteRefused(ctx)"
 body = body.replace(_announce, "        if (ctx != null) refusedWarned++")

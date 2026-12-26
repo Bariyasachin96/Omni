@@ -1,7 +1,6 @@
 package com.sachinbaria.easyvoice
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -186,11 +185,11 @@ class MainActivity : EvActivity() {
                             // waiting write, which the one queue runs after these.
                             LangStore.clearConfiguration(this, entry, later = true)
                             if (isRequiredLanguage(entry.iso3)) {
-                                Toast.makeText(this, getString(R.string.toast_configuration_deleted_kept, entry.displayName), Toast.LENGTH_LONG).show()
+                                InAppMessage.show(getString(R.string.toast_configuration_deleted_kept, entry.displayName), long = true)
                             } else {
                                 entry.disabled = true
                                 LangStore.persistDisabled(this, later = true)
-                                Toast.makeText(this, getString(R.string.toast_configuration_deleted, entry.displayName), Toast.LENGTH_SHORT).show()
+                                InAppMessage.show(getString(R.string.toast_configuration_deleted, entry.displayName))
                             }
                             modeRefresh++
                         }
@@ -201,11 +200,11 @@ class MainActivity : EvActivity() {
                         val entry = LangStore.voiceEntryAt(modeIntOf(LangStore.readingMode()), index)
                         if (entry != null) {
                             if (isRequiredLanguage(entry.iso3)) {
-                                Toast.makeText(this, getString(R.string.toast_language_required, entry.displayName), Toast.LENGTH_LONG).show()
+                                InAppMessage.show(getString(R.string.toast_language_required, entry.displayName), long = true)
                             } else {
                                 entry.disabled = true
                                 LangStore.persistDisabled(this, later = true)
-                                Toast.makeText(this, getString(R.string.toast_language_disabled, entry.displayName), Toast.LENGTH_SHORT).show()
+                                InAppMessage.show(getString(R.string.toast_language_disabled, entry.displayName))
                                 modeRefresh++
                             }
                         }
@@ -459,7 +458,7 @@ fun MainScreen(
                                     // engines again when the app comes back.
                                     EngineFinder.rescanWhenBack()
                                 } catch (_: android.content.ActivityNotFoundException) {
-                                    Toast.makeText(context, noTtsSettings, Toast.LENGTH_SHORT).show()
+                                    InAppMessage.show(noTtsSettings)
                                 }
                             }
                             val openAbout = {
