@@ -434,9 +434,22 @@ object LangStore {
     // then. Writing it made language_0 the terminator and emptied the stored list: 20 of 20 such restarts lost all 12
     // languages, 0 with this guard. The engine and voice lists have had the same guard since 2026-09-23.
     @Volatile private var languagesKnown = false
+    // A WRITE THAT DID NOT HAPPEN IS SAID OUT LOUD, ONCE (2026-12-26). The guard below is right - writing a list this
+    // process never built empties the stored one (see above) - but a silent no-op looks exactly like a write that
+    // happened, which is the shape this file already fixed for a failed read (:243). Said once, so a screen toggling
+    // before the list is built cannot fill the log with it. The notice lives INSIDE the guard, and the guard stays the
+    // function's second line and still returns: invariants #52 pins that shape, not the wording.
+    @Volatile private var persistSkippedNoted = false
     @JvmStatic
     fun persistLanguages(ctx: Context, later: Boolean = false) {
-        if (!languagesKnown) return
+        if (!languagesKnown) {
+            if (!persistSkippedNoted) {
+                persistSkippedNoted = true
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG,
+                    "persistLanguages: no language list in this process yet, so nothing was written")
+            }
+            return
+        }
         val list = snapshot()
         if (later) writeLater(ctx) { putLanguages(it, list) } else write(ctx) { putLanguages(it, list) }
     }

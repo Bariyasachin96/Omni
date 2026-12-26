@@ -1470,7 +1470,36 @@ awk '/fun loadFlags\(/{f=1} f && /^    }/{f=0} f' $L52 | hasp -F 'EasyVoiceTtsSe
 grep -q 'dedicated_engines' $S52 && f52="$f52 the-service-reads-dedicated-engines-itself;"
 [ "$(grep -c 'booleanPreferencesKey("dedicated_engines")' $L52)" = 2 ] || f52="$f52 dedicated-engines-read-or-written-elsewhere;"
 awk '/fun replaceAll\(/{f=1} f && /^    }/{f=0} f' $L52 | hasp '^        languagesKnown = true$' || f52="$f52 replaceAll-does-not-mark-the-list-held;"
-awk '/fun persistLanguages\(/{f=1;n=0} f{n++} f && n==2' $L52 | hasp '^        if (!languagesKnown) return$' || f52="$f52 persistLanguages-writes-a-list-never-held;"
+# THE GUARD MAY CARRY A STATEMENT, AND IT MUST STILL BE THE GUARD (2026-12-26). The branch below it makes the write
+# silently do nothing, so the integrator puts a once-only notice INSIDE it - the same defect class as the failed-read
+# silence at :243. That reds a pattern that demanded the literal `if (!languagesKnown) return` as the function's
+# second line. What this pins has not changed: the guard is the SECOND LINE of persistLanguages, and it RETURNS -
+# on that line, or inside the block it opens. It is deliberately not "somewhere near the top": a line that runs
+# before the guard, or a branch that falls through without returning, still fails, and the four negative controls
+# beside this check prove each of those.
+guard52=$(python3 - "$L52" <<'PYEOF'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read().split("\n")
+i = next((k for k, l in enumerate(src) if "fun persistLanguages(" in l), None)
+if i is None:
+    print("writes-a-list-never-held"); raise SystemExit
+body = src[i+1:]
+first = body[0] if body else ""
+if not first.startswith("        if (!languagesKnown)"):
+    print("writes-a-list-never-held"); raise SystemExit
+if re.match(r"^        if \(!languagesKnown\) return$", first):
+    raise SystemExit
+if re.match(r"^        if \(!languagesKnown\) \{", first):
+    for l in body[1:]:
+        if re.match(r"^        \}", l):
+            break
+        if re.match(r"^            return$", l):
+            raise SystemExit
+    print("has-a-branch-that-falls-through"); raise SystemExit
+print("writes-a-list-never-held")
+PYEOF
+)
+[ -z "$guard52" ] || f52="$f52 persistLanguages-$guard52;"
 grep -q '^        if (languagesKnown) putLanguages(editor, snapshot())$' $L52 || f52="$f52 persistAll-writes-a-list-never-held;"
 [ "$(grep -c 'putLanguages(' $L52)" = 3 ] || f52="$f52 putLanguages-called-somewhere-new;"
 [ -z "$f52" ] \
