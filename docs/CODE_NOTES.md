@@ -938,6 +938,21 @@ SETTLED, AND NOT TO BE RE-LITIGATED:
   .equals(builtInEngine)`), so it is not answering for another engine's capability there;
 - neither harness covers the rule (it needs a real LocaleList and a real DataStore): t0 on API 36 is its only proof.
 
+THE THREE VALUES, FROM RUN 51929794560 ON 3cc719c8 (2026-12-26, t0 still red, parked at the owner's word):
+  09:51:13.058  rebuild: voices 81, mode 3, required [eng], never configured true, device [eng], enabled 1 of 70, flags 70, list 146626070 version 0
+  09:51:13.498  flags read back: eng_disabled wrote false, the store says false
+  09:51:49.233  language eng is not available: ... entry [eng|disabled=true|engine=], the store says eng_disabled=false
+So: THE WRITE LANDS AND THE STORE AGREES WITH IT - and the entry the client is refused on is disabled anyway. That is
+case 2 of the three: the list is not the list. And the version numbers say nothing replaced or re-attached the list
+after the rebuild (0 -> 2 is the load and the rebuild, and the refusal is still 2), so the entry was disabled inside
+the pass that logged "enabled 1 of 70".
+
+THE CONTRADICTION IS NOW NARROW AND NAMED, and it is where the next session starts: either the entry the client is
+asked about is not the entry that made the count 1, or `disabled` moved on an attached entry without the setter
+(LangEntry.disabled bumps listVersion when attached - sameDerivedContent compares it, so a change would show). The one
+probe that separates those: dump every entry whose `disabled` disagrees with its stored flag, at the point of use.
+START TOMORROW HERE.
+
 OPEN, ONE LINE WIDE: the version moved 0 -> 2 between the two lines - one `replaceAll` attached the built list, and
 one more write went through an ATTACHED entry's setter. Either an entry was replaced inside the same list by another
 `replaceAll`, or an entry's `disabled` was written by a path that is not one of the two screens, `setLanguageOn`, or
