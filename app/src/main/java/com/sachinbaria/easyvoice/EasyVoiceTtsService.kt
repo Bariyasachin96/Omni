@@ -3296,6 +3296,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the seed in reloadLanguagesIfMissing fills it as soon as the scan is applied.
             if (!ownClient && synchronized(LangStore.languages) { LangStore.languages.isEmpty() })
                 return@synchronized TextToSpeech.LANG_AVAILABLE
+            // WHAT THE LIST HOLDS WHEN THE ANSWER IS NO (2026-12-26). Two things can make plan.available false
+            // with a list that is NOT empty, and they are different bugs: no entry whose iso3 is this code (the
+            // scan filled a different form of it), or entries that are all DISABLED (rebuildFromScan starts every
+            // language CLEARED and enables only the ones the mode requires). Run 51910364993 refused "eng" after
+            // the scan had reported ready, so it is one of those two and this line says which.
+            if (!ownClient && !plan.available) {
+                val asked = langCode ?: ""
+                val size = synchronized(LangStore.languages) { LangStore.languages.size }
+                val forIt = synchronized(LangStore.languages) { LangStore.languages.count { it.iso3.equals(asked, true) } }
+                val enabled = synchronized(LangStore.languages) { LangStore.languages.count { it.iso3.equals(asked, true) && !it.disabled } }
+                EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language " + asked + " is not available: list " + size +
+                    ", entries for it " + forIt + ", of them enabled " + enabled + ", mode " + modeInt)
+            }
             val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { " isLanguageAvailable = " + result }
@@ -4402,11 +4415,15 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // this one chose instead of seeding again, and the Languages screen shows what the engine picked.
         if (synchronized(LangStore.languages) { LangStore.languages.isEmpty() }) {
             try {
-                LangStore.ensureList(applicationContext, modeInt)
+                // THE LIST, AND THEN THE DEVICE'S OWN LANGUAGES ENABLED IN IT: a phone that has never saved a
+                // list has made no choice, and a list where every language is cleared refuses every client (see
+                // LangStore.seedIfNeverConfigured). A saved list is left exactly as the person left it.
+                val enabled = LangStore.seedIfNeverConfigured(applicationContext, modeInt,
+                    LangStore.prefs(applicationContext))
                 val seeded = synchronized(LangStore.languages) { LangStore.languages.size }
                 if (seeded > 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                    "no language list on this phone yet: seeded " + seeded + " from the engine scan, so a " +
-                    "client is served before the app has ever been opened")
+                    "no language list on this phone yet: seeded " + seeded + " from the engine scan and enabled " +
+                    enabled + " of them, so a client is served before the app has ever been opened")
             } catch (ex: Throwable) {
                 EasyVoiceLogger.error(EasyVoiceLogger.TAG, "seeding the language list: " + ex.toString())
             }
@@ -4923,7 +4940,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             // nine sites and left it at two: the mix preflight (line
                             // 1962 of the noexc decompile) and the auto/Google one
                             // (1677). Those two are these two.
-                            "Languge is not supported: " + firstLang + ", text: " + chunks[0].text)
+                            "Language is not supported: " + firstLang + ", text: " + chunks[0].text)
                         finishCallback(callback)
                         return
                     }
@@ -5056,7 +5073,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                     if (firstLoad == TextToSpeech.LANG_MISSING_DATA || firstLoad == TextToSpeech.LANG_NOT_SUPPORTED) {
                         // The second surviving "Languge" -- see the mix branch above.
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
-                            "Languge is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
+                            "Language is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
                         finishCallback(callback)
                         return
                     }

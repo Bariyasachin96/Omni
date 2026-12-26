@@ -438,6 +438,46 @@ object LangStore {
         val defaultLocale: String
     )
     @Volatile private var listBuiltFrom: ListInputs? = null
+    // A PHONE THAT HAS NEVER BEEN SET UP SPEAKS ITS OWN LANGUAGE (2026-12-26). THE DEFECT THIS EXISTS FOR:
+    // rebuildFromScan starts every language CLEARED (the owner asked for that on the screen, 2026-11-04: the
+    // Languages screen used to open with all ~137 boxes ticked), and `available` in loadPlan is
+    // "some entry for this code is not disabled". So a list that was never touched by a person refuses EVERY
+    // language, and an engine installed and chosen before its screen was ever opened answers "not supported" to
+    // everything - run 51910364993 on API 36, after the scan had found 70 languages. Seeding the list from the
+    // scan is not enough on its own: seeding the KNOWN set is not ENABLING a voice.
+    // ONLY WHEN NOTHING HAS EVER BEEN SAVED. `language_0` exists the moment a screen saves a list, and that
+    // includes a list the user deliberately cleared: a person who ticked nothing keeps nothing ticked. A phone
+    // that never saved one has made no choice yet, so its own languages are the choice - the device's, and the
+    // languages the reading mode requires.
+    // Returns how many languages it enabled (0 = there was a saved list, or no scan yet).
+    @JvmStatic
+    fun seedIfNeverConfigured(ctx: Context, modeInt: Int, settings: Preferences): Int {
+        if (settings[stringPreferencesKey("language_0")] != null) return 0
+        ensureList(ctx, modeInt)
+        if (synchronized(languages) { languages.isEmpty() }) return 0
+        val wanted = HashSet<String>()
+        for (locale in android.os.LocaleList.getDefault()) {
+            val iso = EngineFinder.iso3Of(locale).lowercase()
+            if (iso.isNotEmpty() && iso != "zxx") wanted.add(iso)
+        }
+        for (code in requiredLangs(modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
+                EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang))
+            if (code.isNotEmpty()) wanted.add(code.lowercase())
+        // THROUGH setLanguageOn, NOT BY CLEARING THE FLAG HERE (invariant #62): a language is off through two
+        // carriers - `disabled` and the "Disable" sentinel in enginePkg - and an ON path that clears only the
+        // first leaves a language that never speaks again. The check that enforces that went red on the first
+        // version of this function, which is the check doing its job.
+        var enabled = 0
+        for (iso in wanted) {
+            val wasOff = synchronized(languages) { languages.any { it.iso3.equals(iso, true) && it.disabled } }
+            if (!wasOff) continue
+            setLanguageOn(iso)
+            enabled++
+        }
+        if (enabled > 0) persistLanguages(ctx)
+        return enabled
+    }
+
     @JvmStatic
     fun ensureList(ctx: Context, modeInt: Int) {
         val inputs = ListInputs(
