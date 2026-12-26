@@ -25,7 +25,9 @@
 # number of REDS named below the line from the tree's own count - `ls tools/verify/*/run.sh | wc -l` - and the
 # answer must be exactly the "N built" figure. If the subtraction ever leaves anything over, that is missing
 # coverage - a harness the gate did not build - and not arithmetic. The same rule for a green run: built must
-# equal the tree's count, because nothing is skipped by name.
+# equal the tree's count, minus the JDK 21 set below, which is skipped BY NAME and printed as skipped: those
+# harnesses are built and run by build.yml's build job, on the 21 they need, so the subtraction is
+# "tree count - JDK21_SET - reds = built", and a skip outside that set is still a coverage hole.
 #
 # THIS SENTENCE USED TO CARRY A TOTAL AND THE TOTAL WENT STALE (2026-12-24). It said "72 built + 3 red = 75 in the
 # tree on 4cad28d1", and a harness added afterwards made it wrong by one while the script itself stayed right,
@@ -52,6 +54,16 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT" || exit 2
+
+# THE JDK 21 SET IS NOT BUILT HERE, AND IT IS NAMED RATHER THAN FORGOTTEN (2026-12-26). Three harnesses
+# compile the app's own IsoCodes.kt, which calls Locale.of - the API 36 factory - and a 17 has no such
+# method to compile against. This workflow's jobs install java-version 17 (unicode2's reference is pinned
+# to it, so the jobs cannot move), and build.yml's build job installs 21 and runs this set in its own
+# step. Before this line the compile gate built allscripts on 17 and went red with
+# "IsoCodes.kt:123:92: error: unresolved reference 'of'", which reads as a broken app rather than as a
+# toolchain the harness needs. A harness in this set is built and run where the toolchain is; it is not
+# skipped from CI, and harness-run.sh's HELD_OUT carries the same names with the same reason.
+JDK21_SET="allscripts autottslog oldnewreplay"
 
 # THE FLOOR, CHECKED WHERE IT IS USED (2026-12-23, CI health). The header above says "a JDK (17 or newer)" and
 # for an afternoon that was untrue: CI ran 21, two harnesses used Locale.of (Java 19+), and every machine at the
@@ -176,6 +188,15 @@ trap 'rm -rf "$BUILD"; find tools/verify -name __pycache__ -type d -prune -exec 
 n=0
 for r in tools/verify/*/run.sh; do
   wanted "$r" || continue
+  h=$(basename "$(dirname "$r")")
+  case " $JDK21_SET " in
+    *" $h "*)
+      # COUNTED AS SKIPPED, WITH THE REASON ON ITS OWN LINE, so the summary says what this gate did not
+      # build and why - a silent omission is the failure this file's own header warns about.
+      skipped=$((skipped + 1))
+      echo "SKIPPED      $r (needs the JDK 21 set: it compiles IsoCodes.kt, which calls Locale.of; build.yml's build job runs it)"
+      continue ;;
+  esac
   n=$((n + 1))
   printf '%s\n' "$r" > "$BUILD/$n.path"
 done

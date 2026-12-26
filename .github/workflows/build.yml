@@ -160,37 +160,26 @@ jobs:
         timeout-minutes: 12
         run: bash tools/ci/clone-cld2.sh
 
-      # THE PORT STILL ANSWERS WHAT THE C++ CORE ANSWERED (2026-12-26). tools/verify/oldnew/corpus
-      # is what the core answered for oldnew's 104,640 cases, recorded before it was deleted; this
-      # walks the same cases, in the same order, through the Kotlin port and compares every answer.
-      # It is the only differential proof that survives the C++, and it is a GATE, not a report:
-      # every difference must belong to a named family with an exact count
-      # (tools/verify/oldnewreplay/DECISIONS.md), so a family that drifts, or a difference that
+      # THE HARNESSES THAT NEED THIS JOB'S JDK 21, IN ONE STEP (2026-12-26). HELD_OUT in
+      # tools/ci/harness-run.sh now means exactly this: the harnesses that compile the app's own
+      # IsoCodes.kt, which calls Locale.of - the API 36 factory - and cannot build on the push or
+      # compile jobs' 17. A harness in that set is not unrun; it runs here, and green means green
+      # where it can run rather than absent. allscripts, autottslog and oldnewreplay are the set
+      # today; tools/ci/harness-compile.sh skips the same names, printed as skipped, so the compile
+      # gate does not build them on a JDK that cannot compile them.
+      #
+      # oldnewreplay is the differential proof: tools/verify/oldnew/corpus is what the C++ core
+      # answered for oldnew's 104,640 cases, recorded before it was deleted, and the reader walks the
+      # same cases in the same order through the Kotlin port and compares every answer. It is a GATE,
+      # not a report - every difference must belong to a named family with an exact count
+      # (tools/verify/oldnewreplay/DECISIONS.md) - so a family that drifts, or a difference that
       # belongs to no family, fails by name instead of hiding in a total.
       #
-      # IT GOES AFTER THE CLONE because it builds libcld2bridge.so from app/src/main/cpp and loads
-      # it through Cld2Bridge - the library the phone uses, not a recording of it. It needs kotlinc,
-      # which this job does not otherwise install, so the step bootstraps the harness tools first.
-      # AND IT NEEDS THE JDK 21 ABOVE, not 17: IsoCodes.kt calls Locale.of, the API 36 path, so
-      # harness-compile.yml's 17 cannot compile it.
-      - name: The port still answers what the recorded core answered
-        timeout-minutes: 10
-        run: |
-          bash tools/bootstrap.sh --harness-tools
-          bash tools/verify/oldnewreplay/run.sh 2>&1 | tee "$EV_STEP_LOG"
-
-      # AND THE SAME FOR autottslog (2026-12-26): it needs the JDK 21 above and the CLD2 clone above for
-      # the same reasons, so it left the push set too (harness-run.sh records the reason there) and runs
-      # here, right after the reader. It holds the Kotlin port against a recording of the core's answers
-      # for stress.txt, recorded while the core still existed, so this is the other half of the same
-      # proof: the reader covers oldnew's 104,640 cases, this covers AutoTTS's own stress corpus and, when
-      # handed a real AutoTTS log, what AutoTTS itself spoke - a reference our own core could never give.
-      # THE WHOLE HELD-OUT SET RUNS HERE, in one step (2026-12-26), because HELD_OUT now means exactly this:
-      # the harnesses that need this job's JDK 21 and cannot build on the push or compile jobs' 17. A harness
-      # in that list is not unrun - it runs here, and green means green where it can run rather than absent.
-      # ttslatency needs a phone and voicecatalogue needs an engine, so neither can run on a runner; they are
-      # named in harness-run.sh with that reason. registernatives has its own step further down, because it
-      # reads the app's COMPILED classes and so has to come after the Gradle compile.
+      # THEY GO AFTER THE CLONE because they build libcld2bridge.so from app/src/main/cpp and load it
+      # through Cld2Bridge - the library the phone uses, not a recording of it - and after the JDK 21
+      # above. kotlinc is not otherwise installed in this job, so the step bootstraps the harness tools.
+      # ONE STEP, NAMING THE SET: three separate steps is how autottslog came to run twice in this
+      # job (2026-12-26), once from a step of its own and once from this loop.
       - name: The harnesses that need this job's JDK 21
         timeout-minutes: 20
         run: |
@@ -200,16 +189,6 @@ jobs:
             bash "tools/verify/$h/run.sh" 2>&1 | tee -a "$EV_STEP_LOG"
           done
 
-      - name: The port still answers what the recorded core answered, on the stress corpus
-        timeout-minutes: 10
-        run: |
-          bash tools/bootstrap.sh --harness-tools
-          bash tools/verify/autottslog/run.sh 2>&1 | tee "$EV_STEP_LOG"
-
-      # eSpeak NG for the inbuilt Piper voices (owner, 2026-11-25): fetched at
-      # the commit Piper's own build pins, and its data compiled here into
-      # app/espeak/assets, which the APK carries. Without it the native build
-      # stops with "eSpeak NG is missing" and the assets check fails.
       - name: Fetch eSpeak NG and build its data
         timeout-minutes: 15
         # The data is a stored zip compressed with xz (tools/ci/espeak.sh;

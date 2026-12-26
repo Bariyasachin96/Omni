@@ -80,13 +80,19 @@ if grep -q 'rawDetected.substring(0, 2)' "$APP/EasyVoiceTtsService.kt"; then
 # KOTLINC WILL NOT RUN ON A JDK OLDER THAN 17, AND THE JDK THAT COMPILES MUST BE THE ONE THAT RUNS
 # (2026-12-26). The first version of this file compiled at JAVA_HOME and then ran whatever `java`
 # was on PATH, so a box with a 21 beside an 11 built a jar and died on "class file version 61.0".
-jdk_ok() { [ -n "${1:-}" ] && [ -x "$1/bin/java" ] && "$1/bin/java" -version 2>&1 | grep -qE 'version "(1[7-9]|[2-9][0-9])'; }
+#
+# NINETEEN AND NOT SEVENTEEN (2026-12-26). This harness compiles the app's own IsoCodes.kt, which calls
+# Locale.of - the API 36 factory - and a 17 has no such method to compile against. At a 17 floor it took
+# JAVA_HOME (17 on the harness-compile runners) and died with "IsoCodes.kt:123:92: error: unresolved
+# reference 'of'", which reads as a broken app rather than as a toolchain the harness needs. The same
+# floor oldnewreplay and autottslog state, for the same file.
+jdk_ok() { [ -n "${1:-}" ] && [ -x "$1/bin/java" ] && "$1/bin/java" -version 2>&1 | grep -qE 'version "(1[9]|[2-9][0-9])'; }
 JH=${JAVA_HOME:-}
 if ! jdk_ok "$JH"; then
   JH=""
   for c in "$ROOT/tools/.cache/jdk" /usr/lib/jvm/* /opt/*jdk*; do jdk_ok "$c" && { JH=$c; break; }; done
 fi
-[ -n "$JH" ] || { echo "no JDK 17 or newer found: kotlinc refuses to run on an older one"; exit 2; }
+[ -n "$JH" ] || { echo "no JDK 19 or newer found: IsoCodes.kt calls Locale.of, which a 17 does not have"; exit 2; }
 export JAVA_HOME="$JH"
 export PATH="$JH/bin:$PATH"
 [ -x "$KOTLINC" ] || { echo "kotlinc not found at $KOTLINC (tools/bootstrap.sh --harness-tools)"; exit 2; }
