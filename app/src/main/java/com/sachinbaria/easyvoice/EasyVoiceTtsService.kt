@@ -3306,9 +3306,18 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 val size = synchronized(LangStore.languages) { LangStore.languages.size }
                 val forIt = synchronized(LangStore.languages) { LangStore.languages.count { it.iso3.equals(asked, true) } }
                 val enabled = synchronized(LangStore.languages) { LangStore.languages.count { it.iso3.equals(asked, true) && !it.disabled } }
+                val dump = StringBuilder()
+                synchronized(LangStore.languages) {
+                    for (e in LangStore.languages) {
+                        if (!e.iso3.equals(asked, true)) continue
+                        if (dump.isNotEmpty()) dump.append(' ')
+                        dump.append(e.iso3).append("|disabled=").append(e.disabled).append("|engine=").append(e.enginePkg)
+                    }
+                }
                 EasyVoiceLogger.info(EasyVoiceLogger.TAG, "language " + asked + " is not available: list " + size +
                     ", entries for it " + forIt + ", of them enabled " + enabled + ", mode " + modeInt +
-                    ", list " + System.identityHashCode(LangStore.languages) + " version " + LangStore.listVersion.get())
+                    ", list " + System.identityHashCode(LangStore.languages) + " version " + LangStore.listVersion.get() +
+                    ", entry [" + dump + "]")
             }
             val result = if (ownClient) TextToSpeech.LANG_NOT_SUPPORTED
                 else if (plan.available) TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
