@@ -735,63 +735,19 @@ object EngineFinder {
         }
     }
 
-    // THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE,
-    // AND ON THIS APP'S OWN PHONE THAT OTHER ENGINE IS US. Read out of AOSP
-    // rather than recalled -- TextToSpeech.java:761 is
-    //
-    //     public TextToSpeech(Context context, OnInitListener listener, String engine) {
-    //         this(context, listener, engine, null, true);   // useFallback = TRUE
-    //     }
-    //
-    // and initTts() then reads, verbatim: step 1 tries the requested engine, and
-    // if it "is not installed" OR connectToEngine fails, `mUseFallback` being true
-    // means it FALLS THROUGH; step 2 is `connectToEngine(getDefaultEngine())`,
-    // which sets `mCurrentEngine = defaultEngine` and returns SUCCESS. AOSP's own
-    // comment sits three lines below it: "NOTE: The API currently does not allow
-    // the caller to query whether they are actually connected to any engine."
-    //
-    // Easy Voice IS the default engine on any phone where it is doing its job, so
-    // an engine that cannot bind for a moment -- mid-update, or frozen by an OEM
-    // battery manager -- hands back SUCCESS and a client bound to EASY VOICE while
-    // the caller still believes it holds that engine. Driving such a client calls
-    // straight back into our own service.
-    //
-    // There is no public getter for it, so `mCurrentEngine` is read reflectively.
-    // This is the app's ONE reflection, it is a READ and never a write, and it is
-    // wrapped: a non-SDK block throws NoSuchFieldException, which is an Exception,
-    // so it degrades to "assume we got the engine we asked for" -- exactly what
-    // every caller did before this function existed.
-    //
-    // IT IS NOT BLOCKED TODAY, and that was read rather than assumed: the field is
-    // `@UnsupportedAppUsage private volatile String mCurrentEngine` with NO
-    // maxTargetSdk, which is the "unsupported" list -- readable by an app at any
-    // targetSdk, with a logcat warning. Only a future platform moving it to
-    // "blocked" would make this answer expectedPkg.
-    //
-    // THE Field IS LOOKED UP ONCE (2026-09-23). The speak site now calls this for
-    // EVERY chunk (see speakChunk), so the lookup and setAccessible are paid once
-    // per process and a chunk costs one Field.get. It also means a platform that
-    // does block it logs the stack trace ONCE, not once per chunk into the file
-    // the owner shares.
-    //
-    // lint's DiscouragedPrivateApi is suppressed on that statement for the
-    // reason above: the platform offers no public way to ask which engine a
-    // client is bound to (AOSP's own comment says so), the read is guarded, and
-    // a blocked field degrades to the caller's own answer.
-    // THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23). boundEngineOf answers the expected
-    // package when the platform will not say which engine a client is on. That is right for the SERVICE --
-    // refusing to speak because a private field became unreadable is worse, and the service has a
-    // reflection-free backstop of its own -- but it is wrong for the SCAN, which is the thing that decides
-    // whether an engine can be listed. A check that fails open on the exact thing it exists to detect is
-    // worse than no check, so the scan asks this instead and treats null as its own answer.
-    // THE REFLECTION IS GONE (2026-12-24, the owner's instruction: "remove all the old ways, use only the official
-    // ones"). This read TextToSpeech.mCurrentEngine through a private field, the one hidden-API access on the engine
-    // path. The platform offers no public way to ask which engine a client is bound to, so there is no official
-    // replacement and the capability goes with it: THE SCAN CAN NO LONGER DETECT A SILENT FALLBACK - a client the
-    // platform quietly bound to the default engine instead of the one we asked for now looks like the engine we
-    // asked for. What is left is the named state below, said once per process, so a reader of the log knows the
-    // question was asked and could not be answered rather than inferring it from silence. Do not re-add the field
-    // thinking it was dropped by accident: it was removed, and this paragraph is the record.
+    // THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE, AND ON THIS APP'S OWN PHONE THAT
+    // OTHER ENGINE IS US: useFallback is TRUE (TextToSpeech.java:761), initTts falls through to
+    // connectToEngine(getDefaultEngine()) and returns SUCCESS, so an engine that cannot bind for a moment hands back
+    // SUCCESS and a client bound to EASY VOICE while the caller still believes it holds that engine - and driving
+    // such a client calls straight back into our own service. AOSP says the API does not allow the caller to query
+    // which engine it is actually connected to.
+    // THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23): the SERVICE answers the expected package, the
+    // SCAN asks boundEngineOrNull and treats null as its own answer, because a check that fails open on the exact
+    // thing it exists to detect is worse than no check.
+    // THE REFLECTION IS GONE (2026-12-24, owner: "remove all the old ways, use only the official ones"), and with it
+    // the ability to detect a silent fallback: a client the platform quietly bound to the default engine now looks
+    // like the engine we asked for. Do not re-add the field thinking it was dropped by accident - it was removed.
+    // The AOSP lines, the old reflective read and why it was safe then: CODE_NOTES, "the silent fallback".
     fun boundEngineOrNull(client: TextToSpeech?): String? {
         if (client == null) return null
         saidCannotTell()

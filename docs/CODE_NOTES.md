@@ -1526,3 +1526,38 @@ above depends on) are all left whole.
   companion's init block compiles INTO EasyVoiceTtsService.<clinit> (javap shows the ldc "easyvoice" + invokestatic
   System.loadLibrary right there), so touching any of these statics initialises the class and loads the library
   first; it is not left to the companion being touched separately.
+
+EIGHTH SLICE (same day): one block in `EngineFinder.kt`, 57 comment lines out, 13 in, no code line touched. It is
+the block above `boundEngineOrNull`, and it was not only long - THE FIRST FORTY LINES DESCRIBED CODE THAT NO LONGER
+EXISTS. They explained the reflective read of TextToSpeech.mCurrentEngine, the once-per-process Field lookup, and the
+DiscouragedPrivateApi suppression, all under a last paragraph that says the reflection was removed on 2026-12-24. A
+reader would have gone looking for a reflection that is not there. What the block said, kept here in full:
+- THE 3-ARG TextToSpeech CONSTRUCTOR SILENTLY FALLS BACK TO ANOTHER ENGINE, AND ON THIS APP'S OWN PHONE THAT OTHER
+  ENGINE IS US. Read out of AOSP rather than recalled: TextToSpeech.java:761 is
+  `public TextToSpeech(Context context, OnInitListener listener, String engine) { this(context, listener, engine,
+  null, true);   // useFallback = TRUE }`, and initTts() then reads, verbatim: step 1 tries the requested engine,
+  and if it "is not installed" OR connectToEngine fails, `mUseFallback` being true means it FALLS THROUGH; step 2 is
+  `connectToEngine(getDefaultEngine())`, which sets `mCurrentEngine = defaultEngine` and returns SUCCESS. AOSP's own
+  comment three lines below: "NOTE: The API currently does not allow the caller to query whether they are actually
+  connected to any engine." Easy Voice IS the default engine on any phone where it is doing its job, so an engine
+  that cannot bind for a moment - mid-update, or frozen by an OEM battery manager - hands back SUCCESS and a client
+  bound to EASY VOICE while the caller still believes it holds that engine. Driving such a client calls straight
+  back into our own service.
+- THE REFLECTION THAT USED TO ANSWER IT (2026-09-23 to 2026-12-24, now deleted): there is no public getter, so
+  `mCurrentEngine` was read reflectively - the app's ONE reflection, a READ and never a write, wrapped so a non-SDK
+  block degrades to "assume we got the engine we asked for". It was not blocked then: `@UnsupportedAppUsage private
+  volatile String mCurrentEngine` with NO maxTargetSdk, the "unsupported" list, readable by an app at any targetSdk
+  with a logcat warning. The Field was looked up ONCE per process because the speak site asks per chunk, which also
+  meant a platform that did block it would log the stack trace once, not once per chunk into the file the owner
+  shares. lint's DiscouragedPrivateApi was suppressed on that statement for that reason.
+- THE NAMED "WE CANNOT TELL" STATE (owner via main, 2026-12-23): boundEngineOf answers the expected package when the
+  platform will not say which engine a client is on. Right for the SERVICE - refusing to speak because a private
+  field became unreadable is worse, and the service has a reflection-free backstop of its own - but wrong for the
+  SCAN, which decides whether an engine can be listed: a check that fails open on the exact thing it exists to
+  detect is worse than no check, so the scan asks boundEngineOrNull and treats null as its own answer.
+- THE REFLECTION IS GONE (2026-12-24, the owner's instruction: "remove all the old ways, use only the official
+  ones"). The platform offers no official replacement, so the capability goes with it: THE SCAN CAN NO LONGER DETECT
+  A SILENT FALLBACK - a client the platform quietly bound to the default engine instead of the one we asked for now
+  looks like the engine we asked for. What is left is the named state, said once per process, so a reader of the log
+  knows the question was asked and could not be answered rather than inferring it from silence. Do not re-add the
+  field thinking it was dropped by accident: it was removed, and this is the record.
