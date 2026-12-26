@@ -4288,3 +4288,15 @@ SEVENTY-FIRST SLICE (2026-12-26): ModesScreen.kt: the four modes, the FAB and th
   lengthening twelve names. The name still has to be set explicitly rather than left to the child Text: a merged node
   with children carries neither text nor contentDescription for a screen reader that only inspects the focused node.
   See INVARIANTS #7.
+
+THE TRACE PAIRS AND LINT'S UnclosedTrace, 2026-12-26 - WHAT WAS TRIED AND WHAT STANDS.
+- The check does NOT model try/finally for a return: a `return` between beginSection and endSection reads as "may
+  return early" however the pair is arranged. Tried and rejected by the checker, in order: begin before the try with a
+  CONDITIONAL close (`if (began) endSection()`) - "may throw"; begin inside the try - both messages; begin before the
+  try with an UNCONDITIONAL close - the throw family went to zero and the return family stayed.
+- WHAT STANDS: `traced(name, block: () -> Unit)` - no generic, no value, so nothing is returned from between the two
+  calls - with one begin and one unconditional end in the finally. Both call sites were already Unit.
+- OPEN WORK, NOT DONE: the EV.segment section inside onSynthesizeTextImpl still has a dozen returns between its begin
+  and its end, so it carries `@SuppressLint("UnclosedTrace")` with the reason on the function. The real fix is to
+  extract that body so the section wraps a single call with no return between the pair; if the finally ever stops
+  being unconditional, the suppression is a lie and goes with it.
