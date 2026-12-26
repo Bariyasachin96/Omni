@@ -1003,26 +1003,23 @@ object PiperVoices {
         val dir = File(stagingDir(ctx) ?: return, voice.key)
         val found = urls.map { finished(rows[it]) }
         if (found.any { it == null }) {
-            // Still downloading (or waiting for Wi-Fi): leave it, and listen for it -- a
-            // pass that started after the download did has no ids of its own.
+            // Still downloading (or waiting for Wi-Fi): leave it, and listen for it - a pass that started after the
+            // download did has no ids of its own.
             if (urls.any { running(rows[it]) }) {
                 noteLabel(ctx, voice)
-                // THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24). A download that was
-                // running before this process started is still in the downloader, but our map knew nothing about
-                // it, so the voices screen offered Download for a voice that was already arriving - and a tap there
-                // enqueued a second pair. The entry is what the screen reads for "downloading", so it is set here,
+                // THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24): a download running before
+                // this process started is in the downloader but our map knew nothing about it, so the screen offered
+                // Download - and a tap enqueued a second pair. The entry is what the screen reads for "downloading",
                 // and the claim is taken with it, so the guard covers the same window.
                 downloadsFlow.update { it + (voice.key to Progress(0, voice.downloadSize, system = true)) }
                 claimed.putIfAbsent(voice.key, true)
                 watchCompletion(ctx, voice.key, runningIds(rows, urls))
                 return
             }
-            // Nothing finished for these URLs: the folder is rubbish, it goes, and the
-            // failure is SAID. Silence here is what a person read as "still downloading"
-            // for twenty minutes on build 1238.
-            // WHY, BEFORE IT IS CLEANED UP (2026-12-24): a query that answered no row for our ids is a different
-            // fault from a row that ended in a terminal status which was not success - the first says the
-            // downloader forgot the download, the second says it gave up on it.
+            // Nothing finished for these URLs: the folder is rubbish, it goes, and the failure is SAID - silence here is
+            // what a person read as "still downloading" for twenty minutes on build 1238.
+            // WHY, BEFORE IT IS CLEANED UP (2026-12-24): a query that answered no row for our ids is a different fault from
+            // a row that ended in a terminal status which was not success - the downloader forgot it, or it gave up.
             val why = if (urls.any { rows[it].isNullOrEmpty() }) DOWNLOAD_QUERY_EMPTY else DOWNLOAD_TERMINAL_STATUS
             downloadStatesFlow.update { it + (voice.key to why) }
             dir.deleteRecursively()
@@ -1040,9 +1037,8 @@ object PiperVoices {
             model.size, expectedHash(model), digestFor(model))
         if (modelBad != null) return systemFailed(ctx, voice, modelBad, meteredNow(ctx))
         if (!finishInstall(ctx, voice)) {
-            // THE ROW ENDS HERE TOO (2026-12-24). This returned without clearing it, so a voice whose install failed
-            // sat at "preparing" until the process restarted - and with a claim taken it would never be retryable at
-            // all. The failure itself is already on failuresFlow.
+            // THE ROW ENDS HERE TOO (2026-12-24): this returned without clearing it, so a voice whose install failed sat
+            // at "preparing" until the process restarted, and with a claim taken it would never be retryable at all.
             downloadsFlow.update { it - voice.key }
             claimed.remove(voice.key)
             return
@@ -1054,11 +1050,9 @@ object PiperVoices {
     private fun open(ctx: Context, local: String?): java.io.InputStream? =
         local?.let { try { ctx.contentResolver.openInputStream(it.toUri()) } catch (_: Exception) { null } }
 
-    // A DOWNLOADED FILE THAT DOES NOT MATCH IS DOWNLOADED ONCE MORE. The downloader
-    // retries a dropped connection by itself, but it cannot verify bytes: a file whose
-    // size or hash is not the published one is deleted here and its row removed, and
-    // the request is made again -- once, so a source that serves a bad file is not
-    // hammered. The second failure is reported as a damaged download.
+    // A DOWNLOADED FILE THAT DOES NOT MATCH IS DOWNLOADED ONCE MORE: the downloader retries a dropped connection by
+    // itself, but it cannot verify bytes - a file whose size or hash is not the published one is deleted here and its
+    // row removed, and the request is made again, once, so a source that serves a bad file is not hammered.
     private fun systemFailed(ctx: Context, voice: Voice, why: String, metered: Boolean) {
         voiceDir(ctx, voice.key).deleteRecursively()
         stagingDir(ctx)?.let { File(it, voice.key).deleteRecursively() }
@@ -1077,8 +1071,7 @@ object PiperVoices {
 
     private fun reEnqueued(ctx: Context, key: String): Boolean = File(root(ctx), "re-enqueued-" + key).isFile
 
-    // Best-effort, as the metered marker is: a marker that cannot be written costs one
-    // more re-download at worst.
+    // Best-effort, as the metered marker is: a marker that cannot be written costs one more re-download at worst.
     private fun markReEnqueued(ctx: Context, key: String) {
         bestEffort { root(ctx).mkdirs(); File(root(ctx), "re-enqueued-" + key).writeText("") }
     }
@@ -1091,8 +1084,8 @@ object PiperVoices {
         forgetCompletion(ctx, key)
     }
 
-    // Cancel is a tap on the main thread: the rows are read, and the catalogue may have
-    // to come off disk, so it all happens on the class's own scope.
+    // Cancel is a tap on the main thread: the rows are read, and the catalogue may have to come off disk, so it all
+    // happens on the class's own scope.
     @JvmStatic fun cancelSystemDownload(context: Context, key: String) {
         val ctx = context.applicationContext
         scope.launch {
@@ -1109,20 +1102,15 @@ object PiperVoices {
         }
     }
 
-    // The request itself. The title and the description are what a row of the downloader's
-    // own bookkeeping says, and what the notification WOULD say: the voice in words
-    // ("Hindi, India, rohan, Medium") and its size, no words of our own.
+    // The request itself: the title and the description are what a row of the downloader's own bookkeeping says, and
+    // what the notification WOULD say - the voice in words ("Hindi, India, rohan, Medium") and its size.
     //
-    // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24).
-    // Visibility is the downloader's notification and its entry in the phone's Downloads
-    // list, and nothing else: the bytes arrive, the row is finished and the local URI
-    // resolves exactly as before -- a hidden request is proven to download by the API 34
-    // engine run, where the config's request is hidden and both of the voice's rows
-    // finished SUCCESSFUL (build 1240's accessibility job). What it takes away is the announcement
-    // that opened Downloads instead of Easy Voice, and the list that made every voice look
-    // like a file in the user's Downloads folder -- where none of them are, because the
-    // destination below is app-specific storage. Easy Voice's own notification replaces it
-    // (VoiceDownloadNotice), one per voice, and its tap opens Easy Voice.
+    // BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24). Visibility is the downloader's
+    // notification and its entry in the phone's Downloads list, and nothing else: the bytes arrive, the row is finished
+    // and the local URI resolves exactly as before - proven by the API 34 engine run, where the config's request is
+    // hidden and both of the voice's rows finished SUCCESSFUL. What it takes away is the announcement that opened
+    // Downloads instead of Easy Voice, and the list that made every voice look like a file in the user's Downloads
+    // folder, where none of them are: the destination below is app-specific storage.
     private fun request(ctx: Context, voice: Voice, info: FileInfo, metered: Boolean): android.app.DownloadManager.Request =
         android.app.DownloadManager.Request(voice.url(info.path).toUri())
             .setTitle(InAppVoices.fullLabel(ctx, voice))
@@ -1132,11 +1120,10 @@ object PiperVoices {
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(ctx, VoiceStaging.DIR, voice.key + "/" + info.path.substringAfterLast('/'))
 
-    // Hands the voice to the downloader, or says it cannot: no external files
-    // directory, or not TWICE the voice's size free (the download is promoted by a
-    // copy across volumes, so the staged file and the promoted one exist together).
-    // false means the caller falls back to the in-place fetch, which needs the space
-    // once -- that fallback is not dead code and must not be deleted later.
+    // Hands the voice to the downloader, or says it cannot: no external files directory, or not TWICE the voice's size
+    // free (the download is promoted by a copy across volumes, so the staged file and the promoted one exist together).
+    // false means the caller falls back to the in-place fetch, which needs the space once - that fallback is not dead
+    // code and must not be deleted later.
     private fun enqueue(ctx: Context, voice: Voice, metered: Boolean): Boolean {
         val config = voice.config ?: return false
         val model = voice.model ?: return false
@@ -1144,10 +1131,8 @@ object PiperVoices {
         if (!roomFor(ctx, voice.downloadSize * 2)) return false
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager ?: return false
         return try {
-            // ONE VOICE, ONE DOWNLOAD, ONE NOTIFICATION (owner, 2026-12-24). A voice is two files, so it is two
-            // requests -- and both are hidden now: the notification a person sees is Easy Voice's own, drawn from
-            // this voice's single entry in downloadsFlow, so two requests cannot announce themselves as two
-            // downloads of the same voice however the downloader orders them.
+            // ONE VOICE, ONE DOWNLOAD, ONE NOTIFICATION (owner, 2026-12-24): a voice is two files, so it is two requests,
+            // and both are hidden - the notification is Easy Voice's own, drawn from this voice's single map entry.
             val configId = dm.enqueue(request(ctx, voice, config, metered))
             val modelId = dm.enqueue(request(ctx, voice, model, metered))
             // Both ids, so a completion that arrives while this process lives is heard.
@@ -1164,9 +1149,9 @@ object PiperVoices {
         }
     }
 
-    // From "every byte is here" to "installed": the same steps whichever transport
-    // brought the bytes, so a voice installed either way ends in the same state. The
-    // marker is written last, and only after the language's eSpeak data is on the phone.
+    // From "every byte is here" to "installed": the same steps whichever transport brought the bytes, so a voice
+    // installed either way ends in the same state. The marker is written last, and only after the language's eSpeak
+    // data is on the phone.
     private suspend fun finishInstall(ctx: Context, voice: Voice): Boolean {
         val dir = voiceDir(ctx, voice.key)
         downloadsFlow.update { it + (voice.key to Progress(voice.downloadSize, voice.downloadSize, preparing = true)) }
@@ -1176,30 +1161,27 @@ object PiperVoices {
             dir.deleteRecursively()
             return false
         }
-        // Whether ONNX Runtime can open the model at all: a voice it refuses is not
-        // installed to fail at every word (PiperEngine.cannotOpen).
+        // Whether ONNX Runtime can open the model at all: a voice it refuses is not installed to fail at every word.
         if (PiperEngine.cannotOpen(modelFile(ctx, voice.key))) {
             failuresFlow.update { it + (voice.key to R.string.piper_failed_unusable) }
             dir.deleteRecursively()
             return false
         }
-        // Opening it takes up to a second and asks nothing of the job: a Cancel
-        // pressed meanwhile is honoured here, before the voice is marked installed.
+        // Opening it takes up to a second and asks nothing of the job: a Cancel pressed meanwhile is honoured here,
+        // before the voice is marked installed.
         kotlin.coroutines.coroutineContext.ensureActive()
-        // eSpeak NG's data for this voice's language, without which a voice of eSpeak
-        // phonemes cannot speak: its language file and its dictionary come from eSpeak
-        // NG's own repository and are checked here, so "Downloaded" is never said of a
-        // voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with
-        // every language, because eSpeak speaks an English word inside another language
-        // only while English's dictionary is there.
+        // eSpeak NG's data for this voice's language, without which a voice of eSpeak phonemes cannot speak: its
+        // language file and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is
+        // never said of a voice that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language,
+        // because eSpeak speaks an English word inside another language only while English's dictionary is there.
         val espeak = JSONObject(configFile(ctx, voice.key).readText())
             .optJSONObject("espeak")?.optString("voice", "").orEmpty()
         if (type != "text") {
             val why = PiperEngine.awaitLanguage(ctx, espeak.ifEmpty { voice.code.substringBefore('_').lowercase() })
             if (why != null) {
                 failuresFlow.update { it + (voice.key to R.string.piper_failed_setup) }
-                // The same sentence on the screen, and the half that failed on the record - with the number
-                // that says why where there is one ("COMPILE:8"); see PiperEngine.Setup.label().
+                // The same sentence on the screen, and the half that failed on the record ("COMPILE:8");
+                // PiperEngine.Setup.label().
                 setupFailuresFlow.update { it + (voice.key to why.label()) }
                 dir.deleteRecursively()
                 return false
@@ -1217,8 +1199,7 @@ object PiperVoices {
 
     private class BadFileException(message: String) : IOException(message)
 
-    // One file: fetched into "<name>.part", its size and hash checked against
-    // its source's, then renamed into place.
+    // One file: fetched into "<name>.part", its size and hash checked against its source's, then renamed into place.
     private suspend fun fetch(voice: Voice, info: FileInfo, dest: File, before: Long) {
         val key = voice.key
         val total = voice.downloadSize
@@ -1232,9 +1213,8 @@ object PiperVoices {
         try {
             kotlin.coroutines.coroutineContext.ensureActive()
             answered(conn, url)
-            // The platform's DigestInputStream feeds the digest as the bytes pass
-            // (2026-12-11; a digest.update of our own did it in this loop). The
-            // loop itself stays: it honours Cancel and reports the progress.
+            // The platform's DigestInputStream feeds the digest as the bytes pass (2026-12-11; a digest.update of our
+            // own did it in this loop). The loop itself stays: it honours Cancel and reports the progress.
             DigestInputStream(conn.inputStream, digest).use { input ->
                 part.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -1254,10 +1234,9 @@ object PiperVoices {
             }
         } finally { connections.remove(key, conn); conn.disconnect() }
         val hash = digest.digest().toByteString().hex()
-        // FEWER BYTES THAN PUBLISHED IS THE CONNECTION (2026-12-16): the body ended
-        // early -- the network dropped it -- and "The downloaded file was damaged"
-        // sent the user looking at the file instead of the connection. More bytes
-        // than published, or the right size with the wrong hash, is a damaged file.
+        // FEWER BYTES THAN PUBLISHED IS THE CONNECTION (2026-12-16): the body ended early, and "The downloaded file
+        // was damaged" sent the user looking at the file instead of the connection. More bytes than published, or the
+        // right size with the wrong hash, is a damaged file.
         if (info.size >= 0 && received < info.size) {
             part.delete()
             throw ShortBodyException(info.path + ": the connection ended after " + received + " of " + info.size + " bytes")
@@ -1270,9 +1249,8 @@ object PiperVoices {
         downloadsFlow.update { it + (key to Progress(before + received, total)) }
     }
 
-    // A file's hash, as its source publishes it: MD5 (the two catalogs), SHA-256
-    // (a single voice's model) or git's blob SHA-1 (a single voice's small
-    // config), which covers a header and then the content.
+    // A file's hash, as its source publishes it: MD5 (the two catalogs), SHA-256 (a single voice's model) or git's
+    // blob SHA-1 (a single voice's small config), which covers a header and then the content.
     private fun digestFor(info: FileInfo): MessageDigest {
         val digest = MessageDigest.getInstance(when {
             info.md5.isNotEmpty() -> "MD5"
@@ -1284,8 +1262,7 @@ object PiperVoices {
     }
     private fun expectedHash(info: FileInfo): String = info.md5.ifEmpty { info.sha256 }.ifEmpty { info.gitSha1 }
 
-    // Whether a file on the phone is exactly the published one: its size, and its
-    // hash when the source gives one.
+    // Whether a file on the phone is exactly the published one: its size, and its hash when the source gives one.
     private fun matches(file: File, info: FileInfo): Boolean {
         if (info.size >= 0 && file.length() != info.size) return false
         val expected = expectedHash(info)
@@ -1293,9 +1270,8 @@ object PiperVoices {
         return hexDigest(file, digestFor(info)).equals(expected, ignoreCase = true)
     }
 
-    // A file's digest as hex. The platform's DigestInputStream feeds the digest,
-    // Kotlin's copyTo reads the file through it into Okio's blackhole, and Okio's
-    // ByteString writes the hex (2026-12-11: a read loop and "%02x".format of our
+    // A file's digest as hex: the platform's DigestInputStream feeds the digest, Kotlin's copyTo reads the file through
+    // it into Okio's blackhole, and Okio's ByteString writes the hex (2026-12-11: a read loop and "%02x".format of our
     // own did both). PiperEngine checks the eSpeak NG dictionaries with it.
     @JvmStatic fun hexDigest(file: File, digest: MessageDigest): String {
         DigestInputStream(file.inputStream(), digest).use { input ->
@@ -1305,25 +1281,15 @@ object PiperVoices {
     }
 
     // ----- voices downloaded with the sherpa-onnx build (2026-12-02) ---------
-    // That build kept a Piper voice in files/sherpa/voices/<key>/: the model, its
-    // config and voice.json (the catalog's entry) as here, and two things of its
-    // own -- tokens.txt, and sherpa-onnx's metadata APPENDED to the model file
-    // (protobuf entries after the model's own bytes). So the first size_bytes
-    // bytes of its model are the published model unchanged: each such voice is
-    // taken back -- the model cut to its published size, it and the config
-    // checked by their published hashes exactly as a download is, then moved here
-    // with its entry -- and is split for streaming at the service's start like
-    // any voice not yet split. A sherpa-onnx model of its own (its entry has a
-    // "sherpa" plan), a voice already here, or a file that does not check is
-    // left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
-    // A DATED MIGRATION (J-42, 2026-12-23). This takes back the folders a build
-    // that shipped sherpa-onnx under Piper's name left behind. It is a migration,
-    // not a feature, and it has an end: retire it in the first build cut after
-    // 2027-03-23 (three months from this decision), by which time every installation
-    // that could hold those folders has updated twice. The evidence for retiring it
-    // is the debug line below -- if nothing has been adopted for months, the code is
-    // dead and the folders it reads are gone; if something is still adopted, the date
-    // moves with the reason written here rather than silently.
+    // That build kept a Piper voice in files/sherpa/voices/<key>/ with sherpa-onnx's metadata APPENDED to the model
+    // (protobuf entries after the model's own bytes), so the first size_bytes of its model are the published model:
+    // each such voice is taken back - cut to its published size, checked by its published hashes, moved here with its
+    // entry - and split at the service's start like any voice not yet split. A "sherpa" plan of its own, a voice
+    // already here, or a file that does not check is left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
+    // A DATED MIGRATION (J-42, 2026-12-23): retire it in the first build cut after 2027-03-23 (three months from this
+    // decision), by which time every installation that could hold those folders has updated twice. The evidence is the
+    // debug line below - nothing adopted for months means the code is dead and the folders are gone; something still
+    // adopted moves the date, with the reason written here rather than silently.
     @JvmStatic fun adoptSherpaVoices(ctx: Context) {
         val dirs = File(ctx.filesDir, "sherpa/voices").listFiles() ?: return
         var adopted = 0
@@ -1363,8 +1329,8 @@ object PiperVoices {
         if (adopted > 0) changed(ctx)
     }
 
-    // The voices on the phone changed: read them again, and put them in the
-    // language list (EngineFinder.inAppVoicesChanged).
+    // The voices on the phone changed: read them again, and put them in the language list.
+    // EngineFinder.inAppVoicesChanged
     private fun changed(ctx: Context) {
         installedFlow.value = readInstalled(ctx)
         EngineFinder.inAppVoicesChanged(ctx)

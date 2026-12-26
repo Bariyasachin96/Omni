@@ -3007,3 +3007,68 @@ and the app's own notification, 119 comment lines out, 63 in, no code line touch
   screen's resume and the next process start both reconcile, so the voice still installs.
 - THE CATALOGUE FOR A PROCESS NO SCREEN HAS RUN IN (the initializer): the asset itself, read where its answer is needed
   rather than put on a flow and waited for.
+
+FIFTY-FIFTH SLICE (2026-12-26): the rest of `PiperVoices.kt` - the system route's finish, the retry, the request, the
+install and the sherpa take-back, 101 comment lines out, 67 in, no code line touched.
+- THE ROW MUST SAY IT IS DOWNLOADING, NOT OFFER DOWNLOAD (owner, 2026-12-24). A download that was running before this
+  process started is still in the downloader, but our map knew nothing about it, so the voices screen offered Download
+  for a voice that was already arriving - and a tap there enqueued a second pair. The entry in downloadsFlow is what the
+  screen reads for "downloading", so it is set when a pass finds a live row, and the claim is taken with it, so the
+  guard covers the same window.
+- NOTHING FINISHED IS SAID, NOT SILENT. A folder with no finished row behind it is deleted and the failure is recorded;
+  silence here is what a person read as "still downloading" for twenty minutes on build 1238. WHY, BEFORE IT IS CLEANED
+  UP (2026-12-24): a query that answered no row for our ids is a different fault from a row that ended in a terminal
+  status which was not success - the downloader forgot the download, or it gave up on it.
+- THE ROW ENDS HERE TOO (2026-12-24). A failed install returned without clearing the map entry, so a voice sat at
+  "preparing" until the process restarted, and with a claim taken it would never be retryable at all. The failure
+  itself is already on failuresFlow.
+- A DOWNLOADED FILE THAT DOES NOT MATCH IS DOWNLOADED ONCE MORE. The downloader retries a dropped connection by itself,
+  but it cannot verify bytes: a file whose size or hash is not the published one is deleted here, its row removed, and
+  the request made again - once, so a source that serves a bad file is not hammered. The second failure is reported as
+  a damaged download, and the retry is the same download carrying on, so the claim stays taken.
+- THE REQUEST AND ITS VISIBILITY. The title and the description are what a row of the downloader's own bookkeeping says
+  and what the notification WOULD say: the voice in words ("Hindi, India, rohan, Medium") and its size, no words of our
+  own. BOTH OF A VOICE'S REQUESTS ARE HIDDEN, AND THAT IS THE OWNER'S RULING (2026-12-24): visibility is the
+  downloader's notification and its entry in the phone's Downloads list, and nothing else - the bytes arrive, the row is
+  finished and the local URI resolves exactly as before, which the API 34 engine run proves, where the config's request
+  is hidden and both of the voice's rows finished SUCCESSFUL (build 1240's accessibility job). What it takes away is the
+  announcement that opened Downloads instead of Easy Voice, and the list that made every voice look like a file in the
+  user's Downloads folder, where none of them are, because the destination is app-specific storage.
+- THE FALLBACK IS NOT DEAD CODE. enqueue() answers false when there is no external files directory or not twice the
+  voice's size free (the download is promoted by a copy across volumes, so the staged file and the promoted one exist
+  together), and the caller then fetches in place, which needs the space once. That fallback must not be deleted later.
+- FROM "EVERY BYTE IS HERE" TO "INSTALLED": the same steps whichever transport brought the bytes, so a voice installed
+  either way ends in the same state, and the marker is written last - only after the language's eSpeak data is on the
+  phone. Whether ONNX Runtime can open the model at all is asked first, because a voice it refuses is not installed to
+  fail at every word; opening it takes up to a second and asks nothing of the job, so a Cancel pressed meanwhile is
+  honoured before the voice is marked installed.
+- ESPEAK NG'S DATA for the voice's language, without which a voice of eSpeak phonemes cannot speak. Its language file
+  and dictionary come from eSpeak NG's own repository and are checked here, so "Downloaded" is never said of a voice
+  that cannot speak yet (PiperEngine.ensureLanguage). English comes with every language, because eSpeak speaks an
+  English word inside another language only while English's dictionary is there. When it fails, the screen gets the
+  same one sentence and the record gets the half that failed, with the number where there is one ("COMPILE:8";
+  PiperEngine.Setup.label()).
+- FETCH. One file, into "<name>.part", its size and hash checked against its source's, then renamed into place. The
+  platform's DigestInputStream feeds the digest as the bytes pass (2026-12-11; a digest.update of our own did it in this
+  loop), and the loop itself stays because it honours Cancel and reports the progress. FEWER BYTES THAN PUBLISHED IS
+  THE CONNECTION (2026-12-16): the body ended early - the network dropped it - and "The downloaded file was damaged"
+  sent the user looking at the file instead of the connection; more bytes than published, or the right size with the
+  wrong hash, is a damaged file.
+- HASHES. A file's hash is whatever its source publishes: MD5 (the two catalogs), SHA-256 (a single voice's model) or
+  git's blob SHA-1 (a single voice's small config), which covers a header and then the content. hexDigest: the
+  platform's DigestInputStream feeds the digest, Kotlin's copyTo reads the file through it into Okio's blackhole, and
+  Okio's ByteString writes the hex (2026-12-11: a read loop and "%02x".format of our own did both).
+- THE SHERPA-ONNX TAKE-BACK (2026-12-02). That build kept a Piper voice in files/sherpa/voices/<key>/: the model, its
+  config and voice.json as here, and two things of its own - tokens.txt, and sherpa-onnx's metadata APPENDED to the
+  model file (protobuf entries after the model's own bytes). So the first size_bytes of its model are the published
+  model unchanged: each such voice is taken back - the model cut to its published size, it and the config checked by
+  their published hashes exactly as a download is, then moved here with its entry - and is split for streaming at the
+  service's start like any voice not yet split. A sherpa-onnx model of its own (its entry has a "sherpa" plan), a voice
+  already here, or a file that does not check is left to be deleted with that folder (InAppVoices.deleteRemovedFiles).
+  A DATED MIGRATION (J-42, 2026-12-23): it is not a feature and it has an end - retire it in the first build cut after
+  2027-03-23 (three months from the decision), by which time every installation that could hold those folders has
+  updated twice. The evidence for retiring it is the debug line below: if nothing has been adopted for months, the code
+  is dead and the folders it reads are gone; if something is still adopted, the date moves with the reason written here
+  rather than silently.
+- changed(): the voices on the phone changed - read them again, and put them in the language list
+  (EngineFinder.inAppVoicesChanged).
