@@ -1,0 +1,59 @@
+# WHAT THIS HARNESS'S REFERENCE IS, AND WHERE IT LIVES (2026-12-26).
+#
+# The reference is AutoTTS's own family table: com/vnspeak/autotts/a.java from
+# release 5.7.7.26, the release EasyVoice re-implements (README.md), as decompiled
+# and committed in this repository. It is not a copy of that table, and it is not
+# the C++ core: the core was the vehicle the table used to be read through, and it
+# is being deleted.
+#
+# NOTHING IS FETCHED AT RUN TIME. Both the decompile and the APK it was regenerated
+# from are in the tree, and run.sh checks their sha256 before it compiles anything,
+# so a swapped, edited or half-applied reference fails the gate instead of quietly
+# changing what the Kotlin is measured against. A reference that cannot be found is
+# a FAILURE, never a skip: a harness that skips still prints green.
+#
+# THE GENERATED FORM IS PINNED TOO. a.java does not compile as it stands (refgen.py
+# says why), so the harness generates a compilable form from it on every run. That
+# file's sha256 is here as well: a change to refgen.py that changes what the
+# reference answers is a red, not a silent re-baseline.
+#
+# WHERE AutoTTS IS SILENT, THE RECORD ANSWERS, AND THAT SIZE IS PINNED. For code
+# points whose family a.java does not name, the app answers from the character's
+# Script property -- the "script" reason class in docs/FAMILY_DECISIONS.md, a
+# deliberate addition of ours. AutoTTS cannot be the reference for a row AutoTTS
+# does not have, so those rows live in reference/filtered.txt and their number is
+# pinned here, per set: if the class grows, shrinks or moves between sets, the
+# provenance check says so by name and by figure. script_rows is the same number
+# summed over the eighteen sets.
+#
+# WHAT IS *NOT* PINNED HERE, and should not be: the answers. Every run re-derives
+# AutoTTS's own answer from the decompile and requires the record to agree with it
+# everywhere AutoTTS answers, so the recorded answers cannot drift from the
+# reference in either direction.
+
+version               5.7.7.26
+a.java                autotts_reference/v5.7.7.26/decompiled_java/com/vnspeak/autotts/a.java
+a.java_sha256         62a2f81934a4e0108a772a0e75b6eb5c42e17ed564d68c1fcf855c0730064fe3
+apk                   autotts_reference/v5.7.7.26/AutoTTS_5.7.7.26.apk
+apk_sha256            e33bef8d353782c6ef8da067b44b93f05c89b2f57ab6448d63e304a03b353dec
+ScriptFam.java_sha256 c1ee9460299844d693abf83d1741abe3491ea3ed38b1333e5bbd8e21f3ee7c89
+
+script_rows           28803
+script_rows.latin     7334
+script_rows.cyrillic  1317
+script_rows.arabic    261
+script_rows.thaana    0
+script_rows.devanagari 1
+script_rows.cjk       7250
+script_rows.greek     82
+script_rows.bengali   2
+script_rows.thai      0
+script_rows.hangul    6069
+script_rows.kana      6085
+script_rows.hebrew    0
+script_rows.armenian  0
+script_rows.georgian  46
+script_rows.ethiopic  60
+script_rows.southindic 41
+script_rows.seasian   51
+script_rows.mongolian 204

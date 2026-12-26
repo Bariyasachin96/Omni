@@ -11,8 +11,9 @@ package com.sachinbaria.easyvoice
 // The order it walks is proven against AutoTTS's own a.java by
 // tools/verify/scriptfamily, over every code point, iteration order included.
 // The selection itself is measured by tools/verify/familyselect, whose reference
-// is the compiled core's answer for five sets chosen to separate the three
-// outcomes.
+// is AutoTTS's own a.java - not the core's answer, and no longer the core at all.
+// It covers both shapes the app has: five sets chosen to separate the three okIso3
+// outcomes, and eighteen gate sets for the filtered walk the app actually runs.
 internal object FamilySelection {
 
     // `iso3Of` is a parameter, not a hard-wired call, so the gate can compare
