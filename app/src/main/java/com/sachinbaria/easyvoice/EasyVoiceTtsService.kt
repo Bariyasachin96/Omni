@@ -343,6 +343,19 @@ class EasyVoiceTtsService : TextToSpeechService() {
     }
 
     private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
+        // WHAT THE CLIENT WAS TOLD, AND BY WHICH PATH (2026-12-26, t0). t0 cost a night because its row said "-9" and
+        // three different things answer -9. One line per utterance, at INFO - logcat carries INFO, so a red row explains
+        // itself without a second run. The callback's own class name is the fact that matters most: AOSP creates
+        // FileSynthesisCallback for synthesizeToFile and PlaybackSynthesisCallback for speak, and only a direct sink
+        // (Piper in-app) writes into either. The file's SIZE is not knowable here - the file belongs to the client and we
+        // never see it - so it is deliberately absent rather than guessed.
+        try {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "exit finish error " + code +
+                ": pkg " + speakingPkg + ", piper " + InAppVoices.isInApp(speakingPkg ?: "") +
+                ", carriesAudio " + callbackCarriesAudio + ", hasStarted " + callback?.hasStarted() +
+                ", hasFinished " + callback?.hasFinished() +
+                ", callback " + (callback?.javaClass?.simpleName ?: "none"))
+        } catch (_: Throwable) { }
         if (callback == null || callback.hasFinished()) return
         // NOT WHEN THE CLIENT ALREADY STOPPED US. AOSP's stop() sets the callback's status to
         // STOPPED and has already told the client onStop; error() would overwrite that status
@@ -451,6 +464,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
         return true
     }
     private fun endSynthesis(callback: SynthesisCallback?, n: String) {
+        try {
+            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "exit end done " + TextToSpeech.SUCCESS +
+                ": pkg " + speakingPkg + ", piper " + InAppVoices.isInApp(speakingPkg ?: "") +
+                ", carriesAudio " + callbackCarriesAudio + ", hasStarted " + callback?.hasStarted() +
+                ", hasFinished " + callback?.hasFinished() +
+                ", callback " + (callback?.javaClass?.simpleName ?: "none"))
+        } catch (_: Throwable) { }
         // A RELEASE THAT WAITED FOR THIS SENTENCE (2026-12-24, see releaseHeldEngine).
         try {
             for (w in ArrayList(enginePool)) {
