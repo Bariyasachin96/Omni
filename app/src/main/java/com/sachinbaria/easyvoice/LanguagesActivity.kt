@@ -72,82 +72,23 @@ class LanguagesActivity : EvActivity() {
         super.onPause()
     }
 }
-// The documented way to mark a heading, and nothing more:
-// developer.android.com/develop/ui/compose/accessibility/semantics shows exactly
-// this shape -- a Text with Modifier.semantics { heading() }.
-//
-// A previous version merged at the Surface and set contentDescription on it, to
-// chase a report that headings were spoken but never took focus. That was the
-// wrong fix and it broke a different rule. The API-defaults page says
-// contentDescription "is mainly meant to be used for graphic elements, such as
-// images. Material components, like Button or Text ... come with other
-// predefined semantics", and a Text is a LEAF: the delegate sets info.text from
-// it unconditionally, so it is already both named and focusable. Merging a leaf
-// buys nothing, and contentDescription on it only overrides the text it already
-// has.
-//
-// Contrast with a merged clickable row, where the extra contentDescription IS
-// needed and is INVARIANTS #7: there the node merges descendants AND has
-// children, so the delegate skips its contentDescription (it goes to a fake
-// leaf child) and info.text comes from the unmerged config, which is empty.
-// The two cases are opposite; do not apply one rule to the other.
-//
-// THE SCREEN'S NAME IS SPOKEN ONCE, and `focusOnOpen` is why it used to be
-// spoken twice (owner, 2026-09-04: "settings wali activity open karun to Mode
-// settings double double announce kyon ho raha hai").
-//
-// It gave the first heading of a stand-alone screen `Modifier.focusRequester()
-// .focusable()` and requested Compose input focus in a LaunchedEffect. That
-// works -- the delegate sends TYPE_VIEW_FOCUSED when SemanticsProperties.Focused
-// turns true, which is the event every reader follows -- and that is exactly the
-// problem: a screen reader has ALREADY placed its initial focus on the first
-// element of a new window, which is this same heading. So the heading was read
-// once by the reader's own initial focus and again by ours, a frame later.
-//
-// It was added on 2026-09-03 for a symptom that turned out to be something else
-// entirely: the heading was drawn UNDERNEATH the status bar, because the app
-// was edge-to-edge from targetSdk 35 and consumed no insets. That is fixed in
-// EasyVoiceTheme, with `windowInsetsPadding(WindowInsets.safeDrawing)`, so the
-// heading is on screen and reachable on every device and there is nothing left
-// for a focus request to rescue. Removing it also takes the heading back out of
-// keyboard and Switch Access focus order, where it never belonged.
-//
-// DO NOT put it back without a report that the heading is genuinely unreachable
-// again, and check the insets first.
-//
-// THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): "smaller,
-// regular-weight, and neutral-colored titles that maintain their semantic
-// heading structure for screen readers without being visually prominent."
-// So the filled `primaryContainer` Surface is gone and what is left is one
-// plain Text. UI carve-out; nothing about the semantics moved.
-//
-//     was    titleMedium  16sp  Medium  onPrimaryContainer on a full-width fill
-//     is     titleSmall   14sp  Normal  onSurfaceVariant   on the page itself
-//
-// `letterSpacing` is the ONLY thing separating this from body text, and that is
-// deliberate: every other candidate -- a heavier weight, a larger size, an
-// accent colour, a rule above -- is the visual prominence the owner asked to be
-// rid of. It is Material3's own `labelMedium`/`labelSmall` value (0.5.sp), not
-// a number of ours, and it is purely visual: it changes the glyph advance and
-// not one character of the string, so a screen reader announces exactly what it
-// announced before. Without it a heading would be pixel-identical to the
-// SettingDescription directly beneath it on the Advanced tab -- same size, same
-// weight, same colour -- and the section structure would disappear for a
-// sighted user while staying perfectly navigable for a blind one.
-//
-// The horizontal padding is 16.dp and was 8.dp. Every other element in the app
-// -- SettingDescription, ActionButton, LabeledRadioGroup, every LanguageChoice
-// -- sits at 16, so the old 8 left the heading hanging half an indent to the
-// left of the content it names. Without the fill behind it that misalignment is
-// the thing the eye lands on, so it is corrected here rather than accepted.
-// 16 above and 4 below is the compact part: the space belongs to the break
-// BETWEEN sections, not between a heading and the content it introduces.
-//
-// Contrast is not argued: `onSurfaceVariant` on the page is the pair
-// SettingDescription already draws on every screen, measured at 8.88:1 light
-// and 10.91:1 dark against floors of 4.5, and `AccessibilityChecksTest` runs
-// ATF's TextContrastCheck over 29 screen states in BOTH schemes on every CI
-// run -- so this is checked by the build, not by this comment.
+// The documented way to mark a heading, and nothing more: a Text with Modifier.semantics { heading() }.
+// A Text is a LEAF - the delegate sets info.text from it - so it is already named and focusable, and a
+// contentDescription on it only overrides the text it has. Contrast a merged clickable row, where the
+// extra contentDescription IS needed (INVARIANTS #7) because the node merges descendants AND has
+// children. The two cases are opposite; do not apply one rule to the other.
+// THE SCREEN'S NAME IS SPOKEN ONCE: focusOnOpen gave the heading focus, and a reader has ALREADY put
+// its initial focus on the first element of a new window - so it was read twice (owner, 2026-09-04:
+// "Mode settings double double announce kyon ho raha hai"). It was added for a heading drawn UNDER the
+// status bar, which the insets fix in EasyVoiceTheme solved. DO NOT put it back without a report that
+// the heading is unreachable, and check the insets first.
+// THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): one plain Text, titleSmall 14sp Normal
+// onSurfaceVariant, with Material3's own 0.5.sp letterSpacing as the only thing separating it from
+// body text - every other candidate is the visual prominence the owner asked to be rid of. Padding is
+// 16.dp to match every other element; 16 above and 4 below belongs to the break between sections.
+// Contrast is not argued: it is the pair SettingDescription draws everywhere, and AccessibilityChecksTest
+// measures it in both schemes on every CI run. The owner's words and the full table: CODE_NOTES,
+// "a heading and nothing more".
 @Composable
 fun SectionHeader(title: String) {
     Text(

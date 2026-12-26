@@ -2349,3 +2349,47 @@ THIRTY-SEVENTH SLICE (2026-12-26): the header of `PiperVoices.kt`, 33 comment li
   built for it - AOSP's initTts binds the DEFAULT engine, Easy Voice itself, when the one asked for is not installed -
   so it never enters the engine list, the engine pool or a scan's engine list, only the voice rows. The service speaks
   it itself (PiperEngine).
+
+THIRTY-EIGHTH SLICE (2026-12-26): the SectionHeader block in `LanguagesActivity.kt`, 76 comment lines out, 17 in, no
+code line touched.
+- The documented way to mark a heading, and nothing more: developer.android.com/develop/ui/compose/accessibility/
+  semantics shows exactly this shape - a Text with Modifier.semantics { heading() }. A previous version merged at the
+  Surface and set contentDescription on it, to chase a report that headings were spoken but never took focus. That was
+  the wrong fix and it broke a different rule: the API-defaults page says contentDescription "is mainly meant to be
+  used for graphic elements, such as images. Material components, like Button or Text ... come with other predefined
+  semantics", and a Text is a LEAF - the delegate sets info.text from it unconditionally, so it is already both named
+  and focusable. Merging a leaf buys nothing, and contentDescription on it only overrides the text it already has.
+  Contrast with a merged clickable row, where the extra contentDescription IS needed and is INVARIANTS #7: there the
+  node merges descendants AND has children, so the delegate skips its contentDescription (it goes to a fake leaf
+  child) and info.text comes from the unmerged config, which is empty. The two cases are opposite; do not apply one
+  rule to the other.
+- THE SCREEN'S NAME IS SPOKEN ONCE, and `focusOnOpen` is why it used to be spoken twice (owner, 2026-09-04: "settings
+  wali activity open karun to Mode settings double double announce kyon ho raha hai"). It gave the first heading of a
+  stand-alone screen Modifier.focusRequester().focusable() and requested Compose input focus in a LaunchedEffect. That
+  works - the delegate sends TYPE_VIEW_FOCUSED when SemanticsProperties.Focused turns true, which is the event every
+  reader follows - and that is exactly the problem: a screen reader has ALREADY placed its initial focus on the first
+  element of a new window, which is this same heading, so it was read once by the reader's own initial focus and
+  again by ours a frame later. It was added on 2026-09-03 for a symptom that turned out to be something else
+  entirely: the heading was drawn UNDERNEATH the status bar, because the app was edge-to-edge from targetSdk 35 and
+  consumed no insets - fixed in EasyVoiceTheme with windowInsetsPadding(WindowInsets.safeDrawing), so there is nothing
+  left for a focus request to rescue, and removing it takes the heading back out of keyboard and Switch Access focus
+  order where it never belonged. DO NOT put it back without a report that the heading is genuinely unreachable again,
+  and check the insets first.
+- THE LOOK IS A QUIET LABEL, NOT A BAR (owner, 2026-09-16): "smaller, regular-weight, and neutral-colored titles that
+  maintain their semantic heading structure for screen readers without being visually prominent." The filled
+  primaryContainer Surface is gone and what is left is one plain Text. UI carve-out; nothing about the semantics
+  moved. was titleMedium 16sp Medium onPrimaryContainer on a full-width fill; is titleSmall 14sp Normal
+  onSurfaceVariant on the page itself. `letterSpacing` is the ONLY thing separating this from body text, and that is
+  deliberate: every other candidate - a heavier weight, a larger size, an accent colour, a rule above - is the visual
+  prominence the owner asked to be rid of. It is Material3's own labelMedium/labelSmall value (0.5.sp), not a number
+  of ours, and it is purely visual: it changes the glyph advance and not one character of the string. Without it a
+  heading would be pixel-identical to the SettingDescription directly beneath it on the Advanced tab - same size,
+  same weight, same colour - and the section structure would disappear for a sighted user while staying perfectly
+  navigable for a blind one. The horizontal padding is 16.dp and was 8.dp: every other element in the app sits at 16,
+  so the old 8 left the heading hanging half an indent to the left of the content it names. 16 above and 4 below is
+  the compact part - the space belongs to the break BETWEEN sections, not between a heading and the content it
+  introduces.
+- Contrast is not argued: onSurfaceVariant on the page is the pair SettingDescription already draws on every screen,
+  measured at 8.88:1 light and 10.91:1 dark against floors of 4.5, and AccessibilityChecksTest runs ATF's
+  TextContrastCheck over 29 screen states in BOTH schemes on every CI run - so this is checked by the build, not by
+  this comment.
