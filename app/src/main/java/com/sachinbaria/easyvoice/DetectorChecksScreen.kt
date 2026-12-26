@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 
 // What a row says when it is spoken. One function so the sentence and the value
@@ -55,18 +56,20 @@ fun DetectorChecksScreen(onDismiss: () -> Unit, iso3Of: (String) -> String) {
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
+                // THE WORDS ARE IN strings.xml (2026-12-26). They were English literals
+                // here, and a Text() literal cannot be translated; the spoken form of the
+                // running line is its own string because a reader hears no full stop.
                 Text(
-                    "What this proves: that the detector's two native calls answer on " +
-                        "this phone, and that one family with a real choice is picked the " +
-                        "way the model says. It does not prove the port's answers " +
-                        "everywhere, and it does not prove every family.",
+                    stringResource(R.string.detector_checks_proves),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
                 val r = report
                 if (r == null) {
-                    Text("Running the checks.", modifier = Modifier.clearAndSetSemantics {
-                        contentDescription = "Running the checks"
+                    val running = stringResource(R.string.detector_checks_running)
+                    val runningSpoken = stringResource(R.string.detector_checks_running_spoken)
+                    Text(running, modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = runningSpoken
                     })
                 } else {
                     for (result in r.results) {

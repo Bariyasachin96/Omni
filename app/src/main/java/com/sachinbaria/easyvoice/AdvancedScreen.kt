@@ -308,6 +308,12 @@ fun AdvancedScreen(
             // and the row's NAME is the whole sentence set once by clearAndSetSemantics at the tail of the
             // modifier chain (the same order the switches above use), so a swipe reads it once and in full
             // rather than reading two fragments.
+            // THE WORDS, IN strings.xml, READ ONCE (2026-12-26). They were English
+            // literals in this file: a Text() literal is not translatable, and the name a
+            // reader hears has to be one sentence rather than two fragments.
+            val detectorTitle = stringResource(R.string.detector_checks)
+            val detectorDetail = stringResource(R.string.detector_checks_description)
+            val detectorSpoken = stringResource(R.string.detector_checks_spoken)
             ListItem(
                 colors = ListItemDefaults.colors(
                     containerColor = Color.Transparent,
@@ -316,13 +322,16 @@ fun AdvancedScreen(
                 modifier = Modifier
                     .clickable { showDetectorChecks = true }
                     .clearAndSetSemantics {
-                        contentDescription = "Detector checks. Runs the three checks only this phone can prove"
+                        // THE SPOKEN FORM IS ITS OWN STRING (2026-12-26): a screen reader
+                        // reads the two lines as one sentence, and a Text() literal cannot
+                        // be translated. See strings.xml, detector_checks_spoken.
+                        contentDescription = detectorSpoken
                     }
             ) {
                 Column {
-                    Text("Detector checks", style = MaterialTheme.typography.bodyMedium)
+                    Text(detectorTitle, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Runs the three checks only this phone can prove",
+                        detectorDetail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

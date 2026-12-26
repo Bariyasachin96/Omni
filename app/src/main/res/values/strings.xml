@@ -394,4 +394,15 @@
     <string name="toast_settings_not_saved">Easy Voice could not read its settings, so this change was not saved. Restart the app to try again.</string>
     <!-- Said when a downloaded voice could not be removed: "Could not delete: Hindi, India, rohan, Medium". -->
     <string name="voice_delete_failed">Could not delete: <xliff:g id="voice" example="Hindi, India, rohan, Medium">%1$s</xliff:g></string>
+    <!-- THE DETECTOR CHECKS SCREEN, whose words were English literals in the Kotlin until
+         2026-12-26 (AdvancedScreen.kt and DetectorChecksScreen.kt). They are here for the
+         same reason every other word is: a string in a Text() cannot be translated, and the
+         spoken form has to be its own string because a screen reader hears punctuation the
+         eye does not. -->
+    <string name="detector_checks">Detector checks</string>
+    <string name="detector_checks_description">Runs the three checks only this phone can prove</string>
+    <string name="detector_checks_spoken">Detector checks. Runs the three checks only this phone can prove</string>
+    <string name="detector_checks_proves">What this proves: that the detector\'s two native calls answer on this phone, and that one family with a real choice is picked the way the model says. It does not prove the port\'s answers everywhere, and it does not prove every family.</string>
+    <string name="detector_checks_running">Running the checks.</string>
+    <string name="detector_checks_running_spoken">Running the checks</string>
 </resources>
