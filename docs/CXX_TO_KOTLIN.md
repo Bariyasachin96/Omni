@@ -79,11 +79,11 @@ and the detection reads that state. What depends on it: every detection.
 What it takes to port: a state dump, and NOTHING IS BLOCKING IT (corrected
 2026-12-25, after `docs/PORT_KOTLIN.md` claimed for two days that it needed a
 record type nobody had). The dump can be built with what is already in the tree:
-`tools/pgo/fakejni.h` is a JNIEnv with no JVM, and four harnesses already drive
+`tools/pgo/fakejni.h` is a JNIEnv with no JVM, and three harnesses already drive
 these exact setters through it on the host - `tools/verify/replay/recorder.cpp:65-66`
-(setDetectSets, setLanguageHints), `tools/verify/allscripts/main.cpp:41-42`,
-`tools/verify/corebytes/main.cpp:18-19`, and `tools/verify/evdirect.h`
-(setReadingSettings with processDirect). So the shape is: set the same values
+(setDetectSets, setLanguageHints), `tools/verify/corebytes/main.cpp:18-19`, and
+`tools/verify/evdirect.h` (setReadingSettings with processDirect). The same three setters
+are driven in Kotlin by `tools/verify/allscripts/Probe.kt`, which asks PortDirect. So the shape is: set the same values
 through the C++ and through the Kotlin, print the hint tables, the iso maps and
 the reading settings, and diff them against a committed reference, the way
 `tools/verify/familyselect` already does. Work, not a blocker.

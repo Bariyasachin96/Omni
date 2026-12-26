@@ -189,8 +189,9 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
                                          #   piper-sig|piper-noregister FAIL)
     tools/verify/corebytes/run.sh [ref]  # native core of a commit vs the working tree, every JNI answer byte for byte
                                          #   (either processDirect shape; EV_NEG=reading FAILS; EV_LINES=n cuts the corpus)
-    tools/verify/allscripts/run.sh       # every Unicode script through the real core + real IsoCodes, mix/auto/dual:
-                                         #   each script in use today must reach its CLDR language (EV_NEG=nofixed|noiso|truncate fail)
+    tools/verify/allscripts/run.sh       # every Unicode script through the KOTLIN PORT (PortDirect) + real IsoCodes,
+                                         #   mix/auto/dual: each script in use today must reach its CLDR language, against
+                                         #   the UCD/CLDR copy reference.pin fixes (EV_NEG=nofixed|noiso|truncate|onewrong fail)
     tools/verify/oldnew/run.sh [ref]     # ~1 min, the core AND Kotlin of commit <ref>
                                          #   (default ae274b9) against the working tree:
                                          #   what would be spoken, auto answers and log lines

@@ -1,0 +1,27 @@
+# THE REFERENCE THIS HARNESS MEASURES AGAINST, PINNED (2026-12-26).
+#
+# tools/verify/allscripts asks one question: does every Unicode script in use today reach
+# its CLDR language through OUR DETECTOR? The detector is the Kotlin port
+# (app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt); the answer it must reach is
+# the one these files name -- the script's own language from CLDR's likely subtags, and
+# which scripts are in use today from CLDR's script metadata, over the UCD's script ranges
+# and sample letters. Both halves are read out of the tree by texts.py and langs.py, never
+# fetched, so the reference is a committed input like any other -- and a committed input
+# that can change under a green verdict is not a pin.
+#
+# So this file is the pin: the exact bytes of every reference file, checked by run.sh before
+# anything is measured. UCD 18.0.0 (the version the tree's tables are generated from, per
+# each file's own header) at commit d341bb5372061141ab951f8dea5a3e06fb5ee113.
+#
+# A MISMATCH IS A FAIL, NOT A WARNING. The sample texts and the expected language of every
+# script come from these five files, so a silent edit to one of them changes what the
+# harness calls right -- the one thing a reference must never do quietly. A deliberate
+# Unicode or CLDR bump updates this file in the same commit, with the new shas, and that
+# commit is then the record of the reference having moved.
+#
+#   sha256sum -c tools/verify/allscripts/reference.pin   (run from the repository root)
+0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a  tools/unicode/ucd/Scripts.txt
+d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94  tools/unicode/ucd/DerivedGeneralCategory.txt
+06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd  tools/unicode/ucd/PropertyValueAliases.txt
+50a0499acddd7a5ce935e8d77b59ab789f91b16c15b95b00236d90137fe662a4  tools/unicode/cldr/scriptMetadata.txt
+1683844e32ebf721fe8bdf4f0e38f0518f1c7d72e5d88c0403936e66ea2559a2  tools/unicode/cldr/likelySubtags-scripts.txt

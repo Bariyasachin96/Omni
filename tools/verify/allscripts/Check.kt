@@ -1,7 +1,18 @@
-// The Kotlin half of tools/verify/allscripts: the REAL IsoCodes (and the
-// generated UnicodeTables) turn the detector's code into the language a voice is
-// looked up by, as languageForDetectedRun (mix, multilingual) and the auto
-// branch (auto, Google) do. Appended to a copy of those two files by run.sh.
+package com.sachinbaria.easyvoice
+
+// THE REFERENCE HALF OF tools/verify/allscripts: the REAL IsoCodes (and the generated
+// UnicodeTables) turn the detector's code into the language a voice is looked up by, as
+// languageForDetectedRun (mix, multilingual) and the auto branch (auto, Google) do, and the
+// answer is compared with the CLDR language langs.py read for that script.
+//
+// IT COMPILES BESIDE THE APP'S OWN FILES (2026-12-26). It used to be appended to a lifted copy
+// of IsoCodes.kt and UnicodeTables.kt, with the Build SDK test rewritten to `true` and Locale.of
+// rewritten to the constructor, because the harness had no android.os.Build to compile against.
+// run.sh compiles the app's IsoCodes.kt and UnicodeTables.kt unmodified now, beside
+// shim/android/os/Build.kt, so the file the check reads is the file the phone runs and there is
+// no lift left to drift. The one platform stand-in is the SDK number, which chooses between
+// Locale.of and the constructor; toiso3 proves the two build the same Locale for every code.
+//
 //   prep  <langs.tsv>             -> script, iso2 (hint), iso3 (detect set) of each living script
 //   check <langs.tsv> <probe.txt> -> one verdict per living script; exit 1 on any miss
 fun autoCode(raw: String): String = if (System.getenv("EV_NEG") == "truncate" && raw.length > 2) raw.substring(0, 2) else raw

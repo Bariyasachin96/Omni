@@ -73,9 +73,9 @@ under ICU as under the JDK.
    type the corpus does not have, and that was wrong for two days - it parked the
    setters behind a blocker that did not exist. The dump can be built with what is
    already here: `tools/pgo/fakejni.h` is a JNIEnv without a JVM, and
-   `tools/verify/replay/recorder.cpp:65-66`, `tools/verify/allscripts/main.cpp:41-42`
-   and `tools/verify/corebytes/main.cpp:18-19` already drive setDetectSets and
-   setLanguageHints through it on the host. The shape is: set the same values
+   `tools/verify/replay/recorder.cpp:65-66` and `tools/verify/corebytes/main.cpp:18-19`
+   already drive setDetectSets and setLanguageHints through it on the host (the Kotlin
+   side of the same setters is driven by `tools/verify/allscripts/Probe.kt`). The shape is: set the same values
    through both implementations, print the hint tables, the iso maps and the
    reading settings, and diff against a committed reference -
    `tools/verify/familyselect` is the worked example.
@@ -260,11 +260,12 @@ harness stubs stay and take no lambda: they answer with the probe's recorded ans
 is what the lambda used to hand back, and the counters still print so a harness still says
 whether the seam was reached.
 
-**The C++ bodies are still compiled, and the reason is measured.** Eight harnesses link
+**The C++ bodies are still compiled, and the reason is measured.** Seven harnesses link
 those three JNI symbols BY NAME and fail at link the moment the definitions go:
-`allscripts`, `autottslog`, `corebytes`, `devanagari`, `latency`, `oldnew`, `readers`
-(through `oldnew`'s probe output) and `replay` - all eight in `harness-run.sh`'s PUSH_SET,
-with baselines on `oldnew` (104,640 cases, differ 2854) and `readers` (188,376 readings).
+`autottslog`, `corebytes`, `devanagari`, `latency`, `oldnew`, `readers` (through
+`oldnew`'s probe output) and `replay` - all seven in `harness-run.sh`'s PUSH_SET, with
+baselines on `oldnew` (104,640 cases, differ 2854) and `readers` (188,376 readings).
+`allscripts` was the eighth and left on 2026-12-26: it asks `PortDirect` now.
 Two of them are DIFFERENTIAL harnesses: they compare the C++ against the Kotlin, and they
 are the only thing that can catch the port drifting from the original. `portreplay` holds
 the same comparison at 1,752 recorded cases, so deleting the C++ tonight would shrink the

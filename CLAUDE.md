@@ -1,3 +1,35 @@
+# ALLSCRIPTS ASKS THE KOTLIN, AND THE C++ CORE IS OUT OF IT (2026-12-26)
+
+`tools/verify/allscripts` used to compile `app/src/main/cpp/tts_engine_core.cpp` and drive
+its three JNI entry points through `tools/pgo/fakejni.h` (`main.cpp`). The core was only the
+vehicle; the thing under test is the detector, and the detector is Kotlin now. So the probe
+is `Probe.kt`, it calls `PortDirect.records` and `PortDirect.windowed`, and the only native
+code left in the harness is CLD2 itself (`bridge/cld2_bridge.cpp` + the CLD2 sources CMake
+builds), which the app still ships.
+
+**The two sides, in one sentence:** our `app/src/main/java/com/sachinbaria/easyvoice/PortDirect.kt`
+against the UCD 18.0.0 + CLDR script data in `tools/unicode`, pinned at
+`tools/verify/allscripts/reference.pin` (sha256 of each of the five reference files, taken at
+`d341bb53`). Not the port against the port: the expected language of every script comes from
+CLDR, and a reference that is missing or has moved is a FAIL with the same verdict shape, not
+a skip.
+
+**Same sweep, same IsoCodes step.** `texts.py` still draws one sample per script out of the
+UCD, `langs.py` still reads the expected language out of CLDR, and `Check.kt` still turns each
+answer into a voice's language through the REAL `IsoCodes.kt`/`UnicodeTables.kt` - now
+compiled unmodified beside `shim/android/os/Build.kt` instead of lifted into a copy, so there
+is no edited IsoCodes left to drift. Verdict unchanged: `scripts=62 wrong=0`.
+
+**Width without a device: all of it, 62 living scripts.** The port is Kotlin over the app's
+own tables, CLD2 builds for the host, and the only stand-ins are the real androidx
+`LruCache` jar and one SDK number. Nothing is captured from a phone.
+
+**Negatives, all re-pointed at the Kotlin and all run:** `nofixed` patches `FixedSlots.kt`
+(the core's expression is a Kotlin return now) -> FAIL 30; `noiso` patches the app's own
+`IsoCodes.kt` -> FAIL 27; `truncate` unchanged -> FAIL 29; `onewrong` (new) moves ONE expected
+language in the reference rows -> FAIL 1, naming `Devanagari`, which is the proof the
+expectation is load-bearing rather than the port agreeing with itself.
+
 # LOGGING IS BACK, AND THE TRACE LAYER IS NOT (REVERSAL, 2026-12-25)
 
 Owner, 2026-12-25 (message 249167813): turn the log switch back on so he can send logs -
