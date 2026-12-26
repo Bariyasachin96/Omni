@@ -61,12 +61,18 @@ with open(out, "w") as f:
     f.write("const val SEEDED_KEY = " + _seed.group(1) + "\n")
     k = n.index("class LangEntry("); f.write(n[k:n.index("\n}\n", k) + 3].replace("LangStore.listVersion", "Ver.v") + "\n")
     f.write("object Ver { val v = java.util.concurrent.atomic.AtomicLong() }\n")
+    # THE LOGGER THE LIFTED CODE NAMES (2026-12-26). rebuildFromScan now says what it decided, in one line, through
+    # EasyVoiceLogger.info. That is a log, not behaviour: this harness measures the list, so the shim swallows the
+    # line. It exists because the lifted file names the object, and it carries the same members the app uses.
+    f.write("object EasyVoiceLogger {\n const val TAG = \"EasyVoice\"\n"
+            " fun info(tag: String, message: String) {}\n fun warn(tag: String, message: String) {}\n"
+            " fun error(tag: String, message: String) {}\n fun debug(tag: String, message: () -> String) {}\n}\n")
     for tag, t, extra in (("OldLS", o, [block(o, "fun dualLangList("), block(o, "fun dualLanguageLabels("), block(o, "fun availableLanguagesFor(")]),
                           ("NewLS", n, [inputs_cls.replace("private data class", "data class"), "    @Volatile var listBuiltFrom: ListInputs? = null",
                                         ens, view, line(n, "fun voiceEntryAt(")])):
         body = "\n".join([naming(n)] + [block(t, h) for h in COMMON] + extra)
         f.write("object " + tag + " {\n val languages = java.util.ArrayList<LangEntry>()\n var rebuilds = 0\n"
-                " val store = HashMap<String, Any>()\n fun prefs(c: Context) = Prefs(store)\n"
+                " val store = HashMap<String, Any>()\n val listVersion = java.util.concurrent.atomic.AtomicLong()\n fun prefs(c: Context) = Prefs(store)\n"
                 " fun write(c: Context, block: (Editor) -> Unit) { block(Editor(store)) }\n"
                 " fun writeLater(c: Context, block: (Editor) -> Unit) { block(Editor(store)) }\n"
                 + (" fun persistLanguages(c: Context, later: Boolean = false) { }\n" if tag == "OldLS" else

@@ -66,5 +66,11 @@ with open(out, "w") as f:
         f.write("object %s {\n var persisted = 0\n val writes = HashMap<String, Any>()\n"
                 " fun persistDisabled(c: Context) { persisted++ }\n"
                 " fun write(c: Context, block: (Editor) -> Unit) { block(Editor(writes)) }\n"
-                " fun prefs(c: Context) = c.prefs\n%s\n}\n" % (tag, body))
+                " fun prefs(c: Context) = c.prefs\n val listVersion = java.util.concurrent.atomic.AtomicLong()\n"
+                " val languages = java.util.ArrayList<LangEntry>()\n%s\n}\n" % (tag, body))
+    # THE LOGGER THE LIFTED CODE NAMES (2026-12-26): rebuildFromScan now logs the decision it made. A log is not
+    # behaviour, so the shim swallows it; it exists because the lifted file names the object.
+    f.write("object EasyVoiceLogger {\n const val TAG = \"EasyVoice\"\n"
+            " fun info(tag: String, message: String) {}\n fun warn(tag: String, message: String) {}\n"
+            " fun error(tag: String, message: String) {}\n fun debug(tag: String, message: () -> String) {}\n}\n")
     f.write(open(driver).read())
