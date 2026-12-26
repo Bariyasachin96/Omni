@@ -876,24 +876,27 @@ reads the store. The `language_N` keys stay because they are AutoTTS's own forma
 requirement rather than a preference. The owner's decision (2026-12-16: *"DataStore hi rehne do"*) rests on that
 measurement.
 
-**TWO DEFAULTS FOR A MISSING `_disabled` FLAG DISAGREE, AND THEY MUST NOT MEET (`LangStore.kt:890`, `LangStore.kt:342`).**
-For a language with NO stored `<iso3>_disabled` key, `rebuildFromScan` defaults it to CLEARED
+**TWO DEFAULTS FOR A MISSING `_disabled` FLAG DISAGREE, AND THEY MEET ON EVERY FRESH INSTALL (`LangStore.kt:925`,
+`LangStore.kt:346`).** For a language with NO stored `<iso3>_disabled` key, `rebuildFromScan` defaults it to CLEARED
 (`entry.disabled = storedDisabled ?: true`, the owner's 2026-11-04 request: the Languages screen used to open with
-all ~137 boxes ticked) and `loadLanguages` defaults it to ENABLED (`?: false`). They answer oppositely, and the
-consequence of them ever meeting is the owner's own request inverted: a phone that comes back with everything
-ticked.
+all ~137 boxes ticked) and `loadLanguages` defaults it to ENABLED (`?: false`). They answer oppositely.
 
-THEY CANNOT MEET TODAY, and that is a property of two functions, not a law: the first `rebuildFromScan` writes a
-flag for EVERY language it builds (`flagsToWrite`), so by the time `loadLanguages` reads the stored list every
-language has a flag and the two defaults are never consulted. What breaks it: a stored list written before any
-rebuild (a screen persisting an empty list), or a rebuild that stops writing flags for the languages it did not
-change. Either one puts a flagless language in front of `loadLanguages` and it comes back enabled.
+AND THEY DO MEET, on real data, on every fresh install - an earlier version of this note said they could not, and
+that was wrong: the scan saves `language_0..` for every scanned language with NO `_disabled` key at all
+(LangStore.kt:946-960 describes the same shape), so the next process that calls `loadLanguages` reads every one of
+them back as TICKED. The window:
+  - `loadAllSettings` (EasyVoiceTtsService.kt:4242) or `LangStore.ensureLoaded` (LangStore.kt:1183) loads the stored
+    list: EVERYTHING TICKED, which is the state the owner asked to be rid of;
+  - the first `rebuildFromScan` in that process clears all of them except what the reading mode requires, and writes
+    the flags, so the state is never stored.
+Between those two calls the list is everything-ticked. A screen does not draw it - `LanguagesActivity` calls
+`ensureList` in `onCreate` before it renders (`LanguagesActivity.kt:248`), and the same is true of the other two
+screens - but anything that READS the list in that gap sees it, and the service can answer a client there.
 
-The seeding work of 2026-12-26 depends on the same flags in the same direction: the seed writes
-`<iso3>_disabled = false` for the languages it leaves on, and both paths then read that back - which is why a
-language a fresh install needs survives the next scan instead of being cleared by it. Recorded here rather than
-changed: there is no failing case, one side is the owner's own decision, and changing either without one would be a
-guess dressed as a fix.
+The seeding work of 2026-12-26 lives in the same flags and in the same direction: the seed writes
+`<iso3>_disabled = false` for the languages it leaves on, which is what holds a fresh install's language through the
+next rebuild instead of letting it be cleared. Recorded rather than changed: one side is the owner's own decision,
+and aligning them without a failing case would be a guess dressed as a fix.
 
 **ICU over java.time, and NO core-library desugaring (`app/build.gradle.kts:289`, `EasyVoiceLogger.kt`).**
 Desugaring was on from 2026-10-07 for one thing - `java.time` in the logger - and cost a 175 KB dex (72 KB of the
