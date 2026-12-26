@@ -732,3 +732,63 @@ means ready.
   (Thai, Myanmar and Khmer digits and punctuation, CJK punctuation to U+3005, Hangul jamo, compat
   ideographs). It can only change an answer if a keyword STARTS in one of those 1,334, and none does today -
   `NoSpaceKeywordReachTest` is that fact as a gate, and it names the keyword the day one does.
+
+## The native side: tts_engine_core.cpp, piper_bridge.c
+
+### The lifetime invariant: native state, and who re-establishes it
+
+**The invariant, in one sentence.** The native libraries keep process-wide state, and every piece of it is
+re-established by a call the Kotlin side makes on service start - so a Kotlin flag that says "the native side
+is ready" must be true exactly when the native state it describes is set, and both must die together.
+
+**What the state is, and who sets it**
+
+| Native state | Set by | Re-established |
+|---|---|---|
+| `g_reading`, `g_readingMutex` (tts_engine_core.cpp:1605-1606) | `setReadingSettings` | every service start, and before every utterance's settings change |
+| `g_iso2to3`, `g_iso2to3Mutex` (1741-1743) | `setIsoMap` | every service start, and retried once per utterance |
+| `g_hintState` (2254) | `setLanguageHints` / `setDetectSets` | every service start |
+| `g_data_dir`, `g_lock` (piper_bridge.c:54-55) | `espeakInit` | the first Piper utterance of the process, through `PiperEngine.ensureEspeak` |
+| `g_compile_status`, `g_compile_detail` (106-107) | `espeakCompile` | each compile; read by `espeakCompileStatus` / `espeakCompileMessage` |
+
+**Why `espeakInit` on every service start is load-bearing, not defensive.** `PiperEngine.espeakReady` is a
+process-lifetime flag: while the process lives, `ensureEspeak` returns early and does NOT call `espeakInit`
+again, because the native side still holds `g_data_dir` and eSpeak's own tables. That is correct only because
+the flag and the native state are both process-lifetime. The moment one of them is reset without the other -
+a new process with a stale flag cannot happen, but a native reload or a `fork` would do it - the app would
+phonemise against eSpeak state that is not there. So the rule is: if anything ever resets `espeakReady`, it
+must call `espeakInit` first, and if anything ever re-initialises eSpeak, `espeakReady` must be cleared with
+it. `espeakInit` is idempotent for the same directory (`strcmp` against `g_data_dir`, piper_bridge.c:172), so
+calling it again is safe and cheap; NOT calling it when the state is gone is the failure.
+
+**What happens if the service dies mid-utterance.** The process survives a service destroy in the ordinary
+case, so the native state survives with it and the next service instance finds eSpeak initialised. If the
+PROCESS dies, everything goes together - the library is unloaded with the process, `espeakReady` goes with it,
+and the next start initialises from scratch. There is no path where one outlives the other today, and that is
+the property to keep.
+
+**The bug this invariant exists for, because it already happened once.** `initIsoMaps` used to keep a Kotlin
+map as its own "done" marker and push it to the core in a `try` whose failure was swallowed
+(EasyVoiceTtsService.kt:3860-3900 records it in full). One transient `OutOfMemoryError` or
+`UnsatisfiedLinkError` left the flag set and the native ISO map EMPTY FOR THE LIFE OF THE PROCESS: every
+`toIso3` answered the code unchanged, no detected language resolved to an engine's language, and the app read
+everything in the fallback voice until it was force-stopped. The flag now means "the push succeeded", and the
+push is retried once per utterance, so a transient failure is repaired by the next thing the user reads.
+That is the shape to avoid everywhere on this boundary: a Kotlin-side flag that records an INTENTION rather
+than a completed native call.
+
+**Traps**
+
+- **The build flags are load-bearing and were once inert.** AGP builds the release library as CMake's
+  RelWithDebInfo, and CMake appends `CMAKE_CXX_FLAGS_RELWITHDEBINFO` (`-O2 -g`) AFTER `CMAKE_CXX_FLAGS`, so
+  `-Oz -g0` lost to it for months until 2026-09-24. The per-config flags are now only `-DNDEBUG`. Any future
+  flag added there has to be checked in `compile_commands.json`, not assumed from the file.
+- **`-Oz` and full LTO were PROVEN, not argued.** They change codegen, so the behaviour harnesses were re-run
+  under the exact release flags - segmenter over 163,296 cases, normaliser over 1,114,112 code points, script
+  family over 15 sets of 1,114,112 - and came back IDENTICAL, with `nm -D` finding 7 of 7 JNI entry points on
+  the most aggressive build. That is the standard for any future optimisation of this library: a flag that
+  changes codegen is measured against the harnesses, not justified by its name.
+- **The per-call allocation in `piper_bridge.c` is known and left alone on purpose.** `espeakPhonemes` mallocs
+  and reallocs its output buffer per call (lines 327-352) and `bytes_to_cstr` mallocs the input. At one call
+  per chunk that is not a latency problem, and reusing the buffers is a change to a native path that nothing
+  has measured on a phone - so it waits for a device measurement (ttslatency) rather than for a tidy-up.
