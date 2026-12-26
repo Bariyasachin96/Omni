@@ -227,7 +227,12 @@ PY
   # failed is the fetch from raw.githubusercontent.com for this runner's address. The rule is here rather
   # than in the test because a skip or a tolerance in the test would hide a real regression later; a
   # named flaky in the classifier says the reason out loud and leaves the test's assertion alone.
-  if printf '%s' "$failures" | grep -qE 'could not be set up \(FETCH'; then
+  # TWO WORDINGS, ONE CAUSE (2026-12-26). The same fetch failing reaches this script as "could not be set up
+  # (FETCH)" from a test's setup and as "eSpeak NG's data for the voice's own language (en-us) is not ready
+  # (FETCH)" from PiperSpeakTest's assertion (run 51905087535, API 36), so the rule names both. It deliberately
+  # does NOT match a bare "(FETCH)": an app that fails to fetch its own data is a regression this must not explain
+  # away, and the two sentences above are the ones the eSpeak data path writes.
+  if printf '%s' "$failures" | grep -qE 'could not be set up \(FETCH|eSpeak NG.s data for .* is not ready \(FETCH\)'; then
     say "KNOWN FLAKY, NOT OURS: the eSpeak data fetch from raw.githubusercontent.com failed while the
   phone's network was up. The reload test's own HEAD probe reached the host in this job, the Piper voice
   body came from huggingface.co and arrived, and no app or workflow change touches this path. The next
@@ -244,6 +249,48 @@ PY
   fi
 
   printf '%s\n' "$failures"
+  exit 0
+fi
+
+# THE INVARIANTS GATE NAMES ITSELF (2026-12-26, run 51905231186). The compile job runs tools/check/invariants.sh
+# through gradle-retry.sh; when it fails, the annotation read "Process completed with exit code 1" and
+# "UNCLASSIFIED", so the one gate whose whole job is to say WHICH invariant broke delivered it nameless, and the
+# broken invariant had to be reproduced by hand to be named. invariants.sh prints "  FAIL  #N <rule> -- <why>" per
+# failure and ends with "SOMETHING IS BROKEN", so its own lines are the whole answer. An invariant that fires
+# correctly is only half a gate: if the message does not reach the person reading the run, the invariant did its
+# job and the pipeline undid it.
+if grep -qE '^SOMETHING IS BROKEN$' "$LOG" || grep -qE '^  FAIL  #' "$LOG"; then
+  say "REAL: A TREE INVARIANT FAILED (tools/check/invariants.sh). This is a defect in the tree, not the pipeline.
+  The invariant that broke, and the reason it gives, are below. Do not retry it and do not relax the invariant."
+  inv=$(grep -E '^  FAIL  #' "$LOG" | head -5)
+  if [ -n "$inv" ]; then
+    printf '%s\n' "$inv"
+    echo "::error title=tree invariant failed::$(printf '%s' "$inv" | head -1 | sed -e 's/%/%25/g' -e 's/\r/%0D/g')"
+  else
+    echo "::error title=tree invariant failed::invariants.sh said SOMETHING IS BROKEN and printed no FAIL line; the last 20 lines are below."
+    tail -20 "$LOG"
+  fi
+  exit 0
+fi
+
+# A TEST RUN BY INSTRUMENTATION DIRECTLY, NOT BY AGP (2026-12-26). The rule above is gated on AGP's "There were
+# failing tests" and reads JUnit XML; the Piper emulator workflow runs PiperSpeakTest through an instrumentation
+# action, so its failure is an "INSTRUMENTATION_STATUS: stack=..." line and no XML - which means the eSpeak FETCH
+# rule could never fire there, however its wording was written. Run 51905087535 red API 36 that way and the
+# annotation named the assertion but not the cause. So the instrumentation shape gets its own branch, and the
+# eSpeak fetch is recognised in it by the same two sentences the app writes.
+if grep -qE '^INSTRUMENTATION_STATUS: stack=|INSTRUMENTATION_STATUS: stack=' "$LOG"; then
+  inst=$(grep -m 3 -E 'INSTRUMENTATION_STATUS: stack=|AssertionError' "$LOG" | cut -c1-400)
+  if printf '%s' "$inst" | grep -qE 'eSpeak NG.s data for .* is not ready \(FETCH\)|could not be set up \(FETCH'; then
+    say "KNOWN FLAKY, NOT OURS: the eSpeak NG language data fetch failed on the emulator. The app does not ship
+  per-language data (owner, 2026-12-22: it is downloaded when a voice of that language is downloaded, PiperEngine
+  ensureLanguage), so this path needs the network by design and a runner's fetch failure reds it. The message
+  carries FETCH:HTTP <code> for <url> - if it says 429 or 5xx this note is the whole story; anything else is new."
+  else
+    say "A DEVICE TEST FAILED under instrumentation -- the assertion is below. Not a build failure: the APK built
+  and installed, and the test ran and said no."
+  fi
+  printf '%s\n' "$inst"
   exit 0
 fi
 
