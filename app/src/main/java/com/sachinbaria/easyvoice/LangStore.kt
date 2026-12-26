@@ -301,12 +301,7 @@ object LangStore {
     @JvmStatic var currentVoiceChosen: Boolean = false
     @JvmStatic
     fun loadLanguages(settings: Preferences) {
-        val parsed = parseLanguages(settings)
-        // THE OTHER SILENT WRITER: this replaces the whole list with what the file holds, so it can take the list
-        // back to an earlier state without a word (run 51918838233 lost eng to something between two log lines).
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "loadLanguages: " + parsed.size + " stored, enabled " +
-            parsed.count { !it.disabled } + " of them")
-        replaceAll(parsed)
+        replaceAll(parseLanguages(settings))
     }
     // The stored list, parsed and nothing else: loadLanguages puts it in memory,
     // CheckVoiceData only reads it (2026-11-21).
@@ -378,12 +373,6 @@ object LangStore {
     // lock every order already recorded in this project depends on.
     @JvmStatic
     fun replaceAll(fresh: List<LangEntry>) {
-        // THE ONE PLACE THE LIST IS REPLACED, SO EVERY REPLACEMENT SAYS SO (2026-12-26). Run 51919828836: eng was
-        // on at the seed (08:18:51.843) and off at the check (08:18:55.748) with NO rebuild and NO loadLanguages line
-        // between them - so the list was replaced by a caller neither of those lines covers, or it was not replaced
-        // at all and something else moved the flag. This line answers which, for every caller there will ever be.
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "replaceAll: " + fresh.size + " entries, enabled " +
-            fresh.count { !it.disabled } + ", version " + listVersion.get() + ", list " + System.identityHashCode(languages))
         listBuiltFrom = null
         languagesKnown = true
         val changed = synchronized(languages) {
@@ -448,92 +437,9 @@ object LangStore {
         val defaultLocale: String
     )
     @Volatile private var listBuiltFrom: ListInputs? = null
-    // The mark seedIfNeverConfigured leaves so it runs at most once on a phone.
+    // The mark that records that this phone has been given a starting point, written by rebuildFromScan in
+    // the same edit as the flags it decided. See the never-configured rule there.
     private const val SEEDED_KEY = "languages_seeded"
-    // A PHONE THAT HAS NEVER BEEN SET UP SPEAKS ITS OWN LANGUAGE (2026-12-26). THE DEFECT THIS EXISTS FOR:
-    // rebuildFromScan starts every language CLEARED (the owner asked for that on the screen, 2026-11-04: the
-    // Languages screen used to open with all ~137 boxes ticked), and `available` in loadPlan is
-    // "some entry for this code is not disabled". So a list that was never touched by a person refuses EVERY
-    // language, and an engine installed and chosen before its screen was ever opened answers "not supported" to
-    // everything - run 51910364993 on API 36, after the scan had found 70 languages. Seeding the list from the
-    // scan is not enough on its own: seeding the KNOWN set is not ENABLING a voice.
-    // ONCE PER PHONE, AND THE MARK IS WRITTEN HERE AND NOWHERE ELSE. "Nothing has ever been saved" cannot be read
-    // off the stored list: rebuildFromScan WRITES a `_disabled = true` flag for every language it builds whose
-    // stored flag is missing, so the first build of a list leaves a phone that has made no choice looking exactly
-    // like a phone whose owner ticked everything off. `language_0` is no better - an internal persist writes it
-    // too, including the empty-list terminator - so a detector built on it is already closed by the time the
-    // engine asks (EngineFinder calls ensureList the moment a scan lands, before any client speaks).
-    // So the seed leaves its own mark: it runs when that mark is absent, writes it, and never runs again. A person
-    // who then turns every language off keeps them off, and nothing is resurrected on a later start.
-    // IT RECORDS THE DECISION, NOT THE STATE - that is the whole reason it works. "Nobody has ever decided" and
-    // "somebody decided nothing" are the same bytes in the stored list, so a check on the list cannot tell them
-    // apart, and both detectors that tried to were wrong. Do not simplify this back into a check on the list.
-    // THE ONE PATH THAT CAN STILL TURN A CLEARED LANGUAGE BACK ON IS THE LOADER, not this: rebuildFromScan enables
-    // what the reading mode REQUIRES as it fills a fresh list (see `required.contains` below), and writes that
-    // flag. That is the owner's design - the mode cannot run without them - and it only fires when the list is
-    // rebuilt (a new scan, a mode change), never on a plain restart.
-    // Returns how many languages it enabled, or -1 when it did NOT DECIDE (already seeded, or no scan yet). The
-    // difference matters to the caller: a decided seed has just built the list this process should serve, and a
-    // caller that then reloads from prefs replaces it with a list whose flags were written asynchronously and may
-    // not be there yet - which is exactly how run 51917971767 lost the language 3 s after the seed turned it on.
-    @JvmStatic
-    fun seedIfNeverConfigured(ctx: Context, modeInt: Int, settings: Preferences): Int {
-        if (settings[booleanPreferencesKey(SEEDED_KEY)] == true) return -1
-        ensureList(ctx, modeInt)
-        if (synchronized(languages) { languages.isEmpty() }) return -1
-        val wanted = HashSet<String>()
-        // NOT `for (locale in LocaleList.getDefault())`: LocaleList is not Iterable - the platform gives size() and
-        // get() and nothing else - so that loop cannot compile, however right the intent reads. The app-compile
-        // gate refused it in seconds on 8a7b7904, which is the gate doing its job: the real platform is stricter
-        // than the world the code was written against.
-        val device = android.os.LocaleList.getDefault()
-        for (i in 0 until device.size()) {
-            val iso = EngineFinder.iso3Of(device[i]).lowercase()
-            if (iso.isNotEmpty() && iso != "zxx") wanted.add(iso)
-        }
-        for (code in requiredLangs(modeInt, EasyVoiceTtsService.autoLang, EasyVoiceTtsService.dualLang,
-                EasyVoiceTtsService.mixLatinLang, EasyVoiceTtsService.mixNonLatinLang))
-            if (code.isNotEmpty()) wanted.add(code.lowercase())
-        // THROUGH setLanguageOn, NOT BY CLEARING THE FLAG HERE (invariant #62): a language is off through two
-        // carriers - `disabled` and the "Disable" sentinel in enginePkg - and an ON path that clears only the
-        // first leaves a language that never speaks again. The check that enforces that went red on the first
-        // version of this function, which is the check doing its job.
-        // WHAT THE DEVICE SAID, AND WHAT THE LIST HELD FOR IT, IN ONE LINE (2026-12-26). Run 51916849636 came back
-        // "seeded 70 ... enabled 0": the list was there, the seed ran, and nothing was turned on. Two different
-        // bugs look exactly like that from outside - the device's own languages came back empty (so nothing was
-        // asked for), or they came back as codes the list has no entry for - and only the data says which. This is
-        // the line that answers it next time instead of another run.
-        val deviceTags = StringBuilder()
-        for (i in 0 until device.size()) { if (i > 0) deviceTags.append(','); deviceTags.append(device[i].toLanguageTag()) }
-        val perCode = StringBuilder()
-        for (iso in wanted) {
-            val held = synchronized(languages) { languages.count { it.iso3.equals(iso, true) } }
-            val off = synchronized(languages) { languages.count { it.iso3.equals(iso, true) && it.disabled } }
-            if (perCode.isNotEmpty()) perCode.append(' ')
-            perCode.append(iso).append(':').append(held).append('/').append(off)
-        }
-        EasyVoiceLogger.info(EasyVoiceLogger.TAG, "seed: device=[" + deviceTags + "] wanted=[" +
-            wanted.joinToString(",") + "] code:held/off=[" + perCode + "]")
-        var enabled = 0
-        for (iso in wanted) {
-            val wasOff = synchronized(languages) { languages.any { it.iso3.equals(iso, true) && it.disabled } }
-            if (!wasOff) continue
-            setLanguageOn(iso)
-            enabled++
-        }
-        // THE CHOICE IS WRITTEN AS THE FLAGS rebuildFromScan READS BACK (2026-12-26). Enabling in memory alone is
-        // not enough: a rebuild replaces every entry with `storedDisabled ?: true`, so a language this phone needs
-        // can be cleared again by the next scan and the marker then stops the seed from ever restoring it. Writing
-        // the flag is how the app remembers a choice everywhere else.
-        val keepOn = synchronized(languages) { languages.filter { e -> wanted.contains(e.iso3.lowercase()) && !e.disabled }.map { it.iso3 } }
-        if (keepOn.isNotEmpty()) write(ctx) { ed -> for (iso in keepOn) ed[booleanPreferencesKey(iso + "_disabled")] = false }
-        // THE MARK, BEFORE THE LIST: written even when nothing was enabled (the phone speaks a language the scan
-        // does not list), because the decision has been made either way and a second attempt would only repeat it.
-        write(ctx) { it[booleanPreferencesKey(SEEDED_KEY)] = true }
-        if (enabled > 0) persistLanguages(ctx)
-        return enabled
-    }
-
     @JvmStatic
     fun ensureList(ctx: Context, modeInt: Int) {
         val inputs = ListInputs(
@@ -897,6 +803,23 @@ object LangStore {
         val builtIso3 = HashSet<String>()
         val firstByIso3 = HashMap<String, LangEntry>()
         val out = ArrayList<LangEntry>()
+        // ONE DECISION, MADE WHERE THE LIST IS MADE (2026-12-26). A phone that has never been set up used to get a
+        // list with EVERY entry cleared - the owner's 2026-11-04 default - and a separate "seed" then tried to
+        // rescue it afterwards. It never could: six runs showed the seed deciding correctly and the list it acted on
+        // not being the list a client was answered from, because two things were deciding at two moments. So the
+        // decision is here, in the pass that builds the list, and there is no window in which the list is wrong.
+        // "NOBODY HAS EVER DECIDED" CANNOT BE READ OFF THE LIST (rebuildFromScan writes a flag for every language it
+        // builds, so a phone that made no choice looks exactly like one whose owner ticked everything off), so the
+        // mark below records the DECISION. Written in the same edit as the flags it decided.
+        val neverConfigured = settings[booleanPreferencesKey(SEEDED_KEY)] != true
+        val deviceLangs = HashSet<String>()
+        if (neverConfigured) {
+            val dl = android.os.LocaleList.getDefault()
+            for (i in 0 until dl.size()) {
+                val iso = EngineFinder.iso3Of(dl[i]).lowercase()
+                if (iso.isNotEmpty() && iso != "zxx") deviceLangs.add(iso)
+            }
+        }
         // The "_disabled" flag of every language built here whose stored flag is
         // missing or was just changed, written below (see the end of this function).
         val flagsToWrite = LinkedHashMap<String, Boolean>()
@@ -930,7 +853,13 @@ object LangStore {
                 // this same state on demand.
                 val storedDisabled = settings[booleanPreferencesKey(iso3 + "_disabled")]
                 entry.disabled = storedDisabled ?: true
-                if (entry.disabled && required.contains(iso3)) entry.disabled = false
+                // WHAT STARTS ON, IN ONE PLACE: what the reading mode requires, and - on a phone that has never been
+                // set up - the device's own languages, which are the only choice such a phone has made and the only
+                // way a client that binds before any screen opens gets served. The second half runs ONCE per phone
+                // (the mark below is written with the flags), so a person who later turns every language off keeps
+                // them off and nothing is resurrected.
+                if (entry.disabled && (required.contains(iso3) ||
+                        (neverConfigured && deviceLangs.contains(iso3.lowercase())))) entry.disabled = false
                 if (storedDisabled != entry.disabled) flagsToWrite[iso3] = entry.disabled
                 entry.enginePkgs.add(pkg)
                 val stored = settings[stringPreferencesKey(iso3)] ?: ""
@@ -963,27 +892,11 @@ object LangStore {
         // user cleared them in Add language. Now the flags this rebuild decided are
         // the ones written, for each language whose stored flag was missing or
         // changed; a flag the user set is read back as it is and never rewritten.
-        if (flagsToWrite.isNotEmpty()) write(ctx) { editor ->
+        // THE FLAGS AND THE MARK IN ONE EDIT: one decision, one write, so there is never a moment where the list is
+        // right and the record of the decision is missing (or the other way round).
+        if (flagsToWrite.isNotEmpty() || neverConfigured) write(ctx) { editor ->
             for ((iso3, disabled) in flagsToWrite) editor[booleanPreferencesKey(iso3 + "_disabled")] = disabled
-        }
-        // WHO REBUILT THE LIST, AND WHAT IT DID TO THE PHONE'S OWN LANGUAGE (2026-12-26). Run 51918838233 enabled eng
-        // at the seed, and five seconds later the entry was off with nothing in the log saying who turned it off. A
-        // rebuild replaces every entry from `storedDisabled ?: true`, so it is the only silent writer of "off" there
-        // is; this line names it, with its inputs and the state it left the device's languages in.
-        run {
-            val dev = HashSet<String>()
-            val dl = android.os.LocaleList.getDefault()
-            for (i in 0 until dl.size()) dev.add(EngineFinder.iso3Of(dl[i]).lowercase())
-            val devState = StringBuilder()
-            for (code in dev) {
-                val held = out.count { it.iso3.equals(code, true) }
-                val on = out.count { it.iso3.equals(code, true) && !it.disabled }
-                if (devState.isNotEmpty()) devState.append(' ')
-                devState.append(code).append(':').append(held).append('/').append(on)
-            }
-            EasyVoiceLogger.info(EasyVoiceLogger.TAG, "rebuild: voices " + voices.size + ", mode " + modeInt +
-                ", required " + required + ", enabled " + out.count { !it.disabled } + " of " + out.size +
-                ", device held/on [" + devState + "]")
+            if (neverConfigured) editor[booleanPreferencesKey(SEEDED_KEY)] = true
         }
         return out
     }

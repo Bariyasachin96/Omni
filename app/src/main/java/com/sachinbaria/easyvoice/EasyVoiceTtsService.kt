@@ -3274,10 +3274,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     private fun loadLanguage(langCode: String?, countryCode: String?, variantName: String?, needEngine: Boolean,
                              stale: (() -> Boolean)? = null): Int? {
         awaitEngineStarting(langCode)
-        // A CLIENT ASKS THIS BEFORE IT DECIDES TO SPEAK (2026-12-26): answering "not supported" here is how a
-        // client is lost before any synthesis happens, so the seed is asked at this entry too - outside the
-        // service monitor, and cheap once its marker is written.
-        seedLanguagesOnce()
         return synchronized(this) {
             if (stale != null && stale()) return@synchronized null
             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onLoadLanguage: " + langCode + " " + countryCode + " " + variantName }
@@ -3297,8 +3293,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // the multilingual branch still refusing. The answer is the same question wherever it is asked, so it
             // is answered once. A language nothing can actually speak still fails later, at speak time, with a
             // reason that is real. Nothing is loaded here either: there is nothing in an empty list to load, and
-            // the seed (seedLanguagesOnce, asked here and from reloadLanguagesIfMissing) fills it as soon as the
-            // scan is applied.
+            // the rebuild fills it as soon as the scan is applied.
             if (!ownClient && synchronized(LangStore.languages) { LangStore.languages.isEmpty() })
                 return@synchronized TextToSpeech.LANG_AVAILABLE
             // WHAT THE LIST HOLDS WHEN THE ANSWER IS NO (2026-12-26). Two things can make plan.available false
@@ -3385,10 +3380,6 @@ class EasyVoiceTtsService : TextToSpeechService() {
     override fun onGetVoices(): MutableList<Voice> {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onGetVoices" }
         if (calledFromOwnClient("onGetVoices")) return mutableListOf()
-        // A CLIENT THAT ENUMERATES BEFORE IT SPEAKS (2026-12-26): the list below comes from
-        // LangStore.availableLanguages(), and a phone whose every language is cleared answers with nothing, so the
-        // client gives up before synthesis is ever asked for. Same question, asked at the third entry a client has.
-        seedLanguagesOnce()
         // Built once per language-list version (owner, 2026-10-01): a screen
         // reader's every setLanguage asks for the whole list, and it was rebuilt
         // -- one Voice and one Locale per language -- each time. The names come
@@ -4405,60 +4396,11 @@ class EasyVoiceTtsService : TextToSpeechService() {
     // deadlock, and speech would stop with no error at all. AutoTTS has no such
     // hazard: its P() holds only the list monitor and e0() re-enters the same
     // one.
-    // THE SEED, CALLABLE FROM EVERY ENTRY A CLIENT CAN REACH (2026-12-26). It sat behind three guards in a row and
-    // each one asked "is there work to do" instead of "has anyone ever decided": the list is empty (it is not, a
-    // scan fills it), no language_0 key (an internal persist writes one), the list is missing (it is not, the scan
-    // filled it 38 s before the client spoke - run 51912827366). The marker makes the question cheap, so it is
-    // asked from both entries a client has: onSynthesizeText through reloadLanguagesIfMissing, and onLoadLanguage
-    // through loadLanguage, which is what a client calls BEFORE it decides to speak at all.
-    private fun seedLanguagesOnce(): Int {
-        return try {
-            val enabled = LangStore.seedIfNeverConfigured(applicationContext, modeInt,
-                LangStore.prefs(applicationContext))
-            val seeded = synchronized(LangStore.languages) { LangStore.languages.size }
-            // ONLY WHEN THE SEED DECIDED (-1 = already seeded, or no scan yet). "list N", NOT "seeded N": the size
-            // is what the list holds, not what the seed did, and the old wording read as work done when the seed
-            // had enabled nothing (run 51916849636).
-            if (enabled >= 0) EasyVoiceLogger.info(EasyVoiceLogger.TAG,
-                "no language list on this phone yet: list " + seeded + " from the engine scan, enabled " +
-                enabled + " of them, so a client is served before the app has ever been opened")
-            enabled
-        } catch (ex: Throwable) {
-            EasyVoiceLogger.error(EasyVoiceLogger.TAG, "seeding the language list: " + ex.toString())
-            0
-        }
-    }
-
     private fun reloadLanguagesIfMissing() {
-        // THE SEED RUNS BEFORE "IS ANYTHING MISSING" (2026-12-26). It used to sit after that test, and the test is
-        // false on the one path the seed exists for: EngineFinder builds the list the moment a scan lands, so by
-        // the time a client speaks nothing is "missing" and the seed was never called. Run 51912827366 on API 36
-        // says exactly that - "language eng is not available: list 70, entries for it 1, of them enabled 0, mode 3",
-        // 38 s after "Scan finished: 70 languages", with no "seeded" line in the log at all.
-        // It is cheap where it matters: after its marker is written it is one prefs read per utterance, and on a
-        // phone a person has set up it returns before it touches anything.
-        // AN ENGINE THAT WAS INSTALLED AND CHOSEN BEFORE ITS UI EVER OPENED MUST STILL SPEAK (2026-12-26).
-        // LangStore.languages is written by the app's own SCREENS: the engine scan fills EngineFinder's lists
-        // and nothing else. So a phone that installs Easy Voice, picks it in the system's TTS settings and
-        // never opens the app had an EMPTY language list, and every client utterance ended at the language
-        // check with "Languge is not supported" - silence with an error attached, for every new user. Found by
-        // the emulator harness on API 36 (run 51907716481), where no screen is ever opened: the scan finished
-        // with 70 languages 1.5 s before the client's utterance, and the engine still refused it.
-        // ONCE PER PHONE, BY ITS OWN MARK. "The list is empty" was the first rule and it was wrong twice over:
-        // EngineFinder fills the list the moment a scan lands, and a list whose every entry is CLEARED is empty in
-        // effect - rebuildFromScan starts them that way - so the test was false exactly where the seed was needed.
-        // The seed now decides for itself from a marker it writes and nothing else writes, so a person's own
-        // choices are never touched and nothing is resurrected on a later start (see LangStore.seedIfNeverConfigured).
-        // THE SEEDED LIST IS THE LIST TO SERVE, WHETHER OR NOT IT ENABLED ANYTHING (2026-12-26). Run 51917971767:
-        // the seed found eng already on ("code:held/off=[eng:1/0]", enabled 0), returned, and the reload below
-        // replaced the list with the stored one - whose flags had not been written yet - and 3 s later the entry
-        // was off again. -1 means the seed did not decide, and only then is a reload the right thing.
-        if (seedLanguagesOnce() >= 0) {
-            pushLanguageSets()
-            languagesLoaded = true
-            return
-        }
-
+        // A PHONE THAT HAS NEVER BEEN SET UP IS SERVED BY THE REBUILD, NOT BY A SEED (2026-12-26). The list a scan
+        // builds carries the device's own languages from the first pass (LangStore.rebuildFromScan), so by the time
+        // a client speaks there is nothing to rescue: the list that was built is the list it is answered from.
+        // What is left here is only the old job - a list that is missing at the point of use gets loaded.
         val missing = synchronized(LangStore.languages) {
             !languagesLoaded || LangStore.languages.isEmpty()
         }
