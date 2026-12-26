@@ -381,6 +381,13 @@ class PiperSpeakTest {
     fun t4c_aFileClientIsServedByAnInAppVoice() {
         awaitTheEngineScan()
         installVoice()
+        // THE ROWS DO NOT APPEAR BY THEMSELVES (2026-12-27, run #76/#77: "the app's own Piper engine has no voice row
+        // after t2 installed one"). PiperVoices.installed() caches its list in a flow the first time anything reads
+        // it, and only the app's own downloader, its delete path and adoptSherpaVoices refresh that cache - a test
+        // that writes the files itself writes past the cache, so rows() stayed empty and, worse, InAppVoices.hasVoices
+        // would have answered false and the service would have refused the language. refreshInstalled is that refresh,
+        // made callable for exactly this: a voice written outside the downloader.
+        PiperVoices.refreshInstalled(ctx)
         val row = InAppVoices.rows(ctx).firstOrNull { it.pkg == PiperVoices.ENGINE && it.locale.toString().isNotEmpty() }
         if (row == null) {
             assertTrue("the app's own Piper engine has no voice row after t2 installed one, so this test cannot " +
@@ -601,15 +608,17 @@ class PiperSpeakTest {
         }
     }
 
-    // ARE THE ENGINE'S BYTES USABLE BEFORE IT SAYS DONE (2026-12-27, main's ask). t7 says how long the engine takes
-    // to hand back a whole file. This asks the question that decides option C: while the engine is still writing, is
-    // what is already on disk real audio at a rate we can forward at? AOSP's FileSynthesisCallback writes the fmt
-    // chunk - format, channels, rate, bits - when the synthesis starts and only patches the two sizes when it ends,
-    // so if the file grows while it runs, the sound from the data offset is streamable and the sizes are not needed.
+    // IS THE ENGINE'S FILE READABLE BEFORE IT SAYS DONE - RECORDED, NOT REQUIRED (2026-12-27, main's ruling). t7 says
+    // how long the engine takes to hand back a whole file; this asks whether any of it can be read while it is being
+    // written, which is what option C would need to forward bytes as they arrive.
     //
-    // IT IS A REAL RISK, NOT A FORMALITY: an engine is free to buffer the whole utterance and write once, in which
-    // case the file stays empty until done() and the hypothesis is dead. This test says which happened, in numbers,
-    // rather than leaving the next person to assume the good case.
+    // IT WAS A REQUIREMENT FOR ONE HOUR AND IT WAS WRONG (runs #76 and #77): on API 36 this engine buffers the whole
+    // utterance and writes once, so the file was already the full 574,844 bytes the first time a 10 ms poll saw it
+    // past its header - and in the next run it was not there at all until done(). A requirement the platform cannot
+    // meet is not a standard, it is a permanent red that teaches people to ignore the colour, which is the same
+    // reasoning the owner used for the started criterion at 03:54. So streamability is an OBSERVATION, with its
+    // numbers, and it changes if the engine changes; what is REQUIRED is the thing that matters for a file client:
+    // at done() the file is complete and carries real sound at a usable rate.
     @Test
     fun t8_areTheEnginesBytesUsableBeforeItSaysDone() {
         awaitTheEngineScan()
@@ -676,21 +685,32 @@ class PiperSpeakTest {
                 " ch, " + (mid?.bits ?: 0) + " bit)" +
                 ", done at " + doneAt + " ms (" + describeFile(whole?.bytes ?: -1L) + ")")
             assertTrue("the engine reported no error and no done, so nothing here can be read", run.done && run.errorCode == null)
-            assertNotNull("the file stayed at or under its header until the engine said done: this engine buffers " +
-                "the whole utterance and writes once, so its bytes are NOT streamable and option C would wait for " +
-                "the whole file", first)
-            assertTrue("the file did not grow between the first byte and the end (" + describeFile(first?.bytes ?: -1L) +
-                " then " + describeFile(whole?.bytes ?: -1L) + ")", (whole?.bytes ?: 0L) > (first?.bytes ?: 0L))
+            // THE OBSERVATION, with its numbers, recorded whether it holds or not.
             val m = mid
-            if (m == null) {
-                assertTrue("no sample could be read while the engine was still writing (the file did not pass " +
-                    describeFile(40_044L) + " before done)", false)
+            val streamable = m != null && m.rms > 1.0 && m.rate in 8_000..48_000 && m.channels in 1..2 && m.bits == 16 &&
+                (whole?.bytes ?: 0L) > (first?.bytes ?: 0L)
+            results.put("tail_streamable", if (streamable) "yes" else "no")
+            results.put("tail_first_bytes", describeFile(first?.bytes ?: -1L))
+            results.put("tail_mid_rms", (m?.rms ?: -1.0).toString())
+            note("tail streamability: " + (if (streamable) "YES - readable before done" else "NO - nothing usable " +
+                "before done (the engine buffers the utterance and writes once on this image)") +
+                "; first sighting " + describeFile(first?.bytes ?: -1L) + " at " + firstAt + " ms, mid sample " +
+                describeFile(m?.bytes ?: -1L) + " at " + midAt + " ms" +
+                (if (m == null) "" else " (rms " + m.rms + ", " + m.rate + " Hz, " + m.channels + " ch, " + m.bits + " bit)") +
+                ", whole file " + describeFile(whole?.bytes ?: -1L) + " at done " + doneAt + " ms")
+            // WHAT IS REQUIRED: at done() the client's file is complete and carries real sound at a usable rate.
+            val w = whole
+            if (w == null) {
+                assertTrue("the file could not be read at all after done, so a file client would have been given " +
+                    "nothing", false)
                 return
             }
-            assertTrue("the header read before done names no usable format (" + m.rate + " Hz, " + m.channels +
-                " ch, " + m.bits + " bit)", m.rate in 8_000..48_000 && m.channels in 1..2 && m.bits == 16)
-            assertTrue("the bytes on disk before done are silence (rms " + m.rms + " over " +
-                describeFile(m.bytes) + "): streamable, but there is nothing to forward yet", m.rms > 1.0)
+            assertTrue("the file at done is no bigger than its header (" + describeFile(w.bytes) + ")",
+                w.bytes > 44)
+            assertTrue("the file at done carries no sound (rms " + w.rms + " over " + describeFile(w.bytes) + ")",
+                w.rms > 1.0)
+            assertTrue("the file at done names no usable format (" + w.rate + " Hz, " + w.channels + " ch, " +
+                w.bits + " bit)", w.rate in 8_000..48_000 && w.channels in 1..2 && w.bits == 16)
         } finally {
             stop.set(true)
             try { tts.shutdown() } catch (_: Throwable) {}

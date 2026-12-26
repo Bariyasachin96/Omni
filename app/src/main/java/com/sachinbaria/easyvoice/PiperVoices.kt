@@ -299,6 +299,13 @@ object PiperVoices {
         installedFlow.value?.let { return it }
         return readInstalled(ctx).also { installedFlow.value = it }
     }
+    // A VOICE CAN BE WRITTEN OUTSIDE THE DOWNLOADER, AND THEN THIS LIST HAS TO BE TOLD (2026-12-27). installed() caches
+    // its answer in a flow for the life of the process, and only the downloader, the delete path and adoptSherpaVoices
+    // refresh it - so a voice written by any other route (the adopt path is the production example, a test that
+    // installs one by writing its files is the other) stays invisible: rows() returns nothing and InAppVoices.hasVoices
+    // answers false, which makes the app refuse a language it can speak. This is that refresh, public, and it changes
+    // nothing unless someone calls it.
+    @JvmStatic fun refreshInstalled(ctx: Context) { changed(ctx) }
 
     private fun readInstalled(ctx: Context): List<Voice> {
         val out = ArrayList<Voice>()
