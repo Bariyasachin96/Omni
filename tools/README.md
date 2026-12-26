@@ -80,7 +80,7 @@ against **API 24's** `android.jar`. Its classpath is written by Gradle
     tools/verify/segmenter/run.sh        # ~1 min,  163,296 cases
     tools/verify/scriptfamily/run.sh     # ~3 min,  15 language sets x 1,114,112 code points
     tools/verify/normalizer/run.sh       # ~10 s,   1,114,112 code points, 1,062 mappings
-    tools/verify/langcodes/run.sh        # ~5 s,    283 CLD2 language codes
+    tools/verify/langcodes/run.sh        # ~10 s,   283 CLD2 codes: our IsoCodes.kt against AutoTTS's own c3.e
     tools/verify/speechtext/run.sh [cases.tsv]  # ~15 s, what Hindi and English SOUND like through Piper:
                                          #   the app's chunks phonemised by eSpeak NG at the APK's commit, before
                                          #   and after PiperText.prepare (abbreviations, dates, the rupee sign,

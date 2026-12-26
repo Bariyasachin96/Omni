@@ -1,0 +1,14 @@
+# WHAT THIS HARNESS COMPARES AGAINST, AND WHERE IT IS PINNED.
+#
+# THE REFERENCE. AutoTTS 5.7.7.18 (autotts_reference/AutoTTS_5.7.7.18.apk), its
+# decompiled Java (CFR 0.152) checked in beside the APK. c3/e.java is the tables and
+# c3.e.c this harness transcribes into ref/AutoTtsCodes.java; c3/n.java is pinned
+# too because the harness states a fact about its n.n that pin.py re-checks.
+1b8245991bb7ad9f67e20cc961e2cbb524068dbc3787768d1711fa3f73c62755  autotts_reference/decompiled_java/c3/e.java
+71c0fb4154ce6f75e38a0a7dabc628fbdf43e0fee9302e6dc1753f0b4ae90ae2  autotts_reference/decompiled_java/c3/n.java
+#
+# THE SWEEP. CLD2 b56fa78a2fe44ac2851bae5bf4f4693a0644da7b (CLD2Owners/cld2,
+# 2015-08-20), internal/generated_language.cc kLanguageToCode, as codes.txt records
+# in its own header. The clone is gitignored; this list is the copy that is checked
+# in, and pin.py re-derives it from the clone whenever the clone is on the box.
+d06574fa0c2c4123496b7673aa89afd9f6d00c70048cda711f75b638e8c8abe3  tools/verify/langcodes/codes.txt

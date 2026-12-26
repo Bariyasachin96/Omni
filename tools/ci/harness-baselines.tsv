@@ -90,12 +90,16 @@ fuzzcore	detected	down	588226	ci-health	records the core detected a span in	a fa
 fuzzcore	broken	up	0	ci-health	answers that broke the harness's whole-answer check	nothing - a broken answer is red at any number
 fuzzcore	utf8	up	0	ci-health	strings handed to NewStringUTF that were not Modified UTF-8	nothing - red at any number, and EV_NEG=utf is what keeps this figure honest
 fuzzcore	slow	up	0	ci-health	calls over 250 ms	nothing - a call that slow is red at any number
-# langcodes, measured on this tree 2026-12-25 (its own codes.txt: 283 CLD2 language codes). codes and benign are coverage: a
-# fall means it swept less of CLD2 than it claims, or that fewer codes are refused than the tables say. real is quality and is
-# red at any number; EV_NEG=mirror moves real alone (179) and leaves codes and benign where they are.
+# langcodes, re-measured on this tree 2026-12-26 (its own codes.txt: 283 CLD2 language codes) after the harness
+# stopped comparing a Java mirror of the deleted C++ and started comparing the REAL IsoCodes.kt against AutoTTS's own
+# decompiled c3/e.java. The reference is now AutoTTS's tables rather than ours, which is why benign moved 103 -> 120: a
+# table that is not ours refuses the codes only ours knows. codes, benign and declared are coverage and a fall in any of
+# them means the harness walks less than it claims; real is quality and is red at any number, and EV_NEG=aa moves real
+# alone (1, naming 'aa') while EV_NEG=map moves declared alone (4, naming 'no' STALE) - both were run.
 langcodes	codes	down	283	ci-health	CLD2 language codes swept from its own codes.txt	a fall means the sweep lost codes, which is a smaller check wearing the same name
-langcodes	benign	down	103	ci-health	codes c3.e.c cannot map, which our side must also refuse	a fall means fewer codes are refused, which is a change to what the tables say
-langcodes	real	up	0	ci-health	codes where the two routes disagree	nothing - a disagreement is red at any number, and EV_NEG=mirror is what keeps this figure honest
+langcodes	benign	down	120	ci-health	codes c3.e.c refuses and our toIso3 refuses too	a fall means fewer codes are refused, which is a change to what the tables say
+langcodes	declared	exact	5	ci-health	departures declared in declared.tsv, each naming the owner decision that made it	a change means a declared departure appeared or went stale, and both are red
+langcodes	real	up	0	ci-health	codes where the two sides disagree with nothing declaring it	nothing - a disagreement is red at any number, and EV_NEG=aa is what keeps this figure honest
 # langstore, measured on this tree 2026-12-25 (its own default: 9200000 cases over 200000 utterances). cases, utterances,
 # idxchecks and apputts are coverage: a fall in any of them is this harness walking less than it claims. differ, idxdiffer,
 # appdiffer and offsends are quality and are red at any number. EV_NEG=noinvalidate moves differ to 6 and idxdiffer to 293577

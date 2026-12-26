@@ -1,0 +1,14 @@
+# THE DIFFERENCES THAT ARE OURS ON PURPOSE, AND WHERE THE DECISION IS WRITTEN.
+#
+# A row here is a difference this harness will NOT fail on: our answer for the
+# code, the reference's answer, and the decision that made them differ. Every row
+# must still be TRUE -- if the two sides stop differing that way, the row is
+# STALE and the run fails, so the list cannot outlive the code it explains or
+# quietly grow into a place to hide a regression.
+#
+# code	c3.e.c	IsoCodes.toIso3	where the departure is recorded
+no	nor	nob	IsoCodes.kt: toIso3Map["no"] = "nob" (owner 2026-11-06; CLAUDE.md, NORWEGIAN FILIPINO AND JAVANESE REACH THEIR OWN VOICE)
+tl	tgl	fil	IsoCodes.kt: toIso3Map["tl"] = "fil" (same entry)
+jw	-	jav	IsoCodes.kt: toIso3Map["jw"] = "jav" (same entry; c3.e.c refuses jw, and the voices spell it jav)
+lif	-	lif	IsoCodes.kt: the UnicodeTables.SCRIPT_LANGUAGES loop (owner 2026-10-16; CLAUDE.md, EVERY SCRIPT IN USE TODAY)
+new	-	new	IsoCodes.kt: the UnicodeTables.SCRIPT_LANGUAGES loop (same entry)

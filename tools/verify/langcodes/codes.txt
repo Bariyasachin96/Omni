@@ -1,9 +1,14 @@
 # Every language code CLD2's FULL build can return.
 #
-# Lifted from cld2_src/internal/generated_language.cc -- kLanguageToCode, the
-# table CLD2::LanguageCode() indexes -- with the empty entries and the
-# duplicates removed. It is checked in rather than read from the clone because
-# cld2_src is a CI git clone and is not in this repository; regenerate with
+# THE SWEEP'S PIN. Taken from CLD2 commit b56fa78a2fe44ac2851bae5bf4f4693a0644da7b
+# (CLD2Owners/cld2, 2015-08-20), internal/generated_language.cc, kLanguageToCode --
+# the table CLD2::LanguageCode() indexes -- with the empty entries and the
+# duplicates removed. cld2_src itself is gitignored (the build never checks it in;
+# tools/ci/clone-cld2.sh puts it there), so the list is checked in and its sha256
+# is pinned in reference.sha256. When the clone IS on the box, pin.py re-derives
+# the list from it and fails if the two differ.
+#
+# Regenerate with:
 #
 #     python3 - <<'EOF'
 #     import re
