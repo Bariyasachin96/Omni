@@ -1,0 +1,12 @@
+# THE CORE'S SCRIPT_FIXED_LANG[19], RECORDED WHILE THE CORE STILL EXISTS (2026-12-26)
+#
+# slot 7 + i is the language a span of script i gets when CLD2 has no language for that
+# script. This is the C++ table, copied out of app/src/main/cpp/tts_engine_core.cpp at
+# commit 039cf002 (line 2547 there) so the check below can keep asking the same question
+# after the file is gone: the Kotlin FixedSlots.SCRIPT_FIXED_LANG must equal what the
+# core answered, and a frozen copy is the only witness that outlives the core.
+#
+# It is not regenerable. tools/unicode/emit_fixed_slots.py generated FixedSlots.kt FROM
+# the core, so once the core is deleted the Kotlin table is the only copy in the tree and
+# this file is the only record of what it was generated to match. Edit neither.
+el hy iw ka pa gu or ta te kn ml si th lo bo my km am ko

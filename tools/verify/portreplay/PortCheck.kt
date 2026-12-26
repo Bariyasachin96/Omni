@@ -463,12 +463,22 @@ fun main(args: Array<String>) {
         println("FAIL  %-20s ev.root is not set, so the tables cannot be checked against the sources".format("fixedSlots"))
     } else {
         try {
-            val core = File(root, "app/src/main/cpp/tts_engine_core.cpp").readText()
+            // THE CORE'S TABLE IS READ FROM A RECORDING, NOT FROM THE CORE (2026-12-26). This check asks
+            // whether the port's fixed-slot tables equal what the C++ said, and the C++ is about to be
+            // deleted - so the 19 entries were copied out of tts_engine_core.cpp:2547 while it still
+            // existed, into fixed-slots.recorded beside this file, with the commit it came from. Reading
+            // the Kotlin table and calling it the source of truth would check nothing; reading a frozen
+            // copy of the core's table still catches the port drifting from what the core answered.
+            // unicode_tables.h is read live because that file stays: it is generated data, not code.
             val header = File(root, "app/src/main/cpp/unicode_tables.h").readText()
-            val wantScript = Regex("SCRIPT_FIXED_LANG\\[19\\]\\s*=\\s*\\{(.*?)\\};", RegexOption.DOT_MATCHES_ALL)
-                .find(core)?.groupValues?.get(1)
-                ?.let { Regex("\"([^\"]*)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
-                ?: throw IllegalStateException("SCRIPT_FIXED_LANG is not in tts_engine_core.cpp any more")
+            val recorded = File(root, "tools/verify/portreplay/fixed-slots.recorded").readText()
+            val wantScript = recorded.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .lastOrNull()
+                ?.split(Regex("\\s+"))
+                ?.filter { it.isNotEmpty() }
+                ?: throw IllegalStateException("no SCRIPT_FIXED_LANG row in tools/verify/portreplay/fixed-slots.recorded")
             val first = Regex("#define\\s+EV_FIXED_SLOT_FIRST\\s+(\\d+)").find(header)?.groupValues?.get(1)?.toInt()
                 ?: throw IllegalStateException("EV_FIXED_SLOT_FIRST is not in unicode_tables.h")
             val count = Regex("#define\\s+EV_FIXED_SLOT_COUNT\\s+(\\d+)").find(header)?.groupValues?.get(1)?.toInt()
