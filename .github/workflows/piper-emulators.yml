@@ -204,53 +204,56 @@ jobs:
         if: failure()
         run: bash tools/ci/why-failed.sh || true
 
+  # WHICH API LEVELS THIS RUN ASKS FOR, IN ONE PLACE (2026-12-26). A job-level `if:` cannot
+  # read `matrix` -- GitHub rejects the whole workflow with "Unrecognized named-value:
+  # 'matrix'", which is how the first version of the one-level dispatch failed to parse --
+  # so the list itself is built here and handed to the speak job as its matrix. The list
+  # used to be inline; it lives here now because two copies of it is how one of them gets
+  # out of step, and this job is also the only place that knows what a blank dispatch means.
+  levels:
+    name: Which API levels this run asks for
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - name: Pick the levels
+        id: pick
+        run: |
+          # THE OLDEST FIRST: EVERY API level from the app's own minSdk to the newest
+          # that has an x86_64 google_apis system image -- 24 through 36, except 27,
+          # which Google publishes no x86_64 image for at all (checked against its own
+          # sys-img repository index). 24 is the floor because that is minSdk; nothing
+          # below it can install the app.
+          #
+          # 37 (ANDROID 17) IS NOT HERE BECAUSE IT DOES NOT EXIST YET, checked on
+          # 2026-12-22 the same way 27 was: dl.google.com's sys-img indexes (google_apis
+          # sys-img2-1/2/3, google_apis_playstore sys-img2-3, and the AOSP android
+          # index) all end at android-36, with zero entries for system-images;android-37
+          # on any tag or ABI. The app compiles and targets 37 already -- what is missing
+          # is an emulator image to run it on. Add the row here the day one appears.
+          # ONE LINE, because $GITHUB_OUTPUT takes a single line per key unless the value
+          # uses the heredoc delimiter form, and a matrix that silently arrives truncated
+          # would be a shorter matrix reported as the whole one.
+          ALL='{"include":[{"api":24,"profile":"pixel_2"},{"api":25,"profile":"pixel_2"},{"api":26,"profile":"pixel_2"},{"api":28,"profile":"pixel_2"},{"api":29,"profile":"pixel_2"},{"api":30,"profile":"pixel_2"},{"api":31,"profile":"pixel_6"},{"api":32,"profile":"pixel_6"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_6"},{"api":35,"profile":"pixel_6"},{"api":36,"profile":"pixel_6"}]}'
+          one='${{ github.event.inputs.api }}'
+          if [ -z "$one" ]; then
+            printf 'matrix=%s\n' "$ALL" >> "$GITHUB_OUTPUT"
+            echo "the whole matrix: twelve API levels"
+          else
+            profile=pixel_2; [ "$one" -ge 31 ] 2>/dev/null && profile=pixel_6
+            printf 'matrix={"include":[{"api":%s,"profile":"%s"}]}\n' "$one" "$profile" >> "$GITHUB_OUTPUT"
+            echo "one API level, as asked: $one ($profile)"
+          fi
+
   speak:
     name: API ${{ matrix.api }} -- Piper speaks
-    needs: build
-    # The one-level dispatch: format() makes both sides strings, so 36 and "36" match.
-    if: ${{ github.event.inputs.api == '' || github.event.inputs.api == null || format(github.event.inputs.api) == format(matrix.api) }}
+    needs: [build, levels]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      matrix:
-        # THE OLDEST FIRST: EVERY API level from the app's own minSdk to the newest
-        # that has an x86_64 google_apis system image -- 24 through 36, except 27,
-        # which Google publishes no x86_64 image for at all (checked against its own
-        # sys-img repository index). 24 is the floor because that is minSdk; nothing
-        # below it can install the app.
-        #
-        # 37 (ANDROID 17) IS NOT HERE BECAUSE IT DOES NOT EXIST YET, checked on
-        # 2026-12-22 the same way 27 was: dl.google.com's sys-img indexes (google_apis
-        # sys-img2-1/2/3, google_apis_playstore sys-img2-3, and the AOSP android
-        # index) all end at android-36, with zero entries for system-images;android-37
-        # on any tag or ABI. The app compiles and targets 37 already -- what is missing
-        # is an emulator image to run it on. Add the row here the day one appears.
-        include:
-          - api: 24
-            profile: pixel_2
-          - api: 25
-            profile: pixel_2
-          - api: 26
-            profile: pixel_2
-          - api: 28
-            profile: pixel_2
-          - api: 29
-            profile: pixel_2
-          - api: 30
-            profile: pixel_2
-          - api: 31
-            profile: pixel_6
-          - api: 32
-            profile: pixel_6
-          - api: 33
-            profile: pixel_6
-          - api: 34
-            profile: pixel_6
-          - api: 35
-            profile: pixel_6
-          - api: 36
-            profile: pixel_6
+      matrix: ${{ fromJSON(needs.levels.outputs.matrix) }}
     steps:
       # THE JOB RUNS A SCRIPT FROM THE REPOSITORY (tools/ci/piper-speak.sh), so the
       # repository has to be here. Run 51109668804 proved the cost of forgetting it:
