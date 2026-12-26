@@ -1,0 +1,17 @@
+# THE REFERENCE, PINNED.  Read by tools/verify/scriptfamily/run.sh before it
+# compares anything: both sha256 lines are checked, and a missing file, a changed
+# file or a re-decompiled APK FAILS the harness. Re-pinning is a deliberate edit
+# to this file, made with the diff in front of you -- never a silent one.
+#
+# What the reference is: AutoTTS's com/vnspeak/autotts/a.java, the script-family
+# table clsCLD2.d falls back to. Two files make it up -- the decompile it is read
+# from, and the transcription the harness compiles (java/ScriptFam.java, whose
+# departures are listed in java/README.md).
+#
+# autotts_reference/decompiled_java/com/vnspeak/autotts/a.java (5.7.7.18) holds
+# the same table; the two files differ only in how CFR named one temporary inside
+# a.f(). Either could be pinned; this one is the newer decompile.
+version=5.7.7.26
+source=autotts_reference/v5.7.7.26/decompiled_java/com/vnspeak/autotts/a.java
+sha256_decompile=62a2f81934a4e0108a772a0e75b6eb5c42e17ed564d68c1fcf855c0730064fe3
+sha256_transcription=089633f1ff1212e77e61a3facf1056fe1d535d2d8ad85aea8e2012bcacc77417

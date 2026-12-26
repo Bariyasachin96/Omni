@@ -13759,6 +13759,19 @@ enabled language — and `n.f` is built from `IsoCodes.toIso2(entry.iso3)` over 
 languages, so it can never contain `"zz"`; `n.n("zz")` is false as well. Every one of the 45
 realistic sets agrees; only a hand-made `{"xx","zz"}` set separates them.
 
+**Re-pointed at the Kotlin port, 2026-12-26 (d341bb53).** The harness used to slice the C++
+core with `make_core_inc.py` and compare that; the core is being deleted, so it now compares
+`Families.familyOf` / `Families.resolve` — `app/src/main/java/com/sachinbaria/easyvoice/Families.kt`
+and the generated table it reads, `FamiliesData.kt` — against the same `a.java`, over the same
+1,114,112 code points and the same two shapes. The reference is compiled from AutoTTS's own
+decompile and is pinned by sha256 in `tools/verify/scriptfamily/reference/PIN`; a missing or
+changed reference FAILS the harness instead of skipping it, and `lift.py` re-lifts the decompile
+each run and requires the transcription to carry its literals. The departures the decisions
+already record are counted, not absorbed, and their unfiltered sizes are pinned in `run.sh`
+(7,986 script rows added, 200 code points where a.java votes and we do not, U+0933). A green
+therefore means the shipped table and the walk over it still equal AutoTTS's answers — it does
+not make `a.java` the authority, which `docs/FAMILY_DECISIONS.md` says it is not.
+
 **`c3.e` (the ISO map) was read line for line against `IsoCodes.kt` in the same pass** — same
 two tables, same `Locale.getISOLanguages()` seeding, same order of the five fix-up passes
 (iso2→terminological, bibliographic→iso2, the heb/ind/yid puts, the Chinese variants, the

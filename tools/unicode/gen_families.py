@@ -11,10 +11,11 @@ Two sweeps make it:
 
   families   ScriptFam.e(cp, null): the family a.java gives the code point,
              primary and members in the order the reference iterates them
-             (tools/verify/family/java/FamDump.java).
+             (tools/verify/scriptfamily/java/Fam.java).
   gates      ScriptFam.e(cp, <every language of one script family>): whether
              that family is enabled decides whether the code point answers at
-             all. Eighteen families, eighteen sweeps (Main.java).
+             all. Eighteen families, eighteen sweeps
+             (tools/verify/scriptfamily/java/Main.java).
 
 Code point to (family, gate mask), compressed into ranges. The Kotlin side then
 does the only thing left to do in code: is the gate open, and which member of the
