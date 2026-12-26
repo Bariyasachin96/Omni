@@ -1781,3 +1781,49 @@ SEVENTEENTH SLICE (2026-12-26): one block in `PiperEngine.kt`, 19 comment lines 
   as the wrong bytes, a compiler that refused, a dictionary that compiled into something else. A test could not tell
   the network from the app with it, and neither could the next person to read the screen. One code per site that can
   fail, and no site invents one.
+
+EIGHTEENTH SLICE (2026-12-26): the palette block in `ComposeTheme.kt`, 90 comment lines out, 13 in, no code line
+touched. It is the most load-bearing comment in the UI and it all moves here:
+- THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17): "Set a pure, pitch-black
+  background across all screens ... use a small, regular-weight light purple font for option labels. For buttons, use
+  a dark purple background with white text."
+- THIS REVERSES THE 2026-09-08 DECISION recorded here, which took lightColorScheme()/darkColorScheme() unmodified and
+  let isSystemInDarkTheme() choose between them. It has to reverse it: a light purple label is a light purple label on
+  black and nothing at all on white, so the request only means one thing if there is ONE scheme. The app is black
+  whatever the phone is set to, exactly as before 2026-09-08, and the two window themes and the bar-icon style go back
+  with it. Do not "restore" the system-following version without the owner asking.
+- THE OWNER'S OTHER INSTRUCTION WAS TO LOOK FOR THIS IN THE LIBRARY FIRST ("pahle to library aur open source se hi
+  hamen pata karna chahie"), so the pinned material3-android-1.4.0 jar was searched rather than the docs:
+  `unzip -l material3-android-1.4.0.jar | grep -iE "amoled|contrast|subheader"` returned NOTHING - 1,367 classes and
+  not one of them. So there is no shipped AMOLED scheme, no contrast-level API and no list-subheader composable in
+  this version; androidx.preference is still View-only at 1.2.1 with no Compose form (checked in Google Maven's own
+  group-index.xml), and adopting it would break INVARIANTS #28, which fails the build on any android.view.*. Nothing
+  to adopt - but the VALUES are all still the library's, and that is what stops this being a hand-picked palette.
+- EVERY COLOUR IS A MATERIAL TONE, READ OUT OF THE JAR'S OWN BYTECODE. PaletteTokens builds each tone with
+  Color(r, g, b), so `javap -c` over the pinned artifact gives the exact values rather than a recalled hex:
+  PaletteTokens.Neutral0 #000000 (the pitch black), Primary80 #D0BCFF (the light purple), Primary40 #6750A4 (the dark
+  purple), Primary100 #FFFFFF (the white). Two of those already sit where they are needed, which is why the override
+  list is six roles rather than fourteen: `primary` in the dark scheme IS Primary80, so the "light purple" the owner
+  asked for is the colour the library was already handing this app for accents, outlined-button labels, sliders,
+  radios and switches - the option labels are simply pointed at it; and Primary40 + Primary100 is Material's own
+  primary/onPrimary pair out of the LIGHT baseline scheme (ColorLightTokens, same javap run), so "dark purple
+  background with white text" is a pairing the library ships and guarantees, not two hexes chosen to look nice.
+- MEASURED, against floors of 4.5 for text and 3.0 for a UI component: body text onSurface #E6E0E9 on black 16.20;
+  option label primary #D0BCFF on black 12.32; description onSurfaceVariant #CAC4D0 on black 12.32; outlined label
+  primary on black 12.32; FILLED BUTTON white on #6750A4 6.44; app bar title white on #6750A4 6.44; button FILL
+  #6750A4 against the page 3.26; control outline outline #938F99 on black 6.63; error text error #F2B8B5 on black
+  12.30; menu text #E6E0E9 on surfaceContainer 12.57. Every one clears, and most by a wide margin - a pure black page
+  is the easiest background in the palette to sit on, which is why this change IMPROVES nearly every ratio the table
+  above it used to record.
+- THE ONE THING THIS RULES OUT: the obvious way to get a dark purple button is to set primary = #6750A4 and let
+  Material's Button default to it. That breaks the OUTLINED button, whose label is also primary: #6750A4 on black is
+  3.26:1, fine for a fill and a FAILURE for text, and ATF's TextContrastCheck would catch it on the next CI run. So
+  primary stays the light purple and the filled button states its own colours through ButtonDefaults.buttonColors -
+  the library's own hook. See EvButton at the bottom of this file.
+- TWO FILLS STILL READ BELOW 3.0 AND BOTH ARE DECORATION: the menu's surfaceContainer (1.29 against the page) and the
+  divider's outlineVariant (2.25). ATF checks TEXT against its background and IMAGES against theirs and has NO check
+  for a fill against the page; the menu carries 12.57:1 text and the divider carries nothing. The menu is in fact
+  better separated than it was - on the old #141218 page that same fill measured about 1.09.
+- DYNAMIC COLOUR IS STILL DELIBERATELY NOT USED. dynamicDarkColorScheme is in 1.4.0 behind @RequiresApi(S) and would
+  derive the palette from the user's wallpaper - the opposite of a stated pitch-black theme - and it would also mean
+  the accessibility job measured whatever the emulator's wallpaper produced instead of what the app ships.

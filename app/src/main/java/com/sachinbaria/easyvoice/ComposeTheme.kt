@@ -51,96 +51,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 
-// THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17).
-//
-//     "Set a pure, pitch-black background across all screens ... use a small,
-//      regular-weight light purple font for option labels. For buttons, use a
-//      dark purple background with white text."
-//
-// THIS REVERSES THE 2026-09-08 DECISION recorded here, which took
-// `lightColorScheme()` / `darkColorScheme()` unmodified and let
-// `isSystemInDarkTheme()` choose between them. It has to reverse it: a light
-// purple label is a light purple label on black and nothing at all on white, so
-// the request only means one thing if there is ONE scheme. The app is therefore
-// black whatever the phone is set to, exactly as it was before 2026-09-08 --
-// and the two window themes and the bar-icon style go back with it. Do not
-// "restore" the system-following version without the owner asking.
-//
-// THE OWNER'S OTHER INSTRUCTION WAS TO LOOK FOR THIS IN THE LIBRARY FIRST
-// ("pahle to library aur open source se hi hamen pata karna chahie"), so the
-// pinned material3-android-1.4.0 jar itself was searched rather than the docs:
-//
-//     unzip -l material3-android-1.4.0.jar | grep -iE "amoled|contrast|subheader"
-//         -> NOTHING. 1,367 classes and not one of them.
-//
-// So there is no shipped AMOLED scheme, no contrast-level API and no
-// list-subheader composable to lean on in this version; `androidx.preference`
-// is still View-only at 1.2.1 with no Compose form (checked in Google Maven's
-// own group-index.xml), and adopting it would break INVARIANTS #28, which fails
-// the build on any `android.view.*`. Nothing to adopt -- but the VALUES below
-// are all still the library's, and that is what stops this being a hand-picked
-// palette.
-//
-// EVERY COLOUR IS A MATERIAL TONE, READ OUT OF THE JAR'S OWN BYTECODE.
-// `PaletteTokens` builds each tone with `Color(r, g, b)`, so `javap -c` over
-// the pinned artifact gives the exact values rather than a recalled hex:
-//
-//     PaletteTokens.Neutral0    #000000   <- the pitch black. It is a TOKEN.
-//     PaletteTokens.Primary80   #D0BCFF   <- the light purple
-//     PaletteTokens.Primary40   #6750A4   <- the dark purple
-//     PaletteTokens.Primary100  #FFFFFF   <- the white
-//
-// and two of those already sit where they are needed, which is why the override
-// list below is six roles rather than fourteen:
-//   * `primary` in the dark scheme IS Primary80. The "light purple" the owner
-//     asked for is the colour the library was already handing this app for
-//     accents, outlined-button labels, sliders, radios and switches. It is NOT
-//     overridden -- the option labels are simply pointed at it.
-//   * Primary40 + Primary100 is Material's own `primary`/`onPrimary` pair out
-//     of the LIGHT baseline scheme (ColorLightTokens, same javap run). So "dark
-//     purple background with white text" is a pairing the library ships and
-//     guarantees, not two hexes chosen to look nice together.
-//
-// MEASURED, against floors of 4.5 for text and 3.0 for a UI component:
-//
-//     pair                                               ratio   floor
-//     body text        onSurface  #E6E0E9 on black       16.20    4.5
-//     option label     primary    #D0BCFF on black       12.32    4.5
-//     description      onSurfaceVariant #CAC4D0 on black 12.32    4.5
-//     outlined label   primary    #D0BCFF on black       12.32    4.5
-//     FILLED BUTTON    white on #6750A4                   6.44    4.5
-//     app bar title    white on #6750A4                   6.44    4.5
-//     button FILL      #6750A4 against the page           3.26    3.0
-//     control outline  outline    #938F99 on black        6.63    3.0
-//     error text       error      #F2B8B5 on black       12.30    4.5
-//     menu text        #E6E0E9 on surfaceContainer       12.57    4.5
-//
-// Every one clears, and most of them clear by a wide margin -- a pure black
-// page is the easiest background in the palette to sit on, which is why this
-// change IMPROVES nearly every ratio the table above it used to record.
-//
-// THE ONE THING THIS RULES OUT, and it is why `primary` is not the dark purple.
-// The obvious way to get a dark purple button is to set `primary = #6750A4` and
-// let Material's `Button` default to it. That breaks the OUTLINED button, whose
-// label is also `primary`: #6750A4 on black is 3.26:1, which is fine for a fill
-// and a FAILURE for text. ATF's TextContrastCheck would catch it on the next CI
-// run. So `primary` stays the light purple and the filled button states its own
-// colours through `ButtonDefaults.buttonColors` -- the library's own hook. See
-// EvButton at the bottom of this file.
-//
-// TWO FILLS STILL READ BELOW 3.0 AND BOTH ARE DECORATION, unchanged in kind
-// from the note this replaces: the menu's `surfaceContainer` (1.29 against the
-// page) and the divider's `outlineVariant` (2.25). ATF checks TEXT against its
-// background and IMAGES against theirs and has NO check for a fill against the
-// page, the menu carries 12.57:1 text, and the divider carries nothing. The
-// menu is in fact better separated than it was -- on the old #141218 page that
-// same fill measured about 1.09.
-//
-// DYNAMIC COLOUR IS STILL DELIBERATELY NOT USED. `dynamicDarkColorScheme` is in
-// 1.4.0 behind @RequiresApi(S) and would derive the palette from the user's
-// wallpaper -- which is the opposite of a stated pitch-black theme, and it would
-// also mean the accessibility job measured whatever the emulator's wallpaper
-// produced instead of what the app ships.
+// THE APP IS PITCH BLACK, AND THE PALETTE IS STILL THE LIBRARY'S (owner, 2026-09-17): a pure
+// black background on every screen, a small regular-weight light purple for option labels, a dark
+// purple button with white text. THIS REVERSES THE 2026-09-08 DECISION that followed the phone -
+// a light purple label means nothing on white, so the request only means one thing with ONE
+// scheme. Do not "restore" the system-following version without the owner asking.
+// Every colour below is a MATERIAL TONE read out of the pinned jar's bytecode with javap, not a
+// recalled hex, and two of them already sit where they are needed - which is why six roles are
+// overridden rather than fourteen.
+// PRIMARY STAYS THE LIGHT PURPLE ON PURPOSE: making it the dark purple would break the OUTLINED
+// button, whose label is also primary (3.26:1 is a fill ratio, not a text one, and ATF would
+// catch it). The filled button states its own colours instead, through the library's own hook.
+// Dynamic colour is still deliberately not used. The contrast table, the library search that
+// found no AMOLED scheme, and the two decorative fills below 3.0: CODE_NOTES, "the palette".
 private val EvBlack = Color(0xFF000000)       // PaletteTokens.Neutral0
 private val EvDarkPurple = Color(0xFF6750A4)  // PaletteTokens.Primary40
 private val EvWhite = Color(0xFFFFFFFF)       // PaletteTokens.Primary100
