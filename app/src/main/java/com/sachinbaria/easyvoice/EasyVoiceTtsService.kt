@@ -342,7 +342,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
     }
 
-    private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_NOT_INSTALLED_YET) {
+    private fun finishCallback(callback: SynthesisCallback?, code: Int = TextToSpeech.ERROR_SYNTHESIS) {
         // WHAT THE CLIENT WAS TOLD, AND BY WHICH PATH (2026-12-26, t0). t0 cost a night because its row said "-9" and
         // three different things answer -9. One line per utterance, at INFO - logcat carries INFO, so a red row explains
         // itself without a second run. The callback's own class name is the fact that matters most: AOSP creates
@@ -370,14 +370,22 @@ class EasyVoiceTtsService : TextToSpeechService() {
             // SynthesisCallback.error(int) permits exactly ERROR_SYNTHESIS, ERROR_SERVICE, ERROR_OUTPUT, ERROR_NETWORK,
             // ERROR_NETWORK_TIMEOUT, ERROR_INVALID_REQUEST and ERROR_NOT_INSTALLED_YET; the generic
             // TextToSpeech.ERROR (-1) is none of them, which lint rejects and a client cannot act on.
-            // THE DEFAULT IS ERROR_NOT_INSTALLED_YET (-9): a refusal here means the voice that would speak this
-            // language is not available on this engine, which is exactly what the platform documents -9 as (a failure
-            // caused by an unfinished download of the voice data, Engine#KEY_FEATURE_NOT_INSTALLED) - and it is the
-            // only one of the seven whose remedy a client can act on: query the engine's features, offer the install,
-            // or fall back to another engine. ERROR_INVALID_REQUEST would blame the caller for a well-formed request,
-            // ERROR_SYNTHESIS points at nothing, and SERVICE/OUTPUT/NETWORK name failures that did not happen.
-            // THE CALLERS THAT KNOW BETTER PASS THEIR OWN: "no engine / not ready / re-bound" pass ERROR_SERVICE
-            // (releaseWaitWithoutSpeaking), because there the engine itself is the failure.
+            // THE FAMILIES SAY THEIR OWN CODE, AND THEY DID NOT UNTIL TONIGHT (2026-12-26). One default of -9 for every
+            // site meant a language that cannot be spoken here, an engine that is not ready, and an engine that spoke
+            // to its own AudioTrack so the client's callback never carried a byte all arrived at the client as -9 - and
+            // t0 could not be read from a row that says the same thing for three different faults. Three codes now:
+            //   * -9 ERROR_NOT_INSTALLED_YET: the language or voice for THIS text cannot be spoken by this engine. That
+            //     is what the platform documents -9 as (Engine#KEY_FEATURE_NOT_INSTALLED, an unfinished voice download)
+            //     and the only one of the seven whose remedy a client can act on: query the features, offer the install,
+            //     or fall back to another engine. The five "Language is not supported" exits and the empty chunk list.
+            //   * -4 ERROR_SERVICE: the engine is the failure - it threw, its callback failed, it is not ready, it is
+            //     re-bound, or it could not take the chunk and no backup was left. ERROR_OUTPUT and ERROR_NETWORK name
+            //     failures that did not happen, and ERROR_INVALID_REQUEST would blame a caller for a well-formed request.
+            //   * -3 ERROR_SYNTHESIS: the synthesis produced nothing for this client and no engine fault explains it -
+            //     a bare speak refusal, an utterance cut by a newer one, an end with nothing sent.
+            // THE DEFAULT IS ERROR_SYNTHESIS, and it now means ONE thing: the two late-callback sites invariant #30 pins
+            // literally (`... else finishCallback(callback)`) finish an OLDER utterance's callback because a newer
+            // utterance has begun, which is a synthesis that produced nothing for its client.
             try { callback.error(code) } catch (_: Throwable) {}
         }
         callback.done()
@@ -509,7 +517,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         // finishCallback, not a bare done(): an utterance that ends here without having
         // started the callback produced no audio, and the client has to be told that
         // rather than handed a done() it cannot use (see finishCallback's comment).
-        finishCallback(callback)
+        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
     }
     private fun unlockSynthesis(n: String) {
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "unlockSynthesis #" + n }
@@ -4384,7 +4392,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
             EasyVoiceLogger.errorWithStack(EasyVoiceLogger.TAG, "onSynthesizeText failed: " + ex.toString(), ex)
             speakingPkg = null
             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-            try { finishCallback(callback) } catch (_: Throwable) {}
+            try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
         } finally {
             // Every stop counted so far belonged to this utterance (AOSP had it
             // current until now); one counted after this line arrived between
@@ -4819,7 +4827,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             // 1962 of the noexc decompile) and the auto/Google one
                             // (1677). Those two are these two.
                             "Language is not supported: " + firstLang + ", text: " + chunks[0].text)
-                        finishCallback(callback)
+                        finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                         return
                     }
                 }
@@ -4859,13 +4867,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 }
                 if (chunks.isEmpty()) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "lstLanString is empty!")
-                    finishCallback(callback)
+                    finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                     return
                 }
                 if (appVoiceForLang(iso3OfCode(chunks[0].lang)) == null && !preflightLanguage(chunks[0].lang)) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                         "Language is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
-                    finishCallback(callback)
+                    finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                     return
                 }
             }
@@ -4902,7 +4910,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             if (appVoiceForLang(iso3OfCode(preflight)) == null && !preflightLanguage(preflight)) {
                                 EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                                     "Language is not supported: " + preflight + ", text: " + chunks[0].text)
-                                finishCallback(callback)
+                                finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                                 return
                             }
                         }
@@ -4952,7 +4960,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // The second surviving "Languge" -- see the mix branch above.
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG,
                             "Language is not supported: " + chunks[0].lang + ", text: " + chunks[0].text)
-                        finishCallback(callback)
+                        finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                         return
                     }
                 }
@@ -4960,7 +4968,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         }
         } catch (ex: Exception) {
             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Synthesis ended with error: " + ex.message)
-            finishCallback(callback)
+            finishCallback(callback, TextToSpeech.ERROR_SERVICE)
             return
         } finally {
             // However the phase ends -- and the refusals inside it return -- the section
@@ -4992,7 +5000,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "load " + firstLangLoad }
                 if (firstLangLoad == TextToSpeech.LANG_NOT_SUPPORTED || firstLangLoad == TextToSpeech.LANG_MISSING_DATA) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, "Language is not supported: " + requestLang + ", " + EasyVoiceLogger.shape(chunks[0].text))
-                    finishCallback(callback)
+                    finishCallback(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
                     return
                 }
             }
@@ -5530,13 +5538,13 @@ class EasyVoiceTtsService : TextToSpeechService() {
                             EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onDone Error: " + ex.toString())
                             EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "endSynthesis #6" }
                             synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-                            try { finishCallback(callback) } catch (_: Throwable) {}
+                            try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
                         }
                     }
                     } catch (ex: Throwable) {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onDone failed: " + ex.toString())
                         synchronized(syncLock) { isStopped = true; syncLock.notifyAll() }
-                        try { finishCallback(callback) } catch (_: Throwable) {}
+                        try { finishCallback(callback, TextToSpeech.ERROR_SERVICE) } catch (_: Throwable) {}
                     }
                 }
                 // The engine could not say this chunk. Unless the failure is not
@@ -5994,7 +6002,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                 } catch (ex: Throwable) {
                     EasyVoiceLogger.error(EasyVoiceLogger.TAG, ownName + " speak: " + ex.toString())
                     if (retryChunkElsewhere(ownEngine, ownName + " could not take the chunk", FAIL_SPEAK)) return
-                    if (first) { finishCallback(callback); unlockSynthesis("12") } else endSynthesis(callback, "5")
+                    if (first) { finishCallback(callback, TextToSpeech.ERROR_SERVICE); unlockSynthesis("12") } else endSynthesis(callback, "5")
                     return
                 }
                 // An interrupt between the commit and the hand-over: stopped again.
@@ -6206,7 +6214,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         if (retryChunkElsewhere(wrapper.rawPkg, wrapper.rawPkg + " refused to speak", FAIL_SPEAK)) {
                             // the chunk is being spoken elsewhere
                         } else if (first) {
-                            finishCallback(callback)
+                            finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
                             unlockSynthesis("12")
                         } else {
                             endSynthesis(callback, "5")
@@ -6218,7 +6226,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
                         // the chunk is being spoken elsewhere
                     } else if (first) {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onSynthesis Error: " + ex.message)
-                        finishCallback(callback)
+                        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
                         unlockSynthesis("14")
                     } else {
                         EasyVoiceLogger.error(EasyVoiceLogger.TAG, "onDone Error: " + ex.message)
@@ -6265,7 +6273,7 @@ class EasyVoiceTtsService : TextToSpeechService() {
         speakingPkg = null
         if (retryOnEngineDeath === retryOnDeath) retryOnEngineDeath = null
         EasyVoiceLogger.debug(EasyVoiceLogger.TAG) { "onSynthesizeText ended" }
-        finishCallback(callback)
+        finishCallback(callback, TextToSpeech.ERROR_SYNTHESIS)
     }
 
     // ==========================================================================
