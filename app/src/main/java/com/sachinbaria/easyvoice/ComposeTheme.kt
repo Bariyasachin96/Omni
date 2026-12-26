@@ -136,43 +136,16 @@ fun EasyVoiceTheme(
             // no unpainted strip. Only the content inside is inset.
             modifier = Modifier.fillMaxSize()
         ) {
-            // WINDOW INSETS, ONE PLACE, EVERY SCREEN.
-            //
-            // targetSdk is 37, and from Android 15 (API 35) the system draws
-            // every app edge to edge and ignores android:statusBarColor and
-            // android:navigationBarColor -- which values/styles.xml still sets,
-            // and which do nothing there. So content starts at y = 0, under the
-            // status bar. The owner's screenshot of "English (eng) voices"
-            // sitting on top of the clock was exactly that.
-            //
-            // This is the ONLY place the app pads for insets, and it is enough
-            // for every screen -- present and future -- because of two library
-            // guarantees, both read from androidx rather than assumed:
-            //
-            // 1. Modifier.windowInsetsPadding CONSUMES what it pads.
-            //    WindowInsetsPadding.kt: "Any insets consumed by other insets
-            //    padding modifiers or [consumeWindowInsets] on a parent layout
-            //    will be excluded from [insets]. [insets] will be consumed for
-            //    child layouts as well."
-            // 2. Material3's Scaffold SUBTRACTS what an ancestor consumed.
-            //    Scaffold.kt: `safeInsets.insets =
-            //    contentWindowInsets.exclude(consumedWindowInsets)`.
-            //    So MainActivity's Scaffold hands out an innerPadding of zero
-            //    here instead of padding a second time. Nothing had to be told
-            //    about anything.
-            //
-            // safeDrawing, not systemBars: it is systemBars.union(ime)
-            //   .union(displayCutout) (WindowInsets.android.kt:362), so it also
-            // clears the punch-hole or notch -- which is what makes one device's
-            // usable top edge lower than another's, and why this looked like a
-            // Xiaomi-only bug -- and moves content off the keyboard.
-            //
-            // The window itself is declared edge to edge in EvActivity, with
-            // androidx's own enableEdgeToEdge(), so there is ONE window shape on
-            // every API level the app installs on and this padding is exercised
-            // everywhere rather than only on Android 15 and up. Read the note
-            // there for the two SystemBarStyles and why the defaults were wrong
-            // for a permanently dark app.
+            // WINDOW INSETS, ONE PLACE, EVERY SCREEN. targetSdk is 37, and from Android 15 the
+            // system draws every app edge to edge and ignores the bar colours values/styles.xml
+            // still sets, so content starts under the status bar - the owner's screenshot of
+            // "English (eng) voices" on top of the clock.
+            // This is the ONLY place the app pads, and that is enough for every screen because two
+            // library guarantees hold: windowInsetsPadding CONSUMES what it pads, and Material3's
+            // Scaffold SUBTRACTS what an ancestor consumed, so nothing pads twice.
+            // safeDrawing, not systemBars: it also clears the notch and moves content off the
+            // keyboard. The window is edge to edge in EvActivity on every API level, so this path is
+            // exercised everywhere. The library lines and the quotes: CODE_NOTES, "window insets".
             Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 content()
             }

@@ -1853,3 +1853,24 @@ line touched.
   schemes on every CI run, so these are re-measured on the real app rather than trusted from this table.
 - Built once, at class-init: these are ordinary functions, not composables, so there is no reason to rebuild 48
   colours on every composition.
+
+TWENTIETH SLICE (2026-12-26): the window-insets block in `ComposeTheme.kt`, 37 comment lines out, 10 in, no code line
+touched.
+- WINDOW INSETS, ONE PLACE, EVERY SCREEN. targetSdk is 37, and from Android 15 (API 35) the system draws every app
+  edge to edge and ignores android:statusBarColor and android:navigationBarColor - which values/styles.xml still sets,
+  and which do nothing there. So content starts at y = 0, under the status bar; the owner's screenshot of "English
+  (eng) voices" sitting on top of the clock was exactly that.
+- This is the ONLY place the app pads for insets, and it is enough for every screen - present and future - because of
+  two library guarantees, both read from androidx rather than assumed: (1) Modifier.windowInsetsPadding CONSUMES what
+  it pads (WindowInsetsPadding.kt: "Any insets consumed by other insets padding modifiers or [consumeWindowInsets] on
+  a parent layout will be excluded from [insets]. [insets] will be consumed for child layouts as well."); (2)
+  Material3's Scaffold SUBTRACTS what an ancestor consumed (Scaffold.kt:
+  `safeInsets.insets = contentWindowInsets.exclude(consumedWindowInsets)`), so MainActivity's Scaffold hands out an
+  innerPadding of zero here instead of padding a second time. Nothing had to be told about anything.
+- safeDrawing, not systemBars: it is systemBars.union(ime).union(displayCutout) (WindowInsets.android.kt:362), so it
+  also clears the punch-hole or notch - which is what makes one device's usable top edge lower than another's, and
+  why this looked like a Xiaomi-only bug - and moves content off the keyboard.
+- The window itself is declared edge to edge in EvActivity, with androidx's own enableEdgeToEdge(), so there is ONE
+  window shape on every API level the app installs on and this padding is exercised everywhere rather than only on
+  Android 15 and up; that file's note covers the two SystemBarStyles and why the defaults were wrong for a
+  permanently dark app.
