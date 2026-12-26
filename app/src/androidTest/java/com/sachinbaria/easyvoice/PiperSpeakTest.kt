@@ -112,6 +112,27 @@ class PiperSpeakTest {
             run.errorCode == null && run.done && run.started)
     }
 
+    // THE FILE CLIENT ON A FRESH INSTALL, AND THE CODE IT IS OWED (2026-12-26). This is the case t0 used to assert, and
+    // it cannot pass: a file client can only be served by a voice this app synthesizes itself - the direct Piper sink -
+    // and before t3 downloads the voice there is none, so the engine speaks to its own AudioTrack and the client's
+    // callback never carries a byte. THE TEST STAYS, ASSERTING THE HONEST ANSWER RATHER THAN A HOPEFUL ONE: an
+    // assertion that documents a boundary is worth having, an assertion that something impossible happened is not.
+    // The code is ERROR_SYNTHESIS (-3): the synthesis produced nothing for this client, and no engine fault explains it
+    // - the engine spoke fine, just not to us. (It read -9 for every such path until tonight; that default now means
+    // the two late-callback sites only, so this asserts the family the fault actually belongs to.)
+    // It runs after t0 and before t1/t2/t3, so nothing has downloaded a Piper voice yet - the ordering is the property.
+    @Test
+    fun t0b_aFileClientIsToldWhyItCannotBeServed() {
+        val run = askAClient(ctx.packageName, SHORT, 120)
+        results.put("fresh_file", run.errorCode?.let { "file client onError " + it } ?: if (run.done) "file client done" else "file client, no callback")
+        note("a fresh install, FILE client (synthesizeToFile): onStart=" + run.started + ", done=" + run.done +
+            ", error=" + run.errorCode + ", file=" + describeFile(run.fileBytes))
+        assertTrue("a file client on a fresh install should be told " + TextToSpeech.ERROR_SYNTHESIS +
+            " (nothing synthesized for it, no engine fault) and was told " + run.errorCode +
+            " - onStart=" + run.started + ", done=" + run.done + ", file=" + describeFile(run.fileBytes),
+            run.errorCode == TextToSpeech.ERROR_SYNTHESIS)
+    }
+
     @Test
     fun t1_theNativeLibrariesLoad() {
         val loaded = ArrayList<String>()
